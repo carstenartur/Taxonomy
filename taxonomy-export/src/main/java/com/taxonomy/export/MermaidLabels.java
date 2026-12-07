@@ -21,8 +21,14 @@ public record MermaidLabels(
         Map<String, String> showcaseLayerLabels,
         Map<String, String> relationLabels,
         String anchorMarker,
-        String hotspotMarker
+        String hotspotMarker,
+        boolean germanLabels
 ) {
+
+    public MermaidLabels(Map<String, String> layerLabels, Map<String, String> showcaseLayerLabels,
+                         Map<String, String> relationLabels, String anchorMarker, String hotspotMarker) {
+        this(layerLabels, showcaseLayerLabels, relationLabels, anchorMarker, hotspotMarker, false);
+    }
 
     /** Hotspot threshold: nodes with relevance ≥ this value are marked as hotspots. */
     public static final double HOTSPOT_THRESHOLD = 0.80;
@@ -121,7 +127,7 @@ public record MermaidLabels(
                         Map.entry("COMMUNICATES_WITH", "kommuniziert mit")
                 ),
                 "★",
-                "\u26A0"
+                "\u26A0", true
         );
     }
 

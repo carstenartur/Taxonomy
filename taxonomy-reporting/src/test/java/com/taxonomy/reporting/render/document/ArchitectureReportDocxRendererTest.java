@@ -64,7 +64,7 @@ class ArchitectureReportDocxRendererTest {
             assertThat(document.getFooterList()).hasSize(1);
             assertThat(document.getFooterList().getFirst()._getHdrFtr().xmlText())
                     .contains("PAGE", "NUMPAGES", language.equals("de") ? "Seite" : "Page");
-            assertThat(document.getStyles().getCtStyles().getDocDefaults().xmlText()).contains("Aptos");
+            assertThat(document.getStyles().getCtStyles().getDocDefaults().xmlText()).contains("Times New Roman");
             assertThat(xml).doesNotContain("TOC ");
             var labels = new DecisionReportLabels(language);
             var contents = document.getTables().stream().filter(table ->

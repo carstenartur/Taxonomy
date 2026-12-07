@@ -187,8 +187,16 @@ public final class ArchitectureEditorExportController {
         try (var lease = catalog.acquire(AdmbwQeaExport.KEY, IntegrationConnectorExtension.class)) {
             if (!(lease.extension() instanceof AdmbwQeaExport writer) || !writer.supportsCoverageNotes())
                 throw admbwExporterUnavailable();
-            var delivery = new AdmbwQeaExport.Delivery(report.projectCode(), checked.commit(),
-                    views.stream().map(ArchitectureEditorExportController::nativeView).toList(), report.coverage().notes());
+            var nativeViews = views.stream().map(ArchitectureEditorExportController::nativeView).toList();
+            String coverageNotes = report.coverage().notes();
+            if (!writer.supportsCatalogueOrigins()) {
+                // Older writers can still preserve citations in their existing delivery Notes.
+                for (var nativeView : nativeViews) coverageNotes += nativeView.catalogueNotes();
+            }
+            if (!writer.supportsGlossary()) {
+                for (var nativeView : nativeViews) coverageNotes += nativeView.glossaryNotes();
+            }
+            var delivery = new AdmbwQeaExport.Delivery(report.projectCode(), checked.commit(), nativeViews, coverageNotes);
             if (!writer.supportsAssessedRequirementTags() && report.requirementDerivation().elements().stream()
                     .anyMatch(element -> !element.assessedTags().isEmpty())) throw admbwExporterUnavailable();
             byte[] bytes = readQeaBasis(request);
@@ -235,7 +243,10 @@ public final class ArchitectureEditorExportController {
     private static AdmbwQeaExport.View nativeView(AdmbwFffmlvProfile.View view) {
         return new AdmbwQeaExport.View(view.viewpoint(), view.name(), view.packagePath(),
                 view.elements().stream().map(e -> new AdmbwQeaExport.Element(e.ref(), e.stereotype(), e.name(), e.notes(),
-                        e.catalogueGuid(), e.requirementVersion(), e.requirementContentHash(), e.assessedTags())).toList(),
+                        e.catalogueGuid(), e.requirementVersion(), e.requirementContentHash(), e.assessedTags(),
+                        e.catalogueReference(), e.catalogueOrigin() == null ? null : new AdmbwQeaExport.CatalogueOrigin(
+                                e.catalogueOrigin().source(), e.catalogueOrigin().reference(), e.catalogueOrigin().edition()),
+                        com.taxonomy.export.CatalogueGlossaryProperties.from(com.taxonomy.export.CatalogueTermJson.read(e.catalogueTermJson())))).toList(),
                 view.connectors().stream().map(c -> new AdmbwQeaExport.Connector(c.stereotype(), c.client(), c.supplier())).toList());
     }
 
@@ -288,12 +299,15 @@ public final class ArchitectureEditorExportController {
             @Parameter(description = "Exact retained revision number or commit, as required by this endpoint") @RequestParam(required = false) Long revision,
             @Parameter(description = "Server layout: stable (default) or reduce-crossings") @RequestParam(required = false) String layout,
             @Parameter(description = "Optional retained workspace revision supplying optimized ordering") @RequestParam(required = false) Long layoutRevision,
-            @Parameter(description = "Optional canonical architecture view identity") @RequestParam(required = false) String viewId) throws IOException {
+            @Parameter(description = "Optional canonical architecture view identity") @RequestParam(required = false) String viewId,
+            @Parameter(hidden = true) java.security.Principal principal) throws IOException {
         var document = readExport(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId);
+        var account = principal == null ? null : principal.getName();
         return documentResponse(document)
                 .header("X-Taxonomy-Layout-Source", document.layoutMode())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=architecture.pdf")
-                .body(pdf.renderCanonical(document.scene(), provenance(document), document.evidence(), LocaleContextHolder.getLocale()));
+                .body(pdf.renderCanonical(document.scene(), provenance(document), document.evidence(), LocaleContextHolder.getLocale(),
+                        ArchitecturePdfRenderer.DocumentSource.working(account == null || account.isBlank() ? null : account.strip())));
     }
 
     @GetMapping(value = "/api/architecture/editor.vsdx", produces = "application/vnd.ms-visio.drawing")
@@ -336,6 +350,14 @@ public final class ArchitectureEditorExportController {
     public ResponseEntity<String> svg(String repositoryId, String workspaceScopeKey, String branch,
             String commit, Long revision, String layout, Long layoutRevision) throws IOException {
         return svg(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, null);
+    }
+
+    public ResponseEntity<byte[]> pdf(String repositoryId, String workspaceScopeKey, String branch,
+            String commit, Long revision, String layout, Long layoutRevision, String viewId) throws IOException {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        java.security.Principal principal = auth != null && auth.isAuthenticated()
+                && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) ? auth : null;
+        return pdf(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId, principal);
     }
 
     public ResponseEntity<byte[]> pdf(String repositoryId, String workspaceScopeKey, String branch,

@@ -32,6 +32,8 @@ public final class ArchitectureReportDocxRenderer {
             writer.heading(report.title(), 0, null);
             writer.beginContentsScope();
             var evidenceTexts = new WordEvidenceTexts();
+            var glossary = ReportGlossary.from(report, labels);
+            glossary.selectPassages(report.requirementEvidence(), report.requirement());
             var sections = new ArchitectureWordSectionRenderer(report.requirementEvidence() == null ? null : evidenceTexts);
             sections.writeIntroduction(document, report);
             RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), true);
@@ -42,11 +44,12 @@ public final class ArchitectureReportDocxRenderer {
             navigation.put("architecture_relations", labels.relations());
             navigation.put("architecture_evidence", labels.provenance());
             writer.contents(navigation, 1);
-            sections.writeDetails(document, report);
+            sections.writeDetails(document, report, glossary);
             RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
                     report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
                     report.siblingAssessmentReviews(), labels);
-            RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts);
+            RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts, glossary);
+            glossary.writeWord(writer);
             writer.completeContents();
             document.write(output);
             return output.toByteArray();
@@ -75,6 +78,8 @@ public final class ArchitectureReportDocxRenderer {
             page(document);
             var labels = new DecisionReportLabels(language);
             var w = new WordDocumentWriter(document, labels);
+            var glossary = ReportGlossary.from(report, labels);
+            glossary.selectPassages(report.getRequirementEvidence(), report.getBusinessText());
             runningIdentity(document, labels, labels.architectureTitle());
             w.heading(labels.architectureTitle(), 0, null);
             RequirementEvidenceSection.overviewWord(w, report.getRequirementEvidence(), labels.german(), true);
@@ -135,7 +140,7 @@ public final class ArchitectureReportDocxRenderer {
                     w.caption(figure.caption(), true);
                 }
                 w.heading(labels.elements(), 1, null);
-                w.table(
+                var elements = w.table(
                         List.of(
                                 labels.node(),
                                 labels.titleLabel(),
@@ -150,11 +155,16 @@ public final class ArchitectureReportDocxRenderer {
                                                         e.recordedRelevance() == null ? labels.notEvaluated() : percent(e.recordedRelevance()),
                                                         value(e.getIncludedBecause(), labels)))
                                 .toList());
+                for (int row = 0; row < view.getIncludedElements().size(); row++)
+                    glossary.wordCell(w, elements, row + 1, 0, view.getIncludedElements().get(row).getNodeCode(), glossary.elementCaption());
+                ElementCatalogueSources.writeWord(w, labels, graph.nodes().stream()
+                        .filter(node -> node.catalogueOrigin() != null)
+                        .map(node -> ElementCatalogueSources.row(node.id(), node.catalogueOrigin())).toList());
                 ArchitectureWordSectionRenderer.writeResponsibilities(w, labels, graph);
             }
             RequirementEvidenceSection.writeWord(w, report.getNodeAssessments(),
                     report.getScores() == null ? Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
-            RequirementEvidenceSection.inventoryWord(w, report.getRequirementEvidence(), labels.german());
+            RequirementEvidenceSection.inventoryWord(w, report.getRequirementEvidence(), labels.german(), new WordEvidenceTexts(), glossary);
             if (nodeReasons != null && !nodeReasons.isEmpty()) {
                 w.heading(labels.recordedNodeReasons(), 1, null);
                 nodeReasons.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
@@ -164,7 +174,7 @@ public final class ArchitectureReportDocxRenderer {
             }
             if (view != null && !view.getIncludedRelationships().isEmpty()) {
                 w.heading(labels.relations(), 1, null);
-                w.table(
+                var relations = w.table(
                         List.of(labels.identifier(), labels.source(), labels.target(), labels.type(),
                                 labels.category(), labels.rationale()),
                         view.getIncludedRelationships().stream()
@@ -174,6 +184,12 @@ public final class ArchitectureReportDocxRenderer {
                                         value(e.getRelationType(), labels), value(e.getRelationCategory(), labels),
                                         ArchitectureReportTextRenderer.relationshipReasons(e, labels)))
                                 .toList());
+                for (int row = 0; row < view.getIncludedRelationships().size(); row++) {
+                    var relation = view.getIncludedRelationships().get(row);
+                    String caption = glossary.relationCaption(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType());
+                    glossary.wordCell(w, relations, row + 1, 1, relation.getSourceCode(), caption);
+                    glossary.wordCell(w, relations, row + 1, 2, relation.getTargetCode(), caption);
+                }
             }
             var gaps = report.getGapAnalysis();
             if (!skipped && gaps != null) {
@@ -279,6 +295,7 @@ public final class ArchitectureReportDocxRenderer {
             var provenance = new ArrayList<>(AnalysisModelEvidence.rows(report, labels));
             provenance.addAll(ArchitectureReportTextRenderer.graphProvenance(report.getViewContext(), labels));
             if (!provenance.isEmpty()) w.table(List.of(labels.titleLabel(), labels.value()), provenance);
+            glossary.writeWord(w);
             document.write(output);
             return output.toByteArray();
         } catch (com.taxonomy.reporting.render.document.WordReportLayoutException exception) {
@@ -330,10 +347,10 @@ public final class ArchitectureReportDocxRenderer {
         // Only fresh standalone documents reach this setup; custom DOTX styles stay authoritative.
         var styles = document.createStyles();
         var fonts = org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts.Factory.newInstance();
-        fonts.setAscii("Aptos");
-        fonts.setHAnsi("Aptos");
-        fonts.setCs("Aptos");
-        fonts.setEastAsia("Aptos");
+        fonts.setAscii(WordDocumentWriter.DEFAULT_REPORT_FONT);
+        fonts.setHAnsi(WordDocumentWriter.DEFAULT_REPORT_FONT);
+        fonts.setCs(WordDocumentWriter.DEFAULT_REPORT_FONT);
+        fonts.setEastAsia(WordDocumentWriter.DEFAULT_REPORT_FONT);
         styles.setDefaultFonts(fonts);
         styles.getDefaultRunStyle().getRPr().addNewSz().setVal(BigInteger.valueOf(20));
         var section = document.getDocument().getBody().addNewSectPr();

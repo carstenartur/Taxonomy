@@ -48,9 +48,18 @@ public final class ArchitectureReportTextRenderer {
     String renderMarkdown(ArchitectureReport report, String language, Map<String, String> nodeReasons,
             List<String> reviewNotes) {
         var labels = new DecisionReportLabels(language);
-        StringBuilder markdown = reportMarkdown(report, nodeReasons, labels);
+        StringBuilder markdown = reportOpening(report, labels);
+        fragmentMarkdown(markdown, report, labels);
+        var glossary = ReportGlossary.from(report, labels);
+        glossary.selectPassages(report.getRequirementEvidence(), report.getBusinessText());
+        reportBody(markdown, report, nodeReasons, labels, glossary, null);
+        glossary.writeMarkdown(markdown, report.getRequirementEvidence());
         if (!reviewNotes.isEmpty())
             table(markdown, reviewNotes.stream().map(List::of).toList(), labels.german() ? "Prüfhinweis" : "Review note");
+        return finishMarkdown(markdown, report, labels);
+    }
+
+    private static String finishMarkdown(StringBuilder markdown, ArchitectureReport report, DecisionReportLabels labels) {
         if (report.getMermaidDiagram() != null && !report.getMermaidDiagram().isBlank()) {
             markdown.append(diagramHeading(report, labels)).append("```mermaid\n").append(report.getMermaidDiagram());
             if (!report.getMermaidDiagram().endsWith("\n")) markdown.append('\n');
@@ -93,8 +102,7 @@ public final class ArchitectureReportTextRenderer {
         return notes.stream().map(note -> com.taxonomy.export.GeneratedDiagnosticText.display(note, labels.german())).toList();
     }
 
-    private StringBuilder reportMarkdown(ArchitectureReport report, Map<String, String> nodeReasons,
-            DecisionReportLabels labels) {
+    private StringBuilder reportOpening(ArchitectureReport report, DecisionReportLabels labels) {
         StringBuilder md = new StringBuilder();
 
         md.append("# ").append(labels.architectureAnalysisTitle()).append("\n\n");
@@ -107,6 +115,25 @@ public final class ArchitectureReportTextRenderer {
                         RequirementEvidenceSection.overview(report.getRequirementEvidence(), labels.german()).stream())
                         .map(line -> List.of(tableCode(line))).toList(),
                 labels.german() ? "Belege nach Quellpassage" : "Evidence by source passage");
+        return md;
+    }
+
+    private static void fragmentMarkdown(StringBuilder md, ArchitectureReport report, DecisionReportLabels labels) {
+        var fragments = FragmentEvidenceSection.project(report.getRequirementEvidence(), labels.german());
+        if (!fragments.isEmpty())
+            md.append("## ").append(FragmentEvidenceSection.title(labels.german())).append("\n\n");
+        for (var fragment : fragments) {
+            md.append("### ").append(fragment.heading()).append("\n\n");
+            for (var group : fragment.groups()) {
+                table(md, group.entries().stream().map(entry -> List.of(tableCode(entry.text())
+                        + (entry.citation().isEmpty() ? "" : " · [" + tableCode(entry.citation()) + "](" + entry.url() + ")")))
+                        .toList(), group.label());
+            }
+        }
+    }
+
+    private void reportBody(StringBuilder md, ArchitectureReport report, Map<String, String> nodeReasons, DecisionReportLabels labels,
+                            ReportGlossary glossary, Map<Integer, Map<Integer, String>> htmlCells) {
         var duties = RequirementEvidenceSection.dutyInventory(report.getRequirementEvidence(), labels.german());
         if (!duties.isEmpty())
             table(md, duties.stream().map(line -> List.of(tableCode(line))).toList(),
@@ -157,12 +184,21 @@ public final class ArchitectureReportTextRenderer {
             tableHeader(md, labels.node(), labels.titleLabel(), labels.score(), labels.rationale());
             for (var element : view.getIncludedElements()) {
                 Double relevance = element.recordedRelevance();
-                md.append("| ").append(tableCode(element.getNodeCode())).append(" | ")
+                String code = element.getNodeCode();
+                String linkedCode = glossaryCell(glossary, htmlCells, md.length(), 0, code,
+                        glossary.elementCaption(), tableCode(code));
+                md.append("| ").append(linkedCode).append(" | ")
                         .append(tableText(element.displayTitle(labels.german()))).append(" | ")
                         .append(relevance == null ? labels.notEvaluated() : com.taxonomy.export.DiagramPresentation.percent(relevance)).append(" | ")
                         .append(tableText(element.getIncludedBecause())).append(" |\n");
             }
             md.append("\n");
+            var sources = view.getIncludedElements().stream().filter(element -> element.getCatalogueOrigin() != null)
+                    .map(element -> ElementCatalogueSources.row(element.getNodeCode(), element.getCatalogueOrigin())).toList();
+            if (!sources.isEmpty()) {
+                md.append("### ").append(labels.catalogueAttribution()).append("\n\n");
+                table(md, sources, ElementCatalogueSources.headings(labels).toArray(String[]::new));
+            }
             var responsibilities = view.getIncludedElements().stream().filter(element -> element.getResponsibility() != null)
                     .map(element -> {
                         var owner = element.getResponsibility();
@@ -184,9 +220,12 @@ public final class ArchitectureReportTextRenderer {
             md.append("### ").append(labels.includedRelationships()).append("\n\n");
             tableHeader(md, labels.identifier(), labels.source(), labels.target(), labels.type(), labels.category(), labels.rationale());
             for (RequirementRelationshipView relation : view.getIncludedRelationships()) {
+                String caption = glossary.relationCaption(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType());
+                String source = glossaryCell(glossary, htmlCells, md.length(), 1, relation.getSourceCode(), caption, tableText(relation.getSourceCode()));
+                String target = glossaryCell(glossary, htmlCells, md.length(), 2, relation.getTargetCode(), caption, tableText(relation.getTargetCode()));
                 md.append("| ").append(relation.getRelationId() == null ? "—" : relation.getRelationId())
-                        .append(" | ").append(tableText(relation.getSourceCode()))
-                        .append(" | ").append(tableText(relation.getTargetCode()))
+                        .append(" | ").append(source)
+                        .append(" | ").append(target)
                         .append(" | ").append(tableText(relation.getRelationType()))
                         .append(" | ").append(tableText(relation.getRelationCategory()))
                         .append(" | ").append(tableText(relationshipReasons(relation, labels))).append(" |\n");
@@ -320,7 +359,6 @@ public final class ArchitectureReportTextRenderer {
             md.append("\n");
         }
 
-        return md;
     }
 
     /**
@@ -359,17 +397,29 @@ public final class ArchitectureReportTextRenderer {
         html.append("    @media print { .architecture-figure { overflow: visible; } .architecture-figure svg { max-width: 100%; height: auto; } }\n");
         html.append("    hr { border: none; border-top: 1px solid #eee; margin: 2rem 0; }\n");
         html.append("    strong { color: #2c3e50; }\n");
+        html.append("    .fragment-evidence {overflow-wrap:anywhere}.fragment-evidence li {margin:.4rem 0}.fragment-evidence ul {padding-inline-start:1.5rem}\n");
         html.append("    p,td,th { overflow-wrap: anywhere; } h2,h3,h4 { break-after: avoid; }\n");
         html.append("  </style>\n");
         html.append(RequirementEvidenceSection.sourceProcessStyles(report.getRequirementEvidence()));
         html.append(themes.current().htmlReportStyles());
         html.append("</head>\n<body>\n");
 
+        var body = reportOpening(report, labels);
+        var register = report.getRequirementEvidence();
+        if (register != null && !register.architectureFragments().isEmpty()) {
+            html.append(markdownToHtml(body.toString()));
+            FragmentEvidenceSection.html(html, register, labels.german());
+            body.setLength(0);
+        }
+        var glossary = ReportGlossary.from(report, labels);
+        glossary.selectPassages(register, report.getBusinessText());
+        var htmlCells = new HashMap<Integer, Map<Integer, String>>();
+        reportBody(body, report, nodeReasons, labels, glossary, htmlCells);
         var view = report.getArchitectureView();
         if (view == null || view.getIncludedElements().isEmpty()) {
-            html.append(markdownToHtml(renderMarkdown(report, language, nodeReasons)));
+            html.append(markdownToHtml(finishMarkdown(body, report, labels), htmlCells));
         } else {
-            html.append(markdownToHtml(reportMarkdown(report, nodeReasons, labels).append(diagramHeading(report, labels)).toString()));
+            html.append(markdownToHtml(body.append(diagramHeading(report, labels)).toString(), htmlCells));
             var graph = PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german(), report.isCandidateReview());
             var scene = new LayeredDiagramLayoutService().layout(graph);
             // The projected scene already carries the relationship evidence recorded in the view.
@@ -380,7 +430,8 @@ public final class ArchitectureReportTextRenderer {
 
         RequirementEvidenceSection.appendHtml(html, report.getNodeAssessments(),
                 report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
-        RequirementEvidenceSection.inventoryHtml(html, report.getRequirementEvidence(), labels.german());
+        RequirementEvidenceSection.inventoryHtml(html, report.getRequirementEvidence(), labels.german(), glossary);
+        glossary.writeHtml(html);
         html.append("\n</body>\n</html>\n");
 
         return html.toString();
@@ -461,11 +512,27 @@ public final class ArchitectureReportTextRenderer {
      * Handles headings, tables, bold text, code, and lists.
      */
     String markdownToHtml(String markdown) {
+        return markdownToHtml(markdown, Map.of());
+    }
+
+    // Typed table cells supply links independently of user-authored Markdown and HTML.
+    private static String glossaryCell(ReportGlossary glossary, Map<Integer, Map<Integer, String>> htmlCells,
+                                       int offset, int column, String code, String caption, String formattedCode) {
+        if (!glossary.contains(code)) return formattedCode;
+        if (htmlCells == null) return glossary.markdownUse(code, caption, formattedCode);
+        htmlCells.computeIfAbsent(offset, key -> new HashMap<>()).put(column, glossary.htmlUse(code, caption));
+        return formattedCode;
+    }
+
+    private String markdownToHtml(String markdown, Map<Integer, Map<Integer, String>> htmlCells) {
         StringBuilder html = new StringBuilder();
         boolean inTable = false;
         boolean inCodeBlock = false;
 
+        int offset = 0;
         for (String line : markdown.split("\n")) {
+            var links = htmlCells.get(offset);
+            offset += line.length() + 1;
             if (line.startsWith("```")) {
                 if (inCodeBlock) {
                     html.append("</pre>\n");
@@ -509,8 +576,9 @@ public final class ArchitectureReportTextRenderer {
                     inTable = true;
                 } else {
                     html.append("<tr>");
-                    for (String cell : cells) {
-                        html.append("<td>").append(inlineFormat(cell.trim())).append("</td>");
+                    for (int column = 0; column < cells.size(); column++) {
+                        String link = links == null ? null : links.get(column);
+                        html.append("<td>").append(link != null ? link : inlineFormat(cells.get(column).trim())).append("</td>");
                     }
                     html.append("</tr>\n");
                 }

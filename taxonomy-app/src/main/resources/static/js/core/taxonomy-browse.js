@@ -113,7 +113,7 @@
         // Export buttons
         ['exportSvg', 'exportPng', 'exportPdf', 'exportCsv', 'exportJson', 'exportVisio', 'exportArchiMate', 'exportMermaid',
          'exportStructurizr', 'exportDot', 'exportMermaidTree',
-         'exportReportMd', 'exportReportHtml', 'exportReportDocx',
+         'exportReportMd', 'exportReportHtml', 'exportReportDocx', 'exportReportCsv', 'exportReportExcel',
          'exportDecisionReportDocx', 'exportDecisionReportHtml',
          'exportDecisionReportJson'].forEach(function (id) {
             const btn = document.getElementById(id);
@@ -856,13 +856,6 @@
             treeRootGroup.style.display = (view === 'tree') ? '' : 'none';
         }
 
-        // Disable SVG/PNG export buttons for non-D3 views (list/tabs/summary have no SVG)
-        const svgViewActive = (view === 'sunburst' || view === 'tree' || view === 'decision');
-        ['exportSvg', 'exportPng'].forEach(function (id) {
-            const btn = document.getElementById(id);
-            if (btn) { btn.disabled = !svgViewActive; }
-        });
-
         renderView(S.taxonomyData, S.currentScores);
     }
 
@@ -1186,11 +1179,11 @@
             });
             return;
         }
-        if (btnId === 'exportReportMd' || btnId === 'exportReportHtml' || btnId === 'exportReportDocx') {
-            var formatMap = { 'exportReportMd': 'markdown', 'exportReportHtml': 'html', 'exportReportDocx': 'docx' };
-            var extMap = { 'exportReportMd': '.md', 'exportReportHtml': '.html', 'exportReportDocx': '.docx' };
-            var format = formatMap[btnId];
-            var ext = extMap[btnId];
+        var reportFormats = { exportReportMd: 'markdown', exportReportHtml: 'html', exportReportDocx: 'docx',
+            exportReportCsv: 'csv', exportReportExcel: 'xlsx' };
+        if (Object.prototype.hasOwnProperty.call(reportFormats, btnId)) {
+            var format = reportFormats[btnId];
+            var ext = format === 'markdown' ? '.md' : '.' + format;
             var bt = document.getElementById('businessText');
             var businessText = S.lastAnalyzedText ?? (bt ? bt.value : '');
             var session = window.__TaxonomyAnalysisSessionContext;

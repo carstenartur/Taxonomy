@@ -181,6 +181,8 @@
                 hotspot: hotspots.has(id),
                 hotspotReason: String(reasons[id] || ''),
                 includedBecause: String(node.includedBecause || node.presenceReason || ''),
+                catalogueOrigin: node.catalogueOrigin,
+                catalogueTerm: node.catalogueTerm,
                 responsibleUnit: node.responsibility && window.TaxonomyResponsibilityDisplay?.unit(node.responsibility)
             };
             if (explorer) {
@@ -824,6 +826,12 @@
                 appendDetailPair(list, t('impactmap.relevance'), analysisPercent(node.relevance));
                 appendDetailPair(list, t('impactmap.distance'), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
                 appendDetailPair(list, t('impactmap.reason'), node.includedBecause || node.hotspotReason || '—');
+            }
+            if (node.catalogueOrigin) {
+                for (const field of ['source', 'reference', 'edition']) {
+                    const value = node.catalogueOrigin[field];
+                    if (value) appendDetailPair(list, t('catalogue.origin.' + field), value);
+                }
             }
             if (node.responsibleUnit) {
                 appendDetailPair(list, t('responsibility.unit'), node.responsibleUnit.name);

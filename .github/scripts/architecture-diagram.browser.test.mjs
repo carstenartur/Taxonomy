@@ -560,6 +560,7 @@ test('saved layer jump frames the requested layout group and retains selection a
             window.snapshotData = source => {
                 const data = original(source);
                 data.scene.nodes[1].x = 5000;
+                data.scene.nodes[0].catalogueOrigin = {source:'ITILv4, 5.2.15.1', reference:'ITIL 4', edition:'revision:2026-01'};
                 return data;
             };
             return snapshotAdapter.activate(sourceA);
@@ -583,6 +584,15 @@ test('saved layer jump frames the requested layout group and retains selection a
         assert.equal(await printed.locator('[data-node-id]').count(), 3);
         assert.ok(Number((await printed.getAttribute('viewBox')).split(' ')[2]) > 5000);
         assert.equal(await printed.locator('.architecture-viewport').getAttribute('transform'), null);
+        const inventory = page.locator('#architecturePrintInventory');
+        const nodes = inventory.locator('table').nth(0).locator('tbody tr');
+        assert.equal(await nodes.count(), 3);
+        assert.deepEqual(await nodes.filter({hasText:'ITILv4'}).locator('td').allTextContents(),
+            ['A', 'Capability evidence', 'Capabilities', 'ITILv4, 5.2.15.1', 'ITIL 4', 'revision:2026-01']);
+        assert.deepEqual(await inventory.locator('table').nth(1).locator('tbody tr').first().locator('td').allTextContents(),
+            ['A', 'SUPPORTS', 'B']);
+        await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+        assert.equal(await inventory.locator('table').count(), 0);
     } finally { await page.close(); }
 });
 
@@ -663,7 +673,7 @@ test('embedded dark export menu retains readable resting text contrast', async (
         const experimental=['downloadArchitectureArchiMate','downloadArchitectureVisio'];
         for(const id of [...coverageControls,...experimental])assert.equal(await page.locator('#'+id).isDisabled(),true,id+' starts disabled');
         await page.evaluate(()=>snapshotAdapter.activate(sourceA));
-        const standardExports=['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureWord','downloadDecisionWord'];
+        const standardExports=['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureExcel','downloadArchitectureCsv','downloadArchitectureWord','downloadDecisionWord'];
         const exports=[...standardExports,'downloadSourceCoverage',...experimental];
         const snapshotControls=[...standardExports,...coverageControls,...experimental];
         for(const id of snapshotControls)assert.equal(await page.locator('#'+id).isEnabled(),true,id+' is enabled by the loaded snapshot');

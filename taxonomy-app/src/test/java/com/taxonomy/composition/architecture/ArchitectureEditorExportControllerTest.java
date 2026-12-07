@@ -668,13 +668,14 @@ class ArchitectureEditorExportControllerTest {
         when(service.read(scope, HEAD, null)).thenReturn(new ArchitectureEditorService.Document(
                 Context.of(scope, HEAD), dsl, "HISTORICAL", List.of(), List.of(), 0, null, "GIT_CHECKPOINT"));
 
-        var response = exports.pdf("repo-a", "workspace-a", "draft", HEAD, null, null, null, "captured");
+        var response = exports.pdf("repo-a", "workspace-a", "draft", HEAD, null, null, null, "captured", () -> "  report-exporter ");
         var svg = exports.svg("repo-a", "workspace-a", "draft", HEAD, null, null, null, "captured");
         assertThat(svg.getBody()).contains("Captured source view", "PARTIAL", "snapshot-1", "Model status: accepted",
                         "Reviewed at checkpoint", "unrecorded", "Der Antrag wird digital erfasst.", "Nach Freigabe")
                 .doesNotContain("Only in a different source review.", "Belongs to snapshot two.", "Depth 0", ">0%</text>");
 
         try (var parsed = org.apache.pdfbox.Loader.loadPDF(response.getBody())) {
+            assertThat(parsed.getDocumentInformation().getAuthor()).isEqualTo("report-exporter");
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(parsed);
             assertThat(text).contains("Einsatzfähigkeit", "Führungssystem", "PARTIAL", "snapshot-1", "captured",
                             "Model status: accepted", "Reviewed at checkpoint", "unrecorded", "Der Antrag wird digital erfasst.", "Nach Freigabe")

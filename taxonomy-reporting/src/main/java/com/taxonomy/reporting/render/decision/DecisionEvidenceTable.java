@@ -4,12 +4,10 @@ import com.taxonomy.dto.RequirementOutcomeTrace;
 import com.taxonomy.extension.api.report.*;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReportPlugin;
-import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.ss.util.CellRangeAddress;
-import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+import com.taxonomy.reporting.render.document.TabularReportWriter;
+import com.taxonomy.reporting.render.document.ArchitectureInventoryTable;
 
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -31,21 +29,35 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             "input_state", "output_state", "required_evidence", "witness_indices_zero_based", "passage_index_zero_based",
             "start_utf16", "end_utf16_exclusive", "responsible", "reason");
     private static List<String> columns(DecisionRationaleReport report) {
-        if (report.administrativeReferences() == null) return HEADER;
         var columns = new ArrayList<>(HEADER);
-        columns.addAll(List.of("evidence_scope","administrative_catalogue_revision","source_scheme","external_id",
-                "source_title","source_version","source_uri","source_publisher","jurisdiction","source_release_status",
-                "matched_terms","external_source_sha256"));
+        if (report.administrativeReferences() != null) {
+            columns.addAll(List.of("evidence_scope","administrative_catalogue_revision","source_scheme","external_id",
+                    "source_title","source_version","source_uri","source_publisher","jurisdiction","source_release_status",
+                    "matched_terms","external_source_sha256"));
+        }
+        if (includesArchitecture(report)) {
+            ArchitectureInventoryTable.COLUMNS.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
+        }
+        if (report.requirementEvidence() != null && !report.requirementEvidence().architectureFragments().isEmpty()) {
+            columns.addAll(List.of("fragment_id", "fragment_edition", "fragment_role", "publication_title",
+                    "publication_edition", "publication_locator", "publication_url", "publication_statement"));
+        }
         return columns;
     }
 
     @Override public ReportRenderResult render(ReportRenderContext context) {
         var report = context.payloadAs(DecisionRationaleReport.class);
-        try { return new ReportRenderResult(excel ? workbook(report) : csv(report)); }
+        var table = new TabularReportWriter.Table("Requirement trace", columns(report), write -> rows(report, write, !excel));
+        try {
+            if (excel && includesArchitecture(report)) return new ReportRenderResult(ArchitectureInventoryTable.workbookWithGlossary(
+                    List.of(table), report.architecture().diagram(), DecisionReportLabels.forReport(report).german(),
+                    glossaryEvidence(report), report.requirement(), Map.of()));
+            return new ReportRenderResult(excel ? TabularReportWriter.workbook(List.of(table)) : TabularReportWriter.csv(table));
+        }
         catch (IOException ex) { throw new UncheckedIOException("Cannot export the requirement evidence table", ex); }
     }
 
-    private static void rows(DecisionRationaleReport report, Consumer<List<String>> write) {
+    private static void rows(DecisionRationaleReport report, Consumer<List<String>> write, boolean includeGlossaryUses) {
         var r = report.requirementEvidence();
         var base = new LinkedHashMap<String,String>();
         var m = report.metadata();
@@ -82,7 +94,28 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
                 row.accept(values);
             }
         }
+        writeArchitecture(report, row);
+        if (includeGlossaryUses && includesArchitecture(report))
+            ArchitectureInventoryTable.writeUses(report.architecture().diagram(), glossaryEvidence(report), report.requirement(),
+                    DecisionReportLabels.forReport(report).german(), row);
         if (r == null) return;
+        boolean german = DecisionReportLabels.forReport(report).german();
+        for (var match : r.architectureFragments()) {
+            for (var reference : match.references()) {
+                var values = new LinkedHashMap<String, String>();
+                values.put("row_kind", "fragment_reference");
+                values.put("fragment_id", match.id());
+                values.put("fragment_edition", match.version());
+                values.put("fragment_role", reference.role());
+                values.put("status", match.status().name());
+                values.put("publication_title", reference.title());
+                values.put("publication_edition", reference.edition());
+                values.put("publication_locator", reference.locator());
+                values.put("publication_url", reference.url());
+                values.put("publication_statement", german ? reference.statementDe() : reference.statementEn());
+                row.accept(values);
+            }
+        }
         for (var duty : r.duties()) {
             var v = new LinkedHashMap<String,String>();
             v.put("row_kind", "duty"); v.put("id", duty.id()); v.put("kind", duty.kind().name()); v.put("status", duty.state().name());
@@ -115,6 +148,24 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
         }
     }
 
+    private static com.taxonomy.dto.RequirementEvidenceRegister glossaryEvidence(DecisionRationaleReport report) {
+        return report.scope().options().includes(com.taxonomy.reporting.api.decision.DecisionReportOptions.Section.EVIDENCE)
+                ? report.requirementEvidence() : null;
+    }
+
+    private static boolean includesArchitecture(DecisionRationaleReport report) {
+        return report.architecture() != null && report.scope().options()
+                .includes(com.taxonomy.reporting.api.decision.DecisionReportOptions.Section.ARCHITECTURE);
+    }
+
+    private static void writeArchitecture(DecisionRationaleReport report, Consumer<Map<String,String>> row) {
+        var architecture = report.architecture();
+        if (!includesArchitecture(report)) return;
+        ArchitectureInventoryTable.writeElements(architecture.diagram(), architecture.nodeReasons(), report.scope().options().showResponsibilities(), row);
+        ArchitectureInventoryTable.writeRelations(architecture.diagram(), architecture.relationReasons(),
+                DecisionReportLabels.forReport(report).german(), row);
+    }
+
     private static void step(Consumer<Map<String,String>> row, RequirementOutcomeTrace.Outcome o, RequirementOutcomeTrace.Step s,
                              int sequence, com.taxonomy.dto.RequirementEvidenceRegister register) {
         var t = s.transfer();
@@ -131,68 +182,4 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
         v.put("start_utf16", Objects.toString(w.location().start(), "")); v.put("end_utf16_exclusive", Objects.toString(w.location().end(), "")); row.accept(v);
     }
 
-    private static byte[] csv(DecisionRationaleReport report) {
-        var columns = columns(report);
-        var contents = new StringBuilder();
-        contents.append(String.join(",", columns)).append(",csv_escaped_columns\r\n");
-        rows(report, cells -> {
-            var escaped = new ArrayList<String>();
-            for (int i = 0; i < cells.size(); i++) {
-                String value = cells.get(i);
-                // Preserve exact recoverability: this column lists cells with one protective quote prefixed.
-                if (!value.isEmpty() && ("=+-@\t\r\n".indexOf(value.charAt(0)) >= 0
-                        || !value.isBlank() && "=+-@".indexOf(value.stripLeading().charAt(0)) >= 0)) {
-                    value = "'" + value;
-                    escaped.add(columns.get(i));
-                }
-                contents.append('"').append(value.replace("\"", "\"\"")).append("\",");
-            }
-            contents.append(String.join(" ", escaped)).append("\r\n");
-        });
-        return contents.toString().getBytes(StandardCharsets.UTF_8);
-    }
-
-    private static byte[] workbook(DecisionRationaleReport report) throws IOException {
-        var columns = columns(report);
-        try (var wb = new SXSSFWorkbook(100); var out = new ByteArrayOutputStream()) {
-            Sheet sheet = wb.createSheet("Requirement trace");
-            var header = sheet.createRow(0);
-            var style = wb.createCellStyle(); style.setFillForegroundColor(IndexedColors.DARK_TEAL.getIndex());
-            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            var font = wb.createFont(); font.setBold(true); font.setColor(IndexedColors.WHITE.getIndex()); style.setFont(font);
-            for (int i = 0; i < columns.size() + 2; i++) {
-                String name = i < columns.size() ? columns.get(i) : i == columns.size() ? "logical_row" : "part";
-                var cell = header.createCell(i); cell.setCellValue(name); cell.setCellStyle(style);
-                sheet.setColumnWidth(i, 256 * (List.of("reason", "source_quote", "required_evidence", "condition", "input_state", "output_state").contains(name) ? 54 : 22));
-            }
-            sheet.createFreezePane(1, 1);
-            var body = wb.createCellStyle();
-            body.setWrapText(true);
-            body.setVerticalAlignment(VerticalAlignment.TOP);
-            int[] logical = {0}, physical = {0};
-            rows(report, cells -> {
-                logical[0]++;
-                // Long fields continue on subsequent physical rows with the same logical_row; every cell stays literal text.
-                int[] offsets = new int[cells.size()];
-                boolean more;
-                int part = 0;
-                do {
-                    more = false;
-                    var row = sheet.createRow(++physical[0]);
-                    for (int c = 0; c < cells.size(); c++) {
-                        String value = cells.get(c); int start = offsets[c], end = Math.min(value.length(), start + 32767);
-                        if (end < value.length() && Character.isHighSurrogate(value.charAt(end - 1))) end--;
-                        var cell = row.createCell(c);
-                        cell.setCellValue(value.substring(start, end));
-                        cell.setCellStyle(body);
-                        offsets[c] = end;
-                        more |= end < value.length();
-                    }
-                    row.createCell(cells.size()).setCellValue(logical[0]); row.createCell(cells.size() + 1).setCellValue(++part);
-                } while (more);
-            });
-            sheet.setAutoFilter(new CellRangeAddress(0, physical[0], 0, columns.size() + 1));
-            wb.write(out); return out.toByteArray();
-        }
-    }
 }

@@ -3,6 +3,9 @@ package com.taxonomy.reporting.render.decision;
 import com.taxonomy.reporting.api.document.DecisionTreeOverview;
 import com.taxonomy.reporting.render.document.DecisionTreeFigureRenderer;
 import com.taxonomy.reporting.render.document.RequirementReportText;
+import com.taxonomy.reporting.render.document.ElementCatalogueSources;
+import com.taxonomy.reporting.render.document.ArchitectureFigurePlanner;
+import com.taxonomy.reporting.render.document.ArchitectureFigureRenderer;
 import com.taxonomy.reporting.render.document.RequirementEvidenceSection;
 
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
@@ -95,6 +98,9 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 .append("</span></footer>");
 
         var options = report.scope().options();
+        var glossary = com.taxonomy.reporting.render.document.ReportGlossary.from(
+                options.includes(DecisionReportOptions.Section.ARCHITECTURE) ? report.architecture() : null, labels);
+        glossary.selectPassages(report.requirementEvidence(), report.requirement());
         var visibleTree = visibleTree(report);
         var nodeEvidence = new DecisionNodeEvidence(report);
         var reasonCodes = nodeEvidence.linkedReasonCodes();
@@ -115,6 +121,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) navigation.put("decision_chapters", labels.decisionChapters());
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) navigation.put("decision_evidence", labels.appendix());
         if (!reasonCodes.isEmpty()) navigation.put("decision_node_reasons", labels.recordedNodeReasons());
+        if (glossary.hasEntries()) navigation.put("report_architecture_glossary", glossary.title());
         if (options.contents() != DecisionReportOptions.Contents.NONE) {
             html.append("<nav aria-label=\"").append(attr(labels.contents())).append("\"><h2>").append(text(labels.contents())).append("</h2><ul>");
             navigation.forEach((id, title) -> html.append("<li><a href=\"#").append(id).append("\">").append(text(title)).append("</a></li>"));
@@ -151,14 +158,37 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 architecture.unresolvedGaps().forEach(gap -> html.append("<li>").append(text(com.taxonomy.export.GeneratedDiagnosticText.display(gap, labels.german()))).append("</li>"));
                 html.append("</ul>");
             }
+            var overview = ArchitectureFigurePlanner.overview(architecture.diagram(), architecture.scene());
+            var figure = new ArchitectureFigureRenderer().render(overview, report.languageTag(), options.showResponsibilities());
+            html.append("<figure class=\"architecture-figure\"><img alt=\"")
+                    .append(attr(figure.altDescription())).append("\" src=\"data:image/png;base64,")
+                    .append(java.util.Base64.getEncoder().encodeToString(figure.png()))
+                    .append("\"><figcaption>").append(text(figure.caption())).append("</figcaption></figure>");
             html.append("<table><thead><tr><th>").append(text(labels.node())).append("</th><th>")
                     .append(text(labels.titleLabel())).append("</th><th>").append(text(labels.score())).append("</th></tr></thead><tbody>");
-            architecture.elements().forEach(e -> html.append("<tr><td>").append(text(e.id())).append("</td><td>")
+            architecture.elements().forEach(e -> html.append("<tr><td>").append(glossary.htmlUse(e.id(), glossary.elementCaption())).append("</td><td>")
                     .append(text(e.title())).append("</td><td>")
                     .append(e.relevance() == null ? text(labels.notEvaluated()) : percent(e.relevance() * 100))
                     .append("</td></tr>"));
-            html.append("</tbody></table><ul>");
-            architecture.relations().forEach(e -> html.append("<li>").append(text(e.sourceId())).append(" → ").append(text(e.targetId())).append(" · ").append(text(e.type())).append("</li>"));
+            html.append("</tbody></table>");
+            if (architecture.elements().stream().anyMatch(element -> element.catalogueOrigin() != null)) {
+                html.append("<h3>").append(text(labels.catalogueAttribution())).append("</h3><table class=\"catalogue-sources\"><thead><tr>");
+                ElementCatalogueSources.headings(labels).forEach(label -> html.append("<th>").append(text(label)).append("</th>"));
+                html.append("</tr></thead><tbody>");
+                architecture.elements().stream().filter(element -> element.catalogueOrigin() != null).forEach(element -> {
+                    html.append("<tr>");
+                    ElementCatalogueSources.row(element.id(), element.catalogueOrigin()).forEach(value ->
+                            html.append("<td>").append(text(value)).append("</td>"));
+                    html.append("</tr>");
+                });
+                html.append("</tbody></table>");
+            }
+            html.append("<ul>");
+            architecture.relations().forEach(e -> {
+                String caption = glossary.relationCaption(e.sourceId(), e.targetId(), e.type());
+                html.append("<li>").append(glossary.htmlUse(e.sourceId(), caption)).append(" → ")
+                        .append(glossary.htmlUse(e.targetId(), caption)).append(" · ").append(text(e.type())).append("</li>");
+            });
             html.append("</ul>");
             if (!architecture.nodeReasons().isEmpty()) {
                 html.append("<div class=\"recorded-reasons\"><h3>").append(text(labels.recordedNodeReasons())).append("</h3>");
@@ -205,7 +235,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) { html.append("<div id=\"decision_chapters\">"); renderChapters(html, report, labels, visibleTree); html.append("</div>"); }
         renderRecordedReasons(html, nodeEvidence, labels);
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) { html.append("<div id=\"decision_evidence\">"); renderAppendix(html, report, labels);
-            RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german()); html.append("</div>"); }
+            RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german(), glossary); html.append("</div>"); }
+        glossary.writeHtml(html);
         AdministrativeReferenceSection.html(html, report.administrativeReferences(), labels.german());
         html.append("<section id=\"decision_source\" class=\"report-section source-notice\"><h2>")
                 .append(text(labels.reportProvenance())).append("</h2>");
@@ -567,7 +598,9 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 @media screen{.title-page{min-height:0;padding-bottom:1.5rem}.title-page .requirement-card{margin-top:1.4rem}
                     .report-scope,.source-passage-overview{padding:1rem clamp(20px,5vw,18mm)}.report-scope{background:#f6f8fa;border-block:1px solid var(--line)}
                     .report-scope p{margin:.15rem 0}.report-scope a{display:inline-block;margin-top:.4rem}.source-notice{overflow-wrap:anywhere}}
+                .architecture-figure{margin:1em 0;break-inside:avoid}.architecture-figure img{max-width:100%;height:auto}.catalogue-sources{table-layout:fixed;width:100%}.catalogue-sources td{overflow-wrap:anywhere;white-space:pre-wrap}
                 @media screen and (max-width:760px){.title-page h1{font-size:2rem}body{box-shadow:none}.title-page,.report-section{padding:28px 20px}.metadata-grid,.rationale-grid{grid-template-columns:1fr}.chapter-heading{display:block}.parent-score{display:inline-block;margin-top:12px}.running-footer{display:none}}
+                .architecture-figure{margin:1em 0;break-inside:avoid}.architecture-figure img{max-width:100%;height:auto}.catalogue-sources{table-layout:fixed;width:100%}.catalogue-sources td{overflow-wrap:anywhere;white-space:pre-wrap}
                 @media screen and (max-width:760px){.decision-table-scroll{overflow-x:auto}#architecture_figures p{overflow-wrap:anywhere}}
                 @media print{html,body{background:#fff;box-shadow:none;max-width:none}.running-footer{display:none}
                 @page{size:A4;margin:14mm 12mm 18mm;@bottom-left{content:"FOOTER_TEXT";width:145mm;font:8pt Arial,sans-serif;color:#485568}@bottom-right{content:PAGE_COUNTER;font:8pt Arial,sans-serif;color:#485568;white-space:nowrap}}.title-page,.report-section{padding:12mm 10mm 18mm}.title-page{min-height:255mm;padding:8mm}.title-page .brand-rule{margin-bottom:5mm}.title-page h1{font-size:30pt;margin:3mm 0}.title-page .subtitle{font-size:14pt;margin:2mm 0}.title-page .status{margin-top:3mm}.title-page .requirement-card{margin-top:5mm;padding:3mm 4mm}#decision_source .metadata-grid{margin-top:4mm}#decision_source .metadata-item{padding:2mm 3mm;font-size:10pt;break-inside:avoid}#decision_source>p{margin:.35em 0}}

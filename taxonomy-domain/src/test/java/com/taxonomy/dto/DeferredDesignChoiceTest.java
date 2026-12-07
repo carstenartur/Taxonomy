@@ -59,6 +59,21 @@ class DeferredDesignChoiceTest {
     }
 
     @Test
+    void reportsUnresolvedProcurementLimitsWithTheExactWording() {
+        for (String decision : List.of("Die örtlichen Wertgrenzen bleiben offen.",
+                "The local procurement thresholds remain unspecified.")) {
+            String prefix = "Bewertungsbericht 📄. ";
+            var trace = RequirementEvidenceRegister.freeze(prefix + decision, Map.of(), null, "").getOutcomeTrace();
+            assertEquals(List.of(new RequirementOutcomeTrace.SourceDecision(prefix.length(), prefix.length() + decision.length(), decision)),
+                    trace.sourceDecisions());
+        }
+        for (String settled : List.of("Die örtlichen Wertgrenzen bleiben gültig.",
+                "The local procurement office remains open.", "Die Wertgrenzen bleiben offen, falls der Ausschuss zustimmt.")) {
+            assertEquals(List.of(), RequirementEvidenceRegister.freeze(settled, Map.of(), null, "").getOutcomeTrace().sourceDecisions());
+        }
+    }
+
+    @Test
     void retainsObligationsPhysicalStateAndMixedOrConditionalDecisions() {
         for (String wording : List.of(
                 "Das Dateiformat muss nach der Prüfung festgelegt werden.",

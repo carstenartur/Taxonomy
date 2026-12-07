@@ -76,11 +76,14 @@ class NativeReferencePortfolioSessionTest {
 
     private String analyze(Path dir,String project,String requirement,String caseId,String model,String source) throws Exception {
         Files.createDirectory(dir);
-        var current = get(requirement).required("currentVersion");
+        var savedRequirement = get(requirement);
+        save(dir.resolve("project.json"), get(project));
+        save(dir.resolve("requirement.json"), savedRequirement);
+        var current = savedRequirement.required("currentVersion");
         assertThat(current.required("text").asString()).isEqualTo(source);
         long version = current.required("id").asLong(), started = System.nanoTime();
         Instant start = Instant.now();
-        var request = analysisRequest(version, candidateReview, architectureFragments);
+        var request = analysisRequest(version, candidateReview, architectureFragments, System.getProperty("taxonomy.reference.roots"));
         save(dir.resolve("analysis-request.json"), request);
         var job = post(requirement + "/analyses", request, null, 202);
         save(dir.resolve("admission.json"),job);
@@ -133,7 +136,7 @@ class NativeReferencePortfolioSessionTest {
         JsonNode snapshot = retainedSnapshot;
         String snapshotId = snapshot.required("summary").required("id").asString();
         var checks = new ArrayList<Executable>();
-        for (String format : List.of("json","html","docx")) {
+        for (String format : List.of("json","html","docx","csv","xlsx")) {
             checks.add(() -> {
                 var response = request("GET",project+"/snapshots/"+snapshotId+"/decision-report/"+format+"?language=de",null,null,200);
                 assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(snapshotId);
@@ -141,7 +144,7 @@ class NativeReferencePortfolioSessionTest {
                 Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
             });
         }
-        checks.add(() -> captureArchitectureReports(exports, project, snapshot));
+        checks.add(() -> captureArchitectureReports(exports, project, snapshot, source));
         assertAll("Recipient exports for snapshot " + snapshotId, checks);
         return previous;
     }
@@ -155,6 +158,17 @@ class NativeReferencePortfolioSessionTest {
     }
 
     static Map<String,Object> analysisRequest(long version, boolean candidateReview, boolean architectureFragments) {
+        return analysisRequest(version, candidateReview, architectureFragments, null);
+    }
+
+    static Map<String,Object> analysisRequest(long version, boolean candidateReview, boolean architectureFragments,
+            String configuredRoots) {
+        List<String> roots = candidateReview ? List.of("BP", "IP", "UA") : List.of();
+        if (configuredRoots != null) {
+            roots = java.util.Arrays.stream(configuredRoots.split(",", -1)).map(String::strip).toList();
+            if (Set.copyOf(roots).size() != roots.size() || !com.taxonomy.dsl.model.CatalogueDefinition.standard().rootCodes().containsAll(roots))
+                throw new IllegalArgumentException("Select distinct C3 roots in taxonomy.reference.roots");
+        }
         var request = new LinkedHashMap<String,Object>();
         request.put("provider","CUSTOM_OPENAI");
         request.put("analysisLanguage","de");
@@ -164,15 +178,14 @@ class NativeReferencePortfolioSessionTest {
         if (candidateReview) {
             request.put("candidateReview",true);
         }
-        if (candidateReview || architectureFragments) {
-            List<String> roots = candidateReview ? List.of("BP", "IP", "UA") : List.of();
+        if (candidateReview || architectureFragments || configuredRoots != null) {
             request.put("model", Map.of("scope", Map.of("taxonomyRoots", roots,
                     "mode", "FULL", "architectureFragments", architectureFragments)));
         }
         return request;
     }
 
-    private void captureArchitectureReports(Path exports, String project, JsonNode snapshot) throws Exception {
+    private void captureArchitectureReports(Path exports, String project, JsonNode snapshot, String originalRequirement) throws Exception {
         JsonNode summary = snapshot.required("summary");
         String id = summary.required("id").asString();
         JsonNode view = snapshot.required("analysis").path("architectureView");
@@ -196,7 +209,19 @@ class NativeReferencePortfolioSessionTest {
             } else {
                 if (format.equals("pdf")) {
                     assertThat(response.headers().firstValue("Content-Type")).contains("application/pdf");
-                    assertThat(new String(response.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+                    try (var pdf = org.apache.pdfbox.Loader.loadPDF(response.body())) {
+                        var properties = pdf.getDocumentInformation();
+                        assertThat(properties.getCreationDate()).as("PDF export time").isNotNull();
+                        assertThat(properties.getCreator()).as("PDF generator").isNotBlank();
+                        assertThat(pdf.getDocumentCatalog().getLanguage()).startsWith("de");
+                        var readerText = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf)
+                                .replaceAll("\\s+", " ").strip();
+                        assertThat(readerText).contains("Ausgangsanforderung", id);
+                        String original = originalRequirement.replaceAll("\\s+", " ").strip();
+                        int length = Math.min(50, original.length());
+                        assertThat(readerText).as("Start and end of the original requirement")
+                                .contains(original.substring(0, length), original.substring(original.length() - length));
+                    }
                 } else {
                     assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(id);
                 }
@@ -204,6 +229,12 @@ class NativeReferencePortfolioSessionTest {
             }
         }
         if (!empty && Boolean.getBoolean("taxonomy.reference.exchangeBundles")) {
+            for (String format : List.of("svg", "csv", "xlsx")) {
+                var response = request("GET", project + "/architecture-workbench/" + id + "." + format + "?language=de",
+                        null, null, 200);
+                assertThat(response.body()).isNotEmpty();
+                Files.write(exports.resolve("architecture." + format), response.body(), StandardOpenOption.CREATE_NEW);
+            }
             for (String format : List.of("archimate", "visio")) {
                 var response = request("GET", project + "/architecture-workbench/" + id + "." + format + ".zip",
                         null, null, 200);

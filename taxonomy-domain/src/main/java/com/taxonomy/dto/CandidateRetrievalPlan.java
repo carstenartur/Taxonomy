@@ -94,8 +94,7 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public void requireSource(String original) {
         if (original == null || !originalSha256.equals(StableIdentityHash.sha256(original)))
             throw new IllegalArgumentException("Candidate retrieval belongs to another original requirement");
-        if (architectureFragments.stream().flatMap(f -> f.roles().stream()).anyMatch(r -> r.evidence() != null && !r.evidence().matches(original)))
-            throw new IllegalArgumentException("Fragment wording differs from the original requirement");
+        architectureFragments.forEach(fragment -> fragment.requireSource(original));
         var passages = sourceSpans(original, policy);
         if (passages.size() != totalPassages || queries.size() != Math.min(MAX_QUERIES, totalPassages))
             throw new IllegalArgumentException("Candidate retrieval source coverage differs");

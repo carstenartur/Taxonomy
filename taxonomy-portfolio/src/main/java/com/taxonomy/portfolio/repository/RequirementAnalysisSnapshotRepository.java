@@ -39,7 +39,7 @@ public interface RequirementAnalysisSnapshotRepository
                 snapshot.requirementVersionId, analyzedVersion.versionNumber, snapshot.jobId,
                 snapshot.status, snapshot.provider, snapshot.modelName, snapshot.taxonomyFingerprint,
                 snapshot.promptFingerprint, snapshot.workspaceId, snapshot.branchName, snapshot.commitSha,
-                snapshot.createdAt, snapshot.durationMs, snapshot.warningCount, snapshot.errorMessage,
+                snapshot.createdAt, snapshot.durationMs, snapshot.warningCount, snapshot.errorMessage, snapshot.createdBy,
                 snapshot.analysisPayload, snapshot.gapAnalysisPayload, snapshot.patternDetectionPayload,
                 snapshot.recommendationPayload)
               from RequirementAnalysisSnapshot snapshot
@@ -56,7 +56,7 @@ public interface RequirementAnalysisSnapshotRepository
                 snapshot.requirementVersionId, analyzedVersion.versionNumber, snapshot.jobId,
                 snapshot.status, snapshot.provider, snapshot.modelName, snapshot.taxonomyFingerprint,
                 snapshot.promptFingerprint, snapshot.workspaceId, snapshot.branchName, snapshot.commitSha,
-                snapshot.createdAt, snapshot.durationMs, snapshot.warningCount, snapshot.errorMessage)
+                snapshot.createdAt, snapshot.durationMs, snapshot.warningCount, snapshot.errorMessage, snapshot.createdBy)
               from RequirementAnalysisSnapshot snapshot
               join snapshot.requirement requirement
               join snapshot.requirementVersion analyzedVersion
@@ -111,7 +111,7 @@ public interface RequirementAnalysisSnapshotRepository
                 snapshot.requirementVersionId, analyzedVersion.versionNumber, snapshot.jobId,
                 snapshot.status, snapshot.provider, snapshot.modelName, snapshot.taxonomyFingerprint,
                 snapshot.promptFingerprint, snapshot.workspaceId, snapshot.branchName, snapshot.commitSha,
-                snapshot.createdAt, snapshot.durationMs, snapshot.warningCount, snapshot.errorMessage)
+                snapshot.createdAt, snapshot.durationMs, snapshot.warningCount, snapshot.errorMessage, snapshot.createdBy)
               from RequirementAnalysisSnapshot snapshot
               join snapshot.requirement requirement
               join snapshot.requirementVersion analyzedVersion

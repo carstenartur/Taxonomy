@@ -378,7 +378,18 @@ public final class PortfolioDtos {
             Instant createdAt,
             long durationMs,
             int warningCount,
-            String errorMessage) {
+            String errorMessage,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            String createdBy) {
+        public SnapshotSummary(String id, Long projectId, Long requirementId, String requirementKey,
+                Long requirementVersionId, int requirementVersionNumber, String jobId, AnalysisStatus status,
+                String provider, String modelName, String taxonomyFingerprint, String promptFingerprint,
+                String workspaceId, String branchName, String commitSha, Instant createdAt, long durationMs,
+                int warningCount, String errorMessage) {
+            this(id, projectId, requirementId, requirementKey, requirementVersionId, requirementVersionNumber,
+                    jobId, status, provider, modelName, taxonomyFingerprint, promptFingerprint, workspaceId,
+                    branchName, commitSha, createdAt, durationMs, warningCount, errorMessage, null);
+        }
     }
 
     public record ElementMappingView(

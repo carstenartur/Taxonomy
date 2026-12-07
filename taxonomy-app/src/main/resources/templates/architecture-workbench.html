@@ -46,6 +46,10 @@
                 </select>
                 <button id="downloadArchitectureSvg" class="btn btn-sm btn-outline-light" type="button" th:text="#{workbench.ui.svg}">Download SVG</button>
                 <button id="downloadArchitecturePdf" class="btn btn-sm btn-warning" type="button" th:text="#{workbench.ui.pdf}">Download PDF</button>
+                <button id="downloadArchitectureExcel" class="btn btn-sm btn-outline-light" type="button" disabled
+                        th:text="#{workbench.ui.excelInventory}">Download Excel inventory</button>
+                <button id="downloadArchitectureCsv" class="btn btn-sm btn-outline-light" type="button" disabled
+                        th:text="#{workbench.ui.csvInventory}">Download CSV inventory</button>
                 <button id="downloadArchitectureWord" class="btn btn-sm btn-outline-light" type="button"
                         th:text="#{workbench.download.architectureWord}">Architecture Word</button>
                 <button id="downloadDecisionWord" class="btn btn-sm btn-outline-light" type="button"
@@ -188,6 +192,7 @@
         <section class="architecture-print-view" aria-labelledby="architecturePrintScope">
             <p id="architecturePrintScope" th:text="#{workbench.ui.printScope}">Displayed diagram and current selection</p>
             <div id="architecturePrintDiagram"></div>
+            <div id="architecturePrintInventory"></div>
         </section>
     </section>
 

@@ -1,5 +1,7 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
+
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -73,6 +75,7 @@ public final class LlmTransportMeter {
     }
 
     static void replay(String invocationId, String provider) {
+        RelationCallDispatch.start();
         Consumer<Observation> observer = observer();
         Journal journal = journal();
         if ((observer == null && journal == null) || invocationId == null) return;

@@ -30,6 +30,7 @@ public class I18nConfig {
             "messages_task_focus",
             "messages_impact_map",
             "messages_architecture_editor",
+            "messages_architecture_fragments",
             "messages_integrations",
             "messages_dsl_reading",
             "messages_sparx_export");

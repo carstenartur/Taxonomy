@@ -2,6 +2,8 @@
 
 Dieses Drehbuch verbindet den [Abnahmelauf für eine konkrete Organisation](#organisationsabnahme) mit den technischen Prüfschritten A–J. Ein Ergebnis gilt erst mit einem zugehörigen Laufprotokoll und gespeicherter Evidenz. Die drei technischen Referenzfälle stehen in [reference-architecture-cases.json](reference-architecture-cases.json). Die Quelle beschreibt ein Referenzmuster; zusätzliche Testannahmen sind gesondert gekennzeichnet.
 
+Der [Prüflauf vom 6. Dezember 2026](../qa/2026-12-06-reference-and-export-rerun.md) dokumentiert die erneute fachliche Prüfung, die Übergaben an die Lesewerkzeuge und die nachgestellten Fehlerfälle.
+
 Der [Fachablauf mit zwei Empfängern](cross-sector-acceptance/source-process/README.md) prüft getrennt, ob Haupt- und Ausnahmeweg aus dem Original nachvollziehbar sind und ob das Katalogmodell ihre Umsetzung belegt.
 
 Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwendung eingegeben. `oracle`, Quellen, Erwartungsfunktionen und Prüfkriterien bleiben vom antwortenden Modell getrennt. Der Prüfer erhält sie erst zur Auswertung. Ein identischer Graph oder bestimmte Katalog-IDs sind nicht vorgeschrieben.
@@ -209,6 +211,8 @@ Der Erfassungsordner enthält die genaue Auftragsanfrage. Mit
 vorhandene Architektur zusätzlich die ArchiMate- und Visio-Workbench-ZIPs
 und prüft Snapshot-ID sowie SHA-256 der empfangenen Bytes. Die Prüfung im
 Empfängerwerkzeug wird für das konkrete Dateipaar getrennt protokolliert.
+
+Für die [Quellenbausteine Archivübernahme und Vergabe](fragment-reuse/source-pilots/README.md) können die Katalogbereiche über `-Dtaxonomy.reference.roots=CR,BR` bzw. `-Dtaxonomy.reference.roots=BP,IP` gewählt werden. Für beide Vergleichsarme dieselben Bereiche angeben. Die gespeicherte Auftragsanfrage enthält die tatsächlich übergebene Auswahl.
 
 Nach V1 startet die Synthese. Der Operator prüft `synthesis.json` und `proposal-to-review.json`, einschließlich etwaiger Fehler und offener Fragen. Er legt atomar eine `reviewed.json` ab, die `proposalId`, numerische `revision` und `rationale` enthält. Das optionale Feld `text` legt eine bewusst editierte Fassung fest. Nach Erzeugung der Vorschau `preview.json` prüfen. Zur ausdrücklichen Übernahme `confirmation.json` mit deren exaktem `hash`, `confirmed: true` und der bewussten Entscheidung `acknowledgeWarnings` schreiben. Die tatsächlichen Zeitaufwände der redaktionellen Bearbeitung separat stoppen. Der Test sichert die Übernahmequittung und wiederholt die Analyse auf der neuen Version. Für Varianten mit einzeln beantworteten Rückfragen die Schritte D–F des Drehbuchs ausführen.
 
@@ -442,6 +446,14 @@ und visuellen Befund. Für eine Behauptung über „alle“ die angebotenen Komp
 inventarisieren und mit diesen Zeilen abgleichen. Automatischer Strukturtest, Aufruf im Zielprogramm und
 menschliche Sichtprüfung erhalten getrennte Angaben. Bei einer Stichprobe die gesehenen Seiten nennen.
 
+**Abnahme des Architektur-PDF als eigenständiger Bericht**
+
+1. Das PDF über den regulären Download für den gewählten Modellstand erzeugen. Den vollständigen Wortlaut der Ausgangsanforderung mit der gespeicherten Version vergleichen. Auf Seite 1 müssen Leser den Zweck, den Analysezustand und die Quelle erkennen können.
+2. Analysezeitpunkt, Exportzeitpunkt einschließlich Zeitzone, ausführendes Konto, Softwareversion und gegebenenfalls Modellkennung mit dem Laufprotokoll vergleichen. Bei historischen Daten beobachtete technische Konten und belegte fachliche Urheberschaft unterscheiden. Die ausgegebene PDF-Datei zusätzlich auf ihre Dokumenteigenschaften prüfen.
+3. Jede Seite vollständig rendern. Seitenübersicht und Einzelseiten lesen, einschließlich Nachweisen, Fortsetzungen und letzter Seite. Auf Schriftgröße im vorgesehenen Papierformat, Zeilenlänge, Zwischenüberschriften, Abstände, Seitenwechsel, überdeckte Pfeile und verwaiste Einzelzeilen achten. Die Sichtprüfung gilt für die protokollierte Datei mit ihrer SHA-256-Prüfsumme.
+4. Die gewählte Berichtssprache an Überschriften, Ebenen, Beziehungstypen, Status und Feldbezeichnungen prüfen. Originalquellen, wörtliche Zitate und benutzerverfasste Namen müssen erkennbar sein. Eine Begründung mit identischem Wortlaut unter mehreren Feldnamen, leere Datenfelder und abgeschnittene Pflichtangaben als Mangel protokollieren.
+5. Eine fachlich entscheidende Pflicht aus der Anforderung bis zum gespeicherten Nachweis verfolgen. Festhalten, ob sie im Architekturentwurf belegt, nur vorgeschlagen oder offen ist. Der [Beschaffungsfall mit Beispiel-PDF und Prüfskript](fragment-reuse/source-pilots/export-formats/README.md) verwendet die dokumentierte Zuschlagsentscheidung als solche Pflicht.
+
 - Beim gespeicherten FLOOD-Snapshot gehören Word-Architekturbericht und Entscheidungsberichte zum gespeicherten Graphen.
   Die aus Scores erzeugten Berichte in HTML, Markdown und JSON stammen im Szenario aus `POST /api/report/{format}`
   mit `minScore=50`. Für beide Quellen die tatsächlichen Element- und Beziehungszahlen festhalten. Im Szenariopaket
@@ -528,3 +540,12 @@ Wiederholung: Build, neue Operation, Ergebnis, verbleibende Grenze:
 ```
 
 Abschluss erst nach expliziter Abdeckung aller ausgeführten Schritte. Nicht gestartete Fälle, Quellenmodi, Ansichten, Zielprogramme und Standardprüfungen einzeln benennen. Ergebnisse automatisierter Protokollprüfungen und tatsächlich abgeschlossene Referenzfälle mit eigenen Zählern ausweisen. Für Aussagen zur Architekturqualität ist die unabhängige Bewertung der gespeicherten Funktion, der gerichteten Pfade und der Bedingungen erforderlich. Leistungs- und Zertifizierungsaussagen brauchen ihre jeweils eigene Prüfbasis.
+
+
+### Verlinkte Glossare fachlich und visuell prüfen
+
+Beim kleinen Beschaffungsfall und einem größeren Modell dieselbe gespeicherte Architektur mit und ohne Katalogtexte exportieren. Anforderung, Umfang, Sprache und Modellrevision dokumentieren. Nur zum ausgewählten Katalogstand gehörende Beschreibungen, Aliasse und Quellen am Element erwarten. Eine mehrdeutige Abkürzung, zwei gleichlautende Textstellen, ein unverbundenes Element und eine fehlende Beschreibung in der Berichtssprache als Gegenproben verwenden.
+
+Word, PDF und HTML vollständig öffnen. Jeweils von einer Textstelle zur Begriffserläuterung und von dort genau zum zugehörigen Absatz zurückspringen. Auch eine Diagrammkarte und zwei Beziehungen mit gemeinsamem Element kontrollieren. In einer langen Datei die Navigation nach einem Seitenumbruch wiederholen. Bei Word den gedruckten PDF-Export gesondert öffnen. In CSV und JSON die dokumentierten Kennungen auflösen. In Excel auch nach überlangen mehrzeiligen Einträgen das tatsächliche Ziel der Zellverknüpfung prüfen. In Visio, ArchiMate und den Modellübergaben die Originaltexte beim Lesen und erneuten Speichern vergleichen. Ein PNG in Druckgröße auf Lesbarkeit prüfen.
+
+Für die Zeitmessung die reine Dokumenterzeugung einschließlich Satz, Verweisen und Schreiben der Dateien messen. Beide Varianten im selben Prozess vorwärmen, die Reihenfolge abwechseln und Messwerte einschließlich der paarweisen Unterschiede dokumentieren. Die Zahl der Elemente, Beziehungen, Glossareinträge und zusätzlichen Seiten festhalten. [Referenzpaket und Prüfprogramme](fragment-reuse/source-pilots/export-formats/README.md)

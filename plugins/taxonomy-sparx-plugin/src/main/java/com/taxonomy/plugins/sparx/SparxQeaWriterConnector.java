@@ -50,5 +50,7 @@ public final class SparxQeaWriterConnector implements AdmbwQeaExport {
     }
 
     @Override public boolean supportsAssessedRequirementTags() { return true; }
+    @Override public boolean supportsGlossary() { return true; }
+    @Override public boolean supportsCatalogueOrigins() { return true; }
     @Override public boolean supportsCoverageNotes() { return true; }
 }

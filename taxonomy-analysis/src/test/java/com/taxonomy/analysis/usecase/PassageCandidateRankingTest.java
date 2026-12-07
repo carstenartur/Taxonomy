@@ -149,6 +149,20 @@ class PassageCandidateRankingTest {
                 .containsExactlyElementsOf(nodes.subList(0, 16).stream().map(Node::code).toList());
     }
 
+    @Test void wholeRequirementScoresOrderRootTurnsWithoutReplacingTheirPassageCandidates() {
+        var nodes = List.of(node("IP-first", "IP", "IP", true), node("UA-passage", "UA", "UA", true),
+                node("BP-first", "BP", "BP", true), node("UA-second", "UA", "UA", true),
+                node("CR-prepared", "CR", "CR", true));
+        var whole = new Ranking("CATALOGUE_LEXICAL", List.of(
+                new Node("UA-second", "UA", "UA", "UA", "UA", 9d, "SUBSTANTIVE", true, 1),
+                nodes.get(0), nodes.get(2)), List.of());
+
+        assertThat(Ranking.fairCandidates(nodes, whole)).extracting(Node::code)
+                .containsExactly("UA-passage", "BP-first", "IP-first", "CR-prepared", "UA-second");
+        assertThat(Ranking.fairCandidates(nodes)).extracting(Node::code)
+                .containsExactly("BP-first", "CR-prepared", "IP-first", "UA-passage", "UA-second");
+    }
+
     @Test void repeatedPassagesReuseOnlyLocalRetrievalAndKeepEverySourceOccurrence() {
         String text = "Same requirement. Same requirement. Same requirement.";
         var calls = new ArrayList<String>();

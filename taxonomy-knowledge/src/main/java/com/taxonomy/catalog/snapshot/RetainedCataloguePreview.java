@@ -17,7 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 /** Reopens the retained archive for every caller. Passage search results are private to the admitted requirement and immutable index. */
 @Service
@@ -132,6 +131,17 @@ public class RetainedCataloguePreview {
             return prepareFragments(original, model).architectureFragments(admittedCodes, recorded);
         }
 
+        public com.taxonomy.dto.CatalogueElementOrigin catalogueOrigin(String code, String root, String edition) {
+            var row = index.node(code);
+            return row == null || row.level() <= 0 || !row.taxonomyRoot().equals(root) ? null :
+                    com.taxonomy.dto.CatalogueElementOrigin.of(row.source(), row.reference(), edition);
+        }
+
+        public com.taxonomy.dto.CatalogueTerm catalogueTerm(String code, String root) {
+            var row = index.node(code);
+            return row == null || !row.taxonomyRoot().equals(root) ? null : index.term(code);
+        }
+
         RootCatalogueSnapshot.Node node(String code) {
             return index.node(code);
         }
@@ -146,16 +156,7 @@ public class RetainedCataloguePreview {
 
         /** English review notes for admitted candidates of this exact frozen publication. */
         public Map<String, String> scopeNotes(Set<String> admittedCodes) {
-            var notes = new TreeMap<String, String>();
-            for (var root : snapshot) {
-                for (var node : root.nodes()) {
-                    if (admittedCodes.contains(node.code())) {
-                        CatalogueSearchVocabulary.lookup(root, node).ifPresent(entry ->
-                                notes.put(node.code(), entry.english().distinction()));
-                    }
-                }
-            }
-            return Map.copyOf(notes);
+            return index.scopeNotes(admittedCodes);
         }
 
         public void prepare() {

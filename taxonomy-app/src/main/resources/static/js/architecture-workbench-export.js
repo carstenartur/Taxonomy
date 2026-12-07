@@ -67,6 +67,8 @@
 
     bind('downloadArchitectureSvg', ArchitectureWorkbenchApi.svgUrl);
     bind('downloadArchitecturePdf', ArchitectureWorkbenchApi.pdfUrl);
+    bind('downloadArchitectureCsv', ArchitectureWorkbenchApi.csvUrl);
+    bind('downloadArchitectureExcel', ArchitectureWorkbenchApi.excelUrl);
     bind('downloadArchitectureWord', ArchitectureWorkbenchApi.architectureWordUrl);
     bind('downloadSourceCoverage', function (projectId, snapshotId, selected) {
         const checkpoint = document.getElementById('sourceCoverageCheckpoint');

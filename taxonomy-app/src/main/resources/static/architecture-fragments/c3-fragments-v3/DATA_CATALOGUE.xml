@@ -1,0 +1,191 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="id-taxonomy-ref-data-catalogue-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Datensätze über Metadaten finden</name>
+  <name xml:lang="en">Discover datasets through metadata</name>
+  <documentation xml:lang="de">Der Katalog zeigt berechtigten Personen beschriebene Datensätze. Ob die Registrierung einen eigenen DCAT-Katalogeintrag erhält, wird mit dem Metadatenprofil entschieden.
+
+Übertragbarer Entwurf. Kanten sind Modellierungsvorschläge. C3-Zuordnungen sind fachliche Kandidaten.
+
+[1] Data Strategy for the Alliance, PO(2025)0049 (2025), § 12, Discoverable and Accessible — Ein Datensatz soll über interoperable Metadaten registriert und für berechtigte Nutzer auffindbar sein. Der Zugang zu seinem Inhalt ist eine eigene Entscheidung. https://www.nato.int/en/about-us/official-texts-and-resources/official-texts/2025/05/05/data-strategy-for-the-alliance
+
+[2] Data Catalog Vocabulary (DCAT), W3C Recommendation, 2024-08-22 (v3), §§ 6.3.7, 6.5 — Ergänzende Modellierungsoption: Ein eigener Katalogeintrag kann die Registrierung einer Ressource dokumentieren. DCAT lässt diesen Eintrag optional. https://www.w3.org/TR/2024/REC-vocab-dcat-3-20240822/#Class:Catalog_Record
+
+Abnahmeprüfung — Findet eine berechtigte Nutzerin einen registrierten Testdatensatz anhand seiner Metadaten?
+
+Abnahmeprüfung — Kann ein Katalogtreffer angezeigt werden, während der Zugriff auf den Inhalt gemäß separater Berechtigung beschränkt bleibt?
+
+Projektentscheidung — Wer pflegt die Metadaten und welche Zielgruppen dürfen welche Katalogeinträge sehen?</documentation>
+  <documentation xml:lang="en">The catalogue lets authorized people find described datasets. The metadata profile determines whether registration has its own DCAT catalog record.
+
+Reusable design. Edges are proposed modelling choices. C3 mappings are candidates for review.
+
+[1] Data Strategy for the Alliance, PO(2025)0049 (2025), § 12, Discoverable and Accessible — Interoperable metadata registers a dataset and makes it discoverable to authorized users. Access to its content is a separate decision. https://www.nato.int/en/about-us/official-texts-and-resources/official-texts/2025/05/05/data-strategy-for-the-alliance
+
+[2] Data Catalog Vocabulary (DCAT), W3C Recommendation, 2024-08-22 (v3), §§ 6.3.7, 6.5 — Supplementary modelling option: a separate catalog record can describe resource registration. DCAT makes this record optional. https://www.w3.org/TR/2024/REC-vocab-dcat-3-20240822/#Class:Catalog_Record
+
+Acceptance check — Can an authorized user discover a registered test dataset using its metadata?
+
+Acceptance check — Can discovery return a catalog result while a separate permission still restricts access to the content?
+
+Project decision — Who maintains metadata, and which audiences may see each catalogue entry?</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-data-catalogue-submitter" xsi:type="BusinessRole">
+      <name xml:lang="de">Daten bereitstellende Stelle</name>
+      <name xml:lang="en">Data publisher</name>
+    </element>
+    <element identifier="id-taxonomy-ref-data-catalogue-registry" xsi:type="ApplicationService">
+      <name xml:lang="de">Metadaten registrieren</name>
+      <name xml:lang="en">Register metadata</name>
+      <documentation xml:lang="de">Mögliche fachliche Zuordnung zu CR-1100 (Metadata Repository Services), C3 25AUG2025, Core Services!A101.</documentation>
+      <documentation xml:lang="en">Candidate mapping to CR-1100 (Metadata Repository Services), C3 25AUG2025, Core Services!A101.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-candidate-code">
+          <value>CR-1100</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-candidate-uuid">
+          <value>b4217d76-3d0e-4f21-9243-cc2a404ce745</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-catalogue-state">
+          <value>approved</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-data-catalogue-metadata" xsi:type="DataObject">
+      <name xml:lang="de">Metadaten des Datensatzes</name>
+      <name xml:lang="en">Dataset metadata</name>
+    </element>
+    <element identifier="id-taxonomy-ref-data-catalogue-lookup" xsi:type="ApplicationService">
+      <name xml:lang="de">Datensätze finden</name>
+      <name xml:lang="en">Find datasets</name>
+      <documentation xml:lang="de">Mögliche fachliche Zuordnung zu CR-1141 (Data Discovery Services), C3 25AUG2025, Core Services!A34.</documentation>
+      <documentation xml:lang="en">Candidate mapping to CR-1141 (Data Discovery Services), C3 25AUG2025, Core Services!A34.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-candidate-code">
+          <value>CR-1141</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-candidate-uuid">
+          <value>a3bb9c22-2b1b-4c4b-9a84-0d352ef61ba9</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-catalogue-state">
+          <value>approved</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-data-catalogue-consumer" xsi:type="BusinessRole">
+      <name xml:lang="de">Berechtigte datennutzende Person</name>
+      <name xml:lang="en">Authorized data consumer</name>
+    </element>
+    <element identifier="id-taxonomy-ref-data-catalogue-dataset" xsi:type="DataObject">
+      <name xml:lang="de">Beschriebener Datensatz</name>
+      <name xml:lang="en">Described dataset</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-data-catalogue-r-registry-submitter" source="id-taxonomy-ref-data-catalogue-registry" target="id-taxonomy-ref-data-catalogue-submitter" xsi:type="Serving">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-basis">
+          <value>DESIGN_OPTION</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-source">
+          <value>Data Strategy for the Alliance, PO(2025)0049 (2025), § 12, Discoverable and Accessible</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-data-catalogue-r-registry-metadata" source="id-taxonomy-ref-data-catalogue-registry" target="id-taxonomy-ref-data-catalogue-metadata" xsi:type="Access" accessType="Write">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-source">
+          <value>Data Strategy for the Alliance, PO(2025)0049 (2025), § 12, Discoverable and Accessible</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-data-catalogue-r-lookup-metadata" source="id-taxonomy-ref-data-catalogue-lookup" target="id-taxonomy-ref-data-catalogue-metadata" xsi:type="Access" accessType="Read">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-source">
+          <value>Data Strategy for the Alliance, PO(2025)0049 (2025), § 12, Discoverable and Accessible</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-data-catalogue-r-lookup-consumer" source="id-taxonomy-ref-data-catalogue-lookup" target="id-taxonomy-ref-data-catalogue-consumer" xsi:type="Serving">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-source">
+          <value>Data Strategy for the Alliance, PO(2025)0049 (2025), § 12, Discoverable and Accessible</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-data-catalogue-r-metadata-dataset" source="id-taxonomy-ref-data-catalogue-metadata" target="id-taxonomy-ref-data-catalogue-dataset" xsi:type="Association">
+      <name xml:lang="de">Beschreibt</name>
+      <name xml:lang="en">Describes</name>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-data-catalogue-p-source">
+          <value>Data Catalog Vocabulary (DCAT), W3C Recommendation, 2024-08-22 (v3), §§ 6.3.7, 6.5</value>
+        </property>
+      </properties>
+    </relationship>
+  </relationships>
+  <propertyDefinitions>
+    <propertyDefinition identifier="id-taxonomy-ref-data-catalogue-p-catalogue-state" type="string">
+      <name>Reference.C3CatalogueState</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-data-catalogue-p-candidate-code" type="string">
+      <name>Reference.C3CandidateCode</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-data-catalogue-p-candidate-uuid" type="string">
+      <name>Reference.C3CandidateUUID</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-data-catalogue-p-status" type="string">
+      <name>taxonomy.reviewStatus</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-data-catalogue-p-basis" type="string">
+      <name>Reference.RelationshipBasis</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-data-catalogue-p-source" type="string">
+      <name>Reference.SourceLocator</name>
+    </propertyDefinition>
+  </propertyDefinitions>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-data-catalogue-view" xsi:type="Diagram">
+        <name xml:lang="de">Datensätze über Metadaten finden</name>
+        <name xml:lang="en">Discover datasets through metadata</name>
+        <node identifier="id-taxonomy-ref-data-catalogue-n-submitter" elementRef="id-taxonomy-ref-data-catalogue-submitter" x="40" y="40" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-data-catalogue-n-registry" elementRef="id-taxonomy-ref-data-catalogue-registry" x="40" y="205" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-data-catalogue-n-metadata" elementRef="id-taxonomy-ref-data-catalogue-metadata" x="380" y="205" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-data-catalogue-n-lookup" elementRef="id-taxonomy-ref-data-catalogue-lookup" x="720" y="205" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-data-catalogue-n-consumer" elementRef="id-taxonomy-ref-data-catalogue-consumer" x="720" y="40" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-data-catalogue-n-dataset" elementRef="id-taxonomy-ref-data-catalogue-dataset" x="380" y="370" w="256" h="68" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-data-catalogue-c-registry-submitter" relationshipRef="id-taxonomy-ref-data-catalogue-r-registry-submitter" source="id-taxonomy-ref-data-catalogue-n-registry" target="id-taxonomy-ref-data-catalogue-n-submitter" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-data-catalogue-c-registry-metadata" relationshipRef="id-taxonomy-ref-data-catalogue-r-registry-metadata" source="id-taxonomy-ref-data-catalogue-n-registry" target="id-taxonomy-ref-data-catalogue-n-metadata" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-data-catalogue-c-lookup-metadata" relationshipRef="id-taxonomy-ref-data-catalogue-r-lookup-metadata" source="id-taxonomy-ref-data-catalogue-n-lookup" target="id-taxonomy-ref-data-catalogue-n-metadata" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-data-catalogue-c-lookup-consumer" relationshipRef="id-taxonomy-ref-data-catalogue-r-lookup-consumer" source="id-taxonomy-ref-data-catalogue-n-lookup" target="id-taxonomy-ref-data-catalogue-n-consumer" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-data-catalogue-c-metadata-dataset" relationshipRef="id-taxonomy-ref-data-catalogue-r-metadata-dataset" source="id-taxonomy-ref-data-catalogue-n-metadata" target="id-taxonomy-ref-data-catalogue-n-dataset" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

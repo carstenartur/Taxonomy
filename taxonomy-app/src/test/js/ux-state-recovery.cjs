@@ -70,8 +70,15 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
         f.element('div','analysisPreview' + id);
     const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,associations:[],nodes:[
         {code:'CR-1065',taxonomyRoot:'CR',nameEn:'Workflow',architectureCandidate:true,retrievalProvenance:'ARCHITECTURE_FRAGMENT'}
-    ], architectureFragments:[{id:'APPLICATION_DECISION',version:'c3-fragments-v2',status:'SUGGESTED',roles:[{id:'review',required:true,finding:'PRESENT',
+    ], architectureFragments:[{id:'ARCHIVE_TRANSFER',version:'c3-fragments-v3',status:'INCOMPLETE',roles:[],candidates:[]},
+        {id:'APPLICATION_DECISION',version:'c3-fragments-v2',status:'SUGGESTED',roles:[{id:'review',required:true,finding:'PRESENT',
         evidence:{start:offset,end:offset + quotation.length,exactText:quotation}}],candidates:[{code:'CR-1065',role:'review'}]},
+        {id:'DATA_CATALOGUE',version:'c3-fragments-v3',status:'SUGGESTED',roles:[],candidates:[{code:'IP-1158',role:'metadata',catalogueState:'draft'}],
+            references:[{role:'metadata',title:'DCAT',edition:'3',locator:'§ 6',url:'https://www.w3.org/TR/vocab-dcat-3/',
+                statementDe:'Ein Datensatz kann mehrere Distributionen haben.',statementEn:'A dataset can have multiple distributions.'}],
+            checks:[{de:'Katalog nach Titel durchsuchen.',en:'Search the catalogue by title.'}],
+            questions:[{de:'Welche Metadaten sind verpflichtend?',en:'Which metadata are mandatory?'}]},
+        {id:'PROCUREMENT_AWARD',version:'c3-fragments-v3',status:'PROFILE_SUPPRESSED',roles:[],candidates:[]},
         {id:'RESOURCE_BOOKING',version:'c3-fragments-v2',status:'EXCLUDED',roles:[],candidates:[]},
         {id:'WAITLIST_OFFER',version:'c3-administrative-fragments-v1',status:'SUGGESTED',roles:[],candidates:[]}]};
     const window = {location:{hash:'#analyze'}, TaxonomyI18n:{t:key=>key,resolveUrl:path=>'/tenant' + path},
@@ -89,8 +96,19 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     assert.equal(sent[0].architectureFragments,true);
     const region = f.document.getElementById('analysisPreviewFragments');
     assert.equal(region.hidden,false);
+    const headings = region.querySelectorAll('summary').map(n => n.textContent);
+    assert.match(headings[0], /APPLICATION_DECISION.*SUGGESTED/);
+    assert.match(headings[1], /DATA_CATALOGUE.*SUGGESTED/);
     const downloads = f.all.filter(n => n.tagName === 'a' && n.download);
-    assert.equal(downloads.length, 1, 'Excluded and older matches cannot offer a current reference model');
+    assert.equal(downloads.length, 2, 'Downloads require a suggested match and a shipped model for that edition');
+    assert.equal(downloads[1].href, '/tenant/architecture-fragments/c3-fragments-v3/DATA_CATALOGUE.xml');
+    const sources = region.querySelectorAll('a').filter(a => a.href === 'https://www.w3.org/TR/vocab-dcat-3/');
+    assert.equal(sources.length,1);
+    assert.match(sources[0].textContent,/DCAT · 3 · § 6/);
+    assert.ok(region.querySelectorAll('li').some(item => item.textContent.includes('Ein Datensatz kann mehrere Distributionen haben.')));
+    assert.ok(region.querySelectorAll('li').some(item => item.textContent.includes('IP-1158 · analysis.preview.fragments.catalogueState.draft')));
+    assert.ok(region.querySelectorAll('li').some(item => item.textContent === 'Katalog nach Titel durchsuchen.'));
+    assert.ok(region.querySelectorAll('li').some(item => item.textContent === 'Welche Metadaten sind verpflichtend?'));
     const reference = downloads[0];
     assert.equal(reference.download, 'APPLICATION_DECISION.xml');
     assert.equal(reference.href, '/tenant/architecture-fragments/c3-fragments-v2/APPLICATION_DECISION.xml');
@@ -1493,6 +1511,16 @@ test('new requirement writes capture AI language for automatic analysis without 
 const liveDecisionSource = {repositoryId: 'repo-reports', workspaceId: 'ws-reports', branch: 'review'};
 const liveDecisionPath = '/api/decision-report/docx?repositoryId=repo-reports&workspaceId=ws-reports&branch=review';
 
+function openLiveDecisionReport(context) {
+    const browse = source('core/taxonomy-browse.js');
+    const start = browse.indexOf("        if (btnId === 'exportDecisionReportDocx') {");
+    const closingBrace = "\n        }\n";
+    const end = browse.indexOf(closingBrace, start);
+    assert.ok(start >= 0 && end > start, 'actual live-analysis export handler is available');
+    const handler = browse.slice(start, end + closingBrace.length);
+    vm.runInContext(`(function () {const btnId='exportDecisionReportDocx';${handler}})();`, context);
+}
+
 test('live-analysis export cancellation reaches the real API client transport', async () => {
     const f = dom();
     f.element('textarea', 'businessText').value = 'Current requirement';
@@ -1520,11 +1548,7 @@ test('live-analysis export cancellation reaches the real API client transport', 
     canonicalFixture.install(context, ['api/reference-api.js', 'api/analysis-api.js', 'api/export-api.js', 'api/proposals-api.js', 'api/search-api.js', 'api/relations-api.js']);
     installReportCapabilities(window);
     vm.runInContext(source('shared/decision-export-dialog.js'), context);
-    const browse = source('core/taxonomy-browse.js');
-    const start = browse.indexOf("if (btnId === 'exportDecisionReportDocx') {");
-    const end = browse.indexOf("if (btnId === 'exportReportMd'", start);
-    assert.ok(start >= 0 && end > start, 'actual live-analysis export handler is available');
-    vm.runInContext(`(function () {const btnId='exportDecisionReportDocx';${browse.slice(start, end)}})();`, context);
+    openLiveDecisionReport(context);
     await tick();
     const dialog = f.document.body.querySelector('dialog');
     const pending = dialog.querySelector('form').fire('submit');
@@ -1583,11 +1607,7 @@ async function liveReportBodyFixture(formats, bodyOptions) {
     installReportCapabilities(window);
     if (formats) window.TaxonomyCapabilities = {load:async () => ({reports:formats}), formats:items => items};
     vm.runInContext(source('shared/decision-export-dialog.js'), context);
-    const browse = source('core/taxonomy-browse.js');
-    const start = browse.indexOf("if (btnId === 'exportDecisionReportDocx') {");
-    const end = browse.indexOf("if (btnId === 'exportReportMd'", start);
-    assert.ok(start >= 0 && end > start);
-    vm.runInContext(`(function () {const btnId='exportDecisionReportDocx';${browse.slice(start, end)}})();`, context);
+    openLiveDecisionReport(context);
     await tick();
     return {...f, window, transfer, timers, dialog: f.document.body.querySelector('dialog')};
 }

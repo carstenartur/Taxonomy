@@ -1,5 +1,7 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
+
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -164,8 +166,10 @@ public class GeminiGateway implements LlmGateway {
         return requestAdmission.execute(() -> {
             AnalysisRunControl.phase("LLM_REQUEST", null);
             return LlmTransportMeter.exchange(invocation, "GEMINI", attempt, objectMapper,
-                    () -> restTemplate.exchange(providerConfig.getGeminiUrl() + apiKey,
-                            HttpMethod.POST, entity, String.class));
+                    () -> {
+                        RelationCallDispatch.start();
+                        return restTemplate.exchange(providerConfig.getGeminiUrl() + apiKey, HttpMethod.POST, entity, String.class);
+                    });
         });
     }
 

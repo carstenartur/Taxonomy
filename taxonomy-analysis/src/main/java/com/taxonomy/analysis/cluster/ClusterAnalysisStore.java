@@ -132,6 +132,13 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                 if ("PAUSED".equals(continuations.state(claim))) throw new com.taxonomy.analysis.service.AnalysisStoppedException(
                         com.taxonomy.analysis.service.AnalysisStoppedException.Reason.AWAITING_DECISION);
             }
+            public void releaseUnsent(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question,
+                    LlmCallDetail detail, boolean debited) {
+                tx.executeWithoutResult(status -> {
+                    diagnosticAuthority(task, input.deliveryAttempt());
+                    continuations.releaseUnsent(claim, question, detail, debited, questionOwner);
+                });
+            }
             public void supersedeEvidence(String kind, String provider,
                     java.util.function.Predicate<com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question> covered) {
                 tx.executeWithoutResult(status -> {
@@ -280,7 +287,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                                         ? null : nextBinding.relationBudget().callsBeforeExecution());
                         old.state = ClusterAnalysisState.PARTIAL;
                         var partial = aggregate(old, handoff); partial.setStatus("PARTIAL"); partial.setErrorMessage("SUPERSEDED: explicit continuation decision");
-                        partial.freezeRequirementEvidence(oldCommand.businessText());
+                        partial.freezeRequirementEvidence(oldCommand.businessText(), oldCommand.candidateCohort());
                         old.resultJson = json(partial); for (var work : works(old.id)) if (!work.settled) work.state = "STOPPED";
                         appendEvent(old, AnalysisProgressPhase.OPERATION_STOPPED);
                     }
@@ -495,7 +502,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
 
     private AnalysisResult completeContinuation(ClusterAnalysisRun run, AnalysisResult result, boolean cancelled) {
         var command = read(run.commandJson, AnalyzeRequirementCommand.class);
-        result.freezeRequirementEvidence(command.businessText());
+        result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
         // Cooperative stops bypass FINALIZING, including requests without a continuation.
         // Project only retained, already-authorized evidence before publishing that result.
         if (command.includeArchitectureView() && result.getArchitectureView() == null) {
@@ -811,7 +818,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         var command = read(run.commandJson, AnalyzeRequirementCommand.class);
         if (command.includeArchitectureView()) {
             run.state = ClusterAnalysisState.FINALIZING;
-            result.freezeRequirementEvidence(command.businessText());
+            result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
         }
         run.resultJson = json(run.state.terminal() ? completeContinuation(run, result, false) : result);
     }

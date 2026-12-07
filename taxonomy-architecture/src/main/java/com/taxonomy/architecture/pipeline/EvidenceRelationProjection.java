@@ -91,11 +91,7 @@ public final class EvidenceRelationProjection {
             RequirementElementView existing = elements.get(node.id());
             if (existing != null) {
                 if (!assessment.contributions().isEmpty()) {
-                    String explanation = assessment.contributions().stream()
-                            .map(c -> (c.condition().isBlank() ? "" : "Condition: " + c.condition() + " | ")
-                                    + c.text() + " | Original: " + c.quote())
-                            .collect(java.util.stream.Collectors.joining(" | "));
-                    existing.setPresenceReason(summary("Requirement-scoped contribution proposals: " + explanation));
+                    existing.setPresenceReason(RequirementElementView.projectedContributionSummary(assessment.contributions(), false));
                     existing.setIncludedBecause(existing.getPresenceReason());
                 }
                 continue;
@@ -106,13 +102,11 @@ public final class EvidenceRelationProjection {
             if (context.getMaxArchitectureNodes() > 0 && elements.size() >= context.getMaxArchitectureNodes()) {
                 omittedSources++; continue;
             }
-            String explanation = unconditional.stream().map(c -> c.text() + " | Original: " + c.quote())
-                    .collect(java.util.stream.Collectors.joining(" | "));
+            String explanation = RequirementElementView.projectedContributionSummary(unconditional, true);
             RequirementElementView source = element(node, context.getScores(), details, explanation);
             source.setOrigin(NodeOrigin.REQUIREMENT_EVIDENCE);
             source.setSelectedForImpact(false);
-            source.setPresenceReason(summary("SOURCE_ONLY: quoted requirement contribution proposal; "
-                    + "no verified required relationship is implied. " + explanation));
+            source.setPresenceReason(explanation);
             source.setIncludedBecause(source.getPresenceReason());
             elements.put(node.id(), source);
             sourceOnly++;
@@ -142,13 +136,6 @@ public final class EvidenceRelationProjection {
     private record EdgeSignature(String source, String target, String type) { }
 
     /** Queryable snapshot columns are bounded; complete quotes/scopes stay in the immutable report. */
-    private static String summary(String text) {
-        if (text.length() <= 1800) return text;
-        int end = 1760;
-        if (Character.isHighSurrogate(text.charAt(end - 1)) && Character.isLowSurrogate(text.charAt(end))) end--;
-        return text.substring(0, end) + " [full evidence in analysis report]";
-    }
-
     private static RequirementElementView element(Node node, Map<String,Double> effectiveScores,
             Map<String, AnalysisScoreDetail> details, String contribution) {
         RequirementElementView element = new RequirementElementView();
@@ -164,7 +151,7 @@ public final class EvidenceRelationProjection {
         element.setRelevance((detail != null ? detail.effectiveRelevance()
                 : effective == null ? 0 : Math.max(0, Math.min(100, effective))) / 100.0);
         element.setOrigin(NodeOrigin.RELATION_EVIDENCE); element.setSelectedForImpact(true);
-        element.setIncludedBecause(summary(contribution)); element.setPresenceReason(summary("Requirement-scoped contribution: " + contribution));
+        element.setIncludedBecause(RequirementElementView.boundedReason(contribution)); element.setPresenceReason(RequirementElementView.boundedReason("Requirement-scoped contribution: " + contribution));
         return element;
     }
 }

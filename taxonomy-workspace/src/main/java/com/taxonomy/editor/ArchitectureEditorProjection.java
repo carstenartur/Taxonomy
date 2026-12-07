@@ -1,5 +1,7 @@
 package com.taxonomy.editor;
 
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.dto.CatalogueElementOrigin;
 import com.taxonomy.dsl.planning.ArchitectureBrief;
 
 import com.taxonomy.diagram.DiagramEdge;
@@ -172,7 +174,11 @@ public class ArchitectureEditorProjection {
                 element.getId(), displayTitles.getOrDefault(element.getId(), element.getTitle()), element.getType(), 0, false,
                 typeRanks.getOrDefault(element.getType(), 0), 0, false,
                 parents.get(element.getId()), false, assignments.get(element.getId()), null,
-                element.getExtensions().get(com.taxonomy.dsl.model.CatalogueReference.UUID_PROPERTY))).toList();
+                element.getExtensions().get(CatalogueReference.UUID_PROPERTY),
+                CatalogueElementOrigin.of(element.getExtensions().get(CatalogueReference.SOURCE),
+                        element.getExtensions().get(CatalogueReference.REFERENCE),
+                        element.getExtensions().get(CatalogueReference.EDITION)),
+                com.taxonomy.export.CatalogueTermJson.read(element.getExtensions().get(CatalogueReference.TERM)))).toList();
         List<DiagramEdge> edges = model.getRelations().stream().map(relation -> new DiagramEdge(
                 relation.getSourceId() + " " + relation.getRelationType() + " " + relation.getTargetId(),
                 relation.getSourceId(), relation.getTargetId(), relation.getRelationType(), 0)).toList();

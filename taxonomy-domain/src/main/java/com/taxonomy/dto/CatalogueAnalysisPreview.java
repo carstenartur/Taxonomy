@@ -1,6 +1,8 @@
 package com.taxonomy.dto;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.TreeMap;
@@ -16,6 +18,17 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
                                       String publicAdministrationRevision,
                                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
                                       List<AdministrativeSourceMatch> administrativeSources) {
+    public CatalogueAnalysisPreview withCatalogueOrigins(java.util.function.Function<Node, CatalogueElementOrigin> lookup) {
+        return withCatalogueTerms(lookup, Node::catalogueTerm);
+    }
+
+    public CatalogueAnalysisPreview withCatalogueTerms(java.util.function.Function<Node, CatalogueElementOrigin> lookup,
+            java.util.function.Function<Node, CatalogueTerm> terms) {
+        var enriched = nodes.stream().map(node -> node.withCatalogueMetadata(lookup.apply(node), terms.apply(node))).toList();
+        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, enriched, associations,
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources);
+    }
+
     public CatalogueAnalysisPreview withAdministrativeSources(String revision, List<AdministrativeSourceMatch> matches) {
         return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
                 relationships, preparedFocus, publishedCheckpoint, architectureFragments, revision, matches);
@@ -77,7 +90,27 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
     /** Only direct retrieval has a local score. Prepared neighbors can be substantive candidates. */
     public record Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe,
                        Double score, String analysisRole, boolean architectureCandidate, Integer sourceOrder,
-                       String retrievalProvenance) {
+                       String retrievalProvenance,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       CatalogueElementOrigin catalogueOrigin,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       CatalogueTerm catalogueTerm) {
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder, String retrievalProvenance,
+                    CatalogueElementOrigin origin) {
+            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate, sourceOrder,
+                    retrievalProvenance, origin, null);
+        }
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder, String retrievalProvenance) {
+            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate,
+                    sourceOrder, retrievalProvenance, null);
+        }
+        Node withCatalogueMetadata(CatalogueElementOrigin origin, CatalogueTerm term) {
+            return origin == catalogueOrigin && term == catalogueTerm ? this :
+                    new Node(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole,
+                            architectureCandidate, sourceOrder, retrievalProvenance, origin, term);
+        }
         public Node {
             if (retrievalProvenance == null) retrievalProvenance = score == null ? "ANCESTOR" : "DIRECT";
         }
@@ -106,7 +139,23 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
 
         /** Keep each root's priority order while sharing early source batches and the global cap. */
         public static List<Node> fairCandidates(List<Node> nodes) {
-            var roots = new TreeMap<String, List<Node>>();
+            return fairCandidates(nodes, Comparator.naturalOrder());
+        }
+
+        /** Rank root turns by their best whole-requirement match, retaining passage order inside each root. */
+        public static List<Node> fairCandidates(List<Node> nodes, Ranking wholeRequirement) {
+            var best = new HashMap<String, Double>();
+            for (Node node : wholeRequirement.nodes()) {
+                if (node.architectureCandidate() && node.score() != null)
+                    best.merge(node.taxonomyRoot(), node.score(), Math::max);
+            }
+            Comparator<String> priority = Comparator.<String>comparingDouble(
+                    root -> best.getOrDefault(root, Double.NEGATIVE_INFINITY)).reversed();
+            return fairCandidates(nodes, priority.thenComparing(Comparator.naturalOrder()));
+        }
+
+        private static List<Node> fairCandidates(List<Node> nodes, Comparator<String> rootOrder) {
+            var roots = new TreeMap<String, List<Node>>(rootOrder);
             for (Node node : nodes) if (node.architectureCandidate())
                 roots.computeIfAbsent(node.taxonomyRoot(), unused -> new ArrayList<>()).add(node);
             var ordered = new LinkedHashMap<String, Node>();

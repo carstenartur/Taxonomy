@@ -32,13 +32,34 @@ public final class CatalogueSourceUuids {
 
     /** Suppress ambiguous rows in either direction and ignore synthetic level-zero sheet roots. */
     public static Map<String, String> fromTree(List<TaxonomyNodeDto> roots) {
-        if (roots == null || roots.isEmpty()) return Map.of();
+        return retainedRows(roots).uuids();
+    }
+
+    public record RetainedRows(Map<String, String> uuids, Map<String, TaxonomyNodeDto> rows) {
+        /** A code-only historical identity is usable when exactly one retained row matches. */
+        public CatalogueElementOrigin origin(String code, String sheet, String explicitUuid, String edition) {
+            var row = row(code, sheet, explicitUuid);
+            return row == null ? null : CatalogueElementOrigin.of(row.getSource(), row.getReference(), edition);
+        }
+
+        public TaxonomyNodeDto row(String code, String sheet, String explicitUuid) {
+            var row = code == null ? null : rows.get(code);
+            if (row == null || sheet != null && !sheet.equals(row.getTaxonomyRoot())
+                    || explicitUuid != null && !explicitUuid.equals(uuids.get(code))) return null;
+            return row;
+        }
+    }
+
+    public static RetainedRows retainedRows(List<TaxonomyNodeDto> roots) {
+        if (roots == null || roots.isEmpty()) return new RetainedRows(Map.of(), Map.of());
         var pending = new ArrayDeque<TaxonomyNodeDto>();
         roots.stream().filter(java.util.Objects::nonNull).forEach(pending::addLast);
         var visited = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<TaxonomyNodeDto, Boolean>());
         var byCode = new HashMap<String, String>();
         var byUuid = new HashMap<String, String>();
         var ambiguous = new HashSet<String>();
+        var rows = new HashMap<String, TaxonomyNodeDto>();
+        var repeated = new HashSet<String>();
         while (!pending.isEmpty()) {
             var node = pending.removeFirst();
             if (!visited.add(node)) continue;
@@ -46,6 +67,7 @@ public final class CatalogueSourceUuids {
                 node.getChildren().stream().filter(java.util.Objects::nonNull).forEach(pending::addLast);
             String code = node.getCode();
             if (node.getLevel() <= 0 || code == null || code.isBlank()) continue;
+            if (rows.putIfAbsent(code, node) != null) repeated.add(code);
             String uuid = normalize(node.getUuid());
             if (uuid == null) continue;
             String previousUuid = byCode.putIfAbsent(code, uuid);
@@ -57,6 +79,8 @@ public final class CatalogueSourceUuids {
             }
         }
         ambiguous.forEach(byCode::remove);
-        return Map.copyOf(byCode);
+        ambiguous.forEach(rows::remove);
+        repeated.forEach(rows::remove);
+        return new RetainedRows(Map.copyOf(byCode), Map.copyOf(rows));
     }
 }

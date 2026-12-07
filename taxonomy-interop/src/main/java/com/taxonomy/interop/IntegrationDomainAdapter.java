@@ -8,6 +8,11 @@ import com.taxonomy.dsl.command.ArchitectureCommand;
 import com.taxonomy.dsl.command.ArchitectureCommand.*;
 import com.taxonomy.dsl.command.ArchitectureDslCommands;
 import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.dto.CatalogueElementOrigin;
+import com.taxonomy.export.CatalogueExportProperties;
+import com.taxonomy.export.CatalogueGlossaryProperties;
+import com.taxonomy.export.CatalogueTermJson;
 import com.taxonomy.exchange.ArchiMateExchangeCodec;
 import com.taxonomy.exchange.ExchangeXml;
 import com.taxonomy.exchange.ReqifExchangeCodec;
@@ -156,6 +161,7 @@ public class IntegrationDomainAdapter {
                 if ((SparxSnapshots.isSparx(connection.connectorId()) || basedExport) && baseline.kind() == ArtifactKind.ELEMENT
                         && !Objects.equals(extensions.get("canonicalType"), baseline.extensions().get("canonicalType")))
                     attributes.put("tag:taxonomy.elementType", block.getHeaderTokens().get(2));
+                if (baseline.kind() == ArtifactKind.ELEMENT) cataloguePropertiesForFile(connection, block, attributes, extensions);
                 current = new Artifact(baseline.id(), baseline.kind(), type, value(block.property("title")), value(block.property("description")), attributes, extensions);
             } else if (baseline.kind() == ArtifactKind.RELATION && supportsArchitecture(connection)) {
                 if ("PRESERVE_ONLY".equals(baseline.extensions().get("nativeProjection"))) { items.put(mapping.externalId(), current); continue; }
@@ -304,6 +310,7 @@ public class IntegrationDomainAdapter {
                 Map<String, String> attributes = new TreeMap<>(evidence == null ? Map.of() : evidence.attributes());
                 if (sparxV3(connection) || fileProfile != null) reconcileEditableElementTags(attributes, extensions);
                 if (SparxSnapshots.isSparx(connection.connectorId())) attributes.put("tag:taxonomy.elementType", canonical);
+                cataloguePropertiesForFile(connection, block, attributes, extensions);
                 Artifact artifact = new Artifact(external, ArtifactKind.ELEMENT, elementType(connection, canonical, fileProfile), value(block.property("title")), value(block.property("description")), attributes, extensions);
                 items.put(ExchangeItems.key(artifact), artifact);
             }
@@ -487,6 +494,47 @@ public class IntegrationDomainAdapter {
             if (name != null) values.put(name, ExchangeXml.text(property, "value"));
         }
         return values;
+    }
+
+    /** These two offline file connectors own extensible element properties; service connectors have separate contracts. */
+    private static void cataloguePropertiesForFile(Connection connection, BlockAst block, Map<String, String> attributes,
+                                        Map<String, String> extensions) {
+        boolean archimate = ArchiMateExchangeCodec.PROFILE.equals(connection.connectorId());
+        if (!archimate && !SparxMappingProfile.PROFILE.equals(connection.connectorId())) return;
+        var origin = CatalogueElementOrigin.of(block.property(CatalogueReference.SOURCE),
+                block.property(CatalogueReference.REFERENCE), block.property(CatalogueReference.EDITION));
+        var term = CatalogueTermJson.read(block.property(CatalogueReference.TERM));
+        if (origin == null && term == null) return;
+
+        // A bound artifact can have both effective values and the original ArchiMate property XML.
+        // Replace only the sections authored on this native element. Other source metadata stays intact.
+        var keys = new java.util.HashSet<String>();
+        var values = new LinkedHashMap<String, String>();
+        if (origin != null) {
+            keys.addAll(List.of("taxonomy.catalogueSource", "taxonomy.catalogueReference", "taxonomy.catalogueEdition"));
+            values.putAll(CatalogueExportProperties.from(origin));
+        }
+        if (term != null) {
+            for (String field : List.of("Name", "Description", "Aliases")) {
+                for (String language : List.of("En", "De")) {
+                    String key = "taxonomy.catalogue" + field + language;
+                    keys.add(key);
+                    keys.add(key + ".utf8Base64");
+                }
+            }
+            values.putAll(archimate ? CatalogueGlossaryProperties.forArchiMate(term) : CatalogueGlossaryProperties.from(term));
+        }
+        extensions.forEach((key, name) -> {
+            if (key.startsWith("definition:") && (name.startsWith("taxonomy.") || name.startsWith("Taxonomy."))
+                    && keys.contains("taxonomy." + name.substring(9)))
+                attributes.remove(key.substring("definition:".length()));
+        });
+        for (String key : keys) {
+            extensions.remove("taxonomy:" + key.substring(9));
+            attributes.remove("tag:" + key);
+        }
+        if (archimate) values.forEach((key, value) -> extensions.put("taxonomy:" + key.substring(9), value));
+        else values.forEach((key, value) -> attributes.put("tag:" + key, value));
     }
 
     private static boolean editableElementScalar(String property) {

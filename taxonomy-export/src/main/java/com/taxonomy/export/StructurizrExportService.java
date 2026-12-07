@@ -61,6 +61,8 @@ public class StructurizrExportService {
             sb.append(" {\n            properties {\n");
             sb.append("                \"taxonomy.id\" \"").append(escapeQuotes(node.id())).append("\"\n");
             sb.append("                \"taxonomy.label\" \"").append(escapeQuotes(node.label())).append("\"\n");
+            CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) -> appendCatalogueProperty(sb, key, value));
+            CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) -> appendCatalogueProperty(sb, key, value));
             if (node.catalogueUuid() != null) {
                 sb.append("                \"taxonomy.catalogueUuid\" \"").append(escapeQuotes(node.catalogueUuid())).append("\"\n");
             }
@@ -105,6 +107,23 @@ public class StructurizrExportService {
             return "element" + counter;
         }
         return Character.toLowerCase(id.charAt(0)) + id.substring(1);
+    }
+
+    private void appendCatalogueProperty(StringBuilder sb, String key, String raw) {
+        String indent = "                ";
+        String display = escapeQuotes(raw.replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\\n"));
+        sb.append(indent).append('"').append(key).append("\" ");
+        if (display.endsWith("\\")) {
+            sb.append("\"\"\"\n").append(indent).append("    ").append(display).append('\n').append(indent).append("\"\"\"\n");
+        } else {
+            sb.append('"').append(display).append("\"\n");
+        }
+        // The DSL parser expands literal backslash-n even in text blocks, normalizes line endings
+        // and strips indentation at the start of a block. Keep the exact original alongside the readable value.
+        if (raw.contains("\\n") || raw.contains("\r") || display.endsWith("\\") && !raw.equals(raw.stripLeading())) {
+            String encoded = java.util.Base64.getEncoder().encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            sb.append(indent).append('"').append(key).append(".utf8Base64\" \"").append(encoded).append("\"\n");
+        }
     }
 
     private String escapeQuotes(String s) {

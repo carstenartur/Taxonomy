@@ -1,6 +1,6 @@
 # Wiederverwendbare C3-Teilarchitekturen prüfen
 
-Die optionale Vorschau prüft Anforderungstext gegen den [versionierten Musterkatalog](../../../taxonomy-knowledge/src/main/resources/catalogue/fragments/c3-fragments-v2.json). Ein Treffer benennt Textstellen und passende C3-Kandidaten. Die tiefe Analyse entscheidet anhand der Quellen, welche Elemente und gerichteten Beziehungen sie begründen kann. Eine fachliche Abnahme prüft anschließend, ob der Entwurf Haupt- und Ausnahmewege tatsächlich erklärt.
+Die optionale Vorschau prüft Anforderungstext gegen den [versionierten Musterkatalog](../../../taxonomy-knowledge/src/main/resources/catalogue/fragments/c3-fragments-v3.json). Ein Treffer benennt Textstellen und passende C3-Kandidaten. Die tiefe Analyse entscheidet anhand der Quellen, welche Elemente und gerichteten Beziehungen sie begründen kann. Eine fachliche Abnahme prüft anschließend, ob der Entwurf Haupt- und Ausnahmewege tatsächlich erklärt.
 
 | Muster | Welche Aussage lässt sich prüfen? |
 |---|---|
@@ -8,8 +8,12 @@ Die optionale Vorschau prüft Anforderungstext gegen den [versionierten Musterka
 | [Nachweisabruf und Zuordnung](../../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v2/EVIDENCE_ASSIGNMENT.xml) | Wird ein Nachweis angefordert oder abgerufen und einem konkreten Vorgang zugeordnet? |
 | [Angebot an die Warteliste](../../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v2/WAITLIST_OFFER.xml) | Erhält die nächste berechtigte Person eine frei gewordene Ressource angeboten? Angaben zur Annahmefrist und zum Zustellweg bleiben an den Wortlaut gebunden. |
 | [Verbindliche Ressourcenbuchung](../../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v2/RESOURCE_BOOKING.xml) | Enthält der örtliche Textzusammenhang eine Ressource, einen Kalender und eine verbindliche Buchung? Eine bloße Kalenderansicht oder unverbindliche Option reicht dafür nicht aus. |
+| [Archivübernahme](../../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v3/ARCHIVE_TRANSFER.xml) | Wer übergibt Inhalt und Metadaten, wer bestätigt die Annahme und was geschieht bei unvollständiger Lieferung? |
+| [Angebotsbewertung und Zuschlag](../../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v3/PROCUREMENT_AWARD.xml) | Welche Kriterien und welcher Bewertungsbericht begründen die Empfehlung? Wer entscheidet über den Zuschlag? |
+| [Datenkatalog](../../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v3/DATA_CATALOGUE.xml) | Wie lassen sich registrierte Datensätze über Metadaten auffinden und wer darf ihren Inhalt lesen? |
+| [Attributbasierte Zugriffsentscheidung](../../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v3/ATTRIBUTE_ACCESS_DECISION.xml) | Welche Attribute werden ausgewertet und wo wird die Entscheidung durchgesetzt? |
 
-Die vier Links öffnen eigenständige ArchiMate-3.1-Referenzmodelle. Jedes enthält vier editierbare Elemente, drei oder vier gerichtete Beziehungen, eine beschriftete Sicht und eigene, über Downloads stabile Kennungen. In einer vorgeschlagenen Teilarchitektur ist dieselbe XML-Datei direkt über **Editierbares Referenzmodell herunterladen** erreichbar. Für die Übernahme in Taxonomy den ArchiMate-Integrationsimport im gewünschten Arbeitsbereich öffnen, die Änderungen in der Vorschau prüfen und gezielt übernehmen. Der Download allein verändert das Projekt nicht. Das Referenzmodell zur Warteliste endet beispielsweise beim Angebot. Ob und wie daraus eine verbindliche Buchung entsteht, ist am Projekttext zu klären.
+Die vier bisherigen Muster öffnen eigenständige ArchiMate-3.1-Referenzmodelle. Jedes enthält vier editierbare Elemente, drei oder vier gerichtete Beziehungen, eine beschriftete Sicht und eigene, über Downloads stabile Kennungen. In einer vorgeschlagenen Teilarchitektur ist dieselbe XML-Datei direkt über **Editierbares Referenzmodell herunterladen** erreichbar. Für die Übernahme in Taxonomy den ArchiMate-Integrationsimport im gewünschten Arbeitsbereich öffnen, die Änderungen in der Vorschau prüfen und gezielt übernehmen. Der Download allein verändert das Projekt nicht. Das Referenzmodell zur Warteliste endet beispielsweise beim Angebot. Ob und wie daraus eine verbindliche Buchung entsteht, ist am Projekttext zu klären.
 
 Für Enterprise Architect 17.2 beschreibt Sparx den Befehl **Specialize → Technologies → ArchiMate → Import Model Exchange File**. Für die Abnahme in der Zielinstallation nach dem Import Beziehungen, Richtung, Beschriftung und Geometrie prüfen. Die vier Dateien bestanden die Prüfung gegen das mitgelieferte ArchiMate-3.1-Diagrammschema und den Lese-/Schreibdurchlauf des Taxonomy-Integrationscodecs. [Importanleitung des Herstellers](https://sparxsystems.com/enterprise_architect_user_guide/17.2/modeling_languages/imparchmeff.html)
 
@@ -21,6 +25,12 @@ Jede Edition legt pro Muster die erforderlichen und optionalen Rollen, den Suchb
 2. Eine neue Edition des JSON-Katalogs anlegen. Pro Muster eine Ankerrolle, das Satzfenster und die deutsch- und englischsprachigen Suchausdrücke angeben. Die passenden C3-Elemente in den zugelassenen Arbeitsmappen nachschlagen und ihre Codes und UUIDs an die jeweiligen Rollen binden.
 3. Die neue Edition und ihre Kennungen in [ArchitectureFragmentMatch](../../../taxonomy-domain/src/main/java/com/taxonomy/dto/ArchitectureFragmentMatch.java) versionieren. Die deutschen und englischen Oberflächentexte für das Muster und seine Rollen ergänzen. Eine bereits gespeicherte Edition muss sich mit ihrer ursprünglichen Begründung wieder öffnen lassen.
 4. Mit dem echten C3-Katalog den aktiven Treffer, eine Rücknahme und eine unvollständige Beschreibung prüfen. In der Vorschau die Fundstellen bis zum Wortlaut verfolgen. Erst der gespeicherte Entwurf und die unabhängige Fachprüfung zeigen, ob ein Muster auch die Übergaben und Ausnahmen besser abdeckt. [Tests mit Katalog und Vorschau](../../../taxonomy-analysis/src/test/java/com/taxonomy/analysis/relations/AdministrativeFragmentFactorialTest.java)
+
+## Quellenbasierte Muster
+
+Die Edition v3 ergänzt externe Fundstellen mit Ausgabe und Abschnitt, vorgeschlagene Abnahmeprüfungen und offene Projektfragen. In der Vorschau lässt sich der Rollenbefund im Originaltext öffnen. Kandidaten aus dem Entwurfsbestand führen ihren Katalogstatus mit. Die Analyse übergibt passende Hinweise bei verfügbarem Promptbudget an die fachliche Prüfung. Gespeicherte Ergebnisse behalten die Edition und den damaligen Quellenstand. Die vier bestehenden v2-Modelle bleiben unter ihren bisherigen Adressen verfügbar.
+
+Der [Vergleich der Quellenbausteine](source-pilots/README.md) beschreibt die getrennten Messungen für Kandidatenauswahl, Projektbeleg und tatsächlich bestätigten Ablauf.
 
 ## Geschwindigkeit und Genauigkeit der Vorschau
 

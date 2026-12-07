@@ -6,6 +6,7 @@
     const button = document.getElementById('printArchitectureView');
     const fit = document.getElementById('fitArchitecture');
     const target = document.getElementById('architecturePrintDiagram');
+    const inventory = document.getElementById('architecturePrintInventory');
     const shell = document.getElementById('architectureCanvasShell');
     if (!svg || !button || !fit || !target) return;
 
@@ -88,7 +89,62 @@
         clone.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     }
 
+    function appendTable(caption, headers, rows, rowIds) {
+        if (!rows.length) return;
+        const table = document.createElement('table');
+        table.createCaption().textContent = caption;
+        const heading = table.createTHead().insertRow();
+        headers.forEach(label => {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.textContent = label;
+            heading.append(th);
+        });
+        const body = table.createTBody();
+        rows.forEach((values, index) => {
+            const row = body.insertRow();
+            if (rowIds) row.id = rowIds[index];
+            values.forEach(value => {
+                const cell = row.insertCell();
+                if (value && typeof value === 'object' && value.href) {
+                    const link = document.createElement('a');
+                    link.setAttribute('href', '#' + value.href);
+                    link.textContent = value.text;
+                    cell.append(link);
+                } else cell.textContent = value ?? '';
+            });
+        });
+        inventory.append(table);
+    }
+
+    function prepareInventory() {
+        const model = window.TaxonomySnapshotDiagram?.getModel();
+        if (!inventory || !model) return;
+        const t = window.TaxonomyI18n.t;
+        const detail = key => t('workbench.ui.detail.' + key);
+        const german = (document.documentElement?.lang || 'en').toLowerCase().startsWith('de');
+        const suffix = german ? 'De' : 'En';
+        const terms = model.nodes.filter(n => !n.container && n.catalogueTerm
+            && (n.catalogueTerm['description' + suffix] || n.catalogueTerm['aliases' + suffix]?.length));
+        const glossary = new Map(terms.map((node, i) => [node.id, 'print-glossary-' + i]));
+        const elementIds = model.nodes.map((_, i) => 'print-element-' + i);
+        const elements = new Map(model.nodes.map((n, i) => [n.id, elementIds[i]]));
+        const termLink = id => glossary.has(id) ? {text: id, href: glossary.get(id)} : id;
+        const fields = ['source', 'reference', 'edition'].filter(key => model.nodes.some(node => node.catalogueOrigin?.[key]));
+        appendTable(t('workbench.ui.elements'), [detail('element'), detail('title'), detail('layer'),
+            ...fields.map(key => t('catalogue.origin.' + key))],
+            model.nodes.map(node => [termLink(node.id), node.label, node.type, ...fields.map(key => node.catalogueOrigin?.[key])]), elementIds);
+        appendTable(t('workbench.ui.relationships'), [detail('source'), detail('relationship'), detail('target')],
+            model.edges.map(edge => [termLink(edge.sourceId), edge.relationType, termLink(edge.targetId)]));
+        if (terms.length) appendTable(t('workbench.ui.glossary'),
+            [detail('element'), detail('title'), t('workbench.ui.catalogueDescription'), t('workbench.ui.catalogueAliases')],
+            terms.map(n => [{text: n.id, href: elements.get(n.id)}, n.catalogueTerm['name' + suffix] || n.label,
+                n.catalogueTerm['description' + suffix], (n.catalogueTerm['aliases' + suffix] || []).join(', ')]),
+            terms.map(n => glossary.get(n.id)));
+    }
+
     function preparePrint() {
+        inventory?.replaceChildren();
         target.replaceChildren();
         if (fit.disabled) return false;
         preserveSourceSize();
@@ -101,6 +157,7 @@
         clone.setAttribute('viewBox', [bounds.x - margin, bounds.y - margin,
             bounds.width + 2 * margin, bounds.height + 2 * margin].join(' '));
         target.replaceChildren(clone);
+        prepareInventory();
         return true;
     }
 
@@ -110,6 +167,7 @@
     });
     window.addEventListener('beforeprint', preparePrint);
     window.addEventListener('afterprint', function () {
+        inventory?.replaceChildren();
         target.replaceChildren();
         if (shell && savedSourceSize) {
             [sourceWidth, sourceHeight].forEach((property, index) => {

@@ -1,6 +1,10 @@
 package com.taxonomy.portfolio.workbench;
 
+import com.taxonomy.diagram.DiagramSceneNode;
+import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
+import com.taxonomy.export.ArchitecturePdfRenderer.SnapshotMetadata;
 import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
@@ -21,15 +25,38 @@ public class ArchitecturePdfRenderer {
     }
 
     public byte[] render(Projection projection, Locale locale) {
+        return render(projection, locale, null);
+    }
+
+    public byte[] render(Projection projection, Locale locale, String exportedBy) {
         if (projection == null || projection.scene() == null || projection.scene().isEmpty()) {
             throw new IllegalArgumentException("Architecture projection must contain a renderable scene");
         }
-        return delegate.render(projection.displayScene(locale), metadata(projection), projection.nodeReasons(), projection.relationReasons(), locale);
+        return delegate.render(projection.displayScene(locale), metadata(projection, documentSource(projection, exportedBy)),
+                projection.nodeReasons(), projection.relationReasons(), locale);
     }
 
     /** Both standalone formats use the same frozen snapshot fields, never the current editor state. */
-    static com.taxonomy.export.ArchitecturePdfRenderer.SnapshotMetadata metadata(Projection projection) {
-        return new com.taxonomy.export.ArchitecturePdfRenderer.SnapshotMetadata(
+    static SnapshotMetadata metadata(Projection projection) {
+        return metadata(projection, DocumentSource.empty());
+    }
+
+    private static DocumentSource documentSource(Projection projection, String exportedBy) {
+        var source = projection.exportProvenance();
+        var assessment = projection.assessmentSource();
+        var ids = projection.scene().nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet());
+        return new DocumentSource(projection.projectTitle(), projection.requirementTitle(),
+                source == null ? null : source.requirementVersionNumber(),
+                source == null ? null : source.requirementVersionCreatedBy(),
+                source == null ? null : source.requirementVersionCreatedAt(), projection.snapshotCreatedAt(),
+                source == null ? null : source.snapshotCreatedBy(), exportedBy, source != null && source.recordedReplay(),
+                source == null || source.analysisLanguage() == null ? null : source.analysisLanguage().value(),
+                DocumentSource.index(assessment == null ? null : assessment.relationSearch(), projection.requirementText(), ids),
+                DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(), projection.requirementText(), ids));
+    }
+
+    private static SnapshotMetadata metadata(Projection projection, DocumentSource document) {
+        return new SnapshotMetadata(
                 projection.projectKey(),
                 projection.requirementKey(),
                 projection.snapshotId(),
@@ -38,6 +65,6 @@ public class ArchitecturePdfRenderer {
                 projection.commitSha(),
                 projection.warnings(),
                 projection.snapshotStatus() == null ? null : projection.snapshotStatus().name(),
-                projection.requirementText(), projection.modelName());
+                projection.requirementText(), projection.modelName(), document);
     }
 }

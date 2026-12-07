@@ -141,6 +141,20 @@ public class ReportApiController {
         return render(request, "html");
     }
 
+    @Operation(summary = "Export architecture inventory as CSV",
+            description = "Downloads the selected architecture inventory and its catalogue evidence as CSV")
+    @PostMapping("/csv")
+    public ResponseEntity<byte[]> exportCsv(@RequestBody ReportRequest request) {
+        return render(request, "csv");
+    }
+
+    @Operation(summary = "Export architecture elements and relationships as Excel",
+            description = "Downloads architecture elements, relationships and their catalogue evidence as an Excel workbook")
+    @PostMapping("/xlsx")
+    public ResponseEntity<byte[]> exportExcel(@RequestBody ReportRequest request) {
+        return render(request, "xlsx");
+    }
+
     @Operation(summary = "Export DOCX report",
             description = "Generates a comprehensive architecture report as Word document")
     @ApiResponse(responseCode = "200", description = "DOCX report returned as binary")

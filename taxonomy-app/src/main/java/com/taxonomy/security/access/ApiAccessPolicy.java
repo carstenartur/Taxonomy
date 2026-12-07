@@ -197,6 +197,7 @@ public final class ApiAccessPolicy {
                 "/api/dsl/export", "/api/dsl/project/catalogue-source", "/api/projects/git/export", "/api/projects/*/reports/*",
                 "/api/projects/*/snapshots/*/architecture-report/docx",
                 "/api/projects/*/snapshots/*/decision-report/*", "/api/projects/*/architecture-workbench/*.svg",
+                "/api/projects/*/architecture-workbench/*.csv", "/api/projects/*/architecture-workbench/*.xlsx",
                 "/api/projects/*/architecture-workbench/*.pdf", "/api/projects/*/architecture-workbench/*.archimate.xml",
                 "/api/projects/*/architecture-workbench/*.archimate.zip", "/api/projects/*/architecture-workbench/*.vsdx",
                 "/api/projects/*/architecture-workbench/*.visio.zip", "/api/projects/*/architecture-workbench/*.source-coverage.json",

@@ -1,0 +1,212 @@
+{
+  "schema": "source-pilot-crosswalk-v1",
+  "workbook": "C3_Taxonomy_Catalogue_25AUG2025.xlsx",
+  "sha256": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+  "coverage": {
+    "both": 226,
+    "neither": 1763,
+    "referenceOnly": 271,
+    "sourceOnly": 304
+  },
+  "fragments": [
+    {
+      "fragment": "ARCHIVE_TRANSFER",
+      "workbookReferencesUsed": [
+        "AC/324-D(2014)0008"
+      ],
+      "laterEditionsUsed": [
+        "AC/324-D(2014)0008-REV1 (2021)"
+      ],
+      "supplementaryReferencesUsed": [],
+      "boundCatalogueRows": [
+        {
+          "sheet": "Business Roles",
+          "row": 10,
+          "Page": "BR-1292",
+          "UUID": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+          "Title": "Archive Management Roles",
+          "State": "approved",
+          "Source": null,
+          "Reference": null,
+          "missingFields": [
+            "Source",
+            "Reference"
+          ]
+        },
+        {
+          "sheet": "Core Services",
+          "row": 8,
+          "Page": "CR-1004",
+          "UUID": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+          "Title": "Archiving Services",
+          "State": "approved",
+          "Source": null,
+          "Reference": "AC/324-D(2014)0008",
+          "missingFields": [
+            "Source"
+          ]
+        }
+      ]
+    },
+    {
+      "fragment": "PROCUREMENT_AWARD",
+      "workbookReferencesUsed": [
+        "NATO International Staff Procurement Manual"
+      ],
+      "laterEditionsUsed": [],
+      "supplementaryReferencesUsed": [],
+      "boundCatalogueRows": [
+        {
+          "sheet": "Business Processes",
+          "row": 34,
+          "Page": "BP-1101",
+          "UUID": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+          "Title": "Award Contract",
+          "State": "approved",
+          "Source": "NFR, FRP XXXII, 2)",
+          "Reference": "NATO International Staff Procurement Manual",
+          "missingFields": []
+        },
+        {
+          "sheet": "Business Processes",
+          "row": 197,
+          "Page": "BP-1551",
+          "UUID": "5e9ab2fa-6201-4096-b801-e0b097f9a3c0",
+          "Title": "Initiate the Bidding Process",
+          "State": "approved",
+          "Source": "NFR, FRP XXXII",
+          "Reference": "NATO International Staff Procurement Manual",
+          "missingFields": []
+        },
+        {
+          "sheet": "Business Processes",
+          "row": 357,
+          "Page": "BP-1964",
+          "UUID": "474bce51-4f05-4506-86f3-b1f597dca228",
+          "Title": "Select Supplier",
+          "State": "approved",
+          "Source": "NATO Financial Regulations (NFR) and Financial Rules and Procedures (FRP), 12.3(f)",
+          "Reference": "NATO International Staff Procurement Manual",
+          "missingFields": []
+        },
+        {
+          "sheet": "Information Products",
+          "row": 300,
+          "Page": "IP-1158",
+          "UUID": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+          "Title": "Evaluation Reports",
+          "State": "draft",
+          "Source": null,
+          "Reference": null,
+          "missingFields": [
+            "Source",
+            "Reference"
+          ]
+        }
+      ]
+    },
+    {
+      "fragment": "DATA_CATALOGUE",
+      "workbookReferencesUsed": [
+        "Data Strategy for the Alliance"
+      ],
+      "laterEditionsUsed": [],
+      "supplementaryReferencesUsed": [
+        "W3C DCAT 3"
+      ],
+      "boundCatalogueRows": [
+        {
+          "sheet": "Core Services",
+          "row": 34,
+          "Page": "CR-1141",
+          "UUID": "a3bb9c22-2b1b-4c4b-9a84-0d352ef61ba9",
+          "Title": "Data Discovery Services",
+          "State": "approved",
+          "Source": null,
+          "Reference": "A Data Centric Reference Architecture for the Alliance",
+          "missingFields": [
+            "Source"
+          ]
+        },
+        {
+          "sheet": "Core Services",
+          "row": 101,
+          "Page": "CR-1100",
+          "UUID": "b4217d76-3d0e-4f21-9243-cc2a404ce745",
+          "Title": "Metadata Repository Services",
+          "State": "approved",
+          "Source": null,
+          "Reference": "Data Strategy for the Alliance",
+          "missingFields": [
+            "Source"
+          ]
+        }
+      ]
+    },
+    {
+      "fragment": "ATTRIBUTE_ACCESS_DECISION",
+      "workbookReferencesUsed": [
+        "The NATO Digital Backbone Reference Architecture"
+      ],
+      "laterEditionsUsed": [],
+      "supplementaryReferencesUsed": [
+        "NIST SP 800-162",
+        "OASIS XACML 3.0 Plus Errata 01"
+      ],
+      "boundCatalogueRows": [
+        {
+          "sheet": "Core Services",
+          "row": 114,
+          "Page": "CR-1112",
+          "UUID": "c99a9dcf-fce5-4f9a-9e94-83f0cb567374",
+          "Title": "Policy Administration Point Services",
+          "State": "approved",
+          "Source": null,
+          "Reference": "A Data Centric Reference Architecture for the Alliance",
+          "missingFields": [
+            "Source"
+          ]
+        },
+        {
+          "sheet": "Core Services",
+          "row": 115,
+          "Page": "CR-1113",
+          "UUID": "f9b492da-a24a-4eaa-b797-0fc1c37068ec",
+          "Title": "Policy Decision Point Services",
+          "State": "approved",
+          "Source": null,
+          "Reference": "A Data Centric Reference Architecture for the Alliance",
+          "missingFields": [
+            "Source"
+          ]
+        },
+        {
+          "sheet": "Core Services",
+          "row": 116,
+          "Page": "CR-1114",
+          "UUID": "eb8eccda-967e-4b05-a202-e5083105703d",
+          "Title": "Policy Enforcement Point Services",
+          "State": "approved",
+          "Source": null,
+          "Reference": "The NATO Digital Backbone Reference Architecture",
+          "missingFields": [
+            "Source"
+          ]
+        },
+        {
+          "sheet": "Core Services",
+          "row": 117,
+          "Page": "CR-1176",
+          "UUID": "2b14a36f-2d57-4910-92ac-ba34adc39d98",
+          "Title": "Policy Information Point Services",
+          "State": "approved",
+          "Source": null,
+          "Reference": "A Data Centric Reference Architecture for the Alliance",
+          "missingFields": [
+            "Source"
+          ]
+        }
+      ]
+    }
+  ]
+}

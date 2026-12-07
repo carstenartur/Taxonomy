@@ -854,7 +854,7 @@ public final class ScenarioArchitectureQuality {
     }
 
     /** Independently recompute the documented canonical graph v1 byte format; never trust an exported digest. */
-    private static String graphSha256(JsonNode graph) {
+    static String graphSha256(JsonNode graph) {
         try {
             var bytes = new ByteArrayOutputStream(); var output = new DataOutputStream(bytes);
             writeText(output, "taxonomy-canonical-graph-v1");
@@ -864,13 +864,33 @@ public final class ScenarioArchitectureQuality {
             output.writeInt(nodes.size());
             for (JsonNode node : nodes) {
                 writeText(output, text(node, "id")); writeText(output, text(node, "label")); writeText(output, text(node, "type"));
-                output.writeDouble(node.path("relevance").asDouble()); output.writeBoolean(node.path("anchor").asBoolean());
+                output.writeDouble(node.path("relevance").asDouble());
+                if (node.path("missingMeasurements").path("relevance").asBoolean(false))
+                    writeText(output, "unrecorded-node-relevance-v1");
+                output.writeBoolean(node.path("anchor").asBoolean());
                 output.writeInt(node.path("depth").asInt()); output.writeBoolean(node.path("selectedForImpact").asBoolean());
                 String parent = value(node, "parentId"); writeText(output, ids.contains(parent) ? parent : null);
                 String catalogueUuid = value(node, "catalogueUuid");
                 if (catalogueUuid != null) {
                     writeText(output, "catalogue-uuid-v1");
                     writeText(output, catalogueUuid);
+                }
+                if (node.hasNonNull("catalogueTerm")) {
+                    writeText(output, "catalogue-glossary-v1");
+                    JsonNode term = node.required("catalogueTerm");
+                    var ordered = JSON.createObjectNode();
+                    for (String field : List.of("nameEn", "nameDe", "descriptionEn", "descriptionDe", "aliasesEn", "aliasesDe")) {
+                        JsonNode entry = term.path(field);
+                        if (entry.isString() && !entry.asString().isEmpty() || entry.isArray() && !entry.isEmpty())
+                            ordered.set(field, entry);
+                    }
+                    writeText(output, ordered.toString());
+                }
+                if (node.hasNonNull("catalogueOrigin")) {
+                    writeText(output, "catalogue-origin-v1");
+                    JsonNode origin = node.required("catalogueOrigin");
+                    for (String field : List.of("source", "reference", "edition"))
+                        writeText(output, value(origin, field));
                 }
             }
             List<JsonNode> edges = nodes(array(graph, "edges")).stream().filter(e -> ids.contains(value(e, "sourceId")) && ids.contains(value(e, "targetId")))
@@ -879,6 +899,8 @@ public final class ScenarioArchitectureQuality {
             for (JsonNode edge : edges) {
                 writeText(output, text(edge, "id")); writeText(output, text(edge, "sourceId")); writeText(output, text(edge, "targetId"));
                 writeText(output, text(edge, "relationType")); output.writeDouble(edge.path("relevance").asDouble()); writeText(output, value(edge, "relationCategory"));
+                if (edge.path("metadata").path("relevanceUnrecorded").asBoolean(false))
+                    writeText(output, "unrecorded-relationship-relevance-v1");
             }
             output.flush(); return sha256(bytes.toByteArray());
         } catch (IOException failure) { throw new AssertionError("Cannot fingerprint canonical graph", failure); }

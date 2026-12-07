@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,6 +23,13 @@ class ArchitectureFragmentReferenceModelTest {
     void everyCurrentFragmentOffersAnEditableReferenceWithIndependentIdentities() throws Exception {
         var codec = new ArchiMateExchangeCodec();
         var allIdentifiers = new HashSet<String>();
+        // Counts form an independent inventory for the editable exchange views.
+        Map<String, List<Integer>> inventory = Map.of(
+                "APPLICATION_DECISION", List.of(4, 3), "EVIDENCE_ASSIGNMENT", List.of(4, 4),
+                "WAITLIST_OFFER", List.of(4, 3), "RESOURCE_BOOKING", List.of(4, 3),
+                "ARCHIVE_TRANSFER", List.of(10, 10), "PROCUREMENT_AWARD", List.of(9, 8),
+                "DATA_CATALOGUE", List.of(6, 5), "ATTRIBUTE_ACCESS_DECISION", List.of(7, 6));
+        assertThat(inventory.keySet()).isEqualTo(ArchitectureFragmentMatch.CURRENT_IDS);
         for (var fragment : ArchitectureFragmentMatch.CURRENT_IDS) {
             var path = "/static/architecture-fragments/" + ArchitectureFragmentMatch.VERSION + "/" + fragment + ".xml";
             try (var input = getClass().getResourceAsStream(path)) {
@@ -30,10 +38,10 @@ class ArchitectureFragmentReferenceModelTest {
                 assertThat(model.losses()).as(fragment).isEmpty();
                 var elements = model.artifacts().stream().filter(a -> a.kind() == ArtifactKind.ELEMENT)
                         .map(a -> a.id()).toList();
-                assertThat(elements).hasSize(4);
+                assertThat(elements).hasSize(inventory.get(fragment).getFirst());
                 assertThat(model.artifacts()).filteredOn(a -> a.kind() == ArtifactKind.VIEW).hasSize(1);
                 assertThat(model.placements()).extracting(p -> p.artifactId()).containsExactlyInAnyOrderElementsOf(elements);
-                assertThat(model.relations()).hasSize(fragment.equals("EVIDENCE_ASSIGNMENT") ? 4 : 3);
+                assertThat(model.relations()).hasSize(inventory.get(fragment).getLast());
                 for (var relation : model.relations()) {
                     assertThat(elements).contains(relation.source(), relation.target());
                     assertThat(relation.source()).isNotEqualTo(relation.target());

@@ -62,6 +62,22 @@ class ScenarioArchitectureQualityEvidenceTest {
             new Spec("R18", "UA-1522", "USES", "CI-1060", "F2", "F2"),
             new Spec("R19", "CI-1060", "SUPPORTS", "BP-2009", "F2", "F5"));
 
+    @Test void independentGraphDigestCoversRetainedGlossaryOriginAndMissingMeasurements() {
+        ObjectNode graph = (ObjectNode) fixture("").projection().required("diagram");
+        ObjectNode node = (ObjectNode) graph.required("nodes").required(0);
+        node.putObject("missingMeasurements").put("relevance", true).put("depth", false);
+        node.putObject("catalogueOrigin").put("source", "Public body").put("reference", "Example 4").put("edition", "2");
+        // Deliberately use a different field order from the digest encoding.
+        var term = node.putObject("catalogueTerm");
+        term.putArray("aliasesDe").add("Prüfung");
+        term.put("nameEn", "Review").put("descriptionDe", "Prüfung der „Eingabe“");
+        ((ObjectNode) graph.required("edges").required(0).required("metadata")).put("relevanceUnrecorded", true);
+        var expected = graphSha256(JSON.treeToValue(graph, DiagramModel.class));
+        assertEquals(expected, ScenarioArchitectureQuality.graphSha256(graph));
+        term.put("nameEn", "Amended review");
+        assertNotEquals(expected, ScenarioArchitectureQuality.graphSha256(graph));
+    }
+
     @Test void independentlyWrittenModelSatisfiesAllBoundObligationsAndRelations() {
         var result = verify(fixture(""));
         assertEquals("PASS", result.get("verdict"));

@@ -61,14 +61,29 @@ public class LayeredDiagramLayoutService {
                 .mapToInt(layer -> rowCount(layer.size()))
                 .max()
                 .orElse(1);
-        double contentHeight = rowsHeight(maximumRows);
+        // In a wrapped layer several incident connectors share the same passage between cards.
+        // Keep a bounded number of additional caption lanes without spreading out a sparse model.
+        int extraLanes = 0;
+        if (model.edges() != null && byLayer.values().stream().anyMatch(layer -> layer.size() > MAX_ROWS_PER_COLUMN)) {
+            var incident = new java.util.HashMap<String, Integer>();
+            for (var edge : model.edges()) {
+                incident.merge(edge.sourceId(), 1, Integer::sum);
+                incident.merge(edge.targetId(), 1, Integer::sum);
+            }
+            int busiest = incident.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            extraLanes = Math.clamp(busiest - 2, 0, 5);
+        }
+        double rowGap = ROW_GAP + 6 * extraLanes;
+        double subcolumnGap = SUBCOLUMN_GAP + 14 * extraLanes;
+        double columnGap = COLUMN_GAP + 14 * extraLanes;
+        double contentHeight = rowsHeight(maximumRows, rowGap);
 
         List<DiagramSceneNode> sceneNodes = new ArrayList<>(model.nodes().size());
         Map<String, DiagramSceneNode> byId = new LinkedHashMap<>();
         double layerStartX = MARGIN;
         for (List<DiagramNode> layerNodes : byLayer.values()) {
             int rows = rowCount(layerNodes.size());
-            double layerHeight = rowsHeight(rows);
+            double layerHeight = rowsHeight(rows, rowGap);
             double firstRowY = MARGIN + (contentHeight - layerHeight) / 2.0;
             for (int index = 0; index < layerNodes.size(); index++) {
                 DiagramNode node = layerNodes.get(index);
@@ -85,15 +100,15 @@ public class LayeredDiagramLayoutService {
                         node.selectedForImpact(),
                         node.parentId(),
                         node.container(),
-                        layerStartX + subcolumn * (NODE_WIDTH + SUBCOLUMN_GAP),
-                        firstRowY + row * (NODE_HEIGHT + ROW_GAP),
+                        layerStartX + subcolumn * (NODE_WIDTH + subcolumnGap),
+                        firstRowY + row * (NODE_HEIGHT + rowGap),
                         NODE_WIDTH,
                         NODE_HEIGHT,
-                        node.responsibility(), node.missingMeasurements(), node.catalogueUuid());
+                        node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm());
                 sceneNodes.add(sceneNode);
                 byId.put(sceneNode.id(), sceneNode);
             }
-            layerStartX += layerWidth(layerNodes.size()) + COLUMN_GAP;
+            layerStartX += layerWidth(layerNodes.size(), subcolumnGap) + columnGap;
         }
 
         List<DiagramSceneEdge> sceneEdges = new ArrayList<>();
@@ -124,12 +139,12 @@ public class LayeredDiagramLayoutService {
         }
 
         double layerWidths = byLayer.values().stream()
-                .mapToDouble(layer -> layerWidth(layer.size()))
+                .mapToDouble(layer -> layerWidth(layer.size(), subcolumnGap))
                 .sum();
         double width = Math.max(
                 MIN_WIDTH,
                 2 * MARGIN + layerWidths
-                        + Math.max(0, byLayer.size() - 1) * COLUMN_GAP);
+                        + Math.max(0, byLayer.size() - 1) * columnGap);
         double height = Math.max(MIN_HEIGHT, 2 * MARGIN + contentHeight);
 
         return new DiagramScene(
@@ -195,14 +210,14 @@ public class LayeredDiagramLayoutService {
         return Math.max(1, (boundedCount + subcolumns - 1) / subcolumns);
     }
 
-    private static double layerWidth(int nodeCount) {
+    private static double layerWidth(int nodeCount, double subcolumnGap) {
         int subcolumns = subcolumnCount(nodeCount);
-        return subcolumns * NODE_WIDTH + Math.max(0, subcolumns - 1) * SUBCOLUMN_GAP;
+        return subcolumns * NODE_WIDTH + Math.max(0, subcolumns - 1) * subcolumnGap;
     }
 
-    private static double rowsHeight(int rows) {
+    private static double rowsHeight(int rows, double rowGap) {
         int boundedRows = Math.max(1, rows);
-        return boundedRows * NODE_HEIGHT + Math.max(0, boundedRows - 1) * ROW_GAP;
+        return boundedRows * NODE_HEIGHT + Math.max(0, boundedRows - 1) * rowGap;
     }
 
     private static String direction(DiagramModel model) {

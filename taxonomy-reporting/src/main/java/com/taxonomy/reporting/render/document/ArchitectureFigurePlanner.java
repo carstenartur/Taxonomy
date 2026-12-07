@@ -97,15 +97,14 @@ public final class ArchitectureFigurePlanner {
                 || !actualEdges.equals(
                         diagram.edges().stream().map(DiagramEdge::id).collect(Collectors.toSet())))
             throw new IllegalArgumentException("Incomplete architecture detail coverage");
-        return new Plan(
-                new Panel(
-                        "architecture-overview",
-                        diagram,
-                        scene,
-                        nodes.keySet().stream().toList(),
-                        diagram.edges().stream().map(DiagramEdge::id).sorted().toList(),
-                        true),
-                panels);
+        return new Plan(overview(diagram, scene), panels);
+    }
+
+    /** The identical retained overview can be embedded in a report without planning print pages. */
+    public static Panel overview(DiagramModel diagram, DiagramScene scene) {
+        return new Panel("architecture-overview", diagram, scene,
+                diagram.nodes().stream().map(DiagramNode::id).sorted().toList(),
+                diagram.edges().stream().map(DiagramEdge::id).sorted().toList(), true);
     }
 
     private boolean fits(

@@ -1,0 +1,16 @@
+[
+  { "id": "ARCH-DE", "fragment": "ARCHIVE_TRANSFER", "expect": "SUGGESTED", "targets": ["CR-1004"], "text": "Das Stadtarchiv übernimmt ein Übergabepaket mit den Metadaten der abgeschlossenen Bauakte. Fehlt die Signatur der Akte, weist die Archivarin die Lieferung zurück." },
+  { "id": "ARCH-EN", "fragment": "ARCHIVE_TRANSFER", "expect": "SUGGESTED", "targets": ["CR-1004"], "text": "The archive receives a submission information package from the records custodian. Mandatory metadata is checked before acceptance." },
+  { "id": "PROC-DE", "fragment": "PROCUREMENT_AWARD", "expect": "SUGGESTED", "targets": ["BP-1964", "BP-1101", "IP-1158"], "text": "Im Vergabeverfahren bewertet ein Gremium die Angebote und erstellt den Bewertungsbericht. Die zuständige Leitung trifft anschließend die Zuschlagsentscheidung." },
+  { "id": "PROC-EN", "fragment": "PROCUREMENT_AWARD", "expect": "SUGGESTED", "targets": ["BP-1964", "BP-1101", "IP-1158"], "text": "Evaluate the suppliers’ bids against published criteria. On receipt of the evaluation report the director approves the contract award." },
+  { "id": "DATA-DE", "fragment": "DATA_CATALOGUE", "expect": "SUGGESTED", "targets": ["CR-1100", "CR-1141"], "text": "Über den Datenkatalog sollen Mitarbeitende Datensätze anhand ihrer Metadaten finden. Die zuständige Stelle hält den Eintrag aktuell." },
+  { "id": "DATA-EN", "fragment": "DATA_CATALOGUE", "expect": "SUGGESTED", "targets": ["CR-1100", "CR-1141"], "text": "Authorised teams should discover datasets by searching metadata in the shared data catalogue." },
+  { "id": "ACCESS-DE", "fragment": "ATTRIBUTE_ACCESS_DECISION", "expect": "SUGGESTED", "targets": ["CR-1113", "CR-1114"], "text": "Attribute der Person und der Akte bestimmen die Zugriffsentscheidung. Das Fachverfahren setzt die Entscheidung durch." },
+  { "id": "ACCESS-EN", "fragment": "ATTRIBUTE_ACCESS_DECISION", "expect": "SUGGESTED", "targets": ["CR-1113", "CR-1114"], "text": "Resource and user attributes inform the access decision. The protected application must enforce that decision." },
+  { "id": "ARCH-OPEN", "fragment": "ARCHIVE_TRANSFER", "expect": "INCOMPLETE", "targets": [], "text": "Abgeschlossene Vorgänge sollen an das zuständige Archiv übergeben werden." },
+  { "id": "PROC-OPEN", "fragment": "PROCUREMENT_AWARD", "expect": "INCOMPLETE", "targets": [], "text": "Die Angebote werden bewertet. Der Bewertungsbericht begründet lediglich die Zuschlagsempfehlung." },
+  { "id": "BACKUP", "fragment": "ARCHIVE_TRANSFER", "expect": "NO_SUGGESTION", "targets": [], "text": "Für die Wiederherstellung nach einem Ausfall werden Sicherungskopien für dreißig Tage aufbewahrt." },
+  { "id": "EXERCISE", "fragment": "PROCUREMENT_AWARD", "expect": "NO_SUGGESTION", "targets": [], "text": "The evaluator submits an exercise evaluation report following the first-aid training." },
+  { "id": "BOOKS", "fragment": "DATA_CATALOGUE", "expect": "NO_SUGGESTION", "targets": [], "text": "Der Buchkatalog im Lesesaal soll nach Autor und Erscheinungsjahr durchsuchbar sein." },
+  { "id": "ATTRIBUTE-LIST", "fragment": "ATTRIBUTE_ACCESS_DECISION", "expect": "NO_SUGGESTION", "targets": [], "text": "The inventory export includes dimensions and colour attributes for every item." }
+]

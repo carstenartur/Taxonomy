@@ -60,7 +60,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "taxonomy.admin-password=" + RequirementEvidenceLiveSessionTest.PASSWORD,
         "taxonomy.security.require-password-change=false", "taxonomy.analysis.transport.mode=local",
         "embedding.enabled=false", "embedding.allow-download=false", "taxonomy.catalogue.overlay.enabled=true",
-        "taxonomy.catalogue.resource=classpath:data/bilingual/C3_Taxonomy_Catalogue_25AUG2025.xlsx",
+        "taxonomy.catalogue.resource=classpath:" + AltscherbitzArchitectureQa.WORKBOOK,
         "llm.provider=CUSTOM_OPENAI", "llm.mock=false", "llm.replay=false", "llm.record=true",
         "custom.llm.structured-output-enabled=true", "taxonomy.llm.rpm=120", "taxonomy.llm.timeout-seconds=300"})
 class RequirementEvidenceLiveSessionTest {
@@ -153,7 +153,7 @@ class RequirementEvidenceLiveSessionTest {
             verifyBrowserOnly(reference);
             return;
         }
-        try (var catalogue = getClass().getResourceAsStream("/data/bilingual/C3_Taxonomy_Catalogue_25AUG2025.xlsx")) {
+        try (var catalogue = getClass().getResourceAsStream(AltscherbitzArchitectureQa.WORKBOOK)) {
             assertThat(catalogue).as("Original catalogue resource is present").isNotNull();
             assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(catalogue.readAllBytes())))
                     .as("Catalogue is the independently frozen original workbook")

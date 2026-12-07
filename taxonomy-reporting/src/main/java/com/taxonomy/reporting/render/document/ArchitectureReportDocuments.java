@@ -39,13 +39,14 @@ public final class ArchitectureReportDocuments {
                                 n ->
                                         new ElementRow(
                                                 n.id(),
-                                                n.label(),
+                                                com.taxonomy.dto.CatalogueTerm.displayLabel(n.label(), n.catalogueTerm(), labels.german()),
                                                 n.type(),
                                                 n.relevanceRecorded() ? n.relevance() : null,
                                                 n.anchor(),
                                                 n.parentId(),
                                                 n.container(),
-                                                n.depthRecorded() ? n.depth() : null))
+                                                n.depthRecorded() ? n.depth() : null,
+                                                n.catalogueUuid(), n.catalogueOrigin()))
                         .toList(),
                 graph.edges().stream()
                         .sorted(Comparator.comparing(DiagramEdge::id))

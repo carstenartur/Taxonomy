@@ -1,0 +1,60 @@
+package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramRelationMetadata;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.dto.RelationOrigin;
+import com.taxonomy.dto.RelationSearchModel.*;
+import com.taxonomy.dto.RequirementElementView;
+import com.taxonomy.dto.RequirementRelationshipView;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PdfSnapshotEvidenceTest {
+    private static final Node A = new Node("BP-1", "BP", "Prozess", "", false);
+    private static final Node B = new Node("IP-2", "IP", "Bericht", "", false);
+    private static final String QUOTE = "Im Original stehen „Quelle | Ziel“ und Condition: X.";
+    private static final Contribution C = new Contribution(A, "Das Gremium begründet seine Empfehlung.", QUOTE, "");
+
+    @Test void rendersTypedContributionsWithoutAlteringVerbatimQuotesOrAuthoredNotes() {
+        String raw = RequirementElementView.projectedContributionSummary(List.of(C), false);
+        var result = PdfSnapshotEvidence.node(raw, List.of(C), DiagramLanguage.GERMAN);
+        assertThat(result).containsExactly(new PdfSnapshotEvidence.Item("Beitrag zur Anforderung", C.text(), false),
+                new PdfSnapshotEvidence.Item("Beleg im Anforderungstext", QUOTE, true));
+        assertThat(PdfSnapshotEvidence.node("Hinweis der Fachstelle.\n\n" + raw, List.of(C), DiagramLanguage.GERMAN))
+                .extracting(PdfSnapshotEvidence.Item::text).containsExactly("Hinweis der Fachstelle.", C.text(), QUOTE);
+        String authored = "Ein Fachprüfer schreibt: " + raw;
+        assertThat(PdfSnapshotEvidence.node(authored, List.of(C), DiagramLanguage.GERMAN))
+                .extracting(PdfSnapshotEvidence.Item::text).containsExactly(authored);
+    }
+
+    @Test void reportsAnOpenDutyOnlyForTheOriginalRequirement() {
+        String obligation = "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.";
+        String original = obligation + "\n";
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(original, Map.of(), null, "");
+        assertThat(PdfSnapshotEvidence.duties(register, original, DiagramLanguage.GERMAN))
+                .contains(new PdfSnapshotEvidence.Item("Im Entwurf offen", obligation, true),
+                        new PdfSnapshotEvidence.Item("Auswertung des Ausgangstextes",
+                                "Für den einzigen erfassten Textabschnitt liegt in dieser Sicht keine Auswertung vor.", false));
+        assertThat(PdfSnapshotEvidence.duties(register, "Ein anderer Text.", DiagramLanguage.GERMAN)).isEmpty();
+    }
+
+    @Test void printsDistinctInformationOnceAndKeepsBothEndpointRolesForAnIncomingReview() {
+        var decision = new Decision(B.id(), Outcome.VERIFIED, "Der Bericht ist die Entscheidungsgrundlage.",
+                QUOTE, Necessity.REQUIRED, "", "", "Erst die dokumentierte Entscheidung erteilt den Zuschlag.", "");
+        var witness = new Edge(C, B, "CONSUMES", Direction.INCOMING, decision);
+        String summary = RequirementRelationshipView.projectedEvidenceSummary(witness, false);
+        var metadata = new DiagramRelationMetadata(null, RelationOrigin.LLM_SUPPORTED, null,
+                summary, summary, summary, null, List.of(witness));
+        var edge = new DiagramSceneEdge("e1", B.id(), A.id(), "CONSUMES", 0, "impact", 0, 0, 10, 10, metadata);
+        var result = PdfSnapshotEvidence.edge(edge, Map.of("presenceReason", summary, "decisionComment", "Kommentar im Original."), DiagramLanguage.GERMAN);
+        assertThat(result).extracting(PdfSnapshotEvidence.Item::text).doesNotContain(summary, "")
+                .containsOnlyOnce(QUOTE, decision.rationale(), decision.contribution(), C.text(), "Kommentar im Original.");
+        assertThat(result).contains(new PdfSnapshotEvidence.Item("Beitrag von BP-1", C.text(), false),
+                new PdfSnapshotEvidence.Item("Beitrag von IP-2", decision.contribution(), false));
+        assertThat(PdfSnapshotEvidence.relation("CONSUMES", DiagramLanguage.GERMAN)).isEqualTo("nutzt als Eingabe");
+        assertThat(PdfSnapshotEvidence.type("Information Products", DiagramLanguage.GERMAN)).isEqualTo("Informationsprodukte");
+    }
+}

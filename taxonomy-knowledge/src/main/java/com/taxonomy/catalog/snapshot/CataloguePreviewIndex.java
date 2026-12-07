@@ -44,11 +44,24 @@ public final class CataloguePreviewIndex {
     private final Set<String> roots;
     private final Map<String, RootCatalogueSnapshot.Node> nodes = new HashMap<>();
     private final Set<String> navigationOnly;
+    private final Map<String, String> scopeNotes = new HashMap<>();
     private final LanguageIndex english = new LanguageIndex();
     private final LanguageIndex german = new LanguageIndex();
 
+    private final Map<String, com.taxonomy.dto.CatalogueTerm> glossary = new HashMap<>();
+    com.taxonomy.dto.CatalogueTerm term(String code) { return glossary.get(code); }
+
     RootCatalogueSnapshot.Node node(String code) {
         return nodes.get(code);
+    }
+
+    Map<String, String> scopeNotes(Set<String> admittedCodes) {
+        var selected = new TreeMap<String, String>();
+        for (String code : admittedCodes) {
+            String note = scopeNotes.get(code);
+            if (note != null) selected.put(code, note);
+        }
+        return Map.copyOf(selected);
     }
 
     boolean architectureCandidate(String code) {
@@ -70,7 +83,12 @@ public final class CataloguePreviewIndex {
                     nodes.put(node.code(), node);
                     boolean hasEnglish = english.add(node.code(), node.nameEn(), node.descriptionEn(), en);
                     boolean hasGerman = german.add(node.code(), node.nameDe(), node.descriptionDe(), de);
+                    var glossaryTerm = com.taxonomy.dto.CatalogueTerm.described(node.nameEn(), node.nameDe(), node.descriptionEn(), node.descriptionDe());
+                    if (node.level() > 0 && glossaryTerm != null) glossary.put(node.code(), glossaryTerm);
                     if (useSearchVocabulary) CatalogueSearchVocabulary.lookup(snapshot, node).ifPresent(entry -> {
+                        if (node.level() > 0) glossary.put(node.code(), new com.taxonomy.dto.CatalogueTerm(node.nameEn(), node.nameDe(),
+                                node.descriptionEn(), node.descriptionDe(), entry.english().aliases(), entry.german().aliases()));
+                        scopeNotes.put(node.code(), entry.english().distinction());
                         english.addHints(node.code(), entry.english(), entry.references(), true, hasEnglish, en);
                         german.addHints(node.code(), entry.german(), entry.references(), false, hasGerman, de);
                     });

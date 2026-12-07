@@ -125,7 +125,7 @@
     },
     "scenario-acceptance": {
       "purpose": "Sourced Copilot scenario with Spring remote LLM playback, real browser screenshots and independently rendered Word and Visio exports",
-      "test": "ScenarioArchitectureAcceptanceTest,ScenarioLlmPlaybackTest,ReformulationScenarioAcceptanceTest,ReformulationAuthoredScenarioTest,ReformulationScenarioBrowserTest,ReformulationBrowserTest",
+      "test": "ScenarioArchitectureAcceptanceTest,ScenarioLlmPlaybackTest,ScenarioProcurementQaTest,ReformulationScenarioAcceptanceTest,ReformulationAuthoredScenarioTest,ReformulationScenarioBrowserTest,ReformulationBrowserTest",
       "systemProperty": "generateScreenshots",
       "requires": [
         "Java 25",

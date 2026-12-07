@@ -6,6 +6,8 @@ import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -56,23 +58,30 @@ final class PdfDiagramText {
 
     static List<String> wrap(String value, PDFont font, float size, float maximum, int limit) throws IOException {
         if (!(maximum > 0) || !(size > 0) || limit < 1) throw new IllegalArgumentException("Invalid text bounds");
-        String rest = printable(value, font);
+        String text = printable(value, font);
+        if (width(font, size, text) <= maximum) return List.of(text);
         List<String> lines = new ArrayList<>();
-        while (!rest.isEmpty()) {
-            if (width(font, size, rest) <= maximum) { lines.add(rest); break; }
-            int end = fittingPrefix(rest, font, size, maximum);
+        // PDFBox measures these text runs by summing glyph advances. Don't encode or copy the
+        // shrinking remainder of a long catalogue paragraph for every line or binary-search probe.
+        var advances = new HashMap<Integer, Float>();
+        for (int start = 0; start < text.length();) {
+            int end = fittingEnd(text, start, font, size, maximum, advances);
+            if (end == text.length()) { lines.add(text.substring(start)); break; }
             if (lines.size() + 1 == limit) {
-                String ellipsis = "...";
-                if (width(font, size, ellipsis) > maximum) throw new IllegalArgumentException("Box too narrow for readable text");
-                end = fittingPrefix(rest, font, size, maximum - width(font, size, ellipsis));
-                lines.add(rest.substring(0, end).stripTrailing() + ellipsis);
+                float ellipsis = width(font, size, "...");
+                if (ellipsis > maximum) throw new IllegalArgumentException("Box too narrow for readable text");
+                end = fittingEnd(text, start, font, size, maximum - ellipsis, advances);
+                lines.add(text.substring(start, end).stripTrailing() + "...");
                 break;
             }
-            if (end == 0) throw new IllegalArgumentException("Box too narrow for readable text");
-            int space = rest.lastIndexOf(' ', end);
-            if (space > 0) end = space;
-            lines.add(rest.substring(0, end).stripTrailing());
-            rest = rest.substring(end).stripLeading();
+            if (end == start) throw new IllegalArgumentException("Box too narrow for readable text");
+            for (int space = end; space > start; space--) {
+                if (text.charAt(space) == ' ') { end = space; break; }
+            }
+            lines.add(text.substring(start, end).stripTrailing());
+            start = end;
+            while (start < text.length() && Character.isWhitespace(text.codePointAt(start)))
+                start += Character.charCount(text.codePointAt(start));
         }
         return List.copyOf(lines);
     }
@@ -86,13 +95,21 @@ final class PdfDiagramText {
         return lines;
     }
 
-    private static int fittingPrefix(String value, PDFont font, float size, float maximum) throws IOException {
-        int low = 0, high = value.codePointCount(0, value.length());
-        while (low < high) {
-            int middle = (low + high + 1) >>> 1;
-            if (width(font, size, value.substring(0, value.offsetByCodePoints(0, middle))) <= maximum) low = middle;
-            else high = middle - 1;
+    private static int fittingEnd(String text, int start, PDFont font, float size, float maximum,
+                                  Map<Integer, Float> advances) throws IOException {
+        float total = 0;
+        int i = start;
+        while (i < text.length()) {
+            int glyph = text.codePointAt(i);
+            Float advance = advances.get(glyph);
+            if (advance == null) {
+                advance = font.getStringWidth(Character.toString(glyph));
+                advances.put(glyph, advance);
+            }
+            total += advance;
+            if (total / 1000f * size > maximum) break;
+            i += Character.charCount(glyph);
         }
-        return value.offsetByCodePoints(0, low);
+        return i;
     }
 }

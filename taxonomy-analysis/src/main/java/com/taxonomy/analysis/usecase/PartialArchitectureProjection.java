@@ -135,8 +135,7 @@ public final class PartialArchitectureProjection {
             if (node != null && Objects.equals(node.getTaxonomyRoot(), element.getTaxonomySheet())) {
                 element.retainCatalogueTitles(node.getNameEn(), node.getNameDe());
                 String recorded = uuids.get(node.getCode());
-                String supplied = element.getCatalogueUuid();
-                element.setCatalogueUuid(supplied == null || supplied.equals(recorded) ? recorded : null);
+                element.reconcileCatalogueUuid(recorded);
             }
             boolean parentRemoved = navigationContext.contains(element.getParentNodeCode())
                     && !included.contains(element.getParentNodeCode());

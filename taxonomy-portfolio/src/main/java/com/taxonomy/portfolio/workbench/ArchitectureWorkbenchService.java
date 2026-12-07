@@ -4,6 +4,7 @@ import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramScene;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.CatalogueSourceUuids;
+import com.taxonomy.dto.CatalogueElementOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.export.DiagramProjectionService;
 import com.taxonomy.export.LayeredDiagramLayoutService;
@@ -144,9 +145,10 @@ public class ArchitectureWorkbenchService {
         }
         boolean recordedReplay = providerBinding.isRecordedReplay(snapshot.summary().provider());
         var retainedTree = analysis.getTree();
-        var retainedUuids = retainedTree == null || retainedTree.isEmpty() ? null : CatalogueSourceUuids.fromTree(retainedTree);
-        DiagramModel diagram = diagramProjectionService.projectRaw(architectureView,
-                SnapshotExportLabel.forReplay(recordedReplay).title(title), false, retainedUuids, analysis.hasCandidateReview());
+        var retained = retainedTree == null || retainedTree.isEmpty() ? null : CatalogueSourceUuids.retainedRows(retainedTree);
+        DiagramModel diagram = diagramProjectionService.projectRetained(architectureView,
+                SnapshotExportLabel.forReplay(recordedReplay).title(title), false, retained,
+                CatalogueElementOrigin.revision(analysis.getModelBinding()), analysis.hasCandidateReview());
         if (diagram.nodes() == null || diagram.nodes().isEmpty()) {
             throw PortfolioException.conflict(
                     "The persisted architecture view contains no exportable architecture elements");
@@ -206,8 +208,9 @@ public class ArchitectureWorkbenchService {
                 new ArrayList<>(warnings), new ArchitectureWorkbenchDtos.SnapshotProvenance(
                         snapshot.summary().requirementVersionId(), snapshot.summary().taxonomyFingerprint(),
                         context.repositoryId(), version.createdBy(), version.createdAt(), recordedReplay,
-                        analysis.getAnalysisLanguage()), policyTitleKey, persistedTitle, nodeReasons,
-                com.taxonomy.export.AnalysisDiagramSource.from(analysis));
+                        analysis.getAnalysisLanguage(), snapshot.summary().requirementVersionNumber(), snapshot.summary().createdBy()),
+                policyTitleKey, persistedTitle, nodeReasons,
+                com.taxonomy.export.AnalysisDiagramSource.from(analysis, retained));
     }
 
     @Transactional(readOnly = true)
@@ -229,11 +232,15 @@ public class ArchitectureWorkbenchService {
                             String snapshotId,
                             String username,
                             WorkspaceContext context) {
-        return renderPdf(load(projectId, snapshotId, username, context), null);
+        return renderPdf(load(projectId, snapshotId, username, context), null, username);
     }
 
     byte[] renderPdf(Projection projection, Locale override) {
-        return pdfRenderer.render(projection, diagramLocale(projection, override));
+        return renderPdf(projection, override, null);
+    }
+
+    byte[] renderPdf(Projection projection, Locale override, String exportedBy) {
+        return pdfRenderer.render(projection, diagramLocale(projection, override), exportedBy);
     }
 
     static Locale diagramLocale(Projection projection, Locale override) {

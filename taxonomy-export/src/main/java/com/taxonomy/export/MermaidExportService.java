@@ -1,8 +1,11 @@
 package com.taxonomy.export;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.taxonomy.diagram.DiagramEdge;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.dto.CatalogueElementOrigin;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,6 +43,7 @@ import java.util.stream.Collectors;
  */
 public class MermaidExportService {
 
+    private static final JsonMapper JSON = new JsonMapper();
     private static final String TITLE_GROUP = "taxonomy_diagram_title";
     private static final Set<String> RESERVED_IDS = Set.of(TITLE_GROUP, "end", "subgraph", "graph", "flowchart",
             "classDef", "class", "style", "click", "linkStyle", "interpolate", "call", "href",
@@ -87,29 +91,31 @@ public class MermaidExportService {
 
         StringBuilder sb = new StringBuilder();
         String direction = model.layout() != null ? model.layout().direction() : "LR";
-        sb.append("flowchart ").append(direction).append('\n');
         boolean titled = model.title() != null && !model.title().isBlank();
-        if (titled) {
+        // Long nested-subgraph captions are wrapped inside the first layer by Mermaid's auto layout.
+        // Mermaid's document title sits above the canvas and is independent of its child layers.
+        boolean documentTitle = titled && model.title().length() > 64;
+        if (documentTitle) {
+            sb.append("---\ntitle: ").append(json(model.title().replace('\n', ' ').replace('\r', ' '))).append("\n---\n");
+        }
+        sb.append("flowchart ").append(direction).append('\n');
+        appendAccessibleGlossary(sb, model.nodes(), labels);
+        boolean titleGroup = titled && !documentTitle;
+        if (titleGroup) {
             sb.append("    subgraph ").append(TITLE_GROUP).append("[\"").append(escapeTitle(model.title())).append("\"]\n");
             sb.append("        direction ").append(direction).append('\n');
         }
         if (model.nodes().isEmpty()) {
             sb.append("    empty[\"No data\"]\n");
-            if (titled) sb.append("    end\n");
+            if (titleGroup) sb.append("    end\n");
             return sb.toString();
         }
 
         MermaidIds ids = MermaidIds.forNodes(model.nodes());
         renderLayerSubgraphs(sb, model.nodes(), labels, false, ids);
 
-        // Render edges
-        for (DiagramEdge edge : model.edges()) {
-            String src = ids.node(edge.sourceId());
-            String tgt = ids.node(edge.targetId());
-            String relLabel = labels.relationLabel(edge.relationType());
-            sb.append("    ").append(src).append(" -->|").append(escape(relLabel)).append("| ").append(tgt).append('\n');
-        }
-        if (titled) sb.append("    end\n");
+        renderEdges(sb, model.edges(), labels, ids, true);
+        if (titleGroup) sb.append("    end\n");
 
         appendStyleDefinitions(sb);
         appendClassAssignments(sb, model.nodes(), ids);
@@ -158,6 +164,7 @@ public class MermaidExportService {
         // ── Render ──────────────────────────────────────────────────────────
         StringBuilder sb = new StringBuilder();
         sb.append("flowchart TD\n");
+        appendAccessibleGlossary(sb, showcaseNodes, labels);
 
         Map<String, List<DiagramNode>> grouped = showcaseNodes.stream()
                 .collect(Collectors.groupingBy(
@@ -176,31 +183,12 @@ public class MermaidExportService {
             sb.append("    subgraph ").append(subId)
               .append("[\"").append(escape(displayType)).append("\"]\n");
             for (DiagramNode node : nodes) {
-                String nodeId = ids.node(node.id());
-                boolean isProminent = node.anchor() || node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD;
-                String nameLine = truncateLabel(node.label(), MermaidLabels.SHOWCASE_MAX_LABEL_LENGTH);
-                String metaLine = buildShowcaseMetaLine(node, labels);
-                String label = nameLine + "<br/>" + metaLine;
-
-                // Use stadium shape (["..."]) for prominent nodes, regular ["..."] for others
-                if (isProminent) {
-                    sb.append("        ").append(nodeId)
-                      .append("([\"").append(escape(label)).append("\"])\n");
-                } else {
-                    sb.append("        ").append(nodeId)
-                      .append("[\"").append(escape(label)).append("\"]\n");
-                }
+                renderNode(sb, node, labels, true, "        ", ids);
             }
             sb.append("    end\n");
         }
 
-        for (DiagramEdge edge : showcaseEdges) {
-            String src = ids.node(edge.sourceId());
-            String tgt = ids.node(edge.targetId());
-            String relLabel = labels.relationLabel(edge.relationType());
-            sb.append("    ").append(src).append(" -->|")
-              .append(escape(relLabel)).append("| ").append(tgt).append('\n');
-        }
+        renderEdges(sb, showcaseEdges, labels, ids, false);
 
         appendStyleDefinitions(sb);
         // Pass nodes in subgraph render order for deterministic class assignments
@@ -273,12 +261,17 @@ public class MermaidExportService {
                                           Map<String, List<DiagramNode>> childrenOf,
                                           MermaidLabels labels, boolean showcase, MermaidIds ids) {
         String containerId = ids.node(container.id());
+        appendCatalogueComment(sb, container);
         sb.append("        subgraph ").append(containerId)
-          .append("[\"").append(escape(container.label())).append("\"]\n");
+          .append("[\"").append(escapeTitle(com.taxonomy.dto.CatalogueTerm.displayLabel(container.label(), container.catalogueTerm(), labels.germanLabels()))).append(catalogueCaption(container, labels)).append("\"]\n");
 
         List<DiagramNode> children = childrenOf.getOrDefault(container.id(), List.of());
         for (DiagramNode child : children) {
-            renderNode(sb, child, labels, showcase, "            ", ids);
+            if (child.container()) {
+                renderContainerSubgraph(sb, child, childrenOf, labels, showcase, ids);
+            } else {
+                renderNode(sb, child, labels, showcase, "            ", ids);
+            }
         }
 
         sb.append("        end\n");
@@ -290,22 +283,79 @@ public class MermaidExportService {
     private void renderNode(StringBuilder sb, DiagramNode node, MermaidLabels labels,
                              boolean showcase, String indent, MermaidIds ids) {
         String nodeId = ids.node(node.id());
-        if (showcase) {
-            boolean isProminent = node.anchor() || node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD;
-            String nameLine = truncateLabel(node.label(), MermaidLabels.SHOWCASE_MAX_LABEL_LENGTH);
-            String metaLine = buildShowcaseMetaLine(node, labels);
-            String label = nameLine + "<br/>" + metaLine;
-            if (isProminent) {
-                sb.append(indent).append(nodeId)
-                  .append("([\"").append(escape(label)).append("\"])\n");
-            } else {
-                sb.append(indent).append(nodeId)
-                  .append("[\"").append(escape(label)).append("\"]\n");
-            }
+        appendCatalogueComment(sb, node);
+        boolean rounded = showcase && (node.anchor() || node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD);
+        String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), labels.germanLabels());
+        String label = showcase
+                ? escapeTitle(truncateLabel(title, MermaidLabels.SHOWCASE_MAX_LABEL_LENGTH))
+                    + "<br/>" + escape(buildShowcaseMetaLine(node, labels))
+                : escapeTitle(node.id() + " " + title + buildSuffix(node, labels));
+        sb.append(indent).append(nodeId).append(rounded ? "([\"" : "[\"").append(label)
+                .append(catalogueCaption(node, labels)).append(rounded ? "\"])" : "\"]").append('\n');
+    }
+
+    private static String catalogueCaption(DiagramNode node, MermaidLabels labels) {
+        CatalogueElementOrigin origin = node.catalogueOrigin();
+        if (origin == null) return "";
+        String source = origin.source() == null ? null : (labels.germanLabels() ? "Quelle: " : "Source: ") + origin.source();
+        String reference = origin.reference() == null ? null : "Ref. " + origin.reference();
+        String citation;
+        if (source == null || reference == null) {
+            citation = source == null ? reference : source;
+        } else if (source.length() + reference.length() <= 50) {
+            citation = source + " · " + reference;
         } else {
-            String label = node.id() + " " + node.label();
-            label += buildSuffix(node, labels);
-            sb.append(indent).append(nodeId).append("[\"").append(escape(label)).append("\"]\n");
+            citation = source.length() < reference.length() ? source : reference;
+        }
+        return citation == null ? "" : "<br/>" + escapeTitle(truncateLabel(citation, 52));
+    }
+
+    /** A single native accDescr survives strict-mode rendering as the SVG's accessible description. */
+    private static void appendAccessibleGlossary(StringBuilder sb, List<DiagramNode> nodes, MermaidLabels labels) {
+        var entries = new java.util.StringJoiner(" | ");
+        boolean german = labels.germanLabels();
+        for (var node : nodes) {
+            var term = node.catalogueTerm();
+            if (term == null || !term.hasExplanation(german)) continue;
+            var fields = CatalogueGlossaryProperties.lines(term, german ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH);
+            entries.add(node.id() + " · " + (term.name(german) == null ? node.label() : term.name(german))
+                    + " · " + String.join(" · ", fields));
+        }
+        if (entries.length() != 0) sb.append("    accDescr: ").append(german ? "Glossar: " : "Glossary: ")
+                .append(escapeTitle(entries.toString())).append('\n');
+    }
+
+    private record GlossaryComment(String element, com.taxonomy.dto.CatalogueTerm term) { }
+
+    private record CatalogueComment(String element, CatalogueElementOrigin origin) { }
+
+    private static void appendCatalogueComment(StringBuilder sb, DiagramNode node) {
+        if (node.catalogueTerm() != null) appendComment(sb, "glossary", new GlossaryComment(node.id(), node.catalogueTerm()));
+        if (node.catalogueOrigin() != null) {
+            appendComment(sb, "catalogue", new CatalogueComment(node.id(), node.catalogueOrigin()));
+        }
+    }
+
+    private static void renderEdges(StringBuilder sb, List<DiagramEdge> edges, MermaidLabels labels, MermaidIds ids, boolean includeEvidence) {
+        for (DiagramEdge edge : edges) {
+            if (includeEvidence && edge.metadata() != null) appendComment(sb, "relationship", edge);
+            String arrow = edge.metadata() != null && edge.metadata().proposed() ? " -.->|" : " -->|";
+            sb.append("    ").append(ids.node(edge.sourceId())).append(arrow)
+                    .append(escapeTitle(labels.relationLabel(edge.relationType())))
+                    .append("| ").append(ids.node(edge.targetId())).append('\n');
+        }
+    }
+
+    private static void appendComment(StringBuilder sb, String kind, Object data) {
+        sb.append("    %% ").append(kind).append(' ').append(json(data)).append('\n');
+    }
+
+    private static String json(Object data) {
+        try {
+            return JSON.writeValueAsString(data).replace("%", "\\u0025")
+                    .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Could not serialize Mermaid metadata", ex);
         }
     }
 
@@ -360,21 +410,26 @@ public class MermaidExportService {
     }
 
     private void appendStyleDefinitions(StringBuilder sb) {
-        sb.append("    classDef cap fill:#4A90D9,color:#fff,stroke:#2171B5\n");
-        sb.append("    classDef proc fill:#27AE60,color:#fff,stroke:#1E8449\n");
-        sb.append("    classDef role fill:#27AE60,color:#fff,stroke:#1E8449\n");
-        sb.append("    classDef svc fill:#F39C12,color:#fff,stroke:#D68910\n");
-        sb.append("    classDef app fill:#8E44AD,color:#fff,stroke:#6C3483\n");
-        sb.append("    classDef info fill:#3498DB,color:#fff,stroke:#2980B9\n");
-        sb.append("    classDef comm fill:#E74C3C,color:#fff,stroke:#C0392B\n");
-        sb.append("    classDef hotspot fill:#D32F2F,color:#fff,stroke:#B71C1C,stroke-width:3px\n");
+        appendLayerStyle(sb, "cap", "Capabilities");
+        appendLayerStyle(sb, "proc", "Business Processes");
+        appendLayerStyle(sb, "role", "Business Roles");
+        appendLayerStyle(sb, "svc", "Services");
+        appendLayerStyle(sb, "app", "Applications");
+        appendLayerStyle(sb, "info", "Information Products");
+        appendLayerStyle(sb, "comm", "Communications Services");
+        sb.append("    classDef hotspot stroke:#334155,stroke-width:3px\n");
+    }
+
+    private static void appendLayerStyle(StringBuilder sb, String style, String type) {
+        sb.append("    classDef ").append(style).append(" fill:").append(DiagramPresentation.fill(type))
+                .append(",color:#172033,stroke:#64748B\n");
     }
 
     private void appendClassAssignments(StringBuilder sb, List<DiagramNode> nodes, MermaidIds ids) {
         for (DiagramNode node : nodes) {
             if (node.container()) continue; // containers are sub-graphs, not styled nodes
-            String cls = LAYER_STYLE.getOrDefault(node.type(), "");
-            if (!cls.isEmpty()) {
+            String cls = LAYER_STYLE.getOrDefault(node.type(), DiagramPresentation.layer(node.type()));
+            if (LAYER_STYLE.containsValue(cls)) {
                 sb.append("    class ").append(ids.node(node.id())).append(' ').append(cls).append('\n');
             }
             if (node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD) {
@@ -433,7 +488,9 @@ public class MermaidExportService {
     }
 
     private static String escapeTitle(String title) {
+        if (title == null) return "";
         return escape(title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("%%", "&percnt;&percnt;").replace("\u2028", " ").replace("\u2029", " ")
                 .replace("\r\n", " ").replace('\r', ' ').replace('\n', ' '));
     }
 

@@ -1,5 +1,7 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
+
 import com.taxonomy.extension.api.llm.LlmTransport;
 import com.taxonomy.extension.api.llm.LlmTransportException;
 import com.taxonomy.extension.api.llm.ProviderId;
@@ -58,6 +60,7 @@ final class ContributedLlmGateway implements LlmGateway {
                     AnalysisRunControl.phase("LLM_REQUEST", null);
                     return LlmTransportMeter.exchange(invocation, provider.value(), retry, mapper, () -> {
                         String raw;
+                        RelationCallDispatch.start();
                         try { raw = transport.sendHttpRequest(prompt, apiKey); }
                         catch (LlmTransportException typed) { throw typed; }
                         catch (RuntimeException unsafeFailure) {
@@ -70,7 +73,7 @@ final class ContributedLlmGateway implements LlmGateway {
                         return ResponseEntity.ok(raw);
                     }).getBody();
                 });
-                AnalysisRunControl.checkpoint();
+                AnalysisRunControl.checkpointWithReturnedResponse();
                 if (recordings != null && recordings.isRecordMode()) {
                     recordings.record(prompt, response, provider.value(), null);
                 }

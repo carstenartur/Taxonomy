@@ -194,9 +194,18 @@ public class AnalysisSnapshotAdoptionService {
             var responsibility = assigned == null ? null
                     : new com.taxonomy.dsl.command.ArchitectureCommand.SnapshotResponsibility(
                             assigned.unitId(), assigned.name(), assigned.sourceId());
+            String claim = element.claimedCatalogueUuid();
+            if (node != null && claim != null && !claim.equals(com.taxonomy.dto.CatalogueSourceUuids.normalize(node.uuid())))
+                throw problem("SNAPSHOT_IDENTITY_CONFLICT", "Element and recorded catalogue UUID disagree");
+            var origin = element.getCatalogueOrigin();
+            var reference = CatalogueReference.from(node == null ? element.getCatalogueUuid() : node.uuid(),
+                    node == null ? null : node.nameEn(), node == null ? null : node.nameDe(),
+                    origin == null ? null : origin.source(), origin == null ? null : origin.reference(),
+                    origin == null ? null : origin.edition());
+            reference = CatalogueReference.withTerm(reference, com.taxonomy.export.CatalogueTermJson.write(element.getCatalogueTerm()));
             return new SnapshotElement(element.getNodeCode(), type,
                     element.getTitle(),Objects.toString(element.getPresenceReason(), Objects.toString(element.getIncludedBecause(),"")),
-                    responsibility, node == null ? null : CatalogueReference.from(node.uuid(), node.nameEn(), node.nameDe()));
+                    responsibility, reference);
         }).sorted(Comparator.comparing(SnapshotElement::id,Comparator.nullsFirst(String::compareTo))).toList();
         List<RelationKey> relations = graph.getIncludedRelationships().stream().map(relation -> {
             if (relation == null || relation.getSourceCode() == null || relation.getTargetCode() == null || relation.getRelationType() == null)
@@ -273,6 +282,8 @@ public class AnalysisSnapshotAdoptionService {
             var reference = element.catalogueReference();
             if (reference != null)
                 previewParts.addAll(Arrays.asList("catalogue-entry", element.id(), reference.uuid(), reference.titleEn(), reference.titleDe()));
+            if (reference != null && (reference.source() != null || reference.reference() != null))
+                previewParts.addAll(Arrays.asList("catalogue-origin", reference.source(), reference.reference(), reference.edition()));
         }
         new TreeMap<>(adoption.provenance()).forEach((key,value) -> previewParts.addAll(List.of(key,value)));
         return new Prepared(adoption,new Summary(List.copyOf(addedElements),List.copyOf(reusedElements),List.copyOf(addedRelations),

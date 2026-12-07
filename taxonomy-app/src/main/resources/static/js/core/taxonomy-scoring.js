@@ -531,7 +531,7 @@
         S.storedBusinessText = text;
         S.lastAnalyzedText = text;
         if (result.architectureView || replacesDerivedEvidence) S.currentArchView = workingView || null;
-        window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, result.tree);
+        window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, result.tree, result.modelBinding);
         B().renderView(S.taxonomyData, S.currentScores);
 
         console.log('[Taxonomy] Analysis result:', result);
@@ -1614,6 +1614,15 @@
         return !element.scoreDetail && (candidate || element.origin === 'RELATION_EVIDENCE' || element.origin === 'REQUIREMENT_EVIDENCE');
     }
 
+    function catalogueOriginDetails(origin) {
+        if (!origin) return '';
+        const lines = ['source', 'reference', 'edition'].filter(field => origin[field]).map(field =>
+            '<dt>' + escapeHtml(t('catalogue.origin.' + field)) + '</dt><dd class="text-break">'
+            + escapeHtml(origin[field]) + '</dd>').join('');
+        return lines ? '<details><summary>' + escapeHtml(t('catalogue.origin.title'))
+            + '</summary><dl>' + lines + '</dl></details>' : '';
+    }
+
     function renderElementsTable(elems, hotspotCodes, candidate) {
         var tbl = '';
         tbl += '<div class="table-responsive"><table class="table table-sm table-bordered small mb-2">';
@@ -1637,7 +1646,7 @@
             tbl += '<tr class="' + rowClass + '"' +
                 (e.presenceReason ? ' title="' + escapeHtml(e.presenceReason) + '"' : '') + '>' +
                 '<td>' + escapeHtml(e.nodeCode) + '</td>' +
-                '<td>' + escapeHtml(e.title || '') + responsibilityLabel(e) + '</td>' +
+                '<td>' + escapeHtml(e.title || '') + responsibilityLabel(e) + catalogueOriginDetails(e.catalogueOrigin) + '</td>' +
                 '<td class="text-muted small">' + escapeHtml(pathLabel) + '</td>' +
                 '<td>' + escapeHtml(sheetLabel) + '</td>' +
                 '<td>' + relevanceLabel + '</td>' +

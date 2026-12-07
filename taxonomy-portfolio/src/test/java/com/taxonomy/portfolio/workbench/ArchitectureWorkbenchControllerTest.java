@@ -40,7 +40,9 @@ class ArchitectureWorkbenchControllerTest {
                     service,
                     snapshotExportService,
                     projectService,
-                    workspaceResolver);
+                    workspaceResolver,
+                new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(false),
+                new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(true));
 
     @Test
     void legacyPageRedirectKeepsPrivateSourceAndPresentationCoordinates() throws Exception {
@@ -165,7 +167,7 @@ class ArchitectureWorkbenchControllerTest {
         when(service.renderSvg(projection, java.util.Locale.GERMAN))
                 .thenReturn(
                         "<svg><title>Architecture</title></svg>");
-        when(service.renderPdf(projection, java.util.Locale.GERMAN))
+        when(service.renderPdf(projection, java.util.Locale.GERMAN, "alice"))
                 .thenReturn(
                         "%PDF-test".getBytes(
                                 StandardCharsets.ISO_8859_1));
@@ -186,7 +188,37 @@ class ArchitectureWorkbenchControllerTest {
                 "Content-Disposition"))
                 .contains("architecture.pdf");
         verify(service).renderSvg(projection, java.util.Locale.GERMAN);
-        verify(service).renderPdf(projection, java.util.Locale.GERMAN);
+        verify(service).renderPdf(projection, java.util.Locale.GERMAN, "alice");
+    }
+
+    @Test
+    void workbookAndCsvUseTheAuthorizedSnapshotAndKeepItsOriginalElementCitations() throws Exception {
+        var context = new WorkspaceContext("alice", "workspace-a", "feature-a");
+        when(workspaceResolver.resolveCurrentUsername()).thenReturn("alice");
+        when(workspaceResolver.resolveCurrentContext()).thenReturn(context);
+        var projection = mock(Projection.class);
+        when(service.load(42L, "snapshot-1", "alice", context)).thenReturn(projection);
+        when(projection.exportLabel()).thenReturn(com.taxonomy.portfolio.service.SnapshotExportLabel.STANDARD);
+        when(projection.snapshotId()).thenReturn("snapshot-1");
+        var node = new com.taxonomy.diagram.DiagramNode("BP-1489", "Business process", "BP", .8, true,
+                0, 2, false, null, false, null, null, null,
+                com.taxonomy.dto.CatalogueElementOrigin.of("ITILv4, 5.2.15.1", "ITIL 4", "revision:source"));
+        when(projection.diagram()).thenReturn(new com.taxonomy.diagram.DiagramModel("Retained architecture",
+                java.util.List.of(node), java.util.List.of(), new com.taxonomy.diagram.DiagramLayout("LR", false)));
+        var csv = controller.csv(42L, "snapshot-1", "de");
+        assertThat(csv.getHeaders().getContentDisposition().getFilename()).isEqualTo("architecture.csv");
+        assertThat(new String(csv.getBody(), StandardCharsets.UTF_8)).contains("snapshot-1", "BP-1489",
+                "\"ITILv4, 5.2.15.1\",\"ITIL 4\",\"revision:source\"");
+        var xlsx = controller.excel(42L, "snapshot-1", "de");
+        assertThat(xlsx.getHeaders().getContentDisposition().getFilename()).isEqualTo("architecture.xlsx");
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx.getBody()))) {
+            assertThat(book.getSheet("Elemente").getLastRowNum()).isEqualTo(1);
+            assertThat(book.getSheet("Beziehungen").getLastRowNum()).isZero();
+            var values = new java.util.ArrayList<String>();
+            book.getSheetAt(0).getRow(1).forEach(cell -> values.add(cell.toString()));
+            assertThat(values).contains("ITILv4, 5.2.15.1", "ITIL 4", "revision:source", "BP-1489", "snapshot-1");
+        }
+        org.mockito.Mockito.verify(service, org.mockito.Mockito.times(2)).load(42L, "snapshot-1", "alice", context);
     }
 
     @Test

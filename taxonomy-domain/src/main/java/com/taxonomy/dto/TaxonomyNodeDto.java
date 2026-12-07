@@ -13,6 +13,15 @@ public class TaxonomyNodeDto {
     private String nameDe;
     private String descriptionEn;
     private String descriptionDe;
+    private List<String> catalogueAliasesEn = List.of();
+    private List<String> catalogueAliasesDe = List.of();
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<String> getCatalogueAliasesEn() { return catalogueAliasesEn; }
+    public void setCatalogueAliasesEn(List<String> values) { catalogueAliasesEn = values == null ? List.of() : List.copyOf(values); }
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<String> getCatalogueAliasesDe() { return catalogueAliasesDe; }
+    public void setCatalogueAliasesDe(List<String> values) { catalogueAliasesDe = values == null ? List.of() : List.copyOf(values); }
     private String parentCode;
     private String taxonomyRoot;
     private int level;

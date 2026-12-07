@@ -1,0 +1,621 @@
+{
+  "measuredOn": "2026-12-06",
+  "scope": "Warm in-process PreviewRequirementUseCase with retained catalogue. One separate run per arm on Linux amd64, OpenJDK 25.0.5.",
+  "baselineCommit": "988eace7bd2ea31efcb3394b869430690021e032",
+  "fixtures": {
+    "path": "taxonomy-analysis/src/test/resources/fragment-review/cases.json",
+    "sha256": "d1feb3c70fe10257e9a9416c5ecd03131ddf5f07f129befa507d7a8be5cb2e5e"
+  },
+  "catalogues": [
+    {
+      "role": "English C3 source inventory and uploaded workbook",
+      "path": "taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx",
+      "sha256": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+      "usedInComparison": false
+    },
+    {
+      "role": "Bundled bilingual C3 workbooks used by all three preview runs",
+      "path": "taxonomy-knowledge/src/main/resources/data/bilingual/C3_Taxonomy_Catalogue_25AUG2025.xlsx",
+      "sha256": "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+      "usedInComparison": true
+    }
+  ],
+  "arms": {
+    "baseline": {
+      "unit": "nanoseconds",
+      "p50": 1774822,
+      "p95": 4803760,
+      "samples": 280,
+      "warmupRounds": 5,
+      "measuredRounds": 20,
+      "expectedTargetOccurrences": 16,
+      "visibleTargetOccurrences": 12,
+      "sourceMeasurementSha256": "cc02a46f77a6c6b40edf9b8c0fec5c323f22e619abc7f00bd3d22452b79780e7",
+      "statuses": {
+        "ABSENT": 14
+      }
+    },
+    "vocabulary": {
+      "unit": "nanoseconds",
+      "p50": 1796394,
+      "p95": 4295032,
+      "samples": 280,
+      "warmupRounds": 5,
+      "measuredRounds": 20,
+      "expectedTargetOccurrences": 16,
+      "visibleTargetOccurrences": 12,
+      "sourceMeasurementSha256": "eb0acd0c1c15091fe43e94e023dc37339223eb50fcfa68a40873fea944ff424d",
+      "statuses": {
+        "ABSENT": 14
+      }
+    },
+    "source": {
+      "unit": "nanoseconds",
+      "p50": 2203202,
+      "p95": 5756823,
+      "samples": 280,
+      "warmupRounds": 5,
+      "measuredRounds": 20,
+      "expectedTargetOccurrences": 16,
+      "visibleTargetOccurrences": 16,
+      "sourceMeasurementSha256": "c8cbeb3905c50d70aceebb3e33a60a1b3e293631b0a3ffd86d38b47b0a96b8cf",
+      "statuses": {
+        "SUGGESTED": 8,
+        "INCOMPLETE": 2,
+        "ABSENT": 4
+      }
+    }
+  },
+  "timingMethod": {
+    "metric": "Wall time of preview.preview(request) via System.nanoTime()",
+    "warmupCallsPerArm": 70,
+    "percentiles": "280 sorted samples pooled over 14 cases; p50 at zero-based index 139 and p95 at index 265. No timing values per case were persisted.",
+    "excluded": [
+      "snapshot creation",
+      "preview serialization",
+      "HTTP and browser",
+      "model inference",
+      "export",
+      "human review"
+    ]
+  },
+  "cases": [
+    {
+      "id": "ARCH-DE",
+      "fragment": "ARCHIVE_TRANSFER",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "CR-1004"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 41
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 41
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "ARCHIVE_TRANSFER"
+          ],
+          "visibleTargets": [
+            "CR-1004"
+          ],
+          "boundTargets": [
+            "CR-1004",
+            "BR-1292"
+          ],
+          "candidates": 42
+        }
+      }
+    },
+    {
+      "id": "ARCH-EN",
+      "fragment": "ARCHIVE_TRANSFER",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "CR-1004"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1004"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1004"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "ARCHIVE_TRANSFER"
+          ],
+          "visibleTargets": [
+            "CR-1004"
+          ],
+          "boundTargets": [
+            "CR-1004"
+          ],
+          "candidates": 48
+        }
+      }
+    },
+    {
+      "id": "PROC-DE",
+      "fragment": "PROCUREMENT_AWARD",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "BP-1964",
+        "BP-1101",
+        "IP-1158"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "BP-1964",
+            "BP-1101"
+          ],
+          "boundTargets": [],
+          "candidates": 42
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "BP-1964",
+            "BP-1101"
+          ],
+          "boundTargets": [],
+          "candidates": 42
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "PROCUREMENT_AWARD"
+          ],
+          "visibleTargets": [
+            "BP-1964",
+            "BP-1101",
+            "IP-1158"
+          ],
+          "boundTargets": [
+            "BP-1964",
+            "BP-1101",
+            "IP-1158"
+          ],
+          "candidates": 42
+        }
+      }
+    },
+    {
+      "id": "PROC-EN",
+      "fragment": "PROCUREMENT_AWARD",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "BP-1964",
+        "BP-1101",
+        "IP-1158"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "BP-1964",
+            "BP-1101",
+            "IP-1158"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "BP-1964",
+            "BP-1101",
+            "IP-1158"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "PROCUREMENT_AWARD"
+          ],
+          "visibleTargets": [
+            "BP-1964",
+            "BP-1101",
+            "IP-1158"
+          ],
+          "boundTargets": [
+            "BP-1964",
+            "BP-1101",
+            "IP-1158"
+          ],
+          "candidates": 48
+        }
+      }
+    },
+    {
+      "id": "DATA-DE",
+      "fragment": "DATA_CATALOGUE",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "CR-1100",
+        "CR-1141"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1141"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1141"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "DATA_CATALOGUE"
+          ],
+          "visibleTargets": [
+            "CR-1100",
+            "CR-1141"
+          ],
+          "boundTargets": [
+            "CR-1100",
+            "CR-1141"
+          ],
+          "candidates": 48
+        }
+      }
+    },
+    {
+      "id": "DATA-EN",
+      "fragment": "DATA_CATALOGUE",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "CR-1100",
+        "CR-1141"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1100",
+            "CR-1141"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1100",
+            "CR-1141"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "DATA_CATALOGUE"
+          ],
+          "visibleTargets": [
+            "CR-1100",
+            "CR-1141"
+          ],
+          "boundTargets": [
+            "CR-1100",
+            "CR-1141"
+          ],
+          "candidates": 48
+        }
+      }
+    },
+    {
+      "id": "ACCESS-DE",
+      "fragment": "ATTRIBUTE_ACCESS_DECISION",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "CR-1113",
+        "CR-1114"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1113"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1113"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "ATTRIBUTE_ACCESS_DECISION"
+          ],
+          "visibleTargets": [
+            "CR-1113",
+            "CR-1114"
+          ],
+          "boundTargets": [
+            "CR-1113",
+            "CR-1114"
+          ],
+          "candidates": 48
+        }
+      }
+    },
+    {
+      "id": "ACCESS-EN",
+      "fragment": "ATTRIBUTE_ACCESS_DECISION",
+      "expectedStatus": "SUGGESTED",
+      "expectedTargets": [
+        "CR-1113",
+        "CR-1114"
+      ],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1113",
+            "CR-1114"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [
+            "CR-1113",
+            "CR-1114"
+          ],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "source": {
+          "status": "SUGGESTED",
+          "suggested": [
+            "ATTRIBUTE_ACCESS_DECISION"
+          ],
+          "visibleTargets": [
+            "CR-1113",
+            "CR-1114"
+          ],
+          "boundTargets": [
+            "CR-1113",
+            "CR-1114"
+          ],
+          "candidates": 48
+        }
+      }
+    },
+    {
+      "id": "ARCH-OPEN",
+      "fragment": "ARCHIVE_TRANSFER",
+      "expectedStatus": "INCOMPLETE",
+      "expectedTargets": [],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 38
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 38
+        },
+        "source": {
+          "status": "INCOMPLETE",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [
+            "CR-1004"
+          ],
+          "candidates": 38
+        }
+      }
+    },
+    {
+      "id": "PROC-OPEN",
+      "fragment": "PROCUREMENT_AWARD",
+      "expectedStatus": "INCOMPLETE",
+      "expectedTargets": [],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 26
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 26
+        },
+        "source": {
+          "status": "INCOMPLETE",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [
+            "BP-1964"
+          ],
+          "candidates": 26
+        }
+      }
+    },
+    {
+      "id": "BACKUP",
+      "fragment": "ARCHIVE_TRANSFER",
+      "expectedStatus": "NO_SUGGESTION",
+      "expectedTargets": [],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 30
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 30
+        },
+        "source": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 30
+        }
+      }
+    },
+    {
+      "id": "EXERCISE",
+      "fragment": "PROCUREMENT_AWARD",
+      "expectedStatus": "NO_SUGGESTION",
+      "expectedTargets": [],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 46
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 46
+        },
+        "source": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 46
+        }
+      }
+    },
+    {
+      "id": "BOOKS",
+      "fragment": "DATA_CATALOGUE",
+      "expectedStatus": "NO_SUGGESTION",
+      "expectedTargets": [],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 8
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 8
+        },
+        "source": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 8
+        }
+      }
+    },
+    {
+      "id": "ATTRIBUTE-LIST",
+      "fragment": "ATTRIBUTE_ACCESS_DECISION",
+      "expectedStatus": "NO_SUGGESTION",
+      "expectedTargets": [],
+      "observed": {
+        "baseline": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "vocabulary": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 48
+        },
+        "source": {
+          "status": "ABSENT",
+          "suggested": [],
+          "visibleTargets": [],
+          "boundTargets": [],
+          "candidates": 48
+        }
+      }
+    }
+  ]
+}

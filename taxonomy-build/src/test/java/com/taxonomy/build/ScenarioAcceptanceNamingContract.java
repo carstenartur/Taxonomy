@@ -15,6 +15,7 @@ final class ScenarioAcceptanceNamingContract {
     private static final String FIXTURE = "taxonomy-app/src/test/resources/scenarios/flood-information.json";
     private static final String CATALOGUE_BINDING = "\"BR-1228\": \"Civilian Roles\"";
     static final List<String> SELECTED_TESTS = List.of("ScenarioArchitectureAcceptanceTest", "ScenarioLlmPlaybackTest",
+            "ScenarioProcurementQaTest",
             "ReformulationScenarioAcceptanceTest", "ReformulationAuthoredScenarioTest",
             "ReformulationScenarioBrowserTest", "ReformulationBrowserTest");
 
@@ -75,6 +76,7 @@ final class ScenarioAcceptanceNamingContract {
                 && appPom.contains("ReformulationScenarioBrowserTest.xml 1")
                 && appPom.contains("ReformulationAuthoredScenarioTest.xml 2")
                 && appPom.contains("ScenarioLlmPlaybackTest.xml 17")
+                && appPom.contains("ScenarioProcurementQaTest.xml 6")
                 && appPom.contains("ReformulationBrowserTest.xml 1"), "Named positive JUnit evidence must remain required");
         try (var sources = Files.walk(root.resolve("taxonomy-app/src/test/java"))) {
             var names = sources.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).toList();

@@ -6,6 +6,8 @@ import com.taxonomy.archimate.exchange.*;
 import com.taxonomy.diagram.*;
 import com.taxonomy.exchange.ExchangeXml;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -60,12 +62,14 @@ class ArchiMateReturnProfileTest {
                 "ARCHI_NODE_LINE_WIDTH_OMITTED", "ARCHI_NODE_STYLE_DEFAULTS_ADDED", "ARCHI_CONNECTION_STYLE_ADDED")));
     }
 
-    @Test void reviewsTheInstalledArchi512ReferenceAndRetainsOriginalTitles() throws Exception {
-        byte[] source;
-        try (var stream = getClass().getResourceAsStream("/archimate-v4/model.archimate.xml")) {
-            source = java.util.Objects.requireNonNull(stream).readAllBytes();
-        }
-        byte[] returned = fixture("archi-5.12-reference-returned.xml");
+    @ParameterizedTest
+    @CsvSource({
+            "archi-5.12-reference-original.xml, archi-5.12-reference-returned.xml",
+            "/archimate-v4/model.archimate.xml, archi-5.12-layer-colours-returned.xml"
+    })
+    void reviewsTheInstalledArchi512ReferenceAndRetainsOriginalTitles(String sourceName, String returnName) throws Exception {
+        byte[] source = fixture(sourceName);
+        byte[] returned = fixture(returnName);
         var profile = new ArchiMateReturnProfile();
         var original = new ArchiMateExchangeReader().read(source);
         var review = profile.review(source, returned);
@@ -146,7 +150,8 @@ class ArchiMateReturnProfileTest {
     }
 
     private static byte[] fixture(String name) throws java.io.IOException {
-        try (var stream = ArchiMateReturnProfileTest.class.getResourceAsStream("/interoperability/archi-return/" + name)) {
+        String path = name.startsWith("/") ? name : "/interoperability/archi-return/" + name;
+        try (var stream = ArchiMateReturnProfileTest.class.getResourceAsStream(path)) {
             return java.util.Objects.requireNonNull(stream).readAllBytes();
         }
     }

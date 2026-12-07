@@ -1,0 +1,160 @@
+{
+  "consumer": "Archi 5.11.0 (Linux x86-64)",
+  "distributionSha256": "a13f4f058c16d8653c1307a145b9dd6bddd4226abc952f58c586c46d61db219e",
+  "operations": [
+    "Import unchanged bilingual XML in Archi with -nl en and -nl de",
+    "Re-export Open Exchange XML, save native .archimate and generate native HTML report view",
+    "Compare the returned model with the source and inspect the exported PNG views in each locale"
+  ],
+  "models": {
+    "ARCHIVE_TRANSFER": {
+      "sourceSha256": "79369555919b8bf6c11114aa80bc2c722bb6afa348080516fb0fbd05b002f77c",
+      "preservedObjects": {
+        "model": 1,
+        "element": 10,
+        "relationship": 10,
+        "view": 1,
+        "node": 10,
+        "connection": 10
+      },
+      "de": {
+        "returnedSha256": "37899d3237295879433469a710c56d0d2abcb8b6e6c2d9d279c42062ec508819",
+        "localizedNameAndDocumentationValuesPreserved": 16,
+        "image": "archive-transfer-de.png",
+        "pixels": [
+          1411,
+          583
+        ],
+        "pixelIdenticalTo512": true
+      },
+      "en": {
+        "returnedSha256": "760837c7ee6417c3380f1b2eb30db00778111fc5b182742d08641991e20d6cfe",
+        "localizedNameAndDocumentationValuesPreserved": 16,
+        "image": "archive-transfer-en.png",
+        "pixels": [
+          1411,
+          583
+        ],
+        "pixelIdenticalTo512": true
+      }
+    },
+    "ATTRIBUTE_ACCESS_DECISION": {
+      "sourceSha256": "2e8d4df32d7e6ab6a77c39a9c46daf4b166523af6a7050aa6d33b97e188ae986",
+      "preservedObjects": {
+        "model": 1,
+        "element": 7,
+        "relationship": 6,
+        "view": 1,
+        "node": 7,
+        "connection": 6
+      },
+      "de": {
+        "returnedSha256": "bd59f7adf4c153d18477dcc150596d10408d296320deb471d5373457fde20518",
+        "localizedNameAndDocumentationValuesPreserved": 14,
+        "image": "attribute-access-decision-de.png",
+        "pixels": [
+          956,
+          418
+        ],
+        "pixelIdenticalTo512": true
+      },
+      "en": {
+        "returnedSha256": "89e5fcc2a5cf9803dc2e207b76425586211b9e10fc01910026ca93805e95eb54",
+        "localizedNameAndDocumentationValuesPreserved": 14,
+        "image": "attribute-access-decision-en.png",
+        "pixels": [
+          956,
+          418
+        ],
+        "pixelIdenticalTo512": true
+      }
+    },
+    "DATA_CATALOGUE": {
+      "sourceSha256": "e9ed61fb28f5d8f1ce52d67086b81123075e667026dc0a8cd8c4eb8c42f91d02",
+      "preservedObjects": {
+        "model": 1,
+        "element": 6,
+        "relationship": 5,
+        "view": 1,
+        "node": 6,
+        "connection": 5
+      },
+      "de": {
+        "returnedSha256": "ae16f31a92fe9361643a6f68a89f4ecd3cc3f55358af380095041ca44e6394c1",
+        "localizedNameAndDocumentationValuesPreserved": 12,
+        "image": "data-catalogue-de.png",
+        "pixels": [
+          956,
+          418
+        ],
+        "pixelIdenticalTo512": true
+      },
+      "en": {
+        "returnedSha256": "5bd0304a365690d28f8259b597f6ba1772ffcecc18a2b9571ab298fd9363b493",
+        "localizedNameAndDocumentationValuesPreserved": 12,
+        "image": "data-catalogue-en.png",
+        "pixels": [
+          956,
+          418
+        ],
+        "pixelIdenticalTo512": true
+      }
+    },
+    "PROCUREMENT_AWARD": {
+      "sourceSha256": "0824dc3b65f8b853cad3db705489ab6f8d31b391a5698e032e65823975b1e96d",
+      "preservedObjects": {
+        "model": 1,
+        "element": 9,
+        "relationship": 8,
+        "view": 1,
+        "node": 9,
+        "connection": 8
+      },
+      "de": {
+        "returnedSha256": "ef5033416b7f97650621e6ef20604dd33617b9bbe519acb4eceec0c23c4a2fbc",
+        "localizedNameAndDocumentationValuesPreserved": 17,
+        "image": "procurement-award-de.png",
+        "pixels": [
+          1056,
+          583
+        ],
+        "pixelIdenticalTo512": true
+      },
+      "en": {
+        "returnedSha256": "ee0d30470a1f7565d671ad16f99f823f3537a5d55014fcc23be1834843a247c7",
+        "localizedNameAndDocumentationValuesPreserved": 17,
+        "image": "procurement-award-en.png",
+        "pixels": [
+          1056,
+          583
+        ],
+        "pixelIdenticalTo512": true
+      }
+    }
+  },
+  "returnDifferences": [
+    "Archi retains one localized name or documentation string per field, chosen on import; the original provides both languages.",
+    "Archi assigns its own property-definition IDs; values are compared by property name.",
+    "Archi emits explicit node and connection styles for the defaults used in the source."
+  ],
+  "checkedOn": "2026-12-06",
+  "command": [
+    "Archi",
+    "-nl",
+    "<de|en>",
+    "-application",
+    "com.archimatetool.commandline.app",
+    "-nosplash",
+    "-consoleLog",
+    "--abortOnException",
+    "--xmlexchange.import",
+    "<published fragment.xml>",
+    "--xmlexchange.export",
+    "<returned.xml>",
+    "--saveModel",
+    "<native.archimate>",
+    "--html.createReport",
+    "<output folder>"
+  ],
+  "visualReview": "Inspected all eight native PNGs. Increased horizontal spacing at the rejection condition and award-recommendation label after the first render. The final renders keep labels inside the boxes, edge labels clear of endpoints, and the accepted and rejected archive outcomes on separate paths. No edge intersections were visible."
+}

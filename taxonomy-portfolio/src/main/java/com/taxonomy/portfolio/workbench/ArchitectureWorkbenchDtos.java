@@ -99,14 +99,19 @@ public final class ArchitectureWorkbenchDtos {
         }
 
         DiagramScene displayScene(java.util.Locale locale) {
-            var coverage = assessmentSource == null ? null : assessmentSource.coverage();
-            if (scene == null || scene.title() == null || coverage == null || !coverage.hasOpenEvaluations()
-                    || locale == null || !"de".equals(locale.getLanguage())) return scene;
-            String generated = com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, false);
-            if (!scene.title().endsWith(generated)) return scene;
-            String title = scene.title().substring(0, scene.title().length() - generated.length())
-                    + com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, true);
-            return new DiagramScene(title, scene.width(), scene.height(), scene.direction(), scene.nodes(), scene.edges());
+            if (scene == null || assessmentSource == null || locale == null || !"de".equals(locale.getLanguage())) return scene;
+            String title = scene.title();
+            var coverage = assessmentSource.coverage();
+            if (title != null && coverage != null && coverage.hasOpenEvaluations()) {
+                String generated = com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, false);
+                if (title.endsWith(generated)) title = title.substring(0, title.length() - generated.length())
+                        + com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, true);
+            }
+            var titles = assessmentSource.germanTitles();
+            if (titles.isEmpty() && java.util.Objects.equals(title, scene.title())) return scene;
+            var nodes = titles.isEmpty() ? scene.nodes() : scene.nodes().stream()
+                    .map(node -> titles.containsKey(node.id()) ? node.withLabel(titles.get(node.id())) : node).toList();
+            return new DiagramScene(title, scene.width(), scene.height(), scene.direction(), nodes, scene.edges());
         }
 
         List<String> assessmentSummary(java.util.Locale locale, DiagramModel graph) {
@@ -214,7 +219,14 @@ public final class ArchitectureWorkbenchDtos {
 
     public record SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint,
                                      String repositoryId, String requirementVersionCreatedBy, Instant requirementVersionCreatedAt,
-                                     boolean recordedReplay, AnalysisLanguage analysisLanguage) {
+                                     boolean recordedReplay, AnalysisLanguage analysisLanguage,
+                                     Integer requirementVersionNumber, String snapshotCreatedBy) {
+        public SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint, String repositoryId,
+                                  String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, boolean recordedReplay,
+                                  AnalysisLanguage analysisLanguage) {
+            this(requirementVersionId, taxonomyFingerprint, repositoryId, requirementVersionCreatedBy,
+                    requirementVersionCreatedAt, recordedReplay, analysisLanguage, null, null);
+        }
         public SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint, String repositoryId,
                                   String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, boolean recordedReplay) {
             this(requirementVersionId, taxonomyFingerprint, repositoryId, requirementVersionCreatedBy,

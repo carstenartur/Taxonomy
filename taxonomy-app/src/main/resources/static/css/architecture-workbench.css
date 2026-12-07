@@ -657,6 +657,30 @@
     .architecture-snapshot-surface .architecture-print-view {
         display: block;
         margin: 3mm 0 5mm;
+    }
+
+    #architecturePrintInventory table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9pt;
+        margin: 4mm 0;
+    }
+
+    #architecturePrintInventory caption {
+        caption-side: top;
+        font-weight: bold;
+    }
+
+    #architecturePrintInventory th, #architecturePrintInventory td {
+        border-bottom: 0.2mm solid #aaa;
+        text-align: start;
+        vertical-align: top;
+        padding: 1mm;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    #architecturePrintInventory tr {
         break-inside: avoid;
     }
 

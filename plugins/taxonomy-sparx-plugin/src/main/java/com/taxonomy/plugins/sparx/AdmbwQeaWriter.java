@@ -100,7 +100,7 @@ final class AdmbwQeaWriter {
                             + "\nBasis SHA-256 " + basis.sha256() + "\nManual review required\n"
                             + (coverageNotes == null || coverageNotes.isBlank()
                             ? "Delivery coverage was not supplied by this host; full-source representation is unverified."
-                            : coverageNotes)));
+                            : coverageNotes) + view.catalogueNotes() + view.glossaryNotes()));
             var elements = new HashMap<String, Element>();
             var occurrences = new HashMap<String, Occurrence>();
             var byObject = new HashMap<Long, Occurrence>();
@@ -184,6 +184,14 @@ final class AdmbwQeaWriter {
                     "package_id", packageId, "parentid", 0, "ea_guid", guid, "name", element.name(),
                     "note", element.notes(), "stereotype", element.stereotype()));
             tags.newAdmbwStereotype(guid, element.stereotype(), false);
+            var origin = element.catalogueOrigin();
+            var catalogue = new LinkedHashMap<>(element.glossaryProperties());
+            if (origin != null) {
+                if (origin.source() != null) catalogue.put("taxonomy.catalogueSource", origin.source());
+                if (origin.reference() != null) catalogue.put("taxonomy.catalogueReference", origin.reference());
+                if (origin.edition() != null) catalogue.put("taxonomy.catalogueEdition", origin.edition());
+            }
+            if (!catalogue.isEmpty()) tags.tags(id, guid, false, catalogue);
             if (AdmbwQeaProfile.requirement(element.stereotype())) {
                 var evidence = new LinkedHashMap<String, String>();
                 evidence.put("Text", element.notes());

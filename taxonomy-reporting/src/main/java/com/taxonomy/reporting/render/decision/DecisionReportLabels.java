@@ -173,13 +173,17 @@ public final class DecisionReportLabels {
     public String architectureDetail() { return german ? "Architekturdetail" : "Architecture detail"; }
     public String elements() { return german ? "Elementinventar" : "Element inventory"; }
     public String relations() { return german ? "Beziehungsinventar" : "Relation inventory"; }
-    public String relationKeyNotice() { return german ? "Kompakte Beziehungskennungen erscheinen nur bei ausreichendem Platz. Die zugehörigen Beziehungsschlüssel und das vollständige Inventar enthalten jede Kennung, Quelle, jedes Ziel und jeden Typ." : "Compact relation IDs appear where space permits. The associated relation keys and complete inventory identify every relation by ID, source, target and type."; }
+    public String relationKeyNotice() { return german ? "Beziehungstypen oder Kennungen erscheinen bei ausreichendem Platz. Gestrichelte Pfeile kennzeichnen Vorschläge. Die zugehörigen Beziehungsschlüssel und das vollständige Inventar enthalten jede Kennung, Quelle, jedes Ziel und jeden Typ." : "Relation types or IDs appear where space permits. Dashed arrows indicate proposals. The associated relation keys and complete inventory identify every relation by ID, source, target and type."; }
     public String legend() { return german ? "Legende" : "Legend"; }
     public String anchor() { return german ? "Anforderungsanker" : "Requirement anchor"; }
     public String directedRelation() { return german ? "Gerichtete Beziehung; Pfeil zeigt zum Ziel" : "Directed relation; arrow points to target"; }
     public String container() { return german ? "Visueller Container" : "Visual container"; }
     public String figure() { return german ? "Abbildung" : "Figure"; }
     public String table() { return german ? "Tabelle" : "Table"; }
+    public String catalogueAttribution() { return german ? "Originalquellen der Architekturelemente" : "Original sources of architecture elements"; }
+    public String catalogueSource() { return german ? "Katalogquelle (Source)" : "Catalogue source (Source)"; }
+    public String catalogueReference() { return german ? "Katalogreferenz (Reference)" : "Catalogue reference (Reference)"; }
+    public String catalogueEdition() { return german ? "Katalogstand" : "Catalogue edition or revision"; }
     public String source() { return german ? "Quelle" : "Source"; }
     public String target() { return german ? "Ziel" : "Target"; }
     public String type() { return german ? "Typ" : "Type"; }

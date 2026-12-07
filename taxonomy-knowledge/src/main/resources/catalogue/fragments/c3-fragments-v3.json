@@ -1,0 +1,589 @@
+{
+  "version": "c3-fragments-v3",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+    "208e38b0924bf29f16ad53cb908b4eb1943ece737f5f3398430b2463b398c487"
+  ],
+  "definitions": [
+    {
+      "id": "APPLICATION_DECISION",
+      "anchor": "application",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "application",
+          "required": true,
+          "polarity": true,
+          "expression": "antrag|anträge|antrags|anfrage[n]?|application[s]?|request[s]?"
+        },
+        {
+          "id": "review",
+          "required": true,
+          "polarity": true,
+          "expression": "prüf(?:ung|en|t)|geprüft|sachprüfung|bewert(?:ung|et)|review(?:ed|s)?|assessment"
+        },
+        {
+          "id": "decision",
+          "required": true,
+          "polarity": true,
+          "expression": "entscheid(?:ung|et|en)|genehmig(?:ung|t)|bewillig(?:ung|t)|ablehn(?:ung|en)|abgelehnt|bestätig(?:ung|t)|abschluss (?:des |eines )?mietvertrag(?:s|es)?|mietvertrag (?:wurde |wird )?abgeschlossen|decision|approv(?:al|ed)|reject(?:ion|ed)"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1065",
+          "uuid": "9a740413-5005-459b-9100-7e7cc08fa41d",
+          "role": "review"
+        },
+        {
+          "code": "UA-1584",
+          "uuid": "0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867",
+          "role": "application"
+        },
+        {
+          "code": "BR-1117",
+          "uuid": "fe66526c-4392-4025-bf15-b51de3c04adc",
+          "role": "decision"
+        }
+      ]
+    },
+    {
+      "id": "EVIDENCE_ASSIGNMENT",
+      "anchor": "evidence",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "evidence",
+          "required": true,
+          "polarity": true,
+          "expression": "nachweis(?:e|en|es)?|beleg(?:e|en)?|bescheinigung(?:en)?|evidence|certificate[s]?"
+        },
+        {
+          "id": "retrieval",
+          "required": true,
+          "polarity": true,
+          "expression": "abruf(?:en)?|abgerufen|abruft|fordert?|anfordern|angefordert|retrieve[ds]?|retrieval|fetch(?:ed)?|ruf(?:t|en|st)\\s+(?:(?:den|die|das|einen?|eine|diesen?|dieses|vorliegenden?|elektronischen?)\\s+){0,3}(?:nachweis(?:e|en)?|beleg(?:e|en)?|bescheinigung(?:en)?)\\s+ab"
+        },
+        {
+          "id": "assignment",
+          "required": true,
+          "polarity": true,
+          "expression": "zuordn(?:en|ung)|zugeordnet|ordnet|verknüpf(?:t|en|ung)|link(?:ed|s)?|assign(?:ed|ment)?"
+        },
+        {
+          "id": "case",
+          "required": true,
+          "polarity": true,
+          "expression": "akte[n]?|fall(?:s)?|vorgang(?:s)?|antrag|case|file|application"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1086",
+          "uuid": "6143f4be-fb3c-40ac-b38a-4926edc272f2",
+          "role": "retrieval"
+        },
+        {
+          "code": "CR-1198",
+          "uuid": "37e0f1d2-056a-4f48-a168-744d349ff274",
+          "role": "assignment"
+        },
+        {
+          "code": "BP-1535",
+          "uuid": "2312aea1-475e-49fd-85d7-7b0b9d71873e",
+          "role": "retrieval"
+        }
+      ]
+    },
+    {
+      "id": "WAITLIST_OFFER",
+      "anchor": "recipient",
+      "sentenceWindow": 1,
+      "slots": [
+        {
+          "id": "release",
+          "required": true,
+          "polarity": true,
+          "expression": "storniert|stornierung|freigabe|frei(?:gegeben|geworden)|cancell?ation|cancell?ed|released?"
+        },
+        {
+          "id": "offer",
+          "required": true,
+          "polarity": true,
+          "expression": "angebot(?:s|e)?|anbieten|angeboten|offer(?:ed|s)?"
+        },
+        {
+          "id": "recipient",
+          "required": true,
+          "polarity": true,
+          "expression": "vorgemerkte[nmrs]? (?:person|bewerber[in]*|verein)|wartende[nmrs]?(?: person)?|nachrückende[nmrs]?(?: person)?|person on (?:the )?wait(?:ing)?[ -]?list|waitlisted (?:person|applicant)"
+        },
+        {
+          "id": "receipt",
+          "required": true,
+          "polarity": true,
+          "expression": "erhält|erhalten|erhielt|zugestellt|zugesandt|unterbreitet|receive[sd]?|sent|offered"
+        },
+        {
+          "id": "priority",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:erste[nmrs]?|nächste[nmrs]?|first|next)\\s+(?:(?:berechtigte[nmrs]?|eligible|qualified)\\s+)?(?:vorgemerkte[nmrs]?|wartende[nmrs]?|nachrückende[nmrs]?|person on (?:the )?wait(?:ing)?[ -]?list|waitlisted (?:person|applicant))"
+        },
+        {
+          "id": "acceptancePeriod",
+          "required": false,
+          "polarity": true,
+          "expression": "annahmefrist|acceptance deadline|within [0-9]+ (?:hours|days)|innerhalb (?:von )?[0-9]+ (?:stunden|tagen)"
+        },
+        {
+          "id": "nonBinding",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:keine|keinen|ohne) (?:neue |verbindliche )(?:reservierung|buchung)|no binding (?:reservation|booking)"
+        },
+        {
+          "id": "openChannel",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:zustellweg|benachrichtigungsweg|delivery channel)[^.!?;]{0,50}?(?:offen|undecided|open)"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "UA-1505",
+          "uuid": "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+          "role": "offer"
+        },
+        {
+          "code": "IP-1384",
+          "uuid": "453b6118-cb5d-41a4-b074-d263b1b2bbc8",
+          "role": "offer"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE_BOOKING",
+      "anchor": "calendar",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "resource",
+          "required": true,
+          "polarity": true,
+          "expression": "gerät(?:e|en|es|s)?|laborgerät(?:e|en|es|s)?|raum|räume[n]?|besprechungsraum|laborraum|fahrzeug(?:e|en|s)?|equipment|devices?|rooms?|vehicles?"
+        },
+        {
+          "id": "calendar",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:ressourcen|raum|geräte|belegungs|buchungs)?kalender|belegungsplan|(?:booking |resource |equipment |room )?calendars?"
+        },
+        {
+          "id": "commitment",
+          "required": true,
+          "polarity": true,
+          "expression": "verbindliche[nmrs]? (?:reservierung(?:en)?|buchung(?:en)?)|verbindlich (?:reserviert|gebucht|reservieren|buchen)|(?:firm|confirmed|binding) (?:reservations?|bookings?)|firmly (?:reserved|booked)",
+          "negativeReference": "buchung(?:en)?|reservierung(?:en)?|bookings?|reservations?"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "UA-1168",
+          "uuid": "ebc1ded6-872d-4ac1-ab75-4dd231f1f5cd",
+          "role": "calendar"
+        },
+        {
+          "code": "UA-1505",
+          "uuid": "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+          "role": "resource"
+        },
+        {
+          "code": "BP-1160",
+          "uuid": "54e9e305-296f-46b9-8dff-ad0690ec369b",
+          "role": "commitment"
+        }
+      ]
+    },
+    {
+      "id": "ARCHIVE_TRANSFER",
+      "anchor": "archive",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "archive",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:langzeit|digital|fach|stadt|end)?archiv(?:e|en|ierung)?|archivdienst|archivstelle|archives?|archiving|archival (?:information packages?|repository)|long[ -]term preservation"
+        },
+        {
+          "id": "transfer",
+          "required": true,
+          "polarity": true,
+          "expression": "übergabepaket(?:e|en|s)?|ablieferungspaket(?:e|en|s)?|einlieferungspaket(?:e|en|s)?|übernahme(?:paket|prozess)|übergibt|übergeben|abliefer(?:n|ung)|submission(?: information)? packages?|SIP|transfer(?:red)?|hand(?:s|ed)? over"
+        },
+        {
+          "id": "metadata",
+          "required": true,
+          "polarity": true,
+          "expression": "metadaten|(?:preservation |descriptive )?metadata"
+        },
+        {
+          "id": "custodian",
+          "required": false,
+          "polarity": true,
+          "expression": "abgebende[nmrs]? (?:stelle|behörde)|custodians?"
+        },
+        {
+          "id": "archivist",
+          "required": false,
+          "polarity": true,
+          "expression": "archivar(?:in|innen|e|en)?|archivpersonal|archivists?"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1004",
+          "uuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+          "role": "archive"
+        },
+        {
+          "code": "BR-1292",
+          "uuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+          "role": "archivist"
+        }
+      ],
+      "references": [
+        {
+          "role": "metadata",
+          "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+          "edition": "AC/324-D(2014)0008",
+          "locator": "Appendix 1 to Annex 1, Part II, §§ 5–7",
+          "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/pdf_archives/20180913_AC324-D-2014-0008_E.pdf#page=10",
+          "statementDe": "Die im Katalog genannte Richtlinie ordnet dem Übergabepaket den ausgewählten Inhalt und seine Metadaten zu.",
+          "statementEn": "The directive cited by the catalogue places the selected content and its metadata in the submission package."
+        },
+        {
+          "role": "transfer",
+          "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+          "edition": "AC/324-D(2014)0008-REV1 (2021)",
+          "locator": "Annex 1, § 11(b–c), § 15, figure 1",
+          "url": "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=5",
+          "statementDe": "Die abgebende Stelle stellt das Übergabepaket bereit. Im Archiv wird es geprüft und zu einem Archivpaket verarbeitet.",
+          "statementEn": "The custodian supplies the submission package. The archivist checks the submission and prepares an archival package."
+        },
+        {
+          "role": "archive",
+          "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+          "edition": "AC/324-D(2014)0008-REV1 (2021)",
+          "locator": "Annex 1, §§ 11(b)(3–5), 15, figure 1",
+          "url": "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=4",
+          "statementDe": "Die Archivstelle prüft die Einhaltung der Übernahmekriterien und verantwortet die Bildung des Archivpakets.",
+          "statementEn": "The archive checks the submission against the acceptance criteria and takes responsibility for producing the archival package."
+        },
+        {
+          "role": "archive",
+          "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+          "edition": "AC/324-D(2014)0008-REV1 (2021)",
+          "locator": "Appendix 1 to Annex 1, Part II, §§ 13–15",
+          "url": "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=11",
+          "statementDe": "Das Archiv weist Einreichungen mit unvollständigen Pflichtmetadaten zurück. Bis zur ausdrücklichen Bestätigung und Annahme bleiben die Kopien der übermittelten Unterlagen erhalten. Erst die Annahme erlaubt die Verarbeitung zum Archivpaket.",
+          "statementEn": "The archive rejects submissions lacking mandatory metadata. Copies of the submitted records must be retained until the archive explicitly acknowledges and accepts the submission. Acceptance precedes preparation of an archival package."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Lässt sich für ein angenommenes Übergabepaket das daraus gebildete Archivpaket mit Inhalt und zugehörigen Metadaten nachweisen?",
+          "en": "For an accepted submission, can the resulting archival package be traced to its content and metadata?"
+        },
+        {
+          "de": "Führt ein fehlendes Pflichtfeld zur Zurückweisung ohne Archivpaket, während die Kopien der übermittelten Unterlagen erhalten bleiben?",
+          "en": "Does a missing mandatory field cause rejection without creating an archival package, while copies of the submitted records are retained?"
+        },
+        {
+          "de": "Bleibt ein übertragenes, noch unbestätigtes Paket im Zustand „übermittelt“, ohne Archivpaketbildung oder Vernichtung von Kopien der Unterlagen?",
+          "en": "Does a transferred package awaiting explicit acceptance remain submitted, with neither archival package creation nor destruction of copies of the records?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Wer entscheidet vor Ort über die Übernahme, welche Formate und Metadaten sind dafür verbindlich?",
+          "en": "Who authorizes acceptance locally, and which formats and metadata are required?"
+        }
+      ]
+    },
+    {
+      "id": "PROCUREMENT_AWARD",
+      "anchor": "procurement",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "procurement",
+          "required": true,
+          "polarity": true,
+          "expression": "vergabeverfahren(?:s)?|vergabe|ausschreibung(?:en)?|angebote?|beschaffung(?:sverfahren)?|angebotsbewertung|tender(?:s|ing)?|procurement|bids?|bidding"
+        },
+        {
+          "id": "evaluation",
+          "required": true,
+          "polarity": true,
+          "expression": "angebotsbewertung|wertungsmatrix|bewert(?:et|ung|en)|gewertet|bewerten|(?:bewertungs|zuschlags|auswahl)kriterien|evaluation|evaluat(?:e|es|ed|ing)|assessment criteria|evaluation criteria"
+        },
+        {
+          "id": "award",
+          "required": true,
+          "polarity": true,
+          "expression": "zuschlag(?:sentscheidung|serteilung)?|vergabeentscheidung|award decision|award of (?:a |the )?contract|award(?:ed|s)? (?:a |the )?contract|contract (?:is |was |has been )?awarded|(?:approv(?:e|ed|es)|confirm(?:ed|s)?|authori[sz](?:e|ed|es)) (?:the |a )?(?:contract )?award(?!\\s+recommendation)|decision to award"
+        },
+        {
+          "id": "invitation",
+          "required": false,
+          "polarity": true,
+          "expression": "angebotsaufforderung(?:en)?|aufforderung zur angebotsabgabe|(?:schreibt|schreiben) [^.!?;]{1,40} aus|(?:ausschreibung|angebotsaufforderung) (?:veröffentlich(?:en|t)|einleit(?:en|et))|(?:einleitung|veröffentlichung) der ausschreibung|invitation to (?:tender|bid)|solicitation of (?:offers|bids)|(?:invite|invites|inviting) (?:bids|tenders)|forder(?:t|n) (?:schriftliche |verbindliche )?angebote an|(?:request|requests|requesting) (?:bids|tenders)"
+        },
+        {
+          "id": "report",
+          "required": false,
+          "polarity": true,
+          "expression": "bewertungsbericht(?:e|en|s)?|wertungsbericht(?:e|en|s)?|evaluation reports?|assessment reports?"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "BP-1551",
+          "uuid": "5e9ab2fa-6201-4096-b801-e0b097f9a3c0",
+          "role": "invitation"
+        },
+        {
+          "code": "BP-1964",
+          "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+          "role": "evaluation"
+        },
+        {
+          "code": "BP-1101",
+          "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+          "role": "award"
+        },
+        {
+          "code": "IP-1158",
+          "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+          "role": "report"
+        }
+      ],
+      "references": [
+        {
+          "role": "evaluation",
+          "title": "NATO International Staff Procurement Manual",
+          "edition": "FC(2017)103-REV1 (2020-03-11)",
+          "locator": "§§ 12.2, 12.8",
+          "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+          "statementDe": "Das Bewertungsgremium wendet die vorab festgelegten Kriterien an. Der Bewertungsbericht dokumentiert die Auswahl und begründet die Vergabeempfehlung.",
+          "statementEn": "The evaluation panel assesses bids using previously specified criteria. Its report records the selection rationale and supports the award recommendation."
+        },
+        {
+          "role": "award",
+          "title": "NATO International Staff Procurement Manual",
+          "edition": "FC(2017)103-REV1 (2020-03-11)",
+          "locator": "§ 14.1",
+          "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+          "statementDe": "Die Vergabeempfehlung und die Entscheidung der zuständigen Vergabestelle sind getrennte Schritte. Die Genehmigung richtet sich nach der jeweiligen Befugnis.",
+          "statementEn": "The award recommendation and the award authority’s decision are distinct steps. Approval depends on delegated authority."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?",
+          "en": "Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?"
+        },
+        {
+          "de": "Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?",
+          "en": "Does a recommendation awaiting approval remain identifiable as a recommendation?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Welche Vergabeordnung, Zuständigkeitsgrenzen und Freigaberollen gelten für diese Organisation?",
+          "en": "Which procurement rules, authority limits and approval roles apply to this organization?"
+        }
+      ]
+    },
+    {
+      "id": "DATA_CATALOGUE",
+      "anchor": "catalogue",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "catalogue",
+          "required": true,
+          "polarity": true,
+          "expression": "datenkatalog(?:e|en|s)?|metadatenkatalog(?:e|en|s)?|(?:data|metadata) catalog(?:ue)?s?"
+        },
+        {
+          "id": "metadata",
+          "required": true,
+          "polarity": true,
+          "expression": "metadaten|metadata"
+        },
+        {
+          "id": "discovery",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:auf)?findbar(?:keit|e[nmrs]?)?|auffinden|(?:daten(?:sätze|bestände)|ressourcen)(?:.{0,36}?) (?:finden|suchen|entdecken)|datensuche|recherchier(?:en|bar)|durchsuchbar(?:e[nmrs]?)?|suchbar(?:e[nmrs]?)?|discover(?:y|able|ed)?|search(?:able| for)?|find (?:a |the )?datasets?|suche nach daten(?:sätzen|beständen)|nach daten(?:sätzen|beständen) suchen"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1100",
+          "uuid": "b4217d76-3d0e-4f21-9243-cc2a404ce745",
+          "role": "metadata"
+        },
+        {
+          "code": "CR-1141",
+          "uuid": "a3bb9c22-2b1b-4c4b-9a84-0d352ef61ba9",
+          "role": "discovery"
+        }
+      ],
+      "references": [
+        {
+          "role": "discovery",
+          "title": "Data Strategy for the Alliance",
+          "edition": "PO(2025)0049 (2025)",
+          "locator": "§ 12, Discoverable and Accessible",
+          "url": "https://www.nato.int/en/about-us/official-texts-and-resources/official-texts/2025/05/05/data-strategy-for-the-alliance",
+          "statementDe": "Ein Datensatz soll über interoperable Metadaten registriert und für berechtigte Nutzer auffindbar sein. Der Zugang zu seinem Inhalt ist eine eigene Entscheidung.",
+          "statementEn": "Interoperable metadata registers a dataset and makes it discoverable to authorized users. Access to its content is a separate decision."
+        },
+        {
+          "role": "metadata",
+          "title": "Data Catalog Vocabulary (DCAT)",
+          "edition": "W3C Recommendation, 2024-08-22 (v3)",
+          "locator": "§§ 6.3.7, 6.5",
+          "url": "https://www.w3.org/TR/2024/REC-vocab-dcat-3-20240822/#Class:Catalog_Record",
+          "statementDe": "Ergänzende Modellierungsoption: Ein eigener Katalogeintrag kann die Registrierung einer Ressource dokumentieren. DCAT lässt diesen Eintrag optional.",
+          "statementEn": "Supplementary modelling option: a separate catalog record can describe resource registration. DCAT makes this record optional."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Findet eine berechtigte Nutzerin einen registrierten Testdatensatz anhand seiner Metadaten?",
+          "en": "Can an authorized user discover a registered test dataset using its metadata?"
+        },
+        {
+          "de": "Kann ein Katalogtreffer angezeigt werden, während der Zugriff auf den Inhalt gemäß separater Berechtigung beschränkt bleibt?",
+          "en": "Can discovery return a catalog result while a separate permission still restricts access to the content?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Wer pflegt die Metadaten und welche Zielgruppen dürfen welche Katalogeinträge sehen?",
+          "en": "Who maintains metadata, and which audiences may see each catalogue entry?"
+        }
+      ]
+    },
+    {
+      "id": "ATTRIBUTE_ACCESS_DECISION",
+      "anchor": "decision",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "attributes",
+          "required": true,
+          "polarity": true,
+          "expression": "attribut(?:e|en|s|wert(?:e|en)?|basiert(?:e[nmrs]?)?)?|attributes?|attribute[ -]based|ABAC"
+        },
+        {
+          "id": "decision",
+          "required": true,
+          "polarity": true,
+          "expression": "zugriffsentscheidung(?:en)?|autorisierungsentscheidung(?:en)?|berechtigungsentscheidung(?:en)?|entscheidungsdienst|policy decision point|PDP|(?:access|authorization|authorisation|policy) decisions?"
+        },
+        {
+          "id": "enforcement",
+          "required": true,
+          "polarity": true,
+          "expression": "durchsetzung(?:spunkt)?|zugriffspunkt|(?:setzt|setzen) (?:die |diese )?(?:entscheidung|zugriffsregel) durch|durchgesetzt|durchsetzen|policy enforcement point|PEP|enforce(?:d|s|ment)?"
+        },
+        {
+          "id": "policyAdmin",
+          "required": false,
+          "polarity": true,
+          "expression": "richtlinienverwaltung|regelverwaltung|policy administration point|PAP|policy administration"
+        },
+        {
+          "id": "information",
+          "required": false,
+          "polarity": true,
+          "expression": "attributquelle[n]?|attributdienst|policy information point|PIP|attribute (?:sources?|provider[s]?)"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1113",
+          "uuid": "f9b492da-a24a-4eaa-b797-0fc1c37068ec",
+          "role": "decision"
+        },
+        {
+          "code": "CR-1114",
+          "uuid": "eb8eccda-967e-4b05-a202-e5083105703d",
+          "role": "enforcement"
+        },
+        {
+          "code": "CR-1112",
+          "uuid": "c99a9dcf-fce5-4f9a-9e94-83f0cb567374",
+          "role": "policyAdmin"
+        },
+        {
+          "code": "CR-1176",
+          "uuid": "2b14a36f-2d57-4910-92ac-ba34adc39d98",
+          "role": "information"
+        }
+      ],
+      "references": [
+        {
+          "role": "attributes",
+          "title": "NATO Digital Backbone Reference Architecture",
+          "edition": "Increment 1 (2024)",
+          "locator": "§ 46.4",
+          "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/dpc-digital-backbone-en.pdf#page=15",
+          "statementDe": "Für den Austausch geschützter Daten über Informationsbereiche hinweg nennt die Architektur attributbasierte Zugriffskontrolle.",
+          "statementEn": "The architecture identifies attribute-based access control for sharing protected data across information domains."
+        },
+        {
+          "role": "decision",
+          "title": "Guide to Attribute Based Access Control (ABAC) Definition and Considerations",
+          "edition": "NIST SP 800-162, 2014 (update 2019)",
+          "locator": "Figure 3, Core ABAC Mechanisms",
+          "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-162.pdf#page=19",
+          "statementDe": "Das ergänzende ABAC-Modell unterscheidet die Auswertung der Attribute anhand einer Regel von der Durchsetzung des Ergebnisses.",
+          "statementEn": "The supplementary ABAC model distinguishes evaluating attributes against a policy from enforcing the resulting decision."
+        },
+        {
+          "role": "enforcement",
+          "title": "eXtensible Access Control Markup Language (XACML)",
+          "edition": "3.0 Plus Errata 01, OASIS Standard (2017)",
+          "locator": "§ 3.1, figure 1, steps 1, 5–8 and 10–13 (informative)",
+          "url": "https://docs.oasis-open.org/xacml/3.0/errata01/os/xacml-3.0-core-spec-errata01-os-complete.html",
+          "statementDe": "Im ergänzenden XACML-Beispiel wertet der Entscheidungspunkt die Richtlinie aus. Der Durchsetzungspunkt erhält die Entscheidung über die Kontextvermittlung und erfüllt mitgelieferte Auflagen.",
+          "statementEn": "In the supplementary XACML example the decision point evaluates policy. The enforcement point receives the decision through the context handler and fulfils associated obligations."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Führen zwei passende Testanfragen mit unterschiedlichen Attributen wie vorgesehen zur Freigabe bzw. Ablehnung am Zugriffspunkt?",
+          "en": "Do paired requests with suitably different attributes produce the intended permit and deny outcomes at the enforcement point?"
+        },
+        {
+          "de": "Entspricht das Ergebnis bei einem fehlenden oder abgelaufenen Attribut der festgelegten Fehlerbehandlung?",
+          "en": "Does a missing or stale attribute produce the outcome defined by the local error policy?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Wer verantwortet Regeln und Attributquellen, und wie behandelt der Zugriffspunkt unbestimmte Ergebnisse?",
+          "en": "Who owns policies and attribute sources, and how does the enforcement point handle indeterminate results?"
+        }
+      ]
+    }
+  ]
+}

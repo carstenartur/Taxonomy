@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.relations;
 
+import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.dto.RelationSearchModel.Node;
 import java.util.Comparator;
@@ -98,6 +99,53 @@ final class CandidateDutyReview {
             if (!detail.isEmpty()) focus.put(node.id(), detail);
         }
         return focus;
+    }
+
+    private static final String REFERENCE_INSTRUCTIONS = """
+            The publication notes below are unverified design hypotheses. Check applicability against the original
+            requirement and the admitted candidate. A publication or review question cannot supply a project quote,
+            mandatory function, connector, or direction. Leave a decision open if the project text cannot settle it.
+            """;
+    private record ReferenceLead(String fragment, String candidate, String role, String publication, String edition,
+                                 String locator, String statement) {}
+
+    /** Add at most two role-local publication statements and one question using only spare wire capacity. */
+    static String withReferences(String base, String original, List<Node> nodes, CandidateRetrievalPlan plan, int budget) {
+        if (plan == null || plan.architectureFragments().isEmpty()) return base;
+        var offered = nodes.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
+        var leads = new java.util.ArrayList<ReferenceLead>(2);
+        String openQuestion = null;
+        String result = base;
+        for (var fragment : plan.architectureFragments()) {
+            if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED || fragment.references().isEmpty()) continue;
+            for (var reference : fragment.references()) {
+                var candidate = fragment.candidates().stream().filter(b -> offered.contains(b.code()) && b.role().equals(reference.role()))
+                        .findFirst();
+                if (candidate.isEmpty() || fragment.roles().stream().noneMatch(role -> role.id().equals(reference.role())
+                        && role.finding() == ArchitectureFragmentMatch.Finding.PRESENT && role.evidence().matches(original))) continue;
+                var lead = new ReferenceLead(fragment.id(), candidate.get().code(), reference.role(), reference.title(),
+                        reference.edition(), reference.locator(), reference.statementEn());
+                leads.add(lead);
+                String question = openQuestion == null ? fragment.questions().getFirst().en() : openQuestion;
+                String proposed = addReferences(base, leads, question);
+                if (RelationSearchProtocol.requestCharacters(proposed) > budget) {
+                    leads.removeLast();
+                    continue;
+                }
+                result = proposed;
+                openQuestion = question;
+                if (leads.size() == 2) return result;
+            }
+        }
+        return result;
+    }
+
+    private static String addReferences(String base, List<ReferenceLead> leads, String question) {
+        int marker = base.lastIndexOf("INPUT\n");
+        var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(base.substring(marker + 6));
+        input.set("publicationHypotheses", JSON.valueToTree(leads));
+        input.put("publicationReviewQuestion", question);
+        return base.substring(0, marker) + REFERENCE_INSTRUCTIONS + "INPUT\n" + JSON.writeValueAsString(input);
     }
 
     static int focusBytes(Map<String, Object> focus) {

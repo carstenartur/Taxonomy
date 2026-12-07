@@ -2,7 +2,6 @@ package com.taxonomy;
 
 import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.analysis.relations.RequirementRelationSearch;
-import com.taxonomy.catalog.definition.BundledCatalogue;
 import com.taxonomy.catalog.service.TaxonomyService;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import com.taxonomy.architecture.pipeline.ArchitecturePipelineInvariantValidator;
@@ -92,7 +91,7 @@ final class AltscherbitzArchitectureStudy {
         private final List<Node> roots;
 
         StudyCatalogue(JsonNode input) throws IOException {
-            try (var source = AltscherbitzArchitectureStudy.class.getResourceAsStream("/" + BundledCatalogue.BILINGUAL_PATH)) {
+            try (var source = AltscherbitzArchitectureStudy.class.getResourceAsStream(AltscherbitzArchitectureQa.WORKBOOK)) {
                 if (source == null) throw new IOException("Missing source catalogue");
                 byte[] bytes = source.readAllBytes();
                 if (!AltscherbitzArchitectureQa.sha256(bytes).equals(input.required("catalogueSha256").asString()))

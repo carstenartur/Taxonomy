@@ -33,6 +33,16 @@ import com.taxonomy.templates.api.DocumentTemplates;
 })
 public class ReportingAutoConfiguration {
     @org.springframework.context.annotation.Bean
+    com.taxonomy.reporting.render.document.ArchitectureInventoryTable architectureCsv() {
+        return new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(false);
+    }
+
+    @org.springframework.context.annotation.Bean
+    com.taxonomy.reporting.render.document.ArchitectureInventoryTable architectureExcel() {
+        return new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(true);
+    }
+
+    @org.springframework.context.annotation.Bean
     com.taxonomy.reporting.render.decision.DecisionEvidenceTable decisionEvidenceCsv() {
         return new com.taxonomy.reporting.render.decision.DecisionEvidenceTable(false);
     }

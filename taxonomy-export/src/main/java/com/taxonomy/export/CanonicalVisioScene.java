@@ -48,7 +48,8 @@ public final class CanonicalVisioScene {
         for (var node : scene.nodes()) {
             String nativeId = Integer.toString(nativeIds.size() + 1);
             nativeIds.put(node.id(), nativeId);
-            var shape = new VisioShape(nativeId, node.id() + "\n" + node.label(),
+            var shape = new VisioShape(nativeId, node.id() + "\n" + com.taxonomy.dto.CatalogueTerm.displayLabel(
+                    node.label(), node.catalogueTerm(), document.isGerman()),
                     (node.x() + node.width() / 2) / PIXELS_PER_INCH,
                     (scene.height() - node.y() - node.height() / 2) / PIXELS_PER_INCH,
                     node.width() / PIXELS_PER_INCH, node.height() / PIXELS_PER_INCH, node.type(), false);
@@ -57,6 +58,10 @@ public final class CanonicalVisioScene {
             putText(properties, "type", node.type());
             putText(properties, "label", node.label());
             putText(properties, "catalogueUuid", node.catalogueUuid());
+            CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
+                    properties.put(key, VisioProperty.text(value)));
+            CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) ->
+                    properties.put(key, VisioProperty.text(value)));
             putText(properties, "parentId", node.parentId());
             properties.put("taxonomy.container", VisioProperty.bool(node.container()));
             if (node.responsibility() != null) VisioDiagramService.putResponsibility(properties, node.responsibility());
@@ -83,6 +88,8 @@ public final class CanonicalVisioScene {
             }
             page.getConnects().add(connector);
         }
+        VisioEvidencePages.appendCatalogue(document, page);
+        VisioGlossaryPages.append(document, page);
         return writer.build(document);
     }
 

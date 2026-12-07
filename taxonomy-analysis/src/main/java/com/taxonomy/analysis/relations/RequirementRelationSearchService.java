@@ -187,7 +187,7 @@ public class RequirementRelationSearchService {
     }
 
     private RequirementRelationSearch engine(RequirementRelationSearch.InputCatalogue input) {
-        return new RequirementRelationSearch(input, rules, this::complete, AnalysisRunControl::checkpoint, llm.getActiveProviderName());
+        return new RequirementRelationSearch(input, rules, this::complete, AnalysisRunControl::checkpoint, llm.getActiveProviderName(), true);
     }
 
     private RequirementRelationSearch.InputCatalogue catalogueAdapter() {
@@ -226,8 +226,7 @@ public class RequirementRelationSearchService {
             List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
             boolean includeRelations, RelationSearchProtocol.Templates templates) {
         var distributed = executionOptions(executionBudget(), templates);
-        var engine = new RequirementRelationSearch(Objects.requireNonNull(frozenCatalogue), rules, this::complete,
-                AnalysisRunControl::checkpoint, llm.getActiveProviderName());
+        var engine = engine(frozenCatalogue);
         if (includeRelations && !llm.supportsGenerativeCompletion()) {
             var disabled = engine.prepare(preparationId, original, scores, sourceResultIds, distributed, false);
             String reason = "GENERATION_UNSUPPORTED: " + llm.getActiveProviderId().value()
@@ -244,8 +243,7 @@ public class RequirementRelationSearchService {
     public RelationSearchDistribution.WorkResult evaluate(String original, RelationSearchDistribution.Plan plan,
             RelationSearchDistribution.Work work, RequirementRelationSearch.InputCatalogue frozenTargetCatalogue) {
         if (!llm.supportsGenerativeCompletion()) throw new IllegalStateException("GENERATION_UNSUPPORTED");
-        return new RequirementRelationSearch(Objects.requireNonNull(frozenTargetCatalogue), rules, this::complete,
-                AnalysisRunControl::checkpoint, llm.getActiveProviderName()).evaluate(original, plan, work);
+        return engine(frozenTargetCatalogue).evaluate(original, plan, work);
     }
 
     public String recoveryPolicyFingerprint() {
@@ -284,6 +282,9 @@ public class RequirementRelationSearchService {
     public String recoveryPolicyFingerprint(RelationSearchProtocol.Templates templates) {
         // Request/provider scope owns model identity separately. Keep the policy identity
         // stable when a background worker restores that scope after admission.
+        // The half reservation is the initial allocation. A fully rejected candidate cohort may
+        // use otherwise idle target turns. This changes capacity, not persisted source order,
+        // prompt identities or accepted evidence, so historical grants retain their fingerprint.
         // Execution resources can be raised without discarding validated answers.
         // Depth and packing still shape questions and retain semantic authority.
         String fingerprint = "relation-downwalk-v10/hierarchy-specificity-v1/source-call-reservation=half/relation-semantics-v2/relation-source-context-v1/provider-profiles/taxonomy-cohorts/custom-defaults=3,16000/" + enabled
@@ -319,7 +320,7 @@ public class RequirementRelationSearchService {
         // are not stable provider keys. Preserve them in logs, not in budget lookup.
         String budgetProvider = budgetProvider();
         promptBudget.requireWithinBudget(prompt, budgetProvider);
-        return AnalysisRunControl.call(provider, "RELATION_SEARCH", () -> {
+        return AnalysisRunControl.relationCall(provider, prompt, () -> {
             LlmCallDetail detail = new LlmCallDetail();
             detail.setPrompt(prompt); detail.setProvider(provider);
             int outputLimit = "CUSTOM_OPENAI".equals(budgetProvider) ? maxOutputTokens : 4096;

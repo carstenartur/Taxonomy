@@ -1014,7 +1014,7 @@
             <properties>
                 <!-- Its browser and application cases run in Surefire, including with test-local. -->
                 <skipITs>true</skipITs>
-                <test>ScenarioArchitectureAcceptanceTest,ScenarioLlmPlaybackTest,ReformulationScenarioAcceptanceTest,ReformulationAuthoredScenarioTest,ReformulationScenarioBrowserTest,ReformulationBrowserTest</test>
+                <test>ScenarioArchitectureAcceptanceTest,ScenarioLlmPlaybackTest,ScenarioProcurementQaTest,ReformulationScenarioAcceptanceTest,ReformulationAuthoredScenarioTest,ReformulationScenarioBrowserTest,ReformulationBrowserTest</test>
                 <taxonomy.productDemo.testPhase>none</taxonomy.productDemo.testPhase>
                 <taxonomy.productDemo.defaultTestExclude></taxonomy.productDemo.defaultTestExclude>
                 <surefire.failIfNoSpecifiedTests>false</surefire.failIfNoSpecifiedTests>

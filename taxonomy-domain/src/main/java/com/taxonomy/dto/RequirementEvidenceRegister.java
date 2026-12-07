@@ -18,9 +18,15 @@ import java.util.TreeMap;
 public record RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                          List<Witness> witnesses, String stopReason,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties,
-                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence.View> externalHandoffs) {
-    /** Version 7 adds the independent reading of explicitly worded source-process clauses. */
-    public static final int CURRENT_VERSION = 7;
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence.View> externalHandoffs,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ArchitectureFragmentMatch> architectureFragments) {
+    /** Version 8 can retain the admitted edition and independent review guidance from architecture fragments. */
+    public static final int CURRENT_VERSION = 8;
+
+    public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
+            List<Witness> witnesses, String stopReason, List<RequirementDuty> duties, List<ExternalHandoffEvidence.View> externalHandoffs) {
+        this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, List.of());
+    }
 
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                       List<Witness> witnesses, String stopReason, List<RequirementDuty> duties) {
@@ -113,6 +119,10 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         if (version < 1 || version > CURRENT_VERSION) throw new IllegalArgumentException("Unsupported passage inventory version");
         duties = duties == null ? List.of() : List.copyOf(duties);
         externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);
+        architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);
+        if ((version < 8 && !architectureFragments.isEmpty()) || architectureFragments.size() > ArchitectureFragmentMatch.CURRENT_IDS.size()
+                || architectureFragments.stream().map(ArchitectureFragmentMatch::id).distinct().count() != architectureFragments.size())
+            throw new IllegalArgumentException("Invalid saved architecture fragment guidance");
         if (version < 6 && !externalHandoffs.isEmpty())
             throw new IllegalArgumentException("External delivery assessments require evidence version 6");
         for (var entry : externalHandoffs) {
@@ -170,6 +180,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         if (original == null || !sourceSha256.equals(StableIdentityHash.sha256(original))
                 || !passages.equals(inventory(original, sourceSha256)))
             throw new IllegalArgumentException("Evidence belongs to a different source revision");
+        for (var fragment : architectureFragments) fragment.requireSource(original);
         for (var entry : externalHandoffs) {
             if (!original.contains(entry.goalQuote()) || !original.contains(entry.actorQuote())
                     || !original.contains(entry.objectQuote()) || !original.contains(entry.requirementQuote())
@@ -213,7 +224,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     }
 
     public RequirementEvidenceRegister withStopReason(String reason) {
-        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs);
+        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs, architectureFragments);
     }
 
     /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
@@ -237,7 +248,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         return new RequirementEvidenceRegister(version, sourceSha256, passages, selected, stopReason,
                 DutyInventory.select(sourceSha256, duties, indices, selected, version),
                 externalHandoffs.stream().filter(e -> codes.contains(e.sourceId())
-                        && codes.contains(e.predecessorSourceId()) && codes.contains(e.predecessorTargetId())).toList());
+                        && codes.contains(e.predecessorSourceId()) && codes.contains(e.predecessorTargetId())).toList(),
+                architectureFragments.stream().filter(f -> !f.candidates().isEmpty()
+                        && f.candidates().stream().allMatch(b -> codes.contains(b.code()))).toList());
     }
 
     public String sourceText() {
@@ -307,11 +320,33 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
 
     /** Called only when recording an analysis. Historical reads never synthesize an inventory. */
     public static RequirementEvidenceRegister freeze(String original, AnalysisResult result) {
-        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage());
+        var saved = result.getRequirementEvidence();
+        // Recalculate model findings while preserving the admitted evidence of this exact source revision.
+        var fragments = saved != null && saved.sourceSha256().equals(StableIdentityHash.sha256(original))
+                ? saved.architectureFragments() : List.<ArchitectureFragmentMatch>of();
+        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage(), fragments);
     }
 
     public static RequirementEvidenceRegister freeze(String original, Map<String, List<RequirementNodeAssessment>> claimsByNode,
                                                      RelationSearchReport report, String stopReason) {
+        return freeze(original, claimsByNode, report, stopReason, List.of());
+    }
+
+    public static RequirementEvidenceRegister freeze(String original, AnalysisResult result, CandidateCohort cohort) {
+        var plan = cohort == null ? null : cohort.retrievalPlan();
+        if (plan != null && !plan.architectureFragments().isEmpty()) {
+            // The admitted cohort already validated its passages. Only the original and role offsets enter this register.
+            if (!plan.originalSha256().equals(StableIdentityHash.sha256(original)))
+                throw new IllegalArgumentException("Fragment admission belongs to another original requirement");
+            plan.architectureFragments().forEach(fragment -> fragment.requireSource(original));
+            return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage(),
+                    plan.architectureFragments());
+        }
+        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage());
+    }
+
+    private static RequirementEvidenceRegister freeze(String original, Map<String, List<RequirementNodeAssessment>> claimsByNode,
+            RelationSearchReport report, String stopReason, List<ArchitectureFragmentMatch> fragments) {
         String digest = StableIdentityHash.sha256(original);
         var passages = inventory(original, digest);
         var resolver = new Resolver(original, passages);
@@ -382,7 +417,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 ? report : null);
         var external = report != null && digest.equals(report.originalSha256()) ? report.getExternalHandoffs()
                 : List.<ExternalHandoffEvidence.View>of();
-        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external);
+        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external, fragments);
     }
 
     private static final class Resolver {

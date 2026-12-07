@@ -457,7 +457,8 @@ class ArchitectureWorkspaceBrowserIT {
                 """)).as("Embedded snapshot exports stay inside the viewport").isEqualTo(true);
         var controls = disclosure.findElements(By.cssSelector(":is(select, input, button):enabled"));
         assertThat(controls).extracting(control -> control.getDomAttribute("id")).containsExactly(
-                "workbenchDocumentLanguage", "downloadArchitectureSvg", "downloadArchitecturePdf", "downloadArchitectureWord",
+                "workbenchDocumentLanguage", "downloadArchitectureSvg", "downloadArchitecturePdf",
+                "downloadArchitectureExcel", "downloadArchitectureCsv", "downloadArchitectureWord",
                 "downloadDecisionWord", "sourceCoverageCheckpoint", "downloadSourceCoverage",
                 "downloadArchitectureArchiMate", "downloadArchitectureVisio");
         for (var control : controls) {

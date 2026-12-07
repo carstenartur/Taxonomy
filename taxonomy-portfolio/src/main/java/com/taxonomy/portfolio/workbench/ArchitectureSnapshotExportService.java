@@ -344,6 +344,16 @@ public class ArchitectureSnapshotExportService {
                 putText(digest, "catalogue-uuid-v1");
                 putText(digest, node.catalogueUuid());
             }
+            if (node.catalogueTerm() != null) {
+                putText(digest, "catalogue-glossary-v1");
+                putText(digest, com.taxonomy.export.CatalogueTermJson.write(node.catalogueTerm()));
+            }
+            if (node.catalogueOrigin() != null) {
+                putText(digest, "catalogue-origin-v1");
+                putText(digest, node.catalogueOrigin().source());
+                putText(digest, node.catalogueOrigin().reference());
+                putText(digest, node.catalogueOrigin().edition());
+            }
         }
 
         List<DiagramEdge> edges = diagram.edges().stream()

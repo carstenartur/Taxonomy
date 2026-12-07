@@ -26,6 +26,8 @@ class CatalogueSearchVocabularyTest {
     void weightsCompleteCuesAndCollapsesReferenceSiblingsBeforeSelection() {
         var snapshot = root("CR", WORKBOOK, ARCHIVE, ARCHIVE_UUID, "Archiving Services");
         var index = new CataloguePreviewIndex(List.of(snapshot));
+        assertThat(index.term(ARCHIVE).aliases(true)).contains("Langzeitarchivierung");
+        assertThat(index.term("CR")).isNull();
         assertThat(score(index, "Langzeitarchivierung")).isCloseTo(90.0, within(0.00001));
         assertThat(score(index, "digitale Archivbestände verwalten")).isCloseTo(78.0, within(0.00001));
         assertThat(score(index, "Generate AIP")).isCloseTo(74.0, within(0.00001));
@@ -35,7 +37,9 @@ class CatalogueSearchVocabularyTest {
         assertThat(multi.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);
         assertThat(multi.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("CR");
         assertThat(multi.associations()).isEmpty();
+        assertThat(index.scopeNotes(Set.of(ARCHIVE, "CR-missing"))).containsOnlyKeys(ARCHIVE);
         var raw = new CataloguePreviewIndex(List.of(snapshot), false);
+        assertThat(raw.scopeNotes(Set.of(ARCHIVE))).isEmpty();
         assertThat(raw.query("Archivinformationspaket", Set.of()).matches()).isEmpty();
         for (String generic : List.of("quality assurance", "generate", "submit", "application", "package"))
             assertThat(index.query(generic, Set.of()).matches()).as(generic).isEmpty();

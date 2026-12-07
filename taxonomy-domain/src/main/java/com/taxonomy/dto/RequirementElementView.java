@@ -7,12 +7,56 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 
 public class RequirementElementView {
 
+    /** The bounded legacy display value that accompanies the retained contributions. */
+    public static String projectedContributionSummary(java.util.List<RelationSearchModel.Contribution> contributions,
+                                                       boolean sourceOnly) {
+        String heading = sourceOnly ? "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. "
+                : "Requirement-scoped contribution proposals: ";
+        return boundedReason(heading + contributions.stream().map(c -> (c.condition().isBlank() ? "" : "Condition: " + c.condition() + " | ")
+                + c.text() + " | Original: " + c.quote()).collect(java.util.stream.Collectors.joining(" | ")));
+    }
+
+    public static String boundedReason(String text) {
+        if (text.length() <= 1800) return text;
+        int end = 1760;
+        if (Character.isHighSurrogate(text.charAt(end - 1)) && Character.isLowSurrogate(text.charAt(end))) end--;
+        return text.substring(0, end) + " [full evidence in analysis report]";
+    }
+
     private String nodeCode;
     private String catalogueUuid;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public String getCatalogueUuid() { return catalogueUuid; }
     public void setCatalogueUuid(String value) { catalogueUuid = CatalogueSourceUuids.normalize(value); }
+
+    private String unresolvedCatalogueUuid;
+
+    /** Keep a conflicting original claim so reopening cannot turn it into a code-only historical row. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getUnresolvedCatalogueUuid() { return unresolvedCatalogueUuid; }
+    public void setUnresolvedCatalogueUuid(String value) { unresolvedCatalogueUuid = CatalogueSourceUuids.normalize(value); }
+
+    public String claimedCatalogueUuid() {
+        return unresolvedCatalogueUuid != null ? unresolvedCatalogueUuid : catalogueUuid;
+    }
+
+    public void reconcileCatalogueUuid(String recorded) {
+        String claimed = claimedCatalogueUuid();
+        unresolvedCatalogueUuid = claimed != null && !claimed.equals(recorded) ? claimed : null;
+        catalogueUuid = unresolvedCatalogueUuid == null ? recorded : null;
+    }
+
+    private CatalogueElementOrigin catalogueOrigin;
+    private CatalogueTerm catalogueTerm;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public CatalogueTerm getCatalogueTerm() { return catalogueTerm; }
+    public void setCatalogueTerm(CatalogueTerm term) { catalogueTerm = term; }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public CatalogueElementOrigin getCatalogueOrigin() { return catalogueOrigin; }
+    public void setCatalogueOrigin(CatalogueElementOrigin origin) { catalogueOrigin = origin; }
 
     private String title;
     private CatalogueTitles catalogueTitles;

@@ -1,5 +1,7 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
+
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -231,7 +233,10 @@ public class OpenAiCompatibleGateway implements LlmGateway {
         return requestAdmission.execute(() -> {
             AnalysisRunControl.phase("LLM_REQUEST", null);
             return LlmTransportMeter.exchange(invocation, provider.name(), attempt, objectMapper,
-                    () -> restTemplate.exchange(url, HttpMethod.POST, entity, String.class));
+                    () -> {
+                        RelationCallDispatch.start();
+                        return restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+                    });
         });
     }
 
@@ -245,7 +250,7 @@ public class OpenAiCompatibleGateway implements LlmGateway {
         AnalysisRunControl.checkpoint();
         var response = sendResponsesEndpoint(invocation, budget, headers, prepared.generationBody(), false);
         OpenAiResponsesTokenContract.extractText(response.getBody(), objectMapper);
-        AnalysisRunControl.checkpoint();
+        AnalysisRunControl.checkpointWithReturnedResponse();
         if (recordReplayService != null && recordReplayService.isRecordMode()) {
             recordReplayService.record(prompt, response.getBody(), provider.name(), null);
         }

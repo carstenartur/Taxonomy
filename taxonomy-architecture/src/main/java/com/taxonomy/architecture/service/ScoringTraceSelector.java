@@ -103,6 +103,10 @@ public class ScoringTraceSelector {
         if (node != null) {
             entry.setTitle(node.getNameEn());
             entry.setCatalogueUuid(node.getLevel() > 0 ? node.getUuid() : null);
+            entry.setCatalogueTerm(node.getLevel() > 0 ? com.taxonomy.dto.CatalogueTerm.described(
+                    node.getNameEn(), node.getNameDe(), node.getDescriptionEn(), node.getDescriptionDe()) : null);
+            entry.setCatalogueOrigin(node.getLevel() > 0
+                    ? com.taxonomy.dto.CatalogueElementOrigin.of(node.getSource(), node.getReference(), null) : null);
             entry.setTaxonomySheet(node.getTaxonomyRoot());
             entry.setTaxonomyDepth(node.getLevel());
         }

@@ -18,7 +18,7 @@ class WorkingViewPdfRendererTest {
         try (var document = Loader.loadPDF(bytes)) {
             assertThat(document.getDocumentInformation().getSubject()).isEqualTo("Serverseitige Anforderungsanalyse");
             assertThat(new PDFTextStripper().getText(document))
-                    .contains("PARTIAL", "test-provider", "main", "RETAINED-NODE-REASON", "Ausgangsanforderung:", "ANFORDERUNGSENDE");
+                    .contains("Teilergebnis", "test-provider", "main", "RETAINED-NODE-REASON", "Ausgangsanforderung", "ANFORDERUNGSENDE");
         }
     }
 
@@ -59,7 +59,7 @@ class WorkingViewPdfRendererTest {
             stripper.setStartPage(2); // The compact two-node diagram occupies the first page.
             String text = stripper.getText(pdf);
             assertThat(pdf.getNumberOfPages()).isGreaterThan(2);
-            assertThat(text).contains("NODE-0", "NODE-1", "80%", "Explanation:", "ORIGINAL-NODE-REASON-END", "QUESTION-END")
+            assertThat(text).contains("NODE-0", "NODE-1", "80%", "Recorded reason", "ORIGINAL-NODE-REASON-END", "QUESTION-END")
                     .contains("Recorded selection reason", "Recorded review comment", "SUPPLEMENTAL-SELECTION-END", "SUPPLEMENTAL-REVIEW-END")
                     .doesNotContain("EXCLUDED-REASON-MUST-NOT-LEAK", "EXCLUDED-RELATION-REASON-MUST-NOT-LEAK");
             for (int index = 0; index < 120; index++) assertThat(text).contains("PARAGRAPH-" + index + "-END");
@@ -94,11 +94,11 @@ class WorkingViewPdfRendererTest {
                 assertThat(page.getMediaBox().getHeight()).isLessThanOrEqualTo(org.apache.pdfbox.pdmodel.common.PDRectangle.A3.getWidth());
             }
             for (int index = 0; index < 500; index++) assertThat(text).contains(String.format("LABEL-%04d-END", index));
-            assertThat(text).containsPattern("D1 -> D(?:[2-9]|[1-9]\\d+)")
+            assertThat(text).containsPattern("D1 → D(?:[2-9]|[1-9]\\d+)")
                     .contains("Elements: 500", "Relationships: 1", "Cross-page relationships: 1",
-                    "Relation ID: 9223372036854775807", "LLM_SUPPORTED", "Confidence: 0.125", "Seed type: FRAMEWORK_SEED",
+                    "Relation ID", "9223372036854775807", "Recorded confidence", "0.125", "Architecture framework",
                     "INCLUSION-END", "DERIVATION-END", "PRESENCE-END", "CONTRIBUTION-END", "ORIGINAL-QUOTE-END",
-                    "CONTRIBUTION-CONDITION-END", "VERIFIED", "ALTERNATIVE", "DECISION-CONTRIBUTION-END", "DECISION-QUOTE-END",
+                    "CONTRIBUTION-CONDITION-END", "Checked against the requirement by the model", "assessed as an alternative", "DECISION-CONTRIBUTION-END", "DECISION-QUOTE-END",
                     "DECISION-CONDITION-END", "ALTERNATIVE-GROUP-END", "RATIONALE-END", "QUESTION-END");
         }
     }

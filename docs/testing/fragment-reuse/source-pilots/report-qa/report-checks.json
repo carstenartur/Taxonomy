@@ -1,0 +1,164 @@
+{
+  "date": "2026-12-06",
+  "fragmentEdition": "c3-fragments-v3",
+  "catalogueSha256": "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+  "fixtures": "taxonomy-analysis/src/test/resources/fragment-review/cases.json",
+  "method": {
+    "input": "SourceFragmentComparisonTest ran the ordinary preview on the bundled bilingual workbook with fixture workspace and model stores. Each captured match and its exact requirement were passed to the production HTML and DOCX renderers in an ArchitectureReport.",
+    "html": "Chromium 158.0.8127.0 loaded each HTML report at widths 390 and 1100 CSS pixels. Each run compared document and viewport width. Suggested fragments were checked for visible section headings and HTTPS citations.",
+    "word": "LibreOfficeDev 26.8.0.0.alpha0 converted each DOCX to PDF. PDF text block bounds were compared to the page bounds with 1 pt tolerance. Distinct external URI annotation targets were counted across each file.",
+    "visualSample": [
+      "ARCH-DE",
+      "PROC-DE",
+      "DATA-DE",
+      "ACCESS-DE"
+    ],
+    "visualReview": "Inspected desktop browser images and the corresponding Word/PDF pages for all four German positive cases. Inspected the procurement section at mobile width, including both citations, the draft catalogue binding and the final project question."
+  },
+  "scopeLimits": [
+    "The report fixture uses retained preview matches without model-verified architecture scores or relations. These results measure report presentation.",
+    "The DOCX layout sample was rendered in LibreOffice. Native Microsoft Word and accessibility assistive technology were outside this check.",
+    "External link counts identify stored destinations. External HTTP availability was not tested in this run."
+  ],
+  "reportChecks": {
+    "htmlReports": 14,
+    "docxReports": 14,
+    "browserLayouts": 28,
+    "browserWidthsPx": [
+      390,
+      1100
+    ],
+    "pdfPages": 24,
+    "mavenReportingTests": {
+      "passed": 39,
+      "failed": 0
+    },
+    "javascriptUiTests": {
+      "passed": 135,
+      "failed": 0
+    }
+  },
+  "mobileImage": {
+    "file": "procurement-report-mobile.png",
+    "description": "Full German procurement fragment in the exported HTML report at a 390 px viewport, captured at native size from its heading through its final question.",
+    "dimensionsPx": [
+      358,
+      1359
+    ],
+    "sha256": "c91f494a6cd680f183a3ff1b7859a5b398e5f96ae81d1c5898327846727b1ca6"
+  },
+  "cases": [
+    {
+      "case": "ARCH-DE",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 4
+    },
+    {
+      "case": "ARCH-EN",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 4
+    },
+    {
+      "case": "PROC-DE",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 1
+    },
+    {
+      "case": "PROC-EN",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 1
+    },
+    {
+      "case": "DATA-DE",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 2
+    },
+    {
+      "case": "DATA-EN",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 2
+    },
+    {
+      "case": "ACCESS-DE",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 3
+    },
+    {
+      "case": "ACCESS-EN",
+      "targetFragmentStatus": "SUGGESTED",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 3
+    },
+    {
+      "case": "ARCH-OPEN",
+      "targetFragmentStatus": "INCOMPLETE",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 4
+    },
+    {
+      "case": "PROC-OPEN",
+      "targetFragmentStatus": "INCOMPLETE",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 2,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 1
+    },
+    {
+      "case": "BACKUP",
+      "targetFragmentStatus": "ABSENT",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 1,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 0
+    },
+    {
+      "case": "EXERCISE",
+      "targetFragmentStatus": "ABSENT",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 1,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 0
+    },
+    {
+      "case": "BOOKS",
+      "targetFragmentStatus": "ABSENT",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 1,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 0
+    },
+    {
+      "case": "ATTRIBUTE-LIST",
+      "targetFragmentStatus": "ABSENT",
+      "horizontalOverflowPx": 0,
+      "pdfPages": 1,
+      "outOfPageTextBlocks": 0,
+      "distinctExternalPdfLinkTargets": 0
+    }
+  ]
+}

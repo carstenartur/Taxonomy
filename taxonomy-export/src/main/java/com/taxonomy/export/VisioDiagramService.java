@@ -100,10 +100,12 @@ public class VisioDiagramService {
         // Full relationship captions need two inches between cards, plus collision padding.
         double columnSpacing = !model.edges().isEmpty() && !VisioPresentation.usesCompactKeys(sortedNodes.size(), model.edges().size())
                 ? SHAPE_WIDTH + 2.3 : H_GAP;
+        int maxRows = layerGroups.values().stream().mapToInt(nodes -> Math.min(nodes.size(), rowsPerColumn)).max().orElse(1);
         int layerIdx = 0;
         for (var entry : layerGroups.entrySet().stream()
                 .sorted(Comparator.comparingInt(Map.Entry::getKey)).toList()) {
-            List<DiagramNode> layerNodes = entry.getValue();
+            List<DiagramNode> layerNodes = entry.getValue().stream()
+                    .sorted(Comparator.comparing(DiagramNode::type).thenComparing(DiagramNode::id)).toList();
             for (int i = 0; i < layerNodes.size(); i++) {
                 DiagramNode node = layerNodes.get(i);
                 String shapeId = nodeIdToShapeId.get(node.id());
@@ -116,7 +118,8 @@ public class VisioDiagramService {
                 var presenceReason = elementProperties.get("taxonomy.presenceReason");
                 String reason = presenceReason == null ? null : presenceReason.value();
                 if ((reason == null || reason.isBlank()) && decision != null) reason = decision.reason();
-                String displayedLabel = VisioPresentation.display(node.label(), options == null ? 24 : 46, 3);
+                String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), german);
+                String displayedLabel = VisioPresentation.display(title, options == null ? 24 : 46, 3);
                 String caption = options == null
                         ? VisioPresentation.display("N" + shapeId + " | " + node.id(), 24, 1) + "\n"
                             + displayedLabel + "\n" + VisioPresentation.nodeFooter(Integer.toString(node.depth()), owner, 24, german)
@@ -124,13 +127,15 @@ public class VisioDiagramService {
                             (options.german() ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH).score(node),
                             displayedLabel, owner, reason, options);
                 double x = options == null ? MARGIN_X + (layerIdx + i / rowsPerColumn) * columnSpacing : 2.2 + layerIdx * 5.1;
-                double y = options == null ? MARGIN_Y + (i % rowsPerColumn) * V_GAP : 1.25 + i * (height + .35);
+                // Visio measures upwards from the bottom of the sheet. Row zero is the top row in the other exports.
+                int rowFromBottom = maxRows - 1 - i % rowsPerColumn;
+                double y = options == null ? MARGIN_Y + rowFromBottom * V_GAP : 1.25 + rowFromBottom * (height + .35);
                 var shape = new VisioShape(shapeId, caption, x, y, width, height, node.type(), node.anchor());
                 shape.getProperties().putAll(elementProperties);
                 var values = shape.getProperties();
                 values.put("taxonomy.label", VisioProperty.text(node.label()));
                 values.put("taxonomy.displayKey", VisioProperty.text("N" + shapeId));
-                VisioPresentation.labelLoss(doc, node.id(), node.label(), displayedLabel);
+                VisioPresentation.labelLoss(doc, node.id(), title, displayedLabel);
                 values.put("taxonomy.id", VisioProperty.text(node.id()));
                 values.put("taxonomy.type", VisioProperty.text(node.type()));
                 if (node.relevanceRecorded()) values.put("taxonomy.relevance", VisioProperty.number(node.relevance()));
@@ -139,6 +144,11 @@ public class VisioDiagramService {
                 values.put("taxonomy.container", VisioProperty.bool(node.container()));
                 values.put("taxonomy.depth", VisioProperty.number(node.depth()));
                 values.put("taxonomy.layer", VisioProperty.number(node.layer()));
+                if (node.catalogueUuid() != null) values.put("taxonomy.catalogueUuid", VisioProperty.text(node.catalogueUuid()));
+                CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
+                        values.put(key, VisioProperty.text(value)));
+                CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) ->
+                        values.put(key, VisioProperty.text(value)));
                 if (node.parentId() != null) values.put("taxonomy.parentId", VisioProperty.text(node.parentId()));
                 if (assignment != null) {
                     putResponsibility(values, assignment);
@@ -209,6 +219,7 @@ public class VisioDiagramService {
             VisioContextPages.addRequirementShape(doc, options.german());
         }
         VisioScopedEvidence.compactOverflow(doc, model.edges());
+        if (options == null || options.appendix()) VisioGlossaryPages.append(doc, page);
         return doc;
     }
 

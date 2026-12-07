@@ -4,7 +4,7 @@ window.ExportApi = (function () {
     var client = window.TaxonomyApiClient;
     return {
         report: function (format, payload, options) {
-            if (!['markdown', 'html', 'docx'].includes(format)) throw new Error('Unknown report format');
+            if (!['markdown', 'html', 'docx', 'csv', 'xlsx'].includes(format)) throw new Error('Unknown report format');
             // Current reports include the selected proposal inbox. Saved reports retain their own workspace.
             const sourceOptions = payload.analysisReference ? options : Object.assign({}, options, {selectedRepository: true});
             return client.request('/api/report/' + format, {method: 'POST',

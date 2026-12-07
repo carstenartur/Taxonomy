@@ -24,7 +24,7 @@ final class VisioEvidencePages {
         for (var node : overview.getShapes()) {
             var values = node.getProperties();
             var reasons = reasons(values, german);
-            String label = value(values, "taxonomy.label");
+            String label = displayLabel(values, german);
             String id = value(values, "taxonomy.id");
             String key = value(values, "taxonomy.displayKey");
             String identity = key + " | " + id;
@@ -34,9 +34,11 @@ final class VisioEvidencePages {
                     || !VisioPresentation.display(identity, 24, 1).replace("\n", "").equals(identity.replace("\n", ""))
                     || (assigned && !VisioPresentation.nodeFooter("", unitName, 24, german)
                         .equals(VisioPresentation.unitLabel(unitName, german)));
-            if (reasons.isEmpty() && !clipped) continue;
+            var origin = catalogueLines(values, german);
+            if (origin.isEmpty() && reasons.isEmpty() && !clipped) continue;
             var fields = new ArrayList<String>();
             fields.add(key + " · " + id + " · " + label);
+            fields.addAll(origin);
             if (assigned) {
                 fields.add((german ? "Zuständige Einheit: " : "Responsible unit: ") + unitName + " ("
                         + value(values, "taxonomy.responsibilityUnitId") + ")");
@@ -100,7 +102,7 @@ final class VisioEvidencePages {
                 var reason = values.get("taxonomy.presenceReason");
                 if (reason == null || reason.value().isBlank()) continue;
                 String id = value(values, "taxonomy.id");
-                var fields = List.of(id + " · " + value(values, "taxonomy.label"), reason.value());
+                var fields = List.of(id + " · " + displayLabel(values, document.isGerman()), reason.value());
                 entries.add(new Entry(id, fields, values));
             }
         }
@@ -137,6 +139,32 @@ final class VisioEvidencePages {
         shape.getProperties().put("taxonomy.presentationOnly", VisioProperty.bool(true));
         shape.getProperties().put("taxonomy.evidencePage", evidencePage);
         return shape;
+    }
+
+    /** Canonical editor shapes have no analysis page keys; identify each source by its native element ID. */
+    static void appendCatalogue(VisioDocument document, VisioPage overview) {
+        var entries = new ArrayList<Entry>();
+        boolean german = document.isGerman();
+        for (var shape : overview.getShapes()) {
+            var values = shape.getProperties();
+            var origin = catalogueLines(values, german);
+            if (origin.isEmpty()) continue;
+            var fields = new ArrayList<String>();
+            String id = value(values, "taxonomy.id");
+            fields.add(id + " · " + displayLabel(values, german));
+            fields.addAll(origin);
+            entries.add(new Entry(id, fields, values));
+        }
+        if (!entries.isEmpty())
+            appendTextPages(document, entries, german ? "Katalogquellen " : "Catalogue sources ",
+                    german ? "Katalogquellen · " : "Catalogue sources · ", "");
+    }
+
+    private static List<String> catalogueLines(Map<String, VisioProperty> values, boolean german) {
+        var origin = com.taxonomy.dto.CatalogueElementOrigin.of(value(values, "taxonomy.catalogueSource"),
+                value(values, "taxonomy.catalogueReference"),
+                values.containsKey("taxonomy.catalogueEdition") ? value(values, "taxonomy.catalogueEdition") : null);
+        return CatalogueExportProperties.lines(origin, german ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH);
     }
 
     private static void appendTextPages(VisioDocument document, List<Entry> entries, String prefix,
@@ -217,6 +245,13 @@ final class VisioEvidencePages {
             }
         }
         return grouped.entrySet().stream().map(entry -> String.join(" / ", entry.getValue()) + ": " + entry.getKey()).toList();
+    }
+
+    private static String displayLabel(Map<String, VisioProperty> properties, boolean german) {
+        String label = value(properties, "taxonomy.label");
+        String source = value(properties, german ? "taxonomy.catalogueNameEn" : "taxonomy.catalogueNameDe");
+        String target = value(properties, german ? "taxonomy.catalogueNameDe" : "taxonomy.catalogueNameEn");
+        return label.equals(source) && !target.isBlank() ? target : label;
     }
 
     private static String value(Map<String, VisioProperty> values, String key) {

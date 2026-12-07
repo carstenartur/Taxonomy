@@ -129,7 +129,7 @@ class ArchitectureWorkbenchServiceTest {
                     .contains("P-001")
                     .contains("REQ-001")
                     .contains("snapshot-1")
-                    .contains("no page screenshot");
+                    .contains("Secure command information", "vector PDF export");
         }
 
         verify(persistenceService, times(3))
@@ -177,10 +177,10 @@ class ArchitectureWorkbenchServiceTest {
              var en = Loader.loadPDF(service.renderPdf(projection, java.util.Locale.UK))) {
             assertThat(de.getDocumentCatalog().getLanguage()).isEqualTo("de");
             assertThat(en.getDocumentCatalog().getLanguage()).isEqualTo("en");
-            assertThat(new PDFTextStripper().getText(de)).contains("Exportinventar", "Anforderung REQ-001",
-                    "Beziehungsinventar", "Siehe Exportinventar", "WARNING-END-7412", sourceReason, "CP-1");
-            assertThat(new PDFTextStripper().getText(en)).contains("Export inventory", "Requirement REQ-001",
-                    "Relationship inventory", "See export inventory", "WARNING-END-7412", sourceReason, "CP-1");
+            assertThat(new PDFTextStripper().getText(de)).contains("Architekturelemente", "Anforderung REQ-001",
+                    "Beziehungen und Nachweise", "Prüfhinweise", "WARNING-END-7412", sourceReason, "CP-1");
+            assertThat(new PDFTextStripper().getText(en)).contains("Architecture elements", "Requirement REQ-001",
+                    "Relationships and evidence", "Review notes", "WARNING-END-7412", sourceReason, "CP-1");
         }
     }
 
@@ -324,7 +324,8 @@ class ArchitectureWorkbenchServiceTest {
         assertThat(german.edges()).isEqualTo(projection.scene().edges());
         assertThat(service.renderSvg(projection, java.util.Locale.GERMAN)).contains("1 ohne Bewertung");
         try (var document = Loader.loadPDF(service.renderPdf(projection, java.util.Locale.GERMAN))) {
-            assertThat(document.getDocumentInformation().getTitle()).isEqualTo(german.title());
+            assertThat(document.getDocumentInformation().getTitle()).isEqualTo(projection.requirementTitle());
+            assertThat(new PDFTextStripper().getText(document).replaceAll("\\s+", " ")).contains(german.title());
         }
         assertThat(projection.diagram().title()).isEqualTo(english);
     }
@@ -562,7 +563,8 @@ class ArchitectureWorkbenchServiceTest {
         org.junit.jupiter.api.Assertions.assertAll(
                 () -> assertThat(json.path("metadata").path("relevanceUnrecorded").asBoolean(false)).isEqualTo(candidate),
                 () -> assertThat(svg).contains("CONSUMES | " + expected + " | " + category),
-                () -> assertThat(pdf).contains("CONSUMES | " + category + " | " + expected));
+                () -> assertThat(pdf).contains("CP-1 → CR-1 · uses as input "
+                        + (candidate ? expected : "Relevance " + expected) + " · Impact relationship"));
     }
 
     private static void assertReportingMeasurement(Projection projection, AnalysisResult analysis, String expected,
