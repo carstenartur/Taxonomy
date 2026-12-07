@@ -75,6 +75,28 @@ test('pending retry retains visible and accessible priority over newer intake la
   h.api.setPendingLabel(h.form,null);
   assert.equal(submit.textContent,'Review text');assert.equal(submit['aria-label'],'Review text');
 });
+test('native change on blur keeps an exact review while a real form change refreshes it',async()=>{
+  const active={repositoryId:'repo',workspaceId:'work',branch:'draft'};
+  let requests=0;
+  const h=harness(async()=>{requests++;return completedReview(active);});
+  const title=new Element('input');title.value='Original title';h.form.append(title);
+  h.input.value='candidate';
+  const state=h.api.attach(h.form,{textElement:h.input,projectId:7});
+  await new Promise(resolve=>setImmediate(resolve));
+  const reviewHeading=state.section.children[0];
+  h.form.dispatch('change');
+  h.flushTimers();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests,1);
+  assert.equal(state.section.children[0],reviewHeading);
+
+  title.value='Updated title';
+  h.form.dispatch('change');
+  h.flushTimers();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests,2);
+  assert.notEqual(state.section.children[0],reviewHeading);
+});
 test('portable digest preserves raw whitespace and Unicode when WebCrypto is absent',async()=>{
   const h=harness(()=>{throw new Error('No transport expected');});
   for(const text of ['abc',' a ','🧭\r\nÄ']) assert.equal(await h.api.inputHash(text),createHash('sha256').update(text,'utf8').digest('hex'));

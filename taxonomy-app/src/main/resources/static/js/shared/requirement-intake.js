@@ -109,7 +109,11 @@
             edited(state);
         });
         form.addEventListener('input',function (event) { if(event.target!==options.textElement) edited(state); });
-        form.addEventListener('change',function () { edited(state); });
+        form.addEventListener('change',function () {
+            // Text controls fire change on blur after their input events have already started a review.
+            var capture=fingerprint(state,state.options.textElement.value,project(state));
+            if(state.response?.capture!==capture&&state.pending?.capture!==capture) edited(state);
+        });
         var dialog = form.closest?.('dialog, .modal');
         if (dialog) ['close','cancel','hidden.bs.modal'].forEach(function (event) {
             dialog.addEventListener(event,function () {
