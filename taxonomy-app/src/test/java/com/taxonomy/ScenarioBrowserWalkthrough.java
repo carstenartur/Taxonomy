@@ -56,6 +56,7 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
         driver.findElement(By.name("password")).sendKeys(ScenarioArchitectureAcceptanceTest.PASSWORD);
         driver.findElement(By.cssSelector("form")).submit();
         wait.until(browser -> !browser.getCurrentUrl().contains("/login"));
+        inspectLiveCatalogue();
         driver.get(origin + "/projects?lang=en");
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("portfolioMain")));
         String projectKey = "CIV-FLOOD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
@@ -104,6 +105,62 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
     }
 
     /** Exercise both refresh paths before analysis, using the existing application's provisioned workspace. */
+    /** Check the shipped catalogue in the same signed-in browser used by the scenario. */
+    private void inspectLiveCatalogue() throws Exception {
+        Path repository = Path.of(System.getProperty("project.basedir", ".")).toAbsolutePath().normalize().getParent();
+        String requirement = Files.readString(repository.resolve("docs/testing/municipal-acceptance/inputs/HANNOVER-1283.txt")).strip();
+        String originalTab = driver.getWindowHandle();
+        driver.switchTo().newWindow(WindowType.TAB);
+        try {
+            driver.get(origin + "/?lang=de#analyze");
+            wait.until(browser -> Boolean.TRUE.equals(driver.executeScript(
+                    "return !!window.TaxonomyArchitectureWorkflow?.getScope?.()?.workspaceId && !!window.TaxonomyAnalysisSession?.state?.().ready")));
+            for (var dismiss : driver.findElements(By.id("onboardingDismiss"))) {
+                if (dismiss.isDisplayed()) click(By.id("onboardingDismiss"));
+            }
+            if (!driver.findElement(By.id("analysisPreviewLive")).isSelected()) click(By.id("analysisPreviewLive"));
+            var editor = driver.findElement(By.id("businessText"));
+            editor.sendKeys(requirement);
+            click(By.id("analysisPreviewChooseSources"));
+            assertThat(driver.switchTo().activeElement().getAttribute("id")).isEqualTo("analysisAdministrativeCatalogue");
+            new Select(driver.switchTo().activeElement()).selectByValue("bundled-2");
+            wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("analysisAdministrativeSources"), "1283"));
+            click(By.id("analysisArchitectureFragments"));
+            wait.until(browser -> "fragments".equals(new Select(driver.findElement(By.id("analysisPreviewQuestion")))
+                    .getFirstSelectedOption().getAttribute("value")));
+            var cdp = (HasCdp) new Augmenter().augment(driver);
+            for (var size : List.of(new Dimension(1366, 768), new Dimension(390, 844))) {
+                cdp.executeCdpCommand("Emulation.setDeviceMetricsOverride", Map.of("width", size.getWidth(), "height", size.getHeight(),
+                        "deviceScaleFactor", 1, "mobile", size.getWidth() == 390));
+                // Reopen by the ordinary writer control, from a populated text field.
+                click(By.id("analysisPreviewLive"));
+                click(By.id("analysisPreviewLive"));
+                wait.until(browser -> Boolean.TRUE.equals(driver.executeScript("""
+                        const graph=document.querySelector('#analysisPreviewGraph:not([hidden]) svg');
+                        if (!graph || !graph.querySelector('[data-node-id]')) return false;
+                        const inside=el=>{const r=el.getBoundingClientRect();return r.height>0 && r.width>0
+                            && r.top>=-1 && r.bottom<=innerHeight+1 && r.left>=-1 && r.right<=innerWidth+1};
+                        return innerWidth===arguments[0] && inside(graph) && inside(document.getElementById('businessText'))
+                            && document.documentElement.scrollWidth<=innerWidth;
+                        """, size.getWidth())));
+                assertThat(editor.getAttribute("value")).isEqualTo(requirement);
+                String name = "live-hannover-" + size.getWidth();
+                Files.write(output.resolve(name + ".png"), driver.getScreenshotAs(OutputType.BYTES));
+                Object measurement = driver.executeScript("""
+                        const bounds = el => { const b = el.getBoundingClientRect(); return [b.x,b.y,b.width,b.height]; };
+                        return {viewport:[innerWidth,innerHeight], editor:bounds(document.getElementById('businessText')),
+                            diagram:bounds(document.querySelector('#analysisPreviewGraph svg')),
+                            cards:[...document.querySelectorAll('#analysisPreviewGraph [data-node-id]')].map(n=>n.dataset.nodeId),
+                            status:document.getElementById('analysisPreviewStatus').textContent};
+                        """);
+                Files.writeString(output.resolve(name + ".json"), new ObjectMapper().writeValueAsString(measurement));
+            }
+        } finally {
+            driver.close();
+            driver.switchTo().window(originalTab);
+        }
+    }
+
     private void verifySessionRefresh(ScenarioArchitectureAcceptanceTest app) throws Exception {
         String originalUrl = driver.getCurrentUrl();
         String sourceText = "Original review note\n  Preserve this source fragment and the existing requirement version.";
