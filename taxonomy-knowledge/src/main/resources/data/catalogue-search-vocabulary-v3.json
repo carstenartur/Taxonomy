@@ -759,6 +759,25 @@
         ],
         "distinction": "Prozess für die Erstellung und Vorlage der Haushaltsvoranschläge für das kommende Jahr."
       }
+    },
+    {
+      "code": "BP-1105",
+      "uuid": "9f47a464-8204-42ac-8be9-4504d77c1c2a",
+      "title": "Budget Preparation and Approval",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Process for drafting the detailed budget, reviewing it and securing approval."
+      },
+      "german": {
+        "aliases": [],
+        "usage": [
+          "Budgetvorbereitung und Genehmigung",
+          "Haushaltsentwurf erstellen",
+          "Haushaltsentwurf genehmigen"
+        ],
+        "distinction": "Prozess für die Aufstellung, Prüfung und Genehmigung eines detaillierten Haushalts."
+      }
     }
   ],
   "branches": [

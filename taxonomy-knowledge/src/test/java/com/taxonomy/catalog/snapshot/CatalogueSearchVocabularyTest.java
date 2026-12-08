@@ -151,6 +151,11 @@ class CatalogueSearchVocabularyTest {
     void matchesBudgetActionsInGermanWithoutActivatingOnGenericFinancialLanguage() {
         record BudgetCase(String code, String uuid, String title, List<String> requirements, List<String> unrelated) {}
         var cases = List.of(
+                new BudgetCase("BP-1105", "9f47a464-8204-42ac-8be9-4504d77c1c2a", "Budget Preparation and Approval",
+                        List.of("Die Budgetvorbereitung und Genehmigung erstellt einen Entwurf für den Jahreshaushalt.",
+                                "Wir erstellen einen Haushaltsentwurf und legen ihn zur Genehmigung vor."),
+                        List.of("Die Registratur archiviert den bereits genehmigten Jahreshaushalt.",
+                                "Ein fertiger Haushaltsentwurf wird zur Einsicht abgelegt.")),
                 new BudgetCase("BP-2099", "ae6fa44d-7651-4437-970c-4471ce24adb4", "Transfer Appropriations",
                         List.of("Mittelübertragungen sind im Jahresabschluss zu erfassen.",
                                 "Die Fachabteilung muss Haushaltsmittel übertragen."),
