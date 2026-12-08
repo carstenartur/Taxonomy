@@ -35,7 +35,7 @@ public class SavedAnalysisService {
 
     private static final int CURRENT_VERSION = 4;
     private static final int MIN_SUPPORTED_VERSION = 1;
-    private static final int MAX_SUPPORTED_VERSION = 4;
+    private static final int MAX_SUPPORTED_VERSION = SavedAnalysis.CANDIDATE_VERSION;
 
     private final ObjectMapper objectMapper;
     private final TaxonomyService taxonomyService;
@@ -122,7 +122,7 @@ public class SavedAnalysisService {
         if (saved.getRequirement() == null || saved.getRequirement().isBlank()) {
             throw new IllegalArgumentException("requirement must not be blank");
         }
-        if ((saved.getScores() == null || saved.getScores().isEmpty()) && saved.getNodeAssessments().isEmpty() && saved.getRequirementEvidence() == null)
+        if ((saved.getScores() == null || saved.getScores().isEmpty()) && saved.getNodeAssessments().isEmpty() && saved.getRequirementEvidence() == null && !saved.hasCandidateReview())
             throw new IllegalArgumentException("A saved analysis requires scores or requirement assessments");
         if (saved.getScores() == null) saved.setScores(Map.of());
 
@@ -165,6 +165,10 @@ public class SavedAnalysisService {
                 throw new IllegalArgumentException("Unknown catalogue node in requirement assessment: " + code);
             }
         });
+        if (saved.hasCandidateReview() != (saved.getVersion() == SavedAnalysis.CANDIDATE_VERSION))
+            throw new IllegalArgumentException("A candidate score file requires version 5 and explicit candidate evidence");
+        if (saved.getRelationSearchReport() != null)
+            new SavedCandidateReview(taxonomyService, saved).validate();
         saved.validateCoverageEvidence();
         if (saved.getVersion() >= 3 && saved.getAnalysisCoverage() != null && !selectedRoots) {
             for (String code : saved.getAnalysisCoverage().nodes().keySet()) {

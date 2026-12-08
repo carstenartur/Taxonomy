@@ -328,6 +328,8 @@
         if (scores && Object.prototype.hasOwnProperty.call(scores, area.code) && Number.isFinite(scores[area.code])) {
             label += ' · ' + t('browse.container.relevance', scores[area.code]);
         }
+        if (area.decisionReview) label += ' · ' + area.decisionReview.label;
+        if (area.decisionBranch) label += ' · ' + t('views.review.' + area.decisionBranch);
         return label;
     }
 
@@ -707,24 +709,29 @@
     }
 
     /** A display-only projection; retained ancestors give positive descendants their original context. */
-    function filterRelevance(data, scores, details, mode) {
-        if (mode === 'all' || !mode) { return data || []; }
+    function filterRelevance(data, scores, details, mode, decision) {
+        if ((mode === 'all' || !mode) && !decision) { return data || []; }
+        function pending(code) {
+            var detail = details && details[code];
+            if (!detail || detail.kind !== 'PRODUCT_SUITABILITY') return false;
+            var parent = scores && scores[detail.parentCode];
+            return !Number.isFinite(parent) && !Number.isFinite(detail.parentScore)
+                && (!Number.isFinite(detail.effectiveRelevance) || detail.effectiveRelevance === 0 && Number.isFinite(detail.rawScore) && detail.parentScore === null);
+        }
         function project(node) {
-            var children = (node.children || []).map(project).filter(Boolean);
-            var detail = details && details[node.code];
-            // Stream hints carry the family code; its separately delivered score
-            // resolves pending products without rewriting their raw suitability.
-            var parentScore = detail && detail.parentCode && scores && scores[detail.parentCode];
-            if (!Number.isFinite(parentScore)) { parentScore = detail && detail.parentScore; }
-            var pendingProduct = detail && detail.kind === 'PRODUCT_SUITABILITY'
-                && !Number.isFinite(parentScore) && !Number.isFinite(detail.effectiveRelevance);
-            var measured = scores && Object.prototype.hasOwnProperty.call(scores, node.code);
-            // Hide-zero preserves unknown/pending evidence; strict positive requires an actual positive score.
-            var keep = mode === 'positive'
-                ? measured && Number.isFinite(scores[node.code]) && scores[node.code] > 0 && !pendingProduct
-                : !(measured && scores[node.code] === 0 && !pendingProduct);
-            if (!keep && children.length === 0) return null;
-            return Object.assign({}, node, { children: children });
+            var original = node.children || [];
+            var children = original.map(project).filter(Boolean);
+            var value = scores && scores[node.code];
+            var measured = Number.isFinite(value) && !pending(node.code);
+            var keep = mode === 'positive' ? measured && value > 0
+                : mode !== 'hide-zero' || !measured || value !== 0;
+            if (!keep && !children.length) return null;
+            var projected = Object.assign({}, node, {children: children});
+            if (decision && value > 0 && original.length && !original.some(child => scores[child.code] > 0)) {
+                projected.decisionBranch = original.every(child => scores[child.code] === 0 && !pending(child.code))
+                    ? 'stop' : 'childrenOpen';
+            }
+            return projected;
         }
         return (data || []).map(project).filter(Boolean);
     }
@@ -1236,9 +1243,17 @@
         return function (value) { return context.measureText(value).width; };
     }
 
+    function decisionReason(node) {
+        var state = window.TaxonomyState;
+        var reason = state?.currentReasons?.[node.code];
+        var claims = state?.currentNodeAssessments?.[node.code];
+        return [typeof reason === 'string' && reason.trim() ? reason : '', node.decisionReview?.reason,
+            claims?.length ? window.TaxonomyRequirementEvidence?.assessmentText?.(claims) : '']
+            .filter(Boolean).join('\n\n');
+    }
+
     /** Stable references only for recorded explanations in the selected diagram. */
     function diagramEvidence(nodes, scores, captionAreas) {
-        var reasons = window.TaxonomyState && window.TaxonomyState.currentReasons || {};
         var selected = new Map();
         nodes.forEach(function (node) {
             if (node.data.code !== '__root__' && !selected.has(node.data.code)) {
@@ -1253,9 +1268,10 @@
             }
         });
         return Array.from(selected.values()).filter(function (entry) {
-            return typeof reasons[entry.data.code] === 'string' && reasons[entry.data.code].trim();
+            entry.reason = decisionReason(entry.data);
+            return Boolean(entry.reason);
         }).sort(function (a, b) { return a.data.code.localeCompare(b.data.code); }).map(function (entry, index) {
-            entry.number = index + 1; entry.reason = reasons[entry.data.code];
+            entry.number = index + 1;
             entry.score = scores && Number.isFinite(scores[entry.data.code])
                 ? entry.area ? t('browse.container.relevance', scores[entry.data.code]) : scoreText(entry.data.code, scores[entry.data.code]) : '';
             return entry;
@@ -1300,6 +1316,8 @@
             function size(node) {
                 var label = node.data.code + (node.data.name ? ' – ' + node.data.name : '');
                 if (hasScoreLabel(node.data.code, scores)) { label += ' · ' + scoreText(node.data.code, scores[node.data.code]); }
+                if (node.data.decisionReview) label += ' · ' + node.data.decisionReview.label;
+                if (node.data.decisionBranch) label += ' · ' + t('views.review.' + node.data.decisionBranch);
                 projectResponsibility(node);
                 node.lines = decisionLines(label, measure, textWidth);
                 node.labelText = label.trim().replace(/\s+/g, ' ');
@@ -1362,11 +1380,10 @@
         if (hasScoreLabel(node.code, scores)) {
             var score = document.createElement('p'); score.textContent = scoreText(node.code, scores[node.code]); dialog.appendChild(score);
         }
-        var reasons = window.TaxonomyState && window.TaxonomyState.currentReasons || {};
         var reasonMissing = window.TaxonomyState && window.TaxonomyState.lastAnalysisStatus === 'IN_PROGRESS'
             ? t('views.diagram.reasonPending') : t('views.diagram.reasonMissing');
         [[t('views.diagram.catalogueDescription'), node.description || t('views.diagram.descriptionMissing')],
-            [t('views.diagram.analysisReason'), reasons[node.code] || reasonMissing]].forEach(function (section) {
+            [t('views.diagram.analysisReason'), decisionReason(node) || reasonMissing]].forEach(function (section) {
             var label = document.createElement('h3'); label.className = 'h6'; label.textContent = section[0];
             var content = document.createElement('p'); content.className = 'tax-reason-text'; content.textContent = section[1];
             dialog.append(label, content);
@@ -1892,7 +1909,7 @@
         });
     }
 
-    function renderDecisionMap(container, data, scores) {
+    function renderDecisionMap(container, data, scores, review) {
         var readState = beginDiagramReadState(container, 'decision', data);
         container.removeAttribute('data-view-rendered');
         if (typeof d3 === 'undefined') {
@@ -1951,12 +1968,36 @@
         // ── Stats summary ────────────────────────────────────────────────────
         var totalNodes = Object.keys(nameMap).length - containerCodes.size;
         var scoredCount = allScored.length;
+        var evaluatedCount = Object.keys(nameMap).filter(code => !containerCodes.has(code) && Number.isFinite(scores[code])).length;
         var affectedRootsSet = new Set(
             allScored.map(function (e) { return pathMap[e[0]] && pathMap[e[0]][0]; }).filter(Boolean)
         );
         var statsDiv = document.createElement('div');
         statsDiv.className = 'decision-stats';
-        if (scoredCount === 0) {
+        container.toggleAttribute?.('data-candidate-review', Boolean(review));
+        if (review) {
+            statsDiv.textContent = review.summary;
+            if (!data.length) statsDiv.textContent += ' · ' + t('views.review.empty');
+            if (review.hasRelationQuestions) {
+                statsDiv.textContent += ' ';
+                const link = document.createElement('a');
+                link.className = 'ms-2';
+                link.href = '#relationSearchReportPanel';
+                link.textContent = t('views.review.relationQuestions');
+                link.addEventListener('click', async function (event) {
+                    event.preventDefault();
+                    if (await window.navigateToPage?.('analyze') === false) return;
+                    const panel = document.getElementById('relationSearchReportPanel');
+                    const details = panel?.querySelector('details');
+                    if (details) details.open = true;
+                    const heading = panel?.querySelector('.relation-open-questions');
+                    if (heading) { heading.focus({preventScroll:true}); heading.scrollIntoView({block:'nearest'}); }
+                });
+                statsDiv.appendChild(link);
+            }
+        } else if (scoredCount === 0 && evaluatedCount > 0) {
+            statsDiv.textContent = t('views.ui.scored', evaluatedCount, totalNodes) + ' · ' + t('views.review.positiveCount', 0);
+        } else if (scoredCount === 0) {
             statsDiv.innerHTML = '<span class="decision-stats-item">' +
                 t(hotSet.size > 0 ? 'views.product.evidence.only'
                     : Array.from(containerCodes).some(function (code) { return scores[code] > 0; })
@@ -1966,7 +2007,7 @@
             var bestName = nameMap[best[0]] || '';
             var bestDisplay = bestName ? (esc(best[0]) + ' \u2013 ' + esc(bestName)) : esc(best[0]);
             statsDiv.innerHTML =
-                '<span class="decision-stats-item">&#128202; ' + esc(t('views.ui.scored', scoredCount, totalNodes)) + '</span>' +
+                '<span class="decision-stats-item">&#128202; ' + esc(t('views.ui.scored', evaluatedCount, totalNodes) + ' · ' + t('views.review.positiveCount', scoredCount)) + '</span>' +
                 '<span class="decision-stats-item">&#127942; ' + esc(t('views.ui.best')) + ' <strong>' + bestDisplay + '</strong> (' + best[1] + '%)</span>' +
                 '<span class="decision-stats-item">&#127968; ' + esc(t('views.ui.roots', affectedRootsSet.size)) + '</span>';
         }
@@ -2053,7 +2094,7 @@
             if (rank === 1) { return dmTheme('--decision-rank-1-surface', '#F6C344'); }
             if (rank === 2) { return dmTheme('--decision-rank-2-surface', '#CBD5E1'); }
             if (rank === 3) { return dmTheme('--decision-rank-3-surface', '#C98958'); }
-            if ((scores[code] || 0) > 0) {
+            if (d.data.decisionReview?.finding || (scores[code] || 0) > 0) {
                 // Magnitude is encoded by the numeric label, not hue/opacity.
                 return dmTheme('--decision-score-surface', '#DBEAFE');
             }
@@ -2285,13 +2326,45 @@
         }
 
         // ── Results table ────────────────────────────────────────────────────
-        renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, rankMap);
+        if (review) renderReviewTable(container, data, scores);
+        else renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, rankMap);
         if (svg && decisionNavigation) {
             restoreDiagramViewport(readState, svg, decisionZoom, root, nodePosition, svgWrapper, container);
             bindDiagramReadState(container, readState, {root: root, surface: svg.node(), navigation: decisionNavigation,
                 position: nodePosition, scroller: svgWrapper});
         }
         container.setAttribute('data-view-rendered', 'decision');
+    }
+
+    function renderReviewTable(container, data, scores) {
+        var table = document.createElement('table');
+        table.className = 'table table-sm decision-table';
+        var head = table.createTHead().insertRow();
+        ['views.ui.name', 'views.review.finding', 'views.diagram.rationale'].forEach(function (key) {
+            var th = document.createElement('th'); th.scope = 'col'; th.textContent = t(key); head.appendChild(th);
+        });
+        var rows = table.createTBody();
+        function append(node) {
+            var finding = node.decisionReview;
+            if (finding?.finding) {
+                var row = rows.insertRow();
+                row.insertCell().textContent = node.code + (node.name ? ' – ' + node.name : '');
+                row.insertCell().textContent = Number.isFinite(scores?.[node.code])
+                    ? finding.label + ' · ' + scoreText(node.code, scores[node.code]) : finding.label;
+                var cell = row.insertCell();
+                if (decisionReason(node)) {
+                    var button = document.createElement('button');
+                    button.type = 'button'; button.className = 'btn btn-sm btn-link';
+                    button.textContent = t('views.diagram.rationale');
+                    button.setAttribute('aria-label', t('views.diagram.rationaleFor', node.code));
+                    button.addEventListener('click', function () { showDecisionReason(node, scores, button); });
+                    cell.appendChild(button);
+                }
+            }
+            (node.children || []).forEach(append);
+        }
+        data.forEach(append);
+        if (rows.rows.length) container.appendChild(table);
     }
 
     /**
@@ -2875,6 +2948,7 @@
 
         function walk(node) {
             var label = node.name ? dotEscape(node.code) + '\\n' + dotEscape(node.name) : dotEscape(node.code);
+            if (node.decisionReview) label += '\\n' + dotEscape(node.decisionReview.label);
             var fillColor = '#e8e8e8';
             if (scores && scores[node.code] > 0) {
                 var pct = Math.min(scores[node.code] / 100, 1);
@@ -2943,6 +3017,7 @@
             if (hasScoreLabel(node.code, scores)) {
                 label += ' [' + scoreText(node.code, scores[node.code]) + ']';
             }
+            if (node.decisionReview) label += ' [' + node.decisionReview.label + ']';
             return label.replace(/"/g, '&quot;');
         }
 

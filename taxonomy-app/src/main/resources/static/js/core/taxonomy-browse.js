@@ -87,6 +87,10 @@
             });
         }
 
+        document.getElementById('decisionReviewFilter')?.addEventListener('change', function () {
+            renderView(S.taxonomyData, S.currentScores);
+        });
+
         // View switcher buttons
         ['viewList', 'viewTabs', 'viewSunburst', 'viewTree', 'viewDecision', 'viewSummary'].forEach(function (id) {
             const btn = document.getElementById(id);
@@ -195,9 +199,8 @@
                             if (summaryButton) summaryButton.style.display = '';
                             switchView(previousView || 'list');
                         } else {
-                            switchView('list');
+                            switchView(previousView === 'decision' && window.TaxonomyDecisionReviewTree?.current(S) ? 'decision' : 'list');
                         }
-                        document.dispatchEvent(new CustomEvent('taxonomy:analysis-evidence-imported'));
                         S.analysisRecovery = null;
                         S.analysisCoverage = data.analysisCoverage || null;
                         S.lastAnalysisScope = data.analysisScope || null;
@@ -234,11 +237,13 @@
                             S.storedBusinessText = data.requirement;
                             S.lastAnalyzedText   = data.requirement;
                         }
+                        document.dispatchEvent(new CustomEvent('taxonomy:analysis-evidence-imported'));
                         // Render tree with imported scores
                         renderView(S.taxonomyData, S.currentScores);
                         updateExportGroupVisibility();
                         const scored = Object.keys(S.currentScores).length;
-                        let msg = t('browse.import.loaded', scored);
+                        const review = window.TaxonomyDecisionReviewTree?.current(S);
+                        let msg = review ? t('views.review.imported', review.relationSearchReport?.sources?.length || 0) : t('browse.import.loaded', scored);
                         if (data.warnings && data.warnings.length > 0) {
                             msg += ' ⚠️ ' + data.warnings.join('; ');
                         }
@@ -320,6 +325,7 @@
         const businessTextEl = document.getElementById('businessText');
         if (businessTextEl) {
             businessTextEl.addEventListener('input', function () {
+                refreshDecisionValidity();
                 clearTimeout(staleDebounceTimer);
                 staleDebounceTimer = setTimeout(function () {
                     const hasScores = S.currentScores !== null &&
@@ -333,7 +339,8 @@
                         return;
                     }
                     const statusArea = document.getElementById('statusArea');
-                    if (S.lastAnalyzedText !== null && businessTextEl.value !== S.lastAnalyzedText) {
+                    if (window.__TaxonomyAnalysisSessionContext?.isStale?.()
+                            ?? (S.lastAnalyzedText !== null && businessTextEl.value !== S.lastAnalyzedText)) {
                         businessTextEl.classList.add('stale-results');
                         if (!canShowStaleStatus()) return;
                         // Keep the session's existing stale action controls and listeners.
@@ -873,8 +880,19 @@
         }
     }
 
+    function refreshDecisionValidity() {
+        const warning = document.getElementById('decisionTreeStale');
+        const tree = document.getElementById('taxonomyTree');
+        if (!warning || !tree) return;
+        const stale = S.currentView === 'decision' && window.__TaxonomyAnalysisSessionContext?.isStale?.() === true;
+        warning.hidden = !stale;
+        tree.inert = stale;
+        if (stale) document.getElementById('decisionReasonDialog')?.close();
+    }
+
     function resetDiagramContext() {
         diagramContextGeneration++;
+        document.getElementById('decisionReasonDialog')?.close();
     }
 
     function isRelevanceFilterActive() {
@@ -924,6 +942,7 @@
 
     function renderView(data, scores) {
         refreshAnalysisDuration();
+        refreshDecisionValidity();
         if (!data || data.length === 0) { return; }
         const container = document.getElementById('taxonomyTree');
         const focused = document.activeElement;
@@ -934,11 +953,19 @@
         });
         container.removeAttribute('data-view-rendered');
         const filter = document.getElementById('diagramRelevanceFilter');
+        const review = S.currentView === 'decision' && window.TaxonomyDecisionReviewTree?.current(S);
+        const reviewFilter = document.getElementById('decisionReviewFilter');
+        const reviewGroup = document.getElementById('decisionReviewFilterGroup');
+        if (reviewGroup) reviewGroup.hidden = !review;
+        const relevanceGroup = document.getElementById('diagramRelevanceFilterGroup');
+        if (relevanceGroup) relevanceGroup.hidden = Boolean(review);
+        const reviewProjection = review && window.TaxonomyDecisionReviewTree.project(data, review, reviewFilter?.value);
         let diagramData = data;
         if (window.TaxonomyViews) {
             // Select the original taxonomy before projecting; an empty root must not switch to another taxonomy.
             if (S.currentView === 'tree') diagramData = [data.find(r => r.code === S.currentTreeRoot) || data[0]];
-            diagramData = window.TaxonomyViews.filterRelevance(diagramData, scores, S.currentScoreDetails, filter ? filter.value : 'all');
+            diagramData = reviewProjection ? reviewProjection.nodes
+                : window.TaxonomyViews.filterRelevance(diagramData, scores, S.currentScoreDetails, filter ? filter.value : 'all', S.currentView === 'decision');
         }
         const responsibilities = window.TaxonomyResponsibilityDisplay;
         if (responsibilities && responsibilityViewVisible()) {
@@ -951,7 +978,7 @@
                 control.hidden = diagramControls;
             }
         }
-        if (diagramData.length === 0) {
+        if (diagramData.length === 0 && !reviewProjection) {
             cleanupD3(container);
             container.innerHTML = '<p class="text-muted p-3" role="status">' + t('view.relevance.empty') + '</p>';
             window.TaxonomyViews?.restoreDiagramControlFocus?.(container);
@@ -996,7 +1023,7 @@
             case 'decision':
                 if (window.TaxonomyViews) {
                     window.TaxonomyViews.renderDecisionMap(
-                        container, diagramData, scores);
+                        container, diagramData, scores, reviewProjection);
                 }
                 break;
             case 'summary':
@@ -1028,7 +1055,7 @@
             .some(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100);
         const hasAssessments = Object.values(S.currentNodeAssessments || {})
             .some(claims => Array.isArray(claims) && claims.length > 0);
-        const hasEvidence = Boolean(hasScores || hasAssessments || S.currentRequirementEvidence);
+        const hasEvidence = Boolean(hasScores || hasAssessments || S.currentRequirementEvidence || window.TaxonomyDecisionReviewTree?.current(S));
         exportGroup.style.display = hasEvidence ? '' : 'none';
         if (exportHint) {
             exportHint.classList.toggle('d-none', hasEvidence);
@@ -1043,6 +1070,12 @@
     }
 
     // ── Export handler ────────────────────────────────────────────────────────
+    function treeExportData() {
+        const review = S.currentView === 'decision' && window.TaxonomyDecisionReviewTree?.current(S);
+        return review ? window.TaxonomyDecisionReviewTree.project(S.taxonomyData, review,
+            document.getElementById('decisionReviewFilter')?.value).nodes : S.taxonomyData;
+    }
+
     function handleExport(btnId) {
         if (btnId === 'exportCsv') {
             if (window.TaxonomyExport) {
@@ -1108,13 +1141,13 @@
         }
         if (btnId === 'exportDot') {
             if (window.TaxonomyExport) {
-                window.TaxonomyExport.exportDot(S.currentScores, S.taxonomyData);
+                window.TaxonomyExport.exportDot(S.currentScores, treeExportData());
             }
             return;
         }
         if (btnId === 'exportMermaidTree') {
             if (window.TaxonomyExport) {
-                window.TaxonomyExport.exportMermaidTree(S.currentScores, S.taxonomyData);
+                window.TaxonomyExport.exportMermaidTree(S.currentScores, treeExportData());
             }
             return;
         }
@@ -1148,6 +1181,11 @@
                 language: window.TaxonomyI18n
                     ? window.TaxonomyI18n.getLocale() : document.documentElement.lang
             };
+            const review = window.TaxonomyDecisionReviewTree?.current(S);
+            if (review) {
+                request.candidateCohortSize = review.candidateCohortSize ?? null;
+                request.relationSearchReport = review.relationSearchReport ?? review.architectureView?.relationSearchReport ?? null;
+            }
             var frozenRequest = JSON.parse(JSON.stringify(request));
             var reportModel = S.currentModelBinding ? JSON.parse(JSON.stringify(S.currentModelBinding)) : null;
             var exportContext = window.TaxonomyApiClient.captureContext();
@@ -3207,7 +3245,7 @@
             input.type = 'number';
             input.min = '0';
             input.max = '100';
-            input.value = '0';
+            input.step = 'any';
             input.className = 'form-control form-control-sm manual-score-input';
             input.dataset.code = code;
             input.style.cssText = 'width:60px; display:inline-block; margin-left:8px;';
@@ -3235,13 +3273,17 @@
     function applyManualScores() {
         var scores = {};
         var reasons = {};
-        document.querySelectorAll('.manual-score-input').forEach(function(input) {
-            var val = parseInt(input.value, 10);
-            if (!isNaN(val) && val > 0) {
-                scores[input.dataset.code] = val;
-                reasons[input.dataset.code] = t('browse.manual.reason');
+        for (const input of document.querySelectorAll('.manual-score-input')) {
+            if (input.validity?.badInput || input.validity?.rangeUnderflow || input.validity?.rangeOverflow) {
+                input.reportValidity();
+                return;
             }
-        });
+            if (!String(input.value).trim()) continue;
+            const value = Number(input.value);
+            if (!Number.isFinite(value) || value < 0 || value > 100) return;
+            scores[input.dataset.code] = value;
+            reasons[input.dataset.code] = t('browse.manual.reason');
+        }
 
         if (Object.keys(scores).length === 0) {
             showStatus('warning', t('browse.manual.no.scores'));
@@ -3280,6 +3322,7 @@
 
     // ── Public API for cross-module use ──────────────────────────────────────
     window.TaxonomyBrowse = {
+        refreshDecisionValidity: refreshDecisionValidity,
         renderView: renderView,
         resetDiagramContext: resetDiagramContext,
         isRelevanceFilterActive: isRelevanceFilterActive,

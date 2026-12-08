@@ -330,7 +330,8 @@ public class ExportApiController {
         Map<String, Object> rawScores = body.get("scores") instanceof Map<?, ?>
                 ? (Map<String, Object>) body.get("scores") : null;
         if (rawScores == null && body.get("scores") != null) return ResponseEntity.badRequest().build();
-        if ((rawScores == null || rawScores.isEmpty()) && body.get("nodeAssessments") == null && body.get("requirementEvidence") == null)
+        if ((rawScores == null || rawScores.isEmpty()) && body.get("nodeAssessments") == null && body.get("requirementEvidence") == null
+                && body.get("candidateCohortSize") == null && body.get("relationSearchReport") == null)
             return ResponseEntity.badRequest().build();
         final Map<String, Double> scores;
         try { scores = rawScores == null ? Map.of() : percentageMap(rawScores); }
@@ -342,6 +343,9 @@ public class ExportApiController {
                 ? p : exportFacade.getActiveProviderName();
         SavedAnalysis exported = exportFacade.buildExport(requirement, scores, reasons, provider);
         try {
+            exported.setCandidateCohortSize(body.get("candidateCohortSize"));
+            if (body.get("relationSearchReport") != null)
+                exported.setRelationSearchReport(recoveryObjectMapper.convertValue(body.get("relationSearchReport"), com.taxonomy.dto.RelationSearchReport.class));
             if (body.get("requirementEvidence") != null) {
                 var register = recoveryObjectMapper.convertValue(body.get("requirementEvidence"),
                         com.taxonomy.dto.RequirementEvidenceRegister.class);
@@ -359,7 +363,7 @@ public class ExportApiController {
         } catch (IllegalArgumentException | tools.jackson.core.JacksonException invalid) {
             return ResponseEntity.badRequest().build();
         }
-        if (scores.isEmpty() && exported.getNodeAssessments().isEmpty() && exported.getRequirementEvidence() == null) return ResponseEntity.badRequest().build();
+        if (scores.isEmpty() && exported.getNodeAssessments().isEmpty() && exported.getRequirementEvidence() == null && !exported.hasCandidateReview()) return ResponseEntity.badRequest().build();
         if (body.get("modelBinding") != null) {
             try {
                 exported.setModelBinding(recoveryObjectMapper.convertValue(body.get("modelBinding"),
@@ -417,6 +421,7 @@ public class ExportApiController {
         try {
             // Keep raw product suitability even for a manual export without automatic coverage.
             if (body.get("rawScores") != null) exported.setRawScores(percentageMap(body.get("rawScores")));
+            if (exported.hasCandidateReview()) exported.setVersion(SavedAnalysis.CANDIDATE_VERSION);
             exportFacade.validateCoverageEvidence(exported);
         } catch (IllegalArgumentException invalid) {
             return ResponseEntity.badRequest().build();
@@ -452,6 +457,8 @@ public class ExportApiController {
                     .toList();
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("requirement", saved.getRequirement());
+            if (saved.getCandidateCohortSize() != null) result.put("candidateCohortSize", saved.getCandidateCohortSize());
+            if (saved.getRelationSearchReport() != null) result.put("relationSearchReport", saved.getRelationSearchReport());
             result.put("scores", saved.getScores() != null ? saved.getScores() : Map.of());
             result.put("reasons", saved.getReasons() != null ? saved.getReasons() : Map.of());
             result.put("requirementEvidence", saved.getRequirementEvidence());

@@ -107,7 +107,8 @@ for (const action of ['enterManualScoringMode', 'applyManualScores']) {
         h.nodes.set('businessText', {value: 'New manual requirement'});
         h.nodes.set('statusArea', {dataset: {}, parentNode: {insertBefore() {}}});
         h.document.querySelectorAll = selector => selector === '.manual-score-input'
-            ? [{value: '80', dataset: {code: 'CP'}, remove() {}}] : [];
+            ? [{value:'0.5', dataset:{code:'CP'}, remove() {}}, {value:'0', dataset:{code:'BP'}, remove() {}},
+                {value:'', dataset:{code:'IP'}, remove() {}}] : [];
         h.window.TaxonomyScoring = {applyLocalRawScores: scores => {h.S.currentScores = scores;}};
         const browse = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-browse.js', import.meta.url), 'utf8');
         // Expose the existing event handlers inside this VM; production code receives no test hooks.
@@ -116,9 +117,43 @@ for (const action of ['enterManualScoringMode', 'applyManualScores']) {
         canonicalFixture.install({window: h.window, document: h.document, TaxonomyI18n: {t: key => key},
             TaxonomyUtils: {escapeHtml: value => String(value)}}, ['api/reference-api.js', 'api/analysis-api.js', 'api/export-api.js', 'api/proposals-api.js', 'api/search-api.js', 'api/relations-api.js']));
         h.window.TaxonomyBrowse[action]();
+        if (action === 'applyManualScores') assert.deepEqual(copy(h.S.currentScores), {CP:0.5, BP:0});
         assert.equal(h.S.lastAnalysisScope, null);
         assert.equal(h.nodes.get('analysisScopeEvidence').hidden, true);
         assert.deepEqual(copy(h.scope.options()), nextOptions);
         assert.equal(h.scope.restrictsGlobalAnalysis(h.S.lastAnalysisScope), false);
     });
 }
+
+test('decision tree validity follows text editing, restoration and view changes', () => {
+    const h = harness();
+    const input = {value:'Original'};
+    const warning = {}, tree = {};
+    h.nodes.set('businessText',input);
+    h.nodes.set('decisionTreeStale',warning);
+    h.nodes.set('taxonomyTree',tree);
+    let closeCount = 0;
+    h.nodes.set('decisionReasonDialog',{close() { closeCount++; }});
+    h.S.currentView = 'decision';
+    h.window.__TaxonomyAnalysisSessionContext = {isStale:() => input.value !== 'Original'};
+    const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-browse.js', import.meta.url),'utf8');
+    vm.runInNewContext(source,canonicalFixture.install({window:h.window,document:h.document,TaxonomyI18n:{t:key=>key},
+        TaxonomyUtils:{escapeHtml:String}},['api/reference-api.js','api/analysis-api.js','api/export-api.js',
+        'api/proposals-api.js','api/search-api.js','api/relations-api.js']));
+    const refresh = h.window.TaxonomyBrowse.refreshDecisionValidity;
+    refresh();
+    assert.equal(tree.inert,false);
+    input.value = 'Changed';
+    refresh();
+    assert.equal(warning.hidden,false);
+    assert.equal(tree.inert,true);
+    assert.equal(closeCount,1);
+    input.value = 'Original';
+    refresh();
+    assert.equal(warning.hidden,true);
+    assert.equal(tree.inert,false);
+    input.value = 'Changed';
+    h.S.currentView = 'list';
+    refresh();
+    assert.equal(tree.inert,false);
+});

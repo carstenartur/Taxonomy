@@ -664,7 +664,11 @@ Tree and Decision offer **Expand all** and **Collapse all**. **Reason** shows th
 <a id="taxonomy-view-decision"></a>
 ### Decision Map View
 
-The Decision Map view shows the taxonomy as a decision-tree style layout optimised for selecting relevant nodes based on the analysis scores.
+The decision map follows the reviewed requirement text. A numeric analysis offers relevance filters. In a candidate review, **Review findings** shows the reviewed catalogue nodes in their hierarchy. Choose **With contribution** for contributions or **Open source questions** for questions about a reviewed candidate. Open relationship questions appear in the relation search report. Ancestors provide navigation context. Open a node’s reason to read its recorded quotations and conditions. A relationship reference identifies the direction and kind of a link, for example which process produces a report.
+
+**From typing to a reason.** Enable the live preview and select a component in the diagram, or open **Reason** beside an entry in the tree or layers view. Before detailed review, the text explains where the suggestion came from, such as a local match, an architecture fragment or a prepared relationship. Choose **Run detailed analysis for this version** to examine its contribution to the requirement. The same entry then shows the recorded rationale, contributions, quotes, conditions and questions when supplied.
+
+**Open the reviewed decision tree** switches from the live preview to the decision map for that version. You can also turn off the live switch yourself. If you edit the wording, the previous assessment belongs to the earlier version. Start a detailed review for the edited text to obtain reasons for that version.
 
 Taxonomies occupy separate areas. Spacing accounts for complete wrapped node names and remains clear when branches expand or collapse. **Reason** at a node opens its saved analysis reason and a separately labelled catalogue description. The action also works with a keyboard or touchscreen; **Close** or Escape returns focus to the node.
 
@@ -1058,7 +1062,9 @@ Click **📥 JSON** (in the export group, visible after a successful analysis) t
 - The reasons/explanations for each scored node
 - The LLM provider name and a timestamp
 
-This file can be shared with colleagues or loaded back at a later time using the **📤 Load Scores** button, without re-running the AI analysis.
+For a candidate review, JSON file format 5 also records the candidate cohort size and the available review report with its reasons, contributions, quotations and relationships. This works for reviews with no numeric scores.
+
+Use **📤 Load Scores** to reopen the result or share the file with colleagues. Loading the file does not start a model call.
 
 > **Semantic distinction:** Interpret numeric scores together with the saved assessment status, selected scope and coverage. An absent score is not a negative finding; a zero from an old or partial import alone does not prove a successful assessment. Preserve supplied status/provenance when loading results.
 
@@ -1067,7 +1073,7 @@ This file can be shared with colleagues or loaded back at a later time using the
 Open **Architecture → Export → 📤 Load Scores** (available there without existing scores) to load a previously exported `SavedAnalysis` JSON file. After selecting the file:
 
 1. The business requirement text is restored in the text area.
-2. The taxonomy tree is rendered with the imported scores.
+2. The tree shows the recorded assessments. A candidate review file restores its qualitative findings.
 3. The export buttons become visible.
 4. A status message confirms how many nodes were scored and reports any warnings (e.g. node codes not present in the current taxonomy version).
 
@@ -1077,7 +1083,7 @@ This enables **offline review** and **reproducibility** — you can share a scor
 
 ### When Export Buttons Appear
 
-Score-dependent export buttons become available when a valid recorded score is present; a recorded zero also qualifies. Navigation or reload does not by itself prove that saved work is lost. Reopen the saved working draft or project snapshot in the same context and check the recorded status before repeating model calls. A hint message **"📋 Analyze first to enable exports"** is shown when exports are unavailable. Re-run the analysis or use **📤 Load Scores** to restore the export buttons.
+JSON export is also available for a candidate review without numeric scores. Score-dependent export buttons become available when a valid recorded score is present; a recorded zero also qualifies. Navigation or reload does not by itself prove that saved work is lost. Reopen the saved working draft or project snapshot in the same context and check the recorded status before repeating model calls. A hint message **"📋 Analyze first to enable exports"** is shown when exports are unavailable. Re-run the analysis or use **📤 Load Scores** to restore the export buttons.
 
 ---
 

@@ -36,6 +36,19 @@ test('one preview projection scopes every surface and excludes path wrappers fro
     assert.equal(model.includedElements[1].retrievalProvenance,'PREPARED_RELATION');
 });
 
+test('local reasons use admitted terms and exact role passages before any review', () => {
+    const {api,data,options} = fixture(), requirement = '📄 Retain <records>.';
+    const exactText = 'Retain <records>', start = requirement.indexOf(exactText);
+    data.architectureFragments = [{id:'ARCHIVE_TRANSFER',status:'SUGGESTED',candidates:[{code:'UA-1',role:'transfer'}],
+        roles:[{id:'transfer',evidence:{start,end:start+exactText.length,exactText}}]}];
+    const explain = (text, roots) => {
+        const item = api.create(data,{...options,requirement:text,roots}).includedElements.find(n => n.nodeCode === 'UA-1');
+        return JSON.stringify(api.reasonRows(item,key => key));
+    };
+    assert.match(explain(requirement,[]),/reason.terms.*records.*ARCHIVE_TRANSFER.*Retain <records>.*reason.unreviewed/);
+    assert.doesNotMatch(explain('Another demand',['UA']),/reason.terms|Retain <records>/);
+});
+
 test('graph projection retains both evidence kinds, literal quotes and explicit bidirectionality',()=>{
     const {api,data,options}=fixture();
     data.relationships.push({sourceCode:'CR-1',targetCode:'UA-1',relationType:'ASSOCIATED_WITH',bidirectional:true});

@@ -691,7 +691,7 @@ for (const terminal of ['complete', 'error']) {
   });
 }
 
-test('terminal unresolved-parent zero remains explicit and clears the provisional label', () => {
+test('terminal unresolved family keeps the compatibility zero but displays the missing weight', () => {
   const h = harness(); h.score({ [product]: 80 }, { [product]: hint });
   h.send('complete', {
     totalScores: { [product]: 0 }, rawScores: { [product]: 80 },
@@ -699,8 +699,10 @@ test('terminal unresolved-parent zero remains explicit and clears the provisiona
     scoreDetails: { [product]: { ...hint, parentScore: null, effectiveRelevance: 0 } },
     productSuitabilityScores: { [product]: 80 }, scoreSemanticsWarnings: ['Missing family']
   });
-  assert.match(h.badge().textContent, /80%.*0\/100/);
+  assert.match(h.badge().textContent, /80%.*unknown.*family score missing/);
   assert.doesNotMatch(h.badge().textContent, /pending/);
+  assert.equal(h.state.currentScores[product], 0);
+  assert.match(h.api.describeScore(product,0).ariaLabel, /family score missing/);
   assert.equal(h.state.currentScoreSemanticsWarnings.length, 1);
 });
 
@@ -1003,7 +1005,8 @@ test('explicit local product previews remain pending until the family score or a
     effectiveScores: {[product]: 0}, productSuitabilityScores: {[product]: 80},
     scoreDetails: {[product]: {...hint, parentScore: null, effectiveRelevance: 0}}});
   assert.equal(h.state.currentScoreDetails[product].effectiveRelevance, 0);
-  assert.equal(containsProduct('hide-zero'), false);
+  assert.equal(containsProduct('hide-zero'), true);
+  assert.match(h.api.describeScore(product, 0).label, /unknown/);
   assert.doesNotMatch(h.api.describeScore(product, 0).label, /pending/);
 });
 
