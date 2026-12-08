@@ -433,6 +433,36 @@ class WorkflowPathEvidenceTest {
                 new Delivery(revision, "Leitung", "Bericht", "Bericht zur Überarbeitung an das Gremium zurückgegeben"));
     }
 
+    @Test void dispatchToThePanelAndInternalReceiptNeedTheSameIndependentReceiptEvidence() {
+        var base = operationalBase();
+        var context = ProcurementWorkflowDesign.scope(base.sourceSha256(), base.architectureFragments().getFirst());
+        var participants = List.of(new Participant("A", "BP", "Award", "Decision authority"),
+                new Participant("R", "IP", "Report", "Evaluation report"),
+                new Participant("P", "BP", "Panel", "Evaluates offers"));
+        String condition = "Lehnt die Leitung die Empfehlung ab";
+        var dispatch = new Transition("A", "P", State.REJECTED_REPORT_AT_AUTHORITY, State.RETURN_DISPATCHED);
+        var receipt = new Transition("P", "P", State.RETURN_DISPATCHED, State.SAME_REPORT_AT_PANEL_FOR_REVISION);
+        var path = new Path("Leitung", "Bericht", "Gremium", condition, true, true, List.of(dispatch, receipt));
+        var proposal = new Proposal(new Path("", "", "", "", null, false, List.of()), path,
+                "The authority sends the submitted report to the panel, which receives it for revision.");
+        var protocol = ProcurementWorkflowDesign.DECISION_POLARITY_PROTOCOL;
+        var review = new Review(new Finding(Verdict.OPEN, "Award is out of scope"),
+                new Finding(Verdict.SUPPORTED, "Dispatch and receipt follow the rejection clause"),
+                ProcurementWorkflowDesign.proposalId(context, participants, proposal, protocol), protocol);
+        var design = new ProcurementWorkflowDesign(context, participants, proposal, review);
+        var steps = operationalRegister(base, base.witnesses(), design).getWorkflowSteps();
+        var returned = steps.getLast();
+        assertEquals(RequirementDuty.State.CONDITIONAL, returned.modelState());
+        assertEquals(review.proposalId(), returned.operationalReviewId());
+        assertEquals(steps.getFirst().witnesses(), returned.prerequisiteWitnesses());
+        assertEquals(1, returned.witnesses().size());
+        var witnesses = new java.util.ArrayList<>(base.witnesses());
+        var receiptWitness = witnesses.remove(returned.witnesses().getFirst().intValue());
+        assertEquals("CONSUMES", receiptWitness.relationType());
+        assertEquals(RequirementDuty.State.OPEN,
+                operationalRegister(base, witnesses, design).getWorkflowSteps().getLast().modelState());
+    }
+
     private record Delivery(String clause, String actor, String object, String result) {}
 
     @Test void aSharedCatalogueCodeDoesNotMakeTwoNamedReportsOrTwoAuthoritiesTheSame() {

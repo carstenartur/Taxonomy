@@ -231,8 +231,11 @@ final class WorkflowPathEvidence {
                 || !returnSenderMatches(source, path.actorQuote())
                 || !literal(clause.group("recipient"), path.recipientQuote()) || !PANEL_NAME.matcher(path.recipientQuote()).find()
                 || !Boolean.TRUE.equals(path.conditionHolds()) || !clause.group("guard").equals(path.conditionQuote())) return null;
-        if (!first.fromCode().equals(c.authority()) || !first.toCode().equals(c.report())
-                || !second.fromCode().equals(c.report()) || !second.toCode().equals(c.panel())
+        // Dispatch can be modelled through the report or directly to the panel with receipt inside that function.
+        String dispatchedTo = first.toCode();
+        if (!first.fromCode().equals(c.authority()) || !second.toCode().equals(c.panel())
+                || !dispatchedTo.equals(second.fromCode())
+                || !(dispatchedTo.equals(c.report()) || dispatchedTo.equals(c.panel()))
                 || first.input() != ProcurementWorkflowDesign.State.REJECTED_REPORT_AT_AUTHORITY
                 || first.output() != ProcurementWorkflowDesign.State.RETURN_DISPATCHED || first.output() != second.input()
                 || second.output() != ProcurementWorkflowDesign.State.SAME_REPORT_AT_PANEL_FOR_REVISION) return null;
