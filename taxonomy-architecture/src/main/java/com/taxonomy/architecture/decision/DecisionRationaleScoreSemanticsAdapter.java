@@ -146,7 +146,7 @@ public class DecisionRationaleScoreSemanticsAdapter {
                     child.disposition(), child.reason(), child.reasonSource(), child.leaf());
         }
         return new ChildDecision(
-                child.code(), child.title(), child.description(), detail.effectiveRelevance(),
+                child.code(), child.title(), child.description(), detail.parentScore() == null ? null : detail.effectiveRelevance(),
                 (double) detail.rawScore(), child.rank(), child.leadingSibling(),
                 child.disposition(), enrichedReason(child.reason(), detail, german),
                 child.reasonSource(), child.leaf());
@@ -216,6 +216,9 @@ public class DecisionRationaleScoreSemanticsAdapter {
 
     private String evidence(AnalysisScoreDetail detail, boolean german) {
         String suitability = com.taxonomy.dto.AnalysisPercentages.canonical(detail.rawScore());
+        if (detail.parentScore() == null)
+            return german ? "Produkteignung: " + suitability + " %. Die effektive Relevanz ist ohne Bewertung der Produktfamilie offen."
+                    : "Product suitability: " + suitability + "%. Effective relevance awaits a product family score.";
         String relevance = com.taxonomy.dto.AnalysisPercentages.canonical(detail.effectiveRelevance());
         return german
                 ? "Produkteignung: " + suitability

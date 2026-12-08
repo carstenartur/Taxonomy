@@ -1,4 +1,5 @@
 package com.taxonomy.reporting.render.decision;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 
 import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.reporting.api.document.CatalogueCoverageSummary;
@@ -27,6 +28,20 @@ public final class DecisionReportLabels {
     }
 
     public boolean german() { return german; }
+    public String candidateReview() { return german ? "Kandidatenprüfung" : "Candidate review"; }
+
+    public String disposition(DecisionRationaleReport.Disposition disposition, boolean shortLabel) {
+        return switch (disposition) {
+            case CONTINUED -> shortLabel ? continuedLabel() : continued();
+            case LEAF_CANDIDATE -> shortLabel ? leafLabel() : leafCandidate();
+            case REJECTED -> shortLabel ? rejectedLabel() : rejected();
+            case NOT_EVALUATED -> shortLabel ? notEvaluatedLabel() : notEvaluated();
+            case NAVIGATION -> com.taxonomy.reporting.api.document.DecisionTreeOverview.State.CONTEXT.label(german);
+            case CANDIDATE_REVIEW -> candidateReview();
+            case SELECTED_PARENT -> com.taxonomy.reporting.api.document.DecisionTreeOverview.State.STOPPED.label(german);
+            case CHILDREN_OPEN -> com.taxonomy.reporting.api.document.DecisionTreeOverview.State.CHILDREN_OPEN.label(german);
+        };
+    }
     public String responsibility() { return german ? "Zuständig" : "Responsible unit"; }
     public String organizationalResponsibilities() { return german ? "Organisatorische Zuständigkeiten" : "Organizational responsibilities"; }
     public String responsibilitySource() { return german ? "Quelle der Zuweisung" : "Assignment source"; }

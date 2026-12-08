@@ -385,12 +385,7 @@ public class DecisionChapterDiagramRenderer {
     }
 
     private String dispositionLabel(ChildDecision child, DecisionReportLabels labels) {
-        return switch (child.disposition()) {
-            case CONTINUED -> labels.continuedLabel();
-            case LEAF_CANDIDATE -> labels.leafLabel();
-            case REJECTED -> labels.rejectedLabel();
-            case NOT_EVALUATED -> labels.notEvaluatedLabel();
-        };
+        return labels.disposition(child.disposition(), true);
     }
 
     private String altText(

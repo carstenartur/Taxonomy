@@ -381,6 +381,19 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         return 2;
     }
 
+    /** Source contract shared by the passage register and cross-references in the decision tree. */
+    public static boolean hasClosedVerifiedClaim(RelationSearchModel.Edge edge, String original) {
+        var d = edge.evidence();
+        if (d == null || d.outcome() != RelationSearchModel.Outcome.VERIFIED || edge.target() == null
+                || edge.contribution() == null || edge.target().container() || edge.contribution().source().container()
+                || Objects.equals(edge.target().id(), edge.contribution().source().id()) || edge.direction() == null
+                || blank(edge.type()) || !Objects.equals(edge.target().id(), d.targetId()) || blank(d.contribution())
+                || !d.preparedConditionsSupportedBy(original)) return false;
+        boolean alternative = d.necessity() == RelationSearchModel.Necessity.ALTERNATIVE;
+        return closedVerifiedClaim(d.necessity(), alternative ? d.alternativeGroup() : d.condition(), d.quote(),
+                d.rationale(), d.question(), d.questionOwner()) && (alternative || blank(d.alternativeGroup()));
+    }
+
     /** Called only when recording an analysis. Historical reads never synthesize an inventory. */
     public static RequirementEvidenceRegister freeze(String original, AnalysisResult result) {
         var saved = result.getRequirementEvidence();
@@ -439,14 +452,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             }
             for (var edge : report.result().edges()) {
                 var d = edge.evidence();
-                if (d == null || d.outcome() != RelationSearchModel.Outcome.VERIFIED || edge.target().container()
-                        || edge.contribution().source().container() || Objects.equals(edge.target().id(), edge.contribution().source().id())
-                        || edge.direction() == null || edge.type() == null || edge.type().isBlank()
-                        || !Objects.equals(edge.target().id(), d.targetId()) || blank(d.contribution())
-                        || !d.preparedConditionsSupportedBy(original)) continue;
-                boolean alternative = d.necessity() == RelationSearchModel.Necessity.ALTERNATIVE;
-                if (!closedVerifiedClaim(d.necessity(), alternative ? d.alternativeGroup() : d.condition(), d.quote(),
-                        d.rationale(), d.question(), d.questionOwner()) || !alternative && !blank(d.alternativeGroup())) continue;
+                if (!hasClosedVerifiedClaim(edge, original)) continue;
                 var location = resolver.locate(d.quote(), bound);
                 if (location.attribution() == Attribution.UNMATCHED) continue;
                 var catalogueConditions = new ArrayList<CatalogueCondition>();

@@ -51,12 +51,15 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         var report = context.payloadAs(DecisionRationaleReport.class);
         var labels = DecisionReportLabels.forReport(report);
         boolean german = labels.german();
-        var reasons = report.scope().recordedReasons();
+        var evidence = new DecisionNodeEvidence(report);
         var options = report.scope().options();
         // Visio always draws the recorded hierarchy for the selected taxonomies.
         var nodes = report.scope().decisionTree().rows().stream()
                 .map(row -> new VisioDecisionTree.Node(row.depth(), row.code(), row.title(), row.score(),
-                        reasons.get(row.code()), options.showResponsibilities() ? row.responsibility() : null)).toList();
+                        evidence.node(row.code()).evidence().text(),
+                        options.showResponsibilities() ? row.responsibility() : null,
+                        row.finding() == null ? null : row.finding().state().name(),
+                        row.finding() == null ? null : DecisionNodeEvidence.status(row, labels))).toList();
         DiagramModel architecture = options.includes(Section.ARCHITECTURE) && report.architecture() != null
                 ? report.architecture().diagram() : null;
         if (architecture == null) {
@@ -89,7 +92,9 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         put(documentProperties, "reportStatus", report.status());
         documentProperties.put("taxonomy.analysisComplete", VisioProperty.bool(report.scope().analysisComplete()));
         documentProperties.put("taxonomy.selectionComplete", VisioProperty.bool(report.scope().selectionComplete()));
-        boolean omittedWarnings = !report.warnings().isEmpty()
+        var reviewed = report.scope().decisionTree().candidateReview();
+        var shownWarnings = reviewed == null ? List.<String>of() : reviewed.diagnostics(german);
+        boolean omittedWarnings = !shownWarnings.containsAll(report.warnings())
                 || report.architecture() != null && !report.architecture().unresolvedGaps().isEmpty();
         var losses = omittedWarnings ? List.of(new VisioLoss("document",
                 metadata == null || metadata.analysisSnapshotId() == null ? "" : metadata.analysisSnapshotId(),
@@ -134,6 +139,11 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             case NO_RESULT -> labels.noResult();
         };
         lines.add(labels.documentStatus() + ": " + status);
+        var reviewed = report.scope().decisionTree().candidateReview();
+        if (reviewed != null) {
+            lines.add(reviewed.summary(german));
+            lines.addAll(reviewed.diagnostics(german));
+        }
         lines.add((german ? "Analyse im Berichtsumfang: " : "Analysis in report scope: ")
                 + (report.scope().analysisComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));
         lines.add((german ? "Auswahl: " : "Selection: ")
@@ -143,8 +153,8 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         if (metadata != null && metadata.requirementVersionNumber() != null)
             lines.add(labels.requirementVersion() + ": " + metadata.requirementVersionNumber());
         if (omittedWarnings) {
-            lines.add(german ? "Gespeicherte Hinweise sind in dieser Zeichnung nicht enthalten."
-                    : "Recorded warnings are not included in this drawing.");
+            lines.add(german ? "Weitere gespeicherte Hinweise sind in dieser Zeichnung nicht enthalten."
+                    : "Additional recorded warnings are not included in this drawing.");
             lines.add(german ? "Prüfen Sie den vollständigen JSON- oder Word-Bericht desselben Snapshots."
                     : "Review the complete JSON or Word report for the same snapshot.");
         }

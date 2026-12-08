@@ -159,7 +159,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         var navigation = new LinkedHashMap<String,String>();
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) navigation.put("decision_summary", labels.executiveSummary());
         if (options.includes(DecisionReportOptions.Section.TREE)) navigation.put("decision_tree", labels.treeOverview());
-        if (options.includes(DecisionReportOptions.Section.CHAPTERS)) navigation.put("decision_chapters", labels.decisionChapters());
+        if (options.includes(DecisionReportOptions.Section.CHAPTERS) && !report.chapters().isEmpty()) navigation.put("decision_chapters", labels.decisionChapters());
         if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null) navigation.put("architecture_figures", labels.architectureOverview());
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) navigation.put("decision_evidence", labels.appendix());
         if (!options.includes(DecisionReportOptions.Section.TITLE_PAGE)) {
@@ -197,7 +197,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             else new DecisionTreeLandscapeSection().write(document, report,
                     !shortCompact || architecture || !evidence.linkedReasonCodes().isEmpty(), evidence.includesFullReasons());
         }
-        if (options.includes(DecisionReportOptions.Section.CHAPTERS)) renderChapters(document, report, labels, evidence);
+        if (options.includes(DecisionReportOptions.Section.CHAPTERS) && !report.chapters().isEmpty()) renderChapters(document, report, labels, evidence);
         evidence.writeReasons(document, labels);
         if (shortCompact) {
             sourceDetails.forEach(writer::paragraph);
@@ -505,8 +505,8 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         addSectionHeading(document, "02", labels.decisionChapters());
         new WordDocumentWriter(document,labels).bookmark(document.getParagraphs().getLast(),"decision_chapters");
         addBodyParagraph(document, labels.german()
-                ? "Jedes folgende Kapitel entspricht genau einem Vaterknoten, dessen direkte Kindknoten mindestens einen von Null verschiedenen Bewertungswert enthalten. Sämtliche direkten Kinder bleiben als geprüfte oder noch ungeprüfte Alternativen sichtbar."
-                : "Each following chapter corresponds to one parent whose direct children contain at least one non-zero score. All direct children remain visible as evaluated or unevaluated alternatives.", false);
+                ? "Jedes Kapitel zeigt die Auswahl auf einer Katalogebene und die Bewertungen ihrer direkten Kinder. Sämtliche direkten Kinder bleiben als geprüfte oder noch ungeprüfte Alternativen sichtbar."
+                : "Each chapter shows the selection at one catalogue level and the assessments of its direct children. All direct children remain visible as evaluated or unevaluated alternatives.", false);
 
         var owners = report.scope().decisionTree().responsibilitiesByCode();
         for (int chapterIndex = 0; chapterIndex < report.chapters().size(); chapterIndex++) {
@@ -552,8 +552,9 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             DecisionRationaleReport report,
             DecisionReportLabels labels) {
         new WordDocumentWriter(document, labels).heading(labels.appendix(), 1, "decision_evidence");
-        addHeading(document, labels.leadingLeaves(), 2, false);
+        if (report.scope().decisionTree().candidateReview() == null || !report.leadingLeaves().isEmpty()) addHeading(document, labels.leadingLeaves(), 2, false);
         if (report.leadingLeaves().isEmpty()) {
+            if (report.scope().decisionTree().candidateReview() == null)
             addBodyParagraph(document, labels.emptyLeafRanking(), false);
         } else {
             XWPFTable leafTable = document.createTable(1, 5);
@@ -603,8 +604,9 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         addMetadataRow(evidence, labels.analysisModel(), labels.modelName(report.metadata().analysisModel()));
         addMetadataRow(evidence, labels.analysisStatus(), labels.analysisState(report.metadata().analysisStatus()));
         addMetadataRow(evidence, labels.analysisDuration(), labels.durationMillis(report.metadata().analysisDurationMillis()));
-        addMetadataRow(evidence, labels.decisionTreeCompleteness(),
-                percent(report.metadata().completenessPercent()));
+        var review = report.scope().decisionTree().candidateReview();
+        if (review == null) addMetadataRow(evidence, labels.decisionTreeCompleteness(), percent(report.metadata().completenessPercent()));
+        else addMetadataRow(evidence, labels.candidateReview(), review.summary(labels.german()));
         tableWidths(evidence, 44, 56);
         evidence.getRows().forEach(row -> row.getTableCells().forEach(cell ->
                 setCellMargins(cell, 28, 110, 28, 110)));
@@ -1107,12 +1109,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
     }
 
     private String disposition(ChildDecision child, DecisionReportLabels labels) {
-        return switch (child.disposition()) {
-            case CONTINUED -> labels.continued();
-            case LEAF_CANDIDATE -> labels.leafCandidate();
-            case REJECTED -> labels.rejected();
-            case NOT_EVALUATED -> labels.notEvaluated();
-        };
+        return labels.disposition(child.disposition(), false);
     }
 
     private String reasonSource(
@@ -1124,6 +1121,8 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         return switch (source) {
             case AI_SCORING -> labels.aiReason();
             case DETERMINISTIC_TRACE -> labels.deterministicReason();
+            case REQUIREMENT_ASSESSMENT -> labels.german() ? "Anforderungsbeurteilung" : "Requirement assessment";
+            case CANDIDATE_REVIEW -> labels.candidateReview();
             case MISSING -> labels.missingReason();
         };
     }

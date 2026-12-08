@@ -130,6 +130,66 @@ class ScenarioDocumentQaTest {
     }
 
     @Test
+    void completeTerminalParentReportKeepsAllReviewedDecisionsAndExistingPageCeilings() throws Exception {
+        var run = completeFixture("run");
+        var decision = completeFixture("decision");
+        var architecture = completeFixture("architecture");
+        var chapters = mutableArray(decision.get("chapters"));
+        var scope = mutableObject(decision.get("scope"));
+        var rows = mutableArray(mutableObject(scope.get("decisionTree")).get("rows"));
+        addTerminalChapter(chapters, rows, "BR-1094", 55, 12,
+                List.of("BR-1223", "BR-1224", "BR-1225", "BR-1226", "BR-1227", "BR-1235"));
+        addTerminalChapter(chapters, rows, "IP-2054", 10, 42,
+                List.of("IP-1171", "IP-1320", "IP-1406", "IP-1491", "IP-1702",
+                        "IP-1916", "IP-1965", "IP-1970", "IP-1998"));
+
+        assertThat(ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .isEqualTo(new ScenarioDocumentQa.PageProfile(168, 54));
+        var diagram = mutableObject(architecture.get("diagram"));
+        var reasons = new java.util.LinkedHashMap<String, Object>();
+        for (Object node : mutableArray(diagram.get("nodes"))) {
+            reasons.put((String) mutableObject(node).get("id"), "Recorded reason");
+        }
+        architecture.put("nodeReasons", reasons);
+        assertThat(ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .isEqualTo(new ScenarioDocumentQa.PageProfile(178, 59));
+
+        var terminal = mutableObject(chapters.getLast());
+        var child = mutableObject(mutableArray(terminal.get("children")).getFirst());
+        child.put("absoluteScore", 1);
+        assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .hasMessageContaining("corpus mismatch: graph, scoped evidence or decision inventory");
+        child.put("absoluteScore", 0);
+        terminal.put("parentCode", "IP-9999");
+        assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .hasMessageContaining("corpus mismatch: graph, scoped evidence or decision inventory");
+        terminal.put("parentCode", "IP-2054");
+        terminal.put("number", 999);
+        assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .hasMessageContaining("corpus mismatch: graph, scoped evidence or decision inventory");
+        terminal.put("number", 42);
+        chapters.removeLast();
+        assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .hasMessageContaining("corpus mismatch: graph, scoped evidence or decision inventory");
+    }
+
+    private static void addTerminalChapter(List<Object> chapters, List<Object> rows, String code,
+                                           double score, int number, List<String> children) {
+        var row = rows.stream().map(ScenarioDocumentQaTest::mutableObject)
+                .filter(value -> code.equals(value.get("code"))).findFirst().orElseThrow();
+        row.put("disposition", "SELECTED_PARENT");
+        row.put("score", score);
+        row.put("chapterNumber", number);
+        var childDecisions = new java.util.ArrayList<Object>();
+        for (String child : children) {
+            childDecisions.add(new java.util.LinkedHashMap<>(Map.of(
+                    "code", child, "absoluteScore", 0, "disposition", "REJECTED")));
+        }
+        chapters.add(new java.util.LinkedHashMap<>(Map.of("parentCode", code, "parentScore", score,
+                "number", number, "children", childDecisions)));
+    }
+
+    @Test
     void reformulationExportsHaveMeasuredBudgetsWithNoEmptyBodyAllowance() throws Exception {
         assertThat(ScenarioDocumentQa.checkText("reformulation-revision.docx", xml(page("Source").repeat(25)), "", List.of("Source"), true))
                 .containsEntry("pages", 25);
