@@ -1,0 +1,76 @@
+{
+  "fileSha256" : "df53b4e8f81ac1736e8ce308166bfde21f850b22ce200bc2e0af07f0fa0bf945",
+  "sourceSha256" : "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+  "recorded" : [ {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "reportSubmission",
+    "source" : {
+      "start" : 159,
+      "end" : 266,
+      "exactText" : "Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+    },
+    "modelState" : "DESIGN_SUPPORTED",
+    "witnesses" : [ 9, 10 ]
+  }, {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "documentedAward",
+    "source" : {
+      "start" : 267,
+      "end" : 336,
+      "exactText" : "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+    },
+    "modelState" : "DESIGN_SUPPORTED",
+    "witnesses" : [ ],
+    "operationalReviewId" : "8e69de3f4c828f11473f946d6fcc192c39cbed6a2c64dc96946a732b855469f6",
+    "prerequisiteWitnesses" : [ 9, 10 ]
+  }, {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "returnForRevision",
+    "source" : {
+      "start" : 337,
+      "end" : 431,
+      "exactText" : "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück."
+    },
+    "modelState" : "OPEN",
+    "witnesses" : [ ]
+  } ],
+  "recomputed" : [ {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "reportSubmission",
+    "source" : {
+      "start" : 159,
+      "end" : 266,
+      "exactText" : "Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+    },
+    "modelState" : "DESIGN_SUPPORTED",
+    "witnesses" : [ 9, 10 ]
+  }, {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "documentedAward",
+    "source" : {
+      "start" : 267,
+      "end" : 336,
+      "exactText" : "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+    },
+    "modelState" : "DESIGN_SUPPORTED",
+    "witnesses" : [ ],
+    "operationalReviewId" : "8e69de3f4c828f11473f946d6fcc192c39cbed6a2c64dc96946a732b855469f6",
+    "prerequisiteWitnesses" : [ 9, 10 ]
+  }, {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "returnForRevision",
+    "source" : {
+      "start" : 337,
+      "end" : 431,
+      "exactText" : "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück."
+    },
+    "modelState" : "OPEN",
+    "witnesses" : [ ]
+  } ]
+}

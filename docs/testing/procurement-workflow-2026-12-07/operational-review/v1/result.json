@@ -1,0 +1,127 @@
+{
+  "operationalDesign" : {
+    "context" : {
+      "sourceSha256" : "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "authority" : "BP-1101",
+      "report" : "IP-1158",
+      "panel" : "BP-1964",
+      "submission" : {
+        "start" : 159,
+        "end" : 266,
+        "exactText" : "Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+      },
+      "decision" : {
+        "start" : 267,
+        "end" : 336,
+        "exactText" : "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+      },
+      "revision" : {
+        "start" : 337,
+        "end" : 431,
+        "exactText" : "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück."
+      }
+    },
+    "participants" : [ {
+      "id" : "BP-1101",
+      "root" : "BP",
+      "name" : "Award Contract",
+      "description" : "Recommendation of award is an essential step in the contracting process. It provides for independent written advice on the acceptability of the Procurement Process undertaken, and the proposed commitment of funds by the procurement authority, through contracts or Purchase Orders.\n\nAward is the formal decision and approval to establish a contract or a Purchase Order with the successful supplier, based on independent review of the Procurement Process within the limits of awarding authority. The award phase marks the successful conclusion of the Procurement Process, and at the same time, the starting point for contract finalization and execution.\nAssessed source hierarchy (relation-source-context-v1; ancestor IDs and names are context, not additional candidates):\n  BP: Business Processes\n  BP-1000: Business Processes\n  BP-1327: Enable\n  BP-2060: Supplier Management\n"
+    }, {
+      "id" : "IP-1158",
+      "root" : "IP",
+      "name" : "Evaluation Reports",
+      "description" : "A report to describe the results of an evaluation.\nAssessed source hierarchy (relation-source-context-v1; ancestor IDs and names are context, not additional candidates):\n\nClassification/navigation only: the parent assignment above IP-1158 comes from an overlay, not established source hierarchy. Do not inherit restrictions or infer irrelevance from that assignment."
+    }, {
+      "id" : "BP-1964",
+      "root" : "BP",
+      "name" : "Select Supplier",
+      "description" : "The Procurement Service shall draft the solicitation documents in close cooperation with the requisitioner. Approval concerning security measures shall be sought from Alliance Office of Security.\n\nThe award of a contract should be made to the supplier whose offer has been evaluated and determined as both responsive, compliant and acceptable, as well as offering the lowest price or cost.\nAssessed source hierarchy (relation-source-context-v1; ancestor IDs and names are context, not additional candidates):\n  BP: Business Processes\n  BP-1000: Business Processes\n  BP-1327: Enable\n  BP-2060: Supplier Management\n"
+    } ],
+    "proposal" : {
+      "decision" : {
+        "actorQuote" : "der Leitung",
+        "objectQuote" : "den Zuschlag",
+        "recipientQuote" : "",
+        "conditionQuote" : "",
+        "conditionHolds" : null,
+        "mandatoryWhenApplicable" : true,
+        "steps" : [ {
+          "fromCode" : "IP-1158",
+          "toCode" : "BP-1101",
+          "input" : "SUBMITTED_REPORT_AT_AUTHORITY",
+          "output" : "DECISION_RECORDED"
+        }, {
+          "fromCode" : "BP-1101",
+          "toCode" : "BP-1101",
+          "input" : "DECISION_RECORDED",
+          "output" : "AWARD_GRANTED"
+        } ]
+      },
+      "revision" : {
+        "actorQuote" : "die Leitung",
+        "objectQuote" : "der Bericht",
+        "recipientQuote" : "das Gremium",
+        "conditionQuote" : "Lehnt die Leitung die Empfehlung ab",
+        "conditionHolds" : true,
+        "mandatoryWhenApplicable" : true,
+        "steps" : [ {
+          "fromCode" : "BP-1101",
+          "toCode" : "BP-1101",
+          "input" : "REJECTED_REPORT_AT_AUTHORITY",
+          "output" : "RETURN_DISPATCHED"
+        }, {
+          "fromCode" : "BP-1101",
+          "toCode" : "BP-1964",
+          "input" : "RETURN_DISPATCHED",
+          "output" : "SAME_REPORT_AT_PANEL_FOR_REVISION"
+        } ]
+      },
+      "rationale" : "Der vorgelegte Bewertungsbericht (IP-1158) liegt der Leitung bereits vor. Unter BP-1101 dokumentiert die Leitung ihre Entscheidung. Erst mit der dokumentierten Zuschlagsentscheidung erteilt sie den Zuschlag. Lehnt sie die Empfehlung ab, sendet sie denselben Bericht zurück. Der Rückweg ist abgeschlossen, sobald das Gremium (BP-1964) den Bericht zur Überarbeitung erhalten hat."
+    },
+    "review" : {
+      "decision" : {
+        "verdict" : "OPEN",
+        "rationale" : "„Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.“ BP-1101 trägt die formelle Zuschlagsentscheidung der Vergabebefugten. Die dort ausdrücklich genannte Schriftlichkeit betrifft jedoch die Empfehlung. IP-1158 beschreibt einen Bewertungsbericht. Keiner der beiden Einträge belegt, wie die Leitung ihre positive Entscheidung verbindlich dokumentiert. Der Übergang von DECISION_RECORDED zu AWARD_GRANTED unterscheidet überdies eine dokumentierte Zustimmung nicht von einer dokumentierten Ablehnung. Die Begründung nennt eine Zuschlagsentscheidung, der Übergang lässt diese Voraussetzung offen."
+      },
+      "revision" : {
+        "verdict" : "OPEN",
+        "rationale" : "„Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück.“ Der Entwurf übernimmt diesen Auslöser und benennt den Eingang desselben Berichts als Ziel. BP-1101 beschreibt die Zuschlagsentscheidung. BP-1964 beschreibt die Lieferantenauswahl und identifiziert weder das vorlegende Gremium noch eine Funktion zum Empfang seines Berichts zur Überarbeitung. IP-1158 bezeichnet eine Art von Bericht. Keine zugelassene Funktion belegt den Rückversand oder ordnet den beim Gremium eingehenden Bericht der zuvor vorgelegten Fassung zu. Die Zustandsnamen allein schließen diesen Rückweg nicht."
+      },
+      "proposalId" : "66bc8a3492e7933eccc34312be63195892ca489eaad338e24580554ddd031c23"
+    }
+  },
+  "workflowSteps" : [ {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "reportSubmission",
+    "source" : {
+      "start" : 159,
+      "end" : 266,
+      "exactText" : "Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+    },
+    "modelState" : "DESIGN_SUPPORTED",
+    "witnesses" : [ 9, 10 ]
+  }, {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "documentedAward",
+    "source" : {
+      "start" : 267,
+      "end" : 336,
+      "exactText" : "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+    },
+    "modelState" : "OPEN",
+    "witnesses" : [ ]
+  }, {
+    "fragment" : "PROCUREMENT_AWARD",
+    "edition" : "c3-fragments-v4",
+    "role" : "returnForRevision",
+    "source" : {
+      "start" : 337,
+      "end" : 431,
+      "exactText" : "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück."
+    },
+    "modelState" : "OPEN",
+    "witnesses" : [ ]
+  } ]
+}

@@ -220,7 +220,8 @@ final class OutcomeEvidenceSection {
 
     private static java.util.List<RequirementDuty> constraints(RequirementEvidenceRegister register, RequirementOutcomeTrace trace) {
         if (trace.outcomes().isEmpty()) return java.util.List.of();
-        return register.duties().stream().filter(d -> d.kind() == RequirementDuty.Kind.PROHIBITION || d.kind() == RequirementDuty.Kind.CONSTRAINT).toList();
+        return register.duties().stream().filter(d -> d.origin() == RequirementDuty.Origin.MODEL)
+                .filter(d -> d.kind() == RequirementDuty.Kind.PROHIBITION || d.kind() == RequirementDuty.Kind.CONSTRAINT).toList();
     }
 
     private static String constraintTitle(boolean de) { return de ? "Eigenständige Verbote und Randbedingungen" : "Independent prohibitions and constraints"; }

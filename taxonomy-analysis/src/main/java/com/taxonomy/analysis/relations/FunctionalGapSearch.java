@@ -102,7 +102,7 @@ final class FunctionalGapSearch {
                 if (entry.groundedIn(original) && protocol.gapPeer(entry.predecessor()) != null) external.add(entry);
             if (combined.size() > source.contributions().size() || external.size() > source.externalHandoffs().size())
                 sources.set(i, new SourceAssessment(source.node(), List.copyOf(combined), prior.rationale(),
-                        source.question(), source.questionOwner(), true, List.copyOf(external)));
+                        source.question(), source.questionOwner(), true, List.copyOf(external), source.operationalDesign()));
         }
     }
 
@@ -178,7 +178,7 @@ final class FunctionalGapSearch {
                 combined.addAll(accepted);
                 if (combined.size() == prior.contributions().size()) break;
                 sources.set(i, new SourceAssessment(prior.node(), List.copyOf(combined), prior.rationale() + "\n" + answer.rationale(),
-                        prior.question(), prior.questionOwner(), true, prior.externalHandoffs()));
+                        prior.question(), prior.questionOwner(), true, prior.externalHandoffs(), prior.operationalDesign()));
                 break;
             }
         }
@@ -200,7 +200,7 @@ final class FunctionalGapSearch {
             entries.removeIf(old -> old.predecessor().equals(entry.predecessor()) && old.proposal().equals(entry.proposal()));
             entries.add(entry);
             sources.set(i, new SourceAssessment(source.node(), source.contributions(), source.rationale(), source.question(),
-                    source.questionOwner(), source.flowPeersOffered(), entries));
+                    source.questionOwner(), source.flowPeersOffered(), entries, source.operationalDesign()));
             return;
         }
     }

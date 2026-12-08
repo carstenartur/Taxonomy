@@ -131,10 +131,18 @@ final class PortfolioRequirementFixture {
                         + query + "');");
         wait.until(ExpectedConditions.textToBe(By.id("requirementHeading"), "Pump control"));
         idle();
-        // Offers load when their section enters view. Finish that read before tests install delayed routes.
-        javascript().executeScript("arguments[0].scrollIntoView({behavior:'instant',block:'start'});",
-                element("reformulationOffers"));
-        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("reformulationSnapshot")));
+        // A snapshot deep link can change the active tab and move the lazy offers section after the heading is visible.
+        var detailError = javascript().executeAsyncScript("""
+                const done = arguments[arguments.length - 1];
+                window.TaxonomyRequirementDetail.whenReady().then(() => done(null), error => done(String(error)));
+                """);
+        assertThat(detailError).as("The requirement and its selected snapshot loaded").isNull();
+        // Keep the section in view through the tab transition and finish its read before installing delayed routes.
+        wait.until(driver -> {
+            javascript().executeScript("arguments[0].scrollIntoView({behavior:'instant',block:'start'});",
+                    element("reformulationOffers"));
+            return !driver.findElements(By.id("reformulationSnapshot")).isEmpty();
+        });
         wait.until(ExpectedConditions.attributeToBe(By.id("reformulationOffers"), "aria-busy", "false"));
         assertThat(page.driver().findElement(By.id("detailError")).isDisplayed()).isFalse();
     }

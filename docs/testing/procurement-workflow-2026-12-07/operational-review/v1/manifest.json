@@ -1,0 +1,51 @@
+{
+  "mode": "Native Java RelationSearchProtocol + OpenAiCompatibleGateway + project InteractiveCompletionRelay; retained assessed participants from a saved native job. Read-only evaluation.",
+  "backendGitCommit": "0e99cb3238b368487f720eb777a5428de8b3cebe",
+  "backendGitTree": "f185b56ade279642f4de34cce201092b9e5e3264",
+  "originalRequirementSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+  "referenceOracleSha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+  "sourceSnapshot": {
+    "id": "a835583f-a401-4542-960c-d6ca424709e4",
+    "sha256": "a607e8869d5a3b09d15c297103d4b5895dd9e66ac1f544fe7a45c0504a9f470b",
+    "archive": "../../reviewed-native-replay.tar.xz",
+    "file": "PROC-001/V1/1/snapshot.json",
+    "requirementWitnesses": 153,
+    "historicalRelationReplies": 16
+  },
+  "originalSourceParticipants": [
+    "BP-1101",
+    "IP-1158",
+    "BP-1964"
+  ],
+  "callCountFresh": 2,
+  "callCountHistoricalReplayedInThisInvocation": 0,
+  "receiptInputs": [
+    {
+      "id": "8cc27c0c-aa0c-49b5-8b6a-3ea3303d0b1f",
+      "schema": "procurement_design_review_v1",
+      "requestSha256": "0c8416c0695210bd86f4bb16ce774fb6b2bb2bba86c9d4e9d161f460ef507b91",
+      "responseSha256": "8592a38fb9d180557a5b20fba10785ff12c3def64e763834276c37156f27fee1",
+      "receiptSha256": "e92590b0ef6a6308b2667e037fc44394bfa8ebbe990cbbe002e53ddebe3d114f",
+      "responder": "independent-blind-operational-review",
+      "elapsedMillis": 38488
+    },
+    {
+      "id": "94510193-a433-43cb-9961-fe87fc228010",
+      "schema": "procurement_design_v1",
+      "requestSha256": "778b57dd0961955d404ad39214004e33ec613599fe546b42e9576fc703c6be66",
+      "responseSha256": "ab4cefa107da0d2debb9852c027de2734cdbaff6990f3c1f11b721c61e79790e",
+      "receiptSha256": "95206b15c5e7068464e74053eb878fe539bd75f50893a52e275e7b2872945126",
+      "responder": "blind-assistant-dec7-operational",
+      "elapsedMillis": 24428
+    }
+  ],
+  "operationalDesignIdentity": "66bc8a3492e7933eccc34312be63195892ca489eaad338e24580554ddd031c23",
+  "resultSha256": "c0daa4e38f63db65b6c45e8ce6261a7544e342feb628cd4ffd7ef1c994245785",
+  "workflowStates": {
+    "reportSubmission": "DESIGN_SUPPORTED",
+    "documentedAward": "OPEN",
+    "returnForRevision": "OPEN"
+  },
+  "freshPortfolioSnapshot": false,
+  "humanAcceptance": false
+}

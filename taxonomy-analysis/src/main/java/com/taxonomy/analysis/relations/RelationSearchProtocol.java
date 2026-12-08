@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.relations;
 
 import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.ProcurementWorkflowDesign;
 import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.dto.ExternalHandoffEvidence;
 
@@ -388,6 +389,58 @@ public final class RelationSearchProtocol {
         return null;
     }
 
+    /** Review the original against all admitted participating functions. A checked design never adds an edge. */
+    boolean reviewOperationalDesign(String original, List<SourceAssessment> assessed) {
+        if (dutyReview == null || !dutyReview.reviewsOperationalDesign()) return false;
+        for (var fragment : dutyReview.architectureFragments()) {
+            var scope = ProcurementWorkflowDesign.scope(dutyReview.originalSha256(), fragment);
+            if (scope == null) continue;
+            scope.requireSource(original);
+            var nodes = new ArrayList<Node>();
+            int owner = -1;
+            for (String id : List.of(scope.authority(), scope.report(), scope.panel())) {
+                for (int index = 0; index < assessed.size(); index++) {
+                    var answer = assessed.get(index);
+                    if (!id.equals(answer.node().id()) || answer.node().container() || !answer.question().isBlank()
+                            || answer.contributions().isEmpty()) continue;
+                    if (id.equals(scope.authority())) {
+                        owner = index;
+                    }
+                    nodes.add(answer.node());
+                    break;
+                }
+            }
+            if (nodes.size() != 3) continue;
+            var participants = nodes.stream().map(ProcurementWorkflowDesign.Participant::from).toList();
+            String protocol = dutyReview.reviewsDecisionPolarity() ? ProcurementWorkflowDesign.DECISION_POLARITY_PROTOCOL : null;
+            var retained = assessed.get(owner).operationalDesign();
+            if (retained != null) {
+                if (retained.context().equals(scope) && retained.participants().equals(participants)
+                        && Objects.equals(retained.review().protocol(), protocol)) return true;
+                assessed.set(owner, assessed.get(owner).withOperationalDesign(null));
+            }
+            var ids = nodes.stream().map(Node::id).toList();
+            var data = new LinkedHashMap<String,Object>();
+            data.put("original", original);
+            data.put("operationalDesign", scope);
+            if (protocol != null) data.put("operationalDesignProtocol", protocol);
+            data.put("participants", nodes.stream().map(node -> promptNode(node, true)).toList());
+            String prefix = preamble(templates) + languageInstructions(templates);
+            if (protocol != null) prefix += ProcurementDesignProtocol.DECISION_POLARITY;
+            String proposalPrompt = prefix + ProcurementDesignProtocol.PROPOSE + "INPUT\n" + JSON.writeValueAsString(data);
+            if (requestCharacters(proposalPrompt) > maxPromptCharacters) return true;
+            var proposal = exchange(Step.SOURCES, ids, proposalPrompt, raw -> ProcurementDesignProtocol.proposal(read(raw), protocol != null), ignored -> "");
+            data.put("proposedDesign", proposal);
+            String reviewPrompt = prefix + ProcurementDesignProtocol.VERIFY + "INPUT\n" + JSON.writeValueAsString(data);
+            if (requestCharacters(reviewPrompt) > maxPromptCharacters) return true;
+            var finding = exchange(Step.SOURCES, ids, reviewPrompt, raw -> ProcurementDesignProtocol.review(read(raw)), ignored -> "");
+            var review = new ProcurementWorkflowDesign.Review(finding.decision(), finding.revision(), ProcurementWorkflowDesign.proposalId(scope, participants, proposal, protocol), protocol);
+            assessed.set(owner, assessed.get(owner).withOperationalDesign(new ProcurementWorkflowDesign(scope, participants, proposal, review)));
+            return true;
+        }
+        return false;
+    }
+
     boolean reviewsExternalHandoffs() { return templates.reviewsExternalHandoffs(); }
 
     ExternalHandoffEvidence.Review reviewExternal(String original, ExternalHandoffEvidence entry, Step phase) {
@@ -568,6 +621,7 @@ public final class RelationSearchProtocol {
         int marker = prompt.lastIndexOf("INPUT\n");
         if (marker < 0) throw new IllegalArgumentException("Missing relation input");
         JsonNode input = JSON.readTree(prompt.substring(marker + 6));
+        if (input.has("operationalDesign")) return ProcurementDesignProtocol.options(input, maxOutputTokens);
         if (input.path("externalHandoffReview").asBoolean(false)) {
             var fields = new LinkedHashMap<String, Object>();
             fields.put("decision", Map.of("type", "string", "enum", List.of("VERIFIED_DESIGN", "OPEN", "REJECTED")));
@@ -839,7 +893,16 @@ public final class RelationSearchProtocol {
     private String currentDecisionPrompt(Query query, Map<String, String> errors) {
         int singletonBudget = dutyReview != null && dutyReview.compactsOversizeTargets()
                 && query.candidates().size() == 1 ? maxPromptCharacters : 0;
-        return decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget);
+        String prompt = decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget);
+        if (dutyReview != null && dutyReview.reviewsOperationalDesign() && FunctionalHandoffProtocol.offered(query)
+                && query.contribution().handoff().branch() != null) {
+            int marker = prompt.lastIndexOf("INPUT\n");
+            String precise = prompt.substring(0, marker) + "Judge necessity within the stated guard. If this exact step is mandatory once "
+                    + "the guard holds, use REQUIRED and keep the guard in condition. Use OPTIONAL only for a genuinely "
+                    + "optional implementation even under that guard.\n" + prompt.substring(marker);
+            if (requestCharacters(precise) <= maxPromptCharacters) return precise;
+        }
+        return prompt;
     }
 
     private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,

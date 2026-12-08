@@ -1,0 +1,56 @@
+{
+  "backendGitCommit": "c81fb455df7245444c31883213b9ca5dec4b46d8",
+  "backendGitTree": "967d43df467a904d5506d0a1f0dee8fa5eca9e33",
+  "canonicalReplayDeliveries": [
+    {
+      "request": "35b7d857-e3c7-4ea2-896f-fc435237e060.json",
+      "original": "f8e45bed-c0e9-4863-8346-5350ff5efa54.json",
+      "semanticRequestSha256": "1d3f66fc18a92037c6b4e1b6663c3c3968b107b14df1748bff46ae2e1cb9bb12",
+      "receipt": {
+        "schemaVersion": 1,
+        "provenance": "assistant-relay",
+        "requestId": "35b7d857-e3c7-4ea2-896f-fc435237e060",
+        "model": "assistant-path-review",
+        "startedAt": "2026-12-07T21:33:49.569605157Z",
+        "requestSha256": "452a930fe0ab40f10907e068d6ad792382b95d7ec37d7862cd935e93e08675d9",
+        "requestBytes": 8820,
+        "responseSha256": "3d6c1641495a8bbed781df3ed2dfd42d345f26febe690e0853bd22bdd7fae6ff",
+        "responseBytes": 1709,
+        "responder": "exact-request-recorded-replay",
+        "completionId": "chatcmpl-35b7d857-e3c7-4ea2-896f-fc435237e060",
+        "deliveredSha256": "a16a122c66daa3dbba6eddb6c1a40ad3e721496ee288cffe70b516094b90ad94",
+        "deliveredBytes": 1958,
+        "outcome": "delivered",
+        "finishedAt": "2026-12-07T21:33:49.645786396Z",
+        "elapsedMillis": 76
+      }
+    },
+    {
+      "request": "6584d5a0-fd7b-48e2-9229-4cbaff1b028f.json",
+      "original": "9f9f7b3a-d087-41a1-92d9-b91758a6f0fe.json",
+      "semanticRequestSha256": "3260dfe6708bc876962668450bcb72770630a0dd395f6a7c8e156a48bcc85a83",
+      "receipt": {
+        "schemaVersion": 1,
+        "provenance": "assistant-relay",
+        "requestId": "6584d5a0-fd7b-48e2-9229-4cbaff1b028f",
+        "model": "assistant-path-review",
+        "startedAt": "2026-12-07T21:33:49.680174779Z",
+        "requestSha256": "103a20c85eb4b190b8af39601d282abf679b322e601aa1b0dbbac079bce3064d",
+        "requestBytes": 7747,
+        "responseSha256": "a857751952107d0296986a2683995ae2630ba1d1acee882c27c7f48c1e7cc7a4",
+        "responseBytes": 1282,
+        "responder": "exact-request-recorded-replay",
+        "completionId": "chatcmpl-6584d5a0-fd7b-48e2-9229-4cbaff1b028f",
+        "deliveredSha256": "545e53b18d625e53bbc1c37aa2860bb2ca9d697d30b05b2b24b32621a3610257",
+        "deliveredBytes": 1531,
+        "outcome": "delivered",
+        "finishedAt": "2026-12-07T21:33:49.758870253Z",
+        "elapsedMillis": 78
+      }
+    }
+  ],
+  "freshModelReplies": 0,
+  "parsedResultEqualsOriginal": true,
+  "originalResultSha256": "c9690be0199606276ba1b9b6de052d5b49bd0c842397fdc791df79b56cc3b8c7",
+  "currentResultSha256": "c9690be0199606276ba1b9b6de052d5b49bd0c842397fdc791df79b56cc3b8c7"
+}

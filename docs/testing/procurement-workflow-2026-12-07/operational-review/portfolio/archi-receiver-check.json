@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-08",
+  "case": "PROC-001",
+  "snapshot": "06986a8b-fcc5-4732-b263-dbb65212a867",
+  "source": {
+    "archive": "native-capture.tar.xz",
+    "sha256": "cfdcb70ad9007e241a05bbc54c58023a2fc6470f61c633d0d3d936d7f4f4a4f3",
+    "member": "PROC-001/V1/exports/architecture.archimate.zip",
+    "bundleSha256": "657ff80bac56d18dc26138b48334d3023dd6fc6fd003345edc0310f3ed673559",
+    "xmlMember": "model.archimate.xml",
+    "xmlSha256": "2e2eaf46b3d35ad520f40ac6266a64013242cd1f59f9d286630eb1c3f6eaf529",
+    "manifestDigestVerified": true
+  },
+  "consumer": {
+    "product": "Archi",
+    "version": "5.11.0",
+    "platform": "Linux x86-64",
+    "distributionManifest": ".mvn/product-artifacts.json",
+    "artifact": "archi-linux-x64",
+    "distributionSha256": "a13f4f058c16d8653c1307a145b9dd6bddd4226abc952f58c586c46d61db219e"
+  },
+  "observations": {
+    "exchangeImport": "validated and imported by Archi",
+    "nativeModelSha256": "d458cf75cdbf2d62db3d519c2fd3f927b6e02ae5ed22237f7758310499034746",
+    "exchangeExportSha256": "5b6cec48bb732436819a1b7ac435770e25b80bf1e321221ac0aefc810b2b21e3",
+    "reopenedNativeModel": "opened in a second Archi process, rendered to HTML and exported to validated exchange XML",
+    "exchangeExportAfterReopenSha256": "5b6cec48bb732436819a1b7ac435770e25b80bf1e321221ac0aefc810b2b21e3",
+    "sameInBothReturns": {
+      "elements": 4,
+      "elementChecks": [
+        "identifier",
+        "type",
+        "name"
+      ],
+      "directedRelationships": 2,
+      "relationshipChecks": [
+        "identifier",
+        "type",
+        "name",
+        "source",
+        "target",
+        "accessType"
+      ],
+      "accessModes": [
+        "Read",
+        "Write"
+      ],
+      "views": [
+        {
+          "id": "id-view-00000006696d70616374",
+          "nodes": 3,
+          "connections": 2,
+          "nativePngPixels": [
+            690,
+            172
+          ],
+          "nativePngSha256": "0fa97f4807ea3c4dcbf6336df1dbee2a531161c00a39e256119aaa2c3ac826ff"
+        },
+        {
+          "id": "id-view-000000076c617965726564",
+          "nodes": 4,
+          "connections": 2,
+          "nativePngPixels": [
+            690,
+            272
+          ],
+          "nativePngSha256": "e89a2427e82a275444d7098cd1e053ec3378de8461f8319837739f38dd9c66ac"
+        }
+      ],
+      "viewChecks": [
+        "identifier",
+        "name",
+        "node identifier and element reference",
+        "node x,y,width,height",
+        "connection identifier and relationship reference",
+        "connection endpoints"
+      ]
+    },
+    "elementAndRelationshipProperties": {
+      "checked": 169,
+      "exactText": 149,
+      "whitespaceOnly": 20,
+      "sameWordSequences": 169,
+      "changedValuesWithLosslessUtf8Base64Companion": 6,
+      "whitespaceChangesByElementOrRelationship": {
+        "id-element-0000000742502d31393634": [
+          "taxonomy.catalogueDescriptionDe",
+          "taxonomy.catalogueDescriptionEn"
+        ],
+        "id-element-0000000742502d31313031": [
+          "taxonomy.catalogueDescriptionDe",
+          "taxonomy.catalogueDescriptionEn"
+        ],
+        "id-element-0000000742502d31353531": [
+          "taxonomy.catalogueDescriptionDe",
+          "taxonomy.catalogueDescriptionEn"
+        ],
+        "id-relationship-000000026531": [
+          "taxonomy.provenance.derivationReason",
+          "taxonomy.provenance.evidence.0.contribution.source.assessedSourceDescription",
+          "taxonomy.provenance.evidence.0.contribution.source.description",
+          "taxonomy.provenance.evidence.0.target.assessedSourceDescription",
+          "taxonomy.provenance.evidence.0.target.description",
+          "taxonomy.provenance.includedBecause",
+          "taxonomy.provenance.presenceReason"
+        ],
+        "id-relationship-000000026532": [
+          "taxonomy.provenance.derivationReason",
+          "taxonomy.provenance.evidence.0.contribution.source.assessedSourceDescription",
+          "taxonomy.provenance.evidence.0.contribution.source.description",
+          "taxonomy.provenance.evidence.0.target.assessedSourceDescription",
+          "taxonomy.provenance.evidence.0.target.description",
+          "taxonomy.provenance.includedBecause",
+          "taxonomy.provenance.presenceReason"
+        ]
+      }
+    },
+    "visualReview": "Both PNGs rendered by Archi were inspected. The four-node view includes the isolated bidding process. Both views show the supplier selection writing the evaluation report and the award process reading it. Labels are legible at native size.",
+    "htmlGeneratorDiagnostics": "Archi reported missing optional IGNORE_ERROR_ templates for Taxonomy properties while rendering its HTML report. Both diagram PNGs were generated.",
+    "documentation": {
+      "fields": 7,
+      "unchangedText": 7,
+      "languageMarkerRemovedByArchi": {
+        "de": 3,
+        "en": 4
+      },
+      "owners": "one model, four elements, two views"
+    },
+    "taxonomyReturnImport": {
+      "status": "rejected",
+      "check": "ArchiMateReturnProfile.review(originalXml, returnedXml)",
+      "testedPairs": [
+        "original exchange XML / first native exchange export",
+        "original exchange XML / exchange export after reopening the native model"
+      ],
+      "failure": "Unexpected language-bearing field: documentation",
+      "at": "ArchiMateReturnProfile.requireKnownLanguageLocations(original)",
+      "meaning": "Archi accepted the model. Taxonomy rejected the bounded return before comparing the two XML trees."
+    }
+  },
+  "reproduction": {
+    "preconditions": "Run from this directory with Archi 5.11.0 and a working X display; set ARCHI to the executable and OUT to a new absolute temporary directory.",
+    "commands": [
+      "mkdir -p \"$OUT\"",
+      "tar -xOf native-capture.tar.xz PROC-001/V1/exports/architecture.archimate.zip > \"$OUT/architecture.archimate.zip\"",
+      "unzip -p \"$OUT/architecture.archimate.zip\" model.archimate.xml > \"$OUT/input.xml\"",
+      "\"$ARCHI\" -nosplash -consoleLog -application com.archimatetool.commandline.app -data \"$OUT/workspace\" --abortOnException --xmlexchange.import \"$OUT/input.xml\" --saveModel \"$OUT/model.archimate\" --xmlexchange.export \"$OUT/returned.xml\"",
+      "\"$ARCHI\" -nosplash -consoleLog -application com.archimatetool.commandline.app -data \"$OUT/workspace\" --abortOnException --loadModel \"$OUT/model.archimate\" --html.createReport \"$OUT/report\" --xmlexchange.export \"$OUT/reopened.xml\""
+    ]
+  }
+}

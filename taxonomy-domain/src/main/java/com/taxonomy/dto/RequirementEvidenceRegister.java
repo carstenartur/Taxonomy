@@ -19,9 +19,15 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                                          List<Witness> witnesses, String stopReason,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence.View> externalHandoffs,
-                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ArchitectureFragmentMatch> architectureFragments) {
-    /** Version 8 can retain the admitted edition and independent review guidance from architecture fragments. */
-    public static final int CURRENT_VERSION = 8;
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ArchitectureFragmentMatch> architectureFragments,
+                                         @JsonInclude(JsonInclude.Include.NON_NULL) ProcurementWorkflowDesign operationalDesign) {
+    public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages, List<Witness> witnesses,
+            String stopReason, List<RequirementDuty> duties, List<ExternalHandoffEvidence.View> externalHandoffs,
+            List<ArchitectureFragmentMatch> architectureFragments) {
+        this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, architectureFragments, null);
+    }
+    /** Version 9 retains an independently reviewed operational design. Version 8 can retain the admitted edition and independent review guidance from architecture fragments. */
+    public static final int CURRENT_VERSION = 9;
 
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
             List<Witness> witnesses, String stopReason, List<RequirementDuty> duties, List<ExternalHandoffEvidence.View> externalHandoffs) {
@@ -112,6 +118,11 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 && (necessity == RelationSearchModel.Necessity.REQUIRED || !blank(conditionOrGroup));
     }
 
+    /** Counts nonblank source passages, including each attributed passage at most once. */
+    public record TextPassageCoverage(int passages, int withEvidence) {
+        public int unvisited() { return passages - withEvidence; }
+    }
+
     public record Overview(int passages, int withEvidence, int unvisited, int unattributable,
                            int modelVerifiedWitnesses, Map<State, Integer> passagesByState, List<Integer> priorities, int omittedIssues) {}
 
@@ -120,6 +131,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         duties = duties == null ? List.of() : List.copyOf(duties);
         externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);
         architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);
+        if (operationalDesign != null && (version < 9 || architectureFragments.stream().noneMatch(fragment ->
+                operationalDesign.context().equals(ProcurementWorkflowDesign.scope(sourceSha256, fragment)))))
+            throw new IllegalArgumentException("Operational design needs its admitted source and participants");
         if ((version < 8 && !architectureFragments.isEmpty()) || architectureFragments.size() > ArchitectureFragmentMatch.CURRENT_IDS.size()
                 || architectureFragments.stream().map(ArchitectureFragmentMatch::id).distinct().count() != architectureFragments.size())
             throw new IllegalArgumentException("Invalid saved architecture fragment guidance");
@@ -181,6 +195,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 || !passages.equals(inventory(original, sourceSha256)))
             throw new IllegalArgumentException("Evidence belongs to a different source revision");
         for (var fragment : architectureFragments) fragment.requireSource(original);
+        if (operationalDesign != null) operationalDesign.context().requireSource(original);
         for (var entry : externalHandoffs) {
             if (!original.contains(entry.goalQuote()) || !original.contains(entry.actorQuote())
                     || !original.contains(entry.objectQuote()) || !original.contains(entry.requirementQuote())
@@ -224,7 +239,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     }
 
     public RequirementEvidenceRegister withStopReason(String reason) {
-        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs, architectureFragments);
+        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs, architectureFragments, operationalDesign);
     }
 
     /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
@@ -252,12 +267,15 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 architectureFragments.stream().map(f -> {
                     if (f.roles().stream().anyMatch(r -> r.reviewRole() != null)) return f.selectWorkflow(codes);
                     return !f.candidates().isEmpty() && f.candidates().stream().allMatch(b -> codes.contains(b.code())) ? f : null;
-                }).filter(Objects::nonNull).toList());
+                }).filter(Objects::nonNull).toList(),
+                operationalDesign != null && operationalDesign.context().selected(codes) ? operationalDesign : null);
     }
 
     /** Source wording and independently checked project paths have different evidentiary scopes. */
     public record WorkflowStep(String fragment, String edition, String role, SourceSpan source,
-                               RequirementDuty.State modelState, List<Integer> witnesses) {}
+                               RequirementDuty.State modelState, List<Integer> witnesses,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) String operationalReviewId,
+                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> prerequisiteWitnesses) {}
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
@@ -269,9 +287,16 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             for (var role : fragment.roles()) {
                 if (role.reviewRole() == null) continue;
                 var duty = WorkflowPathEvidence.find(fragment, role, duties, witnesses, version);
+                var operational = WorkflowPathEvidence.operational(operationalDesign, fragment, role, duties, witnesses);
+                String reviewId = null;
+                if (operational != null && (duty == null || duty.state() != RequirementDuty.State.CONFLICT)) {
+                    duty = operational;
+                    reviewId = operationalDesign.review().proposalId();
+                }
+                var direct = duty == null ? List.<Integer>of() : duty.witnessIndices();
                 steps.add(new WorkflowStep(fragment.id(), fragment.version(), role.id(), role.evidence(),
                         duty == null ? RequirementDuty.State.OPEN : duty.state(),
-                        duty == null ? List.of() : duty.witnessIndices()));
+                        direct, reviewId, duty == null ? List.of() : duty.prerequisites()));
             }
         }
         return List.copyOf(steps);
@@ -292,6 +317,20 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public RequirementOutcomeTrace getOutcomeTrace() { return RequirementOutcomeTrace.from(this); }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public TextPassageCoverage getTextPassageCoverage() {
+        var nonblank = new java.util.BitSet(passages.size());
+        for (int i = 0; i < passages.size(); i++) {
+            if (!passages.get(i).span().exactText().isBlank()) nonblank.set(i);
+        }
+        var attributed = new java.util.BitSet(passages.size());
+        for (var witness : witnesses) {
+            Integer passage = witness.location().passage();
+            if (passage != null && nonblank.get(passage)) attributed.set(passage);
+        }
+        return new TextPassageCoverage(nonblank.cardinality(), attributed.cardinality());
+    }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public Overview getOverview() {
@@ -441,7 +480,13 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 ? report : null);
         var external = report != null && digest.equals(report.originalSha256()) ? report.getExternalHandoffs()
                 : List.<ExternalHandoffEvidence.View>of();
-        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external, fragments);
+        var designs = report == null || !digest.equals(report.originalSha256()) ? List.<ProcurementWorkflowDesign>of()
+                : report.sources().stream().map(RelationSearchModel.SourceAssessment::operationalDesign).filter(Objects::nonNull)
+                    .filter(design -> design.matchesAssessedParticipants(report.sources())
+                            && fragments.stream().anyMatch(fragment -> design.context().equals(ProcurementWorkflowDesign.scope(digest, fragment))))
+                    .distinct().toList();
+        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external, fragments,
+                designs.size() == 1 ? designs.getFirst() : null);
     }
 
     private static final class Resolver {

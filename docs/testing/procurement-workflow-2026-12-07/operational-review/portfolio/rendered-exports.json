@@ -1,0 +1,62 @@
+{
+  "architecture.csv": {
+    "characters": 18604,
+    "operationalReviewId": false,
+    "occurrences": {}
+  },
+  "architecture.docx": {
+    "characters": 27289,
+    "operationalReviewId": false,
+    "occurrences": {
+      "fachlicher Ablaufentwurf": 1,
+      "positive Zuschlagsentscheidung": 1
+    }
+  },
+  "architecture.pdf": {
+    "characters": 14139,
+    "operationalReviewId": false,
+    "occurrences": {
+      "fachlicher Ablaufentwurf": 1,
+      "positive Zuschlagsentscheidung": 1
+    }
+  },
+  "architecture.xlsx": {
+    "characters": 24759,
+    "operationalReviewId": false,
+    "occurrences": {}
+  },
+  "report.csv": {
+    "characters": 32024,
+    "operationalReviewId": true,
+    "occurrences": {
+      "proposed_operational_transition": 4,
+      "DECISION_TO_AWARD_RECORDED": 2,
+      "SAME_REPORT_AT_PANEL_FOR_REVISION": 1
+    }
+  },
+  "report.docx": {
+    "characters": 35440,
+    "operationalReviewId": false,
+    "occurrences": {
+      "fachlicher Ablaufentwurf": 1,
+      "positive Zuschlagsentscheidung": 1
+    }
+  },
+  "report.html": {
+    "characters": 58569,
+    "operationalReviewId": false,
+    "occurrences": {
+      "fachlicher Ablaufentwurf": 1,
+      "positive Zuschlagsentscheidung": 1
+    }
+  },
+  "report.xlsx": {
+    "characters": 31703,
+    "operationalReviewId": true,
+    "occurrences": {
+      "proposed_operational_transition": 4,
+      "DECISION_TO_AWARD_RECORDED": 2,
+      "SAME_REPORT_AT_PANEL_FOR_REVISION": 1
+    }
+  }
+}

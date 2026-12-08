@@ -617,6 +617,7 @@ public final class RequirementRelationSearch {
     private void assessSources(String original, List<Node> nodes, Options options, RelationSearchProtocol protocol,
                                RelationWorkPlan plan, List<SourceAssessment> sources, List<String> warnings, CandidateSelection selected) {
         int processed = 0;
+        boolean designReviewed = false;
         List<List<Node>> batches = new ArrayList<>();
         // Stable source cohorts preserve the partial last group at a source-limit
         // boundary, including across replay. A group of three must not strand two
@@ -653,30 +654,36 @@ public final class RequirementRelationSearch {
                 sources.add(source);
                 plan.assessed(source);
             }
-            if (offered.isEmpty()) {
-                processed += batch.size();
-                continue;
+            if (!offered.isEmpty()) {
+                protocol.notePriorSources(sources);
+                plan.sourceBatch(offered.stream().map(Node::id).toList());
+                try {
+                    var result = protocol.contributionsRecovering(original, offered, answer -> {
+                        var assessment = retained.getOrDefault(answer.node(), answer);
+                        sources.add(assessment);
+                        plan.assessed(assessment);
+                        if (!assessment.question().isBlank()) warnings.add("SOURCE_UNRESOLVED "
+                                + assessment.node().id() + ": " + assessment.question());
+                    });
+                    result.failures().forEach((id, error) -> warnings.add(
+                            ("RELATION_LEFT_OPEN".equals(error) ? "SOURCE_LEFT_OPEN" : "INVALID_SOURCE_RESPONSE")
+                                    + " [" + id + "]: " + error));
+                    result.failures().values().stream().filter(error -> error.startsWith("CALL_BUDGET:") || error.startsWith("TOTAL_CALL_BUDGET:") || error.startsWith("SOURCE_LIMIT:")
+                            || error.startsWith("WORK_LIMIT:")).findFirst().ifPresent(warnings::add);
+                } catch (AnalysisCheckpointSession.DeferredException deferred) {
+                    warnings.add(deferred.getMessage() + ": " + (nodes.size() - processed) + " sources remain unassessed.");
+                    break;
+                } catch (RelationSearchEngine.InvalidResponseException invalid) {
+                    warnings.add("INVALID_SOURCE_RESPONSE " + batch.stream().map(Node::id).toList() + ": " + invalid.getMessage());
+                }
             }
-            protocol.notePriorSources(sources);
-            plan.sourceBatch(offered.stream().map(Node::id).toList());
-            try {
-                var result = protocol.contributionsRecovering(original, offered, answer -> {
-                    var assessment = retained.getOrDefault(answer.node(), answer);
-                    sources.add(assessment);
-                    plan.assessed(assessment);
-                    if (!assessment.question().isBlank()) warnings.add("SOURCE_UNRESOLVED "
-                            + assessment.node().id() + ": " + assessment.question());
-                });
-                result.failures().forEach((id, error) -> warnings.add(
-                        ("RELATION_LEFT_OPEN".equals(error) ? "SOURCE_LEFT_OPEN" : "INVALID_SOURCE_RESPONSE")
-                                + " [" + id + "]: " + error));
-                result.failures().values().stream().filter(error -> error.startsWith("CALL_BUDGET:") || error.startsWith("TOTAL_CALL_BUDGET:") || error.startsWith("SOURCE_LIMIT:")
-                        || error.startsWith("WORK_LIMIT:")).findFirst().ifPresent(warnings::add);
-            } catch (AnalysisCheckpointSession.DeferredException deferred) {
-                warnings.add(deferred.getMessage() + ": " + (nodes.size() - processed) + " sources remain unassessed.");
-                break;
-            } catch (RelationSearchEngine.InvalidResponseException invalid) {
-                warnings.add("INVALID_SOURCE_RESPONSE " + batch.stream().map(Node::id).toList() + ": " + invalid.getMessage());
+            if (!designReviewed && options.dutyReview() != null && options.dutyReview().reviewsOperationalDesign()
+                    && selected != null && selected.searchTargets()) {
+                try { designReviewed = protocol.reviewOperationalDesign(original, sources); }
+                catch (RelationSearchEngine.InvalidResponseException | AnalysisCheckpointSession.DeferredException open) {
+                    warnings.add("OPERATIONAL_DESIGN_OPEN: " + open.getMessage());
+                    designReviewed = true;
+                }
             }
             processed += batch.size();
         }

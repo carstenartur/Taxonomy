@@ -1,0 +1,26 @@
+{
+  "backendGitCommit": "006ac39aaa74a20c02bcca1256836d580ba5cfe1",
+  "requests": [
+    {
+      "request": "029665d5-5ca2-48a6-a538-9f497ba054d7.json",
+      "originalRequest": "f8e45bed-c0e9-4863-8346-5350ff5efa54.json",
+      "semanticRequestSha256": "1d3f66fc18a92037c6b4e1b6663c3c3968b107b14df1748bff46ae2e1cb9bb12",
+      "originalRequestSha256": "d4eaea4ac0e961f9ce2052554adf5306f519a40c8010561e711bd59dc86dc160",
+      "currentRequestSha256": "97de2a6f14583efd945ed49e3e58f923db376446ed5d57ec272cd55c8969107e",
+      "receiptSha256": "c9cf2793a526305292112d398c9088dc7439ede82faad5226361b6e0365bdb31"
+    },
+    {
+      "request": "8be208e6-0d5d-4aa8-9b77-694795b9184c.json",
+      "originalRequest": "9f9f7b3a-d087-41a1-92d9-b91758a6f0fe.json",
+      "semanticRequestSha256": "3260dfe6708bc876962668450bcb72770630a0dd395f6a7c8e156a48bcc85a83",
+      "originalRequestSha256": "9c595a91fcd5e37234ad0bdbdb141cfb2dd603316861661d6125d71cb7bdf732",
+      "currentRequestSha256": "4106fec5b5883895cd7676dc723957f9b360232db202336dffbd0d65a1a6d591",
+      "receiptSha256": "4f2695722fb98a2d4a70f977f8c2ec40aad8019f44f20b2377020d61f3955642"
+    }
+  ],
+  "comparison": "All client settings, message content, all arrays and schema values equal. JSON object key order and order of JSON Schema required names normalized.",
+  "originalResultSha256": "c9690be0199606276ba1b9b6de052d5b49bd0c842397fdc791df79b56cc3b8c7",
+  "replayResultSha256": "7f17885108a2c7fddd98280dcc64e435423dcf06792894dfaaacddb3cd4b7b2c",
+  "parsedResultsEqual": true,
+  "freshModelReplies": 0
+}

@@ -39,7 +39,7 @@
         openDecisions:'Open decisions in the original requirement', operational:'Operational handoff', searchDetails:'Inspect the recorded workflow search',
         verified:'Attributed model-verified relationship witnesses', passages:'Evidence by source passage', revision:'Source revision', roots:'Catalogue roots', allRoots:'All admitted roots', unrecorded:'Passage overview was not recorded for this revision.',
         of:'of', withEvidence:'passages with evidence in scope', unvisited:'without attributed evidence', unattached:'unattributable records',
-        measured:'Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.',
+        measured:'Coverage counts nonblank source passages. Multiple records for the same passage count once. Functional fulfilment and acceptance were not assessed here.',
         passage:'Passage', openPassage:'Open passage', more:'Additional open issues', all:'Inspect all passages and evidence', stop:'Recorded stop reason',
         previous:'Previous', next:'Next', page:'Page', record:'Evidence record', CONDITIONAL:'Conditional',
         EXACT:'Exact occurrence', NO_QUOTE:'No recorded quote', REPEATED:'Repeated quote', MULTIPLE_PASSAGES:'Cross-passage quote',
@@ -63,8 +63,8 @@
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         dutyTitle:'Requirement duties', dutyPartial:'The inventory may be incomplete. Review the original requirement.',
-        dutyNext:'Next duty to review', dutyExtract:'Identify the responsible actor, the affected object and how to verify this clause.', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Proposed verification', dutySpans:'Distinct source occurrences', dutyEntries:'Entries across those occurrences', dutyWitnesses:'Inspect the recorded evidence',
-        dutyEmpty:'Review the source text for duties that still need recording.', dutyCandidate:'Source candidate',
+        dutyNext:'Next duty to review', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Proposed verification', dutySpans:'Distinct source occurrences', dutyEntries:'Entries across those occurrences', dutyWitnesses:'Inspect the recorded evidence',
+        dutyEmpty:'Review the source text for duties that still need recording.', dutyCandidate:'Passage flagged for duty identification', dutyCandidates:'Passages flagged for duty identification',
         dutyModel:'Model interpretation', dutySupported:'Supported in the design', dutyProhibition:'Prohibition',
         dutyFunction:'Function', dutyConflict:'Resolve conflicting evidence', dutyCondition:'Check conditions',
         branchConsistent:'The recorded decisions agree on this branch.', branchConflict:'This route requires opposite outcomes for the same decision.',
@@ -77,7 +77,7 @@
         openDecisions:'Offene Entscheidungen im Originaltext', operational:'Operative Übergabe', searchDetails:'Aufgezeichnete Ablaufsuche prüfen',
         verified:'Zugeordnete modellgeprüfte Beziehungsbelege', passages:'Belege nach Quellpassage', revision:'Quellstand', roots:'Katalogwurzeln', allRoots:'Alle zugelassenen Wurzeln', unrecorded:'Passagenübersicht für diesen Stand nicht aufgezeichnet.',
         of:'von', withEvidence:'Passagen mit Belegen im betrachteten Umfang', unvisited:'ohne zugeordneten Beleg', unattached:'nicht zuordenbare Belege',
-        measured:'Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet.',
+        measured:'Die Abdeckung zählt Textpassagen mit Inhalt. Mehrere Belege für dieselbe Passage zählen einmal. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet.',
         passage:'Passage', openPassage:'Passage öffnen', more:'Weitere offene Punkte', all:'Alle Passagen und Belege prüfen', stop:'Aufgezeichneter Stoppgrund',
         previous:'Zurück', next:'Weiter', page:'Seite', record:'Beleg', CONDITIONAL:'Bedingt',
         EXACT:'Eindeutige Fundstelle', NO_QUOTE:'Kein Zitat aufgezeichnet', REPEATED:'Mehrfach vorkommendes Zitat',
@@ -101,8 +101,8 @@
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         dutyTitle:'Einzelne Pflichten der Anforderung', dutyPartial:'Die Liste kann unvollständig sein. Zur Prüfung den Originaltext heranziehen.',
-        dutyNext:'Als Nächstes prüfen', dutyExtract:'Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen.', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Vorgeschlagener Nachweis', dutySpans:'Verschiedene Originalstellen', dutyEntries:'Einträge zu diesen Stellen', dutyWitnesses:'Zugeordnete Belege ansehen',
-        dutyEmpty:'Originaltext auf noch zu erfassende Pflichten prüfen.', dutyCandidate:'Vorschlag aus dem Quelltext',
+        dutyNext:'Als Nächstes prüfen', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Vorgeschlagener Nachweis', dutySpans:'Verschiedene Originalstellen', dutyEntries:'Einträge zu diesen Stellen', dutyWitnesses:'Zugeordnete Belege ansehen',
+        dutyEmpty:'Originaltext auf noch zu erfassende Pflichten prüfen.', dutyCandidate:'Zur Pflichtenerfassung vorgemerkte Textstelle', dutyCandidates:'Zur Pflichtenerfassung vorgemerkte Textstellen',
         dutyModel:'Modellinterpretation', dutySupported:'Im Entwurf belegt', dutyProhibition:'Verbot',
         dutyFunction:'Funktion', dutyConflict:'Widersprüchliche Belege klären', dutyCondition:'Bedingungen prüfen',
         branchConsistent:'Die aufgezeichneten Entscheidungen sind auf diesem Zweig miteinander vereinbar.',
@@ -110,6 +110,24 @@
         holds:'Trifft zu', doesNotHold:'Trifft nicht zu',
         OPEN:'Offen', CHECKED:'Modellgeprüft', unmapped:'Endpunkt offen',
         START:'Anfang', INTERMEDIATE:'Zwischenschritt', END:'Ende'
+    });
+    Object.assign(labels.en, {
+        operationTitle:'Procurement workflow design', operationalCondition:'Supported under the stated condition', documentedAward:'Award decision', returnForRevision:'Return for revision',
+        operationReview:'Independent model review', prerequisites:'Verified report submission', witnesses:'Evidence',
+        SUBMITTED_REPORT_AT_AUTHORITY:'Authority has the submitted report', DECISION_RECORDED:'Decision recorded',
+        DECISION_TO_AWARD_RECORDED:'Decision to award recorded', DECISION_TO_AWARD_SIGNED:'Decision to award signed',
+        DECISION_TO_REJECT_RECORDED:'Rejection recorded', DECISION_TO_REJECT_SIGNED:'Rejection signed', DECISION_SIGNED:'Decision signed', AWARD_GRANTED:'Award granted', AWARD_CONFIRMED:'Award confirmed',
+        REJECTED_REPORT_AT_AUTHORITY:'Authority rejected the recommendation', RETURN_DISPATCHED:'Existing report sent back',
+        SAME_REPORT_AT_PANEL_FOR_REVISION:'Panel received the same report for revision'
+    });
+    Object.assign(labels.de, {
+        operationTitle:'Fachlicher Ablaufentwurf zur Vergabe', operationalCondition:'Unter der angegebenen Bedingung belegt', documentedAward:'Zuschlagsentscheidung', returnForRevision:'Rückgabe zur Überarbeitung',
+        operationReview:'Unabhängige Modellprüfung', prerequisites:'Geprüfte Berichtsvorlage', witnesses:'Belege',
+        SUBMITTED_REPORT_AT_AUTHORITY:'Bericht liegt der Leitung vor', DECISION_RECORDED:'Entscheidung dokumentiert',
+        DECISION_TO_AWARD_RECORDED:'Positive Zuschlagsentscheidung dokumentiert', DECISION_TO_AWARD_SIGNED:'Positive Zuschlagsentscheidung unterzeichnet',
+        DECISION_TO_REJECT_RECORDED:'Ablehnung dokumentiert', DECISION_TO_REJECT_SIGNED:'Ablehnung unterzeichnet', DECISION_SIGNED:'Entscheidung unterzeichnet', AWARD_GRANTED:'Zuschlag erteilt', AWARD_CONFIRMED:'Zuschlag bestätigt',
+        REJECTED_REPORT_AT_AUTHORITY:'Leitung hat die Empfehlung abgelehnt', RETURN_DISPATCHED:'Vorgelegter Bericht zurückgesandt',
+        SAME_REPORT_AT_PANEL_FOR_REVISION:'Derselbe Bericht liegt dem Gremium zur Überarbeitung vor'
     });
     const array = value => Array.isArray(value) ? value : [];
     const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -195,6 +213,19 @@
             list.__pageHtml = pageHtml;
         }
     }
+    function textPassageCoverage(register) {
+        if (register.textPassageCoverage) return register.textPassageCoverage;
+        // Older JSON exports contain the complete inventory but only the physical passage count.
+        const passages = array(register.passages);
+        if (passages.length !== register.overview.passages || !Array.isArray(register.witnesses)
+                || passages.some(p => typeof p?.span?.exactText !== 'string')) return register.overview;
+        // Match Java String.isBlank(), including control separators and excluding nonbreaking spaces.
+        const blank = /^[\u0009-\u000D\u001C-\u0020\u1680\u2000-\u2006\u2008-\u200A\u2028\u2029\u205F\u3000]*$/u;
+        const content = passages.map(p => !blank.test(p.span.exactText));
+        const attributed = new Set(register.witnesses.map(w => w.location?.passage).filter(i => Number.isInteger(i) && content[i]));
+        return {passages: content.filter(Boolean).length, withEvidence: attributed.size};
+    }
+
     function sourceOverview(register, t, surface, scope) {
         const heading = '<h3 class="h6">' + escape(t.passages) + '</h3>';
         if (!register?.overview) {
@@ -202,9 +233,10 @@
             return heading + '<p>' + escape(t.unrecorded) + '</p>';
         }
         const o = register.overview;
+        const coverage = textPassageCoverage(register);
         views.set(surface, {register, t});
         const lines = [t.revision + ' ' + String(register.sourceSha256).slice(0, 12),
-            o.withEvidence + ' ' + t.of + ' ' + o.passages + ' ' + t.withEvidence + ' · ' + o.unvisited + ' '
+            coverage.withEvidence + ' ' + t.of + ' ' + coverage.passages + ' ' + t.withEvidence + ' · ' + (coverage.passages - coverage.withEvidence) + ' '
                 + t.unvisited + ' · ' + o.unattributable + ' ' + t.unattached,
             Object.entries(o.passagesByState || {}).map(([k, n]) => (t[k] || k) + ' ' + n).join(' · '), t.verified + ': ' + o.modelVerifiedWitnesses, t.measured];
         if (scope) lines.splice(1, 0, t.roots + ": " + (array(scope.taxonomyRoots).join(", ") || t.allRoots));
@@ -218,7 +250,11 @@
                     + '">' + escape(t.openPassage) + ' ' + (p + 1) + '</button>' : '') + '</p>';
         }
         lines.length = 0;
-        if (register.stopReason) lines.push(t.stop + ': ' + String(register.stopReason).slice(0, 180));
+        if (register.stopReason) {
+            const value = String(register.stopReason);
+            const message = window.TaxonomyCandidateEvidence?.warningText?.(value, t === labels.de ? 'de' : 'en');
+            lines.push(t.stop + ': ' + (message && message !== value ? message : value.slice(0, 180)));
+        }
         lines.push(t.more + ': ' + o.omittedIssues);
         return heading + body + lines.filter(Boolean).map(line => '<p class="small mb-1">' + escape(line) + '</p>').join('')
             + '<details data-source-passages="' + surface + '" data-source-revision="' + escape(register.sourceSha256) + '"><summary>' + escape(t.all) + '</summary><div data-passage-list tabindex="-1"></div></details>';
@@ -233,8 +269,8 @@
         const items = array(register.duties).slice(page * pageSize, (page + 1) * pageSize).map(duty => {
             const sources = array(duty.witnessIndices).filter(i => Number.isSafeInteger(i) && i >= 0)
                 .map(i => array(register.witnesses)[i]).filter(Boolean);
-            return '<li class="mb-2"><strong>' + escape(states[duty.state] || t.OPEN) + '</strong> · '
-                + escape(duty.origin === 'MODEL' ? t.dutyModel : t.dutyCandidate)
+            const label = duty.origin === 'SOURCE_CANDIDATE' ? t.dutyCandidate : (states[duty.state] || t.OPEN) + ' · ' + t.dutyModel;
+            return '<li class="mb-2"><strong>' + escape(label) + '</strong>'
                 + '<blockquote class="text-break mb-1">' + escape(duty.span.exactText) + '</blockquote>'
                 + '<dl class="requirement-evidence-meta">' + field(t.kinds, kinds[duty.kind]) + field(t.actor, duty.actor)
                 + field(t.object, duty.object) + field(t.condition, duty.condition) + field(t.dutyEvidence, duty.requiredEvidence)
@@ -249,20 +285,23 @@
         const duties = array(register.duties).filter(duty => duty?.span?.exactText);
         const states = dutyStates(t);
         const state = duty => Object.hasOwn(states, duty.state) ? duty.state : 'OPEN';
+        const reviewed = duties.filter(duty => duty.origin !== 'SOURCE_CANDIDATE');
+        const flagged = duties.length - reviewed.length;
         const counts = new Map();
-        for (const duty of duties) counts.set(state(duty), (counts.get(state(duty)) || 0) + 1);
+        for (const duty of reviewed) counts.set(state(duty), (counts.get(state(duty)) || 0) + 1);
         const countsText = Object.entries(states).filter(([key]) => counts.has(key))
             .map(([key, label]) => label + ' ' + counts.get(key)).join(' · ');
         const spans = new Set(duties.map(duty => duty.span.start + '/' + duty.span.end));
         const distinct = spans.size < duties.length ? t.dutySpans + ' ' + spans.size + ' · ' + t.dutyEntries + ' ' + duties.length : '';
-        const next = ['CONFLICT', 'OPEN', 'CONDITIONAL'].map(key => duties.find(duty => state(duty) === key)).find(Boolean);
+        const next = ['CONFLICT', 'OPEN', 'CONDITIONAL'].map(key => reviewed.find(duty => state(duty) === key)).find(Boolean);
         const issue = array(next?.witnessIndices).map(i => register.witnesses?.[i]).find(w => w?.question);
         const action = [next?.state === 'CONFLICT' ? t.dutyConflict : next?.state === 'CONDITIONAL' ? t.dutyCondition : '',
-            next?.requiredEvidence ? t.dutyEvidence + ' · ' + next.requiredEvidence : next?.origin === 'SOURCE_CANDIDATE' ? t.dutyExtract : '',
+            next?.requiredEvidence ? t.dutyEvidence + ' · ' + next.requiredEvidence : '',
             issue && [t[issue.questionOwner], issue.question].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
         return '<section data-duty-review><h3 class="h6">' + escape(t.dutyTitle) + '</h3>'
             + (distinct ? '<p class="mb-1">' + escape(distinct) + '</p>' : '')
             + (countsText ? '<p class="mb-1">' + escape(countsText) + '</p>' : '')
+            + (flagged ? '<p class="mb-1">' + escape(t.dutyCandidates + ': ' + flagged) + '</p>' : '')
             + (next ? '<p class="mb-1 text-break"><strong>' + escape(t.dutyNext) + '</strong> · ' + escape(next.span.exactText)
                 + (action ? ' · ' + escape(action) : '') + '</p>' : '')
             + '<p class="small">' + escape(duties.length ? t.dutyPartial : t.dutyEmpty) + '</p>'
@@ -379,7 +418,7 @@
             const states = dutyStates(t);
             const constraints = array(register.duties).filter(d => d?.span?.exactText && ['PROHIBITION','CONSTRAINT'].includes(d.kind));
             if (constraints.length) cards.push('<section><h3 class="h6">' + escape(t.independent) + '</h3><ul>'
-                + constraints.map(d => '<li class="text-break">' + escape(states[d.state] || t.OPEN) + ' · ' + escape(d.span.exactText)
+                + constraints.map(d => '<li class="text-break">' + escape(d.origin === 'SOURCE_CANDIDATE' ? t.dutyCandidate : states[d.state] || t.OPEN) + ' · ' + escape(d.span.exactText)
                     + (d.requiredEvidence ? ' · ' + escape(d.requiredEvidence) : '') + '</li>').join('') + '</ul></section>');
         }
         const source = array(register.passages).map(p => p?.span?.exactText || '').join('');
@@ -543,6 +582,48 @@
         }
         return content.length ? '<section data-functional-flows>' + heading + content.join('') + '</section>' : '';
     }
+    function operationalDesign(analysis, t) {
+        const register = analysis?.requirementEvidence;
+        const design = register?.operationalDesign, context = design?.context;
+        const report = analysis?.relationSearchReport || analysis?.architectureView?.relationSearchReport;
+        if (!context?.sourceSha256 || context.sourceSha256 !== register.sourceSha256
+                || (report && report.originalSha256 !== context.sourceSha256)
+                || analysis?.analysisScope?.mode === 'TAXONOMIES_ONLY') return '';
+        const participants = new Map(array(design.participants).map(node => [node.id, node]));
+        const roots = array(analysis?.analysisScope?.taxonomyRoots);
+        if (![context.authority, context.report, context.panel].every(id => participants.has(id)
+                && (!roots.length || roots.includes(participants.get(id).root)))) return '';
+        const original = array(register.passages).map(p => p?.span?.exactText || '').join('');
+        const witnesses = array(register.witnesses);
+        const rows = [];
+        for (const [role, key] of [['documentedAward', 'decision'], ['returnForRevision', 'revision']]) {
+            const step = array(register.workflowSteps).find(row => row.fragment === 'PROCUREMENT_AWARD' && row.role === role);
+            const span = context[key], finding = design.review?.[key], path = design.proposal?.[key];
+            if (!step || !span?.exactText || !Number.isInteger(span.start) || !Number.isInteger(span.end) || span.start < 0
+                    || span.end > original.length || original.slice(span.start, span.end) !== span.exactText
+                    || span.start !== step.source?.start || span.end !== step.source.end || span.exactText !== step.source.exactText
+                    || !finding || !path || !['DESIGN_SUPPORTED','CONDITIONAL','OPEN','CONFLICT'].includes(step.modelState)
+                    || (step.operationalReviewId && step.operationalReviewId !== design.review.proposalId)) continue;
+            const refs = array(step.prerequisiteWitnesses), direct = array(step.witnesses);
+            if (![...refs, ...direct].every(i => Number.isInteger(i) && witnesses[i])) continue;
+            const state = {DESIGN_SUPPORTED:t.dutySupported, CONDITIONAL:t.operationalCondition, OPEN:t.OPEN, CONFLICT:t.CONFLICT}[step.modelState];
+            const transitions = array(path.steps);
+            if (!transitions.every(part => participants.has(part.fromCode) && participants.has(part.toCode))) continue;
+            const items = transitions.map(part => '<li>' + escape(t[part.input] || part.input) + ' → '
+                    + escape(t[part.output] || part.output) + ' · ' + escape(part.fromCode)
+                    + (part.fromCode === part.toCode ? '' : ' → ' + escape(part.toCode)) + '</li>').join('');
+            const proof = (indices, heading) => indices.length ? '<details><summary>' + escape(heading) + '</summary><ul>'
+                + indices.map(i => '<li>' + escape(witnessText(witnesses[i], t, true)) + '</li>').join('') + '</ul></details>' : '';
+            rows.push('<details class="mb-2"><summary>' + escape(t[role]) + ' · ' + escape(state) + '</summary>'
+                + '<blockquote class="my-1">' + escape(span.exactText) + '</blockquote>'
+                + (path.conditionQuote ? '<p>' + escape(t.condition) + ' · ' + escape(path.conditionQuote) + (typeof path.conditionHolds === 'boolean'
+                    ? ' · ' + escape(path.conditionHolds ? t.holds : t.doesNotHold) : '') + '</p>' : '')
+                + (items ? '<ol>' + items + '</ol>' : '') + '<p>' + escape(t.operationReview) + ' · ' + escape(finding.rationale) + '</p>'
+                + proof(refs, t.prerequisites) + proof(direct, t.witnesses) + '</details>');
+        }
+        return rows.length ? '<section data-operational-design class="text-break"><h3 class="h6">' + escape(t.operationTitle)
+                + '</h3>' + rows.join('') + '</section>' : '';
+    }
     function externalHandoffs(analysis, t) {
         const register = analysis?.requirementEvidence;
         const entries = array(register?.externalHandoffs);
@@ -587,7 +668,7 @@
         const trace = options.nodeCode ? '' : outcomeEvidence(analysis, t);
         const search = options.nodeCode ? '' : workflowEvidence(analysis, t);
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + (options.nodeCode ? '' : sourceProcess(analysis, t) + trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
+            + (options.nodeCode ? '' : sourceProcess(analysis, t) + operationalDesign(analysis, t) + trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
                 + externalHandoffs(analysis, t) + dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live')
                 + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';

@@ -50,6 +50,10 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             columns.addAll(List.of("fragment_id", "fragment_edition", "fragment_role", "publication_title",
                     "publication_edition", "publication_locator", "publication_url", "publication_statement"));
         }
+        if (report.requirementEvidence() != null && report.requirementEvidence().operationalDesign() != null)
+            columns.addAll(List.of("operational_review_id", "prerequisite_witness_indices_zero_based"));
+        if (report.requirementEvidence() != null && !report.requirementEvidence().duties().isEmpty())
+            columns.add("duty_origin");
         return columns;
     }
 
@@ -164,14 +168,38 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             }
         }
         for (var step : r.getWorkflowSteps()) {
-            row.accept(Map.of("row_kind", "source_workflow_step", "fragment_id", step.fragment(),
+            var workflow = new LinkedHashMap<>(Map.of("row_kind", "source_workflow_step", "fragment_id", step.fragment(),
                     "fragment_edition", step.edition(), "fragment_role", step.role(), "status", step.modelState().name(),
                     "source_quote", step.source().exactText(), "start_utf16", String.valueOf(step.source().start()),
                     "end_utf16_exclusive", String.valueOf(step.source().end()), "witness_indices_zero_based", step.witnesses().toString()));
+            if (step.operationalReviewId() != null) {
+                workflow.put("operational_review_id", step.operationalReviewId());
+                workflow.put("prerequisite_witness_indices_zero_based", step.prerequisiteWitnesses().toString());
+            }
+            row.accept(workflow);
+            var design = r.operationalDesign();
+            if (design != null && "PROCUREMENT_AWARD".equals(step.fragment())
+                    && ("documentedAward".equals(step.role()) || "returnForRevision".equals(step.role()))) {
+                boolean decision = "documentedAward".equals(step.role());
+                var path = decision ? design.proposal().decision() : design.proposal().revision();
+                var finding = decision ? design.review().decision() : design.review().revision();
+                for (var transition : path.steps()) {
+                    var values = new LinkedHashMap<String,String>();
+                    values.put("row_kind", "proposed_operational_transition"); values.put("id", design.review().proposalId());
+                    values.put("fragment_id", step.fragment()); values.put("fragment_role", step.role());
+                    values.put("status", step.modelState().name()); values.put("reason", finding.rationale());
+                    values.put("source_quote", step.source().exactText()); values.put("actor", path.actorQuote());
+                    values.put("object", path.objectQuote()); values.put("condition", path.conditionQuote());
+                    values.put("holds", Objects.toString(path.conditionHolds(), "")); values.put("operational_from", transition.fromCode());
+                    values.put("operational_to", transition.toCode()); values.put("input_state", transition.input().name());
+                    values.put("output_state", transition.output().name()); row.accept(values);
+                }
+            }
         }
         for (var duty : r.duties()) {
             var v = new LinkedHashMap<String,String>();
             v.put("row_kind", "duty"); v.put("id", duty.id()); v.put("kind", duty.kind().name()); v.put("status", duty.state().name());
+            v.put("duty_origin", duty.origin().name());
             v.put("source_quote", duty.span().exactText()); v.put("actor", duty.actor()); v.put("object", duty.object());
             v.put("condition", duty.condition()); v.put("required_evidence", duty.requiredEvidence());
             v.put("start_utf16", Integer.toString(duty.span().start())); v.put("end_utf16_exclusive", Integer.toString(duty.span().end()));

@@ -5,6 +5,7 @@ import com.taxonomy.dto.RelationSearchModel;
 import com.taxonomy.dto.RelationSearchModel.Contribution;
 import com.taxonomy.dto.RelationSearchModel.Direction;
 import com.taxonomy.dto.RelationSearchModel.Edge;
+import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.identity.StableIdentityHash;
@@ -96,27 +97,18 @@ final class PdfSnapshotEvidence {
         if (register == null || original == null || original.isBlank()
                 || !StableIdentityHash.sha256(original).equals(register.sourceSha256())) return List.of();
         var result = new ArrayList<Item>();
-        var passages = register.passages();
-        var nonblank = new java.util.BitSet(passages.size());
-        for (int i = 0; i < passages.size(); i++) {
-            if (!passages.get(i).span().exactText().isBlank()) nonblank.set(i);
-        }
-        var assessed = new java.util.BitSet(passages.size());
-        for (var witness : register.witnesses()) {
-            Integer passage = witness.location().passage();
-            if (passage != null && nonblank.get(passage)) assessed.set(passage);
-        }
-        if (nonblank.cardinality() == 1) {
-            String summary = assessed.isEmpty()
+        var coverage = register.getTextPassageCoverage();
+        if (coverage.passages() == 1) {
+            String summary = coverage.withEvidence() == 0
                     ? lang.text("The only recorded text passage has no assessment in this view.",
                             "Für den einzigen erfassten Textabschnitt liegt in dieser Sicht keine Auswertung vor.")
                     : lang.text("The only recorded text passage has an assessment in this view.",
                             "Für den einzigen erfassten Textabschnitt liegt in dieser Sicht eine Auswertung vor.");
             add(result, lang.text("Source text", "Auswertung des Ausgangstextes"), summary);
-        } else if (!nonblank.isEmpty()) {
+        } else if (coverage.passages() > 1) {
             add(result, lang.text("Source text", "Auswertung des Ausgangstextes"), lang.german()
-                    ? "Für " + assessed.cardinality() + " von " + nonblank.cardinality() + " erfassten Textabschnitten ist in dieser Sicht eine Auswertung zugeordnet."
-                    : "In this view, " + assessed.cardinality() + " of " + nonblank.cardinality() + " recorded text passages have an assessment.");
+                    ? "Für " + coverage.withEvidence() + " von " + coverage.passages() + " erfassten Textabschnitten ist in dieser Sicht eine Auswertung zugeordnet."
+                    : "In this view, " + coverage.withEvidence() + " of " + coverage.passages() + " recorded text passages have an assessment.");
         }
         for (var match : register.architectureFragments()) {
             var use = match.localImplementation();
@@ -140,9 +132,23 @@ final class PdfSnapshotEvidence {
                 case CONFLICT -> lang.text("Specified step · conflicting model evidence", "Festgelegter Schritt · widersprüchliche Modellbelege");
                 case DESIGN_SUPPORTED -> lang.text("Specified step · model evidence recorded", "Festgelegter Schritt · Modellnachweis vorhanden");
             };
+            if (step.operationalReviewId() != null) {
+                label += lang.text(" · Reviewed operational design", " · Geprüfter fachlicher Ablaufentwurf");
+                if ("documentedAward".equals(step.role()) && step.modelState() == com.taxonomy.dto.RequirementDuty.State.DESIGN_SUPPORTED) {
+                    var form = register.operationalDesign().proposal().decision().steps().getFirst().output();
+                    label += form == com.taxonomy.dto.ProcurementWorkflowDesign.State.DECISION_TO_AWARD_SIGNED
+                            ? lang.text(" · Positive decision to award signed", " · Positive Zuschlagsentscheidung unterzeichnet")
+                            : lang.text(" · Positive decision to award recorded", " · Positive Zuschlagsentscheidung dokumentiert");
+                }
+            }
             result.add(new Item(label, step.source().exactText(), true));
         }
         for (var duty : register.duties()) {
+            if (duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE) {
+                result.add(new Item(lang.text("Passage flagged for duty identification",
+                        "Zur Pflichtenerfassung vorgemerkte Textstelle"), duty.span().exactText(), true));
+                continue;
+            }
             String status = switch (duty.state()) {
                 case OPEN -> lang.text("Open in the design", "Im Entwurf offen");
                 case CONDITIONAL -> lang.text("Design support is conditional", "Nur unter einer Bedingung belegt");

@@ -7,6 +7,7 @@ import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
 import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.export.GeneratedDiagnosticText;
 import com.taxonomy.reporting.api.document.SiblingAssessmentReviewSummary;
 import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
@@ -105,6 +106,7 @@ public final class RequirementEvidenceSection {
         if (register == null) return List.of(de ? "Passagenübersicht für diesen Stand nicht aufgezeichnet."
                 : "Passage overview was not recorded for this revision.");
         var summary = register.getOverview();
+        var textCoverage = register.getTextPassageCoverage();
         var lines = new ArrayList<String>();
         dutySummary(lines, register, de);
         branchSummary(lines, register, de);
@@ -127,7 +129,7 @@ public final class RequirementEvidenceSection {
         lines.add((de ? "Quellstand " : "Source revision ") + register.sourceSha256().substring(0, 12));
         lines.add((de ? "%d von %d Passagen mit Belegen im betrachteten Umfang · %d ohne zugeordneten Beleg · %d nicht zuordenbare Belege"
                 : "%d of %d passages with evidence in scope · %d without attributed evidence · %d unattributable records")
-                .formatted(summary.withEvidence(), summary.passages(), summary.unvisited(), summary.unattributable()));
+                .formatted(textCoverage.withEvidence(), textCoverage.passages(), textCoverage.unvisited(), summary.unattributable()));
         var states = new ArrayList<String>();
         for (var state : RequirementEvidenceRegister.State.values()) {
             int count = summary.passagesByState().getOrDefault(state, 0);
@@ -136,8 +138,8 @@ public final class RequirementEvidenceSection {
         if (!states.isEmpty()) lines.add(String.join(" · ", states));
         lines.add((de ? "Zugeordnete modellgeprüfte Beziehungsbelege: " : "Attributed model-verified relationship witnesses: ")
                 + summary.modelVerifiedWitnesses());
-        lines.add(de ? "Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet."
-                : "Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.");
+        lines.add(de ? "Die Abdeckung zählt Textpassagen mit Inhalt. Mehrere Belege für dieselbe Passage zählen einmal. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet."
+                : "Coverage counts nonblank source passages. Multiple records for the same passage count once. Functional fulfilment and acceptance were not assessed here.");
         for (int i : summary.priorities()) {
             var w = register.witnesses().get(i);
             String location = w.location().passage() == null ? (de ? "Ohne eindeutige Passage" : "No unique passage")
@@ -153,7 +155,7 @@ public final class RequirementEvidenceSection {
             if (w.questionOwner() != null) fields.add(label(w.questionOwner(), de));
             lines.add(String.join(" · ", fields));
         }
-        if (!register.stopReason().isBlank()) lines.add((de ? "Aufgezeichneter Stoppgrund: " : "Recorded stop reason: ") + excerpt(register.stopReason()));
+        if (!register.stopReason().isBlank()) lines.add((de ? "Aufgezeichneter Stoppgrund: " : "Recorded stop reason: ") + excerpt(GeneratedDiagnosticText.display(register.stopReason(), de)));
         lines.add((de ? "Weitere offene Punkte: %d. Alle Passagen und Belege stehen im JSON-Bericht."
                 : "Additional open issues: %d. The JSON report lists every passage and evidence record.").formatted(summary.omittedIssues()));
         return List.copyOf(lines);
@@ -203,13 +205,20 @@ public final class RequirementEvidenceSection {
 
     private static void dutySummary(List<String> lines, RequirementEvidenceRegister register, boolean de) {
         if (!"PARTIAL".equals(register.getExtractionStatus())) return;
-        var duties = register.duties();
+        var duties = register.duties().stream().filter(duty -> duty.origin() == RequirementDuty.Origin.MODEL).toList();
+        var candidates = register.duties().stream().filter(duty -> duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE).toList();
         lines.add(de ? "Einzelne Pflichten der Anforderung · Die Liste kann unvollständig sein."
                 : "Requirement duties · The inventory may be incomplete.");
-        if (duties.isEmpty()) {
+        if (!candidates.isEmpty()) {
+            lines.add((de ? "Zur Pflichtenerfassung vorgemerkte Textstellen: " : "Passages flagged for duty identification: ")
+                    + candidates.size());
+            if (candidates.size() == 1) lines.add(excerpt(candidates.getFirst().span().exactText()));
+        }
+        if (register.duties().isEmpty()) {
             lines.add(de ? "Originaltext auf noch zu erfassende Pflichten prüfen." : "Review the source for duties that still need recording.");
             return;
         }
+        if (duties.isEmpty()) return;
         var counts = duties.stream().collect(Collectors.groupingBy(RequirementDuty::state, Collectors.counting()));
         long sourceOccurrences = duties.stream().map(RequirementDuty::span).distinct().count();
         if (sourceOccurrences < duties.size())
@@ -228,9 +237,6 @@ public final class RequirementEvidenceSection {
         lines.add(String.join(" · ", summary));
         if (next != null) {
             lines.add((de ? "Als Nächstes prüfen · " : "Next duty to review · ") + excerpt(next.span().exactText()));
-            if (next.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE)
-                lines.add(de ? "Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen."
-                        : "Identify the responsible actor, the affected object and how to verify this clause.");
             if (next.state() == RequirementDuty.State.CONFLICT) lines.add(de ? "Widersprüchliche Belege klären." : "Resolve conflicting evidence.");
             if (next.state() == RequirementDuty.State.CONDITIONAL) lines.add(de ? "Bedingungen prüfen." : "Check conditions.");
             next.witnessIndices().stream().map(register.witnesses()::get).filter(w -> !w.question().isBlank()).findFirst()
@@ -243,9 +249,12 @@ public final class RequirementEvidenceSection {
         if (register == null || register.duties().isEmpty()) return List.of();
         return register.duties().stream().map(duty -> {
             var fields = new ArrayList<String>();
-            fields.add(dutyState(duty.state(), de));
-            fields.add(duty.origin() == RequirementDuty.Origin.MODEL ? (de ? "Modellinterpretation" : "Model interpretation")
-                    : (de ? "Vorschlag aus dem Quelltext" : "Source candidate"));
+            if (duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE) {
+                fields.add(de ? "Zur Pflichtenerfassung vorgemerkte Textstelle" : "Passage flagged for duty identification");
+            } else {
+                fields.add(dutyState(duty.state(), de));
+                fields.add(de ? "Modellinterpretation" : "Model interpretation");
+            }
             fields.add("[" + duty.span().start() + ", " + duty.span().end() + ") “" + duty.span().exactText() + "”");
             if (!duty.actor().isEmpty()) fields.add((de ? "Akteur · " : "Actor · ") + duty.actor());
             if (!duty.object().isEmpty()) fields.add((de ? "Fachliches Objekt · " : "Business object · ") + duty.object());

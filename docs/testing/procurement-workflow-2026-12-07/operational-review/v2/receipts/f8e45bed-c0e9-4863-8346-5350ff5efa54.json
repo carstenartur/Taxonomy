@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "provenance": "assistant-relay",
+  "requestId": "f8e45bed-c0e9-4863-8346-5350ff5efa54",
+  "model": "assistant-path-review",
+  "startedAt": "2026-12-07T21:24:10.028648687Z",
+  "requestSha256": "d4eaea4ac0e961f9ce2052554adf5306f519a40c8010561e711bd59dc86dc160",
+  "requestBytes": 8820,
+  "responseSha256": "a3ad7cc7dc3828e0b4d03cbf3e427025c9c6f2128a184f2ffcc1818f5b3ece67",
+  "responseBytes": 1766,
+  "responder": "fresh-assistant-operational-v2",
+  "freshForRequestId": "f8e45bed-c0e9-4863-8346-5350ff5efa54",
+  "completionId": "chatcmpl-f8e45bed-c0e9-4863-8346-5350ff5efa54",
+  "deliveredSha256": "6fc43e2174dd7161631d791cc2b53a3a1059db5264608ab5e84a7aa13c719471",
+  "deliveredBytes": 1958,
+  "outcome": "delivered",
+  "finishedAt": "2026-12-07T21:24:48.542991051Z",
+  "elapsedMillis": 38514
+}

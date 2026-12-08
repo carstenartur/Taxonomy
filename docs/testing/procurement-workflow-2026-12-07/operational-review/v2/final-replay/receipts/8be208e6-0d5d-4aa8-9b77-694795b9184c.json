@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "provenance": "assistant-relay",
+  "requestId": "8be208e6-0d5d-4aa8-9b77-694795b9184c",
+  "model": "assistant-path-review",
+  "startedAt": "2026-12-07T21:28:06.240557095Z",
+  "requestSha256": "4106fec5b5883895cd7676dc723957f9b360232db202336dffbd0d65a1a6d591",
+  "requestBytes": 7747,
+  "responseSha256": "a857751952107d0296986a2683995ae2630ba1d1acee882c27c7f48c1e7cc7a4",
+  "responseBytes": 1282,
+  "responder": "exact-request-recorded-replay",
+  "completionId": "chatcmpl-8be208e6-0d5d-4aa8-9b77-694795b9184c",
+  "deliveredSha256": "8aa9e31aa7f4c22ce15a4f742fe9f8011b9ac1a815dbd2456c33714bde74e97e",
+  "deliveredBytes": 1531,
+  "outcome": "delivered",
+  "finishedAt": "2026-12-07T21:28:06.345136400Z",
+  "elapsedMillis": 104
+}

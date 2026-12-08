@@ -7,6 +7,8 @@ const source = path.resolve(__dirname, '../../main/resources/static/js/core/taxo
 
 function renderer() {
     const window = {};
+    const candidateSource = path.resolve(path.dirname(source), '../portfolio/candidate-review-evidence.js');
+    vm.runInNewContext(readFileSync(candidateSource, 'utf8'), {window});
     vm.runInNewContext(readFileSync(source, 'utf8'), {window});
     return window.TaxonomyRequirementEvidence;
 }
@@ -132,6 +134,19 @@ test('live refresh shows the same bounded source issues as the portfolio view an
     assert.match(list.innerHTML,/Omitted issue/);
     assert.match(list.innerHTML,/&lt;Text&gt;/);
     assert.match(window.TaxonomyRequirementEvidence.html({requirementEvidence:register},{locale:'en'}),/1 of 1 passages with evidence in scope/);
+});
+
+test('source coverage ignores whitespace while preserving original indices in archived and current registers', () => {
+    const api = renderer();
+    const passages = ['Erste Passage.', '\t', 'Zweite Passage.', '\r\n'].map(exactText => ({span:{exactText}}));
+    const witness = {location:{passage:2}, kind:'NODE_ASSESSMENT', nodeCode:'BP', state:'UNRESOLVED', question:'Wer prüft?'};
+    const register = {sourceSha256:'a'.repeat(64), passages, witnesses:[witness, witness],
+        overview:{withEvidence:1, passages:4, unvisited:3, unattributable:0, priorities:[0], omittedIssues:0}};
+    for (const source of [register, {...register, textPassageCoverage:{passages:2, withEvidence:1}}]) {
+        const html = api.html({requirementEvidence:source}, {locale:'de'});
+        assert.match(html, /1 von 2 Passagen mit Belegen im betrachteten Umfang · 1 ohne zugeordneten Beleg/);
+        assert.match(html, /data-show-passage="2"/);
+    }
 });
 
 test('an open evidence page refreshes its witnesses when counts and original stay the same', () => {
@@ -367,6 +382,26 @@ test('a partial duty inventory shows the concrete next review and the source eve
         assert.ok(!html.includes('<stock>'));
         assert.ok(!html.includes('Im Entwurf belegt 1'));
     }
+    const candidate = {...duty, origin:'SOURCE_CANDIDATE', requiredEvidence:''};
+    for (const surface of ['live','portfolio']) {
+        for (const [locale, candidateLabel, nextLabel] of [
+            ['de', 'Zur Pflichtenerfassung vorgemerkte Textstellen: 1', 'Als Nächstes prüfen'],
+            ['en', 'Passages flagged for duty identification: 1', 'Next duty to review']
+        ]) {
+            const evaluate = duties => api.html({requirementEvidence:{...register, duties}}, {surface, locale});
+            const onlyCandidate = evaluate([candidate]);
+            assert.ok(onlyCandidate.includes(candidateLabel));
+            assert.ok(!onlyCandidate.includes(nextLabel));
+            const mixed = evaluate([candidate, duty]);
+            assert.ok(mixed.includes(candidateLabel) && mixed.includes(nextLabel));
+            assert.ok(mixed.includes(duty.requiredEvidence));
+        }
+    }
+    const stopReason = 'RELATION_SEARCH_PARTIAL: 16/16 evaluation attempts; 140 unfinished search batches. 20 unassessed sources; 22 pending and 2 unresolved source/target searches.';
+    const stopped = {requirementEvidence:{...register, stopReason}};
+    assert.match(api.html(stopped, {locale:'de'}), /Bewertungsversuche: 16 von 16/);
+    assert.doesNotMatch(api.html(stopped, {locale:'de'}), /evaluation attempts/);
+    assert.ok(api.html(stopped, {locale:'en'}).includes(stopReason));
     const variants = {...register, duties:[duty, {...duty, object:'stock'}]};
     const alternatives = api.html({requirementEvidence:variants}, {surface:'portfolio',locale:'de'});
     assert.match(alternatives,/Verschiedene Originalstellen 1 · Einträge zu diesen Stellen 2/);
@@ -498,4 +533,32 @@ test('a source-only process keeps its revision and renders typed endpoints witho
     assert.doesNotMatch(html, /data-outcome-id=/);
     register.sourceProcessReview.sourceSha256 = 'stale';
     assert.doesNotMatch(api.html({requirementEvidence:register}, {locale:'de'}), /data-source-process/);
+});
+
+test('the portfolio identifies an operational design separately from its prerequisite report delivery', () => {
+    const quote = 'Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.';
+    const clause = {start:0, end:quote.length, exactText:quote};
+    const register = {sourceSha256:'revision', passages:[{span:clause}], witnesses:[
+        {kind:'VERIFIED_RELATION', nodeCode:'P', counterparts:['R'], relationType:'PRODUCES', interpretation:'Bericht erstellt'},
+        {kind:'VERIFIED_RELATION', nodeCode:'A', counterparts:['R'], relationType:'CONSUMES', interpretation:'Bericht empfangen'}],
+    workflowSteps:[{fragment:'PROCUREMENT_AWARD',role:'documentedAward',source:clause,modelState:'DESIGN_SUPPORTED',
+        operationalReviewId:'review',witnesses:[],prerequisiteWitnesses:[0,1]}],
+    operationalDesign:{context:{sourceSha256:'revision',authority:'A',panel:'P',report:'R',decision:clause},
+        participants:[{id:'A',root:'BP'},{id:'P',root:'BP'},{id:'R',root:'IP'}],
+        proposal:{decision:{conditionQuote:'Lehnt die Leitung die Empfehlung ab',conditionHolds:false,steps:[{fromCode:'A',toCode:'A',input:'SUBMITTED_REPORT_AT_AUTHORITY',output:'DECISION_TO_AWARD_RECORDED'},
+            {fromCode:'A',toCode:'A',input:'DECISION_TO_AWARD_RECORDED',output:'AWARD_GRANTED'}]}},
+        review:{proposalId:'review',decision:{rationale:'Prüfung von <Autor> und Wirkung'}}}};
+    const api = renderer();
+    const data = {requirementEvidence:register};
+    const html = api.html(data, {locale:'de',surface:'portfolio'});
+    assert.match(html,/Fachlicher Ablaufentwurf zur Vergabe/);
+    assert.match(html,/Zuschlagsentscheidung · Im Entwurf belegt/);
+    assert.match(html,/Positive Zuschlagsentscheidung dokumentiert → Zuschlag erteilt/);
+    assert.match(html,/Lehnt die Leitung die Empfehlung ab · Trifft nicht zu/);
+    assert.match(html,/Geprüfte Berichtsvorlage[\s\S]*Bericht empfangen/);
+    assert.match(html,/Prüfung von &lt;Autor&gt; und Wirkung/);
+    assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['BP']}}),/data-operational-design/);
+    assert.doesNotMatch(api.html({...data,relationSearchReport:{originalSha256:'foreign'}}),/data-operational-design/);
+    register.workflowSteps[0].operationalReviewId = 'another-proposal';
+    assert.doesNotMatch(api.html(data),/data-operational-design/);
 });

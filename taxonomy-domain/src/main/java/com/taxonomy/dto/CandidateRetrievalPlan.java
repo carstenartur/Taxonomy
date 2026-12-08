@@ -38,14 +38,18 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public static final String COMPACT_TARGET_POLICY = "source-duty-candidates-v5";
     public static final String ADJACENT_TARGET_POLICY = "source-duty-candidates-v6";
     public static final String WORKFLOW_REVIEW_POLICY = "source-duty-candidates-v7";
-    public boolean prioritizesWorkflowReview() { return WORKFLOW_REVIEW_POLICY.equals(policy); }
+    public static final String OPERATIONAL_REVIEW_POLICY = "source-duty-candidates-v8";
+    public static final String DECISION_POLARITY_POLICY = "source-duty-candidates-v9";
+    public boolean reviewsDecisionPolarity() { return DECISION_POLARITY_POLICY.equals(policy); }
+    public boolean reviewsOperationalDesign() { return OPERATIONAL_REVIEW_POLICY.equals(policy) || reviewsDecisionPolarity(); }
+    public boolean prioritizesWorkflowReview() { return WORKFLOW_REVIEW_POLICY.equals(policy) || reviewsOperationalDesign(); }
     public boolean ranksAdjacentPassages() { return ADJACENT_TARGET_POLICY.equals(policy) || prioritizesWorkflowReview(); }
     public boolean compactsOversizeTargets() { return COMPACT_TARGET_POLICY.equals(policy) || ranksAdjacentPassages(); }
     public boolean ranksTargets() { return RANKED_TARGET_POLICY.equals(policy) || compactsOversizeTargets(); }
     public boolean usesSharedContext() { return ranksTargets() || SHARED_CONTEXT_POLICY.equals(policy); }
     public boolean reviewsDuties() { return reviewsDuties(policy); }
     private static boolean reviewsDuties(String policy) {
-        return DUTY_POLICY.equals(policy) || SHARED_CONTEXT_POLICY.equals(policy) || RANKED_TARGET_POLICY.equals(policy) || COMPACT_TARGET_POLICY.equals(policy) || ADJACENT_TARGET_POLICY.equals(policy) || WORKFLOW_REVIEW_POLICY.equals(policy);
+        return DUTY_POLICY.equals(policy) || SHARED_CONTEXT_POLICY.equals(policy) || RANKED_TARGET_POLICY.equals(policy) || COMPACT_TARGET_POLICY.equals(policy) || ADJACENT_TARGET_POLICY.equals(policy) || WORKFLOW_REVIEW_POLICY.equals(policy) || OPERATIONAL_REVIEW_POLICY.equals(policy) || DECISION_POLARITY_POLICY.equals(policy);
     }
     public static final int MAX_QUERIES = 16;
 
