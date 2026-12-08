@@ -56,14 +56,14 @@ class PrepareCatalogueRelationsUseCase {
         this.promptBudget = promptBudget;
     }
 
-    Preparation start(Set<String> roots, Integer perSource, String requestedProvider, boolean skipPublished) {
+    Preparation start(Set<String> roots, Integer perSource, String requestedProvider, boolean skipPublished, boolean skipInsufficient) {
         if (roots != null && roots.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Catalogue root codes must be present");
         }
         var provider = captureProvider(requestedProvider);
         return store.create(captureCatalogue(), roots == null ? Set.of() : roots,
                 perSource == null ? DEFAULT_PAIRS_PER_SOURCE : perSource,
-                provider.target().provider(), provider.fingerprint(), protocol.fingerprint(), skipPublished);
+                provider.target().provider(), provider.fingerprint(), protocol.fingerprint(), skipPublished, skipInsufficient);
     }
 
     Optional<CatalogueReleaseCoverage> releaseCoverage() {

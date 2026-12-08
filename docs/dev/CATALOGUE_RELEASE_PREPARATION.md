@@ -42,3 +42,26 @@ Die lokale Maven-Auslieferungsprüfung nutzt das Profil `verify-catalogue-releas
 - `crosswalk.matches` ordnet C3-Codes über eine eindeutige UUID einem Element des NISP-Modells zu. Abweichende Titel werden sichtbar gehalten. `crosswalk.unmatched` enthält ältere Modell-UUIDs ohne aktuellen Katalogtreffer. Die Zähler zu Modellverweisen informieren über die Reichweite der Quelle. Der Abgleich erzeugt keine funktionalen Katalogbeziehungen aus gemeinsam referenzierten Modellen, ähnlichen Namen oder Profilmitgliedschaften.
 - `processesWithoutPublicationEvidenceByWorkbookLabel` gruppiert die noch offenen Prozesscodes unter ihrem Publikationsverweis bzw. dem Originalwert von `Source`, falls keine `Reference` vorliegt. Gleiche Bezeichnungen lassen sich gemeinsam abarbeiten. Die Liste `processesWithoutPublicationEvidenceOrSourceReference` zeigt, wo weitere Quellen recherchiert werden müssen.
 - Der Bericht ist reproduzierbar. Er enthält weder Tageszeit noch lokale Pfade. Änderungen an der geprüften Arbeitsmappe, der Paketdatei oder dem externen Modell ergeben einen anderen Eingabefingerabdruck. Geänderte oder fehlende Publikationen, uneindeutige IDs und nicht zum Workbook passende Endpunkte beenden den Lauf mit einem Fehler.
+
+## Standard-Ranglisten mitliefern und verifizieren
+
+Der Release-Audit berechnet die lexikalische Suche für die zweisprachige und die englische Arbeitsmappe. Bei sechs Kandidaten je zulässigem Ausgangselement enthält jede Tabelle die 8.958 Zielcodes in ihrer Suchreihenfolge. Für jede Wurzel gilt dieselbe Reihenfolge auch bei einer auf diese Wurzel beschränkten Quellauswahl. Der Tabellenkopf bindet die Eingabedaten der Suche, das Metamodell, die Planerversion, die Lucene-Version und den Tabelleninhalt über Prüfsummen.
+
+Im normalen Prüflauf berechnet der produktive Lucene-Planer beide Listen neu. Der Audit vergleicht die Ressourcen bytegenau und prüft an den resultierenden Paaren auch Richtung, zugelassene Typen, Reihenfolge und die für die Wiederverwendung maßgeblichen Fingerabdrücke.
+
+```bash
+./mvnw -o -pl taxonomy-knowledge -am -Dtest=BundledCatalogueCoverageAudit \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+Bei einer neuen Katalogausgabe zunächst mit `-Dcatalogue.generateRankings=true` laufen lassen. Der Audit legt beide Dateien unter `taxonomy-knowledge/target/catalogue-coverage/candidate-ranks/` ab. Nach Prüfung in `taxonomy-knowledge/src/main/resources/data/candidate-ranks/` übernehmen und den normalen Prüflauf wiederholen. Die Tests des hier untersuchten Katalogstands nennen auch die erwartete Zahl der Kandidaten. Bei einer geänderten Arbeitsmappe die neue Gesamtzahl und die Überschneidungen fachlich prüfen und diese Erwartungen aktualisieren.
+
+Eine Installation liest die vorbereiteten Ränge beim ersten passenden lokalen Vorbereitungslauf. Bei anderen Suchdaten, einer anderen Kandidatenzahl oder aktiven Embeddings berechnet sie die Kandidaten mit dem bestehenden Verfahren. Fingerabdrücke für lokale Entscheidungen stammen immer aus dem jeweils erfassten Katalog.
+
+## Entscheidungen mit unzureichendem Katalogbeleg
+
+Die Redaktion protokolliert die Richtung, beide Originalfelder, die wörtlichen Auszüge und die Begründung in `taxonomy-knowledge/src/main/resources/catalogue-relations/editorial-review.tsv`. Die normale Auslieferungsprüfung prüft diese Auszüge an beiden Arbeitsmappen und gleicht positive Entscheidungen mit den ausgelieferten Hypothesen ab. Der Administrator kann die TSV-Datei im Abschnitt zur Katalogvorbereitung herunterladen.
+
+Beim Anlegen eines GUI-Laufs berücksichtigt die Anwendung die dokumentierte Einzelprüfung für genau diese Richtung und diese Katalogtexte. Ausgesparte positive und unzureichend belegte Paare erhalten getrennte Zähler. Die Option zur erneuten lokalen Prüfung nimmt sie wieder in die Warteschlange auf. Bestehende REST-Clients können `skipPublished` und `skipInsufficientEvidence` unabhängig setzen. Fehlende Schalter haben den Wert `false`. Eine gespeicherte Vorbereitung behält ihre eigene Liste. Neue Erkenntnisse lassen sich mit der nächsten Katalogausgabe aufnehmen.
+
+Die FitSM-Prüftabelle dokumentiert für jede Eingabe und Ausgabe die Zuordnung als vollständig, teilweise oder offen. Bei einer Teilzuordnung benennen die deutschen und englischen Begründungen den belegten Teil und die Grenze der Aussage. Die redaktionelle Begründung und die Seitenangabe werden im FitSM-Download mitgeliefert.

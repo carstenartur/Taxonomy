@@ -24,6 +24,8 @@ final class FitSmProcessInventory {
     private static final String HEADER = "Part 2: Process activities and implementation";
     private static final String LEDGER_HEADER = "statement\ttextSha256\tlabelDe\trelationSource\trelationTarget";
 
+    private static final String REVIEW_HEADER = LEDGER_HEADER + "\tcoverage\treasonDe\treasonEn";
+
     private FitSmProcessInventory() { }
 
     record Statement(String id, String process, String processTitle, String direction, int firstPage,
@@ -33,7 +35,7 @@ final class FitSmProcessInventory {
         }
     }
 
-    private record Review(String digest, String label, String source, String target) { }
+    private record Review(String digest, String label, String source, String target, String coverage, String reasonDe, String reasonEn) { }
 
     static int run(String[] args, Path directory, PrintStream out, PrintStream err) {
         boolean check = args.length == 5 && "--check".equals(args[4]);
@@ -161,6 +163,7 @@ final class FitSmProcessInventory {
         var rows = new ArrayList<Map<String, Object>>();
         Set<String> sections = new HashSet<>();
         int mapped = 0;
+        int partial = 0;
         for (var item : statements) {
             Review review = reviews.remove(item.id());
             if (review == null || !item.digest().equals(review.digest())) {
@@ -189,6 +192,12 @@ final class FitSmProcessInventory {
             } else {
                 row.put("mappingStatus", "OPEN");
             }
+            if (review.coverage() != null) {
+                row.put("coverage", review.coverage());
+                row.put("reviewDe", review.reasonDe());
+                row.put("reviewEn", review.reasonEn());
+                if ("PARTIAL".equals(review.coverage())) partial++;
+            }
             rows.add(row);
         }
         for (int i = 1; i <= 14; i++) {
@@ -209,6 +218,7 @@ final class FitSmProcessInventory {
         report.put("statementCount", rows.size());
         report.put("mappedStatementCount", mapped);
         report.put("openStatementCount", rows.size() - mapped);
+        if (!ledger.isEmpty() && REVIEW_HEADER.equals(ledger.getFirst())) report.put("partiallyMappedStatementCount", partial);
         report.put("statements", rows);
         return report;
     }
@@ -224,14 +234,22 @@ final class FitSmProcessInventory {
     }
 
     private static Map<String, Review> readLedger(List<String> ledger) {
-        if (ledger.isEmpty() || !LEDGER_HEADER.equals(ledger.getFirst())) throw new IllegalArgumentException("Invalid FitSM review header");
+        if (ledger.isEmpty() || !(LEDGER_HEADER.equals(ledger.getFirst()) || REVIEW_HEADER.equals(ledger.getFirst()))) throw new IllegalArgumentException("Invalid FitSM review header");
+        boolean detailed = REVIEW_HEADER.equals(ledger.getFirst());
         var result = new HashMap<String, Review>();
         for (int i = 1; i < ledger.size(); i++) {
             String[] c = ledger.get(i).split("\t", -1);
-            if (c.length != 5 || !c[1].matches("[a-f0-9]{64}") || c[2].isBlank() || ("-".equals(c[3]) != "-".equals(c[4])) || c[3].isBlank() || c[4].isBlank()
-                    || result.putIfAbsent(c[0], new Review(c[1], c[2], c[3], c[4])) != null) {
-                throw new IllegalArgumentException("Invalid or duplicate FitSM review at line " + (i + 1));
+            if (c.length != (detailed ? 8 : 5) || !c[1].matches("[a-f0-9]{64}") || c[2].isBlank()
+                    || c[3].isBlank() || c[4].isBlank() || "-".equals(c[3]) != "-".equals(c[4])) {
+                throw new IllegalArgumentException("Invalid FitSM review at line " + (i + 1));
             }
+            if (detailed && (!Set.of("FULL", "PARTIAL", "UNMAPPED").contains(c[5])
+                    || "UNMAPPED".equals(c[5]) != "-".equals(c[3]) || c[6].isBlank() || c[7].isBlank())) {
+                throw new IllegalArgumentException("Invalid FitSM coverage or missing review reason at line " + (i + 1));
+            }
+            var review = new Review(c[1], c[2], c[3], c[4], detailed ? c[5] : null,
+                    detailed ? c[6] : null, detailed ? c[7] : null);
+            if (result.putIfAbsent(c[0], review) != null) throw new IllegalArgumentException("Duplicate FitSM statement " + c[0]);
         }
         return result;
     }

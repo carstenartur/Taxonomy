@@ -1,6 +1,31 @@
 # Abdeckung der vorinstallierten C3-Katalogbeziehungen
 
-## Aktuelle Messung vom 8. Dezember 2026 · 374 Hypothesen
+## Aktuelle Messung vom 8. Dezember 2026 · 479 Hypothesen
+
+Mit dem produktiven Planer wurden beide bereitgestellten Arbeitsmappen mit allen Wurzeln und sechs lexikalischen Kandidaten je zulässigem Ausgangselement vollständig abgeglichen. Der Audit vergleicht auch die mitgelieferten Ranglisten mit der zur Prüfung neu berechneten Rangfolge. Der ausgewertete Beziehungsbestand hat die SHA-256-Prüfsumme `ffee4587d31145df7c0196ecb3aa997768994b89ab6d2ba8618012f6e5d3858e`.
+
+| Gerichtete Paare | Gesamt | Als Vorschlag mitgeliefert | Belege in Einzelprüfung unzureichend | Ohne dokumentierte Einzelentscheidung |
+|---|---:|---:|---:|---:|
+| Zweisprachiger Standardplan | 8.958 | 286 | 369 | 8.303 |
+| Plan mit englischer Originalausgabe | 8.958 | 279 | 191 | 8.488 |
+| In beiden Plänen | 5.226 | 240 | 187 | 4.799 |
+| In mindestens einem Plan | 12.690 | 325 | 373 | 11.992 |
+| Zusätzliche Einzelprüfungen außerhalb beider Pläne | 157 | 154 | 3 | 0 |
+
+Im zweisprachigen Standardplan mit allen Wurzeln und sechs lexikalischen Kandidaten je zulässigem Ausgangselement sind 286 der 8.958 gerichteten Paare als Vorschlag mitgeliefert. Weitere 369 Paare wurden bereits anhand beider Katalogtexte redaktionell geprüft und als unzureichend belegt zurückgestellt. Bei einer neuen lokalen GUI-Vorbereitung bleiben mit den Standardeinstellungen 8.303 Paare zur Prüfung. In der Standardeinstellung entfällt die wiederholte lokale Modellbewertung dieser redaktionellen Entscheidungen. Die gesonderte Auswahl zur Neubewertung umfasst beide Gruppen. Ein übernommener Projektvorschlag behält sein eigenes Prüfverfahren. 154 weitere unterstützte Beziehungen liegen außerhalb beider Ranglisten und stehen für fachlich passende Vorschauen zur Verfügung.
+
+Die 479 Hypothesen berühren 399 verschiedene Katalogelemente. Die Arbeitsmappe kennzeichnet 65 davon als Entwurf. 141 Vorschläge haben mindestens einen solchen Endpunkt. 86 Beziehungen sind zusätzlich aus externen Publikationen belegt. Daran sind 39 verschiedene C3-Geschäftsprozesse beteiligt. Für alle 86 Ein- und Ausgabeaussagen der 14 FitSM-Prozesse liegt eine redaktionelle Begründung auf Deutsch und Englisch vor. 17 Aussagen haben eine vollständige Zuordnung zu einem gerichteten C3-Paar, 29 sind teilweise zugeordnet. Bei 40 Aussagen ist eine Zuordnung weiterhin offen.
+
+Unter `taxonomy-knowledge/target/catalogue-coverage/` entstehen `pairs.tsv` mit 12.847 Einzelpaaren, `summary.txt`, `literal-references.tsv` und beide neu berechneten Ranglisten unter `candidate-ranks/`. Das ausgelieferte Prüfprotokoll verknüpft C3-Codes, Feldzitate und Entscheidungsgründe.
+
+```bash
+./mvnw -pl taxonomy-knowledge -am -Dtest=BundledCatalogueCoverageAudit \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+[Release-Verfahren und Quellen](../dev/CATALOGUE_RELEASE_PREPARATION.md) · [Anwendungsfall und Bedienung](../de/KATALOGVORBEREITUNG.md) · [Geprüfte Hypothesen](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json) · [Redaktionelle Paarentscheidungen](../../taxonomy-knowledge/src/main/resources/catalogue-relations/editorial-review.tsv)
+
+## Historischer Prüfstand vom 8. Dezember 2026 · 374 Hypothesen
 
 Der Audit `BundledCatalogueCoverageAudit` hat mit dem produktiven Planer beide Ausgaben der C3-Arbeitsmappe vom 25. August 2025 ausgewertet. Er hat alle 374 mitgelieferten Richtungspaare gegen die beiden vollständigen Kandidatenlisten abgeglichen. Der Lauf verwendete alle Wurzeln, die lexikalische Suche und sechs Kandidaten je zulässigem Ausgangselement. Für die Orientierung ist die Richtung von Quelle zu Ziel Teil der Paaridentität. Das geprüfte Paket hat die SHA-256-Prüfsumme `42b961842b32231370ab47db5a878a939a6ebe7ed752e65fe520b903e5404600`.
 
@@ -71,7 +96,7 @@ Die beiden Manifest-Prüfsummen sind `6b19743eff1487a76ea3e5b788d90831ba1705da31
 3. **26 Ausgangsknoten wurden mit allen je sechs Kandidaten einzeln geprüft.** Bei 16 ITSM-Anwendungen ergaben sich 39 positive und 57 unzureichend belegte Paare. Bei zehn ausgewählten Verwaltungsprozessen und Fähigkeiten waren es 28 positive und 32 unzureichend belegte Paare. Die Auswahl war fachlich gezielt. Zusätzlich enthält das Prüfprotokoll 16 einzelne verworfene Titel-Treffer sowie sechs nach einer Gegenprüfung verworfene Entwürfe. Paket und Prüfprotokoll belegen insgesamt 363 positive und 111 zurückgestellte Paarentscheidungen. Das Protokoll überlappt mit 67 bereits im Paket enthaltenen positiven Paaren.
 4. Der Audit kennzeichnet offene Paare ausdrücklich mit `UNADJUDICATED`. `INSUFFICIENT_EVIDENCE` hält den Befund zu diesen beiden Katalogtexten fest. Beide Zustände erzeugen beim Nutzer keine lokale Bewertung und sperren keine spätere Vorbereitung. Für Aufbau und Prüfung wurden keine externen generativen Endpunkte aufgerufen.
 
-[Originalarbeitsmappe](../../taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx) · [Zweisprachige Ausgabe](../../taxonomy-knowledge/src/main/resources/data/bilingual/C3_Taxonomy_Catalogue_25AUG2025.xlsx) · [Installiertes JSON](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json) · [Einzelentscheidungen mit Belegstellen](../../taxonomy-knowledge/src/test/resources/catalogue-relations/editorial-review.tsv)
+[Originalarbeitsmappe](../../taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx) · [Zweisprachige Ausgabe](../../taxonomy-knowledge/src/main/resources/data/bilingual/C3_Taxonomy_Catalogue_25AUG2025.xlsx) · [Installiertes JSON](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json) · [Einzelentscheidungen mit Belegstellen](../../taxonomy-knowledge/src/main/resources/catalogue-relations/editorial-review.tsv)
 
 #### Beispiele, die bei der Auswahl den Unterschied machen
 

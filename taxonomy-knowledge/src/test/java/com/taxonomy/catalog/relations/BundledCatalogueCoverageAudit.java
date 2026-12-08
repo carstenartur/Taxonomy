@@ -2,6 +2,7 @@ package com.taxonomy.catalog.relations;
 
 import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
 import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.identity.StableIdentityHash;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
@@ -10,6 +11,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -268,7 +271,33 @@ class BundledCatalogueCoverageAudit {
 
     private static Plan plan(boolean bilingual) throws IOException {
         var roots = BundledCatalogueRelationsTest.capture(bilingual);
-        var candidates = new CatalogueRelationCandidates().select(roots, Set.of(), GUI_PER_SOURCE);
+        var selector = new CatalogueRelationCandidates();
+        var candidates = selector.computeLexicalPlan(roots);
+        String workbook = roots.getFirst().catalogueProvenance().workbook().sha256();
+        var ranked = new LinkedHashMap<String, List<String>>();
+        for (var pair : candidates) ranked.computeIfAbsent(pair.sourceCode(), ignored -> new ArrayList<>()).add(pair.targetCode());
+        var body = new StringBuilder();
+        ranked.forEach((source, targets) -> body.append(source).append('\t').append(String.join("\t", targets)).append('\n'));
+        String table = CatalogueRelationCandidates.lexicalInputDigest(roots) + "\t"
+                + StableIdentityHash.sha256(body.toString()) + "\n" + body;
+        Path generated = OUTPUT.resolve("candidate-ranks").resolve(workbook + ".tsv");
+        Files.createDirectories(generated.getParent());
+        Files.writeString(generated, table, StandardCharsets.UTF_8);
+        if (!Boolean.getBoolean("catalogue.generateRankings")) {
+            try (var shipped = BundledCatalogueCoverageAudit.class.getResourceAsStream("/" + BundledCandidateRanks.DIRECTORY + workbook + ".tsv")) {
+                assertThat(shipped).as("Install ranks from %s", generated).isNotNull();
+                assertThat(new String(shipped.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo(table);
+            }
+        }
+        assertThat(selector.select(roots, Set.of(), GUI_PER_SOURCE)).containsExactlyElementsOf(candidates);
+        assertThat(selector.select(roots, Set.of("BP"), GUI_PER_SOURCE)).containsExactlyElementsOf(
+                candidates.stream().filter(pair -> pair.sourceCode().startsWith("BP-")).toList());
+        if (bilingual) {
+            var subset = roots.stream().filter(root -> Set.of("BP", "IP").contains(root.rootCode())).toList();
+            var recomputed = selector.computeLexicalPlan(subset);
+            assertThat(selector.select(subset, Set.of(), GUI_PER_SOURCE)).containsExactlyElementsOf(recomputed);
+            assertThat(recomputed).isNotEmpty().allMatch(pair -> pair.targetCode().startsWith("IP-") || pair.targetCode().startsWith("BP-"));
+        }
         var ranks = new HashMap<String, Integer>();
         var hits = new HashMap<String, Hit>();
         for (var pair : candidates) {

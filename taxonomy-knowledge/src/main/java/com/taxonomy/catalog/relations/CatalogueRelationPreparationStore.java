@@ -43,16 +43,17 @@ public class CatalogueRelationPreparationStore {
     public record Preparation(String id, String catalogueRevision, String definitionFingerprint, String providerId,
             String modelFingerprint, String policyFingerprint, Set<String> sourceRoots, int perSource, String status,
             int totalPairs, int completedPairs, int reusedPairs, int logicalRequests, String lastError,
-            Map<String,Integer> outcomeCounts, Integer skippedPublishedPairs) {
+            Map<String,Integer> outcomeCounts, Integer skippedPublishedPairs, Integer skippedInsufficientPairs) {
         public Preparation {
             sourceRoots = Set.copyOf(sourceRoots);
             outcomeCounts = Map.copyOf(outcomeCounts);
             skippedPublishedPairs = skippedPublishedPairs == null ? 0 : skippedPublishedPairs;
+            skippedInsufficientPairs = skippedInsufficientPairs == null ? 0 : skippedInsufficientPairs;
         }
 
         Preparation update(String status, int completed, int reused, int requests, String error, Map<String,Integer> counts) {
             return new Preparation(id, catalogueRevision, definitionFingerprint, providerId, modelFingerprint, policyFingerprint,
-                    sourceRoots, perSource, status, totalPairs, completed, reused, requests, error, counts, skippedPublishedPairs);
+                    sourceRoots, perSource, status, totalPairs, completed, reused, requests, error, counts, skippedPublishedPairs, skippedInsufficientPairs);
         }
     }
 
@@ -80,6 +81,11 @@ public class CatalogueRelationPreparationStore {
 
     public Preparation create(List<RootCatalogueSnapshot> snapshots, Set<String> sourceRoots, int perSource,
             String providerId, String modelFingerprint, String policyFingerprint, boolean skipPublished) {
+        return create(snapshots, sourceRoots, perSource, providerId, modelFingerprint, policyFingerprint, skipPublished, false);
+    }
+
+    public Preparation create(List<RootCatalogueSnapshot> snapshots, Set<String> sourceRoots, int perSource,
+            String providerId, String modelFingerprint, String policyFingerprint, boolean skipPublished, boolean skipInsufficient) {
         var catalogue = RelationCatalogue.of(snapshots);
         if (snapshots.size() != catalogue.definition().rootCodes().size()) throw new IllegalArgumentException("Preparation requires all retained roots");
         for (String value : List.of(providerId, modelFingerprint, policyFingerprint))
@@ -88,19 +94,28 @@ public class CatalogueRelationPreparationStore {
         if (roots.isEmpty()) roots.addAll(catalogue.definition().rootCodes());
         var retrieval = candidates.retrievalIdentity();
         String config = RelationCatalogue.hash(FORMAT_VERSION, providerId, modelFingerprint, policyFingerprint);
-        var published = skipPublished ? BundledCatalogueRelations.read(snapshots) : Optional.<PreparedRelationGraph>empty();
+        var published = skipPublished || skipInsufficient ? BundledCatalogueRelations.read(snapshots) : Optional.<PreparedRelationGraph>empty();
         String planKey = RelationCatalogue.hash(config, catalogue.sourceFingerprint(), catalogue.definitionFingerprint(),
                 CatalogueRelationCandidates.VERSION, retrieval, roots, perSource);
-        String id = uuid(published.map(graph -> RelationCatalogue.hash(planKey, graph.preparationId())).orElse(planKey));
+        var nodes = RelationCatalogue.nodes(snapshots);
+        var review = skipInsufficient && published.isPresent() ? BundledCatalogueReview.read(nodes) : Optional.<BundledCatalogueReview>empty();
+        String key = skipPublished && published.isPresent() ? RelationCatalogue.hash(planKey, published.get().preparationId()) : planKey;
+        String id = uuid(review.isPresent() ? RelationCatalogue.hash(key, review.get().digest(), published.orElseThrow().preparationId()) : key);
         var found = existing(id);
         if (found.isPresent()) return found.get();
         var plan = candidates.select(snapshots, roots, perSource, retrieval);
         var alreadyPublished = new HashSet<DirectedPair>();
-        published.ifPresent(graph -> graph.hypotheses().forEach(h -> alreadyPublished.add(new DirectedPair(h.sourceCode(), h.targetCode()))));
-        var nodes = RelationCatalogue.nodes(snapshots);
+        if (skipPublished) published.ifPresent(graph -> graph.hypotheses().forEach(h -> alreadyPublished.add(new DirectedPair(h.sourceCode(), h.targetCode()))));
+        var insufficient = review.map(BundledCatalogueReview::insufficient).orElse(Set.of());
+        int skippedInsufficient = 0;
         var rows = new ArrayList<CataloguePairRecord>(plan.size());
         for (var pair : plan) {
-            if (alreadyPublished.contains(new DirectedPair(pair.sourceCode(), pair.targetCode()))) continue;
+            var direction = new DirectedPair(pair.sourceCode(), pair.targetCode());
+            if (alreadyPublished.contains(direction)) continue;
+            if (insufficient.contains(direction)) {
+                skippedInsufficient++;
+                continue;
+            }
             var row = new CataloguePairRecord();
             row.id = uuid(id + ":" + rows.size());
             row.preparationId = id;
@@ -114,7 +129,7 @@ public class CatalogueRelationPreparationStore {
             rows.add(row);
         }
         var prep = new Preparation(id, catalogue.revision(), catalogue.definitionFingerprint(), providerId, modelFingerprint,
-                policyFingerprint, roots, perSource, "READY", rows.size(), 0, 0, 0, null, Map.of(), plan.size() - rows.size());
+                policyFingerprint, roots, perSource, "READY", rows.size(), 0, 0, 0, null, Map.of(), plan.size() - rows.size() - skippedInsufficient, skippedInsufficient);
         try {
             return tx.execute(status -> {
                 var record = new CataloguePreparationRecord();
@@ -315,7 +330,7 @@ public class CatalogueRelationPreparationStore {
         });
     }
 
-    private record DirectedPair(String source, String target) {}
+    record DirectedPair(String source, String target) {}
 
     private List<Hypothesis> hypotheses(CataloguePreparationRecord row, Preparation p, String id, Set<String> incident,
             String hypothesisId, List<Hypothesis> seeds) {

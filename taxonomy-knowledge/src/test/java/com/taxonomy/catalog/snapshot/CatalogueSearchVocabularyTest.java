@@ -147,6 +147,34 @@ class CatalogueSearchVocabularyTest {
         }
     }
 
+    @Test
+    void matchesBudgetActionsInGermanWithoutActivatingOnGenericFinancialLanguage() {
+        record BudgetCase(String code, String uuid, String title, List<String> requirements, List<String> unrelated) {}
+        var cases = List.of(
+                new BudgetCase("BP-2099", "ae6fa44d-7651-4437-970c-4471ce24adb4", "Transfer Appropriations",
+                        List.of("Mittelübertragungen sind im Jahresabschluss zu erfassen.",
+                                "Die Fachabteilung muss Haushaltsmittel übertragen."),
+                        List.of("Der Jahresabschluss wird als PDF archiviert.",
+                                "Das Glossar enthält den Begriff Mittelübertragung.")),
+                new BudgetCase("BP-1861", "2b45b5ac-73bb-4b15-b273-8f11cc33ed13", "Prepare and Submit the Budget",
+                        List.of("Die Dienststelle erstellt die Haushaltsvoranschläge für das kommende Jahr und reicht sie zur Genehmigung ein.",
+                                "Die Kämmerei muss den Haushaltsvoranschlag einreichen."),
+                        List.of("Die Dienststelle reicht die Einladung für das kommende Jahr zur Genehmigung ein.",
+                                "Das Glossar erläutert den Begriff Haushaltsvoranschlag.")));
+        for (var example : cases) {
+            var snapshot = root("BP", WORKBOOK, example.code(), example.uuid(), example.title());
+            var index = new CataloguePreviewIndex(List.of(snapshot));
+            for (String requirement : example.requirements()) {
+                var matches = index.liveQuery(requirement).whole(Set.of("BP"), 12, java.util.Optional.empty()).matches();
+                assertThat(matches).as(requirement).extracting(CataloguePreviewIndex.Match::code).containsExactly(example.code());
+            }
+            for (String unrelated : example.unrelated()) {
+                assertThat(index.liveQuery(unrelated).whole(Set.of("BP"), 12, java.util.Optional.empty()).matches())
+                        .as(unrelated).isEmpty();
+            }
+        }
+    }
+
     private static double score(CataloguePreviewIndex index, String text) {
         var matches = index.query(text, Set.of(), 1, true).matches();
         assertThat(matches).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);

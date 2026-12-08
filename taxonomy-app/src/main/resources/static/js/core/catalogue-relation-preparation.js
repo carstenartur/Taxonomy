@@ -24,6 +24,7 @@
     function render() {
         byId('Summary').textContent = current ? t('progress', current.completedPairs, current.totalPairs,
             current.reusedPairs || 0, current.logicalRequests || 0) : '';
+        if (current?.skippedInsufficientPairs) byId('Summary').textContent += ' ' + t('skippedInsufficient', current.skippedInsufficientPairs);
         if (current?.skippedPublishedPairs) byId('Summary').textContent += ' ' + t('skippedPublished', current.skippedPublishedPairs);
         const counts = current?.outcomeCounts || {};
         byId('Counts').textContent = current ? t('outcomes', counts.SUPPORTED || 0, counts.UNSUPPORTED || 0,
@@ -143,9 +144,10 @@
             ? t('releaseRelations', coverage.publishedRelations, coverage.relationsWithPublicationEvidence,
                 coverage.nispMatches) : '';
         byId('ReleaseIndex').hidden = !coverage;
+        if (byId('ReviewIndex')) byId('ReviewIndex').hidden = !coverage;
         const fitSm = coverage?.fitSm;
         byId('FitSmSummary').textContent = fitSm
-            ? t('fitSmSummary', fitSm.processes, fitSm.statements, fitSm.mappedStatements, fitSm.openStatements) : '';
+            ? t('fitSmSummary', fitSm.processes, fitSm.statements, fitSm.mappedStatements, fitSm.openStatements, fitSm.partiallyMappedStatements || 0) : '';
         byId('FitSmIndex').hidden = !fitSm;
     }
 
@@ -190,7 +192,7 @@
                 byId('Status').textContent = t('creating');
                 const sourceRoots = [...new Set(byId('SourceRoots').value.split(/[\s,;]+/).filter(Boolean))];
                 current = await decode(await api.create({sourceRoots,perSource,provider:byId('Provider').value || null,
-                    skipPublished:byId('Reassess')?.checked !== true}));
+                    skipPublished:byId('Reassess')?.checked !== true, skipInsufficientEvidence:byId('Reassess')?.checked !== true}));
                 if (!current) throw new Error(t('invalidResponse'));
             }
             while (used < budget && !stop && allowed() && current.status !== 'COMPLETE') {

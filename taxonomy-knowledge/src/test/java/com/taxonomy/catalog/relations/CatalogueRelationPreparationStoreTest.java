@@ -205,6 +205,7 @@ class CatalogueRelationPreparationStoreTest {
             assertThat(preparation.skippedPublishedPairs()).isZero();
             var legacy = (tools.jackson.databind.node.ObjectNode) json.valueToTree(preparation);
             legacy.remove("skippedPublishedPairs");
+            legacy.remove("skippedInsufficientPairs");
             assertThat(json.treeToValue(legacy, CatalogueRelationPreparationStore.Preparation.class)).isEqualTo(preparation);
             assertThat(store.readCurrent(roots).orElseThrow().hypotheses()).containsExactlyElementsOf(edges);
             var batch = store.claim(preparation.id(), roots, 1).orElseThrow();
@@ -241,6 +242,42 @@ class CatalogueRelationPreparationStoreTest {
             assertThatThrownBy(() -> new PreparedRelationGraph.Focus(preparation.id(), REVISION, false, List.of(other, local, differentModel)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("incompatible");
         }
+    }
+
+    @Test void editorialReviewsSkipOnlyTheOptedInDirectionAndManualReviewRestoresTheWholePlan() throws Exception {
+        var roots = BundledCatalogueRelationsTest.capture(true);
+        var nodes = RelationCatalogue.nodes(roots);
+        var reviewed = new CatalogueRelationPreparationStore.DirectedPair("BP-1016", "CR-1054");
+        var reverse = new CatalogueRelationPreparationStore.DirectedPair("CR-1054", "BP-1016");
+        assertThat(BundledCatalogueReview.read(nodes).orElseThrow().insufficient()).contains(reviewed).doesNotContain(reverse);
+        var excluded = new CatalogueRelationCandidates.Pair(reviewed.source(), reviewed.target(), List.of("USES"), "accounting-service");
+        var retained = new CatalogueRelationCandidates.Pair(reverse.source(), reverse.target(), List.of("SUPPORTS"), "service-accounting");
+        var published = new CatalogueRelationCandidates.Pair("BP-1987", "IP-1959", List.of("PRODUCES"), "improvement-plan");
+        var planner = mock(CatalogueRelationCandidates.class);
+        when(planner.retrievalIdentity()).thenReturn("lexical");
+        when(planner.select(eq(roots), anySet(), eq(2), eq("lexical"))).thenReturn(List.of(excluded, retained, published));
+        var selectedRoots = Set.of("BP", "CR");
+        try (var factory = factory("jdbc:hsqldb:mem:editorial-review-" + UUID.randomUUID(), "create-drop")) {
+            var store = new CatalogueRelationPreparationStore(factory, new JpaTransactionManager(factory), new ObjectMapper(), planner);
+            var filtered = store.create(roots, selectedRoots, 2, "custom", "model", "policy", true, true);
+            assertThat(filtered.skippedPublishedPairs()).isOne();
+            assertThat(filtered.skippedInsufficientPairs()).isOne();
+            assertThat(filtered.totalPairs()).isOne();
+            assertThat(filtered.logicalRequests()).isZero();
+            assertThat(store.claim(filtered.id(), roots, 3).orElseThrow().pairs()).containsExactly(retained);
+
+            var editorialOnly = store.create(roots, selectedRoots, 2, "custom", "model", "policy", false, true);
+            assertThat(store.claim(editorialOnly.id(), roots, 3).orElseThrow().pairs()).containsExactly(retained, published);
+            var previousApi = store.create(roots, selectedRoots, 2, "custom", "model", "policy", true);
+            assertThat(previousApi.skippedInsufficientPairs()).isZero();
+            assertThat(store.claim(previousApi.id(), roots, 3).orElseThrow().pairs()).containsExactly(excluded, retained);
+            var full = store.create(roots, selectedRoots, 2, "custom", "model", "policy", false, false);
+            assertThat(full).isEqualTo(store.create(roots, selectedRoots, 2, "custom", "model", "policy"));
+            assertThat(store.claim(full.id(), roots, 3).orElseThrow().pairs()).containsExactly(excluded, retained, published);
+        }
+        // A missing reviewed endpoint invalidates the ledger before it can suppress a row.
+        nodes.remove(reviewed.source());
+        assertThat(BundledCatalogueReview.read(nodes)).isEmpty();
     }
 
     @Test void negativeLookupReadsOnlyTheTwoSeededPairsOutOfFourLocalDecisions() {

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "workbookSha256": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
-  "relationsPackSha256": "42b961842b32231370ab47db5a878a939a6ebe7ed752e65fe520b903e5404600",
+  "relationsPackSha256": "ffee4587d31145df7c0196ecb3aa997768994b89ab6d2ba8618012f6e5d3858e",
   "catalogueNodes": 2564,
   "nodesWithSourceReference": 801,
   "businessProcesses": 408,
   "processesWithDescription": 408,
   "processesWithSourceReference": 383,
-  "processesWithPublicationEvidence": 7,
-  "publishedRelations": 374,
-  "relationsWithPublicationEvidence": 15,
+  "processesWithPublicationEvidence": 39,
+  "publishedRelations": 479,
+  "relationsWithPublicationEvidence": 86,
   "crosswalk": {
     "modelSha256": "243b44dff358ee420c0a8768f08ca1db2ab25bb52909058f992de751807de534",
     "modelTitle": "NATO Interoperability Standards and Profiles (NISP) ver. ADatP-34 ed. N Ver. 2",
@@ -566,7 +566,10 @@
       "row": 2,
       "descriptionSha256": "def0f68bed8407d112d8a58d30f408583b2532363e113990304787ff584ece98",
       "source": "NFR, 35.1",
-      "reference": "NATO Accounting Framework"
+      "reference": "NATO Accounting Framework",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1017": {
       "row": 3,
@@ -740,13 +743,19 @@
       "row": 34,
       "descriptionSha256": "5b5a615124852c0d70c448b2d31bf95c38e50ae35e925246833587aef13bfd15",
       "source": "NFR, FRP XXXII, 2)",
-      "reference": "NATO International Staff Procurement Manual"
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1105": {
       "row": 35,
       "descriptionSha256": "bdd35701f033bec333e6c11ca21435de49c7f5a1da675cb6f52ed99280d3e388",
       "source": "NFR, 21.1",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1106": {
       "row": 36,
@@ -783,7 +792,10 @@
     "BP-1128": {
       "row": 43,
       "descriptionSha256": "9c0173fd229216baffc3da8f72d241b491c9c1758e33c9697ae65ffd480c3940",
-      "source": "AJP-6, 0402"
+      "source": "AJP-6, 0402",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
     },
     "BP-1131": {
       "row": 44,
@@ -793,7 +805,10 @@
     "BP-1137": {
       "row": 45,
       "descriptionSha256": "8a7d8214960a426a444c976c39fd4547809e0480d65c8a12f7fde5f657e76b04",
-      "source": "AJP-6, 0103.e.(3)"
+      "source": "AJP-6, 0103.e.(3)",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
     },
     "BP-1140": {
       "row": 46,
@@ -804,7 +819,10 @@
       "row": 42,
       "descriptionSha256": "2ff83518d5e0669d29f42776a269ed7f52cab462c870d20a6d4571db1e0a1fa9",
       "source": "AJP-6, 0102., m.",
-      "reference": "MC 0571 Edition 1"
+      "reference": "MC 0571 Edition 1",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
     },
     "BP-1145": {
       "row": 47,
@@ -843,13 +861,19 @@
       "row": 56,
       "descriptionSha256": "5e01f196be9643b32a40ba6d5e56a598c2546d1c66f44a7655cfa5573bfee936",
       "source": "NFR, 27.1-27.3",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1162": {
       "row": 57,
       "descriptionSha256": "5d7576766d6e9ea0e5d0b54fe7f6f4db57a45695f75305f803592b1c0b2b45bf",
       "source": "NFR, 25.1",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1163": {
       "row": 58,
@@ -875,7 +899,10 @@
     "BP-1171": {
       "row": 61,
       "descriptionSha256": "798b681a3a6e03398bbdf004b73c3cbcdc17d8e014f51c089ff94fc7006a926a",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1172": {
       "row": 62,
@@ -940,7 +967,10 @@
       "row": 74,
       "descriptionSha256": "6980de9d15bb247db2aaa53ad3ad523390ffaddb3c853056d06d40dbf03bf8ea",
       "source": "NFR, 17.1",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1211": {
       "row": 75,
@@ -1053,7 +1083,10 @@
     "BP-1272": {
       "row": 94,
       "descriptionSha256": "b2a4a6047565c949c216f918b9e0940e4aa8be1f10bface854cab321d74fed4b",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1274": {
       "row": 95,
@@ -1231,7 +1264,10 @@
       "row": 131,
       "descriptionSha256": "a5a66864c046db1077729cc361c808db2a365377d0afb65ed909e183d5aa12f6",
       "source": "NFR, 32.1",
-      "reference": "NATO International Staff Procurement Manual"
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1334": {
       "row": 132,
@@ -1374,6 +1410,7 @@
       "descriptionSha256": "f892ebb60ebd626e8dc1552a91e030cc2ae4cc9fbee0d81876835b6d4a27b5a6",
       "reference": "NATO International Staff Procurement Manual",
       "publications": [
+        "fitsm-2-v3-0-2",
         "nato-hq-terms-2019"
       ]
     },
@@ -1381,7 +1418,10 @@
       "row": 158,
       "descriptionSha256": "68024f26e85de4fb8346cd944f26c5007a287fef4f038f73969b311f9a1aebab",
       "source": "NFR, 12.2",
-      "reference": "ITIL 4"
+      "reference": "ITIL 4",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1458": {
       "row": 159,
@@ -1393,7 +1433,10 @@
       "row": 160,
       "descriptionSha256": "43e1b4aa7d4a079052dfd047c4d2253492c15ba6ac89362b1e0b2f9837943a0c",
       "source": "NFR, 1.1 and 4.2",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1473": {
       "row": 161,
@@ -1433,7 +1476,10 @@
       "row": 167,
       "descriptionSha256": "b9f253a294df1accc6ad796dd07f3c847b10951df36cbfae865de23c005e073f",
       "source": "NFR, 23.1-23.5",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1484": {
       "row": 168,
@@ -1461,7 +1507,10 @@
       "row": 172,
       "descriptionSha256": "0ea55f8085871a1aee77f40c68cdb4974694a94b7f3168734d49573fd8ac8e24",
       "source": "ITILv4, 5.2.15.1",
-      "reference": "ITIL 4"
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
     },
     "BP-1490": {
       "row": 173,
@@ -1493,7 +1542,10 @@
       "row": 177,
       "descriptionSha256": "f180c3e7fe552ccca282dd7df63eb883cbafd48790172d1a0749b3fd29988b74",
       "source": "ITIL v4, 4.5.3",
-      "reference": "ITIL 4"
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
     },
     "BP-1521": {
       "row": 176,
@@ -1739,7 +1791,10 @@
       "row": 222,
       "descriptionSha256": "1cdf782bf5db488adab15620125ce552e23a72ce87402aeb836188609165f927",
       "source": "ITIL v4, 3.3",
-      "reference": "ITIL 4"
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
     },
     "BP-1652": {
       "row": 223,
@@ -1756,7 +1811,10 @@
       "row": 225,
       "descriptionSha256": "7e2072d4b20addefa24cf59f426c0b14b323b4e01387c8430949a7fcf5aa0532",
       "source": "NFR, 32.1-32.3",
-      "reference": "NATO International Staff Procurement Manual"
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1655": {
       "row": 226,
@@ -1788,7 +1846,11 @@
       "row": 231,
       "descriptionSha256": "302524456ff90311cc2184a59450e0c201abf7720339d5e76e8e570d5a3313f1",
       "source": "NFR, 3.1",
-      "reference": "NATO International Staff Procurement Manual"
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "fitsm-2-v3-0-2",
+        "nato-hq-terms-2019"
+      ]
     },
     "BP-1665": {
       "row": 232,
@@ -1805,19 +1867,28 @@
       "row": 234,
       "descriptionSha256": "6bbc18380548fe6940dcd44c102a2cbbefbbfb0c1778272c8dccb54e8fe9aa23",
       "source": "NFR, 30.4",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1668": {
       "row": 235,
       "descriptionSha256": "13022cf4f41a52898bbd4ffb59c1fcae35241c80bcd8163237b2a1ff10ff1e6f",
       "source": "NFR, 29.1-29.3",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1669": {
       "row": 236,
       "descriptionSha256": "d5a3c8d1e80cf032f2c776e4662fd98070ca0180452d00461353aefb5c92ec33",
       "source": "NFR, 12.2",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1670": {
       "row": 237,
@@ -1862,7 +1933,10 @@
       "row": 244,
       "descriptionSha256": "185a8ad2cb9443ba9ba53603528c9e050186c2dd4ff5fb90fea57f022caba2a1",
       "source": "NFR, 29.4",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1683": {
       "row": 245,
@@ -1897,7 +1971,10 @@
       "row": 250,
       "descriptionSha256": "8e3e9cb9220898fb2adfe285cda9601fe909ac0cfed89185dd51127a4631b729",
       "source": "AJP-6, 0102; ITIL v4, 5.1.5.1.",
-      "reference": "ITIL 4"
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
     },
     "BP-1697": {
       "row": 251,
@@ -2138,7 +2215,10 @@
     "BP-1861": {
       "row": 307,
       "descriptionSha256": "5b590b70e8489bd3d2412778f812cd98e09377e726af19ceabf6a03f1d001f8e",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1862": {
       "row": 296,
@@ -2235,7 +2315,10 @@
       "row": 314,
       "descriptionSha256": "0ec52558f97d3031cf2d59347d759736a6b01aa2603eb1318b3c9a57bfe51338",
       "source": "NFR, 32.1",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-hq-terms-2019"
+      ]
     },
     "BP-1886": {
       "row": 315,
@@ -2361,7 +2444,10 @@
     "BP-1925": {
       "row": 339,
       "descriptionSha256": "891127f43b642d7ae03dfb59b51f9a415935d6e4de83ba6765644a016b0c38cf",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1929": {
       "row": 340,
@@ -2413,13 +2499,19 @@
       "row": 353,
       "descriptionSha256": "db7183ccd82d9ef09ad54d399876a99c0aa0575e3e2742cda90edafe38ca4beb",
       "source": "NFR FRP XXIII",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1960": {
       "row": 354,
       "descriptionSha256": "297f6bf721cf58ff0cc6a8b2541d1e97d66e9450f6265af1498a9fe1f05ef57e",
       "source": "NFR, 22.1-22.3",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1962": {
       "row": 355,
@@ -2435,7 +2527,10 @@
       "row": 357,
       "descriptionSha256": "f56b3579a615f5dc5c6ab4bf84406b45e4758be2419ead228d34c6c5101e1102",
       "source": "NATO Financial Regulations (NFR) and Financial Rules and Procedures (FRP), 12.3(f)",
-      "reference": "NATO International Staff Procurement Manual"
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-1965": {
       "row": 358,
@@ -2693,7 +2788,10 @@
       "row": 397,
       "descriptionSha256": "9f673ebd202f344ee5f83adfa87d2746b64888ea0a76f46f087b58d1627d2ce6",
       "source": "NATO Financial Regulations (NFR) and Financial Rules and Procedures (FRP), 34.3; 6.5, 4) (a);",
-      "reference": "NATO Financial Regulations"
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
     },
     "BP-2101": {
       "row": 398,
@@ -3213,9 +3311,6 @@
     "AJP-6, 0103. e. (5) (a); AJP-2, 7.4, 3.; AJP-3.21, 1.3.3. f.": [
       "BP-1285"
     ],
-    "AJP-6, 0103.e.(3)": [
-      "BP-1137"
-    ],
     "AJP-6, 0103e. (5)(c)": [
       "BP-1915"
     ],
@@ -3244,7 +3339,6 @@
       "BP-1124"
     ],
     "AJP-6, 0402": [
-      "BP-1128",
       "BP-1343"
     ],
     "APQC Process Classification Framework": [
@@ -3336,12 +3430,7 @@
       "BP-2047"
     ],
     "ITIL 4": [
-      "BP-1457",
       "BP-1486",
-      "BP-1489",
-      "BP-1512",
-      "BP-1651",
-      "BP-1695",
       "BP-1744",
       "BP-1965",
       "BP-2007",
@@ -3417,7 +3506,6 @@
       "BP-2095"
     ],
     "MC 0571 Edition 1": [
-      "BP-1141",
       "BP-1147"
     ],
     "MC 0593 Edition 1": [
@@ -3440,9 +3528,6 @@
       "BP-1847",
       "BP-1858"
     ],
-    "NATO Accounting Framework": [
-      "BP-1016"
-    ],
     "NATO Architecture Framework": [
       "BP-1000",
       "BP-1067",
@@ -3462,44 +3547,21 @@
       "BP-1681"
     ],
     "NATO Financial Regulations": [
-      "BP-1105",
       "BP-1110",
-      "BP-1161",
-      "BP-1162",
-      "BP-1171",
       "BP-1196",
-      "BP-1202",
-      "BP-1272",
       "BP-1458",
-      "BP-1459",
-      "BP-1483",
       "BP-1558",
       "BP-1666",
-      "BP-1667",
-      "BP-1668",
-      "BP-1669",
-      "BP-1682",
-      "BP-1861",
       "BP-1884",
-      "BP-1885",
-      "BP-1925",
-      "BP-1959",
-      "BP-1960",
-      "BP-2063",
-      "BP-2099"
+      "BP-2063"
     ],
     "NATO Governance and Delivery of Commonly Funded Capabilities: Improving Support to NATO Commanders, GSE Report, 2017": [
       "BP-1293"
     ],
     "NATO International Staff Procurement Manual": [
-      "BP-1101",
       "BP-1288",
-      "BP-1333",
       "BP-1551",
-      "BP-1653",
-      "BP-1654",
-      "BP-1664",
-      "BP-1964"
+      "BP-1653"
     ],
     "NATO JISR TTP v3.3": [
       "BP-1572"

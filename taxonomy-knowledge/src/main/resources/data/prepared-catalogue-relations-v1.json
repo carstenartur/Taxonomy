@@ -23,6 +23,13 @@
       "edition": "FC-PROC(2012)0269-REV5 (2019-06-27)",
       "url": "https://nato.int/content/dam/nato/webready/documents/finance/procurement-HQ-General-Terms-Conditions.pdf",
       "sha256": "7e8721aaf628fbdb55b13ea1e794ca5d723636b4aa9616bcc78e67fd98045960"
+    },
+    {
+      "id": "nato-financial-regulations-2015",
+      "title": "NATO Financial Regulations",
+      "edition": "C-M(2015)0025, Appendix to Annex (2015)",
+      "url": "https://www.nato.int/content/dam/nato/webready/documents/iban/financial-audits/20150603_cm-2015-0025.pdf",
+      "sha256": "e97cf793ba430b1dc24189f037be7dae137533f0e685f3d48c889a9c3761466d"
     }
   ],
   "entries": [
@@ -958,7 +965,13 @@
           "Financial management must draw on existing budget and finance information."
         ],
         "rationale": "The process manages appropriations and budgets. The product family supplies facts about that same area of administration."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 4.1(b)–(e), PDF p. 10"
+        }
+      ]
     },
     {
       "sourceCode": "BP-1500",
@@ -1666,7 +1679,13 @@
           "Service strategy requires the available services in the portfolio to be reviewed."
         ],
         "rationale": "The portfolio is managed in the strategy process. The catalogue supplies the subset of services currently available."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR1, pp. 9–10"
+        }
+      ]
     },
     {
       "sourceCode": "BP-2012",
@@ -1695,7 +1714,13 @@
           "Portfolio management must propose a new service or major change for authorization."
         ],
         "rationale": "Service strategy includes portfolio management. The product names that process as the origin of the proposal."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR1, p. 9"
+        }
+      ]
     },
     {
       "sourceCode": "BP-2012",
@@ -1724,7 +1749,13 @@
           "Demand management must consider usage patterns for particular user groups."
         ],
         "rationale": "The strategy process includes demand management. The user profile describes patterns of demand for IT services."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR1, p. 9"
+        }
+      ]
     },
     {
       "sourceCode": "BP-2060",
@@ -5152,7 +5183,13 @@
           "A CMDB must ingest configuration records for storage."
         ],
         "rationale": "The product explicitly identifies the CMDB as its repository. The service provides access to that database."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR11, p. 32"
+        }
+      ]
     },
     {
       "sourceCode": "CR-1015",
@@ -6660,7 +6697,13 @@
           "An electronic request initiates a service change."
         ],
         "rationale": "The request describes the proposed change for processing in the application."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR12, pp. 34–35"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1173",
@@ -6689,7 +6732,13 @@
           "Authorised changes and their implementation dates must be communicated."
         ],
         "rationale": "The application communicates service changes. The change schedule documents authorised changes with their implementation dates."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR12, pp. 34–35"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1173",
@@ -6718,7 +6767,13 @@
           "Each incoming change request requires a change record."
         ],
         "rationale": "The application manages service changes. The resulting record documents the lifecycle of one change."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR12, pp. 34–35"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1173",
@@ -7124,7 +7179,17 @@
           "Configuration management must identify the configuration items affected by each release."
         ],
         "rationale": "The application manages item relationships. A release record explicitly links the release to every affected configuration item."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR11, pp. 32–33"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR13, p. 37"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1182",
@@ -7153,7 +7218,13 @@
           "A record must be created and maintained for each managed configuration item."
         ],
         "rationale": "The application records data on configuration items. The configuration record captures this information for one item."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR11, p. 32"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1190",
@@ -8226,7 +8297,13 @@
           "A reported service incident must be registered as an individual case."
         ],
         "rationale": "Registering an incident creates the record used to document its subsequent lifecycle."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR9, pp. 27–28"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1269",
@@ -9241,7 +9318,13 @@
           "Availability requirements must be documented in a plan covering current and future IT services."
         ],
         "rationale": "The application supports availability planning. The plan records how the required availability can be delivered cost-effectively."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR4, p. 17"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1522",
@@ -9473,7 +9556,17 @@
           "A report must compare measured service performance with agreed service targets."
         ],
         "rationale": "The application reports current and historical performance. The service report compares achieved levels with SLA targets."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR3, pp. 15–16"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR5, pp. 19–20"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1526",
@@ -9560,7 +9653,13 @@
           "New services and their supporting data must be added to the service portfolio."
         ],
         "rationale": "The application updates portfolio entries. The information product covers planned, live and retired services."
-      }
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR1, pp. 9–10"
+        }
+      ]
     },
     {
       "sourceCode": "UA-1526",
@@ -10819,6 +10918,10 @@
         {
           "publicationId": "fitsm-2-v3-0-2",
           "locator": "PR14, p. 40"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR14, p. 39"
         }
       ]
     },
@@ -10965,6 +11068,3413 @@
           "locator": "PR10, p. 31"
         }
       ]
+    },
+    {
+      "sourceCode": "BP-2012",
+      "sourceUuid": "b8302880-7dc8-4041-82f7-a28273fb8109",
+      "targetCode": "IP-1144",
+      "targetUuid": "06f04b18-d3ba-4c4a-9a59-42a86b32d78e",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2012",
+          "field": "descriptionEn",
+          "quote": "It encompasses processes such as Strategy Management for IT services, Service Portfolio Management"
+        },
+        {
+          "code": "IP-1144",
+          "field": "descriptionEn",
+          "quote": "scenarios for different predictions of business demand and costed options to deliver the agreed service level targets"
+        }
+      ],
+      "conditions": [
+        "Bei der Bewertung eines Dienstvorschlags dienen die im Kapazitätsplan dokumentierten Ressourcen und Optionen als Entscheidungsgrundlage."
+      ],
+      "rationale": "Das Portfoliomanagement berücksichtigt verfügbare Ressourcen und Grenzen des Anbieters. Ein vorhandener Kapazitätsplan konkretisiert den Ressourcenbedarf und die Kosten möglicher Leistungszusagen.",
+      "english": {
+        "conditions": [
+          "A service proposal is assessed using the resources and options recorded in the capacity plan."
+        ],
+        "rationale": "Portfolio management considers provider resources and constraints. An existing capacity plan documents resource needs and costed options for meeting service targets."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR1, p. 9"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2012",
+      "sourceUuid": "b8302880-7dc8-4041-82f7-a28273fb8109",
+      "targetCode": "IP-1135",
+      "targetUuid": "03c1b91e-c285-47ca-bac7-19b4c2cd630f",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-2012",
+          "field": "descriptionEn",
+          "quote": "Service Portfolio Management, Financial Management for IT Services"
+        },
+        {
+          "code": "IP-1135",
+          "field": "descriptionEn",
+          "quote": "a formal proposal for a change to be made"
+        }
+      ],
+      "conditions": [
+        "Zur Umsetzung eines neuen oder geänderten Dienstes beantragt das Portfoliomanagement eine konkrete Änderung an einem Konfigurationselement."
+      ],
+      "rationale": "Erfordert die Umsetzung eines geplanten Dienstes Änderungen an vorhandenen Konfigurationselementen, nennt FitSM den Änderungsantrag als Übergabe des Portfoliomanagements an das Änderungsmanagement.",
+      "english": {
+        "conditions": [
+          "Portfolio management requests a specific configuration item change to implement a new or changed service."
+        ],
+        "rationale": "Where implementing a planned service requires changes to configuration items, FitSM identifies a formal change request as the handover from portfolio to change management."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR1, pp. 10–11"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1456",
+      "sourceUuid": "7f2aa084-9f9e-4530-96f3-08961bc0a294",
+      "targetCode": "IP-1919",
+      "targetUuid": "dfd40172-519f-4410-8e31-9dbb7fc5f073",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1456",
+          "field": "descriptionEn",
+          "quote": "to establish a written agreement with the supplier"
+        },
+        {
+          "code": "IP-1919",
+          "field": "descriptionEn",
+          "quote": "a contract between an IT service provider and a third party"
+        }
+      ],
+      "conditions": [
+        "Der abzuschließende Vertrag legt die Beiträge und Leistungszusagen eines externen Lieferanten zu einem bestimmten IT-Dienst fest."
+      ],
+      "rationale": "Beim Vertragsabschluss wird eine schriftliche Vereinbarung mit dem Lieferanten erstellt. Sichert ein externer Lieferant Ziele einer Kunden-SLA ab, beschreibt der C3-Katalog diese Vertragsart als Underpinning Contract.",
+      "english": {
+        "conditions": [
+          "The contract being concluded specifies a third-party supplier’s contribution and commitments to a particular IT service."
+        ],
+        "rationale": "Contract finalisation establishes a written supplier agreement. A third-party contract supporting a customer SLA is the type of supporting agreement described in the C3 product."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR2, pp. 12–14"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1525",
+      "sourceUuid": "f9177b73-a631-4f12-b2e2-8ef3314b31c0",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1525",
+          "field": "descriptionEn",
+          "quote": "monitor, analyze, and report on the end-end service performance"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "documents service level targets"
+        }
+      ],
+      "conditions": [
+        "Der mit der Anwendung erstellte Leistungsbericht muss die in der Dienstgütevereinbarung festgelegten Ziele oder Berichtspflichten berücksichtigen."
+      ],
+      "rationale": "Für den Bericht über die Leistung eines IT-Dienstes können Zielwerte und Berichtspflichten aus der Kunden-SLA benötigt werden. Die Anwendung unterstützt ausdrücklich die Berichterstattung über die Dienstleistung.",
+      "english": {
+        "conditions": [
+          "A performance report prepared with the application must use targets or reporting obligations specified in the customer SLA."
+        ],
+        "rationale": "The application supports reporting on service performance. FitSM identifies customer SLAs as a source of the targets and reporting requirements for service reports."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR3, pp. 15–16"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1521",
+      "sourceUuid": "ed0b0165-a2a0-4c5e-a034-252dd78084fd",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1521",
+          "field": "descriptionEn",
+          "quote": "appropriate for the agreed availability targets"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "documents service level targets"
+        }
+      ],
+      "conditions": [
+        "Die Dienstgütevereinbarung enthält für den betrachteten Dienst konkrete Verfügbarkeitsziele, die in der Anwendung ausgewertet werden."
+      ],
+      "rationale": "Die Verfügbarkeitsanwendung unterstützt die Planung anhand vereinbarter Ziele. FitSM führt SLAs, die Verfügbarkeitsziele enthalten, als Eingabe dieses Arbeitsschritts auf.",
+      "english": {
+        "conditions": [
+          "The service’s SLA specifies availability targets that are evaluated in the availability application."
+        ],
+        "rationale": "The availability application supports planning against agreed availability targets. FitSM identifies SLAs containing availability commitments as an input to that work."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR4, pp. 17–18"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1524",
+      "sourceUuid": "7112b28c-674f-4816-a19c-9565fac5eabf",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1524",
+          "field": "descriptionEn",
+          "quote": "short-term service capacity planning"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "documents service level targets"
+        }
+      ],
+      "conditions": [
+        "Die kurzfristige Kapazitätsplanung legt konkrete Leistungs- oder Kapazitätsziele aus der SLA zugrunde."
+      ],
+      "rationale": "Die Anwendung unterstützt die kurzfristige Kapazitätsplanung. Nach FitSM werden Kapazitätsanforderungen unter anderem aus zugesagten Leistungszielen abgeleitet.",
+      "english": {
+        "conditions": [
+          "Short-term capacity planning uses explicit performance or capacity targets from the SLA."
+        ],
+        "rationale": "The application supports short-term capacity planning. FitSM derives capacity requirements from agreed service performance targets, among other inputs."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR5, pp. 19–20"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1524",
+      "sourceUuid": "7112b28c-674f-4816-a19c-9565fac5eabf",
+      "targetCode": "IP-1237",
+      "targetUuid": "1e45dc18-5c61-4e84-af51-db23919589e8",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1524",
+          "field": "descriptionEn",
+          "quote": "short-term service capacity planning"
+        },
+        {
+          "code": "IP-1237",
+          "field": "descriptionEn",
+          "quote": "estimates the future demand for IT capacities"
+        }
+      ],
+      "conditions": [
+        "Für den vorgesehenen Planungshorizont wird eine passende Prognose des künftigen IT-Kapazitätsbedarfs herangezogen."
+      ],
+      "rationale": "Kurzfristige Kapazitätsplanung kann die prognostizierte Auslastung als Eingabe verwenden. Das Informationsprodukt liefert eine Prognose der künftigen Kapazitätsnachfrage.",
+      "english": {
+        "conditions": [
+          "The planner uses an IT capacity demand forecast that matches the planning horizon."
+        ],
+        "rationale": "Short-term capacity planning may use predicted utilisation as an input. The capacity forecast estimates future demand for IT capacity."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR5, p. 19"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1524",
+      "sourceUuid": "7112b28c-674f-4816-a19c-9565fac5eabf",
+      "targetCode": "IP-1144",
+      "targetUuid": "06f04b18-d3ba-4c4a-9a59-42a86b32d78e",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "UA-1524",
+          "field": "descriptionEn",
+          "quote": "short-term service capacity planning"
+        },
+        {
+          "code": "IP-1144",
+          "field": "descriptionEn",
+          "quote": "Capacity Plan is used to manage the resources required to deliver IT services"
+        }
+      ],
+      "conditions": [
+        "Mit der Anwendung wird der kurzfristige Kapazitätsplan für einen IT-Dienst erstellt oder fortgeschrieben."
+      ],
+      "rationale": "FitSM nennt den Kapazitätsplan als Ergebnis der Planung. C3 weist der Anwendung ausdrücklich die kurzfristige Kapazitätsplanung für Dienste zu.",
+      "english": {
+        "conditions": [
+          "The application is used to create or update a short-term capacity plan for an IT service."
+        ],
+        "rationale": "FitSM identifies the capacity plan as a planning output. C3 explicitly assigns short-term service capacity planning to the application."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR5, p. 19"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1141",
+      "sourceUuid": "e513c109-128d-46ab-b980-84308e99131a",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1141",
+          "field": "descriptionEn",
+          "quote": "security objectives that are implemented and executed to guarantee adequate levels of confidentiality, integrity and availability of information"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "documents service level targets"
+        }
+      ],
+      "conditions": [
+        "Für einen IT-Dienst sind konkrete Schutzziele in der SLA festgelegt und müssen bei der Umsetzung der CIS-Sicherheitsziele berücksichtigt werden."
+      ],
+      "rationale": "Bei dienstbezogenen Sicherheitszielen können Zusagen aus einer Kunden-SLA verbindliche Anforderungen liefern. FitSM nennt die SLA als Eingabe zur Bestimmung dieser Anforderungen.",
+      "english": {
+        "conditions": [
+          "The service SLA contains explicit protection targets that must inform the CIS security objectives."
+        ],
+        "rationale": "For a service’s information security objectives, a customer SLA may supply agreed requirements. FitSM identifies SLAs as an input for determining them."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR6, pp. 21–22"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1128",
+      "sourceUuid": "7e96d2fc-303d-4bb5-90a1-a798ea4bb4db",
+      "targetCode": "IP-1207",
+      "targetUuid": "160bfa8e-b3de-4b65-90a7-c60870387b7e",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1128",
+          "field": "descriptionEn",
+          "quote": "CIS Security is analysed and evaluated on a continual basis in order to reach the appropriate level of security and that the residual risk is understood"
+        },
+        {
+          "code": "IP-1207",
+          "field": "descriptionEn",
+          "quote": "a description of the residual risk"
+        }
+      ],
+      "conditions": [
+        "Die aktuelle Risikobewertung des diensttragenden CIS wird mit Geltungsbereich, Ergebnissen und Restrisiko als Bericht festgehalten."
+      ],
+      "rationale": "Die laufende CIS-Sicherheitsbewertung untersucht auch das Restrisiko. Wird die aktuelle dienstbezogene Risikobewertung als Bericht dokumentiert, entspricht dies dem beschriebenen Sicherheitsrisikobericht.",
+      "english": {
+        "conditions": [
+          "The current risk assessment for the service’s CIS is documented as a report covering its scope, findings and residual risk."
+        ],
+        "rationale": "Ongoing CIS security assessment evaluates residual risk. When the current service risk assessment is documented as a report, the security risk management report captures that result."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR6, pp. 21–22"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1137",
+      "sourceUuid": "85dc257c-92e6-4ebe-9b30-b49c740d2d58",
+      "targetCode": "IP-2007",
+      "targetUuid": "fb2308ef-1f02-4281-bd79-14ca94783dac",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1137",
+          "field": "descriptionEn",
+          "quote": "including collection, reporting and sharing"
+        },
+        {
+          "code": "IP-2007",
+          "field": "descriptionEn",
+          "quote": "a detected anomaly compromising or having the ability to compromise communication, information or other electronic systems"
+        }
+      ],
+      "conditions": [
+        "Eine konkret festgestellte sicherheitsrelevante Anomalie des diensttragenden CIS wird in einem Vorfallbericht gemeldet."
+      ],
+      "rationale": "Beim Melden eines festgestellten CIS-Sicherheitsvorfalls entsteht eine Vorfallmeldung. FitSM führt Berichte über Sicherheitsereignisse und -vorfälle als Ergebnis auf.",
+      "english": {
+        "conditions": [
+          "A specific security-relevant anomaly in the service’s CIS is reported in an incident report."
+        ],
+        "rationale": "Reporting a detected CIS security incident produces an incident report. FitSM identifies reports about security events and incidents as an output."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR6, pp. 21–22"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1695",
+      "sourceUuid": "b28ffb10-56d4-4f37-a6d7-1f4d6047b26c",
+      "targetCode": "IP-1597",
+      "targetUuid": "82c0edf2-4140-4811-b48e-8536eba06de6",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1695",
+          "field": "descriptionEn",
+          "quote": "carry out and evaluate regular customer satisfaction reviews"
+        },
+        {
+          "code": "IP-1597",
+          "field": "descriptionEn",
+          "quote": "current and historical performance, breaches and weaknesses"
+        }
+      ],
+      "conditions": [
+        "Bei der Bewertung der Kundenzufriedenheit sollen Rückmeldungen mit der im Servicebericht ausgewiesenen Leistung abgeglichen werden."
+      ],
+      "rationale": "FitSM nennt relevante Serviceberichte als Grundlage der Beurteilung der Kundenzufriedenheit. Die Auswertung kann dem Kundengespräch konkrete Leistungsabweichungen gegenüberstellen.",
+      "english": {
+        "conditions": [
+          "The customer satisfaction review compares feedback with the actual performance recorded in a service report."
+        ],
+        "rationale": "FitSM identifies relevant service reports as an input to managing customer satisfaction. They provide observed service performance against which customer feedback can be discussed."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR3, p. 16 / PR7, p. 24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1489",
+      "sourceUuid": "673794c2-26dd-4f27-93d3-245917fe06c7",
+      "targetCode": "IP-1135",
+      "targetUuid": "03c1b91e-c285-47ca-bac7-19b4c2cd630f",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1489",
+          "field": "descriptionEn",
+          "quote": "to assess the complaints and to instigate corrective action if required"
+        },
+        {
+          "code": "IP-1135",
+          "field": "descriptionEn",
+          "quote": "a formal proposal for a change to be made"
+        }
+      ],
+      "conditions": [
+        "Eine geprüfte Kundenbeschwerde erfordert eine formale Änderung des Dienstes, die als Änderungsantrag eingereicht wird."
+      ],
+      "rationale": "Das Beschwerdemanagement stößt bei Bedarf Abhilfe an. FitSM nennt Änderungsanträge aus Kundenbeschwerden als mögliche Übergabe an das Änderungsmanagement.",
+      "english": {
+        "conditions": [
+          "A reviewed customer complaint requires a formal service change that is submitted as a change request."
+        ],
+        "rationale": "Complaint handling initiates corrective action when required. FitSM identifies a change request arising from a customer complaint as a possible handover to change management."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR7, pp. 23–24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1512",
+      "sourceUuid": "3d574179-fba8-4f89-9486-46b9945a82fc",
+      "targetCode": "IP-1472",
+      "targetUuid": "625d3193-6818-441b-9c92-bd75c21b0aee",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1512",
+          "field": "descriptionEn",
+          "quote": "the customer's need can be fulfilled using an existing service offering"
+        },
+        {
+          "code": "IP-1472",
+          "field": "descriptionEn",
+          "quote": "information about all live IT services, including those available for deployment"
+        }
+      ],
+      "conditions": [
+        "Bei der Ermittlung des Kundenbedarfs werden die im aktuellen Servicekatalog verfügbaren Angebote auf Eignung geprüft."
+      ],
+      "rationale": "Beim Ermitteln von Dienstanforderungen wird geprüft, ob ein vorhandenes Angebot den Kundenbedarf deckt. Der dafür benötigte aktuelle Servicekatalog ist in FitSM als Eingabe der Kundenbetreuung benannt.",
+      "english": {
+        "conditions": [
+          "While identifying a customer requirement, the offerings in the current service catalogue are checked for a suitable match."
+        ],
+        "rationale": "Service requirements identification checks whether an existing offering meets the customer’s need. FitSM lists the current service catalogue as an input to customer relationship management."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR7, pp. 23–24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1524",
+      "sourceUuid": "7112b28c-674f-4816-a19c-9565fac5eabf",
+      "targetCode": "IP-1877",
+      "targetUuid": "d3d75065-2dff-44cb-82b2-80799e56cabf",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1524",
+          "field": "descriptionEn",
+          "quote": "short-term service capacity planning"
+        },
+        {
+          "code": "IP-1877",
+          "field": "descriptionEn",
+          "quote": "performance measures of a resource against key performance indicators"
+        }
+      ],
+      "conditions": [
+        "Für die Kapazitätsplanung des Dienstes werden aktuelle oder historische Auslastungskennzahlen seiner Ressourcen gelesen."
+      ],
+      "rationale": "Für die kurzfristige Kapazitätsplanung dient die gemessene Nutzung bestehender Ressourcen als Eingabe. C3 stellt diese Angaben als Ressourcenkennzahlen bereit, sofern die erfasste Kennzahl die Auslastung misst.",
+      "english": {
+        "conditions": [
+          "Short-term service capacity planning reads current or historical utilisation KPIs for its resources."
+        ],
+        "rationale": "Short-term capacity planning uses measured utilisation of existing resources. C3 resource performance information supplies this input when the collected KPI measures utilisation."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR5, p. 19"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1525",
+      "sourceUuid": "f9177b73-a631-4f12-b2e2-8ef3314b31c0",
+      "targetCode": "IP-1188",
+      "targetUuid": "11286f19-1268-46ab-9096-e028a6884b5a",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1525",
+          "field": "descriptionEn",
+          "quote": "monitor, analyze, and report on the end-end service performance"
+        },
+        {
+          "code": "IP-1188",
+          "field": "descriptionEn",
+          "quote": "information related to service and infrastructure component availability"
+        }
+      ],
+      "conditions": [
+        "Der Bericht zur Gesamtleistung übernimmt für denselben Dienst und Zeitraum Werte aus einem vorhandenen Verfügbarkeitsbericht."
+      ],
+      "rationale": "FitSM führt Verfügbarkeitsdaten dem Serviceberichtswesen zu. Ein vorhandener Verfügbarkeitsbericht liefert der Anwendung diese Werte für den Bericht über die Gesamtleistung.",
+      "english": {
+        "conditions": [
+          "The end-to-end performance report uses availability figures from an existing report for the same service and period."
+        ],
+        "rationale": "FitSM feeds service availability data into service reporting. An existing availability report supplies those values to the application preparing an end-to-end performance report."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR3, p. 16 / PR4, pp. 17–18"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1246",
+      "sourceUuid": "398af18d-a3e6-4c9c-8ae2-e8e2c7e003b7",
+      "targetCode": "IP-1983",
+      "targetUuid": "f41cef07-cd9f-48ab-a5bc-fad9daca6b57",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1246",
+          "field": "descriptionEn",
+          "quote": "identifies the needs of existing and potential customers"
+        },
+        {
+          "code": "IP-1983",
+          "field": "descriptionEn",
+          "quote": "a pattern of user demand for IT services"
+        }
+      ],
+      "conditions": [
+        "Das Nutzungsprofil lässt sich der betrachteten Kundengruppe zuordnen und wird genutzt, um ihren Bedarf an IT-Diensten zu verstehen."
+      ],
+      "rationale": "Die Kundenbetreuung ermittelt den Bedarf an Diensten. Ein Nutzungsprofil kann dafür bereits beobachtete Nachfragemuster einer identifizierten Kundengruppe bereitstellen.",
+      "english": {
+        "conditions": [
+          "The user profile corresponds to the customer group under review and is used to understand its demand for IT services."
+        ],
+        "rationale": "Customer relationship management identifies demand for services. A user profile can provide observed patterns of demand for an identified customer group."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR7, pp. 23–24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1664",
+      "sourceUuid": "b41406d2-10d7-4362-8590-8134685eec28",
+      "targetCode": "IP-1919",
+      "targetUuid": "dfd40172-519f-4410-8e31-9dbb7fc5f073",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1664",
+          "field": "descriptionEn",
+          "quote": "continuous monitoring and oversight of the vendor’s performance to ensure compliance with contractual obligations"
+        },
+        {
+          "code": "IP-1919",
+          "field": "descriptionEn",
+          "quote": "The underpinning contract defines targets and responsibilities"
+        }
+      ],
+      "conditions": [
+        "Die Vertragsverwaltung bewertet einen externen Zulieferer für einen IT-Dienst anhand der vertraglich zugeordneten Leistungsziele."
+      ],
+      "rationale": "Die Vertragsverwaltung überwacht die vereinbarte Leistung des Lieferanten. FitSM führt die Vereinbarung mit dem externen Zulieferer als Grundlage der Lieferantenbewertung auf.",
+      "english": {
+        "conditions": [
+          "Contract administration evaluates an external supplier of an IT service against the targets assigned in its underpinning contract."
+        ],
+        "rationale": "Contract administration monitors the vendor’s agreed performance. FitSM uses the agreement with the external supplier as a basis for its evaluation."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR8, pp. 25–26"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "IP-1930",
+      "targetUuid": "e24e2bd2-9673-4fe8-a2c7-3343eb2a1a13",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "Incident Management, Request Fulfillment, Problem Management"
+        },
+        {
+          "code": "IP-1930",
+          "field": "descriptionEn",
+          "quote": "a form that is filled out in order to record details of an unusual event"
+        }
+      ],
+      "conditions": [
+        "Ein Nutzer meldet eine Dienststörung mit einem ausgefüllten Vorfallsformular an den Service Desk."
+      ],
+      "rationale": "Der Servicebetrieb übernimmt die Meldung in die Störungsbearbeitung. FitSM sieht für eingehende Störungsmeldungen ein festgelegtes Berichtsformat vor.",
+      "english": {
+        "conditions": [
+          "A user submits a completed incident report form to the service desk to report a service interruption."
+        ],
+        "rationale": "Service operation takes the submitted report into incident handling. FitSM calls for an agreed format for incoming incident reports."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR9, p. 27"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "IP-1820",
+      "targetUuid": "c383e1d1-68cf-4b6f-b34c-c7745c7daf5f",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "Incident Management, Request Fulfillment, Problem Management"
+        },
+        {
+          "code": "IP-1820",
+          "field": "descriptionEn",
+          "quote": "Configuration records are stored in a configuration management database"
+        }
+      ],
+      "conditions": [
+        "Zur Einordnung einer Störung oder zur Untersuchung eines Problems wird der Konfigurationsdatensatz des betroffenen Elements herangezogen."
+      ],
+      "rationale": "Im Servicebetrieb grenzen die Bearbeiter den betroffenen Dienst und seine Komponenten ein. FitSM nennt die CMDB als Informationsquelle für die Störungs- und Problembearbeitung.",
+      "english": {
+        "conditions": [
+          "Classifying an incident or investigating a problem requires the configuration record of the affected item."
+        ],
+        "rationale": "Service operation staff identify the affected service and components. FitSM identifies the CMDB as an information source for incident and problem handling."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR9, pp. 27–29"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR10, pp. 30–31"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "deliver and maintain services at agreed levels for business users and customers"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "documents service level targets"
+        }
+      ],
+      "conditions": [
+        "Für die Priorisierung einer Störung oder einer Serviceanfrage wird das mit dem Kunden vereinbarte Leistungsziel benötigt."
+      ],
+      "rationale": "Der Servicebetrieb richtet die Bearbeitung an vereinbarten Dienstniveaus aus. FitSM nennt die Zielwerte der Kundenvereinbarung ausdrücklich als Grundlage der Priorisierung.",
+      "english": {
+        "conditions": [
+          "Prioritising an incident or service request requires the service target agreed with the customer."
+        ],
+        "rationale": "Service operation works to agreed service levels. FitSM explicitly uses targets in the customer agreement to prioritise incidents and service requests."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR9, p. 29"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1527",
+      "sourceUuid": "4fc6c0c9-0205-4572-9059-024f28cf90ba",
+      "targetCode": "IP-1821",
+      "targetUuid": "c3d157d3-13ef-421b-8dd7-11d7319cc7d3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1527",
+          "field": "descriptionEn",
+          "quote": "receive information about application and/or infrastructure troubles/faults"
+        },
+        {
+          "code": "IP-1821",
+          "field": "descriptionEn",
+          "quote": "Each incident record documents the lifecycle of a single incident"
+        }
+      ],
+      "conditions": [
+        "Die Problemanwendung zieht dokumentierte Störungsfälle heran, um wiederkehrende Fehler zuzuordnen."
+      ],
+      "rationale": "Die Anwendung nimmt Angaben zu Störungen auf und setzt Probleme miteinander in Beziehung. FitSM verwendet die dokumentierten Einzelfälle bei der Ermittlung von Problemmustern.",
+      "english": {
+        "conditions": [
+          "The problem management application correlates recorded incidents when investigating recurrent faults."
+        ],
+        "rationale": "The application takes in fault information and relates problems to one another. FitSM uses individual incident records to identify patterns during problem investigation."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR10, pp. 30–31"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "IP-1336",
+      "targetUuid": "375bdd02-e2fb-4161-8633-f6c1aca03e80",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "Incident Management, Request Fulfillment, Problem Management"
+        },
+        {
+          "code": "IP-1336",
+          "field": "descriptionEn",
+          "quote": "Each change record documents the lifecycle of a single change"
+        }
+      ],
+      "conditions": [
+        "Das Problemmanagement prüft den Vorgang einer konkreten Änderung als mögliche Erklärung für eine neu aufgetretene Störung."
+      ],
+      "rationale": "Zur Problemerkennung muss der Servicebetrieb zeitlich oder sachlich passende Änderungen nachvollziehen. FitSM nennt die zugehörigen Änderungsdatensätze ausdrücklich als mögliche Eingabe.",
+      "english": {
+        "conditions": [
+          "Problem management examines the record of a particular change as a possible explanation for a newly observed incident."
+        ],
+        "rationale": "Service operation traces relevant changes when identifying a problem. FitSM specifically lists change records among possible sources for this investigation."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR10, p. 30"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "IP-1653",
+      "targetUuid": "912fcdf3-2927-4bef-8c4d-46e6690e8be5",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "Incident Management, Request Fulfillment, Problem Management"
+        },
+        {
+          "code": "IP-1653",
+          "field": "descriptionEn",
+          "quote": "a record that defines the content of a release"
+        }
+      ],
+      "conditions": [
+        "Bei einer Störung oder Problemuntersuchung wird geprüft, welche Bestandteile ein kürzlich bereitgestelltes Release geändert hat."
+      ],
+      "rationale": "Der Release-Datensatz beschreibt den Umfang der Bereitstellung. FitSM nennt Release-Informationen für die Störungsbehebung und Release-Datensätze zur Problemerkennung.",
+      "english": {
+        "conditions": [
+          "An incident or problem investigation examines which components were changed in a recent release."
+        ],
+        "rationale": "The release record identifies its scope. FitSM uses release information in incident resolution and release records when identifying problems."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR9, p. 29"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR10, p. 30"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR13, p. 37"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1173",
+      "sourceUuid": "82ec6fec-4ad1-4fd1-8487-ab77cc0cb9bb",
+      "targetCode": "IP-1653",
+      "targetUuid": "912fcdf3-2927-4bef-8c4d-46e6690e8be5",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1173",
+          "field": "descriptionEn",
+          "quote": "administer, process, manage, and communicate changes in service domain"
+        },
+        {
+          "code": "IP-1653",
+          "field": "descriptionEn",
+          "quote": "a record that defines the content of a release"
+        }
+      ],
+      "conditions": [
+        "Die Änderungsverwaltung gleicht den dokumentierten Umfang eines Releases mit den darin gebündelten Dienständerungen ab."
+      ],
+      "rationale": "Die Anwendung verarbeitet Dienständerungen. FitSM sieht vor, Release-Informationen bei der Änderungsbearbeitung zu verwenden und den Datensatz zur Nachprüfung der gebündelten Änderungen zu übergeben.",
+      "english": {
+        "conditions": [
+          "The change management application reconciles the recorded scope of a release with its constituent service changes."
+        ],
+        "rationale": "The application processes service changes. FitSM uses release information during change handling and supplies the release record for reviewing constituent changes after deployment."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR12, pp. 34–35"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR13, p. 37"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1062",
+      "sourceUuid": "526554f4-a096-4bed-9de6-6514b9f7c16d",
+      "targetCode": "IP-1336",
+      "targetUuid": "375bdd02-e2fb-4161-8633-f6c1aca03e80",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1062",
+          "field": "descriptionEn",
+          "quote": "synchronize different stages of software development and deployment"
+        },
+        {
+          "code": "IP-1336",
+          "field": "descriptionEn",
+          "quote": "Each change record documents the lifecycle of a single change"
+        }
+      ],
+      "conditions": [
+        "Die Software-Releaseplanung im Lebenszykluswerkzeug übernimmt freigegebene Änderungen aus deren einzelnen Änderungsdatensätzen."
+      ],
+      "rationale": "Das Lebenszykluswerkzeug verbindet Änderungsverwaltung und Releaseplanung. FitSM stellt die freigegebenen Änderungen zur Zusammenstellung des Releases bereit.",
+      "english": {
+        "conditions": [
+          "Software release planning in the lifecycle tool takes approved changes from their individual change records."
+        ],
+        "rationale": "The lifecycle tool integrates change and release management. FitSM uses approved changes to determine release scope."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR13, pp. 36–37"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1062",
+      "sourceUuid": "526554f4-a096-4bed-9de6-6514b9f7c16d",
+      "targetCode": "IP-1332",
+      "targetUuid": "36b23961-a3ca-41c9-84df-f2d46acf5090",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1062",
+          "field": "descriptionEn",
+          "quote": "synchronize different stages of software development and deployment"
+        },
+        {
+          "code": "IP-1332",
+          "field": "descriptionEn",
+          "quote": "lists all authorized changes and their planned implementation dates"
+        }
+      ],
+      "conditions": [
+        "Für die Bereitstellung eines Software-Releases gleicht das Lebenszykluswerkzeug den geplanten Termin mit dem Zeitplan freigegebener Änderungen ab."
+      ],
+      "rationale": "Das Werkzeug koordiniert Entwicklung und Bereitstellung. FitSM übergibt den Änderungszeitplan zur zeitlichen Abstimmung der Releases.",
+      "english": {
+        "conditions": [
+          "The lifecycle tool coordinates a software release date against the schedule of approved changes."
+        ],
+        "rationale": "The tool coordinates development and deployment. FitSM supplies the change schedule as a basis for release scheduling."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR12, p. 35"
+        },
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR13, pp. 36–37"
+        }
+      ]
+    },
+    {
+      "sourceCode": "UA-1062",
+      "sourceUuid": "526554f4-a096-4bed-9de6-6514b9f7c16d",
+      "targetCode": "IP-1174",
+      "targetUuid": "0e2cfcea-dcf3-46bb-8dca-3e515b46036a",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1062",
+          "field": "descriptionEn",
+          "quote": "software testing, software maintenance, change management, continuous integration, project management, and release management"
+        },
+        {
+          "code": "IP-1174",
+          "field": "descriptionEn",
+          "quote": "describes how a proposed service change will be tested"
+        }
+      ],
+      "conditions": [
+        "Die Releaseplanung einer Softwareänderung setzt die in einem Diensttestplan festgelegten Tests vor der Bereitstellung um."
+      ],
+      "rationale": "Das Lebenszykluswerkzeug integriert Softwaretests und Releaseverwaltung. FitSM verlangt, die Tests für die jeweilige Bereitstellungsstrategie festzulegen.",
+      "english": {
+        "conditions": [
+          "Release planning for a software change uses a service test plan to specify the tests required before deployment."
+        ],
+        "rationale": "The lifecycle tool integrates software testing and release management. FitSM requires testing to be defined for the selected deployment strategy."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR13, p. 36"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1987",
+      "sourceUuid": "075e5c52-4813-4b6d-8260-2c8efecad2e8",
+      "targetCode": "IP-1877",
+      "targetUuid": "d3d75065-2dff-44cb-82b2-80799e56cabf",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1987",
+          "field": "descriptionEn",
+          "quote": "The performance of the IT service provider is continually measured"
+        },
+        {
+          "code": "IP-1877",
+          "field": "descriptionEn",
+          "quote": "performance measures of a resource against key performance indicators"
+        }
+      ],
+      "conditions": [
+        "Die Verbesserungsplanung zieht die gemessene Leistung einer unterstützenden IT-Ressource heran, um ein konkretes Leistungsdefizit zu untersuchen."
+      ],
+      "rationale": "Der C3-Prozess misst die Leistung und verbessert die IT-Infrastruktur. FitSM führt Leistungsdefizite unterstützender Komponenten als Quelle für Verbesserungsmöglichkeiten auf.",
+      "english": {
+        "conditions": [
+          "Improvement planning examines the measured performance of a supporting IT resource to investigate a specific performance shortfall."
+        ],
+        "rationale": "The C3 process measures performance and improves IT infrastructure. FitSM identifies performance shortfalls in supporting components as a source of improvement opportunities."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR14, p. 39"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1105",
+      "sourceUuid": "9f47a464-8204-42ac-8be9-4504d77c1c2a",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1105",
+          "field": "descriptionEn",
+          "quote": "developing a detailed budget, compilation and revision of budget model"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Der Entwurf oder das Budgetmodell wird als eigenes Informationsprodukt geführt."
+      ],
+      "rationale": "Die Budgetaufstellung erzeugt einen detaillierten Haushalt und überarbeitet das zugehörige Modell. Beide dokumentieren die geplante Mittelverwendung.",
+      "english": {
+        "conditions": [
+          "The budget draft or its model is retained as a distinct information product."
+        ],
+        "rationale": "Budget preparation develops a detailed budget and revises its model. These outputs record planned allocations."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 5.3, PDF p. 12; 18.1, PDF p. 22"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1162",
+      "sourceUuid": "bf196983-57ab-4fff-b430-236bd7c8f361",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1162",
+          "field": "descriptionEn",
+          "quote": "Upon approval of their annual and supplementary budgets"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Bei der Mittelbindung werden die bewilligten Ansätze des laufenden Haushalts herangezogen."
+      ],
+      "rationale": "Der genehmigte Jahres- oder Nachtragshaushalt bestimmt, welche Verpflichtungen eingegangen und welche Zahlungen geleistet werden dürfen.",
+      "english": {
+        "conditions": [
+          "The current approved appropriations are consulted when funds are committed."
+        ],
+        "rationale": "The approved annual or supplementary budget establishes the basis for committing funds and making payments."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 25.1(a)–(b), PDF p. 26"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1202",
+      "sourceUuid": "871f3d25-1926-46e7-89f3-a76a589f0c35",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1202",
+          "field": "descriptionEn",
+          "quote": "A summary of all such write-offs is to be included in the annual financial statements"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Gefordert ist die Zusammenstellung der Abschreibungen für den Jahresabschluss."
+      ],
+      "rationale": "Bewilligte Abschreibungen müssen zusammengefasst und in den Jahresabschluss übernommen werden. Damit entsteht ein bestimmter Inhalt der Finanzberichterstattung.",
+      "english": {
+        "conditions": [
+          "The requirement calls for the write-off summary for the annual financial statements."
+        ],
+        "rationale": "Authorized write-offs are summarized for inclusion in the annual financial statements, creating a defined financial reporting output."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 17.1, PDF pp. 20–21"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1272",
+      "sourceUuid": "0b15fe4f-6ca0-4513-836f-9756398f80d5",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1272",
+          "field": "descriptionEn",
+          "quote": "report the income from such investments as miscellaneous income in the annual financial statements"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Der Abschluss weist den Ertrag aus den kurzfristig angelegten Beitragsmitteln aus."
+      ],
+      "rationale": "Die Anlage von Beitragsmitteln liefert den im Jahresabschluss auszuweisenden Ertrag.",
+      "english": {
+        "conditions": [
+          "The financial statements must disclose income from the short-term investment of contributed funds."
+        ],
+        "rationale": "Investing contributed funds produces an investment income figure for disclosure in the annual financial statements."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 31.2, PDF p. 31"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1483",
+      "sourceUuid": "5c0f1774-0b26-41e6-bef8-d718d58e0b60",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1483",
+          "field": "descriptionEn",
+          "quote": "Supplementary budget estimates, proposing adjustments to the approved annual budget"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Ein Nachtragsvoranschlag wird zur Prüfung oder Genehmigung eingereicht."
+      ],
+      "rationale": "Beim Überarbeiten des genehmigten Haushalts entsteht ein Nachtragsvoranschlag, der die vorgeschlagenen Änderungen festhält.",
+      "english": {
+        "conditions": [
+          "Supplementary estimates are submitted for review or approval."
+        ],
+        "rationale": "Revising an approved budget produces supplementary estimates that document the proposed adjustments."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 23.1–23.2, PDF p. 24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1667",
+      "sourceUuid": "bab92a28-57d6-4173-bfee-a621c3af58de",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1667",
+          "field": "descriptionEn",
+          "quote": "up to the limits of the provisional appropriations granted"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Für den Vorschuss wird die vorläufige Bewilligung als Berechnungsgrundlage verwendet."
+      ],
+      "rationale": "Ein Beitragsvorschuss vor der Budgetgenehmigung muss die vorläufig bewilligten Beträge berücksichtigen.",
+      "english": {
+        "conditions": [
+          "The provisional appropriation is used to calculate the advance."
+        ],
+        "rationale": "A contribution advance before budget approval depends on the amounts provisionally appropriated."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 30.3, PDF p. 31"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1668",
+      "sourceUuid": "b9cf51d6-9a96-47ec-89f6-3515e98a2890",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1668",
+          "field": "descriptionEn",
+          "quote": "in accordance with the budget appropriations and based on the cost-sharing formula"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Beitragsanteile werden aus dokumentierten Haushaltsansätzen und dem geltenden Schlüssel berechnet."
+      ],
+      "rationale": "Die Ermittlung der Beiträge benötigt die Haushaltsansätze und den genehmigten Kostenteilungsschlüssel für das betreffende Jahr.",
+      "english": {
+        "conditions": [
+          "Contributions are calculated from documented appropriations and the applicable cost-sharing formula."
+        ],
+        "rationale": "Calculating contributions uses the appropriations and approved cost-sharing formula for the relevant fiscal year."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 28.1, PDF p. 30"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1682",
+      "sourceUuid": "a7392c89-5e3e-4776-9b16-9a1d43685e54",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1682",
+          "field": "descriptionEn",
+          "quote": "assessed based on the adjusted budget appropriations"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Zur Ermittlung der Beitragsrate werden angepasste Haushaltsansätze verwendet."
+      ],
+      "rationale": "Der Mittelabruf stützt sich auf die angepassten Haushaltsansätze. Diese liefern die Beträge, auf deren Grundlage die Raten festgesetzt werden.",
+      "english": {
+        "conditions": [
+          "Adjusted appropriations are used to determine a contribution instalment."
+        ],
+        "rationale": "Contribution calls use adjusted appropriations as the financial basis for assessing instalments."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 29.1–29.3, PDF p. 30"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1861",
+      "sourceUuid": "2b45b5ac-73bb-4b15-b273-8f11cc33ed13",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1861",
+          "field": "descriptionEn",
+          "quote": "submit their budget estimates for the upcoming year"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Der Prozess erstellt und übermittelt einen Haushaltsvoranschlag."
+      ],
+      "rationale": "Der zur Prüfung vorgelegte Voranschlag dokumentiert den Finanzbedarf für das kommende Haushaltsjahr.",
+      "english": {
+        "conditions": [
+          "The process prepares and submits a budget estimate."
+        ],
+        "rationale": "The submitted estimates record the funding requested for the next fiscal year."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 18.1–18.2, PDF p. 22"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1959",
+      "sourceUuid": "f93641a2-7866-48d7-aefa-4964ceb3b3c2",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1959",
+          "field": "descriptionEn",
+          "quote": "approval of the annual budget estimates"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Die Entscheidung betrifft die vorgelegten Jahreshaushaltsansätze."
+      ],
+      "rationale": "Das beschließende Gremium benötigt die vorgelegten Schätzungen zum Jahreshaushalt für seine Genehmigungsentscheidung.",
+      "english": {
+        "conditions": [
+          "The decision concerns the submitted annual budget estimates."
+        ],
+        "rationale": "The approving body takes the submitted annual estimates as input to its budget decision."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 21.1, PDF p. 23"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1960",
+      "sourceUuid": "d26d999f-d061-432e-9f28-e09e16628353",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1960",
+          "field": "descriptionEn",
+          "quote": "one-quarter of the previous year's total operating budget"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Für die Zwischenfinanzierung ist der Vorjahreshaushalt als Berechnungsgrundlage erforderlich."
+      ],
+      "rationale": "Die Höhe der vorläufigen Betriebsmittel wird am Betriebshaushalt des Vorjahres bemessen.",
+      "english": {
+        "conditions": [
+          "The previous annual operating budget is used to calculate interim financing."
+        ],
+        "rationale": "The limit on interim operating appropriations is derived from the previous annual operating budget."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 22.1–22.2(a), PDF p. 23"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2099",
+      "sourceUuid": "ae6fa44d-7651-4437-970c-4471ce24adb4",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-2099",
+          "field": "descriptionEn",
+          "quote": "All transfers shall be recorded in the annual financial statement."
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Die Mittelübertragung wird im Jahresabschluss erfasst."
+      ],
+      "rationale": "Eine bewilligte Mittelübertragung führt zu einem Eintrag im Jahresabschluss. Dieser Eintrag dokumentiert die Veränderung des Haushalts.",
+      "english": {
+        "conditions": [
+          "The appropriation transfer is recorded in the annual financial statement."
+        ],
+        "rationale": "An approved appropriation transfer creates a financial statement entry documenting the budget change."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 26.2, PDF p. 28"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1669",
+      "sourceUuid": "4d668504-d236-4a8f-91c7-5b35e6a607be",
+      "targetCode": "CR-1198",
+      "targetUuid": "37e0f1d2-056a-4f48-a168-744d349ff274",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1669",
+          "field": "descriptionEn",
+          "quote": "maintain accurate and reliable accounting data and records"
+        },
+        {
+          "code": "CR-1198",
+          "field": "descriptionEn",
+          "quote": "full active lifecycle of records as authoritative evidence"
+        }
+      ],
+      "conditions": [
+        "Buchungsunterlagen sollen als maßgebliche Nachweise geführt und auf ihre Verlässlichkeit kontrolliert werden."
+      ],
+      "rationale": "Interne Finanzkontrollen verlangen verlässliche Buchungsunterlagen. Der Dienst verwaltet solche Nachweise während ihres aktiven Lebenszyklus.",
+      "english": {
+        "conditions": [
+          "Accounting records are to be maintained and controlled as authoritative evidence."
+        ],
+        "rationale": "Internal financial controls require reliable accounting records. The service manages these records as authoritative evidence throughout their active life."
+      }
+    },
+    {
+      "sourceCode": "BP-1457",
+      "sourceUuid": "c7b7dec0-126e-45df-b37f-ed635334401e",
+      "targetCode": "CR-1025",
+      "targetUuid": "b43a1c91-a881-48f1-8d16-90fc8ad43ee7",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1457",
+          "field": "descriptionEn",
+          "quote": "budgeting, accounting and charging requirements"
+        },
+        {
+          "code": "CR-1025",
+          "field": "descriptionEn",
+          "quote": "budgeting, cost management, general ledger, payables, receivables"
+        }
+      ],
+      "conditions": [
+        "Für die Finanzverwaltung wird eine Haushalts- oder Hauptbuchfunktion benötigt."
+      ],
+      "rationale": "Der Finanzprozess umfasst Budgetierung und Rechnungswesen. Der Finanzdienst stellt dafür Haushalts- und Hauptbuchfunktionen bereit.",
+      "english": {
+        "conditions": [
+          "Financial management requires a budgeting or general ledger function."
+        ],
+        "rationale": "Financial management includes budgeting and accounting. The service provides budget and general ledger functions for these activities."
+      }
+    },
+    {
+      "sourceCode": "BP-1016",
+      "sourceUuid": "4ec1702a-929e-42a8-807b-cb7c82e1ab47",
+      "targetCode": "CR-1025",
+      "targetUuid": "b43a1c91-a881-48f1-8d16-90fc8ad43ee7",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1016",
+          "field": "descriptionEn",
+          "quote": "accounting requirements and reporting standards"
+        },
+        {
+          "code": "CR-1025",
+          "field": "descriptionEn",
+          "quote": "general ledger"
+        }
+      ],
+      "conditions": [
+        "Buchungen werden für die Rechnungslegung in einem Hauptbuch geführt."
+      ],
+      "rationale": "Die Rechnungslegung muss den geltenden Buchführungs- und Berichtsanforderungen folgen. Die Hauptbuchfunktion kann die Buchführung dafür unterstützen.",
+      "english": {
+        "conditions": [
+          "Accounting entries are maintained in a general ledger for financial reporting."
+        ],
+        "rationale": "Accounting follows the applicable financial reporting framework. The general ledger function can support the underlying bookkeeping."
+      }
+    },
+    {
+      "sourceCode": "BP-1105",
+      "sourceUuid": "9f47a464-8204-42ac-8be9-4504d77c1c2a",
+      "targetCode": "CR-1025",
+      "targetUuid": "b43a1c91-a881-48f1-8d16-90fc8ad43ee7",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1105",
+          "field": "descriptionEn",
+          "quote": "developing a detailed budget"
+        },
+        {
+          "code": "CR-1025",
+          "field": "descriptionEn",
+          "quote": "provide functions to manage budgeting"
+        }
+      ],
+      "conditions": [
+        "Der Haushalt wird mit einer Budgetierungsfunktion geplant oder überarbeitet."
+      ],
+      "rationale": "Die Aufstellung des detaillierten Haushalts gehört zum Budgetierungsprozess. Der Finanzdienst bietet die dafür vorgesehene Budgetierungsfunktion.",
+      "english": {
+        "conditions": [
+          "The budget is planned or revised using a budgeting function."
+        ],
+        "rationale": "The process develops a detailed budget, an activity supported by the budgeting function of the financial service."
+      }
+    },
+    {
+      "sourceCode": "BP-1483",
+      "sourceUuid": "5c0f1774-0b26-41e6-bef8-d718d58e0b60",
+      "targetCode": "CR-1025",
+      "targetUuid": "b43a1c91-a881-48f1-8d16-90fc8ad43ee7",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1483",
+          "field": "descriptionEn",
+          "quote": "Supplementary budget estimates, proposing adjustments to the approved annual budget"
+        },
+        {
+          "code": "CR-1025",
+          "field": "descriptionEn",
+          "quote": "provide functions to manage budgeting"
+        }
+      ],
+      "conditions": [
+        "Für die Überarbeitung der Ansätze wird ein Budgetierungsdienst eingesetzt."
+      ],
+      "rationale": "Nachtragsansätze ändern einen genehmigten Haushalt. Die Budgetierungsfunktion kann diese Ansätze bearbeiten.",
+      "english": {
+        "conditions": [
+          "A budgeting service is used to prepare revised estimates."
+        ],
+        "rationale": "Supplementary estimates revise an approved budget. The budgeting function can be used to prepare the adjustments."
+      }
+    },
+    {
+      "sourceCode": "BP-1861",
+      "sourceUuid": "2b45b5ac-73bb-4b15-b273-8f11cc33ed13",
+      "targetCode": "CR-1025",
+      "targetUuid": "b43a1c91-a881-48f1-8d16-90fc8ad43ee7",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1861",
+          "field": "descriptionEn",
+          "quote": "submit their budget estimates for the upcoming year"
+        },
+        {
+          "code": "CR-1025",
+          "field": "descriptionEn",
+          "quote": "provide functions to manage budgeting"
+        }
+      ],
+      "conditions": [
+        "Ein Budgetierungsdienst unterstützt beim Aufstellen der einzureichenden Voranschläge."
+      ],
+      "rationale": "Das Fachverfahren kann die Ansätze für den vorzulegenden Haushaltsvoranschlag mit der Budgetierungsfunktion erstellen.",
+      "english": {
+        "conditions": [
+          "A budgeting service supports preparation of the estimates to be submitted."
+        ],
+        "rationale": "The budgeting function can prepare the estimates that the process submits for the coming year."
+      }
+    },
+    {
+      "sourceCode": "BP-1171",
+      "sourceUuid": "7cb71f5e-87c8-4517-a4a3-831e8db0ad11",
+      "targetCode": "CR-1025",
+      "targetUuid": "b43a1c91-a881-48f1-8d16-90fc8ad43ee7",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1171",
+          "field": "descriptionEn",
+          "quote": "conduct internal financial audits to assess risk exposures"
+        },
+        {
+          "code": "CR-1025",
+          "field": "descriptionEn",
+          "quote": "financial auditing processes"
+        }
+      ],
+      "conditions": [
+        "Für eine interne Finanzprüfung werden fachliche Prüfungsfunktionen des Finanzdienstes benötigt."
+      ],
+      "rationale": "Der Finanzdienst stellt Funktionen für Finanzprüfungen bereit, die bei der internen Prüfung der Risiken und Kontrollen eingesetzt werden können.",
+      "english": {
+        "conditions": [
+          "The internal financial audit requires audit functions provided by the financial service."
+        ],
+        "rationale": "The financial service provides audit functions that can assist the internal examination of risk exposures and controls."
+      }
+    },
+    {
+      "sourceCode": "BP-1272",
+      "sourceUuid": "0b15fe4f-6ca0-4513-836f-9756398f80d5",
+      "targetCode": "CR-1025",
+      "targetUuid": "b43a1c91-a881-48f1-8d16-90fc8ad43ee7",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1272",
+          "field": "descriptionEn",
+          "quote": "designate the banks where the funds for their respective bodies will be held"
+        },
+        {
+          "code": "CR-1025",
+          "field": "descriptionEn",
+          "quote": "receivables, cash management, financial consolidation"
+        }
+      ],
+      "conditions": [
+        "Die Organisation verwaltet die Bankbestände der Beitragsmittel in einem Liquiditätsdienst."
+      ],
+      "rationale": "Der Prozess steuert Bankguthaben und kurzfristige Anlagen nicht benötigter Mittel. Dafür ist die Liquiditätsverwaltung des Finanzdienstes einschlägig.",
+      "english": {
+        "conditions": [
+          "The organization manages bank balances of contributed funds through a cash management service."
+        ],
+        "rationale": "The process manages bank balances and the short-term investment of temporarily surplus funds. The cash management function supports that treasury activity."
+      }
+    },
+    {
+      "sourceCode": "BR-1001",
+      "sourceUuid": "fbb28c85-9c1b-4935-927f-7e9d6b949aee",
+      "targetCode": "BP-1457",
+      "targetUuid": "c7b7dec0-126e-45df-b37f-ed635334401e",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1001",
+          "field": "descriptionEn",
+          "quote": "records and controls commitment, obligation and expenditure of funds"
+        },
+        {
+          "code": "BP-1457",
+          "field": "descriptionEn",
+          "quote": "management of appropriated funds, budgeting, accounting and charging requirements"
+        }
+      ],
+      "conditions": [
+        "Die Rolle soll die Bindung und Verwendung bewilligter Mittel buchhalterisch überwachen."
+      ],
+      "rationale": "Die Kontenverwaltung überwacht Bindungen und Ausgaben. Das ist eine konkret benannte Aufgabe der Bewirtschaftung bewilligter Mittel.",
+      "english": {
+        "conditions": [
+          "The role is responsible for accounting control over the commitment and expenditure of appropriated funds."
+        ],
+        "rationale": "The account management role controls commitments and expenditures as part of managing appropriated funds."
+      }
+    },
+    {
+      "sourceCode": "BR-1047",
+      "sourceUuid": "4d967af6-345b-4c5e-9deb-8395de5472fc",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BR-1047",
+          "field": "descriptionEn",
+          "quote": "the planning of: medium and/or long term plans; annual budgets"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Die Rolle verwendet dokumentierte Ansätze oder Finanzberichte bei der Planung."
+      ],
+      "rationale": "Die Finanzplanung arbeitet mit Jahresbudgets und Finanzberichten. Das Informationsprodukt ermöglicht es, genau diese Planungsdaten zu benennen.",
+      "english": {
+        "conditions": [
+          "The role uses documented budget figures or financial reports when preparing plans."
+        ],
+        "rationale": "Financial planning works with annual budgets and financial reports. These documents carry the financial information used in that planning."
+      }
+    },
+    {
+      "sourceCode": "UA-1068",
+      "sourceUuid": "1615ffd4-e8c1-4cbc-9412-d37467c14092",
+      "targetCode": "BP-1669",
+      "targetUuid": "4d668504-d236-4a8f-91c7-5b35e6a607be",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1068",
+          "field": "descriptionEn",
+          "quote": "the control and audit trail tracking of user accesses and transactions"
+        },
+        {
+          "code": "BP-1669",
+          "field": "descriptionEn",
+          "quote": "maintain accurate and reliable accounting data and records"
+        }
+      ],
+      "conditions": [
+        "Die internen Finanzkontrollen prüfen Buchungen anhand eines Transaktionsprotokolls."
+      ],
+      "rationale": "Die Anwendung macht Transaktionen anhand ihrer Prüfspur nachvollziehbar. Damit kann sie die Kontrolle der Verlässlichkeit von Buchungsdaten unterstützen.",
+      "english": {
+        "conditions": [
+          "Internal financial controls check accounting entries against a transaction audit trail."
+        ],
+        "rationale": "The application tracks transaction audit trails, supporting checks on the reliability of accounting records."
+      }
+    },
+    {
+      "sourceCode": "UA-1077",
+      "sourceUuid": "3fac88e9-29f4-4950-a1e8-1f8cf070b12d",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "UA-1077",
+          "field": "descriptionEn",
+          "quote": "financial control and reporting, financial analytics"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Die Anwendung erzeugt einen Bericht über die Finanzlage oder die Haushaltsbewirtschaftung."
+      ],
+      "rationale": "Die Finanzanwendung unterstützt das Berichtswesen und kann die daraus entstehenden Finanzberichte als Informationsprodukte bereitstellen.",
+      "english": {
+        "conditions": [
+          "The application produces a report on the financial position or budget management."
+        ],
+        "rationale": "The application supports financial reporting and can produce the resulting financial reports as information products."
+      }
+    },
+    {
+      "sourceCode": "UA-1232",
+      "sourceUuid": "b8ff406d-14d8-4c58-b9de-5e5e9e8ddcc5",
+      "targetCode": "BP-1669",
+      "targetUuid": "4d668504-d236-4a8f-91c7-5b35e6a607be",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1232",
+          "field": "descriptionEn",
+          "quote": "support all financial accounting and reporting processes"
+        },
+        {
+          "code": "BP-1669",
+          "field": "descriptionEn",
+          "quote": "maintain accurate and reliable accounting data and records"
+        }
+      ],
+      "conditions": [
+        "Unterlagen aus der Finanzanwendung werden für die Kontrolle der Buchungsdaten verwendet."
+      ],
+      "rationale": "Die Anwendung unterstützt die Rechnungslegung. Ihre Buchungsunterlagen können als Grundlage der internen Finanzkontrollen dienen.",
+      "english": {
+        "conditions": [
+          "Records from the financial accounting application are used to check the accuracy of accounting data."
+        ],
+        "rationale": "The application supports financial accounting. Its accounting records can support the internal controls over their accuracy and reliability."
+      }
+    },
+    {
+      "sourceCode": "UA-1232",
+      "sourceUuid": "b8ff406d-14d8-4c58-b9de-5e5e9e8ddcc5",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "UA-1232",
+          "field": "descriptionEn",
+          "quote": "support all financial accounting and reporting processes"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Ein Finanzbericht wird mit der Rechnungslegungsanwendung erzeugt."
+      ],
+      "rationale": "Mit der Finanzanwendung erstellte Berichte dokumentieren die finanzielle Situation der Organisation.",
+      "english": {
+        "conditions": [
+          "A financial report is produced using the accounting application."
+        ],
+        "rationale": "Reports prepared through the financial accounting application document the financial position of the organization."
+      }
+    },
+    {
+      "sourceCode": "UA-1232",
+      "sourceUuid": "b8ff406d-14d8-4c58-b9de-5e5e9e8ddcc5",
+      "targetCode": "BP-2099",
+      "targetUuid": "ae6fa44d-7651-4437-970c-4471ce24adb4",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1232",
+          "field": "descriptionEn",
+          "quote": "support all financial accounting and reporting processes"
+        },
+        {
+          "code": "BP-2099",
+          "field": "descriptionEn",
+          "quote": "All transfers shall be recorded in the annual financial statement."
+        }
+      ],
+      "conditions": [
+        "Die Anwendung dient der Erfassung einer bewilligten Mittelübertragung im Abschluss."
+      ],
+      "rationale": "Mittelübertragungen sind in der Jahresrechnung zu erfassen. Die Finanzanwendung kann die vorgeschriebene Erfassung im Abschluss unterstützen.",
+      "english": {
+        "conditions": [
+          "The application records an approved appropriation transfer in the annual statement."
+        ],
+        "rationale": "Appropriation transfers must be recorded in the annual financial statement. The accounting application can support that specific reporting step."
+      }
+    },
+    {
+      "sourceCode": "UA-1232",
+      "sourceUuid": "b8ff406d-14d8-4c58-b9de-5e5e9e8ddcc5",
+      "targetCode": "BP-1202",
+      "targetUuid": "871f3d25-1926-46e7-89f3-a76a589f0c35",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1232",
+          "field": "descriptionEn",
+          "quote": "support all financial accounting and reporting processes"
+        },
+        {
+          "code": "BP-1202",
+          "field": "descriptionEn",
+          "quote": "A summary of all such write-offs is to be included in the annual financial statements"
+        }
+      ],
+      "conditions": [
+        "Für den Jahresabschluss soll die Zusammenstellung der bewilligten Abschreibungen erfasst werden."
+      ],
+      "rationale": "Genehmigte Abschreibungen fließen in den Jahresabschluss ein. Für diesen Berichtsschritt bietet die Anwendung Rechnungslegungsfunktionen.",
+      "english": {
+        "conditions": [
+          "The summary of approved write-offs is to be recorded for the annual financial statements."
+        ],
+        "rationale": "Authorized write-offs are included in the annual statements. The application provides financial reporting support for that step."
+      }
+    },
+    {
+      "sourceCode": "UA-1077",
+      "sourceUuid": "3fac88e9-29f4-4950-a1e8-1f8cf070b12d",
+      "targetCode": "BP-1202",
+      "targetUuid": "871f3d25-1926-46e7-89f3-a76a589f0c35",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1077",
+          "field": "descriptionEn",
+          "quote": "asset lifecycle management, cash and treasury management, financial control and reporting"
+        },
+        {
+          "code": "BP-1202",
+          "field": "descriptionEn",
+          "quote": "all donations must be reported in the annual financial statements"
+        }
+      ],
+      "conditions": [
+        "Die Anwendung erfasst eine genehmigte Vermögensspende für den Jahresabschluss."
+      ],
+      "rationale": "Die Anwendung unterstützt die Anlagenverwaltung und Finanzberichterstattung. Damit kann sie die vorgeschriebene Berichterstattung über Vermögensabgaben unterstützen.",
+      "english": {
+        "conditions": [
+          "The application records an authorized donation of assets for the annual statements."
+        ],
+        "rationale": "The application supports asset management and financial reporting, including the reporting step for donations of assets."
+      }
+    },
+    {
+      "sourceCode": "UA-1077",
+      "sourceUuid": "3fac88e9-29f4-4950-a1e8-1f8cf070b12d",
+      "targetCode": "BP-1272",
+      "targetUuid": "0b15fe4f-6ca0-4513-836f-9756398f80d5",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1077",
+          "field": "descriptionEn",
+          "quote": "cash and treasury management"
+        },
+        {
+          "code": "BP-1272",
+          "field": "descriptionEn",
+          "quote": "make short-term, low-risk investments of any funds not immediately needed"
+        }
+      ],
+      "conditions": [
+        "Die Finanzanwendung unterstützt die Verwaltung der Bankbestände und kurzfristigen Geldanlagen."
+      ],
+      "rationale": "Die Liquiditäts- und Treasury-Funktionen unterstützen die Verwaltung der vorübergehend nicht benötigten Beitragsmittel.",
+      "english": {
+        "conditions": [
+          "The application is used to manage bank balances and short-term investments."
+        ],
+        "rationale": "Cash and treasury management functions support the administration of temporarily surplus contributed funds."
+      }
+    },
+    {
+      "sourceCode": "BR-1045",
+      "sourceUuid": "5d898e3e-a190-443c-817b-bbcd636de13d",
+      "targetCode": "BP-1457",
+      "targetUuid": "c7b7dec0-126e-45df-b37f-ed635334401e",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1045",
+          "field": "descriptionEn",
+          "quote": "ensure an organization's activity is conducted in accordance with an integrated financial management process"
+        },
+        {
+          "code": "BP-1457",
+          "field": "descriptionEn",
+          "quote": "management of appropriated funds, budgeting, accounting and charging requirements"
+        }
+      ],
+      "conditions": [
+        "Die Rolle übernimmt im Prozess die Haushaltsbewirtschaftung und die Kontrolle ihrer Ausführung."
+      ],
+      "rationale": "Die Finanz- und Haushaltsrolle verantwortet die integrierte Haushaltsbewirtschaftung. Der Finanzmanagementprozess regelt die darin enthaltenen Budget- und Rechnungslegungsaufgaben.",
+      "english": {
+        "conditions": [
+          "The role manages budgets and oversees their execution within the process."
+        ],
+        "rationale": "The finance and budget role oversees integrated financial management, and the financial management process covers the corresponding budgeting and accounting duties."
+      }
+    },
+    {
+      "sourceCode": "BR-1045",
+      "sourceUuid": "5d898e3e-a190-443c-817b-bbcd636de13d",
+      "targetCode": "BP-1861",
+      "targetUuid": "2b45b5ac-73bb-4b15-b273-8f11cc33ed13",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1045",
+          "field": "descriptionEn",
+          "quote": "annual budgets; performance reports on financial management"
+        },
+        {
+          "code": "BP-1861",
+          "field": "descriptionEn",
+          "quote": "submit their budget estimates for the upcoming year"
+        }
+      ],
+      "conditions": [
+        "Der Rolle obliegt die Zusammenstellung der Ansätze für die Vorlage des Jahreshaushalts."
+      ],
+      "rationale": "Die Finanz- und Haushaltsrolle steuert den Jahreshaushalt und kann die Zusammenstellung der zur Vorlage bestimmten Ansätze übernehmen.",
+      "english": {
+        "conditions": [
+          "The role is assigned the preparation of estimates for submission of the annual budget."
+        ],
+        "rationale": "The finance and budget role oversees annual budgets and can be assigned preparation of the estimates that are to be submitted."
+      }
+    },
+    {
+      "sourceCode": "BR-1047",
+      "sourceUuid": "4d967af6-345b-4c5e-9deb-8395de5472fc",
+      "targetCode": "BP-1861",
+      "targetUuid": "2b45b5ac-73bb-4b15-b273-8f11cc33ed13",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1047",
+          "field": "descriptionEn",
+          "quote": "the planning of: medium and/or long term plans; annual budgets"
+        },
+        {
+          "code": "BP-1861",
+          "field": "descriptionEn",
+          "quote": "submit their budget estimates for the upcoming year"
+        }
+      ],
+      "conditions": [
+        "Die Rolle stellt die Jahresansätze für die anschließende Vorlage zusammen."
+      ],
+      "rationale": "Die Finanzplanungsrolle plant den Jahreshaushalt und kann die Voranschläge für die zuständige einreichende Stelle aufstellen.",
+      "english": {
+        "conditions": [
+          "The role prepares the annual estimates for subsequent submission."
+        ],
+        "rationale": "The financial planning role plans annual budgets and can prepare next-year estimates for the responsible submitting authority."
+      }
+    },
+    {
+      "sourceCode": "BR-1001",
+      "sourceUuid": "fbb28c85-9c1b-4935-927f-7e9d6b949aee",
+      "targetCode": "BP-2099",
+      "targetUuid": "ae6fa44d-7651-4437-970c-4471ce24adb4",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1001",
+          "field": "descriptionEn",
+          "quote": "records and controls commitment, obligation and expenditure of funds"
+        },
+        {
+          "code": "BP-2099",
+          "field": "descriptionEn",
+          "quote": "All transfers shall be recorded in the annual financial statement."
+        }
+      ],
+      "conditions": [
+        "Die Rolle verbucht eine bereits genehmigte Mittelübertragung für die Jahresrechnung."
+      ],
+      "rationale": "Die Kontenverwaltung erfasst die Mittelverwendung und erstellt Finanzberichte. Sie kann eine genehmigte Übertragung im Jahresabschluss nachweisen.",
+      "english": {
+        "conditions": [
+          "The role records an already authorized transfer of appropriations for the annual statement."
+        ],
+        "rationale": "Account management records the use of funds and prepares financial reports. It can record an authorized transfer in the annual statement."
+      }
+    },
+    {
+      "sourceCode": "BP-1161",
+      "sourceUuid": "c014e4f3-eebc-4683-878b-46fe6d97d483",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1161",
+          "field": "descriptionEn",
+          "quote": "functional level agreements detailing specific deliverables, performance standards, and financial terms"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "It describes the service, documents service level targets, and specifies the responsibilities of the IT service provider and the customer."
+        }
+      ],
+      "conditions": [
+        "Ein kundenfinanzierter IT-Dienst schließt mit seinem Kunden eine Vereinbarung über die konkret zu liefernde Leistung und messbare Dienstgüteziele."
+      ],
+      "rationale": "Für kundenfinanzierte Leistungen werden Vereinbarungen über Lieferumfang und Leistungsstandards abgeschlossen. Bei einem IT-Dienst kann eine solche Vereinbarung die konkreten Dienstgüteziele zwischen Anbieter und Kunde dokumentieren.",
+      "english": {
+        "conditions": [
+          "A customer-funded IT service provider concludes an agreement with its customer defining the service to deliver and its measurable service level targets."
+        ],
+        "rationale": "Customer-funded services establish agreements specifying deliverables and performance standards. For an IT service, such an agreement can document the service level targets agreed by the provider and customer."
+      }
+    },
+    {
+      "sourceCode": "BP-1016",
+      "sourceUuid": "4ec1702a-929e-42a8-807b-cb7c82e1ab47",
+      "targetCode": "IP-1043",
+      "targetUuid": "17fdef11-2b2f-4f91-b78c-9ba9f8239bac",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1016",
+          "field": "descriptionEn",
+          "quote": "accounting requirements and reporting standards"
+        },
+        {
+          "code": "IP-1043",
+          "field": "descriptionEn",
+          "quote": "the record of an organization's financial state"
+        }
+      ],
+      "conditions": [
+        "Die Organisation erstellt im Rahmen ihres Abschlusses eine Bilanz."
+      ],
+      "rationale": "Die Rechnungslegung erstellt einen Nachweis der finanziellen Lage. Die Finanzordnung nennt die Bilanz als Bestandteil des Abschlusses.",
+      "english": {
+        "conditions": [
+          "The organization prepares a statement of financial position as part of its accounts."
+        ],
+        "rationale": "Financial accounting produces a record of financial position. The regulations specify the statement of financial position as a component of the accounts."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 34.2–34.3, PDF p. 34"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1161",
+      "sourceUuid": "c014e4f3-eebc-4683-878b-46fe6d97d483",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1161",
+          "field": "descriptionEn",
+          "quote": "how funds are allocated, committed, and carried forward"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Für die Bindung der Kundenmittel wird die genehmigte Jahresplanung der Einnahmen und Ausgaben herangezogen."
+      ],
+      "rationale": "Kundenfinanzierte Stellen binden Mittel für ihre Leistungsvereinbarungen. Nach der Finanzordnung setzt dies die genehmigte Jahresplanung von Einnahmen und Ausgaben voraus.",
+      "english": {
+        "conditions": [
+          "The approved annual statement of planned income and expenditure is used when committing funds under a customer agreement."
+        ],
+        "rationale": "Customer-funded bodies commit funds under customer agreements. The regulations make approval of the annual statement of planned income and expenditure a prerequisite."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 27.2(a), PDF p. 29"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1171",
+      "sourceUuid": "7cb71f5e-87c8-4517-a4a3-831e8db0ad11",
+      "targetCode": "IP-1043",
+      "targetUuid": "17fdef11-2b2f-4f91-b78c-9ba9f8239bac",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1171",
+          "field": "descriptionEn",
+          "quote": "reliability and integrity of financial and operational data"
+        },
+        {
+          "code": "IP-1043",
+          "field": "descriptionEn",
+          "quote": "the record of an organization's financial state"
+        }
+      ],
+      "conditions": [
+        "Die interne Prüfung untersucht die Verlässlichkeit dokumentierter Angaben zur finanziellen Lage."
+      ],
+      "rationale": "Zur internen Finanzprüfung werden Angaben zur finanziellen Lage herangezogen, um ihre Verlässlichkeit und Integrität zu prüfen. Dieses Prüfziel nennt auch die Finanzordnung.",
+      "english": {
+        "conditions": [
+          "The internal audit examines the reliability of records of financial position."
+        ],
+        "rationale": "Internal financial audit examines information on the financial position to assess reliability and integrity, an explicit objective in the financial regulations."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 13.1(a), PDF p. 18"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1459",
+      "sourceUuid": "a2fb8429-e46b-4152-bca8-b7092efb208c",
+      "targetCode": "IP-2052",
+      "targetUuid": "bd41c559-ec3d-4bd3-934b-cfbb26d1d4e3",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1459",
+          "field": "descriptionEn",
+          "quote": "establishment and maintenance of financial governance"
+        },
+        {
+          "code": "IP-2052",
+          "field": "descriptionEn",
+          "quote": "facts about the management of budgets and finance"
+        }
+      ],
+      "conditions": [
+        "Gefordert ist die unterschriebene Jahresrechnung als Nachweis der Finanzverwaltung."
+      ],
+      "rationale": "Die Finanzverwaltung weist ihre ordnungsgemäße Durchführung im Jahresabschluss nach. Die Finanzordnung sieht dafür die jährliche Unterzeichnung der Finanzaufstellungen vor.",
+      "english": {
+        "conditions": [
+          "The signed annual financial statements are required as a governance record."
+        ],
+        "rationale": "Financial administration records its annual financial statements as evidence of governance. The financial regulations require them to be signed annually."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 3.1–3.2, PDF p. 10"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1669",
+      "sourceUuid": "4d668504-d236-4a8f-91c7-5b35e6a607be",
+      "targetCode": "IP-1043",
+      "targetUuid": "17fdef11-2b2f-4f91-b78c-9ba9f8239bac",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1669",
+          "field": "descriptionEn",
+          "quote": "maintain accurate and reliable accounting data and records"
+        },
+        {
+          "code": "IP-1043",
+          "field": "descriptionEn",
+          "quote": "the record of an organization's financial state"
+        }
+      ],
+      "conditions": [
+        "Im Rahmen der internen Finanzkontrolle werden Buchungsunterlagen zu Vermögen und Verbindlichkeiten geprüft."
+      ],
+      "rationale": "Die Finanzkontrolle prüft Buchungsunterlagen zur Vermögens- und Schuldenlage. Die Finanzordnung verlangt die Führung dieser Unterlagen und die Prüfung ihrer Verlässlichkeit.",
+      "english": {
+        "conditions": [
+          "Internal financial control examines records of the organization’s assets and liabilities."
+        ],
+        "rationale": "Financial control examines records of assets and liabilities. The financial regulations require these records to be maintained and their reliability to be verified."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 12.1(b), PDF p. 17; 12.2(c), PDF p. 18"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1925",
+      "sourceUuid": "42b07b8d-f603-4622-ac52-07245a61b5bc",
+      "targetCode": "IP-1043",
+      "targetUuid": "17fdef11-2b2f-4f91-b78c-9ba9f8239bac",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1925",
+          "field": "descriptionEn",
+          "quote": "conducted by a Board of Auditors appointed by the Council"
+        },
+        {
+          "code": "IP-1043",
+          "field": "descriptionEn",
+          "quote": "the record of an organization's financial state"
+        }
+      ],
+      "conditions": [
+        "Der Jahresabschluss wird als Eingabe für die externe Finanzprüfung vorgelegt."
+      ],
+      "rationale": "Zur externen Prüfung legt der Finanzkontrolleur laut Finanzordnung den Jahresabschluss vor. Er dokumentiert die finanzielle Situation der geprüften Organisation.",
+      "english": {
+        "conditions": [
+          "The annual financial statements are submitted for external financial audit."
+        ],
+        "rationale": "The financial regulations require the controller to submit annual accounts to the external board of auditors. They document the financial position of the audited organization."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 14.1–14.2, PDF p. 19; 35.1, PDF p. 34"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1246",
+      "sourceUuid": "398af18d-a3e6-4c9c-8ae2-e8e2c7e003b7",
+      "targetCode": "IP-2029",
+      "targetUuid": "ffa2e646-154f-4da4-a69d-3230fe98f9ea",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1246",
+          "field": "descriptionEn",
+          "quote": "the maintenance of a positive relationship with customers"
+        },
+        {
+          "code": "IP-2029",
+          "field": "descriptionEn",
+          "quote": "used to manage service contracts or agreements between an IT service provider and its customers"
+        }
+      ],
+      "conditions": [
+        "Die Kundenbetreuung ermittelt für das Gespräch aus dem Vereinbarungsportfolio, welche Leistungsvereinbarungen für diesen Kunden bestehen."
+      ],
+      "rationale": "Zur Vorbereitung eines Kundengesprächs können die für diesen Kunden bestehenden Vereinbarungen über das Vertragsportfolio ermittelt werden. FitSM setzt vorhandene Kunden-SLAs als Eingabe voraus.",
+      "english": {
+        "conditions": [
+          "Customer relationship staff consult the agreement portfolio to identify which SLAs apply to the customer before a review."
+        ],
+        "rationale": "The agreements in force for a customer can be located in the agreement portfolio when preparing a customer review. FitSM identifies existing customer SLAs as an input."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR7, pp. 23–24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1503",
+      "sourceUuid": "3809f845-5c91-4aac-87f4-aa26b4d5717a",
+      "targetCode": "CR-1126",
+      "targetUuid": "0d78bbb9-f4f7-4488-a700-cd728c9c947c",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1503",
+          "field": "descriptionEn",
+          "quote": "managing the IT infrastructure and ensuring its stability and performance"
+        },
+        {
+          "code": "CR-1126",
+          "field": "descriptionEn",
+          "quote": "discovering, configuring, managing and monitoring virtual and physical resources"
+        }
+      ],
+      "conditions": [
+        "Im technischen Betrieb werden ausdrücklich virtuelle Ressourcen überwacht oder deren Platzierung verwaltet."
+      ],
+      "rationale": "Technisches Management überwacht den stabilen Betrieb der Infrastruktur. Bei virtuellen Ressourcen übernimmt der Virtualisierungsdienst deren Verwaltung und Überwachung.",
+      "english": {
+        "conditions": [
+          "Technical operations must monitor virtual resources or manage their placement."
+        ],
+        "rationale": "Technical management maintains infrastructure stability and performance. The virtualisation service provides administration and monitoring of virtual resources."
+      }
+    },
+    {
+      "sourceCode": "BP-1503",
+      "sourceUuid": "3809f845-5c91-4aac-87f4-aa26b4d5717a",
+      "targetCode": "CR-1147",
+      "targetUuid": "f5e0a0e8-a802-4f72-9a91-9cbfb3536cd3",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1503",
+          "field": "descriptionEn",
+          "quote": "including job scheduling, backups, and routine maintenance activities"
+        },
+        {
+          "code": "CR-1147",
+          "field": "descriptionEn",
+          "quote": "auto-scaling, job scheduling, policy-based management of resource pools and clusters"
+        }
+      ],
+      "conditions": [
+        "Betriebsaufträge werden als Rechenjobs über den Workload-Managementdienst eingeplant."
+      ],
+      "rationale": "Das Einplanen von Jobs ist eine benannte Aufgabe des laufenden IT-Betriebs und eine konkrete Funktion des Dienstes zur Verwaltung von Rechenlasten.",
+      "english": {
+        "conditions": [
+          "IT operations schedules compute jobs through the workload management service."
+        ],
+        "rationale": "Job scheduling is a named IT operations control activity and a specific function of the compute workload management service."
+      }
+    },
+    {
+      "sourceCode": "BP-1651",
+      "sourceUuid": "5839365a-9c14-44d4-bca3-669b25f76d80",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1651",
+          "field": "descriptionEn",
+          "quote": "continues to understand the needs of existing customers"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "specifies the responsibilities of the IT service provider and the customer"
+        }
+      ],
+      "conditions": [
+        "Im Servicegespräch mit einem bestehenden Kunden werden dessen Bedürfnisse mit den verbindlichen Zusagen abgeglichen."
+      ],
+      "rationale": "Bei der Pflege einer bestehenden Kundenbeziehung wird geklärt, welche Leistungen zugesagt wurden. FitSM nennt die Kunden-SLA als Grundlage des Servicegesprächs.",
+      "english": {
+        "conditions": [
+          "A review with an existing customer compares their needs with the agreed service commitments."
+        ],
+        "rationale": "Maintaining an existing customer relationship includes understanding the commitments against which needs are discussed. FitSM identifies the customer SLA as an input to service reviews."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR7, pp. 23–24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1651",
+      "sourceUuid": "5839365a-9c14-44d4-bca3-669b25f76d80",
+      "targetCode": "IP-1472",
+      "targetUuid": "625d3193-6818-441b-9c92-bd75c21b0aee",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1651",
+          "field": "descriptionEn",
+          "quote": "understand the needs of existing customers and establishes relationships with potential new customers"
+        },
+        {
+          "code": "IP-1472",
+          "field": "descriptionEn",
+          "quote": "information about all live IT services, including those available for deployment"
+        }
+      ],
+      "conditions": [
+        "Im Kundengespräch wird Bedarf für Dienste ermittelt und mit dem aktuellen Leistungsangebot abgeglichen."
+      ],
+      "rationale": "Bei der Pflege und Anbahnung von Kundenbeziehungen kann der Anbieter anhand des aktuellen Katalogs ermitteln, für welche verfügbaren Dienste ein Bedarf besteht.",
+      "english": {
+        "conditions": [
+          "Customer engagement includes identifying demand and matching it to the current service offering."
+        ],
+        "rationale": "When engaging current or prospective customers, the provider can consult the current catalogue to identify available offerings relevant to their needs."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR7, pp. 23–24"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1965",
+      "sourceUuid": "009ee56c-0c76-47a2-b153-b18673034581",
+      "targetCode": "CR-1038",
+      "targetUuid": "ddbcd8b7-259e-4f4d-98fa-22e220dc5f34",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-1965",
+          "field": "descriptionEn",
+          "quote": "sharing of perspectives, ideas, experience and information related to services"
+        },
+        {
+          "code": "CR-1038",
+          "field": "descriptionEn",
+          "quote": "organize, store and retrieve information"
+        }
+      ],
+      "conditions": [
+        "Dienstbezogenes Erfahrungswissen wird geordnet gespeichert und soll für andere Beteiligte wieder auffindbar sein."
+      ],
+      "rationale": "Erfahrungen und Informationen über Dienste werden für spätere Entscheidungen zugänglich gehalten. Der Informationsmanagementdienst unterstützt das Ordnen, Speichern und Wiederfinden dieser Inhalte.",
+      "english": {
+        "conditions": [
+          "Service experience must be stored in an organised form and made retrievable for others."
+        ],
+        "rationale": "Service knowledge is made available for later decisions. The information management service supports organising, storing and retrieving those contents."
+      }
+    },
+    {
+      "sourceCode": "BP-1965",
+      "sourceUuid": "009ee56c-0c76-47a2-b153-b18673034581",
+      "targetCode": "IP-1472",
+      "targetUuid": "625d3193-6818-441b-9c92-bd75c21b0aee",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1965",
+          "field": "descriptionEn",
+          "quote": "information related to services"
+        },
+        {
+          "code": "IP-1472",
+          "field": "descriptionEn",
+          "quote": "information about all live IT services, including those available for deployment"
+        }
+      ],
+      "conditions": [
+        "Für die Wissensauskunft wird geprüft, welche IT-Dienste gegenwärtig angeboten werden oder bereitgestellt werden können."
+      ],
+      "rationale": "Das Wissensmanagement stellt Informationen zu Diensten bereit. Der aktuelle Servicekatalog kann Auskunft über angebotene und bereitstellbare Dienste geben.",
+      "english": {
+        "conditions": [
+          "The knowledge enquiry requires checking which IT services are currently offered or available for deployment."
+        ],
+        "rationale": "Knowledge management provides information about services. The current service catalogue supplies information on services that are live or available for deployment."
+      }
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "CI-1060",
+      "targetUuid": "481ac660-228f-4b12-b0c5-6c4ffa39a3f5",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "Incident Management, Request Fulfillment, Problem Management"
+        },
+        {
+          "code": "CI-1060",
+          "field": "descriptionEn",
+          "quote": "Incident Management, Service Management, Service Catalog Management, Ordering, Inventory, Customer Management, and Problem Management"
+        }
+      ],
+      "conditions": [
+        "Im laufenden Dienstbetrieb wird der ITSM-Dienst eingesetzt, um Störungen oder Probleme eines IT-Dienstes zu bearbeiten."
+      ],
+      "rationale": "Der Servicebetrieb umfasst Störungs- und Problemmanagement. Der ITSM-Dienst bietet genau diese Funktionen zur Verwaltung der an Kunden erbrachten Dienste.",
+      "english": {
+        "conditions": [
+          "Service operations uses the ITSM service to handle incidents or problems affecting a delivered IT service."
+        ],
+        "rationale": "Service operation includes incident and problem management. The ITSM service provides these functions for customer-facing IT service delivery."
+      }
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "CR-1046",
+      "targetUuid": "99b647a3-5973-4303-b2ef-b5659a802f87",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "managing the underlying technology infrastructure that supports service delivery"
+        },
+        {
+          "code": "CR-1046",
+          "field": "descriptionEn",
+          "quote": "requirements are translated into Infrastructure specific parameters"
+        }
+      ],
+      "conditions": [
+        "Für den vereinbarten Betrieb eines IT-Dienstes müssen Vorgaben in der tragenden Infrastruktur technisch umgesetzt werden."
+      ],
+      "rationale": "Der laufende Servicebetrieb verwaltet die tragende Infrastruktur. Der Infrastruktur-SMC-Dienst setzt die Vorgaben der Dienstbereitstellung in Infrastrukturparameter um.",
+      "english": {
+        "conditions": [
+          "Agreed service delivery requirements must be applied to the underlying infrastructure during operation."
+        ],
+        "rationale": "Service operation manages the underlying infrastructure. The infrastructure SMC service translates delivery requirements into infrastructure-specific parameters."
+      }
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "CR-1120",
+      "targetUuid": "f5745acf-b386-4929-84ae-84abdbc80bfd",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "deliver and maintain services at agreed levels"
+        },
+        {
+          "code": "CR-1120",
+          "field": "descriptionEn",
+          "quote": "enforce technical and business policies related to performance, quality of service, agreed service levels"
+        }
+      ],
+      "conditions": [
+        "Für einen betriebenen Dienst werden technische Regeln zur Einhaltung von Leistungs- oder Qualitätszusagen durchgesetzt."
+      ],
+      "rationale": "Der Servicebetrieb hält vereinbarte Leistungsniveaus ein. Der Richtliniendienst kann die dazu formulierten technischen Vorgaben für die betriebenen Dienste durchsetzen.",
+      "english": {
+        "conditions": [
+          "Technical rules enforcing performance or quality commitments must be applied to a running service."
+        ],
+        "rationale": "Service operation maintains agreed service levels. The policy enforcement service can enforce technical performance or quality rules for the running services."
+      }
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "IP-1657",
+      "targetUuid": "91f31c4c-fd25-4645-aa7a-f848981a31a7",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "deliver and maintain services at agreed levels"
+        },
+        {
+          "code": "IP-1657",
+          "field": "descriptionEn",
+          "quote": "process parameters of the service management processes and the operational management"
+        }
+      ],
+      "conditions": [
+        "Der laufende Betrieb richtet die Bearbeitung von Störungen nach den im Servicequalitätsplan dokumentierten Sollwerten aus."
+      ],
+      "rationale": "Der Servicequalitätsplan dokumentiert betriebliche Prozessparameter und Kennzahlen einschließlich Lösungszeiten. Der Servicebetrieb kann diese Sollwerte für die Bearbeitung von Störungen verwenden.",
+      "english": {
+        "conditions": [
+          "Service operations uses the targets recorded in the service quality plan to manage incident handling."
+        ],
+        "rationale": "The service quality plan contains operational process parameters and KPIs, including resolution times. Service operation can use these targets when handling incidents."
+      }
+    },
+    {
+      "sourceCode": "BP-2009",
+      "sourceUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569",
+      "targetCode": "CR-1015",
+      "targetUuid": "082ea3ea-24cd-4166-a24c-faafba202c30",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "BP-2009",
+          "field": "descriptionEn",
+          "quote": "Request Fulfillment, Problem Management, and Access Management"
+        },
+        {
+          "code": "CR-1015",
+          "field": "descriptionEn",
+          "quote": "process artefacts like incident, problem and change records, and the relationships among these entities"
+        }
+      ],
+      "conditions": [
+        "Für die Bearbeitung einer Dienststörung werden in der CMDB die betroffenen Komponenten oder deren Beziehungen nachgeschlagen."
+      ],
+      "rationale": "Im Störungs- und Problemmanagement lassen sich betroffene Konfigurationselemente und zugehörige Vorgänge über die CMDB ermitteln. FitSM nennt Konfigurationsinformationen als Eingang für die Fallbearbeitung.",
+      "english": {
+        "conditions": [
+          "Handling a service incident requires querying the CMDB for affected components or their relationships."
+        ],
+        "rationale": "Incident and problem management can use a CMDB to identify affected configuration items and related records. FitSM identifies configuration information as an input to incident handling."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "fitsm-2-v3-0-2",
+          "locator": "PR9, pp. 27–28"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-2013",
+      "sourceUuid": "3c0b23f8-0c58-4ddc-b637-314b6d5e49a3",
+      "targetCode": "IP-1407",
+      "targetUuid": "4d530041-9ab9-4d55-9d5c-24d75405f460",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-2013",
+          "field": "descriptionEn",
+          "quote": "ensures that new, modified or retired services meet the expectations of the business"
+        },
+        {
+          "code": "IP-1407",
+          "field": "descriptionEn",
+          "quote": "service pipeline (proposed or in development), service catalogue (live or available for deployment), and retired services"
+        }
+      ],
+      "conditions": [
+        "Bei der Überführung eines Dienstes wird sein bisheriger oder vorgesehener Lebenszyklusstatus im Portfolio geprüft."
+      ],
+      "rationale": "Der Übergang neuer, geänderter oder ausgemusterter Dienste berührt deren Lebenszyklus. Das Portfolio dokumentiert, in welcher Phase sich ein Dienst befindet.",
+      "english": {
+        "conditions": [
+          "Transitioning a service requires checking its recorded or intended lifecycle state in the portfolio."
+        ],
+        "rationale": "Transition of new, changed or retired services concerns their lifecycle. The service portfolio provides the recorded lifecycle state of the particular service."
+      }
+    },
+    {
+      "sourceCode": "UA-1190",
+      "sourceUuid": "03c9a1d1-92c6-4eaf-bdea-42cab112edbc",
+      "targetCode": "BP-1651",
+      "targetUuid": "5839365a-9c14-44d4-bca3-669b25f76d80",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1190",
+          "field": "descriptionEn",
+          "quote": "acquisition, enhancement and retention of a relationship with a customer"
+        },
+        {
+          "code": "BP-1651",
+          "field": "descriptionEn",
+          "quote": "understand the needs of existing customers and establishes relationships with potential new customers"
+        }
+      ],
+      "conditions": [
+        "Bestehende Kundenbeziehungen werden mit der CRM-Anwendung gepflegt oder Kontakte zu potenziellen Neukunden werden darin aufgebaut."
+      ],
+      "rationale": "Die CRM-Anwendung unterstützt Gewinnung und Pflege von Kundenbeziehungen. Der C3-Prozess pflegt bestehende Beziehungen und baut neue auf.",
+      "english": {
+        "conditions": [
+          "The CRM application is used to maintain existing customer relationships or establish relationships with prospective customers."
+        ],
+        "rationale": "The CRM application supports customer acquisition and retention. The C3 process maintains existing customer relationships and establishes new ones."
+      }
+    },
+    {
+      "sourceCode": "BP-1288",
+      "sourceUuid": "8e5995ec-2071-43f6-8229-b986cad83f11",
+      "targetCode": "IP-2066",
+      "targetUuid": "093ddb42-1ce1-4875-9b1d-2a9a916a9fa6",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1288",
+          "field": "descriptionEn",
+          "quote": "may seek support from other Alliance bodies or external consultants for preparing or reviewing specifications"
+        },
+        {
+          "code": "IP-2066",
+          "field": "descriptionEn",
+          "quote": "seeking support, resources, information, or actions"
+        }
+      ],
+      "conditions": [
+        "Das Team richtet eine konkrete Unterstützungsanfrage zur Spezifikation an eine andere Organisationseinheit."
+      ],
+      "rationale": "Bei komplexen Beschaffungen kann das Beschaffungsteam eine andere Stelle um Unterstützung bei der Spezifikation bitten. Die Bitte ist ein Ergebnis der Strategiearbeit.",
+      "english": {
+        "conditions": [
+          "The team sends a specific request for help with specifications to another organizational unit."
+        ],
+        "rationale": "For a complex acquisition, the procurement team may request help with the specifications from another body. The request is an output of developing the contracting strategy."
+      }
+    },
+    {
+      "sourceCode": "BP-1456",
+      "sourceUuid": "7f2aa084-9f9e-4530-96f3-08961bc0a294",
+      "targetCode": "IP-1454",
+      "targetUuid": "5db4f81b-4c0d-469b-9a49-498c2679f5df",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1456",
+          "field": "descriptionEn",
+          "quote": "establish a written agreement with the supplier"
+        },
+        {
+          "code": "IP-1454",
+          "field": "descriptionEn",
+          "quote": "legally binding agreement between two or more parties"
+        }
+      ],
+      "conditions": [
+        "Die beschaffte Leistung gehört zum IT-Servicemanagement und die Vereinbarung ist rechtsverbindlich."
+      ],
+      "rationale": "Beim förmlichen Vertragsabschluss entsteht die schriftliche Vereinbarung. Betrifft der Auftrag das IT-Servicemanagement, kann der rechtsverbindliche Vertrag als ITSM-Vertrag erfasst werden.",
+      "english": {
+        "conditions": [
+          "The procurement is for IT service management and the resulting agreement is legally binding."
+        ],
+        "rationale": "Contract finalization produces the written agreement. For an IT service management procurement the binding agreement can be recorded as an ITSM contract."
+      }
+    },
+    {
+      "sourceCode": "BP-1664",
+      "sourceUuid": "b41406d2-10d7-4362-8590-8134685eec28",
+      "targetCode": "IP-1690",
+      "targetUuid": "9b169f39-1d62-4ee7-9b97-746503f4f17b",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1664",
+          "field": "descriptionEn",
+          "quote": "ensure compliance with contractual obligations, including delivery, quality, pricing, discounts, and other key terms"
+        },
+        {
+          "code": "IP-1690",
+          "field": "descriptionEn",
+          "quote": "A PO that is entered by P&C can be for goods or services."
+        }
+      ],
+      "conditions": [
+        "Die Vertragsverwaltung gleicht Preis, Lieferung oder Abnahme mit der bereits erteilten Bestellung ab."
+      ],
+      "rationale": "Bei einem Auftrag auf Bestellung stehen Leistung und Vertragsbestandteile im Bestellformular und seinen Anlagen. Die Vertragsverwaltung verwendet sie, um die Erfüllung zu kontrollieren.",
+      "english": {
+        "conditions": [
+          "Contract administration compares pricing, delivery or acceptance with an existing purchase order."
+        ],
+        "rationale": "Under a purchase-order contract, the order and its annexes define the agreed scope and governing terms. Contract administration uses them to check supplier performance."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-hq-terms-2019",
+          "locator": "§§ 1, 3–4, p. 1; § 5, p. 2"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1885",
+      "sourceUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "targetCode": "IP-1690",
+      "targetUuid": "9b169f39-1d62-4ee7-9b97-746503f4f17b",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "preparing acquisition agreements"
+        },
+        {
+          "code": "IP-1690",
+          "field": "descriptionEn",
+          "quote": "generally used by P&C  for one-time purchases"
+        }
+      ],
+      "conditions": [
+        "Der Vertragsschluss für Waren oder Dienstleistungen erfolgt durch die Ausgabe einer Bestellung."
+      ],
+      "rationale": "Als Ergebnis einer einmaligen Beschaffung kann eine Bestellung ausgefertigt werden. Unter den allgemeinen Einkaufsbedingungen bilden Formular und einbezogene Unterlagen die Vereinbarung.",
+      "english": {
+        "conditions": [
+          "The acquisition agreement for goods or services is concluded by issuing a purchase order."
+        ],
+        "rationale": "A purchase order can be issued as the agreement for a one-time procurement. Under the general procurement terms the form and incorporated documents constitute the agreement."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-hq-terms-2019",
+          "locator": "§ 1, p. 1"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1885",
+      "sourceUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "targetCode": "IP-1041",
+      "targetUuid": "ac37d866-2cce-4ab6-890e-86ec4f67fc81",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "requesting proposals or quotations through RFPs and RFQs"
+        },
+        {
+          "code": "IP-1041",
+          "field": "descriptionEn",
+          "quote": "facts about the interaction with agencies or individuals outside of the force or organization"
+        }
+      ],
+      "conditions": [
+        "Für die Aufforderung an eine externe Stelle, ein Angebot abzugeben, wird ein eigenes Informationsprodukt modelliert."
+      ],
+      "rationale": "Bei einer Beschaffung mit einer externen Stelle entsteht eine Ausschreibung oder Preisanfrage. Sie dokumentiert die konkrete Zusammenarbeit mit dieser Stelle.",
+      "english": {
+        "conditions": [
+          "A solicitation sent to an outside agency inviting its offer is modeled as a separate information product."
+        ],
+        "rationale": "A procurement involving an outside agency can produce a request for proposals or quotations documenting that specific external interaction."
+      }
+    },
+    {
+      "sourceCode": "BP-1885",
+      "sourceUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "targetCode": "IP-1267",
+      "targetUuid": "258236c7-3876-43d2-907c-eff9a5c5ed94",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "performing quality assurance checks to verify standards are met"
+        },
+        {
+          "code": "IP-1267",
+          "field": "descriptionEn",
+          "quote": "mapping between all items authorized in the contract and all items presented to the Inspection"
+        }
+      ],
+      "conditions": [
+        "Gefordert ist eine gemeinsame Endabnahme nach Lieferung mit dokumentiertem Soll-Ist-Abgleich der Vertragspositionen."
+      ],
+      "rationale": "Bei einer vereinbarten gemeinsamen Endabnahme werden die gelieferten Positionen den Vertragspositionen gegenübergestellt. Das Prüfergebnis hält diesen Abgleich fest.",
+      "english": {
+        "conditions": [
+          "The procurement requires joint final acceptance after delivery and a documented reconciliation to the authorized contract items."
+        ],
+        "rationale": "Where joint final acceptance is part of the procurement, delivered items are reconciled to contract items. The inspection output documents that reconciliation."
+      }
+    },
+    {
+      "sourceCode": "BP-1654",
+      "sourceUuid": "54d78fcf-a289-41c3-81fc-59c75ed68bb2",
+      "targetCode": "IP-1094",
+      "targetUuid": "d98d2c50-aab5-4d73-b97e-feca5f2d09cf",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1654",
+          "field": "descriptionEn",
+          "quote": "maintain unquestionable integrity and impartiality"
+        },
+        {
+          "code": "IP-1094",
+          "field": "descriptionEn",
+          "quote": "the guiding principles"
+        }
+      ],
+      "conditions": [
+        "Eine schriftliche Beschaffungsrichtlinie legt Integrität und Gleichbehandlung als Maßstab für das Personal fest."
+      ],
+      "rationale": "Die Einkaufsstelle richtet ihr Verhalten nach den für die Organisation geltenden Integritätsgrundsätzen. Die Finanzordnung benennt Unparteilichkeit und Rechenschaftspflicht als Anforderungen im Einkauf.",
+      "english": {
+        "conditions": [
+          "A written procurement policy sets integrity and equal treatment requirements for personnel."
+        ],
+        "rationale": "Procurement staff apply the organization’s guiding integrity principles. The financial regulations specify fair treatment, integrity and accountability in procurement."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 32.1(b), (d), PDF p. 32"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1333",
+      "sourceUuid": "7378b252-32e1-4956-aeb1-5069a1f42a66",
+      "targetCode": "IP-1094",
+      "targetUuid": "d98d2c50-aab5-4d73-b97e-feca5f2d09cf",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1333",
+          "field": "descriptionEn",
+          "quote": "help ensure competitive bidding"
+        },
+        {
+          "code": "IP-1094",
+          "field": "descriptionEn",
+          "quote": "the guiding principles"
+        }
+      ],
+      "conditions": [
+        "Die Stelle wendet dokumentierte Schwellenwerte oder Ausnahmebedingungen bei der Entscheidung über eine Ausschreibung an."
+      ],
+      "rationale": "Die Regeln für den Bieterwettbewerb bestimmen laut Finanzordnung die Schwellen und die Ausnahmen. Diese Beschaffungsvorgabe dient zur Wahl des Wettbewerbsverfahrens.",
+      "english": {
+        "conditions": [
+          "Documented thresholds or exception conditions are applied when deciding whether competitive tendering is required."
+        ],
+        "rationale": "Under the financial regulations, implementing procurement rules determine competition thresholds and permitted exceptions. This policy guides application of the bidding procedure."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 32.1(a)–(c), PDF p. 32; 33.1, PDF p. 33"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1101",
+      "sourceUuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+      "targetCode": "IP-1049",
+      "targetUuid": "aaf58b21-ae3a-4c9b-b4b9-d6bafddef905",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1101",
+          "field": "descriptionEn",
+          "quote": "within the limits of awarding authority"
+        },
+        {
+          "code": "IP-1049",
+          "field": "descriptionEn",
+          "quote": "the overall system and structure of decision-making and authority within an organization"
+        }
+      ],
+      "conditions": [
+        "Vor dem Zuschlag wird die dokumentierte Zuständigkeit oder Wertgrenze der entscheidenden Stelle geprüft."
+      ],
+      "rationale": "Für die Zuschlagsentscheidung gelten delegierte Befugnisse. Ein dokumentierter Zuständigkeitsnachweis legt fest, welche Stelle bei dem Auftragswert entscheiden darf.",
+      "english": {
+        "conditions": [
+          "The decision maker’s documented award authority or value threshold is checked before award."
+        ],
+        "rationale": "A contract award must respect delegated authority. Documented governance arrangements determine which body may decide the award at the relevant value."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 32.2, PDF p. 32"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1964",
+      "sourceUuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+      "targetCode": "IP-1094",
+      "targetUuid": "d98d2c50-aab5-4d73-b97e-feca5f2d09cf",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1964",
+          "field": "descriptionEn",
+          "quote": "whose offer has been evaluated and determined as both responsive, compliant and acceptable"
+        },
+        {
+          "code": "IP-1094",
+          "field": "descriptionEn",
+          "quote": "the guiding principles"
+        }
+      ],
+      "conditions": [
+        "Die Beschaffungsstelle zieht eine dokumentierte Zulassungs- oder Gleichbehandlungsregel für die Bieterauswahl heran."
+      ],
+      "rationale": "Bei der Lieferantenauswahl sind die veröffentlichten Auswahl- und Zulassungsgrundsätze maßgeblich. Die Finanzordnung verlangt die Gleichbehandlung zugelassener Anbieter und beschreibt ihre grundsätzliche Teilnahmeberechtigung.",
+      "english": {
+        "conditions": [
+          "The procurement team applies a written eligibility or equal-treatment policy when selecting a supplier."
+        ],
+        "rationale": "Supplier selection applies the governing eligibility and evaluation principles. The financial regulations specify fair treatment of eligible suppliers and eligibility to participate."
+      },
+      "publicationEvidence": [
+        {
+          "publicationId": "nato-financial-regulations-2015",
+          "locator": "Art. 32.1(b), PDF p. 32; 32.3, PDF p. 33"
+        }
+      ]
+    },
+    {
+      "sourceCode": "BP-1653",
+      "sourceUuid": "9be931be-75e9-40d0-b680-a71eaec774e8",
+      "targetCode": "IP-1094",
+      "targetUuid": "d98d2c50-aab5-4d73-b97e-feca5f2d09cf",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1653",
+          "field": "descriptionEn",
+          "quote": "a policy requirement"
+        },
+        {
+          "code": "IP-1094",
+          "field": "descriptionEn",
+          "quote": "the guiding principles"
+        }
+      ],
+      "conditions": [
+        "Die Bedarfsfeststellung beruht auf einer konkret benannten schriftlichen Richtlinie."
+      ],
+      "rationale": "Ein konkreter Beschaffungsbedarf kann aus einer Vorgabe der Organisation entstehen. In diesem Fall liefert die benannte Richtlinie den Anlass für die Bedarfsfeststellung.",
+      "english": {
+        "conditions": [
+          "The need for procurement follows from an identified written organizational policy."
+        ],
+        "rationale": "An organizational policy requirement can give rise to a procurement need. In that case the identified policy supplies the input for recognizing the need."
+      }
+    },
+    {
+      "sourceCode": "BP-1664",
+      "sourceUuid": "b41406d2-10d7-4362-8590-8134685eec28",
+      "targetCode": "IP-1569",
+      "targetUuid": "7a05a8a9-20b6-4c6f-ab66-07bad87dd305",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "BP-1664",
+          "field": "descriptionEn",
+          "quote": "continuous monitoring and oversight of the vendor’s performance to ensure compliance with contractual obligations"
+        },
+        {
+          "code": "IP-1569",
+          "field": "descriptionEn",
+          "quote": "a contract to deliver one or more IT services"
+        }
+      ],
+      "conditions": [
+        "Ein laufender IT-Dienstleistungsvertrag dient als Prüfgrundlage für die Leistung des Anbieters."
+      ],
+      "rationale": "Der Vertragsmanager benötigt den abgeschlossenen Dienstleistungsvertrag, um die vereinbarte IT-Leistung mit der Lieferung des Anbieters zu vergleichen.",
+      "english": {
+        "conditions": [
+          "An existing IT service contract provides the benchmark for monitoring supplier performance."
+        ],
+        "rationale": "Contract administration needs the existing IT service contract to compare the supplied IT service with the agreed obligations."
+      }
+    },
+    {
+      "sourceCode": "BP-1885",
+      "sourceUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "targetCode": "IP-1919",
+      "targetUuid": "dfd40172-519f-4410-8e31-9dbb7fc5f073",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "preparing acquisition agreements"
+        },
+        {
+          "code": "IP-1919",
+          "field": "descriptionEn",
+          "quote": "a contract between an IT service provider and a third party"
+        }
+      ],
+      "conditions": [
+        "Die Beschaffung schließt für einen IT-Dienstleister einen Drittvertrag mit konkreten Verpflichtungen aus einem Kunden-SLA ab."
+      ],
+      "rationale": "Wenn ein IT-Dienstleister Teile der Leistung einkauft, kann der Beschaffungsprozess den Zuliefervertrag erstellen, der seine Dienstgütezusagen gegenüber dem Kunden absichert.",
+      "english": {
+        "conditions": [
+          "Procurement concludes a third-party agreement for an IT service provider with obligations supporting a specific customer SLA."
+        ],
+        "rationale": "When an IT service provider acquires part of the service, procurement can produce the underpinning contract that supports its service level commitments to the customer."
+      }
+    },
+    {
+      "sourceCode": "UA-1184",
+      "sourceUuid": "8f8f3615-5b73-478a-86c6-a6e7d7d85fa1",
+      "targetCode": "BP-1551",
+      "targetUuid": "5e9ab2fa-6201-4096-b801-e0b097f9a3c0",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1184",
+          "field": "descriptionEn",
+          "quote": "workflows to process requisitions and purchase documents"
+        },
+        {
+          "code": "BP-1551",
+          "field": "descriptionEn",
+          "quote": "requisitioning offices submit procurement requests through the Procurement and Contracting Information System"
+        }
+      ],
+      "conditions": [
+        "Die Bedarfsanforderung wird in einer Beschaffungsanwendung erfasst und zur Prüfung weitergereicht."
+      ],
+      "rationale": "Der Ausschreibungsbeginn umfasst Erfassung und Weiterleitung der Bedarfsanforderung. Die Anwendung unterstützt den dafür vorgesehenen Anforderungsworkflow.",
+      "english": {
+        "conditions": [
+          "The requisition is entered in a procurement application and routed for review."
+        ],
+        "rationale": "Initiating a tender includes entering and routing the requisition. The application supplies a workflow for processing these purchase requisitions."
+      }
+    },
+    {
+      "sourceCode": "UA-1184",
+      "sourceUuid": "8f8f3615-5b73-478a-86c6-a6e7d7d85fa1",
+      "targetCode": "BP-1456",
+      "targetUuid": "7f2aa084-9f9e-4530-96f3-08961bc0a294",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1184",
+          "field": "descriptionEn",
+          "quote": "production of requests for quotation and contractual documents"
+        },
+        {
+          "code": "BP-1456",
+          "field": "descriptionEn",
+          "quote": "This process results in a formal, written document"
+        }
+      ],
+      "conditions": [
+        "Das schriftliche Vertrags- oder Bestelldokument wird in der Anwendung erstellt."
+      ],
+      "rationale": "Die Beschaffungsanwendung kann das Vertragsdokument erzeugen, mit dem die Einkaufsstelle den Abschluss mit dem Lieferanten festhält.",
+      "english": {
+        "conditions": [
+          "The written contract or purchase order document is generated in the application."
+        ],
+        "rationale": "The procurement application can generate the contract document used to finalize the agreement with the supplier."
+      }
+    },
+    {
+      "sourceCode": "UA-1184",
+      "sourceUuid": "8f8f3615-5b73-478a-86c6-a6e7d7d85fa1",
+      "targetCode": "BP-1885",
+      "targetUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1184",
+          "field": "descriptionEn",
+          "quote": "from the generation of requisitions to the production of requests for quotation and contractual documents"
+        },
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "requesting proposals or quotations through RFPs and RFQs"
+        }
+      ],
+      "conditions": [
+        "Die Beschaffungsstelle nutzt die Anwendung zur Erstellung der Preisanfrage oder des Vertragsdokuments."
+      ],
+      "rationale": "Die Anwendung unterstützt Angebotsanfragen und Vertragsdokumente als konkrete Arbeitsschritte im Beschaffungsmanagement.",
+      "english": {
+        "conditions": [
+          "The procurement team uses the application to generate a request for quotation or the resulting contract document."
+        ],
+        "rationale": "The application supports requests for quotation and contract documents as specific procurement management activities."
+      }
+    },
+    {
+      "sourceCode": "UA-1077",
+      "sourceUuid": "3fac88e9-29f4-4950-a1e8-1f8cf070b12d",
+      "targetCode": "BP-1885",
+      "targetUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1077",
+          "field": "descriptionEn",
+          "quote": "inventory management procurement"
+        },
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "identifying and specifying requirements for goods and services"
+        }
+      ],
+      "conditions": [
+        "Der Prozess umfasst die Beschaffung von Lagergütern über die Einkaufsfunktion der Finanzanwendung."
+      ],
+      "rationale": "Die Finanzanwendung unterstützt Einkaufsvorgänge für Bestände. Diese Funktion kann die Beschaffung benötigter Lagergüter abwickeln.",
+      "english": {
+        "conditions": [
+          "The process purchases inventory through the finance application’s procurement function."
+        ],
+        "rationale": "The finance application supports inventory procurement and can be used to process the purchase of required stock."
+      }
+    },
+    {
+      "sourceCode": "UA-1550",
+      "sourceUuid": "f82a2f7d-5851-4785-9dad-f5243c22e4ba",
+      "targetCode": "BP-1885",
+      "targetUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1550",
+          "field": "descriptionEn",
+          "quote": "planning, procurement, reception, storage"
+        },
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "arranging and receiving the procured items"
+        }
+      ],
+      "conditions": [
+        "Die Anwendung unterstützt die Beschaffung und Eingangsbuchung von bestellten Sachgütern."
+      ],
+      "rationale": "Beschaffung und Wareneingang gehören zu den Funktionen der Versorgungsanwendung. Damit unterstützt sie den Eingang der bestellten Sachgüter.",
+      "english": {
+        "conditions": [
+          "The application supports purchasing and recording receipt of ordered supplies."
+        ],
+        "rationale": "The supply application supports procurement and goods receipt, including the receipt of items ordered through procurement management."
+      }
+    },
+    {
+      "sourceCode": "BR-1216",
+      "sourceUuid": "b1a9c624-63ab-4e7c-90c1-d6df0f2b2cd4",
+      "targetCode": "BP-1885",
+      "targetUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1216",
+          "field": "descriptionEn",
+          "quote": "inspecting products, reviewing work outputs, and identifying defects"
+        },
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "performing quality assurance checks to verify standards are met"
+        }
+      ],
+      "conditions": [
+        "Die Rolle soll die gelieferten Produkte im Rahmen der vereinbarten Abnahme prüfen."
+      ],
+      "rationale": "Die Qualitätskontrollrolle prüft Liefergegenstände auf Abweichungen. Sie kann die im Beschaffungsprozess vorgesehene Qualitätsprüfung der gelieferten Produkte übernehmen.",
+      "english": {
+        "conditions": [
+          "The role is assigned inspection of delivered products during the agreed acceptance process."
+        ],
+        "rationale": "The quality control role inspects delivered products for defects and can perform the procurement process’s quality check on those deliverables."
+      }
+    },
+    {
+      "sourceCode": "BR-1216",
+      "sourceUuid": "b1a9c624-63ab-4e7c-90c1-d6df0f2b2cd4",
+      "targetCode": "BP-1664",
+      "targetUuid": "b41406d2-10d7-4362-8590-8134685eec28",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1216",
+          "field": "descriptionEn",
+          "quote": "monitor and measure specific outputs and deliverables to verify compliance with quality standards"
+        },
+        {
+          "code": "BP-1664",
+          "field": "descriptionEn",
+          "quote": "vendor performance evaluations and ratings, providing feedback on delivery and quality levels"
+        }
+      ],
+      "conditions": [
+        "Der Qualitätskontrollrolle ist die Bewertung der vertragsgemäß zu liefernden Gegenstände zugewiesen."
+      ],
+      "rationale": "Die Qualitätskontrolle kann die Lieferqualität prüfen und der Vertragsverwaltung ihre Bewertung der vertraglich vereinbarten Liefergegenstände zuliefern.",
+      "english": {
+        "conditions": [
+          "The quality control role is assigned the assessment of specified contract deliverables."
+        ],
+        "rationale": "Quality control can inspect delivered items and contribute the quality assessment used to evaluate supplier performance against the contract."
+      }
+    },
+    {
+      "sourceCode": "BR-1219",
+      "sourceUuid": "e9cd026e-2e34-4427-8f37-e299a018f356",
+      "targetCode": "BP-1885",
+      "targetUuid": "086f99f9-38a0-4103-8652-438af4d01d17",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1219",
+          "field": "descriptionEn",
+          "quote": "project management, procurement, and training activities necessary to build or upgrade capabilities"
+        },
+        {
+          "code": "BP-1885",
+          "field": "descriptionEn",
+          "quote": "identifying and specifying requirements for goods and services"
+        }
+      ],
+      "conditions": [
+        "Bei der Entwicklung einer organisatorischen Fähigkeit ist die Rolle ausdrücklich für die Beschaffungsanforderungen zuständig."
+      ],
+      "rationale": "Die Rolle für Fähigkeitsentwicklung umfasst Beschaffungsaufgaben. Bei einem entsprechenden Projekt kann sie die Spezifikation der zu beschaffenden Güter oder Leistungen übernehmen.",
+      "english": {
+        "conditions": [
+          "In an organizational capability project the role is expressly responsible for defining procurement requirements."
+        ],
+        "rationale": "Capability development roles include procurement activities. They can be assigned specification of the goods or services needed for an organizational capability project."
+      }
     }
   ]
 }

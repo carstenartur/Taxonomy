@@ -38,8 +38,9 @@ public class CatalogueRelationPreparationApiController {
             description = "Creates or returns the matching shared preparation for the current catalogue, source roots, candidate limit and provider configuration. Model evaluation starts through explicit advance requests.")
     @PostMapping
     public ResponseEntity<Preparation> start(@RequestBody(required = false) StartRequest request) {
-        var input = request == null ? new StartRequest(null, null, null, null) : request;
-        return response(preparation.start(input.sourceRoots(), input.perSource(), input.provider(), Boolean.TRUE.equals(input.skipPublished())));
+        var input = request == null ? new StartRequest(null, null, null, null, null) : request;
+        return response(preparation.start(input.sourceRoots(), input.perSource(), input.provider(), Boolean.TRUE.equals(input.skipPublished()),
+                Boolean.TRUE.equals(input.skipInsufficientEvidence())));
     }
 
     @Operation(summary = "Read the coverage of the release installed for the active catalogue")
@@ -61,6 +62,13 @@ public class CatalogueRelationPreparationApiController {
     public ResponseEntity<ClassPathResource> fitSmIndex() {
         if (preparation.releaseCoverage().map(CatalogueReleaseCoverage::fitSm).isEmpty()) return ResponseEntity.notFound().build();
         return download(CatalogueReleaseCoverage.FITSM_RESOURCE);
+    }
+
+    @Operation(summary = "Download the editorial pair decisions and their original catalogue evidence")
+    @GetMapping(value = "/release/decisions", produces = "text/tab-separated-values")
+    public ResponseEntity<ClassPathResource> editorialDecisions() {
+        if (preparation.releaseCoverage().isEmpty()) return ResponseEntity.notFound().build();
+        return download(CatalogueReleaseCoverage.REVIEW_RESOURCE);
     }
 
     private static ResponseEntity<ClassPathResource> download(String path) {
@@ -126,5 +134,5 @@ public class CatalogueRelationPreparationApiController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
-    public record StartRequest(Set<String> sourceRoots, Integer perSource, String provider, Boolean skipPublished) {}
+    public record StartRequest(Set<String> sourceRoots, Integer perSource, String provider, Boolean skipPublished, Boolean skipInsufficientEvidence) {}
 }

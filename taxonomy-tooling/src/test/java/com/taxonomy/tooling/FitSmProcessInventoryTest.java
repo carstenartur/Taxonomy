@@ -49,6 +49,17 @@ class FitSmProcessInventoryTest {
                 .containsEntry("mappedStatementCount", 1).containsEntry("openStatementCount", 27);
         assertThat(FlatJson.pretty(result)).doesNotContain("sourceText");
         assertThat(FlatJson.pretty(FitSmProcessInventory.assemble(items, prepared, ledger, true))).contains("sourceText");
+        var detailed = new ArrayList<String>();
+        detailed.add(ledger.getFirst() + "\tcoverage\treasonDe\treasonEn");
+        for (String line : ledger.subList(1, ledger.size())) {
+            detailed.add(line + (line.endsWith("-") ? "\tUNMAPPED" : "\tPARTIAL") + "\tTeil geprüft\tReviewed scope");
+        }
+        var scoped = FitSmProcessInventory.assemble(items, prepared, detailed, false);
+        assertThat(scoped).containsEntry("partiallyMappedStatementCount", 1);
+        assertThat(FlatJson.pretty(scoped)).contains("Reviewed scope", "Teil geprüft");
+        detailed.set(1, detailed.get(1).replace("UNMAPPED", "FULL"));
+        assertThatThrownBy(() -> FitSmProcessInventory.assemble(items, prepared, detailed, false))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Invalid FitSM coverage");
         var wrongDirection = new ArrayList<>(ledger);
         wrongDirection.set(14, wrongDirection.get(14).replace("-\t-", "BP-1246\tIP-1472"));
         assertThatThrownBy(() -> FitSmProcessInventory.assemble(items, prepared, wrongDirection, false))

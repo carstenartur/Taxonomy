@@ -18,10 +18,11 @@ public record CatalogueReleaseCoverage(int catalogueNodes, int nodesWithSourceRe
         int relationsWithPublicationEvidence, int nispMatches, FitSmReview fitSm) {
 
     public static final String RESOURCE = "data/catalogue-release-coverage-v1.json";
+    public static final String REVIEW_RESOURCE = "catalogue-relations/editorial-review.tsv";
     public static final String FITSM_RESOURCE = "data/fitsm-process-inventory-v1.json";
     private static final Optional<CatalogueReleaseCoverage> REPORT = load();
 
-    public record FitSmReview(int processes, int statements, int mappedStatements, int openStatements) { }
+    public record FitSmReview(int processes, int statements, int mappedStatements, int openStatements, int partiallyMappedStatements) { }
 
     public static Optional<CatalogueReleaseCoverage> forCatalogue(List<RootCatalogueSnapshot> roots) {
         if (REPORT.isEmpty()) return Optional.empty();
@@ -60,8 +61,10 @@ public record CatalogueReleaseCoverage(int catalogueNodes, int nodesWithSourceRe
                 throw new IllegalArgumentException("FitSM inventory belongs to a different edition");
             }
             var summary = new FitSmReview(count(review, "processCount"), count(review, "statementCount"),
-                    count(review, "mappedStatementCount"), count(review, "openStatementCount"));
-            if (summary.mappedStatements() + summary.openStatements() != summary.statements()) {
+                    count(review, "mappedStatementCount"), count(review, "openStatementCount"),
+                    review.has("partiallyMappedStatementCount") ? count(review, "partiallyMappedStatementCount") : 0);
+            if (summary.mappedStatements() + summary.openStatements() != summary.statements()
+                    || summary.partiallyMappedStatements() > summary.mappedStatements()) {
                 throw new IllegalArgumentException("Inconsistent FitSM review totals");
             }
             return summary;
