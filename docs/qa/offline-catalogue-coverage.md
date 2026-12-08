@@ -1,8 +1,39 @@
 # Abdeckung der vorinstallierten C3-Katalogbeziehungen
 
+## Aktuelle Messung vom 8. Dezember 2026 · 374 Hypothesen
+
+Der Audit `BundledCatalogueCoverageAudit` hat mit dem produktiven Planer beide Ausgaben der C3-Arbeitsmappe vom 25. August 2025 ausgewertet. Er hat alle 374 mitgelieferten Richtungspaare gegen die beiden vollständigen Kandidatenlisten abgeglichen. Der Lauf verwendete alle Wurzeln, die lexikalische Suche und sechs Kandidaten je zulässigem Ausgangselement. Für die Orientierung ist die Richtung von Quelle zu Ziel Teil der Paaridentität. Das geprüfte Paket hat die SHA-256-Prüfsumme `42b961842b32231370ab47db5a878a939a6ebe7ed752e65fe520b903e5404600`.
+
+| Gerichtete Paare | Gesamt | Unterstützt und mitgeliefert | Belege in Einzelprüfung unzureichend | Ohne dokumentierte Einzelentscheidung |
+|---|---:|---:|---:|---:|
+| Zweisprachiger Standardplan | 8.958 | 255 | 104 | 8.599 |
+| Plan mit englischer Originalausgabe | 8.958 | 248 | 63 | 8.647 |
+| In beiden Plänen | 5.226 | 216 | 59 | 4.951 |
+| In mindestens einem Plan | 12.690 | 287 | 108 | 12.295 |
+| Zusätzliche Einzelprüfungen außerhalb beider Pläne | 90 | 87 | 3 | 0 |
+
+Die neue GUI-Vorbereitung überspringt in der Standardeinstellung die 255 veröffentlichten Paare der zweisprachigen Liste. Für die optionale lokale Prüfung verbleiben 8.703 Paare. Darunter sind auch die 104 zuvor untersuchten Richtungen mit unzureichenden Belegen. Der Audit dokumentiert diese Einschätzung für die Redaktion. Er erzeugt daraus keine lokale Projektentscheidung. Die 87 unterstützten Paare außerhalb beider Ranglisten sind wie die übrigen Paketvorschläge in der Live-Vorschau verfügbar, wenn die Endpunkte und die Anwendungsbedingungen zum Bedarf passen.
+
+Die 374 Hypothesen berühren 363 verschiedene Katalogelemente. Die Arbeitsmappe kennzeichnet 60 dieser Elemente als Entwurf. 99 Hypothesen enthalten mindestens einen solchen Endpunkt. Externe Publikationen stützen 15 der mitgelieferten Hypothesen mit einer konkreten Belegstelle. Dabei sind sieben C3-Geschäftsprozesse vertreten. Im getrennten Quellenindex stehen alle 408 C3-Prozesse. Der FitSM-Index umfasst die 86 Eingaben und Ergebnisse aller 14 FitSM-Prozesse der verwendeten Ausgabe. Für zwölf dieser Aussagen ist eine typisierte C3-Zuordnung hinterlegt.
+
+Mit JDK 25 lässt sich die Paarprüfung aus dem Repository-Stamm wiederholen.
+
+```bash
+./mvnw -pl taxonomy-knowledge -am -Dtest=BundledCatalogueCoverageAudit \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+Der Audit schreibt `summary.txt`, `pairs.tsv` und `literal-references.tsv` unter `taxonomy-knowledge/target/catalogue-coverage/`. Die Paartabelle enthält 12.780 eindeutige gerichtete Paare einschließlich der zusätzlichen Einzelprüfungen. Über Quell- und Zielcode lassen sich die 374 positiven Zeilen den Belegen, Anwendungsbedingungen und externen Fundstellen im Paket zuordnen.
+
+[Release-Verfahren und Quellen](../dev/CATALOGUE_RELEASE_PREPARATION.md) · [Anwendungsfall und Bedienung](../de/KATALOGVORBEREITUNG.md) · [Geprüfte Hypothesen](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json)
+
+## Historischer Prüfstand vom 8. Dezember 2026 · 363 Hypothesen
+
+Die folgenden Messungen, Laufzeitangaben und Testprotokolle dokumentieren die erste Erweiterung von 16 auf 363 Hypothesen. Die oben stehende Messung berücksichtigt die elf später aufgenommenen Richtungen und das Auslassen bereits veröffentlichter Paare in der neuen Vorbereitung.
+
 Stand 8. Dezember 2026, aufbauend auf PR #1677, Commit `3d8a66fac02fbd98d713e85f849de3b129c92622`. Der Bestand enthält **363 gerichtete, fachlich begründete Hypothesen**. Die 16 ursprünglichen Einträge sind inhaltlich identisch erhalten, 347 sind hinzugekommen. Das Paket umfasst 194 verschiedene Ausgangsknoten, 217 verschiedene Zielknoten und insgesamt 361 Knoten. Sieben Endpunktpaare haben unabhängig begründete Beziehungen in beiden Richtungen. Damit sind 356 verschiedene Endpunktpaare vertreten, wenn man die Richtung außer Acht lässt.
 
-## Gemessene Abdeckung
+### Gemessene Abdeckung
 
 Gezählt wurde mit dem produktiven `CatalogueRelationCandidates.select` und den gebundenen Snapshots beider mitgelieferten Arbeitsmappen. Die Einstellungen waren alle Quellwurzeln, sechs Kandidaten pro Ausgangsknoten und lexikalische Suche ohne Embeddings. Der installierte Standard verwendet die zweisprachige Arbeitsmappe. Die Planungsfunktion berücksichtigt den englischen und den deutschen Text sowie die Hierarchie. Dadurch kann sich die Rangfolge ändern, obwohl die Originalfelder und UUIDs gleich sind.
 
@@ -29,7 +60,7 @@ Die Arbeitsmappen enthalten 2.564 Elemente mit UUID und acht zusätzliche virtue
 | IP · Informationsprodukte | 0 | 0 | 0 | 0 |
 | UA · Anwendungen | 375 | 166 | 114 | 116 |
 
-## Originalquellen und redaktionelle Prüfung
+### Originalquellen und redaktionelle Prüfung
 
 Die englische C3-Arbeitsmappe vom 25. August 2025 ist die Quelle für die fachliche Aussage über jedes konkrete Element. Jede Hypothese identifiziert beide Zeilen über Code und UUID und enthält je einen wörtlichen Auszug aus `descriptionEn`, insgesamt 726 Auszüge. Hinzu kommen Begründung und Anwendungsbedingung in Deutsch und Englisch. Alle 726 Auszüge müssen sich auch in der zweiten Arbeitsmappe wörtlich an den bezeichneten Stellen finden. Verweise und Quellenangaben der einzelnen Elemente bleiben in den Arbeitsmappen nachvollziehbar. Die Ableitung der konkreten Beziehung ist eine redaktionelle Aussage des Projekts. Die Ausgangsdaten enthalten keine autoritative Tabelle dieser 363 Einzelbeziehungen.
 
@@ -42,7 +73,7 @@ Die beiden Manifest-Prüfsummen sind `6b19743eff1487a76ea3e5b788d90831ba1705da31
 
 [Originalarbeitsmappe](../../taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx) · [Zweisprachige Ausgabe](../../taxonomy-knowledge/src/main/resources/data/bilingual/C3_Taxonomy_Catalogue_25AUG2025.xlsx) · [Installiertes JSON](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json) · [Einzelentscheidungen mit Belegstellen](../../taxonomy-knowledge/src/test/resources/catalogue-relations/editorial-review.tsv)
 
-### Beispiele, die bei der Auswahl den Unterschied machen
+#### Beispiele, die bei der Auswahl den Unterschied machen
 
 | Gerichtetes Paar | Befund |
 |---|---|
@@ -53,7 +84,7 @@ Die beiden Manifest-Prüfsummen sind `6b19743eff1487a76ea3e5b788d90831ba1705da31
 | `UA-1526` und `CR-1165` | Die Pipeline im Serviceportfolio erfasst geplante Dienste. Der vorgeschlagene technische Dienst verarbeitet Daten in einer Pipeline. Ein gemeinsames Wort reicht für die Abhängigkeit nicht aus. |
 | `BP-1072` und `IP-1158` | Der englische Produkttitel „Evaluation Reports“ ist allgemein. Der gebundene Katalog führt das Produkt unter `IP-2140` (ETEE Reports). Die Zuordnung als Bericht einer Architekturbewertung wurde verworfen. |
 
-## Laufzeit, lokale Entscheidungen und ADMBw
+### Laufzeit, lokale Entscheidungen und ADMBw
 
 Die Versionsstruktur bleibt `schemaVersion: 1` und `id: c3-starter-v1`. Die veröffentlichte Vorbereitungs-ID wird aus dem Inhalt abgeleitet. Beim Update erhält der erweiterte Bestand daher eine neue ID. Eingefrorene Analyseentscheidungen und bereits erzeugte Projektvorschläge tragen ihre Kopie des Belegs. Der erweiterte Bestand schreibt keine Projektbeziehung und keine lokale Vorbereitung in die Datenbank. Die optionale Admin-Vorbereitung behält die reguläre Planung samt Laufbudget. Die Voreinstellung von zehn begrenzt die Modellanfragen pro Bedienlauf. Ein Modellaufruf kann mehrere Paare bearbeiten. Die Offline-Vorschau erfordert keinen solchen Lauf. Ein Pakettreffer erhöht ihren Zähler für lokal abgeschlossene Bewertungen nicht.
 
@@ -72,7 +103,7 @@ Die folgenden Prüfungen beziehen sich auf die vier Review-Anmerkungen zu PR #16
 
 Ein Index über beide Endpunkte und die Hypothesen-ID begrenzt die Arbeit bei wiederholten Zugriffen auf die betroffenen Kanten. Die Paketgröße ist von der Obergrenze für einzelne eingefrorene Vorschauen entkoppelt. Die auszuliefernde JSON-Datei ist 442.587 Bytes groß und belegt im Knowledge-JAR komprimiert 91.335 Bytes (89,2 KiB). Ihre SHA-256-Prüfsumme lautet `fd3fcb93fd3802158497790102b82f7bedce66a845c06a8b51739eeb1ef95a81`. Der Mikrobenchmark misst das Binden und die anschließende Endpunktauswahl nach der Erfassung der Arbeitsmappen, ohne Datenbank, Suchranking oder HTTP. Auf dem für diese Prüfung verwendeten HotSpot 25.0.5 mit zwei aktiven Prozessoren ergaben 31 neue Bindungen einen Median von 4,102 ms und ein 95. Perzentil von 4,954 ms. 10.001 warme Abfragen für `UA-1168` mit zwei Treffern lagen bei 2,263 µs im Median und 3,986 µs am 95. Perzentil. Dies sind lokale Messwerte für diesen Zugriffspfad.
 
-### Verhalten einer frischen Installation
+#### Verhalten einer frischen Installation
 
 Ein lokal gestartetes ausführbares Spring-Boot-Paket wurde mit leerer HSQLDB, aktivierten Feature-JARs, regulärer Anmeldung, abgeschalteten Embeddings und ohne generativen Endpunkt geprüft. Auf die Anforderung „Gehaltsabrechnung und Personalverwaltung: Gehälter, Abzüge und Leistungen für Beschäftigte berechnen.“ lieferte die Vorschau genau `UA-1604 USES CR-1036`. Belegtexte, deutsche und englische Erläuterungen und Bedingungen stimmten mit der Paketdatei überein. Über die reguläre API wurde daraus ein Projektvorschlag mit Status `PENDING`. Der Endpunkt für lokale Vorbereitungen meldete HTTP 204.
 
@@ -80,7 +111,7 @@ Beim Anwendungsfall Vorfallregistrierung erreicht die englische Beschreibung von
 
 Bei „Gemeldete Dienstvorfälle registrieren und den gesamten Lebenszyklus jedes Vorfalls in einer eigenen Akte verfolgen“ blieb die Vorschau im ersten Paketlauf leer. Die unbeschränkte lexikalische Suche ordnete die Anwendung zwar auf Rang eins ihrer Wurzel ein, erreichte bei ihr aber nur 14,20 % gewichtete Wortabdeckung. Die Live-Vorschau hatte keinen qualifizierenden Treffer zum Starten der Beziehungssuche. Im bestehenden Suchvokabular bindet jetzt die deutsche Tätigkeitsphrase „Dienstvorfälle registrieren“ an Code und UUID der Anwendung. Der Änderung liegt dieselbe Katalogzeile zugrunde, die die Registrierung von Vorfällen in der Servicedomäne beschreibt. Im frisch gepackten und installierten Boot-JAR lieferte der ursprüngliche Satz fünf Hypothesen, darunter genau einmal die gesuchte Beziehung zur Vorfallsakte. Die Übernahme über die reguläre API lieferte HTTP 200 und einen Projektvorschlag mit Status `PENDING` samt zweisprachigem Beleg. Bei Beschränkung auf Informationsprodukte, bei einer reinen Glossarerwähnung und bei einer Akte mit Datumsfeld ohne Dienststörung blieb die Vorschau jeweils leer. Der Gehaltsabrechnungsfall lieferte weiterhin genau seinen einen Treffer. Die Prüfung erfolgte mit der regulären Suchschwelle und Kandidatenplanung.
 
-## Lokal reproduzieren
+### Lokal reproduzieren
 
 Im angewendeten Checkout mit JDK 25 ausführen. Der Maven Wrapper kann bei gefülltem lokalen Artefaktcache mit `-o` arbeiten.
 
