@@ -396,10 +396,19 @@ class DecisionExportScopeTest {
         var rejected = new RelationSearchModel.SourceAssessment(noContribution, List.of(), "Outside this requirement.", null);
         var verification = new RelationSearchModel.Decision(target.id(), RelationSearchModel.Outcome.VERIFIED, "Consumes the original.",
                 "requirement", RelationSearchModel.Necessity.REQUIRED, "", "", "Verified rationale.", "");
-        var edge = new RelationSearchModel.Edge(contribution, target, "CONSUMES", RelationSearchModel.Direction.INCOMING, verification);
+        var catalogue = new PreparedRelationGraph.Hypothesis("origin", target.id(), null, source.id(), null, "CONSUMES",
+                List.of(), List.of("Requires a retained copy."), "Proposed condition.", "preparation-1", null, null, null);
+        var check = new RelationSearchModel.ConditionAssessment(0, RelationSearchModel.Applicability.SATISFIED,
+                "Frozen", "The saved copy satisfies this condition.");
+        var edge = new RelationSearchModel.Edge(contribution, target, "CONSUMES", RelationSearchModel.Direction.INCOMING,
+                verification.withPreparedEvidence(List.of(new RelationSearchModel.PreparedEvidence(catalogue, List.of(check)))));
+        var question = new RelationSearchModel.Unfinished(source.id(), "PRODUCES", RelationSearchModel.Direction.INCOMING,
+                List.of(target.id()), "UNRESOLVED", "Which participant supplies the copy?", null, "BP", QuestionOwner.ARCHITECTURE);
+        var queued = new RelationSearchModel.Unfinished("CP", "USES", RelationSearchModel.Direction.OUTGOING,
+                List.of(target.id()), "BUDGET_LIMIT", "");
         var raw = new RelationSearchReport(2, StableIdentityHash.sha256("Frozen requirement"), CandidateCohort.REVIEW_POLICY,
-                List.of(accepted, rejected), new RelationSearchModel.Result(List.of(edge), List.of(), List.of(), 0, 0, 0),
-                1, 2, 0, List.of(), "");
+                List.of(accepted, rejected), new RelationSearchModel.Result(List.of(edge), List.of(question, queued), List.of(), 0, 0, 0),
+                1, 2, 0, List.of("Saved warning."), "Saved stop.");
         var unclosed = new RelationSearchModel.Decision(target.id(), RelationSearchModel.Outcome.VERIFIED, "Consumes the original.",
                 "requirement", RelationSearchModel.Necessity.REQUIRED, "", "", "Unclosed claim.", "Open issue?");
         var disputed = new RelationSearchModel.Edge(contribution, target, "CONSUMES", RelationSearchModel.Direction.OUTGOING, unclosed);
@@ -410,7 +419,7 @@ class DecisionExportScopeTest {
         var input = input(Map.of()).withCandidateReview(CandidateTreeEvidence.from("Frozen requirement", 4, raw));
         var report = generate(input, null);
         var tree = report.scope().decisionTree();
-        assertThat(tree.candidateReview()).isEqualTo(new DecisionTreeOverview.ReviewCounts(4, 2, 1, 1));
+        assertThat(tree.candidateReview()).isEqualTo(new DecisionTreeOverview.ReviewCounts(4, 2, 1, 1, "Saved stop.", List.of("Saved warning.")));
         assertThat(report.executiveSummary().conciseConclusion()).contains("2 of 4", "1 with contributions");
         assertThat(tree.rows()).allMatch(row -> row.score() == null);
         var supported = tree.rows().stream().filter(row -> row.code().equals(source.id())).findFirst().orElseThrow();
@@ -419,6 +428,15 @@ class DecisionExportScopeTest {
         assertThat(supported.finding().evidenceText(false)).contains("Frozen", "Only after approval", "Saved rationale.",
                 "Still open?", "CP-looking → CONSUMES → BP-looking", "Verified rationale.");
         var nodes = new com.taxonomy.reporting.render.decision.DecisionNodeEvidence(report);
+        for (String endpoint : List.of(source.id(), target.id())) {
+            assertThat(nodes.node(endpoint).evidence().text()).contains("Only after approval", "Requires a retained copy.",
+                    "origin / preparation-1", "“Frozen”", "The saved copy satisfies this condition.");
+        }
+        assertThat(supported.finding().openRelationships()).containsExactly(question);
+        assertThat(nodes.node(target.id()).row().finding().openRelationships()).isEmpty();
+        assertThat(supported.finding().evidenceText(false)).contains("Open relationship question", "incoming", "Architecture", question.question());
+        assertThat(report.warnings()).contains("Candidate review stop reason: Saved stop.", "Candidate review warning: Saved warning.");
+        assertThat(report.leadingLeaves()).isEmpty();
         assertThat(nodes.linkedReasonCodes()).containsExactlyInAnyOrder(source.id(), target.id(), noContribution.id());
         assertThat(nodes.node(noContribution.id()).evidence().text()).isEqualTo("Outside this requirement.");
         var mixed = generate(input(Map.of(source.id(), 0.5)).withCandidateReview(input.candidateReview()), null);
@@ -429,7 +447,7 @@ class DecisionExportScopeTest {
         var selected = generate(input, compact("CP")).scope().decisionTree();
         assertThat(selected.candidateReview().admitted()).isNull();
         assertThat(selected.rows()).noneMatch(row -> row.code().equals(target.id()));
-        assertThat(selected.rows()).allMatch(row -> row.finding().relationships().isEmpty());
+        assertThat(selected.rows()).allMatch(row -> row.finding().relationships().isEmpty() && row.finding().openRelationships().isEmpty());
     }
 
     @Test

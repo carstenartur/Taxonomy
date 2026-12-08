@@ -22,6 +22,11 @@ import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.exchange.backup.PortableJsonPayloads;
 import com.taxonomy.dto.ProductCoverageGap;
 import com.taxonomy.dto.RelationHypothesisDto;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.RelationSearchModel;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.dto.ViewContext;
@@ -131,6 +136,57 @@ class DecisionRationaleSnapshotReportTest {
             }
         }
         verifyNoInteractions(catalogue);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void relationQuestionsAndStopDiagnosticsReachVisioWithOrWithoutAPassageRegister(boolean modern) throws Exception {
+        var repository = mock(RequirementAnalysisSnapshotRepository.class);
+        var codec = new PortfolioJsonCodec(new tools.jackson.databind.ObjectMapper());
+        var build = mock(com.taxonomy.architecture.decision.DecisionReportBuildMetadataService.class);
+        when(build.current()).thenReturn(new com.taxonomy.architecture.decision.DecisionReportBuildMetadataService.BuildMetadata("1", "commit"));
+        var reports = new DecisionRationaleReportService(null, null, build, "UTC");
+        var service = new DecisionRationaleSnapshotReportService(repository, codec, reports);
+        var snapshot = snapshot("MOCK", "model-a", "taxonomy-sha", "prompt-sha", "main", "commit-a", AnalysisStatus.PARTIAL);
+        var analysis = reportableAnalysis();
+        analysis.setScores(Map.of());
+        analysis.setReasons(Map.of());
+        analysis.setProductCoverageGaps(List.of());
+        var open = new RelationSearchModel.Unfinished("CP", "SUPPLIES", RelationSearchModel.Direction.OUTGOING, List.of(),
+                "UNRESOLVED", "Who receives the copy?");
+        var search = new RelationSearchReport(2, StableIdentityHash.sha256("immutable requirement"), CandidateCohort.REVIEW_POLICY,
+                List.of(), new RelationSearchModel.Result(List.of(), List.of(open), List.of(), 0, 0, 0), 1, 1, 0,
+                List.of("Source warning."), "Review stopped here.");
+        if (modern) {
+            analysis.setRelationSearchReport(search);
+            analysis.setCandidateCohortSize(1);
+            analysis.freezeRequirementEvidence("immutable requirement");
+        } else {
+            var view = new RequirementArchitectureView();
+            view.setRelationSearchReport(search);
+            analysis.setArchitectureView(view);
+        }
+        when(snapshot.getAnalysisPayload()).thenReturn(codec.write(analysis));
+        when(repository.findByIdAndProjectIdAndScopeKey(eq("snapshot-1"), eq(41L), anyString())).thenReturn(Optional.of(snapshot));
+        var report = service.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH);
+        assertThat(report.leadingLeaves()).isEmpty();
+        assertThat(report.scope().decisionTree().candidateReview().reviewed()).isZero();
+        assertThat(report.scope().decisionTree().rows()).singleElement().satisfies(row -> {
+            assertThat(row.finding().state()).isEqualTo(com.taxonomy.reporting.api.document.DecisionTreeOverview.State.QUESTIONED);
+            assertThat(row.finding().openRelationships()).containsExactly(open);
+        });
+        var beans = new org.springframework.beans.factory.support.DefaultListableBeanFactory();
+        var renderer = new com.taxonomy.reporting.render.decision.DecisionRationaleVisioRenderer(
+                beans.getBeanProvider(com.taxonomy.export.VisioDiagramService.class),
+                beans.getBeanProvider(com.taxonomy.export.VisioPackageBuilder.class));
+        var bytes = renderer.render(ReportRenderContext.ofPayload(report)).bytes();
+        var pages = new StringBuilder();
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry())
+                if (entry.getName().matches("visio/pages/page[0-9]+\\.xml"))
+                    pages.append(new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        assertThat(pages.toString()).contains("Who receives the copy?", "Review stopped here.", "Source warning.");
     }
 
     @Test

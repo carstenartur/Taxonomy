@@ -92,7 +92,9 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         put(documentProperties, "reportStatus", report.status());
         documentProperties.put("taxonomy.analysisComplete", VisioProperty.bool(report.scope().analysisComplete()));
         documentProperties.put("taxonomy.selectionComplete", VisioProperty.bool(report.scope().selectionComplete()));
-        boolean omittedWarnings = !report.warnings().isEmpty()
+        var reviewed = report.scope().decisionTree().candidateReview();
+        var shownWarnings = reviewed == null ? List.<String>of() : reviewed.diagnostics(german);
+        boolean omittedWarnings = !shownWarnings.containsAll(report.warnings())
                 || report.architecture() != null && !report.architecture().unresolvedGaps().isEmpty();
         var losses = omittedWarnings ? List.of(new VisioLoss("document",
                 metadata == null || metadata.analysisSnapshotId() == null ? "" : metadata.analysisSnapshotId(),
@@ -137,8 +139,11 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             case NO_RESULT -> labels.noResult();
         };
         lines.add(labels.documentStatus() + ": " + status);
-        if (report.scope().decisionTree().candidateReview() != null)
-            lines.add(report.scope().decisionTree().candidateReview().summary(german));
+        var reviewed = report.scope().decisionTree().candidateReview();
+        if (reviewed != null) {
+            lines.add(reviewed.summary(german));
+            lines.addAll(reviewed.diagnostics(german));
+        }
         lines.add((german ? "Analyse im Berichtsumfang: " : "Analysis in report scope: ")
                 + (report.scope().analysisComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));
         lines.add((german ? "Auswahl: " : "Selection: ")
@@ -148,8 +153,8 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         if (metadata != null && metadata.requirementVersionNumber() != null)
             lines.add(labels.requirementVersion() + ": " + metadata.requirementVersionNumber());
         if (omittedWarnings) {
-            lines.add(german ? "Gespeicherte Hinweise sind in dieser Zeichnung nicht enthalten."
-                    : "Recorded warnings are not included in this drawing.");
+            lines.add(german ? "Weitere gespeicherte Hinweise sind in dieser Zeichnung nicht enthalten."
+                    : "Additional recorded warnings are not included in this drawing.");
             lines.add(german ? "Prüfen Sie den vollständigen JSON- oder Word-Bericht desselben Snapshots."
                     : "Review the complete JSON or Word report for the same snapshot.");
         }

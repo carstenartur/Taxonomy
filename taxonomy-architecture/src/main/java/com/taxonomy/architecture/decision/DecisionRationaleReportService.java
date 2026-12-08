@@ -461,6 +461,7 @@ public class DecisionRationaleReportService {
         List<String> warnings = new ArrayList<>(buildWarnings(
                 input, viewContext, completeness, scores, recordedReasons, leaves,
                 nodesByCode.keySet(), childrenMap, productCoverageGaps, german));
+        if (reviewCounts != null) warnings.addAll(reviewCounts.diagnostics(german));
         Instant generatedAt = Instant.now();
 
         TaxonomyCatalogueMetadataService.CatalogueMetadata catalogue =

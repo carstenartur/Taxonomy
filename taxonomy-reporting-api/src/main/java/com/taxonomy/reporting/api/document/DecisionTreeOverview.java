@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.api.document;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.RelationSearchModel;
 import com.taxonomy.reporting.api.decision.DecisionReportScope;
 
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport.*;
@@ -17,7 +18,24 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
     }
 
     /** Counts within the exported roots. The admitted denominator is unknown for a subset or a legacy run. */
-    public record ReviewCounts(Integer admitted, int reviewed, int withContributions, int contributions) {
+    public record ReviewCounts(Integer admitted, int reviewed, int withContributions, int contributions,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) String stopReason,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> warnings) {
+        public ReviewCounts(Integer admitted, int reviewed, int withContributions, int contributions) {
+            this(admitted, reviewed, withContributions, contributions, null, List.of());
+        }
+        public ReviewCounts {
+            stopReason = stopReason == null || stopReason.isBlank() ? null : stopReason;
+            warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        }
+        public List<String> diagnostics(boolean german) {
+            var result = new ArrayList<String>();
+            if (stopReason != null) result.add((german ? "Abbruchgrund der Kandidatenprüfung: " : "Candidate review stop reason: ") + stopReason);
+            for (var warning : warnings)
+                result.add((german ? "Hinweis aus der Kandidatenprüfung: " : "Candidate review warning: ") + warning);
+            return result;
+        }
+
         public String summary(boolean de) {
             String total = admitted == null ? "" : (de ? " von " : " of ") + admitted;
             int counted = admitted == null ? reviewed : admitted;
@@ -46,8 +64,18 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
     }
 
     public record Contribution(String text, String quote, String condition) {}
+    /** Source-bound catalogue applicability, distinct from the model's relationship condition. */
+    public record CatalogueCondition(String hypothesisId, String preparationId, int conditionIndex, String condition,
+            RelationSearchModel.Applicability disposition, String quote, String rationale) {}
     public record Relation(String source, String type, String target, String quote, String condition, String necessity,
-                           String rationale, String alternativeGroup) {
+                           String rationale, String alternativeGroup,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) String contributionSource,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) String contributionCondition,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List<CatalogueCondition> catalogueConditions) {
+        public Relation {
+            catalogueConditions = catalogueConditions == null ? List.of() : List.copyOf(catalogueConditions);
+        }
+
         String qualifier(boolean german) {
             String kind = switch (Objects.toString(necessity, "")) {
                 case "REQUIRED" -> german ? "erforderlich" : "required";
@@ -60,21 +88,27 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
     }
     public record Finding(State state, Double suitability, String rationale, String question,
                           List<Contribution> contributions, List<Relation> relationships,
-                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementNodeAssessment> assessments) {
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementNodeAssessment> assessments,
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RelationSearchModel.Unfinished> openRelationships) {
         public Finding(State state, Double suitability, String rationale, String question, List<Contribution> contributions, List<Relation> relationships) {
-            this(state, suitability, rationale, question, contributions, relationships, List.of());
+            this(state, suitability, rationale, question, contributions, relationships, List.of(), List.of());
         }
 
         public Finding withUnknownWeight(double rawSuitability) {
-            return new Finding(state, rawSuitability, rationale, question, contributions, relationships, assessments);
+            return new Finding(state, rawSuitability, rationale, question, contributions, relationships, assessments, openRelationships);
         }
 
         public Finding withAssessments(List<RequirementNodeAssessment> values) {
-            return new Finding(state, suitability, rationale, question, contributions, relationships, values);
+            return new Finding(state, suitability, rationale, question, contributions, relationships, values, openRelationships);
+        }
+
+        public Finding withOpenRelationships(List<RelationSearchModel.Unfinished> questions) {
+            return new Finding(state, suitability, rationale, question, contributions, relationships, assessments, questions);
         }
 
         public Finding {
             Objects.requireNonNull(state);
+            openRelationships = openRelationships == null ? List.of() : List.copyOf(openRelationships);
             assessments = assessments == null ? List.of() : List.copyOf(assessments);
             contributions = contributions == null ? List.of() : List.copyOf(contributions);
             relationships = relationships == null ? List.of() : List.copyOf(relationships);
@@ -82,10 +116,12 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
         public Finding(State state) { this(state, null, null, null, List.of(), List.of()); }
 
         public String label(boolean german) {
-            return suitability == null ? state.label(german)
+            String status = suitability == null ? state.label(german)
                     : (german ? "Eignung " : "Suitability ") + com.taxonomy.dto.AnalysisPercentages.display(suitability)
                             + " · " + State.WEIGHT_UNKNOWN.label(german)
                             + (state == State.WEIGHT_UNKNOWN ? "" : " · " + state.label(german));
+            return openRelationships.isEmpty() || state == State.QUESTIONED ? status
+                    : status + (german ? " · Offene Beziehungsfrage" : " · Open relationship question");
         }
 
         public String evidenceText(boolean german) {
@@ -101,7 +137,28 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
                 parts.add(relation.source() + " → " + relation.type() + " → " + relation.target()
                         + (qualifier.isEmpty() ? "" : " (" + qualifier + ")")
                         + " · “" + relation.quote() + "”" + conditionText(relation.condition(), german)
+                        + (relation.contributionCondition() == null || relation.contributionCondition().isBlank() ? ""
+                                : (german ? " · Bedingung des Quellbeitrags" : " · Source contribution condition")
+                                        + " (" + relation.contributionSource() + "): " + relation.contributionCondition())
                         + (relation.rationale() == null || relation.rationale().isBlank() ? "" : " · " + relation.rationale()));
+                for (var check : relation.catalogueConditions()) {
+                    parts.add((german ? "Geprüfte Katalogbedingung" : "Verified catalogue condition")
+                            + " (" + check.hypothesisId() + " / " + check.preparationId() + "): " + check.condition()
+                            + " · “" + check.quote() + "” · " + check.rationale());
+                }
+            }
+            for (var work : openRelationships) {
+                String owner = work.questionOwner() == null ? "" : switch (work.questionOwner()) {
+                    case ARCHITECTURE -> german ? " · Architektur" : " · Architecture";
+                    case REQUIREMENT_AUTHOR -> german ? " · Anforderungsverfasser" : " · Requirement author";
+                };
+                String direction = work.direction() == null ? "" : work.direction() == RelationSearchModel.Direction.INCOMING
+                        ? (german ? " · eingehend" : " · incoming") : (german ? " · ausgehend" : " · outgoing");
+                parts.add((german ? "Offene Beziehungsfrage" : "Open relationship question") + " · " + work.sourceId()
+                        + (work.type() == null || work.type().isBlank() ? "" : " · " + work.type()) + direction
+                        + (work.targets().isEmpty() ? "" : " · " + String.join(", ", work.targets())) + owner + ": " + work.question()
+                        + (work.reason() == null || work.reason().isBlank() ? "" : " · " + work.reason()));
+
             }
             for (var assessment : assessments) {
                 String status = switch (assessment.evidenceStatus()) {
