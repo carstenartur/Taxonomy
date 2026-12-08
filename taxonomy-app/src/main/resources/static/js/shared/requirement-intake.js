@@ -366,7 +366,7 @@
         if (!hasReviewText(state.options.textElement)) return;
         window.clearTimeout(state.timer);
         // An explicit retry can recover a failed lookup for unchanged text.
-        if (state.response?.value.status === 'UNAVAILABLE') state.response = null;
+        if (state.response && state.response.value.status !== 'COMPLETE') state.response = null;
         var cancellation = state.cancellation;
         state.section.focus();
         await review(state);

@@ -186,9 +186,11 @@ test('Text prüfen reviews the current text independently of required save field
       window.TaxonomyArchitectureLifecycleApi = {
         async reviewRequirementIntake({text}) {
           window.reviewed.push(text);
-          if (text === 'Prüfung wiederholen' && window.reviewed.filter(value => value === text).length === 1)
-            throw Error('temporary failure');
-          return {status:'COMPLETE', scope, candidates:[], inputHash:await window.TaxonomyRequirementIntake.inputHash(text)};
+          const attempt = window.reviewed.filter(value => value === text).length;
+          const retryStatus = ['UNAVAILABLE','FAILED','PARTIAL','COMPLETE'][attempt - 1];
+          const status = text === 'Prüfung wiederholen' ? retryStatus : 'COMPLETE';
+          if (status === 'UNAVAILABLE') throw Error('temporary failure');
+          return {status, scope, candidates:[], inputHash:await window.TaxonomyRequirementIntake.inputHash(text)};
         }
       };
       const form = document.querySelector('form');
@@ -203,13 +205,16 @@ test('Text prüfen reviews the current text independently of required save field
     const review = page.getByRole('button', {name:'Text prüfen',exact:true});
     const section = page.getByRole('region', {name:'Anforderungsprüfung'});
     await text.fill('Prüfung wiederholen');
-    await review.click();
-    await section.getByText('Die Prüfung ist unvollständig', {exact:false}).waitFor({timeout:4000});
-    assert.equal(await section.evaluate(el => el.contains(document.activeElement)), true);
-    assert.deepEqual(await page.evaluate(() => window.commands), []);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await review.click();
+      await section.getByText('Die Prüfung ist unvollständig', {exact:false}).waitFor({timeout:4000});
+      assert.equal(await page.evaluate(() => window.reviewed.length), attempt);
+      assert.equal(await section.evaluate(el => el.contains(document.activeElement)), true);
+      assert.deepEqual(await page.evaluate(() => window.commands), []);
+    }
     await review.click();
     await section.getByText('Wählen Sie', {exact:false}).waitFor({timeout:4000});
-    assert.deepEqual(await page.evaluate(() => window.reviewed), ['Prüfung wiederholen','Prüfung wiederholen']);
+    assert.deepEqual(await page.evaluate(() => window.reviewed), Array(4).fill('Prüfung wiederholen'));
     await section.locator('[data-intake-choice="NEW"]').click();
     await page.getByRole('button',{name:'Auswahl speichern', exact:true}).click();
     assert.equal(await reason.evaluate(el => document.activeElement === el && el.validity.valueMissing), true);
@@ -222,6 +227,6 @@ test('Text prüfen reviews the current text independently of required save field
     assert.deepEqual(await page.evaluate(() => window.commands), []);
     await page.getByRole('button',{name:'Auswahl speichern',exact:true}).click();
     await page.waitForFunction(() => window.commands.length === 1, {timeout:4000});
-    assert.deepEqual(await page.evaluate(() => window.reviewed), ['Prüfung wiederholen','Prüfung wiederholen','Geänderter Text']);
+    assert.deepEqual(await page.evaluate(() => window.reviewed), [...Array(4).fill('Prüfung wiederholen'),'Geänderter Text']);
   } finally { await page.close(); }
 });
