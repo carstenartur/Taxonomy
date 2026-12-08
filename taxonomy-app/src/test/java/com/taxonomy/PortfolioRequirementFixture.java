@@ -215,10 +215,10 @@ final class PortfolioRequirementFixture {
 
     void submitVersion() {
         By choice = By.cssSelector("#newVersionForm [data-intake-choice='CHANGE']");
-        boolean alreadyVisible = page.driver().findElements(choice).stream().anyMatch(WebElement::isDisplayed);
-        if (!alreadyVisible) click(By.cssSelector("#newVersionForm button[type='submit']"));
+        By submit = By.cssSelector("#newVersionForm button[type='submit']");
+        click(submit);
         click(choice);
-        if (alreadyVisible) click(By.cssSelector("#newVersionForm button[type='submit']"));
+        click(submit);
     }
 
     static Map<String,Object> lifecycleContext() {

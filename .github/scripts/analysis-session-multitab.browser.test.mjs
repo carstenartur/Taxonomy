@@ -169,3 +169,64 @@ test('native event streams use the requested workspace and nested application pa
     assert.deepEqual(pins,{implicit:'analysis-A',private:'working-B',shared:''});
   } finally {await context.close();}
 });
+
+test('Text prüfen reviews the current text independently of required save fields and reveals the result', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 600 } });
+  try {
+    const template = await readFile(path.join(resources, 'templates/requirement-detail.html'), 'utf8');
+    const form = template.match(/<form id="newVersionForm"[\s\S]*?<\/form>/)?.[0];
+    assert.ok(form);
+    await page.setContent('<html lang="de"><body>' + form + '</body></html>');
+    await page.addScriptTag({path: path.join(resources, 'static/js/shared/requirement-intake.js')});
+    await page.evaluate(() => {
+      const scope = {repositoryId:'repo', workspaceId:'work', branch:'draft'};
+      window.TaxonomyArchitectureWorkflow = {getScope:() => scope};
+      window.reviewed = [];
+      window.commands = [];
+      window.TaxonomyArchitectureLifecycleApi = {
+        async reviewRequirementIntake({text}) {
+          window.reviewed.push(text);
+          const attempt = window.reviewed.filter(value => value === text).length;
+          const retryStatus = ['UNAVAILABLE','FAILED','PARTIAL','COMPLETE'][attempt - 1];
+          const status = text === 'Prüfung wiederholen' ? retryStatus : 'COMPLETE';
+          if (status === 'UNAVAILABLE') throw Error('temporary failure');
+          return {status, scope, candidates:[], inputHash:await window.TaxonomyRequirementIntake.inputHash(text)};
+        }
+      };
+      const form = document.querySelector('form');
+      window.TaxonomyRequirementIntake.attach(form, {textElement:form.querySelector('#versionText'), projectId:7});
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const command = await window.TaxonomyRequirementIntake.prepare(form, {text:form.querySelector('#versionText').value}, 7);
+        if (command) window.commands.push(command.choice);
+      });
+    });
+    const text = page.locator('#versionText'), reason = page.locator('#changeReason');
+    const review = page.getByRole('button', {name:'Text prüfen',exact:true});
+    const section = page.getByRole('region', {name:'Anforderungsprüfung'});
+    await text.fill('Prüfung wiederholen');
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await review.click();
+      await section.getByText('Die Prüfung ist unvollständig', {exact:false}).waitFor({timeout:4000});
+      assert.equal(await page.evaluate(() => window.reviewed.length), attempt);
+      assert.equal(await section.evaluate(el => el.contains(document.activeElement)), true);
+      assert.deepEqual(await page.evaluate(() => window.commands), []);
+    }
+    await review.click();
+    await section.getByText('Wählen Sie', {exact:false}).waitFor({timeout:4000});
+    assert.deepEqual(await page.evaluate(() => window.reviewed), Array(4).fill('Prüfung wiederholen'));
+    await section.locator('[data-intake-choice="NEW"]').click();
+    await page.getByRole('button',{name:'Auswahl speichern', exact:true}).click();
+    assert.equal(await reason.evaluate(el => document.activeElement === el && el.validity.valueMissing), true);
+    assert.deepEqual(await page.evaluate(() => window.commands), []);
+
+    await reason.fill('Fachliche Änderung');
+    await text.fill('Geänderter Text');
+    await review.click();
+    await section.locator('[data-intake-choice="NEW"]').click();
+    assert.deepEqual(await page.evaluate(() => window.commands), []);
+    await page.getByRole('button',{name:'Auswahl speichern',exact:true}).click();
+    await page.waitForFunction(() => window.commands.length === 1, {timeout:4000});
+    assert.deepEqual(await page.evaluate(() => window.reviewed), [...Array(4).fill('Prüfung wiederholen'),'Geänderter Text']);
+  } finally { await page.close(); }
+});
