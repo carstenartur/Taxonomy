@@ -164,7 +164,22 @@ public class RetainedCataloguePreview {
         }
 
         public Ranking query(String businessText, Set<String> roots) {
-            return rank(businessText, roots, PREVIEW_PER_ROOT, true);
+            return interactiveQueries(businessText, roots).apply(businessText);
+        }
+
+        /** Every lexical lane shares the evidence from the exact wording in the editor. */
+        public java.util.function.Function<String, Ranking> interactiveQueries(String original, Set<String> roots) {
+            String wording = DeferredDesignChoice.catalogueWording(original);
+            var query = index.liveQuery(wording);
+            return passage -> {
+                if (original.equals(passage)) {
+                    var scores = wording.isBlank() ? java.util.Optional.<Map<String, Double>>empty()
+                            : semantic.scores(index, snapshot, wording);
+                    return projection(query.whole(roots, PREVIEW_PER_ROOT, scores), scores.isPresent());
+                }
+                return projection(query.passage(DeferredDesignChoice.catalogueWording(passage),
+                        roots, PREVIEW_PER_ROOT), false);
+            };
         }
 
         /** Direct, all-depth review candidates. Wrappers cannot consume the per-root review budget. */

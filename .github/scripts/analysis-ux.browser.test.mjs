@@ -3160,6 +3160,69 @@ async function liveWritingPage(viewport) {
     return page;
 }
 
+test('live status distinguishes the three captured Hannover fragment nodes from direct search hits', async () => {
+    const capture = JSON.parse(await readFile(new URL('../../docs/testing/evidence/live-requirement-workspace/catalogue-preview-after.json', import.meta.url), 'utf8'))
+        .find(entry => entry.case === 'fragment');
+    assert.equal(capture.directCount, 0);
+    assert.equal(capture.candidates.length, 3);
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        await page.evaluate(capture => {
+            window.TaxonomyAnalysisScope.read = () => ({taxonomyRoots:[], mode:'FULL'});
+            window.AnalysisApi.preview = async () => ({
+                method:capture.method, catalogueRevision:capture.catalogueRevision, semanticRevision:1,
+                nodes:capture.candidates.map(row => ({code:row.code, nameDe:row.name, score:row.score,
+                    taxonomyRoot:row.code.split('-')[0], architectureCandidate:true, retrievalProvenance:row.provenance})),
+                associations:[], relationships:[]
+            });
+        }, capture);
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill(await readFile(new URL('../../docs/testing/municipal-acceptance/inputs/HANNOVER-1283.txt', import.meta.url), 'utf8'));
+        await expect(page.locator('#analysisPreviewStatus')).toHaveText(
+            'Lokale Textsuche · Direkte Treffer: 0 · Aus Bausteinen: 3 · Erfasste Beziehungen: 0');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-node')).toHaveCount(3);
+        await expect(page.locator('#analysisPreviewEmptyActions')).toBeHidden();
+    } finally { await finish(page); }
+});
+
+test('empty live preview leads from the editor to the source options and the available full analysis', async () => {
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        await page.evaluate(() => {
+            const preview = window.AnalysisApi.preview;
+            window.AnalysisApi.preview = payload => payload.businessText === 'Archive photos'
+                ? preview(payload) : Promise.resolve({method:'CATALOGUE_LEXICAL', catalogueRevision:'catalogue-1',
+                    semanticRevision:1, nodes:[], associations:[], relationships:[]});
+        });
+        await page.locator('#analysisPreviewLive').check();
+        const input = page.locator('#businessText');
+        const empty = page.locator('#analysisPreviewEmptyActions');
+        await input.fill('Uncatalogued activity');
+        await expect(empty).toBeVisible();
+        await input.press('Tab');
+        await expect(page.locator('#analysisWorkspacePreviewJump')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#analysisPreviewStatus')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#analysisPreviewChooseSources')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#analysisAdministrativeCatalogue')).toBeFocused();
+        const full = page.locator('#analysisPreviewGoToAnalysis');
+        const standard = page.locator('#analyzeBtn');
+        await standard.evaluate(button => { button.disabled = true; });
+        await expect(full).toBeDisabled();
+        await standard.evaluate(button => { button.disabled = false; });
+        await expect(full).toBeEnabled();
+        await full.press('Enter');
+        await expect(standard).toBeFocused();
+        await input.fill('Archive photos');
+        await expect(page.locator('#analysisPreviewGraph svg')).toBeVisible();
+        await expect(empty).toBeHidden();
+        await input.fill('');
+        await expect(empty).toBeHidden();
+    } finally { await finish(page); }
+});
+
 function measureWritingViewport() {
     function bounds(element) {
         const box = element.getBoundingClientRect();
@@ -3242,6 +3305,15 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
             await back.focus();
             await page.keyboard.press('Enter');
             await expect(input).toBeFocused();
+            await page.waitForFunction(() => {
+                const editor = document.getElementById('businessText').getBoundingClientRect();
+                const diagram = document.querySelector('#analysisPreviewGraph svg').getBoundingClientRect();
+                return editor.top >= -0.5 && diagram.top >= -0.5 && editor.bottom <= innerHeight + 0.5
+                    && diagram.bottom <= innerHeight + 0.5;
+            });
+            const returned = await page.evaluate(measureWritingViewport);
+            assert.equal(returned.input.visibleH, returned.input.h, 'The return link brings the whole editor back into view');
+            assert.equal(returned.canvas.visibleH, returned.canvas.h, 'Returning to the requirement also restores its live diagram');
 
             if (viewport.width === 390 && viewport.height === 844) {
                 await page.setViewportSize({width: 390, height: 450});
@@ -3272,6 +3344,42 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
     });
 }
 
+test('a visual-viewport-only keyboard leaves the focused requirement and a readable diagram visible', async () => {
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        const input = page.locator('#businessText');
+        await page.locator('#analysisPreviewLive').check();
+        await input.fill('Das Gremium erstellt den Bewertungsbericht.');
+        await page.locator('#analysisPreviewGraph .impact-map-node').first().waitFor();
+        // Mobile engines can keep the layout viewport unchanged when showing a keyboard.
+        await page.evaluate(() => {
+            Object.defineProperties(visualViewport, {
+                height: {configurable:true, get:() => 450}, offsetTop: {configurable:true, get:() => 18}
+            });
+            visualViewport.dispatchEvent(new Event('resize'));
+        });
+        await input.press('End');
+        await page.keyboard.insertText(' ');
+        await expect(input).toBeFocused();
+        assert.equal(await page.evaluate(() => innerHeight), 844);
+        await page.waitForFunction(() => {
+            const top = visualViewport.offsetTop, bottom = top + visualViewport.height;
+            const visible = element => {
+                const box = element.getBoundingClientRect();
+                return box.height > 0 && box.top >= top - 1 && box.bottom <= bottom + 1;
+            };
+            return visible(document.getElementById('businessText')) && visible(document.querySelector('#analysisPreviewGraph svg'))
+                && [...document.querySelectorAll('#analysisPreviewGraph .impact-map-node')].some(visible);
+        }, null, {timeout:3000});
+        await page.evaluate(() => {
+            delete visualViewport.height;
+            delete visualViewport.offsetTop;
+            visualViewport.dispatchEvent(new Event('resize'));
+        });
+        await expect(input).toBeFocused();
+    } finally { await finish(page); }
+});
+
 test('opening the live summary beside a filled requirement keeps the text and graph visible', async () => {
     const page = await liveWritingPage({width: 390, height: 844});
     try {
@@ -3289,4 +3397,42 @@ test('opening the live summary beside a filled requirement keeps the text and gr
     } finally {
         await page.close();
     }
+});
+
+test('a suggested fragment keeps the live diagram and the editor visible while typing', async () => {
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        await page.evaluate(() => {
+            const readScope = window.TaxonomyAnalysisScope.read;
+            window.TaxonomyAnalysisScope.read = () => ({...readScope(),
+                architectureFragments: document.getElementById('analysisArchitectureFragments').checked});
+            const preview = window.AnalysisApi.preview;
+            window.AnalysisApi.preview = async payload => {
+                const result = await preview(payload);
+                if (payload.architectureFragments && payload.businessText.includes('Bericht')) {
+                    result.architectureFragments = [{id: 'APPLICATION_DECISION', status: 'SUGGESTED',
+                        candidates: result.nodes.map(node => ({code: node.code})),
+                        recordedRelationships: result.relationships}];
+                }
+                return result;
+            };
+        });
+        const input = page.locator('#businessText');
+        await page.locator('#analysisArchitectureFragments').check();
+        await page.locator('#analysisPreviewLive').check();
+        await input.fill('Das Gremium prüft die Anfrage.');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-node')).toHaveCount(2);
+        await input.fill('Das Gremium erstellt den Bericht.');
+        await expect(page.locator('#analysisPreviewQuestion')).toHaveValue('fragments');
+        await expect(page.locator('#analysisPreviewGraphButton')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-edge-group')).toHaveCount(1);
+        await expect(input).toBeFocused();
+        const visible = await page.evaluate(measureWritingViewport);
+        assert.equal(visible.input.visibleH, visible.input.h);
+        assert.equal(visible.canvas.visibleH, visible.canvas.h);
+        await page.locator('#analysisPreviewLayersButton').click();
+        await input.fill('Das Gremium ergänzt den Bericht.');
+        await expect(page.locator('#analysisPreviewLayersButton')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#analysisPreviewComponents')).toBeVisible();
+    } finally { await page.close(); }
 });

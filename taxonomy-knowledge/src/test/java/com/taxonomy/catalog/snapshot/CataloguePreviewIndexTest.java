@@ -57,6 +57,29 @@ class CataloguePreviewIndexTest {
     }
 
     @Test
+    void livePassagesCanReorderGroundedRowsWithoutPromotingAnIncidentalWord() {
+        var rows = List.of(node("IP", null, "IP", 0, "Messages", "Meldungen", null),
+                node("IP.sea", "IP", "IP", 1, "Submarine report requests", "Anfragen zu U-Boot-Meldungen", null),
+                node("IP.request", "IP", "IP", 1, "Space booking", "Raumanfrage", null),
+                node("IP.review", "IP", "IP", 1, "Review flight equipment", "Prüfung von Fluggeräten", null));
+        var index = new CataloguePreviewIndex(List.of(root("IP", rows)));
+        var roots = Set.of("IP");
+        String municipal = "Raumanfrage in der Stadtteilkultureinrichtung. Es handelt sich um eine Anfrage. "
+                + "Erst nach der Prüfung und Abschluss des Mietvertrages ist die Raumanmietung verbindlich.";
+        var live = index.liveQuery(municipal);
+        var result = live.whole(roots, 1, java.util.Optional.empty());
+        assertThat(result.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("IP.request");
+        assertThat(result.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("IP");
+        assertThat(result.associations()).isEmpty();
+        assertThat(live.passage("Es handelt sich um eine Anfrage.", roots, 12).matches()).isEmpty();
+        // Detailed retrieval stays broad and an explicit short search can still find this subject.
+        assertThat(index.query("Anfrage", roots).matches()).extracting(CataloguePreviewIndex.Match::code)
+                .contains("IP.sea");
+        assertThat(index.liveQuery("Anfragen zu U-Boot-Meldungen").whole(roots, 1, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("IP.sea");
+    }
+
+    @Test
     void componentEligibilityUsesChildrenOutsideTheMatches() {
         var index = index();
         var wrapper = index.query("Front desk", Set.of("BP")).matches();
