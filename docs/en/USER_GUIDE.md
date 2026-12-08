@@ -1064,7 +1064,7 @@ Click **📥 JSON** (in the export group, visible after a successful analysis) t
 
 For a candidate review, JSON file format 5 also records the candidate cohort size and the available review report with its reasons, contributions, quotations and relationships. This works for reviews with no numeric scores.
 
-Use **📤 Load Scores** to reopen the result or share the file with colleagues. Loading the file does not start a model call.
+Use **📤 Load Scores** to reopen the result or share the file with colleagues. In the live view, **Open the imported decision tree** opens the reasons recorded in the file. Loading the file does not start a model call.
 
 > **Semantic distinction:** Interpret numeric scores together with the saved assessment status, selected scope and coverage. An absent score is not a negative finding; a zero from an old or partial import alone does not prove a successful assessment. Preserve supplied status/provenance when loading results.
 

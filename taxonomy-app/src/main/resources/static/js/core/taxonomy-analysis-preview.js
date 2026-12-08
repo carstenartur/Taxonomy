@@ -47,7 +47,7 @@
     const assessedLabels = new Map();
     const reasonDisclosures = new Map();
     const decisionLink = byId('analysisPreviewDecision');
-    let completedReview, restoreCanonicalReview = true;
+    let completedReview, importedReview, restoreCanonicalReview = true;
     const componentGroups = new Map();
     const pendingImports = new Set();
     const preparedImportStates = new Map();
@@ -139,8 +139,34 @@
         return {basis,entity:currentEntity(),sourceKey:model.sourceKey,report,assessments};
     }
 
+    function importContext() {
+        const source = window.TaxonomyArchitectureWorkflow?.getScope?.();
+        return JSON.stringify([window.TaxonomyRoleSurface?.getContext?.()?.username,
+            window.TaxonomyAnalysisSession?.state?.().workspaceId, currentEntity(),
+            source?.repositoryId, source?.workspaceScopeKey ?? source?.workspaceId, source?.branch]);
+    }
+
+    function importedCatalogue(model) {
+        return JSON.stringify([model.catalogueRevision, model.commit, model.semanticRevision]);
+    }
+
+    function currentImport() {
+        if (!importedReview) return false;
+        const state = window.TaxonomyState;
+        if (importedReview.report !== state?.currentRelationSearchReport || importedReview.binding !== state.currentModelBinding
+            || importedReview.text !== state.lastAnalyzedText || importedReview.text !== input.value
+            || importedReview.context !== importContext()) {
+            importedReview = null;
+            return false;
+        }
+        return true;
+    }
+
     function updateDecisionLink() {
-        if (decisionLink) decisionLink.hidden = !accountAllowed || !currentReview();
+        if (!decisionLink) return;
+        const fromFile = currentImport();
+        decisionLink.hidden = !accountAllowed || !(fromFile || currentReview());
+        decisionLink.textContent = t(fromFile ? 'openImportedDecision' : 'openDecision');
     }
 
     function syncWorkspace() {
@@ -817,6 +843,12 @@
         previewModel = window.TaxonomyPreviewModel.create(data, {roots, requirement:submittedText, textVersion:generation,
             sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
             language:document.documentElement.lang});
+        // A portable report opens its own decision tree. Never project its findings onto a local hit.
+        if (currentImport()) {
+            const catalogue = importedCatalogue(previewModel);
+            if (importedReview.catalogue && importedReview.catalogue !== catalogue) importedReview = null;
+            else importedReview.catalogue = catalogue;
+        }
         if (!completedReview) completedReview = restoredReview(previewModel);
         if (currentReview() && completedReview.sourceKey === previewModel.sourceKey) {
             previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments);
@@ -1214,7 +1246,7 @@
     }
     fullAnalysisJump?.addEventListener('click', () => byId('analyzeBtn')?.focus());
     decisionLink?.addEventListener('click', () => {
-        if (!currentReview() || !accountAllowed) { updateDecisionLink(); return; }
+        if (!accountAllowed || !(currentReview() || currentImport())) { updateDecisionLink(); return; }
         const decision = byId('viewDecision');
         if (!decision || decision.disabled) return;
         panel.open = false;
@@ -1255,8 +1287,17 @@
         if (owner && architectureLink && !owner.canOpenArchitecture()) architectureLink.hidden = true;
     });
     for (const event of ['taxonomy:analysis-evidence-imported','taxonomy:analysis-invalidated','taxonomy:analysis-draft-reset',
-        'taxonomy:analysis-manual-edit', 'taxonomy:analysis-draft-restored']) document.addEventListener(event, () => {
+        'taxonomy:analysis-manual-edit', 'taxonomy:analysis-draft-restored']) document.addEventListener(event, change => {
         restoreCanonicalReview = event === 'taxonomy:analysis-draft-restored';
+        importedReview = null;
+        const state = window.TaxonomyState, text = change?.detail?.requirement;
+        if (event === 'taxonomy:analysis-evidence-imported' && typeof text === 'string' && text.trim()
+            && text === state?.lastAnalyzedText && text === input.value
+            && candidatePolicy(state.currentRelationSearchReport?.policy)
+            && Array.isArray(state.currentRelationSearchReport.sources)) {
+            importedReview = {report:state.currentRelationSearchReport, binding:state.currentModelBinding,
+                text, context:importContext(), catalogue:confirmed && importedCatalogue(confirmed)};
+        }
         completedReview = null; clearDetail(); refresh(true);
     });
     document.addEventListener('taxonomy:analysis-text-restored', () => {
@@ -1266,6 +1307,7 @@
     input.addEventListener('compositionstart', () => { composing = true; refresh(); });
     input.addEventListener('compositionend', () => { composing = false; refresh(false, true); });
     input.addEventListener('input', event => {
+        if (importedReview) updateDecisionLink();
         if (!basisMatches(basis)) restoreCanonicalReview = false;
         if (event.isComposing) composing = true;
         refresh(false, !composing && committedBoundary(event));
@@ -1321,7 +1363,7 @@
     window.addEventListener?.('pagehide', () => cancel());
 
     document.addEventListener('taxonomy:roles-ready', () => {
-        if (window.TaxonomyRoleSurface?.getContext?.()?.analysisExecutionAllowed !== true) { accountAllowed = false; completedReview = null; clearDetail(); }
+        if (window.TaxonomyRoleSurface?.getContext?.()?.analysisExecutionAllowed !== true) { accountAllowed = false; completedReview = null; importedReview = null; clearDetail(); }
         refresh(true);
     });
     document.addEventListener('DOMContentLoaded', () => {

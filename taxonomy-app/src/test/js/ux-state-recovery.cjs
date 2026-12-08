@@ -3285,6 +3285,40 @@ test('a recovered review is only reattached to its confirmed source and exact ca
     }
 });
 
+test('a qualitative file opens its own exact decision tree without authorising live inference', async () => {
+    const f = livePreviewFixture(), text = ' Filed requirement ', report = {policy:'candidate-review-v9/decision-polarity-v1',
+        sources:[{node:{id:'BP-1'},rationale:'Imported evidence',contributions:[]}]};
+    f.window.TaxonomyState = {lastAnalyzedText:text,currentRelationSearchReport:report,currentScores:{}};
+    const decision = f.element('button','viewDecision');
+    let opened = 0;
+    decision.addEventListener('click', () => opened++);
+    await f.enable(text); await f.resolve(f.requests[0]);
+    const imported = () => f.document.fire('taxonomy:analysis-evidence-imported',{detail:{requirement:text}});
+    await imported();
+    assert.equal(f.el('Decision').hidden,false);
+    assert.match(f.el('Decision').textContent,/openImportedDecision/);
+    assert.equal(f.window.TaxonomyState.recoveryContext,undefined);
+    await f.el('Decision').click();
+    assert.equal(opened,1);
+    assert.equal(f.live.checked,false);
+    assert.equal(f.jobs.length,0);
+    await f.enable(text); await f.clock.advance(300); await f.resolve(f.requests.at(-1));
+    assert.doesNotMatch(f.textOf(f.el('Components')),/Imported evidence/);
+    await f.type(text.trim());
+    assert.equal(f.el('Decision').hidden,true,'outer spaces in imported text are significant');
+    await f.type(text);
+    assert.equal(f.el('Decision').hidden,true,'retyping the file does not reinstate its discarded link');
+    await f.document.fire('taxonomy:analysis-evidence-imported',{detail:{}});
+    assert.equal(f.el('Decision').hidden,true,'legacy files without wording cannot inherit the old editor text');
+    await imported();
+    await f.clock.advance(300); await f.resolve(f.requests.at(-1));
+    await f.el('Retry').click(); await f.clock.advance(300);
+    await f.resolve(f.requests.at(-1),{...f.data,catalogueRevision:'other'});
+    assert.equal(f.el('Decision').hidden,true,'a changed catalogue withdraws the live link');
+    await imported(); f.window.TaxonomyState.currentRelationSearchReport = {...report};
+    await f.el('Decision').click(); assert.equal(opened,1,'replaced report identities cannot be opened');
+});
+
 test('changing the displayed version of the same requirement cancels its live review while preserving local retrieval', async () => {
     const f = livePreviewFixture();
     const entity = {project:{id:2},requirement:{id:7,versionId:11}};

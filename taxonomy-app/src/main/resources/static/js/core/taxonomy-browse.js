@@ -237,7 +237,7 @@
                             S.storedBusinessText = data.requirement;
                             S.lastAnalyzedText   = data.requirement;
                         }
-                        document.dispatchEvent(new CustomEvent('taxonomy:analysis-evidence-imported'));
+                        document.dispatchEvent(new CustomEvent('taxonomy:analysis-evidence-imported', {detail:{requirement:data.requirement}}));
                         // Render tree with imported scores
                         renderView(S.taxonomyData, S.currentScores);
                         updateExportGroupVisibility();
