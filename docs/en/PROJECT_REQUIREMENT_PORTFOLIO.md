@@ -112,6 +112,8 @@ not searched. Opening a historical result selects its read-only model stand.
 
 **Review text** opens or refreshes the review before anything is saved. After an explicit choice, **Save selection** applies that choice. The review appears inside the dialog and receives keyboard focus when attention is needed. If a command must be retried, its retry label and command identity remain in place. The contextual help link opens this section separately so the unfinished input stays available. Whitespace-only input receives a field error.
 
+**Review text** checks the requirement wording even when its key, title or change reason is still empty. The result opens inside the dialog. If the lookup is unavailable, press **Review text** again to retry the same wording. Choose an action, complete the required fields and press **Save selection** to write the change.
+
 Use the intake review when saving a new requirement or promoting an analysis into
 a project. The review can suggest a duplicate, change, addition or conflict against
 the candidates it was permitted to inspect. Review the quoted evidence and source

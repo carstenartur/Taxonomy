@@ -104,6 +104,14 @@
         var state = {form:form,options:options,section:section,generation:0,cancellation:0,response:null,pending:null,selected:null,choose:null,scope:scope()};
         forms.set(form,state); (options.reviewContainer || form.querySelector?.('.modal-body') || form).append(section);
         updateSubmitLabel(state);
+        var submit = options.submitElement || form.querySelector?.('button[type="submit"]');
+        // Review needs only the text. Native submission validates all fields, including
+        // save-only metadata, before a submit handler ever receives the event.
+        submit?.addEventListener('click', function (event) {
+            if (state.selected || submit.dataset.intakePendingLabel || options.enabled?.() === false) return;
+            event.preventDefault();
+            showReview(state);
+        });
         options.textElement.addEventListener('input',function () {
             if (options.textElement.value.trim()) clearFieldError(options.textElement);
             edited(state);
@@ -319,7 +327,7 @@
         state.section.replaceChildren(node('h3',label('Review before saving','Prüfung vor dem Speichern')));
         var complete=response.status==='COMPLETE';
         state.section.append(node('p',complete
-            ? label('Choose how to use this text. Suggestions do not change existing requirements.','Wählen Sie, wie der Text verwendet werden soll. Vorschläge ändern keine bestehenden Anforderungen.')
+            ? label('Choose how to use this text. Confirm with “Save selection”.','Wählen Sie, wie Sie diesen Text verwenden möchten. Bestätigen Sie danach mit „Auswahl speichern“.')
             : label('The review is incomplete or unavailable. This is not evidence that no match exists. Review the available candidates and choose explicitly.','Die Prüfung ist unvollständig oder nicht verfügbar. Das bedeutet nicht, dass kein Treffer existiert. Prüfen Sie die verfügbaren Kandidaten und wählen Sie ausdrücklich.')));
         renderSearchScope(state.section,response);
         if(state.options.versionTarget) state.section.append(button(state,
@@ -346,18 +354,33 @@
         var stop=node('button',label('Continue editing text','Text weiterbearbeiten'));stop.type='button';stop.className='btn btn-outline-secondary btn-sm mt-2';stop.dataset.intakeAction='edit';
         stop.addEventListener('click',function(){cancel(state);state.options.textElement.focus();});state.section.append(stop);
     }
+    function hasReviewText(input) {
+        if (input.value.trim()) return true;
+        input.setCustomValidity(label('Enter the requirement text.','Geben Sie den Anforderungstext ein.'));
+        input.focus();
+        input.reportValidity();
+        return false;
+    }
+
+    async function showReview(state) {
+        if (!hasReviewText(state.options.textElement)) return;
+        window.clearTimeout(state.timer);
+        // An explicit retry can recover a failed lookup for unchanged text.
+        if (state.response?.value.status === 'UNAVAILABLE') state.response = null;
+        var cancellation = state.cancellation;
+        state.section.focus();
+        await review(state);
+        if (state.cancellation === cancellation && document.activeElement === state.section) {
+            state.section.scrollIntoView?.({block:'start'});
+        }
+    }
+
     async function prepare(form,payload,projectId) {
         var state=forms.get(form);
         if(!state) throw new Error(label('Requirement review is not ready.','Die Anforderungsprüfung ist nicht bereit.'));
         if(projectId!==undefined && typeof state.options.projectId!=='function') state.options.projectId=projectId;
         if(payload.text!==state.options.textElement.value) return null;
-        if (!payload.text.trim()) {
-            var input = state.options.textElement;
-            input.setCustomValidity(label('Enter the requirement text.','Geben Sie den Anforderungstext ein.'));
-            input.focus();
-            input.reportValidity();
-            return null;
-        }
+        if (!hasReviewText(state.options.textElement)) return null;
         if (!state.contextReady && window.TaxonomyArchitectureLifecycle?.ready && !await awaitInitialContext(state)) return null;
         var capture=fingerprint(state,payload.text,project(state));
         var response=await review(state);
