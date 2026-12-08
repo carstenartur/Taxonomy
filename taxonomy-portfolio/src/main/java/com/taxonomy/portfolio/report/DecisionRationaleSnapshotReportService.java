@@ -1,6 +1,5 @@
 package com.taxonomy.portfolio.report;
 
-import com.taxonomy.architecture.report.CandidateTreeEvidence;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.architecture.decision.DecisionRationaleReportService;
@@ -107,8 +106,6 @@ public class DecisionRationaleSnapshotReportService {
                 snapshot.getPromptFingerprint(), analysis.getModelBinding());
         var search = analysis.getRelationSearchReport() == null && analysis.getArchitectureView() != null
                 ? analysis.getArchitectureView().getRelationSearchReport() : analysis.getRelationSearchReport();
-        var review = analysis.hasCandidateReview() ? CandidateTreeEvidence.from(snapshot.getRequirementVersion().getText(),
-                analysis.getCandidateCohortSize(), search) : null;
         DecisionAnalysisInput input = new DecisionAnalysisInput(
                 snapshot.getRequirementVersion().getText(),
                 analysis.getScores(),
@@ -123,7 +120,10 @@ public class DecisionRationaleSnapshotReportService {
                 scoreDetails, analysis.getAnalysisDurationMillis()).withRecordedReasons(analysis.getReasons())
                 .withScope(jsonCodec.readField(analysisPayload, "analysisScope", com.taxonomy.dto.AnalysisScope.class), analysis.getAnalysisCoverage())
                 .withAnalysisReasonLength(analysis.getAnalysisReasonLength())
-                .withNodeAssessments(analysis.getNodeAssessments()).withRequirementEvidence(analysis.getRequirementEvidence()).withCandidateReview(review);
+                .withNodeAssessments(analysis.getNodeAssessments()).withRequirementEvidence(analysis.getRequirementEvidence());
+        if (analysis.hasCandidateReview()) {
+            input = input.withCandidateReview(analysis.getCandidateCohortSize(), search);
+        }
         DecisionRationaleReport report = options == null
                 ? reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale)
                 : reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale, options);

@@ -63,6 +63,11 @@ import java.util.stream.Collectors;
  */
 @Service
 public class DecisionRationaleReportService {
+
+    /** Validate the same source-bound evidence used to construct the report. */
+    public static void validateCandidateReview(String requirement, Integer admitted, com.taxonomy.dto.RelationSearchReport report) {
+        CandidateTreeEvidence.from(requirement, admitted, report);
+    }
     private static final tools.jackson.databind.ObjectWriter LIVE_EVIDENCE = new tools.jackson.databind.ObjectMapper().writer();
     private static final tools.jackson.databind.ObjectWriter MODEL_EVIDENCE =
             new tools.jackson.databind.ObjectMapper().writerFor(AnalysisModelBinding.class);
@@ -161,6 +166,11 @@ public class DecisionRationaleReportService {
             this(businessText, scores, reasons, provider, analysisStatus, discrepancies, productCoverageGaps,
                     taxonomyTree, snapshotProvenance, scoreDetails, analysisDurationMillis, analysisScope, analysisCoverage,
                     recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, null, null);
+        }
+
+        /** Accept the recorded search data at the existing report-service boundary. */
+        public DecisionAnalysisInput withCandidateReview(Integer admitted, com.taxonomy.dto.RelationSearchReport report) {
+            return withCandidateReview(CandidateTreeEvidence.from(businessText, admitted, report));
         }
 
         public DecisionAnalysisInput withCandidateReview(CandidateTreeEvidence review) {

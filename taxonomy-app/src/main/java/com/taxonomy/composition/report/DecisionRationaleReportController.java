@@ -1,6 +1,5 @@
 package com.taxonomy.composition.report;
 
-import com.taxonomy.architecture.report.CandidateTreeEvidence;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.dto.AnalysisScope;
@@ -472,7 +471,7 @@ public class DecisionRationaleReportController {
                 .withNodeAssessments(request.nodeAssessments(), ReportAssessmentInput.activeReviews(
                         request.siblingAssessmentReviews(), request.reasons(), request.nodeAssessments()))
                 .withRequirementEvidence(request.requirementEvidence())
-                .withCandidateReview(CandidateTreeEvidence.from(request.businessText(), request.candidateCohortSize(), request.relationSearchReport()));
+                .withCandidateReview(request.candidateCohortSize(), request.relationSearchReport());
         DecisionRationaleReport report;
         if (options != null && options.showResponsibilities()) {
             report = reportService.generate(input, context, viewContext, locale, options,
@@ -523,7 +522,7 @@ public class DecisionRationaleReportController {
             return false;
         }
         try {
-            CandidateTreeEvidence.from(request.businessText(), request.candidateCohortSize(), request.relationSearchReport());
+            DecisionRationaleReportService.validateCandidateReview(request.businessText(), request.candidateCohortSize(), request.relationSearchReport());
         } catch (IllegalArgumentException invalid) {
             return false;
         }
