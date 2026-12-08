@@ -55,6 +55,31 @@ Die regulären HTTP-Endpunkte lieferten den gespeicherten Snapshot, den Entschei
 
 [Originaldateien, Nachrichten und Zustellbelege](portfolio/native-capture.tar.xz) · [Integrationsstand, Prüfsummen und Zustände](portfolio/manifest.json) · [Textprüfung der Empfängerdateien](portfolio/rendered-exports.json) · [Projektion aus dem gespeicherten Snapshot](portfolio/reviewed-snapshot.json) · [Projektion aus dem gelieferten Entscheidungsbericht](portfolio/reviewed-report.json)
 
+## Darstellung der vorgemerkten Textstelle in den Empfängerdateien
+
+Am 8. Dezember 2026 wurden die betroffenen Empfängerdateien mit den geänderten Renderern und den gespeicherten Eingaben von Snapshot `06986a8b-fcc5-4732-b263-dbb65212a867` erneut erzeugt. Das [Originalarchiv](portfolio/native-capture.tar.xz) enthält den Snapshot, den ausgelieferten JSON-Entscheidungsbericht und alle zwölf Originalexporte. Die SHA-256-Werte der zwölf Originaldateien stimmten mit dem Manifest überein.
+
+Auf Seite 2 des ursprünglichen Architektur-PDF stand derselbe Satz zur Zuschlagsentscheidung unter „Modellnachweis vorhanden“ und unter „Im Entwurf offen“. Im Register teilen sich zwei Einträge den UTF-16-Zeichenbereich `[267, 336)`. Der Ablaufentwurf belegt die dokumentierte positive Entscheidung. Die automatisch vorgemerkte Textstelle für die Pflichtenerfassung trägt den Ursprung `SOURCE_CANDIDATE` und hat keine eigenen Prüfnachweise.
+
+Die Empfängerdateien wurden offline durch direkten Aufruf der Renderer aus den Berichts- und Diagrammdaten der gespeicherten JSON-Dateien erzeugt. Das PDF verwendet die deutschen Katalogbezeichnungen und den Titel des archivierten SVG. Der ursprüngliche HTTP-Abruf ist im oben verlinkten Originalarchiv erhalten. Im [erneut erzeugten Architektur-PDF](portfolio/PROC-001-Pflichtenerfassung.pdf) zeigt Seite 2 die belegte positive Entscheidung, die offene Modellzuordnung für den Rückweg und den gesonderten Eintrag „Zur Pflichtenerfassung vorgemerkte Textstelle“. Seite 1 enthält die vollständige Anforderung einschließlich der offenen örtlichen Wertgrenzen. Die Prüfsumme dieses PDF lautet `4046afb1ddf9928eea6246a3c10da6d867835d5cef517dbaf3454e01d7d30318` (SHA-256).
+
+| Empfängerdatei | Prüfung beim Wiederexport |
+|---|---|
+| Architektur-PDF | 9 A4-Seiten mit Poppler gerendert. Beschriftungen und Zitate auf Seite 2 visuell und als Text kontrolliert. |
+| Word-Architekturbericht und Word-Entscheidungsbericht | Mit LibreOffice als 9 bzw. 14 A4-Seiten gerendert. Beide unterscheiden die vorgemerkte Textstelle vom belegten Zuschlagsschritt und lassen den Rückweg offen. Die Suchbudgetmeldung erscheint auf Deutsch. |
+| HTML-Entscheidungsbericht | In Chromium geöffnet. Die Pflichtenerfassung ist gesondert beschriftet. Die Berichtsvorlage, die positive Zuschlagsentscheidung und der offene Rückweg sind im gerenderten Text erkennbar. |
+| CSV und Excel des Entscheidungsberichts | Als CSV bzw. XLSX geöffnet. Die Pflichtzeile enthält in beiden Formaten `duty_origin=SOURCE_CANDIDATE`, `status=OPEN`, den Originalsatz und `[267, 336)`. |
+
+Ein eigener [Empfängertest mit Archi](portfolio/archi-receiver-check.json) verwendete das ArchiMate-Austauschpaket des ursprünglichen HTTP-Abrufs. Bei beiden Exporten blieben vier Modellelemente, zwei gerichtete Beziehungen und zwei Sichten samt ihrer Geometrie erhalten. Bei 20 von 169 Eigenschaften normalisierte der XML-Rundlauf den Leerraum, darunter Absatzumbrüche. Beim erneuten Einlesen in Taxonomy lehnte der geprüfte Importer die von Archi geschriebene Datei ab. Archi hatte sieben Attribute `xml:lang` weggelassen und die zugehörigen Texte erhalten.
+
+Das ursprüngliche Register umfasst acht nummerierte Passagen. Die achte enthält nur den abschließenden Zeilenumbruch. Das neu gerenderte PDF, beide Word-Berichte und der HTML-Bericht zählen drei von sieben inhaltlichen Textpassagen mit Belegen. Vier inhaltliche Passagen haben keinen zugeordneten Beleg. Derselbe Zählstand wurde in der Live- und Portfolioansicht mit dem archivierten JSON geprüft. Die acht Originalpassagen behalten ihre Nummern und Zeichenbereiche. Die PDF-Probe oben ist weiterhin gültig. Ein Vergleich des erneut gerenderten PDF mit der Probe ergab denselben Seiteninhalt als Text und dieselbe Rasterdarstellung auf der entscheidenden Seite 2.
+
+Die zweisprachige Regression für Quellkandidaten und offene Modellpflichten lässt sich lokal ausführen:
+
+```sh
+./mvnw -pl taxonomy-reporting -am -Dtest=PdfSnapshotEvidenceTest,DecisionRequirementEvidenceReportTest -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
 ## Reproduktion
 
 `NativeOperationalCapture.java` liest den unveränderten Snapshot und Originaltext. Es übernimmt die bereits fachlich eingeschätzten Katalogfunktionen und den zugelassenen Architekturbaustein. Der produktive Protokollcode formuliert die beiden Anfragen. Nach deren Beantwortung verknüpft die produktive Projektion den überprüften Entwurf mit dem ursprünglichen Belegregister. Der Versuch schreibt das Ergebnis als JSON. Für eine Wiederholung wird der Testklassenpfad von `taxonomy-analysis` mit den Klassen des jeweiligen Anwendungsstands und ein auf Port 18453 laufendes `InteractiveCompletionRelay` mit Modellkennung `assistant-path-review` benötigt. Die Ausführung mit dem unten angegebenen Klassennamen erhält Snapshotpfad, Textdatei und Ausgabepfad als Argumente.
