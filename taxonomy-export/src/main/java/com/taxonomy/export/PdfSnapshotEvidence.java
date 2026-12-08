@@ -1,6 +1,7 @@
 package com.taxonomy.export;
 
 import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.RelationSearchModel;
 import com.taxonomy.dto.RelationSearchModel.Contribution;
 import com.taxonomy.dto.RelationSearchModel.Direction;
@@ -255,13 +256,22 @@ final class PdfSnapshotEvidence {
         add(out, lang.text("Open question", "Offene Frage"), d.question());
         for (var prepared : d.preparedEvidence()) {
             var hypothesis = prepared.hypothesis();
-            add(out, lang.text("Catalogue hypothesis", "Kataloghypothese"), hypothesis.id() + " · " + hypothesis.preparationId());
+            boolean bundled = PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE.equals(hypothesis.modelFingerprint());
+            String label = bundled ? lang.text("Bundled catalogue hypothesis", "Mitgelieferte Kataloghypothese")
+                    : lang.text("Catalogue hypothesis", "Kataloghypothese");
+            add(out, label, hypothesis.id() + " · " + hypothesis.preparationId());
+            var english = lang.german() ? null : hypothesis.english();
+            if (bundled) {
+                add(out, lang.text("Catalogue hypothesis rationale", "Begründung der Kataloghypothese"),
+                        english == null ? hypothesis.rationale() : english.rationale());
+            }
+            var conditions = english == null ? hypothesis.conditions() : english.conditions();
             for (var condition : prepared.applicability()) {
                 add(out, switch (condition.disposition()) {
                     case SATISFIED -> lang.text("Condition met", "Bedingung erfüllt");
                     case OPEN -> lang.text("Open condition", "Offene Bedingung");
                     case CONTRADICTED -> lang.text("Condition contradicted", "Widerspruch zur Bedingung");
-                }, hypothesis.conditions().get(condition.conditionIndex()));
+                }, conditions.get(condition.conditionIndex()));
                 quote(out, lang, condition.requirementQuote());
                 add(out, lang.text("Assessment of condition", "Begründung zur Bedingung"), condition.rationale());
             }

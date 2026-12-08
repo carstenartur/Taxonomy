@@ -1386,7 +1386,8 @@
     function renderPreparedRelation(prepared) {
         const hypothesis = prepared?.hypothesis;
         if (!hypothesis) return '';
-        const conditions = asArray(hypothesis.conditions).map((condition, index) => {
+        const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
+        const conditions = asArray(content.conditions).map((condition, index) => {
             const assessment = asArray(prepared.applicability).find(value => value?.conditionIndex === index);
             return evidenceField('preparedCondition', condition)
                 + evidenceField('applicability', assessment?.disposition || t('unknown'))
@@ -1397,7 +1398,8 @@
         return '<div class="border rounded p-2 mt-2 small"><dl class="portfolio-card-meta mb-1">'
             + evidenceField('catalogueSource', hypothesis.id) + evidenceField('catalogueRevision', hypothesis.catalogueRevision)
             + evidenceField('preparationId', hypothesis.preparationId) + evidenceField('modelFingerprint', hypothesis.modelFingerprint)
-            + evidenceField('policyFingerprint', hypothesis.policyFingerprint) + conditions + '</dl>'
+            + evidenceField('policyFingerprint', hypothesis.policyFingerprint)
+            + evidenceField('reasoning', content.rationale) + conditions + '</dl>'
             + (citations ? `<ul class="mb-0">${citations}</ul>` : '') + '</div>';
     }
 

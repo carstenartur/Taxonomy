@@ -2,6 +2,7 @@ package com.taxonomy.export;
 
 import com.taxonomy.diagram.DiagramRelationMetadata;
 import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RelationSearchModel.*;
 import com.taxonomy.dto.RequirementElementView;
@@ -47,6 +48,30 @@ class PdfSnapshotEvidenceTest {
                 .contains(new PdfSnapshotEvidence.Item("Passage flagged for duty identification", obligation, true))
                 .doesNotContain(new PdfSnapshotEvidence.Item("Open in the design", obligation, true));
         assertThat(PdfSnapshotEvidence.duties(register, "Ein anderer Text.", DiagramLanguage.GERMAN)).isEmpty();
+    }
+
+    @Test void rendersBundledCatalogueEvidenceInTheReportLanguageAndKeepsRequirementQuotesVerbatim() {
+        var hypothesis = new PreparedRelationGraph.Hypothesis("hyp", A.id(), "source", B.id(), "target", "PRODUCES",
+                List.of(), List.of("Nur nach Freigabe."), "Der Prozess erstellt den Bericht.", "package", "revision",
+                PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, "policy",
+                new PreparedRelationGraph.English("The process produces the report.", List.of("Only after approval.")));
+        var evidence = new PreparedEvidence(hypothesis, List.of(new ConditionAssessment(0, Applicability.SATISFIED, QUOTE, "Review")));
+        var decision = new Decision(B.id(), Outcome.VERIFIED, "Contribution", QUOTE, Necessity.REQUIRED, "", "", "Review", "")
+                .withPreparedEvidence(List.of(evidence));
+        var witness = new Edge(C, B, "PRODUCES", Direction.OUTGOING, decision);
+        var metadata = new DiagramRelationMetadata(null, RelationOrigin.LLM_SUPPORTED, null, null, null, null, null, List.of(witness));
+        var edge = new DiagramSceneEdge("e1", A.id(), B.id(), "PRODUCES", 0, "impact", 0, 0, 10, 10, metadata);
+
+        assertThat(PdfSnapshotEvidence.edge(edge, Map.of(), DiagramLanguage.ENGLISH)).contains(
+                new PdfSnapshotEvidence.Item("Bundled catalogue hypothesis", "hyp · package", false),
+                new PdfSnapshotEvidence.Item("Catalogue hypothesis rationale", hypothesis.english().rationale(), false),
+                new PdfSnapshotEvidence.Item("Condition met", hypothesis.english().conditions().getFirst(), false),
+                new PdfSnapshotEvidence.Item("Requirement excerpt", QUOTE, true));
+        assertThat(PdfSnapshotEvidence.edge(edge, Map.of(), DiagramLanguage.GERMAN)).contains(
+                new PdfSnapshotEvidence.Item("Mitgelieferte Kataloghypothese", "hyp · package", false),
+                new PdfSnapshotEvidence.Item("Begründung der Kataloghypothese", hypothesis.rationale(), false),
+                new PdfSnapshotEvidence.Item("Bedingung erfüllt", hypothesis.conditions().getFirst(), false),
+                new PdfSnapshotEvidence.Item("Beleg im Anforderungstext", QUOTE, true));
     }
 
     @Test void printsDistinctInformationOnceAndKeepsBothEndpointRolesForAnIncomingReview() {

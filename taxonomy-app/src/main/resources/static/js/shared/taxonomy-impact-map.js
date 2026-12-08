@@ -101,6 +101,8 @@
             'analysis.preview.reviewUnassessed': 'Unreviewed',
             'analysis.preview.recordedLinks': 'Recorded relationships',
             'analysis.preview.preparedLinks': 'Prepared catalogue hypotheses',
+            'analysis.preview.bundledSource': 'Shipped with the catalogue',
+            'analysis.preview.localSource': 'Prepared on this installation',
             'analysis.preview.preparedConditions': 'Applicability conditions',
             'analysis.preview.linkAccepted': 'accepted',
             'analysis.preview.linkProposed': 'proposed',
@@ -908,17 +910,20 @@
                 var section = createElement('section', 'impact-map-preview-evidence');
                 section.appendChild(createElement('h6', 'impact-map-related-title', t(previewKinds[entry.kind])));
                 var list = createElement('dl', 'impact-map-detail-grid');
+                if (entry.kind === 'PREPARED' && window.TaxonomyPreviewModel)
+                    appendDetailPair(list, t('graph.evidence.provenance'), t(window.TaxonomyPreviewModel.preparedSourceKey(entry)));
                 if (entry.provenance) appendDetailPair(list, t('graph.evidence.provenance'), entry.provenance);
                 if (entry.status) {
                     var statusKey = statuses[String(entry.status).toUpperCase()];
                     appendDetailPair(list, t('graph.evidence.status'), statusKey ? t('analysis.preview.' + statusKey) : entry.status);
                 }
-                if (entry.rationale) appendDetailPair(list, t('impactmap.reason'), entry.rationale);
+                var content = entry.kind === 'PREPARED' ? window.TaxonomyContentLanguage?.preparedText?.(entry) || entry : entry;
+                if (content.rationale) appendDetailPair(list, t('impactmap.reason'), content.rationale);
                 if (list.children.length) section.appendChild(list);
-                if (entry.conditions?.length) {
+                if (content.conditions?.length) {
                     section.appendChild(createElement('strong', 'small', t('analysis.preview.preparedConditions')));
                     var conditions = createElement('ul', 'small');
-                    entry.conditions.forEach(function (condition) { conditions.appendChild(createElement('li', '', condition)); });
+                    content.conditions.forEach(function (condition) { conditions.appendChild(createElement('li', '', condition)); });
                     section.appendChild(conditions);
                 }
                 (entry.evidence || []).forEach(function (evidence) {

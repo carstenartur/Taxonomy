@@ -497,11 +497,13 @@
                 for (const item of Array.isArray(checked.preparedEvidence) ? checked.preparedEvidence : []) {
                     const hypothesis = item?.hypothesis;
                     if (!hypothesis) continue;
+                    const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
                     add('catalogueHypothesis', hypothesis.id);
                     add('preparation', hypothesis.preparationId);
+                    add('reason', content.rationale);
                     for (const condition of Array.isArray(item.applicability) ? item.applicability : []) {
                         if (!condition) continue;
-                        add('catalogueCondition', hypothesis.conditions?.[condition.conditionIndex]);
+                        add('catalogueCondition', content.conditions?.[condition.conditionIndex]);
                         if (condition.disposition) add('conditionStatus', window.TaxonomyI18n.formatEnum(condition.disposition));
                         add('evidence', condition.requirementQuote);
                         add('reason', condition.rationale);

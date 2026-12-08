@@ -4,6 +4,20 @@ Catalogue preparation derives reusable, directed relationship hypotheses from th
 
 The preparation uses catalogue descriptions, names and hierarchy context. It never uses project requirements, workspace content or project decisions as shared training or preparation input. No model training is required. No generative provider is called when the application starts, when preview opens, or when a saved hypothesis is displayed.
 
+## Relationships available on a fresh installation
+
+The standard installation includes 16 directed hypotheses across business processes, roles, core services, information products and user applications. Open the live preview, enter a requirement, and expand the evidence for a suggested relationship. **Shipped with the catalogue** identifies the source. For example, a request to publish blog posts through a content management system can bring up **Blog Applications (UA-1074) → USES → Content Management Services (CR-1016)**. Each entry carries two original English excerpts and its rationale and applicability conditions in German and English. Both endpoints must lie within the selected roots. A user can submit the hypothesis to project review without configuring a model or running a preparation.
+
+The package is stored in [prepared-catalogue-relations-v1.json](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json). The knowledge module checks the retained workbook, the applied stock overlay, the applied relation source and the standard metamodel against the manifest. It also checks the concrete endpoint UUIDs, directed relation type and literal excerpts. Identical shipped inputs bind to each installation's own catalogue revision. A custom workbook, incompatible overlay or changed definition falls back to that installation's normal preview and local preparation. No application database rows are needed to install or upgrade the shipped selection.
+
+Local preparation remains optional. Starting a preparation with a different provider keeps applicable package entries visible. Once the active local preparation has assessed a directed pair, its result takes precedence for that pair. A local negative assessment suppresses the corresponding package suggestion. Project decisions, root selection and active profile restrictions apply to both sources. Recorded project relationships and previously admitted analysis snapshots follow their existing lifecycle.
+
+### Maintaining the selection
+
+Edit the versioned JSON to include a well-supported directed pair. Check that each quoted field belongs to the stated endpoint in both shipped workbooks and explain when the relationship applies to a requirement. Keep the German and English condition lists aligned by index. An explicit use of another service is strong evidence. A description that merely compares similar types is insufficient. The workbook's *Software Development Applications* entry, for example, refers to *Software Factory Services* to discuss their overlapping scope. This pair is excluded. Two information products in this edition, **Purchase Orders (IP-1690)** and **Service Level Agreements (IP-1884)**, have draft status in the source workbook. The package preserves their status and presents their relationships for project review.
+
+`BundledCatalogueRelationsTest` checks every entry against both workbooks. `CatalogueRelationPreparationStoreTest` checks local precedence and frozen decisions. `BundledCataloguePreviewTest` exercises an installation without embeddings or a configured generation provider through the preview and proposal APIs. The admin workflow below can supply further candidates for an editorial review.
+
 ## Administrator workflow
 
 Open **Admin → Prepare catalogue relationships**. The German label is **Katalogbeziehungen vorbereiten**. The section requires the existing `admin:configuration` permission.

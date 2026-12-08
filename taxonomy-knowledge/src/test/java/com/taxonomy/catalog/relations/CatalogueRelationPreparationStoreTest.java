@@ -6,7 +6,9 @@ import com.taxonomy.catalog.service.EmbeddingRuntimeInformation;
 import com.taxonomy.catalog.service.CatalogueOverlayService.*;
 import com.taxonomy.catalog.snapshot.*;
 import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.PreparedRelationGraph.Evidence;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
 import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Decision;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
@@ -157,6 +159,68 @@ class CatalogueRelationPreparationStoreTest {
             assertThat(reopened.create(newRoots, Set.of("BP"), 2, "local", "other-model", "policy").reusedPairs()).isZero();
             assertThat(reopened.readGraph(reused.id(), newRoots).orElseThrow().hypotheses().getFirst().catalogueRevision())
                     .isEqualTo(newRoots.getFirst().catalogueProvenance().id());
+        }
+    }
+
+    @Test void packagedEvidenceIsAvailableBeforePreparationAndPreservesPerPairDecisionsAndOrigins() {
+        var roots = roots(REVISION, "weather");
+        var packageId = UUID.randomUUID().toString();
+        var nodes = RelationCatalogue.nodes(roots);
+        var edges = List.of("IP-1", "IP-2").stream().map(target -> new Hypothesis(
+                RelationCatalogue.hash(target), "BP-1", nodes.get("BP-1").uuid(), target, nodes.get(target).uuid(),
+                "PRODUCES", List.of(new Evidence("BP-1", "descriptionEn", "weather"), new Evidence(target, "descriptionDe", "Wetter")),
+                List.of("during forecast"), "packaged rationale", packageId, REVISION, PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE,
+                "package version", new PreparedRelationGraph.English("Example", List.of("during forecast")))).toList();
+        var definition = RelationCatalogue.of(roots).definitionFingerprint();
+        var packaged = new PreparedRelationGraph(packageId, REVISION, definition, PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE,
+                "package version", false, edges);
+        try (var bundle = mockStatic(BundledCatalogueRelations.class);
+             var factory = factory("jdbc:hsqldb:mem:bundle-" + UUID.randomUUID(), "create-drop")) {
+            bundle.when(() -> BundledCatalogueRelations.read(roots)).thenReturn(Optional.of(packaged));
+            bundle.when(() -> BundledCatalogueRelations.owns(packageId)).thenReturn(true);
+            var json = new ObjectMapper();
+            var store = new CatalogueRelationPreparationStore(factory, new JpaTransactionManager(factory), json, new CatalogueRelationCandidates());
+
+            assertThat(store.latest()).isEmpty();
+            assertThat(store.readCurrent(roots)).contains(packaged);
+            assertThat(store.readCurrent(roots, Set.of("IP-1")).orElseThrow().hypotheses()).containsExactly(edges.getFirst());
+            assertThat(store.readCurrent(roots, Set.of("CR-1"))).isEmpty();
+            assertThat(store.readGraph(packageId, roots)).contains(packaged);
+            assertThat(store.find(packageId, roots, edges.getLast().id())).contains(edges.getLast());
+            assertThat(store.find(packageId, roots, "unknown")).isEmpty();
+
+            var preparation = store.create(roots, Set.of("BP"), 2, "custom", "configured model", "local policy");
+            assertThat(store.readCurrent(roots).orElseThrow().hypotheses()).containsExactlyElementsOf(edges);
+            var batch = store.claim(preparation.id(), roots, 1).orElseThrow();
+            var pair = batch.pairs().getFirst();
+            var matching = edges.stream().filter(h -> h.targetCode().equals(pair.targetCode())).findFirst().orElseThrow();
+            var other = edges.stream().filter(h -> !h.equals(matching)).findFirst().orElseThrow();
+            store.checkpoint(preparation.id(), batch.token(), roots, List.of(new Decision(pair.sourceCode(), pair.targetCode(),
+                    "SUPPORTED", "PRODUCES", matching.evidence(), List.of("local condition"), "local rationale")));
+
+            var mixed = store.readCurrent(roots, Set.of("BP-1")).orElseThrow();
+            assertThat(mixed.hypotheses()).hasSize(2).contains(other).doesNotContain(matching);
+            var local = mixed.hypotheses().getFirst();
+            assertThat(local.preparationId()).isEqualTo(preparation.id());
+            assertThat(local.conditions()).containsExactly("local condition");
+            assertThat(store.find(local.preparationId(), roots, local.id())).contains(local);
+            assertThat(store.find(local.preparationId(), roots, other.id())).isEmpty();
+            assertThat(store.find(other.preparationId(), roots, other.id())).contains(other);
+            assertThat(store.readGraph(local.preparationId(), roots).orElseThrow().hypotheses()).containsExactly(local);
+            var frozen = new PreparedRelationGraph.Focus(mixed.preparationId(), mixed.catalogueRevision(), mixed.complete(), mixed.hypotheses());
+            var payload = json.writeValueAsBytes(frozen);
+            assertThat(json.writeValueAsString(local)).doesNotContain("\"english\"");
+
+            var pending = store.claim(preparation.id(), roots, 1).orElseThrow();
+            store.checkpoint(preparation.id(), pending.token(), roots, List.of(new Decision(other.sourceCode(), other.targetCode(),
+                    "UNSUPPORTED", null, other.evidence(), List.of(), "local review rejected the pair")));
+            assertThat(store.readCurrent(roots).orElseThrow().hypotheses()).containsExactly(local);
+            assertThat(json.readValue(payload, PreparedRelationGraph.Focus.class)).isEqualTo(frozen);
+            var differentModel = new Hypothesis(local.id(), local.sourceCode(), local.sourceUuid(), local.targetCode(), local.targetUuid(),
+                    local.relationType(), local.evidence(), local.conditions(), local.rationale(), local.preparationId(), REVISION,
+                    "other local model", local.policyFingerprint());
+            assertThatThrownBy(() -> new PreparedRelationGraph.Focus(preparation.id(), REVISION, false, List.of(other, local, differentModel)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("incompatible");
         }
     }
 

@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 1,
+  "id": "c3-starter-v1",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "208e38b0924bf29f16ad53cb908b4eb1943ece737f5f3398430b2463b398c487"
+  ],
+  "overlaySha256": "f82b7d614d00700760bb009ece94949080148d244974b2363037bed3d3b10d3e",
+  "relationsSha256": "c22e6f87c9f2c33c9b53bea0843b335d02bf078154a9fc2430f3bbd8614c33b5",
+  "metamodelVersion": "1.0.0",
+  "definitionFingerprint": "41ce9af7c2afa7cddfb4d3177129bdc19d491faecbe1e650133e7572feb74f6c",
+  "entries": [
+    {
+      "sourceCode": "BP-1456",
+      "sourceUuid": "7f2aa084-9f9e-4530-96f3-08961bc0a294",
+      "targetCode": "IP-1690",
+      "targetUuid": "9b169f39-1d62-4ee7-9b97-746503f4f17b",
+      "relationType": "PRODUCES",
+      "evidence": [
+        {
+          "code": "BP-1456",
+          "field": "descriptionEn",
+          "quote": "This process results in a formal, written document—such as Purchase Orders"
+        },
+        {
+          "code": "IP-1690",
+          "field": "descriptionEn",
+          "quote": "A PO that is entered by P&C can be for goods or services."
+        }
+      ],
+      "conditions": [
+        "Der Vertragsabschluss soll durch eine schriftliche Bestellung dokumentiert werden."
+      ],
+      "rationale": "Der Prozess nennt die Bestellung als eine mögliche Form des schriftlichen Abschlusses mit dem Lieferanten. Das Informationsprodukt erfasst die Bestellung von Waren oder Dienstleistungen.",
+      "english": {
+        "conditions": [
+          "Contract finalization calls for a written purchase order."
+        ],
+        "rationale": "The process names the purchase order as one possible form of written agreement with the supplier. The information product records an order for goods or services."
+      }
+    },
+    {
+      "sourceCode": "BR-1005",
+      "sourceUuid": "aca5f0ff-d3d6-4676-9179-80526448e796",
+      "targetCode": "BP-1171",
+      "targetUuid": "7cb71f5e-87c8-4517-a4a3-831e8db0ad11",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1005",
+          "field": "descriptionEn",
+          "quote": "duties to undertake internal audit activities in order to evaluate risk exposures and the effectiveness of internal controls"
+        },
+        {
+          "code": "BP-1171",
+          "field": "descriptionEn",
+          "quote": "conduct internal financial audits to assess risk exposures and evaluate the effectiveness of internal controls"
+        }
+      ],
+      "conditions": [
+        "Eine Rolle der internen Revision soll im Rahmen einer Finanzprüfung Risiken und die Wirksamkeit interner Kontrollen bewerten."
+      ],
+      "rationale": "Die Rolle führt interne Prüfungen durch. Der Prozess nennt dieselben Prüfgegenstände für die interne Finanzprüfung, nämlich Risiken und die Wirksamkeit interner Kontrollen.",
+      "english": {
+        "conditions": [
+          "An internal audit role is to assess risks and the effectiveness of internal controls in a financial audit."
+        ],
+        "rationale": "The role conducts internal audits. The process identifies the same subjects for an internal financial audit, namely risk exposure and the effectiveness of internal controls."
+      }
+    },
+    {
+      "sourceCode": "BR-1172",
+      "sourceUuid": "dd6d2c7e-0ec0-4042-9d28-f81864d6ab9f",
+      "targetCode": "BP-1949",
+      "targetUuid": "802498b6-48e7-4c8a-a953-bdfd1f80a9fc",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1172",
+          "field": "descriptionEn",
+          "quote": "duties to conduct activities that generate, manage and implement an enterprises risk and issue management processes"
+        },
+        {
+          "code": "BP-1949",
+          "field": "descriptionEn",
+          "quote": "manage an organization's risks by identification, analysis and then evaluation"
+        }
+      ],
+      "conditions": [
+        "Eine Rolle soll das Risikomanagement der Organisation durchführen."
+      ],
+      "rationale": "Die Rolle führt Risikomanagementprozesse durch. Der Prozess beschreibt dazu die Identifikation, Analyse und Bewertung von Risiken.",
+      "english": {
+        "conditions": [
+          "A role is to carry out risk management for the organization."
+        ],
+        "rationale": "The role carries out risk management processes. The process describes the identification, analysis and evaluation of risks."
+      }
+    },
+    {
+      "sourceCode": "CR-1004",
+      "sourceUuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+      "targetCode": "BR-1292",
+      "targetUuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "CR-1004",
+          "field": "descriptionEn",
+          "quote": "functions to archive an organization's electronic data and to manage archives"
+        },
+        {
+          "code": "BR-1292",
+          "field": "descriptionEn",
+          "quote": "duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference"
+        }
+      ],
+      "conditions": [
+        "Eine Archivrolle benötigt Unterstützung bei der langfristigen Aufbewahrung elektronischer Unterlagen."
+      ],
+      "rationale": "Der Dienst archiviert elektronische Daten und verwaltet Archive. Diese Funktionen unterstützen die Rolle beim langfristigen Erhalt ihrer Unterlagen.",
+      "english": {
+        "conditions": [
+          "An archive management role needs support for the long-term preservation of electronic records."
+        ],
+        "rationale": "The service archives electronic data and manages archives. These functions support the role in preserving its records over the long term."
+      }
+    },
+    {
+      "sourceCode": "CR-1006",
+      "sourceUuid": "ba82b230-5e03-44bc-897a-ea5890dae4cb",
+      "targetCode": "CR-1017",
+      "targetUuid": "70b6cdeb-280a-4f7f-93e4-ec73e3262970",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1006",
+          "field": "descriptionEn",
+          "quote": "based on valid credentials (as provided by the Credentialing Services)"
+        },
+        {
+          "code": "CR-1017",
+          "field": "descriptionEn",
+          "quote": "bind an identity to a physical or digital credential"
+        }
+      ],
+      "conditions": [
+        "Die Authentifizierung soll die Identität anhand eines zuvor ausgestellten und an diese Identität gebundenen Nachweises prüfen."
+      ],
+      "rationale": "Der Katalog benennt die Herkunft des Nachweises, auf den sich die Authentifizierung stützt. Der zweite Dienst stellt die Bindung zwischen Identität und Nachweis her.",
+      "english": {
+        "conditions": [
+          "Authentication is to verify an identity using a previously issued credential bound to that identity."
+        ],
+        "rationale": "The catalogue names the source of the credential on which authentication relies. The credentialing service binds the credential to the identity."
+      }
+    },
+    {
+      "sourceCode": "CR-1054",
+      "sourceUuid": "030f30eb-3216-4aca-b4d0-cc563e7ecc68",
+      "targetCode": "BP-1887",
+      "targetUuid": "e4108e92-e19e-4639-a115-0be303225b8c",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "CR-1054",
+          "field": "descriptionEn",
+          "quote": "execute project planning, resource assignment, project accounting, project collaboration and project tracking"
+        },
+        {
+          "code": "BP-1887",
+          "field": "descriptionEn",
+          "quote": "leading the work of a team to achieve goals and meet success criteria at a specified time"
+        }
+      ],
+      "conditions": [
+        "Ein Projektteam soll bei der Planung, Ressourcenzuweisung oder Fortschrittsverfolgung seines Projekts unterstützt werden."
+      ],
+      "rationale": "Die Dienstfunktionen unterstützen die Leitung eines Teams bei der termin- und zielgerechten Projektabwicklung.",
+      "english": {
+        "conditions": [
+          "A project team needs support with project planning, resource assignment or tracking progress."
+        ],
+        "rationale": "The service supports the work of a project team leader in achieving project goals on time."
+      }
+    },
+    {
+      "sourceCode": "UA-1068",
+      "sourceUuid": "1615ffd4-e8c1-4cbc-9412-d37467c14092",
+      "targetCode": "BP-1458",
+      "targetUuid": "e1cf29d2-9506-4bde-9384-630c7a3c8e10",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1068",
+          "field": "descriptionEn",
+          "quote": "financial/fraud risk identification, prevention and management"
+        },
+        {
+          "code": "BP-1458",
+          "field": "descriptionEn",
+          "quote": "enables the identification and management of financial risks and issues"
+        }
+      ],
+      "conditions": [
+        "Eine Anwendung soll die Identifikation oder Bearbeitung finanzieller Risiken unterstützen."
+      ],
+      "rationale": "Die Anwendung unterstützt die Erkennung und Behandlung finanzieller Risiken. Beide Tätigkeiten gehören zum beschriebenen Prozess.",
+      "english": {
+        "conditions": [
+          "An application is to support the identification or management of financial risks."
+        ],
+        "rationale": "The application supports the identification and management of financial risks. Both activities form part of the described process."
+      }
+    },
+    {
+      "sourceCode": "UA-1074",
+      "sourceUuid": "37bb1500-7da5-4c26-94c1-02d77b28deca",
+      "targetCode": "CR-1016",
+      "targetUuid": "6fe5364b-2627-4501-9477-c7e9932e618d",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1074",
+          "field": "descriptionEn",
+          "quote": "use of Content Management Services to manage content and automate the publication process"
+        },
+        {
+          "code": "CR-1016",
+          "field": "descriptionEn",
+          "quote": "functions to manage the development and lifecycle of information (from creation to destruction, structured or unstructured, static or dynamic, transitory or operational record) such as images, audio, video, web content"
+        }
+      ],
+      "conditions": [
+        "Blogbeiträge sollen mithilfe einer Inhaltsverwaltung verwaltet oder veröffentlicht werden."
+      ],
+      "rationale": "Die Beschreibung der Bloganwendung nennt den Dienst ausdrücklich für die Verwaltung und Veröffentlichung von Beiträgen. Webinhalte gehören zum Gegenstandsbereich dieses Dienstes.",
+      "english": {
+        "conditions": [
+          "Blog posts are to be managed or published using content management functionality."
+        ],
+        "rationale": "The blog application description explicitly names the service for managing and publishing posts. Web content falls within the scope of the service."
+      }
+    },
+    {
+      "sourceCode": "UA-1168",
+      "sourceUuid": "ebc1ded6-872d-4ac1-ab75-4dd231f1f5cd",
+      "targetCode": "CR-1012",
+      "targetUuid": "d5b2a8d5-e4d6-4e91-89d4-9c2539aac1c6",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1168",
+          "field": "descriptionEn",
+          "quote": "for a particular task or event using networked calendar functionality"
+        },
+        {
+          "code": "CR-1012",
+          "field": "descriptionEn",
+          "quote": "manage calendars, the timing of tasks and task assignments for users"
+        }
+      ],
+      "conditions": [
+        "Eine Anwendung soll Termine oder Aufgaben über einen vernetzten Kalender verwalten."
+      ],
+      "rationale": "Die Anwendung benötigt für die Terminplanung eine Kalenderfunktion. Der Dienst stellt Kalender, Zeitplanung und Aufgabenzuweisungen bereit.",
+      "english": {
+        "conditions": [
+          "An application is to manage events or tasks using a networked calendar."
+        ],
+        "rationale": "The application uses calendar functionality to schedule events. The service supplies calendars, task scheduling and task assignments."
+      }
+    },
+    {
+      "sourceCode": "UA-1184",
+      "sourceUuid": "8f8f3615-5b73-478a-86c6-a6e7d7d85fa1",
+      "targetCode": "IP-1690",
+      "targetUuid": "9b169f39-1d62-4ee7-9b97-746503f4f17b",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1184",
+          "field": "descriptionEn",
+          "quote": "processing and managing purchase order transactions"
+        },
+        {
+          "code": "IP-1690",
+          "field": "descriptionEn",
+          "quote": "A PO that is entered by P&C can be for goods or services."
+        }
+      ],
+      "conditions": [
+        "Bereits erfasste Bestellungen von Waren oder Dienstleistungen sollen in der Beschaffungsanwendung weiterverarbeitet werden."
+      ],
+      "rationale": "Die Anwendung verarbeitet Bestellvorgänge. Die Bestellung liefert ihr dafür die Angaben zum Einkauf von Waren oder Dienstleistungen.",
+      "english": {
+        "conditions": [
+          "Previously recorded orders for goods or services are to be processed by the procurement application."
+        ],
+        "rationale": "The application processes purchase order transactions. The purchase order supplies it with information about the goods or services being purchased."
+      }
+    },
+    {
+      "sourceCode": "UA-1222",
+      "sourceUuid": "e141f15d-0cd1-4cf7-a02f-2ab443ffbabb",
+      "targetCode": "CR-1037",
+      "targetUuid": "e683e3a2-ef50-4da3-b286-2ecf23e21aae",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1222",
+          "field": "descriptionEn",
+          "quote": "compose and store emails for delivery to one or more recipients"
+        },
+        {
+          "code": "CR-1037",
+          "field": "descriptionEn",
+          "quote": "the ability to accept, forward, deliver and store messages"
+        }
+      ],
+      "conditions": [
+        "Die Anwendung soll von Nutzern verfasste E-Mails über einen Nachrichtendienst zustellen lassen."
+      ],
+      "rationale": "Die Anwendung bereitet E-Mails zur Zustellung vor. Der Dienst übernimmt Annahme, Weiterleitung und Zustellung der Nachrichten.",
+      "english": {
+        "conditions": [
+          "The application is to have a messaging service deliver emails composed by its users."
+        ],
+        "rationale": "The application prepares emails for delivery. The service accepts, forwards and delivers the messages."
+      }
+    },
+    {
+      "sourceCode": "UA-1237",
+      "sourceUuid": "46abf07b-1796-4193-a306-fc6621ba5a3c",
+      "targetCode": "CR-1198",
+      "targetUuid": "37e0f1d2-056a-4f48-a168-744d349ff274",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1237",
+          "field": "descriptionEn",
+          "quote": "logical and physical records are stored, maintained, made accessible"
+        },
+        {
+          "code": "CR-1198",
+          "field": "descriptionEn",
+          "quote": "support the processes and full active lifecycle of records as authoritative evidence"
+        }
+      ],
+      "conditions": [
+        "Eine Anwendung soll für die Pflege und Zugänglichkeit beweiskräftiger Unterlagen während ihres aktiven Lebenszyklus einen Schriftgutverwaltungsdienst nutzen."
+      ],
+      "rationale": "Die Anwendung pflegt Unterlagen und hält sie zugänglich. Der Dienst unterstützt diese Aufgaben im aktiven Lebenszyklus des Schriftguts.",
+      "english": {
+        "conditions": [
+          "An application is to use a records management service to maintain authoritative records and keep them accessible throughout their active lifecycle."
+        ],
+        "rationale": "The application maintains records and keeps them accessible. The service supports these tasks throughout the active lifecycle of the records."
+      }
+    },
+    {
+      "sourceCode": "UA-1273",
+      "sourceUuid": "a16a499c-3cfb-42c4-9be0-7bcc14a6ade0",
+      "targetCode": "CR-1038",
+      "targetUuid": "ddbcd8b7-259e-4f4d-98fa-22e220dc5f34",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1273",
+          "field": "descriptionEn",
+          "quote": "Basic Information Management functionality is provided to all information systems and applications through the Information Management Services"
+        },
+        {
+          "code": "CR-1038",
+          "field": "descriptionEn",
+          "quote": "organize, store and retrieve information"
+        }
+      ],
+      "conditions": [
+        "Eine Anwendung für Informationsmanagement soll grundlegende Funktionen zum Ordnen, Speichern oder Wiederfinden von Informationen nutzen."
+      ],
+      "rationale": "Die Anwendungsbeschreibung benennt den Dienst als Lieferanten der Grundfunktionen. Seine Beschreibung konkretisiert sie als Ordnen, Speichern und Abrufen von Informationen.",
+      "english": {
+        "conditions": [
+          "An information management application is to use basic functions for organizing, storing or retrieving information."
+        ],
+        "rationale": "The application description names the service as the provider of the basic functions. The service description identifies these as organizing, storing and retrieving information."
+      }
+    },
+    {
+      "sourceCode": "UA-1508",
+      "sourceUuid": "7a680c24-4b9e-49c8-bbd1-89d1fe8018f8",
+      "targetCode": "IP-1884",
+      "targetUuid": "d6401e3b-6ea9-4bf6-9069-7e03e5029429",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "UA-1508",
+          "field": "descriptionEn",
+          "quote": "checking the measurements and taking appropriate actions when the specified agreements are not met"
+        },
+        {
+          "code": "IP-1884",
+          "field": "descriptionEn",
+          "quote": "documents service level targets"
+        }
+      ],
+      "conditions": [
+        "Messwerte eines IT-Dienstes sollen mit seinen vertraglich vereinbarten Leistungszielen verglichen werden."
+      ],
+      "rationale": "Die Anwendung prüft Messwerte gegen die Leistungsvereinbarung. Das Informationsprodukt dokumentiert die hierfür maßgeblichen Ziele.",
+      "english": {
+        "conditions": [
+          "Measurements of an IT service are to be compared with its contractually agreed service level targets."
+        ],
+        "rationale": "The application checks measurements against the service level agreement. The information product documents the targets for this comparison."
+      }
+    },
+    {
+      "sourceCode": "UA-1577",
+      "sourceUuid": "6a087eda-157c-4f71-9e93-160ffa0bb0cf",
+      "targetCode": "CR-1049",
+      "targetUuid": "0a0c83e3-5cb7-4cbc-8b5c-78cf80d4ffa4",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1577",
+          "field": "descriptionEn",
+          "quote": "translate text into equivalent text in alternate languages"
+        },
+        {
+          "code": "CR-1049",
+          "field": "descriptionEn",
+          "quote": "thesaurus and natural language translation capabilities"
+        }
+      ],
+      "conditions": [
+        "Eine Anwendung soll Texte zwischen natürlichen Sprachen mithilfe eines Sprachdienstes übersetzen."
+      ],
+      "rationale": "Die Anwendung bietet die Übersetzung von Texten an. Der Dienst stellt die dafür passende Übersetzungsfunktion bereit.",
+      "english": {
+        "conditions": [
+          "An application is to use a language service to translate text between human languages."
+        ],
+        "rationale": "The application offers text translation. The service provides the corresponding translation capability."
+      }
+    },
+    {
+      "sourceCode": "UA-1584",
+      "sourceUuid": "0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867",
+      "targetCode": "CR-1065",
+      "targetUuid": "9a740413-5005-459b-9100-7e7cc08fa41d",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1584",
+          "field": "descriptionEn",
+          "quote": "to initiate and monitor workflow instances"
+        },
+        {
+          "code": "CR-1065",
+          "field": "descriptionEn",
+          "quote": "the management of business processes, their creation, execution and monitoring"
+        }
+      ],
+      "conditions": [
+        "Die Anwendung soll definierte Arbeitsabläufe durch einen Workflowdienst ausführen lassen und ihren Ausführungsstand überwachen."
+      ],
+      "rationale": "Die Anwendung startet und überwacht einzelne Abläufe. Der Dienst stellt die Ausführung und Überwachung der zugrunde liegenden Prozesse bereit.",
+      "english": {
+        "conditions": [
+          "The application is to have a workflow service execute defined workflows and is to monitor their execution status."
+        ],
+        "rationale": "The application starts and monitors individual workflow instances. The service provides execution and monitoring of the underlying processes."
+      }
+    }
+  ]
+}

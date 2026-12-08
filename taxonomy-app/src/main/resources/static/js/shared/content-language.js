@@ -37,6 +37,9 @@
         const value = preference('analysis');
         return value === 'ui' ? uiLanguage() : value;
     }
+    function preparedText(hypothesis) {
+        return analysis() === 'en' && hypothesis.english ? hypothesis.english : hypothesis;
+    }
     function documentLanguage(analysisLanguage, choice) {
         const value = choice || preference('document');
         if (!choices.document.includes(value)) throw new TypeError('Unsupported document language');
@@ -50,7 +53,7 @@
             control.addEventListener('change', () => setPreference(kind, control.value));
         });
     }
-    window.TaxonomyContentLanguage = {analysis, documentLanguage, preference, setPreference, recorded, uiLanguage};
+    window.TaxonomyContentLanguage = {analysis, documentLanguage, preference, setPreference, recorded, uiLanguage, preparedText};
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 }());

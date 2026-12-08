@@ -2785,7 +2785,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
             await page.addStyleTag({content:bootstrap});
             await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
-            await page.evaluate(({messages,locale})=>{
+            await page.evaluate(({messages,locale,bundled})=>{
                 window.TaxonomyI18n={t:(key,...args)=>(messages[key]||key).replace(/\{(\d+)\}/g,(_,i)=>args[i])};
                 for(const el of document.querySelectorAll('[th\\:text]')) el.textContent=TaxonomyI18n.t(el.getAttribute('th:text').slice(2,-1));
                 const account={administrator:true,architectureMutationAllowed:true,analysisExecutionAllowed:true};
@@ -2794,12 +2794,17 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 window.TaxonomyArchitectureWorkflow={getScope:()=>({repositoryId:'catalogue',workspaceId:'private',branch:'draft'})};
                 window.TaxonomyArchitectureWorkspace={ready:async()=>true};
                 window.TaxonomyArchitectureLifecycle={ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:3})};
-                const hypothesis={id:'prepared-identity',preparationId:'preparation-1',catalogueRevision:'catalogue-1',
+                const hypothesis={id:'prepared-identity',modelFingerprint:bundled?'bundled-editorial-v1':'local-model',preparationId:'preparation-1',catalogueRevision:'catalogue-1',
                     sourceCode:'UA-1219',targetCode:'CR-1006',relationType:'USES',
                     rationale:locale==='de'?'Die Anwendung nennt die Authentisierung beim Austausch von Behandlungsakten.':'The application describes authentication when exchanging treatment records.',
                     conditions:[locale==='de'?'Bei einem Austausch über Organisationsgrenzen hinweg':'When exchanging records across organizational boundaries'],
                     evidence:[{code:'UA-1219',field:'descriptionEn',quote:'addresses authentication, authorization, integrity and confidentiality.'},
                         {code:'CR-1006',field:'descriptionEn',quote:'verify that a claimed identity is genuine and based on valid credentials'}]};
+                if(bundled) {
+                    hypothesis.rationale='Die Anwendung verlangt Authentisierung.';
+                    hypothesis.conditions=['Austausch zwischen Organisationen'];
+                    hypothesis.english={rationale:'The application requires authentication.',conditions:['Exchange between organizations']};
+                }
                 window.AnalysisApi={preparePreview:async()=>{},preview:async()=>({method:'CATALOGUE_HYBRID',catalogueRevision:'catalogue-1',semanticRevision:3,
                     nodes:[{code:'UA',taxonomyRoot:'UA',parentCode:null,nameEn:'Applications',nameDe:'Anwendungen',score:null,architectureCandidate:false},
                         {code:'UA-1219',taxonomyRoot:'UA',parentCode:'UA',nameEn:'Electronic Treatment Records Applications',nameDe:'Anwendungen für elektronische Behandlungsakten',
@@ -2822,7 +2827,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                         conditions:[],evidence:[{code:'IP-1527',field:'descriptionEn',quote:'the current operational status of a sensor ground station'}]}]})};
                 document.getElementById('analysisPreview').hidden=false;
                 document.getElementById('cataloguePreparationPanel').hidden=false;
-            },{messages:await applicationMessages(locale),locale});
+            },{messages:await applicationMessages(locale),locale,bundled:width===1180});
+            await page.addScriptTag({path:path.join(resources,'static/js/shared/content-language.js')});
             for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js','catalogue-relation-preparation.js'])
                 await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
             await page.locator('#businessText').fill(locale==='de'?'Elektronische Behandlungsakten organisationsübergreifend austauschen.':'Exchange electronic treatment records across organizations.');
@@ -2833,6 +2839,14 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             assert.match(await graphCard.innerText(),locale==='de'?/ohne lokalen Trefferwert/:/no local match score/);
             await page.locator('#analysisPreviewEvidence > summary').click();
             await page.locator('#analysisPreviewPreparedRelationships details summary').click();
+            const messages=await applicationMessages(locale);
+            const evidencePanel=page.locator('#analysisPreviewPreparedRelationships');
+            const sourceKey=width===1180?'analysis.preview.bundledSource':'analysis.preview.localSource';
+            if(width===1180) {
+                assert.equal(await evidencePanel.getByText(locale==='de'?'Die Anwendung verlangt Authentisierung.':'The application requires authentication.',{exact:true}).isVisible(),true);
+                assert.equal(await evidencePanel.getByText(locale==='de'?'Austausch zwischen Organisationen':'Exchange between organizations',{exact:true}).isVisible(),true);
+            }
+            assert.equal(await page.locator('#analysisPreviewPreparedRelationships').getByText(messages[sourceKey],{exact:true}).isVisible(),true);
             assert.equal(await page.locator('#analysisPreviewPreparedRelationships blockquote').count(),2);
             await page.locator('#analysisPreviewPreparedRelationships button').click();
             await page.waitForFunction(()=>window.preparedImports===1);

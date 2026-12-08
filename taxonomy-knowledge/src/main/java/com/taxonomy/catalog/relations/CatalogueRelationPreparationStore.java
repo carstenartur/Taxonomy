@@ -274,14 +274,16 @@ public class CatalogueRelationPreparationStore {
 
     private Optional<PreparedRelationGraph> graph(String id, List<RootCatalogueSnapshot> snapshots, Set<String> incident, String hypothesisId) {
         var catalogue = RelationCatalogue.of(snapshots);
+        if (id != null && BundledCatalogueRelations.owns(id)) return bundledGraph(snapshots, incident, hypothesisId);
+        Optional<PreparedRelationGraph> bundled = id == null ? bundledGraph(snapshots, incident, null) : Optional.empty();
         return tx.execute(status -> {
             var row = id == null ? em.createQuery("""
                     from CataloguePreparationRecord where sourceKey=:source order by createdMs desc,id desc
                     """, CataloguePreparationRecord.class).setParameter("source", catalogue.sourceFingerprint())
                     .setMaxResults(1).getResultList().stream().findFirst().orElse(null) : em.find(CataloguePreparationRecord.class, id);
-            if (row == null) return Optional.empty();
+            if (row == null) return bundled;
             var p = progress(row);
-            if (!matches(row, p, catalogue)) return Optional.empty();
+            if (!matches(row, p, catalogue)) return bundled;
             boolean complete = "COMPLETE".equals(p.status());
             if (id == null && complete) {
                 // A completed narrow plan can share its graph with an earlier, unfinished broader plan.
@@ -291,34 +293,65 @@ public class CatalogueRelationPreparationStore {
                         """, String.class).setParameter("source", row.sourceKey).setParameter("config", row.configKey)
                         .setMaxResults(1).getResultList().isEmpty();
             }
-            List<Hypothesis> hypotheses = List.of();
-            if (incident == null || !incident.isEmpty()) {
-                // A newly requested root subset must not withdraw an already prepared compatible edge.
-                String selection = id == null ? "g.sourceKey=:source and g.configKey=:config" : "g.id=:id";
-                String clause = incident != null ? " and (r.sourceCode in :codes or r.targetCode in :codes)"
-                        : hypothesisId != null ? " and r.hypothesisId=:hypothesis" : "";
-                var query = em.createQuery("""
-                        select r from CataloguePairRecord r join CataloguePreparationRecord g on g.id=r.preparationId
-                        where r.outcome='SUPPORTED' and
-                        """ + selection + clause
-                        + " order by g.createdMs desc, g.id desc, r.position", CataloguePairRecord.class);
-                if (id == null) query.setParameter("source", row.sourceKey).setParameter("config", row.configKey);
-                else query.setParameter("id", id);
-                if (incident != null) query.setParameter("codes", incident);
-                if (hypothesisId != null) query.setParameter("hypothesis", hypothesisId);
-                var unique = new LinkedHashMap<String,Hypothesis>();
-                for (var r : query.getResultList()) {
-                    if (unique.containsKey(r.hypothesisId)) continue;
-                    var d = decision(r);
-                    unique.put(r.hypothesisId, new Hypothesis(r.hypothesisId, r.sourceCode, r.sourceUuid, r.targetCode, r.targetUuid,
-                            d.relationType(), d.evidence(), d.conditions(), d.rationale(), r.preparationId, p.catalogueRevision(),
-                            p.modelFingerprint(), p.policyFingerprint()));
-                }
-                hypotheses = List.copyOf(unique.values());
-            }
+            var seeds = bundled.map(PreparedRelationGraph::hypotheses).orElse(List.of());
+            var hypotheses = hypotheses(row, p, id, incident, hypothesisId, seeds);
             return Optional.of(new PreparedRelationGraph(p.id(), p.catalogueRevision(), p.definitionFingerprint(),
                     p.modelFingerprint(), p.policyFingerprint(), complete, hypotheses));
         });
+    }
+
+    private static Optional<PreparedRelationGraph> bundledGraph(List<RootCatalogueSnapshot> snapshots,
+            Set<String> incident, String hypothesisId) {
+        return BundledCatalogueRelations.read(snapshots).flatMap(graph -> {
+            var relevant = graph.hypotheses().stream()
+                    .filter(h -> incident == null || incident.contains(h.sourceCode()) || incident.contains(h.targetCode()))
+                    .filter(h -> hypothesisId == null || hypothesisId.equals(h.id()))
+                    .toList();
+            if (relevant.isEmpty()) return Optional.empty();
+            return Optional.of(new PreparedRelationGraph(graph.preparationId(), graph.catalogueRevision(), graph.definitionFingerprint(),
+                    graph.modelFingerprint(), graph.policyFingerprint(), graph.complete(), relevant));
+        });
+    }
+
+    private record DirectedPair(String source, String target) {}
+
+    private List<Hypothesis> hypotheses(CataloguePreparationRecord row, Preparation p, String id, Set<String> incident,
+            String hypothesisId, List<Hypothesis> seeds) {
+        if (incident != null && incident.isEmpty()) return List.of();
+        // A narrower plan shares the positive findings of earlier compatible plans. For the small set
+        // of packaged pairs, also retrieve local negative decisions so their hypotheses stay suppressed.
+        String selection = id == null ? "g.sourceKey=:source and g.configKey=:config" : "g.id=:id";
+        String scope = incident != null ? " and (r.sourceCode in :codes or r.targetCode in :codes)"
+                : hypothesisId != null ? " and r.hypothesisId=:hypothesis" : "";
+        String outcomes = seeds.isEmpty() ? "r.outcome='SUPPORTED'" : """
+                (r.outcome='SUPPORTED' or (r.outcome is not null and r.sourceCode in :seedSources and r.targetCode in :seedTargets))
+                """;
+        var query = em.createQuery("""
+                select r from CataloguePairRecord r join CataloguePreparationRecord g on g.id=r.preparationId
+                """ + " where " + outcomes + " and " + selection + scope
+                + " order by g.createdMs desc, g.id desc, r.position", CataloguePairRecord.class);
+        if (id == null) query.setParameter("source", row.sourceKey).setParameter("config", row.configKey);
+        else query.setParameter("id", id);
+        if (incident != null) query.setParameter("codes", incident);
+        if (hypothesisId != null) query.setParameter("hypothesis", hypothesisId);
+        if (!seeds.isEmpty()) {
+            query.setParameter("seedSources", seeds.stream().map(Hypothesis::sourceCode).distinct().toList());
+            query.setParameter("seedTargets", seeds.stream().map(Hypothesis::targetCode).distinct().toList());
+        }
+        var unique = new LinkedHashMap<String, Hypothesis>();
+        var assessed = new HashSet<DirectedPair>();
+        for (var pair : query.getResultList()) {
+            if (!seeds.isEmpty()) assessed.add(new DirectedPair(pair.sourceCode, pair.targetCode));
+            if (!"SUPPORTED".equals(pair.outcome) || unique.containsKey(pair.hypothesisId)) continue;
+            var decision = decision(pair);
+            unique.put(pair.hypothesisId, new Hypothesis(pair.hypothesisId, pair.sourceCode, pair.sourceUuid, pair.targetCode,
+                    pair.targetUuid, decision.relationType(), decision.evidence(), decision.conditions(), decision.rationale(),
+                    pair.preparationId, p.catalogueRevision(), p.modelFingerprint(), p.policyFingerprint()));
+        }
+        for (var seed : seeds) {
+            if (!assessed.contains(new DirectedPair(seed.sourceCode(), seed.targetCode()))) unique.putIfAbsent(seed.id(), seed);
+        }
+        return List.copyOf(unique.values());
     }
 
     private CataloguePreparationRecord locked(String id) {
