@@ -90,6 +90,26 @@ test('open questions and unsupported conditions cannot close a relationship in t
     assert.ok(!projectEdge({...edge,target:{...edge.target,container:true}}).includes('PRODUCES'));
     assert.ok(projectEdge({...edge,direction:'INCOMING'}).includes('IP-1158 → PRODUCES → BP-1964'));
 });
+test('both endpoints explain a verified relationship with the source guard and the grounded catalogue condition', () => {
+    const edge = report.result.edges[0];
+    const passage = 'The panel has authority to approve.';
+    const guard = 'Approval is delegated to an authorized panel.';
+    const rationale = 'The stated authority satisfies the catalogue condition.';
+    const applicability = {conditionIndex:0, disposition:'SATISFIED', requirementQuote:passage, rationale};
+    const checked = {...edge.evidence, condition:'', preparedEvidence:[{hypothesis:{conditions:[guard]}, applicability:[applicability]}]};
+    const project = proof => flatten(projection.project(nodes, {...review, requirement:quote + ' ' + passage,
+        relationSearchReport:{...report, result:{edges:[{...edge, evidence:proof}]}}}, 'findings').nodes);
+    for (const code of ['BP-1964','IP-1158']) {
+        const reason = project(checked).find(node => node.code === code).decisionReview.reason;
+        const relation = reason.slice(reason.indexOf('BP-1964 → PRODUCES → IP-1158'));
+        for (const line of [edge.evidence.rationale, quote, 'views.review.condition When authorized.',
+                'views.review.catalogueCondition ' + guard, 'views.review.quote ' + passage, rationale])
+            assert.ok(relation.includes(line), code + ' lacks ' + line);
+    }
+    const invalid = {...checked, preparedEvidence:[{hypothesis:{conditions:[guard]}, applicability:[{...applicability,conditionIndex:2}]}]};
+    assert.ok(!JSON.stringify(project(invalid)).includes('PRODUCES'));
+});
+
 test('all findings retains additional numeric and assessed nodes without changing candidate totals', () => {
     const mixed = {...review, scores:{'IP-1158':0.5,'IP-2':0},nodeAssessments:{'IP-3':[{rationale:'Different reading'}]}};
     const mixedNodes = [nodes[0],{...nodes[1],children:[...nodes[1].children,{code:'IP-2'},{code:'IP-3'}]}];

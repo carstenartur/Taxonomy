@@ -24,8 +24,14 @@
         if (!['REQUIRED', 'OPTIONAL', 'ALTERNATIVE'].includes(proof.necessity)
                 || alternative !== Boolean(text(proof.alternativeGroup))
                 || (proof.necessity === 'OPTIONAL' && !text(proof.condition))) return false;
-        const supported = (proof.preparedEvidence || []).every(origin => (origin.applicability || []).every(
-            item => item.disposition === 'SATISFIED' && text(item.requirementQuote) && requirement.includes(item.requirementQuote)));
+        const supported = (proof.preparedEvidence || []).every(origin => {
+            const guards = origin?.hypothesis?.conditions;
+            const checks = origin?.applicability;
+            return Array.isArray(guards) && Array.isArray(checks) && guards.length === checks.length
+                && checks.every((item, index) => item?.conditionIndex === index && text(guards[index])
+                    && item.disposition === 'SATISFIED' && text(item.rationale)
+                    && text(item.requirementQuote) && requirement.includes(item.requirementQuote));
+        });
         const contribution = edge.contribution;
         return supported && (sources.get(source.id)?.contributions || []).some(part => part.text === contribution.text
             && text(part.quote) && requirement.includes(part.quote) && part.quote === contribution.quote
@@ -76,10 +82,17 @@
             const from = edge.contribution?.source?.id, to = edge.target?.id, proof = edge.evidence;
             if (!catalogue.has(from) || !catalogue.has(to) || !verifiedRelationship(edge, analysis.requirement, sources)) continue;
             const path = edge.direction === 'INCOMING' ? [to, edge.type, from] : [from, edge.type, to];
+            const conditions = [...new Set([edge.contribution.condition, proof.condition].filter(text))].map(condition);
+            for (const origin of proof.preparedEvidence || []) {
+                for (const check of origin.applicability) {
+                    conditions.push(t('catalogueCondition', origin.hypothesis.conditions[check.conditionIndex]),
+                        quote(check.requirementQuote), check.rationale);
+                }
+            }
             for (const id of new Set([from, to])) {
                 const row = entry(id);
                 row.labels.add('relation');
-                note(row, path.join(' → '), text(proof.rationale), quote(proof.quote), condition(proof.condition),
+                note(row, path.join(' → '), text(proof.rationale), quote(proof.quote), ...conditions,
                     t('necessity', t(proof.necessity)), text(proof.alternativeGroup) ? t('alternativeGroup', proof.alternativeGroup) : '');
             }
         }
