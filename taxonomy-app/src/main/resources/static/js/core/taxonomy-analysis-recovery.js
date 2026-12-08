@@ -391,7 +391,7 @@
         var hasRelationEvidence = Object.prototype.hasOwnProperty.call(result, 'relationSearchReport')
             || (result.architectureView && Object.prototype.hasOwnProperty.call(
                 result.architectureView, 'relationSearchReport'));
-        if (hasRelationEvidence || !sameEvidenceScope) {
+        if (hasRelationEvidence || result.candidateCohortSize != null || !sameEvidenceScope) {
             window.TaxonomyScoring?.acceptRelationSearchReport?.(result, workingView);
         }
         S.lastAnalyzedText = context.request.businessText;
@@ -1170,7 +1170,7 @@
         S.recoveryContext = {id:id, workspaceId:ready.workspaceId,
             noFollowups:Boolean(manual), request:plan.request, followups:{}};
         own(current(), refinement);
-        S.currentRelationSearchReport = null;
+        S.currentCandidateCohortSize = null; S.currentRelationSearchReport = null;
         S.analysisRecovery = {id:current().id, version:0, state:'NEW', completedCalls:0, openQuestions:[]};
         return run('START', null, true);
     }
@@ -1244,7 +1244,7 @@
     document.addEventListener('taxonomy:analysis-source-ready', restore);
     document.addEventListener('taxonomy:view-rendered', renderCoverage);
     document.addEventListener('taxonomy:analysis-draft-reset', function () {
-        clearTimeout(poll); poll = null; S.recoveryContext = null; S.analysisRecovery = null; S.analysisCoverage = null; S.currentRelationSearchReport = null;
+        clearTimeout(poll); poll = null; S.recoveryContext = null; S.analysisRecovery = null; S.analysisCoverage = null; S.currentCandidateCohortSize = null; S.currentRelationSearchReport = null;
         generation = C.runtime.analysisGeneration || 0; setBusy(false); remember(); ui.close(); update();
     });
     document.getElementById('businessText')?.addEventListener('input', function () {

@@ -200,6 +200,7 @@
                 normalized.assessedRelevance = Number.isFinite(node.assessedRelevance) ? clamp(node.assessedRelevance, 0, 1) : null;
                 normalized.assessmentLabel = node.assessmentLabel || '';
                 normalized.retrievalProvenance = node.retrievalProvenance || '';
+                normalized.previewNode = node;
                 normalized.sourceOrder = Number.isFinite(node.sourceOrder) ? node.sourceOrder : Infinity;
                 normalized.context = node.retrievalProvenance === 'PREPARED_RELATION';
                 normalized.anchor = normalized.localMatchScore !== null && !normalized.context;
@@ -824,6 +825,9 @@
             else if (preview) {
                 appendDetailPair(list, t('analysis.preview.graphLocalMatch'), node.localMatchScore === null ? localCaption(node) : localScore(node) + '/100');
                 appendDetailPair(list, t('analysis.preview.graphAssessment'), assessmentCaption(node));
+                for (const [label, text] of window.TaxonomyPreviewModel.reasonRows(node.previewNode, key => t('analysis.preview.' + key))) {
+                    appendDetailPair(list, label, text);
+                }
             } else {
                 appendDetailPair(list, t('impactmap.relevance'), analysisPercent(node.relevance));
                 appendDetailPair(list, t('impactmap.distance'), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));

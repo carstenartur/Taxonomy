@@ -617,7 +617,7 @@ Das eingehende LLM-Kontingent gilt je stabiler authentifizierter Identität und 
 
 ### Sichtbarkeit der Export-Schaltflächen
 
-Gespeicherte Analysebewertungen schalten die bewertungsabhängige Exportgruppe frei, einschließlich gespeicherter Nullwerte. Die angebotenen Formate hängen von den installierten Fähigkeiten und den jeweils benötigten Daten ab; architekturspezifische Downloads benötigen zusätzlich eine aktuelle Architecture View mit Elementen. Ohne gespeicherte Bewertungen zeigen bewertungsabhängige Exporte **„📋 Analyze first to enable exports"**. Unter **Architektur → Export** ist **📤 Load Scores** auch ohne vorhandene Bewertungen verfügbar und kann eine frühere Analyse wiederherstellen.
+Gespeicherte Analysebewertungen schalten die bewertungsabhängige Exportgruppe frei, einschließlich gespeicherter Nullwerte. Die angebotenen Formate hängen von den installierten Fähigkeiten und den jeweils benötigten Daten ab; architekturspezifische Downloads benötigen zusätzlich eine aktuelle Architecture View mit Elementen. Ohne gespeicherte Bewertungen zeigen bewertungsabhängige Exporte **„📋 Analyze first to enable exports"**. Unter **Architektur → Export** ist **📤 Bewertungen laden** auch ohne vorhandene Bewertungen verfügbar und kann eine frühere Analyse wiederherstellen.
 
 ---
 
@@ -685,7 +685,11 @@ Baum und Entscheidungskarte bieten **Alles ausklappen** und **Alles zuklappen**.
 <a id="taxonomy-view-decision"></a>
 ### Entscheidungskarten-Ansicht
 
-Die Entscheidungskarten-Ansicht zeigt die Taxonomie als Entscheidungsbaum-Layout, das für die Auswahl relevanter Knoten basierend auf den Analysebewertungen optimiert ist.
+Die Entscheidungskarte zeigt das Ergebnis für den geprüften Anforderungstext. Bei einer numerischen Analyse können Sie nach Relevanz filtern. Bei einer Kandidatenprüfung zeigt **Prüfergebnisse** die ausgewerteten Katalogknoten mit ihren Pfaden. **Mit Beitrag** führt zu den fachlichen Beiträgen, **Offene Quellenfragen** zu den Rückfragen an einen geprüften Kandidaten. Offene Fragen zu einer Beziehung finden Sie unter **Offene Prüfungen und Entscheidungsfragen**. Die Elternknoten helfen beim Einordnen. Die Begründung am geprüften Knoten enthält die vorliegenden Zitate und Bedingungen. Ein fachlicher Querverweis benennt Richtung und Art einer Beziehung, beispielsweise welcher Prozess einen Bericht erzeugt.
+
+**Vom Schreiben zur Begründung.** Aktivieren Sie die Live-Vorschau und wählen Sie im Diagramm ein Element aus. In der Baum- und Ebenenansicht öffnen Sie **Begründung** beim Element. Vor der Detailprüfung erklärt die Anzeige, aus welchem Suchtreffer, Architekturbaustein oder vorbereiteten Zusammenhang der Vorschlag stammt. Über **Detailanalyse für diesen Stand starten** können Sie seine Bedeutung für die Anforderung prüfen lassen. Danach finden Sie hier die gespeicherte Begründung, Beiträge, Zitate, Bedingungen und offene Fragen, soweit sie beim Lauf erfasst wurden.
+
+**Geprüften Entscheidungsbaum öffnen** wechselt aus der Live-Vorschau in den Entscheidungsbaum für diese Fassung. Sie können Live auch am Schalter ausschalten. Wenn Sie anschließend den Wortlaut ändern, gehören die bisherigen Prüfungsergebnisse weiterhin zur vorherigen Fassung. Starten Sie für den geänderten Text eine Detailprüfung, um neue Begründungen zu erhalten.
 
 Die Teiltaxonomien stehen in getrennten Bereichen. Der Abstand berücksichtigt die vollständigen umgebrochenen Knotenbezeichnungen und bleibt beim Auf- und Zuklappen erhalten. Über **Begründung** am Knoten öffnen Sie die gespeicherte Analysebegründung und die getrennt beschriftete Katalogbeschreibung. Die Aktion funktioniert auch per Tastatur und auf Touchscreens; **Schließen** oder Escape führt zum Knoten zurück.
 
@@ -1091,16 +1095,18 @@ Klicken Sie auf **📥 JSON** (in der Export-Gruppe, sichtbar nach einer erfolgr
 - Die Begründungen/Erklärungen für jeden bewerteten Knoten
 - Den Namen des LLM-Anbieters und einen Zeitstempel
 
-Diese Datei kann mit Kollegen geteilt oder zu einem späteren Zeitpunkt über die Schaltfläche **📤 Load Scores** wieder geladen werden, ohne die KI-Analyse erneut durchführen zu müssen.
+Bei einer Kandidatenprüfung speichert das JSON-Dateiformat 5 auch die Größe der Kandidatenauswahl und den vorliegenden Prüfbericht mit Begründungen, Beiträgen, Zitaten und Beziehungen. Das funktioniert auch bei einer Prüfung ohne numerische Bewertungen.
+
+Über **📤 Bewertungen laden** können Sie die Datei wieder öffnen oder das Ergebnis mit Kollegen teilen. Im Live-Bereich führt **Importierten Entscheidungsbaum öffnen** zu den Begründungen in der Datei. Beim Öffnen entsteht kein neuer Modellauftrag.
 
 > **Semantische Unterscheidung:** Lesen Sie Zahlenwerte zusammen mit gespeichertem Bewertungsstatus, ausgewähltem Umfang und Abdeckung. Ein fehlender Wert ist kein negatives Ergebnis; eine Null aus einem älteren oder partiellen Import beweist allein keine erfolgreiche Bewertung. Erhalten Sie beim Laden mitgelieferten Status und Herkunft.
 
 ### Laden einer gespeicherten Analyse (Import)
 
-Öffnen Sie **Architektur → Export → 📤 Load Scores** (dort auch ohne vorhandene Bewertungen verfügbar), um eine zuvor exportierte `SavedAnalysis`-JSON-Datei zu laden. Nach Auswahl der Datei:
+Öffnen Sie **Architektur → Export → 📤 Bewertungen laden** (dort auch ohne vorhandene Bewertungen verfügbar), um eine zuvor exportierte `SavedAnalysis`-JSON-Datei zu laden. Nach Auswahl der Datei:
 
 1. Der Text der Geschäftsanforderung wird im Textfeld wiederhergestellt.
-2. Der Taxonomie-Baum wird mit den importierten Bewertungen dargestellt.
+2. Der Baum zeigt die gespeicherten Bewertungen. Bei einer Kandidatendatei stehen die qualitativen Prüfergebnisse wieder zur Verfügung.
 3. Die Export-Schaltflächen werden sichtbar.
 4. Eine Statusmeldung bestätigt, wie viele Knoten bewertet wurden, und meldet eventuelle Warnungen (z. B. Knoten-Codes, die in der aktuellen Taxonomie-Version nicht vorhanden sind).
 
@@ -1110,7 +1116,7 @@ Dies ermöglicht **Offline-Überprüfung** und **Reproduzierbarkeit** — Sie k�
 
 ### Wann Export-Schaltflächen erscheinen
 
-Bewertungsabhängige Export-Schaltflächen werden mit einer gültigen gespeicherten Bewertung verfügbar; ein gespeicherter Nullwert zählt ebenfalls. Navigation oder Neuladen beweisen nicht, dass gespeicherte Arbeit verloren ist. Öffnen Sie im selben Kontext den gespeicherten Arbeitsentwurf oder Projektsnapshot und prüfen Sie den Status, bevor Sie Modellaufrufe wiederholen. Ein Hinweis **"📋 Analyze first to enable exports"** wird angezeigt, wenn Exporte nicht verfügbar sind. Führen Sie die Analyse erneut durch oder verwenden Sie **📤 Load Scores**, um die Export-Schaltflächen wiederherzustellen.
+Der JSON-Export steht auch bei einer Kandidatenprüfung ohne Zahlenwerte zur Verfügung. Bewertungsabhängige Export-Schaltflächen werden mit einer gültigen gespeicherten Bewertung verfügbar; ein gespeicherter Nullwert zählt ebenfalls. Navigation oder Neuladen beweisen nicht, dass gespeicherte Arbeit verloren ist. Öffnen Sie im selben Kontext den gespeicherten Arbeitsentwurf oder Projektsnapshot und prüfen Sie den Status, bevor Sie Modellaufrufe wiederholen. Ein Hinweis **"📋 Analyze first to enable exports"** wird angezeigt, wenn Exporte nicht verfügbar sind. Führen Sie die Analyse erneut durch oder verwenden Sie **📤 Bewertungen laden**, um die Export-Schaltflächen wiederherzustellen.
 
 ---
 
@@ -2271,7 +2277,7 @@ Für vollständige Details siehe den [Dokumentenimport-Leitfaden](DOCUMENT_IMPOR
 ### Exportieren
 
 - Verwenden Sie **CSV**, um Bewertungen mit Kollegen zu teilen, die keinen Zugang zur Anwendung haben.
-- Verwenden Sie **JSON**, um einen vollständigen Snapshot des Analyseergebnisses (Bewertungen + Begründungen + Anforderungstext) zu speichern, der später mit **📤 Load Scores** wieder geladen werden kann.
+- Verwenden Sie **JSON**, um einen vollständigen Snapshot des Analyseergebnisses (Bewertungen + Begründungen + Anforderungstext) zu speichern, der später mit **📤 Bewertungen laden** wieder geladen werden kann.
 - Verwenden Sie **Visio**- oder **ArchiMate**-Export, um Ergebnisse in Ihre Enterprise-Architecture-Werkzeuge zu integrieren.
 - Für eine neue Arbeitsansicht wählen Sie vor der Analyse **Architekturansicht**. Gespeicherte Snapshots können Sie direkt aus der Projekt-Workbench exportieren.
 
@@ -2346,7 +2352,7 @@ Für vollständige Details siehe den [Dokumentenimport-Leitfaden](DOCUMENT_IMPOR
 
 **Ursache:** Export-Schaltflächen erscheinen nur nach einer abgeschlossenen Analyse mit Bewertungen größer null.
 
-**Maßnahme:** Führen Sie zuerst eine Analyse durch, oder verwenden Sie **📤 Load Scores**, um eine zuvor gespeicherte JSON-Analysedatei zu importieren. Wenn Bewertungen vorhanden sind, aber die Schaltflächen weiterhin fehlen, versuchen Sie, die Seite zu aktualisieren und die Analyse erneut auszuführen.
+**Maßnahme:** Führen Sie zuerst eine Analyse durch, oder verwenden Sie **📤 Bewertungen laden**, um eine zuvor gespeicherte JSON-Analysedatei zu importieren. Wenn Bewertungen vorhanden sind, aber die Schaltflächen weiterhin fehlen, versuchen Sie, die Seite zu aktualisieren und die Analyse erneut auszuführen.
 
 ### Die Visio- oder ArchiMate-Exportdatei ist leer oder enthält keine Elemente
 

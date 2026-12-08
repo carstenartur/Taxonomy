@@ -2979,7 +2979,7 @@ function livePreviewFixture(withGraph = false, locale = 'de') {
     const input = f.element('textarea','businessText'), panel = f.element('details','analysisPreview');
     const live = f.element('input','analysisPreviewLive');
     for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry',
-        'Impact','ImpactNode','ImpactStatus','Components','Refine','Refinement','ArchitectureLink','AutoRefine','Graph','GraphButton','LayersButton','TreeButton','GraphFallback'])
+        'Impact','ImpactNode','ImpactStatus','Components','Refine','Refinement','ArchitectureLink','Decision','AutoRefine','Graph','GraphButton','LayersButton','TreeButton','GraphFallback'])
         f.element(['Refine','Retry'].includes(id) ? 'button' : id === 'AutoRefine' ? 'input' : 'div','analysisPreview' + id);
     const el = suffix => f.document.getElementById('analysisPreview' + suffix);
     el('Results').hidden = true;
@@ -3210,6 +3210,132 @@ test('live preview is opt-in and the checkbox and disclosure share cancellation 
     assert.equal(f.el('Results').hidden,true);
     await f.type('Another requirement ');await f.clock.advance(1000);
     assert.equal(f.requests.length,2);
+});
+
+test('scoreless live review exposes literal reasons, hands off once and revokes them after editing or restoring a draft', async () => {
+    const f = livePreviewFixture(true);
+    f.data.nodes[1] = {...f.data.nodes[1], score:null, retrievalProvenance:'ARCHITECTURE_FRAGMENT'};
+    const original = 'Transfer the <signed> records.';
+    const report = {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+        {node:{id:'BP-1'}, rationale:'Use the transfer function.', question:'Who signs?',
+            contributions:[{text:'Transfer signed records',quote:original,condition:'After approval'}]},
+        {node:{id:'BP-2'}, rationale:'Outside the requested process', contributions:[]}]};
+    f.window.TaxonomyState = {currentRelationSearchReport:null};
+    const decision = f.element('button','viewDecision');
+    let handedOff = 0;
+    decision.addEventListener('click', () => handedOff++);
+    await f.enable(original); await f.resolve(f.requests[0]);
+    const details = () => f.el('Components').querySelector('details');
+    async function readReason() {
+        const disclosure = details();
+        disclosure.open = true; await disclosure.fire('toggle');
+        return f.textOf(disclosure);
+    }
+    assert.match(await readReason(),/reason.fragment/);
+    assert.equal(f.el('Refine').disabled,false);
+    await f.el('Refine').click();
+    f.window.TaxonomyState.currentRelationSearchReport = report;
+    f.jobs[0].owner.present('run-1',{status:'PARTIAL', relationSearchReport:report});
+    assert.match(f.textOf(details()),/Use the transfer function.*Transfer the <signed> records.*After approval.*Who signs/);
+    assert.equal(f.el('Decision').hidden,false);
+    await f.el('Decision').click();
+    assert.equal(handedOff,1); assert.equal(f.live.checked,false); assert.equal(f.panel.open,false);
+    assert.equal(f.jobs[0].cancelled,0); assert.equal(f.el('Decision').hidden,false);
+    await f.enable(original); await f.clock.advance(150); await f.resolve(f.requests.at(-1));
+    assert.match(await readReason(),/Transfer the <signed> records/);
+    assert.equal(f.jobs.length,1,'restoring the same bound result does not submit inference');
+    await f.type('Changed requirement');
+    assert.doesNotMatch(f.textOf(details()),/signed|Who signs/);
+    assert.equal(f.el('Decision').hidden,true);
+    await f.type(original); await f.clock.advance(300); await f.resolve(f.requests.at(-1));
+    assert.doesNotMatch(await readReason(),/signed|Who signs/);
+    await f.el('Decision').click(); assert.equal(handedOff,1);
+    f.window.TaxonomyState.currentRelationSearchReport = null;
+    await f.el('Refine').click();
+    f.window.TaxonomyState.currentRelationSearchReport = report;
+    f.jobs[1].owner.present('run-2',{status:'SUCCESS',relationSearchReport:report});
+    assert.match(await readReason(),/Use the transfer function/);
+    await f.document.fire('taxonomy:analysis-draft-restored');
+    await f.clock.advance(300); await f.resolve(f.requests.at(-1));
+    assert.equal(f.el('Decision').hidden,true);
+    assert.doesNotMatch(await readReason(),/Use the transfer function/);
+});
+
+test('a recovered review is only reattached to its confirmed source and exact catalogue revision', async () => {
+    for (const sameCatalogue of [true,false]) {
+        const f = livePreviewFixture(), text = 'Original demand';
+        const request = {businessText:text,candidateReview:true,expectedCatalogueRevision:sameCatalogue ? 'catalogue' : 'old',
+            expectedSemanticRevision:4,analysisScope:f.selected.scope};
+        const report = {policy:'candidate-review-v9/decision-polarity-v1',
+            sources:[{node:{id:'BP-1'},rationale:'Rationale recovered from the server',contributions:[]}]};
+        f.window.TaxonomyState = {lastAnalyzedText:text,currentRelationSearchReport:report,
+            recoveryContext:{workspaceId:'desk',confirmed:true,request},lastAnalysisScope:f.selected.scope};
+        let confirmed = false;
+        f.window.__TaxonomyAnalysisSessionContext = {matchesAnalysisReference:() => confirmed};
+        f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'REUSE',request});
+        await f.enable(text); await f.resolve(f.requests[0]);
+        assert.equal(f.el('Decision').hidden,true);
+        confirmed = true;
+        await f.document.fire('taxonomy:analysis-recovery-updated');
+        const disclosure = f.el('Components').querySelector('details');
+        disclosure.open = true; await disclosure.fire('toggle');
+        assert.equal(f.textOf(disclosure).includes('Rationale recovered from the server'),sameCatalogue);
+        assert.equal(f.el('Decision').hidden,!sameCatalogue);
+        assert.equal(f.jobs.length,0);
+    }
+});
+
+test('a qualitative file opens its own exact decision tree without authorising live inference', async () => {
+    const f = livePreviewFixture(), text = ' Filed requirement ', report = {policy:'candidate-review-v9/decision-polarity-v1',
+        sources:[{node:{id:'BP-1'},rationale:'Imported evidence',contributions:[]}]};
+    f.window.TaxonomyState = {lastAnalyzedText:text,currentRelationSearchReport:report,currentScores:{}};
+    const decision = f.element('button','viewDecision');
+    let opened = 0;
+    decision.addEventListener('click', () => opened++);
+    await f.enable(text); await f.resolve(f.requests[0]);
+    const imported = () => f.document.fire('taxonomy:analysis-evidence-imported',{detail:{requirement:text}});
+    await imported();
+    assert.equal(f.el('Decision').hidden,false);
+    assert.match(f.el('Decision').textContent,/openImportedDecision/);
+    assert.equal(f.window.TaxonomyState.recoveryContext,undefined);
+    await f.el('Decision').click();
+    assert.equal(opened,1);
+    assert.equal(f.live.checked,false);
+    assert.equal(f.jobs.length,0);
+    await f.enable(text); await f.clock.advance(300); await f.resolve(f.requests.at(-1));
+    assert.doesNotMatch(f.textOf(f.el('Components')),/Imported evidence/);
+    await f.type(text.trim());
+    assert.equal(f.el('Decision').hidden,true,'outer spaces in imported text are significant');
+    await f.type(text);
+    assert.equal(f.el('Decision').hidden,true,'retyping the file does not reinstate its discarded link');
+    await f.document.fire('taxonomy:analysis-evidence-imported',{detail:{}});
+    assert.equal(f.el('Decision').hidden,true,'legacy files without wording cannot inherit the old editor text');
+    await imported();
+    await f.clock.advance(300); await f.resolve(f.requests.at(-1));
+    await f.el('Retry').click(); await f.clock.advance(300);
+    await f.resolve(f.requests.at(-1),{...f.data,catalogueRevision:'other'});
+    assert.equal(f.el('Decision').hidden,true,'a changed catalogue withdraws the live link');
+    await imported(); f.window.TaxonomyState.currentRelationSearchReport = {...report};
+    await f.el('Decision').click(); assert.equal(opened,1,'replaced report identities cannot be opened');
+});
+
+test('changing the displayed version of the same requirement cancels its live review while preserving local retrieval', async () => {
+    const f = livePreviewFixture();
+    const entity = {project:{id:2},requirement:{id:7,versionId:11}};
+    f.window.TaxonomyState = {};
+    f.window.TaxonomyAppChrome = {getContext:() => entity};
+    await f.document.fire('taxonomy:entity-context-changed');
+    await f.enable('Transfer records'); await f.resolve(f.requests[0]); await f.el('Refine').click();
+    const operation = f.jobs[0];
+    entity.requirement.versionId = 12;
+    await f.document.fire('taxonomy:entity-context-changed');
+    assert.equal(operation.cancelled,1);
+    operation.owner.present('run-1',{status:'SUCCESS',scores:{'BP-1':80},reasons:{'BP-1':'Old note'}});
+    assert.equal(f.el('Decision').hidden,true);
+    const disclosure = f.el('Components').querySelector('details');
+    disclosure.open = true; await disclosure.fire('toggle');
+    assert.doesNotMatch(f.textOf(disclosure),/Old note/);
+    assert.equal(f.requests.length,1);
 });
 
 test('live preview flushes a trimmed-equal pending word once and still debounces ordinary edits and deletion', async () => {

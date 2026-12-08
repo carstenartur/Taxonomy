@@ -286,7 +286,8 @@
         var hasAssessments = Object.values(nodeAssessments).some(function (claims) {
             return Array.isArray(claims) && claims.length > 0;
         });
-        if ((!scores || Object.keys(scores).length === 0) && !hasAssessments && !window.TaxonomyState?.currentRequirementEvidence) {
+        var review = window.TaxonomyDecisionReviewTree?.current(window.TaxonomyState);
+        if (!review && (!scores || Object.keys(scores).length === 0) && !hasAssessments && !window.TaxonomyState?.currentRequirementEvidence) {
             return unavailable('export.json.no.scores');
         }
         var isCurrent = window.TaxonomyApiClient.captureContext();
@@ -294,6 +295,8 @@
             requirement: window.TaxonomyState?.lastAnalyzedText ?? businessText ?? '',
             scores: scores || {},
             reasons: reasons || {},
+            ...(review && {candidateCohortSize: review.candidateCohortSize,
+                relationSearchReport: review.relationSearchReport ?? review.architectureView?.relationSearchReport}),
             nodeAssessments: nodeAssessments,
             requirementEvidence: window.TaxonomyState?.currentRequirementEvidence || null,
             siblingAssessmentReviews: window.TaxonomyState?.currentSiblingAssessmentReviews || [],
