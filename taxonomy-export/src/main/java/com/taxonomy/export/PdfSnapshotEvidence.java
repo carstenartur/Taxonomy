@@ -5,6 +5,7 @@ import com.taxonomy.dto.RelationSearchModel;
 import com.taxonomy.dto.RelationSearchModel.Contribution;
 import com.taxonomy.dto.RelationSearchModel.Direction;
 import com.taxonomy.dto.RelationSearchModel.Edge;
+import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.identity.StableIdentityHash;
@@ -152,6 +153,11 @@ final class PdfSnapshotEvidence {
             result.add(new Item(label, step.source().exactText(), true));
         }
         for (var duty : register.duties()) {
+            if (duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE) {
+                result.add(new Item(lang.text("Passage flagged for duty identification",
+                        "Zur Pflichtenerfassung vorgemerkte Textstelle"), duty.span().exactText(), true));
+                continue;
+            }
             String status = switch (duty.state()) {
                 case OPEN -> lang.text("Open in the design", "Im Entwurf offen");
                 case CONDITIONAL -> lang.text("Design support is conditional", "Nur unter einer Bedingung belegt");

@@ -97,7 +97,7 @@ class DecisionRequirementEvidenceReportTest {
     }
 
     @Test
-    void partialDesignMakesTheUnverifiedEffectVisibleInForwardedReports() throws Exception {
+    void unreviewedClausesRemainVisibleWithoutCreatingAnOpenDesignFinding() throws Exception {
         String source = "A repeated release must not increase <stock> twice.";
         var analysis = new com.taxonomy.dto.AnalysisResult();
         analysis.freezeRequirementEvidence(source);
@@ -108,10 +108,65 @@ class DecisionRequirementEvidenceReportTest {
                 .withRequirementEvidence(analysis.getRequirementEvidence());
         var diagrams = new DecisionChapterDiagramRenderer();
         var html = new DecisionRationaleHtmlRenderer(diagrams).render(report);
-        assertThat(html).contains("Next duty to review", "Open 1", "&lt;stock&gt;", "The inventory may be incomplete.");
+        assertThat(html).contains("Passages flagged for duty identification: 1", "&lt;stock&gt;", "The inventory may be incomplete.")
+                .doesNotContain("Next duty to review", "Open 1");
         try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
                 var extractor = new XWPFWordExtractor(document)) {
-            assertThat(extractor.getText()).contains("Next duty to review", "Open 1", source);
+            assertThat(extractor.getText()).contains("Passages flagged for duty identification: 1", source)
+                    .doesNotContain("Next duty to review", "Open 1");
+        }
+    }
+
+    @Test
+    void procurementCandidateKeepsItsOriginWhileAnAssessedOpenDutyRemainsActionable() throws Exception {
+        String candidate = "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.";
+        String assessed = "Das Gremium muss den Bericht empfangen.";
+        String source = candidate + " " + assessed;
+        var assessment = new RequirementNodeAssessment(assessed, List.of(SubjectKind.PROCESS), List.of(RequirementKind.FUNCTIONAL),
+                ContributionType.REQUIRES, EvidenceStatus.SUPPORTED, EvidenceBasis.EXPLICIT, Necessity.REQUIRED,
+                Scope.DELIVERY, "", "Der Empfang ist erforderlich.", "", null,
+                new RequirementDuty.Claim(assessed, RequirementDuty.Kind.FUNCTION, "Gremium", "Bericht", "", "Empfang im Register nachweisen."));
+        String stop = "RELATION_SEARCH_PARTIAL: 16/16 evaluation attempts; 140 unfinished search batches. "
+                + "20 unassessed sources; 22 pending and 2 unresolved source/target searches.";
+        var evidence = RequirementEvidenceRegister.freeze(source, Map.of("BP", List.of(assessment)), null, stop);
+        evidence.requireSource(source);
+        assertThat(evidence.duties()).extracting(RequirementDuty::origin)
+                .containsExactlyInAnyOrder(RequirementDuty.Origin.MODEL, RequirementDuty.Origin.SOURCE_CANDIDATE);
+        var fixture = baseReport();
+        var diagrams = new DecisionChapterDiagramRenderer();
+        for (String language : List.of("de", "en")) {
+            boolean de = "de".equals(language);
+            var report = new DecisionRationaleReport(fixture.title(), language, source, fixture.status(), fixture.metadata(),
+                    fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(), fixture.warnings(),
+                    fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext()).withRequirementEvidence(evidence);
+            String next = de ? "Als Nächstes prüfen · " : "Next duty to review · ";
+            var html = new DecisionRationaleHtmlRenderer(diagrams).render(report);
+            try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                 var word = new XWPFWordExtractor(document)) {
+                for (String text : List.of(html, word.getText())) {
+                    assertThat(text).contains(next + assessed, de ? "Offen 1" : "Open 1",
+                                    de ? "Zur Pflichtenerfassung vorgemerkte Textstellen: 1" : "Passages flagged for duty identification: 1",
+                                    de ? "16/16 Bewertungsversuche" : "16/16 evaluation attempts")
+                            .doesNotContain(next + candidate, de ? "Offen 2" : "Open 2");
+                    if (de) assertThat(text).doesNotContain("unfinished search batches");
+                }
+            }
+            var context = ReportRenderContext.ofPayload(report);
+            var csv = new String(new DecisionEvidenceTable(false).render(context).bytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(csv).contains("duty_origin,csv_escaped_columns");
+            assertThat(csv.lines().filter(line -> line.startsWith("\"duty\",")).toList())
+                    .anySatisfy(row -> assertThat(row).contains(candidate).endsWith("\"SOURCE_CANDIDATE\","))
+                    .anySatisfy(row -> assertThat(row).contains(assessed).endsWith("\"MODEL\","));
+            try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                    new ByteArrayInputStream(new DecisionEvidenceTable(true).render(context).bytes()))) {
+                var sheet = workbook.getSheetAt(0);
+                int origin = java.util.stream.StreamSupport.stream(sheet.getRow(0).spliterator(), false)
+                        .filter(cell -> "duty_origin".equals(cell.getStringCellValue()))
+                        .findFirst().orElseThrow().getColumnIndex();
+                assertThat(sheet).filteredOn(row -> "duty".equals(row.getCell(0).getStringCellValue()))
+                        .extracting(row -> row.getCell(origin).getStringCellValue())
+                        .containsExactlyInAnyOrder("SOURCE_CANDIDATE", "MODEL");
+            }
         }
     }
 
@@ -184,7 +239,8 @@ class DecisionRequirementEvidenceReportTest {
                 try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(selected)));
                         var extractor = new XWPFWordExtractor(document)) {
                     for (String text : List.of(html, extractor.getText())) {
-                        assertThat(text).contains(failure, de ? "Als Nächstes prüfen" : "Next duty to review");
+                        assertThat(text).contains(failure, de ? "Zur Pflichtenerfassung vorgemerkte Textstellen" : "Passages flagged for duty identification")
+                                .doesNotContain(de ? "Als Nächstes prüfen" : "Next duty to review");
                         if (evidence == register) {
                             assertThat(text).contains(success, "#1 · " + start, "#2 · " + middle, "#3 · " + end);
                         } else {

@@ -52,6 +52,8 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
         }
         if (report.requirementEvidence() != null && report.requirementEvidence().operationalDesign() != null)
             columns.addAll(List.of("operational_review_id", "prerequisite_witness_indices_zero_based"));
+        if (report.requirementEvidence() != null && !report.requirementEvidence().duties().isEmpty())
+            columns.add("duty_origin");
         return columns;
     }
 
@@ -197,6 +199,7 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
         for (var duty : r.duties()) {
             var v = new LinkedHashMap<String,String>();
             v.put("row_kind", "duty"); v.put("id", duty.id()); v.put("kind", duty.kind().name()); v.put("status", duty.state().name());
+            v.put("duty_origin", duty.origin().name());
             v.put("source_quote", duty.span().exactText()); v.put("actor", duty.actor()); v.put("object", duty.object());
             v.put("condition", duty.condition()); v.put("required_evidence", duty.requiredEvidence());
             v.put("start_utf16", Integer.toString(duty.span().start())); v.put("end_utf16_exclusive", Integer.toString(duty.span().end()));

@@ -63,8 +63,8 @@
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         dutyTitle:'Requirement duties', dutyPartial:'The inventory may be incomplete. Review the original requirement.',
-        dutyNext:'Next duty to review', dutyExtract:'Identify the responsible actor, the affected object and how to verify this clause.', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Proposed verification', dutySpans:'Distinct source occurrences', dutyEntries:'Entries across those occurrences', dutyWitnesses:'Inspect the recorded evidence',
-        dutyEmpty:'Review the source text for duties that still need recording.', dutyCandidate:'Source candidate',
+        dutyNext:'Next duty to review', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Proposed verification', dutySpans:'Distinct source occurrences', dutyEntries:'Entries across those occurrences', dutyWitnesses:'Inspect the recorded evidence',
+        dutyEmpty:'Review the source text for duties that still need recording.', dutyCandidate:'Passage flagged for duty identification', dutyCandidates:'Passages flagged for duty identification',
         dutyModel:'Model interpretation', dutySupported:'Supported in the design', dutyProhibition:'Prohibition',
         dutyFunction:'Function', dutyConflict:'Resolve conflicting evidence', dutyCondition:'Check conditions',
         branchConsistent:'The recorded decisions agree on this branch.', branchConflict:'This route requires opposite outcomes for the same decision.',
@@ -101,8 +101,8 @@
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         dutyTitle:'Einzelne Pflichten der Anforderung', dutyPartial:'Die Liste kann unvollständig sein. Zur Prüfung den Originaltext heranziehen.',
-        dutyNext:'Als Nächstes prüfen', dutyExtract:'Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen.', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Vorgeschlagener Nachweis', dutySpans:'Verschiedene Originalstellen', dutyEntries:'Einträge zu diesen Stellen', dutyWitnesses:'Zugeordnete Belege ansehen',
-        dutyEmpty:'Originaltext auf noch zu erfassende Pflichten prüfen.', dutyCandidate:'Vorschlag aus dem Quelltext',
+        dutyNext:'Als Nächstes prüfen', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Vorgeschlagener Nachweis', dutySpans:'Verschiedene Originalstellen', dutyEntries:'Einträge zu diesen Stellen', dutyWitnesses:'Zugeordnete Belege ansehen',
+        dutyEmpty:'Originaltext auf noch zu erfassende Pflichten prüfen.', dutyCandidate:'Zur Pflichtenerfassung vorgemerkte Textstelle', dutyCandidates:'Zur Pflichtenerfassung vorgemerkte Textstellen',
         dutyModel:'Modellinterpretation', dutySupported:'Im Entwurf belegt', dutyProhibition:'Verbot',
         dutyFunction:'Funktion', dutyConflict:'Widersprüchliche Belege klären', dutyCondition:'Bedingungen prüfen',
         branchConsistent:'Die aufgezeichneten Entscheidungen sind auf diesem Zweig miteinander vereinbar.',
@@ -236,7 +236,11 @@
                     + '">' + escape(t.openPassage) + ' ' + (p + 1) + '</button>' : '') + '</p>';
         }
         lines.length = 0;
-        if (register.stopReason) lines.push(t.stop + ': ' + String(register.stopReason).slice(0, 180));
+        if (register.stopReason) {
+            const value = String(register.stopReason);
+            const message = window.TaxonomyCandidateEvidence?.warningText?.(value, t === labels.de ? 'de' : 'en');
+            lines.push(t.stop + ': ' + (message && message !== value ? message : value.slice(0, 180)));
+        }
         lines.push(t.more + ': ' + o.omittedIssues);
         return heading + body + lines.filter(Boolean).map(line => '<p class="small mb-1">' + escape(line) + '</p>').join('')
             + '<details data-source-passages="' + surface + '" data-source-revision="' + escape(register.sourceSha256) + '"><summary>' + escape(t.all) + '</summary><div data-passage-list tabindex="-1"></div></details>';
@@ -251,8 +255,8 @@
         const items = array(register.duties).slice(page * pageSize, (page + 1) * pageSize).map(duty => {
             const sources = array(duty.witnessIndices).filter(i => Number.isSafeInteger(i) && i >= 0)
                 .map(i => array(register.witnesses)[i]).filter(Boolean);
-            return '<li class="mb-2"><strong>' + escape(states[duty.state] || t.OPEN) + '</strong> · '
-                + escape(duty.origin === 'MODEL' ? t.dutyModel : t.dutyCandidate)
+            const label = duty.origin === 'SOURCE_CANDIDATE' ? t.dutyCandidate : (states[duty.state] || t.OPEN) + ' · ' + t.dutyModel;
+            return '<li class="mb-2"><strong>' + escape(label) + '</strong>'
                 + '<blockquote class="text-break mb-1">' + escape(duty.span.exactText) + '</blockquote>'
                 + '<dl class="requirement-evidence-meta">' + field(t.kinds, kinds[duty.kind]) + field(t.actor, duty.actor)
                 + field(t.object, duty.object) + field(t.condition, duty.condition) + field(t.dutyEvidence, duty.requiredEvidence)
@@ -267,20 +271,23 @@
         const duties = array(register.duties).filter(duty => duty?.span?.exactText);
         const states = dutyStates(t);
         const state = duty => Object.hasOwn(states, duty.state) ? duty.state : 'OPEN';
+        const reviewed = duties.filter(duty => duty.origin !== 'SOURCE_CANDIDATE');
+        const flagged = duties.length - reviewed.length;
         const counts = new Map();
-        for (const duty of duties) counts.set(state(duty), (counts.get(state(duty)) || 0) + 1);
+        for (const duty of reviewed) counts.set(state(duty), (counts.get(state(duty)) || 0) + 1);
         const countsText = Object.entries(states).filter(([key]) => counts.has(key))
             .map(([key, label]) => label + ' ' + counts.get(key)).join(' · ');
         const spans = new Set(duties.map(duty => duty.span.start + '/' + duty.span.end));
         const distinct = spans.size < duties.length ? t.dutySpans + ' ' + spans.size + ' · ' + t.dutyEntries + ' ' + duties.length : '';
-        const next = ['CONFLICT', 'OPEN', 'CONDITIONAL'].map(key => duties.find(duty => state(duty) === key)).find(Boolean);
+        const next = ['CONFLICT', 'OPEN', 'CONDITIONAL'].map(key => reviewed.find(duty => state(duty) === key)).find(Boolean);
         const issue = array(next?.witnessIndices).map(i => register.witnesses?.[i]).find(w => w?.question);
         const action = [next?.state === 'CONFLICT' ? t.dutyConflict : next?.state === 'CONDITIONAL' ? t.dutyCondition : '',
-            next?.requiredEvidence ? t.dutyEvidence + ' · ' + next.requiredEvidence : next?.origin === 'SOURCE_CANDIDATE' ? t.dutyExtract : '',
+            next?.requiredEvidence ? t.dutyEvidence + ' · ' + next.requiredEvidence : '',
             issue && [t[issue.questionOwner], issue.question].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
         return '<section data-duty-review><h3 class="h6">' + escape(t.dutyTitle) + '</h3>'
             + (distinct ? '<p class="mb-1">' + escape(distinct) + '</p>' : '')
             + (countsText ? '<p class="mb-1">' + escape(countsText) + '</p>' : '')
+            + (flagged ? '<p class="mb-1">' + escape(t.dutyCandidates + ': ' + flagged) + '</p>' : '')
             + (next ? '<p class="mb-1 text-break"><strong>' + escape(t.dutyNext) + '</strong> · ' + escape(next.span.exactText)
                 + (action ? ' · ' + escape(action) : '') + '</p>' : '')
             + '<p class="small">' + escape(duties.length ? t.dutyPartial : t.dutyEmpty) + '</p>'
@@ -397,7 +404,7 @@
             const states = dutyStates(t);
             const constraints = array(register.duties).filter(d => d?.span?.exactText && ['PROHIBITION','CONSTRAINT'].includes(d.kind));
             if (constraints.length) cards.push('<section><h3 class="h6">' + escape(t.independent) + '</h3><ul>'
-                + constraints.map(d => '<li class="text-break">' + escape(states[d.state] || t.OPEN) + ' · ' + escape(d.span.exactText)
+                + constraints.map(d => '<li class="text-break">' + escape(d.origin === 'SOURCE_CANDIDATE' ? t.dutyCandidate : states[d.state] || t.OPEN) + ' · ' + escape(d.span.exactText)
                     + (d.requiredEvidence ? ' · ' + escape(d.requiredEvidence) : '') + '</li>').join('') + '</ul></section>');
         }
         const source = array(register.passages).map(p => p?.span?.exactText || '').join('');

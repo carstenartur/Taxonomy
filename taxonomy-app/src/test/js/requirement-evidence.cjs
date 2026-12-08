@@ -7,6 +7,8 @@ const source = path.resolve(__dirname, '../../main/resources/static/js/core/taxo
 
 function renderer() {
     const window = {};
+    const candidateSource = path.resolve(path.dirname(source), '../portfolio/candidate-review-evidence.js');
+    vm.runInNewContext(readFileSync(candidateSource, 'utf8'), {window});
     vm.runInNewContext(readFileSync(source, 'utf8'), {window});
     return window.TaxonomyRequirementEvidence;
 }
@@ -367,6 +369,26 @@ test('a partial duty inventory shows the concrete next review and the source eve
         assert.ok(!html.includes('<stock>'));
         assert.ok(!html.includes('Im Entwurf belegt 1'));
     }
+    const candidate = {...duty, origin:'SOURCE_CANDIDATE', requiredEvidence:''};
+    for (const surface of ['live','portfolio']) {
+        for (const [locale, candidateLabel, nextLabel] of [
+            ['de', 'Zur Pflichtenerfassung vorgemerkte Textstellen: 1', 'Als Nächstes prüfen'],
+            ['en', 'Passages flagged for duty identification: 1', 'Next duty to review']
+        ]) {
+            const evaluate = duties => api.html({requirementEvidence:{...register, duties}}, {surface, locale});
+            const onlyCandidate = evaluate([candidate]);
+            assert.ok(onlyCandidate.includes(candidateLabel));
+            assert.ok(!onlyCandidate.includes(nextLabel));
+            const mixed = evaluate([candidate, duty]);
+            assert.ok(mixed.includes(candidateLabel) && mixed.includes(nextLabel));
+            assert.ok(mixed.includes(duty.requiredEvidence));
+        }
+    }
+    const stopReason = 'RELATION_SEARCH_PARTIAL: 16/16 evaluation attempts; 140 unfinished search batches. 20 unassessed sources; 22 pending and 2 unresolved source/target searches.';
+    const stopped = {requirementEvidence:{...register, stopReason}};
+    assert.match(api.html(stopped, {locale:'de'}), /Bewertungsversuche: 16 von 16/);
+    assert.doesNotMatch(api.html(stopped, {locale:'de'}), /evaluation attempts/);
+    assert.ok(api.html(stopped, {locale:'en'}).includes(stopReason));
     const variants = {...register, duties:[duty, {...duty, object:'stock'}]};
     const alternatives = api.html({requirementEvidence:variants}, {surface:'portfolio',locale:'de'});
     assert.match(alternatives,/Verschiedene Originalstellen 1 · Einträge zu diesen Stellen 2/);
