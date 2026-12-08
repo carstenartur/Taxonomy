@@ -2794,8 +2794,10 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 window.TaxonomyArchitectureWorkflow={getScope:()=>({repositoryId:'catalogue',workspaceId:'private',branch:'draft'})};
                 window.TaxonomyArchitectureWorkspace={ready:async()=>true};
                 window.TaxonomyArchitectureLifecycle={ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:3})};
-                const hypothesis={id:'prepared-identity',modelFingerprint:bundled?'bundled-editorial-v1':'local-model',preparationId:'preparation-1',catalogueRevision:'catalogue-1',
+                document.body.dataset.bundledEditorialSource='fixture-editorial-model';
+                const hypothesis={id:'prepared-identity',modelFingerprint:bundled?'fixture-editorial-model':'local-model',preparationId:'preparation-1',catalogueRevision:'catalogue-1',
                     sourceCode:'UA-1219',targetCode:'CR-1006',relationType:'USES',
+                    publications:[{title:'Reference handbook',edition:'2025',locator:'§ 3, p. 6',url:'https://example.org/handbook'}],
                     rationale:locale==='de'?'Die Anwendung nennt die Authentisierung beim Austausch von Behandlungsakten.':'The application describes authentication when exchanging treatment records.',
                     conditions:[locale==='de'?'Bei einem Austausch über Organisationsgrenzen hinweg':'When exchanging records across organizational boundaries'],
                     evidence:[{code:'UA-1219',field:'descriptionEn',quote:'addresses authentication, authorization, integrity and confidentiality.'},
@@ -2820,7 +2822,9 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                     completedPairs:2+window.preparationRequests*2,reusedPairs:0,logicalRequests:1+window.preparationRequests,
                     outcomeCounts:{SUPPORTED:1+window.preparationRequests,SOURCE_CONFLICT:1+window.preparationRequests}});
                 const response=()=>({ok:true,status:200,json:async()=>state()});
-                window.TaxonomyCatalogueRelationsApi={latest:async()=>response(),read:async()=>response(),create:async()=>response(),
+                window.TaxonomyCatalogueRelationsApi={release:async()=>({ok:true,status:200,json:async()=>({
+                    catalogueNodes:2564,nodesWithSourceReference:801,businessProcesses:408,processesWithSourceReference:383,
+                    processesWithPublicationEvidence:7,publishedRelations:370,relationsWithPublicationEvidence:12,nispMatches:128})}),latest:async()=>response(),read:async()=>response(),create:async()=>response(),
                     advance:async()=>{window.preparationRequests++;return response();},
                     outcomes:async()=>({ok:true,json:async()=>[{sourceCode:'IP-1527',targetCode:'BP-1709',outcome:'SOURCE_CONFLICT',
                         rationale:locale==='de'?'Der Titel beschreibt medizinische Evakuierungsmittel, die Beschreibung eine ISR-Bodenstation.':'The title describes medical evacuation assets, but the description refers to an ISR ground station.',
@@ -2828,6 +2832,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 document.getElementById('analysisPreview').hidden=false;
                 document.getElementById('cataloguePreparationPanel').hidden=false;
             },{messages:await applicationMessages(locale),locale,bundled:width===1180});
+            await page.addScriptTag({path:path.join(resources,'static/js/shared/catalogue-publications.js')});
             await page.addScriptTag({path:path.join(resources,'static/js/shared/content-language.js')});
             for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js','catalogue-relation-preparation.js'])
                 await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
@@ -2850,6 +2855,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             assert.equal(await page.locator('#analysisPreviewPreparedRelationships blockquote').count(),2);
             await page.locator('#analysisPreviewPreparedRelationships button').click();
             await page.waitForFunction(()=>window.preparedImports===1);
+            assert.equal(await page.locator('#analysisPreviewPreparedRelationships a[href="https://example.org/handbook"]').count(), 1);
             await page.locator('#analysisPreviewQuestion').selectOption('conditions');
             await page.locator('#analysisPreviewPreparedRelationships details summary').click();
             assert.equal(await page.locator('#analysisPreviewPreparedRelationships button').isDisabled(),true,
@@ -2865,6 +2871,10 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             assert.equal(await page.evaluate(()=>window.preparedImports),1);
             assert.equal(await page.evaluate(()=>preparationRequests),0,'Preview and import do not start catalogue generation');
             await page.locator('#cataloguePreparationPanel > summary').click();
+            await expect(page.locator('#cataloguePreparationReleaseProcesses')).toContainText('408');
+            await expect(page.locator('#cataloguePreparationReleaseRelations')).toContainText('128');
+            await expect(page.locator('#cataloguePreparationReleaseIndex')).toBeVisible();
+            await expect(page.locator('#cataloguePreparationReassess')).not.toBeChecked();
             await page.locator('#cataloguePreparationBudget').fill('1');
             await page.locator('#cataloguePreparationStart').click();
             await page.waitForFunction(()=>window.preparationRequests===1 && !document.getElementById('cataloguePreparationResume').disabled);

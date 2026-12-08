@@ -1,6 +1,8 @@
 package com.taxonomy.analysis.catalogue;
 
 import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Decision;
+import com.taxonomy.catalog.relations.CatalogueReleaseCoverage;
+import org.springframework.core.io.ClassPathResource;
 import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Preparation;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.CacheControl;
@@ -36,8 +38,35 @@ public class CatalogueRelationPreparationApiController {
             description = "Creates or returns the matching shared preparation for the current catalogue, source roots, candidate limit and provider configuration. Model evaluation starts through explicit advance requests.")
     @PostMapping
     public ResponseEntity<Preparation> start(@RequestBody(required = false) StartRequest request) {
-        var input = request == null ? new StartRequest(null, null, null) : request;
-        return response(preparation.start(input.sourceRoots(), input.perSource(), input.provider()));
+        var input = request == null ? new StartRequest(null, null, null, null) : request;
+        return response(preparation.start(input.sourceRoots(), input.perSource(), input.provider(), Boolean.TRUE.equals(input.skipPublished())));
+    }
+
+    @Operation(summary = "Read the coverage of the release installed for the active catalogue")
+    @GetMapping("/release")
+    public ResponseEntity<CatalogueReleaseCoverage> release() {
+        return preparation.releaseCoverage().map(CatalogueRelationPreparationApiController::response)
+                .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
+    }
+
+    @Operation(summary = "Download the release source index for the active catalogue")
+    @GetMapping(value = "/release/index", produces = "application/json")
+    public ResponseEntity<ClassPathResource> releaseIndex() {
+        if (preparation.releaseCoverage().isEmpty()) return ResponseEntity.notFound().build();
+        return download(CatalogueReleaseCoverage.RESOURCE);
+    }
+
+    @Operation(summary = "Download the FitSM process inputs, outputs and open mappings for the active catalogue")
+    @GetMapping(value = "/release/fitsm", produces = "application/json")
+    public ResponseEntity<ClassPathResource> fitSmIndex() {
+        if (preparation.releaseCoverage().map(CatalogueReleaseCoverage::fitSm).isEmpty()) return ResponseEntity.notFound().build();
+        return download(CatalogueReleaseCoverage.FITSM_RESOURCE);
+    }
+
+    private static ResponseEntity<ClassPathResource> download(String path) {
+        var file = new ClassPathResource(path);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header("Content-Disposition", "attachment; filename=" + file.getFilename()).body(file);
     }
 
     @Operation(summary = "Read latest catalogue relation preparation",
@@ -97,5 +126,5 @@ public class CatalogueRelationPreparationApiController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
-    public record StartRequest(Set<String> sourceRoots, Integer perSource, String provider) {}
+    public record StartRequest(Set<String> sourceRoots, Integer perSource, String provider, Boolean skipPublished) {}
 }

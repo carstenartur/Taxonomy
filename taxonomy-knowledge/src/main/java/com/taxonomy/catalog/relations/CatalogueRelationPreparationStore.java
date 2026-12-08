@@ -23,6 +23,7 @@ import java.util.function.ToIntFunction;
 public class CatalogueRelationPreparationStore {
     private static final int FORMAT_VERSION = 1;
     private static final int MAX_BATCH = 32;
+    private static final int ASSESSMENT_QUERY_BATCH = 128;
     private static final long LEASE_MS = Duration.ofMinutes(15).toMillis();
 
     private final EntityManager em;
@@ -42,15 +43,16 @@ public class CatalogueRelationPreparationStore {
     public record Preparation(String id, String catalogueRevision, String definitionFingerprint, String providerId,
             String modelFingerprint, String policyFingerprint, Set<String> sourceRoots, int perSource, String status,
             int totalPairs, int completedPairs, int reusedPairs, int logicalRequests, String lastError,
-            Map<String,Integer> outcomeCounts) {
+            Map<String,Integer> outcomeCounts, Integer skippedPublishedPairs) {
         public Preparation {
             sourceRoots = Set.copyOf(sourceRoots);
             outcomeCounts = Map.copyOf(outcomeCounts);
+            skippedPublishedPairs = skippedPublishedPairs == null ? 0 : skippedPublishedPairs;
         }
 
         Preparation update(String status, int completed, int reused, int requests, String error, Map<String,Integer> counts) {
             return new Preparation(id, catalogueRevision, definitionFingerprint, providerId, modelFingerprint, policyFingerprint,
-                    sourceRoots, perSource, status, totalPairs, completed, reused, requests, error, counts);
+                    sourceRoots, perSource, status, totalPairs, completed, reused, requests, error, counts, skippedPublishedPairs);
         }
     }
 
@@ -73,6 +75,11 @@ public class CatalogueRelationPreparationStore {
     /** Deterministic identity deduplicates parallel create/resume. Candidate search occurs outside a transaction. */
     public Preparation create(List<RootCatalogueSnapshot> snapshots, Set<String> sourceRoots, int perSource,
             String providerId, String modelFingerprint, String policyFingerprint) {
+        return create(snapshots, sourceRoots, perSource, providerId, modelFingerprint, policyFingerprint, false);
+    }
+
+    public Preparation create(List<RootCatalogueSnapshot> snapshots, Set<String> sourceRoots, int perSource,
+            String providerId, String modelFingerprint, String policyFingerprint, boolean skipPublished) {
         var catalogue = RelationCatalogue.of(snapshots);
         if (snapshots.size() != catalogue.definition().rootCodes().size()) throw new IllegalArgumentException("Preparation requires all retained roots");
         for (String value : List.of(providerId, modelFingerprint, policyFingerprint))
@@ -81,14 +88,19 @@ public class CatalogueRelationPreparationStore {
         if (roots.isEmpty()) roots.addAll(catalogue.definition().rootCodes());
         var retrieval = candidates.retrievalIdentity();
         String config = RelationCatalogue.hash(FORMAT_VERSION, providerId, modelFingerprint, policyFingerprint);
-        String id = uuid(RelationCatalogue.hash(config, catalogue.sourceFingerprint(), catalogue.definitionFingerprint(),
-                CatalogueRelationCandidates.VERSION, retrieval, roots, perSource));
+        var published = skipPublished ? BundledCatalogueRelations.read(snapshots) : Optional.<PreparedRelationGraph>empty();
+        String planKey = RelationCatalogue.hash(config, catalogue.sourceFingerprint(), catalogue.definitionFingerprint(),
+                CatalogueRelationCandidates.VERSION, retrieval, roots, perSource);
+        String id = uuid(published.map(graph -> RelationCatalogue.hash(planKey, graph.preparationId())).orElse(planKey));
         var found = existing(id);
         if (found.isPresent()) return found.get();
         var plan = candidates.select(snapshots, roots, perSource, retrieval);
+        var alreadyPublished = new HashSet<DirectedPair>();
+        published.ifPresent(graph -> graph.hypotheses().forEach(h -> alreadyPublished.add(new DirectedPair(h.sourceCode(), h.targetCode()))));
         var nodes = RelationCatalogue.nodes(snapshots);
         var rows = new ArrayList<CataloguePairRecord>(plan.size());
         for (var pair : plan) {
+            if (alreadyPublished.contains(new DirectedPair(pair.sourceCode(), pair.targetCode()))) continue;
             var row = new CataloguePairRecord();
             row.id = uuid(id + ":" + rows.size());
             row.preparationId = id;
@@ -102,7 +114,7 @@ public class CatalogueRelationPreparationStore {
             rows.add(row);
         }
         var prep = new Preparation(id, catalogue.revision(), catalogue.definitionFingerprint(), providerId, modelFingerprint,
-                policyFingerprint, roots, perSource, "READY", plan.size(), 0, 0, 0, null, Map.of());
+                policyFingerprint, roots, perSource, "READY", rows.size(), 0, 0, 0, null, Map.of(), plan.size() - rows.size());
         try {
             return tx.execute(status -> {
                 var record = new CataloguePreparationRecord();
@@ -268,14 +280,17 @@ public class CatalogueRelationPreparationStore {
     }
 
     public Optional<Hypothesis> find(String id, List<RootCatalogueSnapshot> snapshots, String hypothesisId) {
-        return graph(Objects.requireNonNull(id), snapshots, null, Objects.requireNonNull(hypothesisId))
-                .flatMap(graph -> graph.hypotheses().stream().findFirst());
+        Objects.requireNonNull(id);
+        // A stale preview must not submit a packaged suggestion after a local assessment for that pair.
+        return graph(BundledCatalogueRelations.owns(id) ? null : id, snapshots, null, Objects.requireNonNull(hypothesisId))
+                .flatMap(graph -> graph.hypotheses().stream().filter(h -> id.equals(h.preparationId())).findFirst());
     }
 
     private Optional<PreparedRelationGraph> graph(String id, List<RootCatalogueSnapshot> snapshots, Set<String> incident, String hypothesisId) {
         var catalogue = RelationCatalogue.of(snapshots);
-        if (id != null && BundledCatalogueRelations.owns(id)) return bundledGraph(snapshots, incident, hypothesisId);
-        Optional<PreparedRelationGraph> bundled = id == null ? bundledGraph(snapshots, incident, null) : Optional.empty();
+        if (id != null && BundledCatalogueRelations.owns(id)) return BundledCatalogueRelations.read(snapshots, incident, hypothesisId);
+        Optional<PreparedRelationGraph> bundled = id == null ? BundledCatalogueRelations.read(snapshots, incident, hypothesisId) : Optional.empty();
+        if (id == null && hypothesisId != null && bundled.isEmpty()) return Optional.empty();
         return tx.execute(status -> {
             var row = id == null ? em.createQuery("""
                     from CataloguePreparationRecord where sourceKey=:source order by createdMs desc,id desc
@@ -300,58 +315,62 @@ public class CatalogueRelationPreparationStore {
         });
     }
 
-    private static Optional<PreparedRelationGraph> bundledGraph(List<RootCatalogueSnapshot> snapshots,
-            Set<String> incident, String hypothesisId) {
-        return BundledCatalogueRelations.read(snapshots).flatMap(graph -> {
-            var relevant = graph.hypotheses().stream()
-                    .filter(h -> incident == null || incident.contains(h.sourceCode()) || incident.contains(h.targetCode()))
-                    .filter(h -> hypothesisId == null || hypothesisId.equals(h.id()))
-                    .toList();
-            if (relevant.isEmpty()) return Optional.empty();
-            return Optional.of(new PreparedRelationGraph(graph.preparationId(), graph.catalogueRevision(), graph.definitionFingerprint(),
-                    graph.modelFingerprint(), graph.policyFingerprint(), graph.complete(), relevant));
-        });
-    }
-
     private record DirectedPair(String source, String target) {}
 
     private List<Hypothesis> hypotheses(CataloguePreparationRecord row, Preparation p, String id, Set<String> incident,
             String hypothesisId, List<Hypothesis> seeds) {
         if (incident != null && incident.isEmpty()) return List.of();
-        // A narrower plan shares the positive findings of earlier compatible plans. For the small set
-        // of packaged pairs, also retrieve local negative decisions so their hypotheses stay suppressed.
         String selection = id == null ? "g.sourceKey=:source and g.configKey=:config" : "g.id=:id";
         String scope = incident != null ? " and (r.sourceCode in :codes or r.targetCode in :codes)"
                 : hypothesisId != null ? " and r.hypothesisId=:hypothesis" : "";
-        String outcomes = seeds.isEmpty() ? "r.outcome='SUPPORTED'" : """
-                (r.outcome='SUPPORTED' or (r.outcome is not null and r.sourceCode in :seedSources and r.targetCode in :seedTargets))
-                """;
         var query = em.createQuery("""
                 select r from CataloguePairRecord r join CataloguePreparationRecord g on g.id=r.preparationId
-                """ + " where " + outcomes + " and " + selection + scope
+                where r.outcome='SUPPORTED'
+                """ + " and " + selection + scope
                 + " order by g.createdMs desc, g.id desc, r.position", CataloguePairRecord.class);
         if (id == null) query.setParameter("source", row.sourceKey).setParameter("config", row.configKey);
         else query.setParameter("id", id);
         if (incident != null) query.setParameter("codes", incident);
         if (hypothesisId != null) query.setParameter("hypothesis", hypothesisId);
-        if (!seeds.isEmpty()) {
-            query.setParameter("seedSources", seeds.stream().map(Hypothesis::sourceCode).distinct().toList());
-            query.setParameter("seedTargets", seeds.stream().map(Hypothesis::targetCode).distinct().toList());
-        }
         var unique = new LinkedHashMap<String, Hypothesis>();
-        var assessed = new HashSet<DirectedPair>();
         for (var pair : query.getResultList()) {
-            if (!seeds.isEmpty()) assessed.add(new DirectedPair(pair.sourceCode, pair.targetCode));
-            if (!"SUPPORTED".equals(pair.outcome) || unique.containsKey(pair.hypothesisId)) continue;
+            if (unique.containsKey(pair.hypothesisId)) continue;
             var decision = decision(pair);
             unique.put(pair.hypothesisId, new Hypothesis(pair.hypothesisId, pair.sourceCode, pair.sourceUuid, pair.targetCode,
                     pair.targetUuid, decision.relationType(), decision.evidence(), decision.conditions(), decision.rationale(),
                     pair.preparationId, p.catalogueRevision(), p.modelFingerprint(), p.policyFingerprint()));
         }
+        var assessed = assessedSeeds(row, seeds);
         for (var seed : seeds) {
             if (!assessed.contains(new DirectedPair(seed.sourceCode(), seed.targetCode()))) unique.putIfAbsent(seed.id(), seed);
         }
         return List.copyOf(unique.values());
+    }
+
+    // Look up exact source/target tuples using existing indexes. Return only endpoint columns, even when
+    // thousands of decisions carry evidence payloads. Batches also stay below database bind limits.
+    private Set<DirectedPair> assessedSeeds(CataloguePreparationRecord row, List<Hypothesis> seeds) {
+        var assessed = new HashSet<DirectedPair>();
+        for (int start = 0; start < seeds.size(); start += ASSESSMENT_QUERY_BATCH) {
+            var group = seeds.subList(start, Math.min(start + ASSESSMENT_QUERY_BATCH, seeds.size()));
+            var targets = new LinkedHashMap<String, List<String>>();
+            for (var edge : group) targets.computeIfAbsent(edge.sourceCode(), unused -> new ArrayList<>()).add(edge.targetCode());
+            var terms = new StringJoiner(" or ");
+            for (int i = 0; i < targets.size(); i++) terms.add("(r.sourceCode=:s" + i + " and r.targetCode in :t" + i + ")");
+            var query = em.createQuery("""
+                    select distinct r.sourceCode, r.targetCode from CataloguePairRecord r
+                    join CataloguePreparationRecord g on g.id=r.preparationId
+                    where g.sourceKey=:source and g.configKey=:config and r.outcome is not null and (
+                    """ + terms + ")", Object[].class)
+                    .setParameter("source", row.sourceKey).setParameter("config", row.configKey);
+            int i = 0;
+            for (var entry : targets.entrySet()) {
+                query.setParameter("s" + i, entry.getKey()).setParameter("t" + i, entry.getValue());
+                i++;
+            }
+            for (var result : query.getResultList()) assessed.add(new DirectedPair((String) result[0], (String) result[1]));
+        }
+        return assessed;
     }
 
     private CataloguePreparationRecord locked(String id) {

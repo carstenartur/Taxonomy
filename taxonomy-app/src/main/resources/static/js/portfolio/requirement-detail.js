@@ -1400,7 +1400,8 @@
             + evidenceField('preparationId', hypothesis.preparationId) + evidenceField('modelFingerprint', hypothesis.modelFingerprint)
             + evidenceField('policyFingerprint', hypothesis.policyFingerprint)
             + evidenceField('reasoning', content.rationale) + conditions + '</dl>'
-            + (citations ? `<ul class="mb-0">${citations}</ul>` : '') + '</div>';
+            + (citations ? `<ul class="mb-0">${citations}</ul>` : '')
+            + (window.TaxonomyCataloguePublications?.list(hypothesis)?.outerHTML || '') + '</div>';
     }
 
     function directedRelation(source, target, type) {

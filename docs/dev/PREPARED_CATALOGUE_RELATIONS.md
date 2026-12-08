@@ -1,12 +1,24 @@
 # Prepared catalogue relationships
 
+## Release preparation and external source evidence
+
+The administrator panel displays the active release's source coverage and offers its JSON indexes for download. It binds the reports to the packaged relationship bytes and the active catalogue inputs. A default GUI run skips already published directed pairs and retains the remaining work locally. Select **Include pairs already supplied with this catalogue** to assess those pairs with the local provider. An existing run keeps its admitted queue. API clients can opt in to skipping via `skipPublished: true` on creation. Compatible local decisions take precedence either way.
+
+The release retains the 363 previously reviewed directions and adds eleven. Fifteen directions carry an external publication pinpoint. Each cited relationship still includes the two workbook excerpts, bilingual rationale and applicability conditions. The source edition, SHA-256, URL and chapter or page locator accompany the hypothesis during preview, transfer to a pending proposal and freezing. Typed occurrences in an external interoperability model and an external primary-source process statement have separate provenance.
+
+The source inventory covers every actual workbook node and every business process. An external reference in a cell supplies a research lead. The publication evidence count measures distinct processes that occur in a reviewed, externally supported direction. The separate FitSM inventory covers the input and output sections of all 14 processes in that publication. It exposes outstanding C3 mappings for subsequent editorial review. The source artifacts are prepared at release time. An installed application uses its bundled JSON resources without running extraction tools or contacting a model.
+
+[Verifying and rebuilding the indexes locally](CATALOGUE_RELEASE_PREPARATION.md) · [Deutsche Anleitung mit Anwendungsfall](../de/KATALOGVORBEREITUNG.md)
+
+
+
 Catalogue preparation derives reusable, directed relationship hypotheses from the retained bilingual taxonomy. Interactive preview reads those hypotheses, adds otherwise missed component candidates, and shows their evidence. Detailed analysis checks their applicability to the actual requirement using the existing relation verification protocol.
 
 The preparation uses catalogue descriptions, names and hierarchy context. It never uses project requirements, workspace content or project decisions as shared training or preparation input. No model training is required. No generative provider is called when the application starts, when preview opens, or when a saved hypothesis is displayed.
 
 ## Relationships available on a fresh installation
 
-The standard installation includes 16 directed hypotheses across business processes, roles, core services, information products and user applications. Open the live preview, enter a requirement, and expand the evidence for a suggested relationship. **Shipped with the catalogue** identifies the source. For example, a request to publish blog posts through a content management system can bring up **Blog Applications (UA-1074) → USES → Content Management Services (CR-1016)**. Each entry carries two original English excerpts and its rationale and applicability conditions in German and English. Both endpoints must lie within the selected roots. A user can submit the hypothesis to project review without configuring a model or running a preparation.
+The standard installation includes 374 directed hypotheses covering all eight C3 roots, with information products on the target side. Open the live preview, enter a requirement, and expand the evidence for a suggested relationship. **Shipped with the catalogue** identifies the source. For example, a request to publish blog posts through a content management system can bring up **Blog Applications (UA-1074) → USES → Content Management Services (CR-1016)**. Each entry carries two original English excerpts and its rationale and applicability conditions in German and English. Both endpoints must lie within the selected roots. A user can submit the hypothesis to project review without configuring a model or running a preparation.
 
 The package is stored in [prepared-catalogue-relations-v1.json](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json). The knowledge module checks the retained workbook, the applied stock overlay, the applied relation source and the standard metamodel against the manifest. It also checks the concrete endpoint UUIDs, directed relation type and literal excerpts. Identical shipped inputs bind to each installation's own catalogue revision. A custom workbook, incompatible overlay or changed definition falls back to that installation's normal preview and local preparation. No application database rows are needed to install or upgrade the shipped selection.
 
@@ -14,7 +26,9 @@ Local preparation remains optional. Starting a preparation with a different prov
 
 ### Maintaining the selection
 
-Edit the versioned JSON to include a well-supported directed pair. Check that each quoted field belongs to the stated endpoint in both shipped workbooks and explain when the relationship applies to a requirement. Keep the German and English condition lists aligned by index. An explicit use of another service is strong evidence. A description that merely compares similar types is insufficient. The workbook's *Software Development Applications* entry, for example, refers to *Software Factory Services* to discuss their overlapping scope. This pair is excluded. Two information products in this edition, **Purchase Orders (IP-1690)** and **Service Level Agreements (IP-1884)**, have draft status in the source workbook. The package preserves their status and presents their relationships for project review.
+Edit the versioned JSON to include a well-supported directed pair. Check that each quoted field belongs to the stated endpoint in both shipped workbooks and explain when the relationship applies to a requirement. Keep the German and English condition lists aligned by index. An explicit use of another service is strong evidence. A description that merely compares similar types is insufficient. The workbook's *Software Development Applications* entry, for example, refers to *Software Factory Services* to discuss their overlapping scope. This pair is excluded. The workbook marks 59 of the referenced endpoints as draft. The audit includes these statuses alongside each original sheet and UUID. The 88 hypotheses involving a draft endpoint remain suggestions for project review.
+
+With the default bilingual workbook and lexical retrieval, the GUI plans 8,958 directed pairs. The package covers 252 of them. The original English workbook produces a different list of the same length, of which 245 are covered. The local audit reproduces both plans and exports the ranks, reviewed outcomes and evidence pointers. [Coverage, editorial decisions and reproduction](../qa/offline-catalogue-coverage.md)
 
 `BundledCatalogueRelationsTest` checks every entry against both workbooks. `CatalogueRelationPreparationStoreTest` checks local precedence and frozen decisions. `BundledCataloguePreviewTest` exercises an installation without embeddings or a configured generation provider through the preview and proposal APIs. The admin workflow below can supply further candidates for an editorial review.
 
@@ -81,7 +95,7 @@ All administrator routes below are under `/api/admin/catalogue-relations/prepara
 
 | Method and suffix | Contract |
 | --- | --- |
-| `POST /` | `{sourceRoots?, perSource?, provider?}`; create or reopen the deterministic preparation. API default: four candidates per source. No generation request in planning. |
+| `POST /` | `{sourceRoots?, perSource?, provider?, skipPublished?}`; create or reopen the deterministic preparation. API default: four candidates per source. No generation request in planning. |
 | `GET /` | Latest persisted preparation, or `204` if none exists. |
 | `GET /{id}` | Exact persisted status and progress. |
 | `POST /{id}/advance` | Advance one bounded batch with the pinned provider configuration. No request body. |

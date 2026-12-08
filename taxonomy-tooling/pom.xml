@@ -56,6 +56,60 @@
         </plugins>
     </build>
     <profiles>
+        <profile>
+            <id>verify-catalogue-release</id>
+            <properties>
+                <catalogue.release.data>${project.basedir}/../taxonomy-knowledge/src/main/resources/data</catalogue.release.data>
+                <catalogue.nisp.sha256>243b44dff358ee420c0a8768f08ca1db2ab25bb52909058f992de751807de534</catalogue.nisp.sha256>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec-maven-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>verify-prepared-catalogue</id>
+                                <phase>verify</phase>
+                                <goals><goal>java</goal></goals>
+                                <configuration>
+                                    <mainClass>com.taxonomy.tooling.TaxonomyTooling</mainClass>
+                                    <blockSystemExit>true</blockSystemExit>
+                                    <arguments>
+                                        <argument>prepare-catalogue-release</argument>
+                                        <argument>${catalogue.release.data}/C3_Taxonomy_Catalogue_25AUG2025.xlsx</argument>
+                                        <argument>${catalogue.release.data}/prepared-catalogue-relations-v1.json</argument>
+                                        <argument>${catalogue.nisp.file}</argument>
+                                        <argument>${catalogue.nisp.sha256}</argument>
+                                        <argument>${catalogue.publications.dir}</argument>
+                                        <argument>${catalogue.release.data}/catalogue-release-coverage-v1.json</argument>
+                                        <argument>--check</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>verify-fitsm-process-inventory</id>
+                                <phase>verify</phase>
+                                <goals><goal>java</goal></goals>
+                                <configuration>
+                                    <mainClass>com.taxonomy.tooling.TaxonomyTooling</mainClass>
+                                    <blockSystemExit>true</blockSystemExit>
+                                    <arguments>
+                                        <argument>prepare-fitsm-processes</argument>
+                                        <argument>${catalogue.publications.dir}/a6bb80d0df6ef1a928359f3248dc348897891bd3f584a2a06fcfbdcdd1d03def.pdf</argument>
+                                        <argument>${catalogue.release.data}/prepared-catalogue-relations-v1.json</argument>
+                                        <argument>${project.basedir}/src/main/resources/catalogue-preparation/fitsm-process-review-v1.tsv</argument>
+                                        <argument>${catalogue.release.data}/fitsm-process-inventory-v1.json</argument>
+                                        <argument>--check</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <!-- The existing fast UI contract job owns these callbacks in split CI. -->
         <profile>
             <id>ci-app-test-shards-core</id>

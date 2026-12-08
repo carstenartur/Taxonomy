@@ -17,12 +17,14 @@
         byId('Refresh').disabled = busy || !access;
         byId('Stop').disabled = !busy || stop;
         for (const field of ['Provider','SourceRoots','PerSource','Budget']) byId(field).disabled = busy || !access;
+        if (byId('Reassess')) byId('Reassess').disabled = busy || !access;
         panel.setAttribute('aria-busy', String(busy));
     }
 
     function render() {
         byId('Summary').textContent = current ? t('progress', current.completedPairs, current.totalPairs,
-            current.reusedPairs || 0, current.logicalRequests || 0) : t('empty');
+            current.reusedPairs || 0, current.logicalRequests || 0) : '';
+        if (current?.skippedPublishedPairs) byId('Summary').textContent += ' ' + t('skippedPublished', current.skippedPublishedPairs);
         const counts = current?.outcomeCounts || {};
         byId('Counts').textContent = current ? t('outcomes', counts.SUPPORTED || 0, counts.UNSUPPORTED || 0,
             counts.INSUFFICIENT_EVIDENCE || 0, counts.SOURCE_CONFLICT || 0) : '';
@@ -129,11 +131,44 @@
         select.value = values.includes(selected) ? selected : values.includes(source.value) ? source.value : '';
     }
 
+    function renderRelease(coverage, status) {
+        if (!byId('ReleaseStatus')) return;
+        byId('ReleaseStatus').textContent = coverage
+            ? t('releaseNodes', coverage.catalogueNodes, coverage.nodesWithSourceReference)
+            : t(status);
+        byId('ReleaseProcesses').textContent = coverage
+            ? t('releaseProcesses', coverage.businessProcesses, coverage.processesWithSourceReference,
+                coverage.processesWithPublicationEvidence) : '';
+        byId('ReleaseRelations').textContent = coverage
+            ? t('releaseRelations', coverage.publishedRelations, coverage.relationsWithPublicationEvidence,
+                coverage.nispMatches) : '';
+        byId('ReleaseIndex').hidden = !coverage;
+        const fitSm = coverage?.fitSm;
+        byId('FitSmSummary').textContent = fitSm
+            ? t('fitSmSummary', fitSm.processes, fitSm.statements, fitSm.mappedStatements, fitSm.openStatements) : '';
+        byId('FitSmIndex').hidden = !fitSm;
+    }
+
+    async function refreshRelease() {
+        if (!api.release || !byId('ReleaseStatus')) return;
+        renderRelease(null, 'releaseLoading');
+        try {
+            const response = await api.release();
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const coverage = response.status === 204 ? null : await response.json();
+            if (allowed()) renderRelease(coverage, 'releaseUnavailable');
+        } catch {
+            if (allowed()) renderRelease(null, 'releaseError');
+        }
+    }
+
     async function refresh() {
         if (busy || !allowed()) return;
         busy = true; buttons(); byId('Status').textContent = t('loading');
         try {
-            const loaded = await decode(current ? await api.read(current.id) : await api.latest());
+            const [loaded] = await Promise.all([
+                (current ? api.read(current.id) : api.latest()).then(decode), refreshRelease()
+            ]);
             if (!allowed()) return;
             current = loaded;
             byId('Status').textContent = stateMessage();
@@ -154,7 +189,8 @@
             if (create) {
                 byId('Status').textContent = t('creating');
                 const sourceRoots = [...new Set(byId('SourceRoots').value.split(/[\s,;]+/).filter(Boolean))];
-                current = await decode(await api.create({sourceRoots,perSource,provider:byId('Provider').value || null}));
+                current = await decode(await api.create({sourceRoots,perSource,provider:byId('Provider').value || null,
+                    skipPublished:byId('Reassess')?.checked !== true}));
                 if (!current) throw new Error(t('invalidResponse'));
             }
             while (used < budget && !stop && allowed() && current.status !== 'COMPLETE') {

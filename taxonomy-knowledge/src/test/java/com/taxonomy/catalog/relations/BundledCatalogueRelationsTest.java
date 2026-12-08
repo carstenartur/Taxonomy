@@ -19,7 +19,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.DefaultResourceLoader;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
@@ -27,6 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -39,7 +43,7 @@ class BundledCatalogueRelationsTest {
         assertThat(graph.catalogueRevision()).isEqualTo(roots.getFirst().catalogueProvenance().id());
         assertThat(BundledCatalogueRelations.owns(graph.preparationId())).isTrue();
         assertThat(graph.complete()).isFalse();
-        assertThat(graph.hypotheses()).hasSize(16).allSatisfy(hypothesis -> {
+        assertThat(graph.hypotheses()).hasSize(edition().required("entries").size()).allSatisfy(hypothesis -> {
             assertThat(hypothesis.preparationId()).isEqualTo(graph.preparationId());
             assertThat(hypothesis.catalogueRevision()).isEqualTo(graph.catalogueRevision());
             assertThat(hypothesis.modelFingerprint()).isEqualTo(PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE);
@@ -48,7 +52,21 @@ class BundledCatalogueRelationsTest {
             assertThat(hypothesis.evidence()).extracting(PreparedRelationGraph.Evidence::code)
                     .contains(hypothesis.sourceCode(), hypothesis.targetCode());
         });
+        assertThat(graph.hypotheses()).filteredOn(h -> h.sourceCode().equals("BP-1246") && h.targetCode().equals("IP-1884"))
+                .singleElement().satisfies(h -> {
+                    assertThat(h.publications()).anyMatch(p -> p.title().contains("FitSM") && !p.locator().isBlank());
+                    var mapper = new ObjectMapper();
+                    assertThat(mapper.readValue(mapper.writeValueAsBytes(h), PreparedRelationGraph.Hypothesis.class)).isEqualTo(h);
+                });
         assertThat(BundledCatalogueRelations.read(roots).orElseThrow()).isSameAs(graph);
+        var incident = java.util.Set.of("UA-1168", "CR-1012");
+        var expected = graph.hypotheses().stream().filter(h -> incident.contains(h.sourceCode())
+                || incident.contains(h.targetCode())).toList();
+        assertThat(BundledCatalogueRelations.read(roots, incident, null).orElseThrow().hypotheses())
+                .containsExactlyElementsOf(expected);
+        var one = expected.getFirst();
+        assertThat(BundledCatalogueRelations.read(roots, incident, one.id()).orElseThrow().hypotheses()).containsExactly(one);
+        assertThat(BundledCatalogueRelations.read(roots, java.util.Set.of("non-incident"), one.id())).isEmpty();
 
         var pairOfRoots = roots.stream().filter(root -> List.of("UA", "CR").contains(root.rootCode())).toList();
         var filtered = BundledCatalogueRelations.read(pairOfRoots).orElseThrow();
@@ -104,7 +122,71 @@ class BundledCatalogueRelationsTest {
                 root.source(), root.rootCode(), nodes, root.overlayMetadata(), generation, null, definition);
     }
 
-    private static List<RootCatalogueSnapshot> capture(boolean bilingual) throws IOException {
+    private static ObjectNode edition() throws IOException {
+        try (var input = new ClassPathResource("data/prepared-catalogue-relations-v1.json").getInputStream()) {
+            return (ObjectNode) new ObjectMapper().readTree(input);
+        }
+    }
+
+    @Test void validatesBothEditorialLanguagesAndSeparatesEditionSizeFromPreviewSize() throws IOException {
+        var json = new ObjectMapper();
+        var manifest = edition();
+        var entries = (ArrayNode) manifest.required("entries");
+        var original = (ObjectNode) entries.get(0);
+        entries.removeAll();
+        for (var language : List.of("de", "en")) {
+            for (var field : List.of("rationale", "conditions")) {
+                for (var invalid : List.of("  ", "x".repeat(field.equals("rationale") ? 4001 : 1025))) {
+                    var entry = original.deepCopy();
+                    var text = language.equals("de") ? entry : (ObjectNode) entry.required("english");
+                    if (field.equals("rationale")) text.put(field, invalid);
+                    else text.putArray(field).add(invalid);
+                    entries.removeAll().add(entry);
+                    assertThatThrownBy(() -> BundledCatalogueRelations.parse(new ByteArrayInputStream(json.writeValueAsBytes(manifest))))
+                            .isInstanceOf(RuntimeException.class);
+                }
+            }
+        }
+        entries.removeAll();
+        for (int i = 0; i < 257; i++) {
+            var entry = original.deepCopy();
+            entry.put("sourceCode", original.required("sourceCode").asString().split("-")[0] + "-" + (90000 + i));
+            entries.add(entry);
+        }
+        assertThat(BundledCatalogueRelations.parse(new ByteArrayInputStream(json.writeValueAsBytes(manifest)))).isNotNull();
+    }
+
+    @Test void rejectsUnresolvedOrMalformedPublicationCitations() throws IOException {
+        var mapper = new ObjectMapper();
+        var manifest = edition();
+        var entries = (ArrayNode) manifest.required("entries");
+        var entry = ((ObjectNode) entries.get(0)).deepCopy();
+        entries.removeAll().add(entry);
+        var publications = manifest.putArray("publications");
+        var source = publications.addObject().put("id", "example").put("title", "Handbook").put("edition", "2025")
+                .put("url", "https://example.org/handbook").put("sha256", "a".repeat(64));
+        var passage = entry.putArray("publicationEvidence").addObject().put("publicationId", "missing").put("locator", "§ 2");
+        assertThatThrownBy(() -> BundledCatalogueRelations.parse(new ByteArrayInputStream(mapper.writeValueAsBytes(manifest))))
+                .isInstanceOf(RuntimeException.class);
+        passage.put("publicationId", "example");
+        assertThat(BundledCatalogueRelations.parse(new ByteArrayInputStream(mapper.writeValueAsBytes(manifest)))).isNotNull();
+        passage.put("locator", "");
+        assertThatThrownBy(() -> BundledCatalogueRelations.parse(new ByteArrayInputStream(mapper.writeValueAsBytes(manifest))))
+                .isInstanceOf(RuntimeException.class);
+        passage.put("locator", "§ 2");
+        source.put("url", "javascript:void(0)");
+        assertThatThrownBy(() -> BundledCatalogueRelations.parse(new ByteArrayInputStream(mapper.writeValueAsBytes(manifest))))
+                .isInstanceOf(RuntimeException.class);
+        source.put("url", "https://example.org/handbook").put("sha256", "bad");
+        assertThatThrownBy(() -> BundledCatalogueRelations.parse(new ByteArrayInputStream(mapper.writeValueAsBytes(manifest))))
+                .isInstanceOf(RuntimeException.class);
+        source.put("sha256", "a".repeat(64));
+        publications.add(source.deepCopy());
+        assertThatThrownBy(() -> BundledCatalogueRelations.parse(new ByteArrayInputStream(mapper.writeValueAsBytes(manifest))))
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    static List<RootCatalogueSnapshot> capture(boolean bilingual) throws IOException {
         var journal = mock(CatalogueSourceJournal.class);
         var captures = new CatalogueSnapshotService(null,
                 new CatalogueOverlayService(new ObjectMapper(), new DefaultResourceLoader(), true, "unused"),

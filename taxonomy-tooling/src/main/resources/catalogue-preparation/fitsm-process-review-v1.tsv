@@ -1,0 +1,87 @@
+statement	textSha256	labelDe	relationSource	relationTarget
+PR1-INPUT-01	070950368651eaa872c600afa3dbe07f8ff4282f9094c216d48642729492ace4	Hinweise auf Bedarf an Diensten	-	-
+PR1-INPUT-02	117526c49f142ac2686a36ab5f2cc300973b8b9fe4095232411a4460d7c4a0e6	Ressourcen und Grenzen des Dienstanbieters	-	-
+PR1-INPUT-03	630755222ca13c2f4ffbefcc4d943b037abe52fc762991ddfb0242c1639770e5	Informationen zu bestehenden Diensten	BP-2012	IP-1407
+PR1-OUTPUT-01	43249e6ffec2519f48bc26947dce4c45a89b993dfea59f2bb1ce398889f73fa2	Aktuelles Dienstportfolio	-	-
+PR1-OUTPUT-02	7cea6b2ea32b70767e922f9eaa00945ce1de5a52dc7015e14613f1315036c88e	Abgestimmte Leistungsbeschreibungen	-	-
+PR1-OUTPUT-03	1c82bd2f7be804e0815b2471b13bfccca1a8d04fbd63f2026220afc0c2074350	Planung neuer oder geänderter Dienste und zugehörige Änderungsanträge	-	-
+PR2-INPUT-01	c7c278912cfbc6f0e9096c4a33e5b6c49156380d8bc9a367b4df2aed1c6593fd	Dienstportfolio mit Leistungsbeschreibungen	-	-
+PR2-INPUT-02	6e04904811d836c2e8968edec4d8c22c36aea3c27c39b2cea5ff2fb140654d53	Allgemeine und kundenspezifische Leistungsziele	-	-
+PR2-OUTPUT-01	3ba2d199bbe0c35cc29889a228763b0a44947b425809323c5ee7dfbfa2bf2d82	Für Kunden gepflegter Dienstkatalog	-	-
+PR2-OUTPUT-02	a007c4e649cb42916df643fbd8c4e019e11f41915c9ab3d3b2a6a190b1beba96	Standardvereinbarung und individuelle Dienstgütevereinbarungen	BP-1972	IP-1884
+PR2-OUTPUT-03	367c9d1795eb9969fc645396c65d5cc3f62607e7229b4c55afc55c13c6a0d5d6	Auf die Kundenzusagen abgestimmte interne und externe Leistungsvereinbarungen	-	-
+PR3-INPUT-01	2fc1164930bc7f889ab5461103a385bc300e8e535c7f30361aa2c60a6d59da39	Anforderungen an die Berichterstattung	-	-
+PR3-OUTPUT-01	d8dbe3fec040692ebeffd99fc0510c8610beb138adfffa4f58f34effefe71883	Übersicht vereinbarter Berichte	-	-
+PR3-OUTPUT-02	595ff792bbc9b074194569b1d490f46df3f631f8d9e2ed8b11bf8d71ad3c396e	Inhaltliche Vorgaben für die Berichte	-	-
+PR3-OUTPUT-03	dacca3cba3f346a40893112b8670f453650a81138e3705c0034d2392024b9797	Erstellte Berichte	-	-
+PR4-INPUT-01	fd5a00db2ac11b2a44488deb2b5a4f6123d45bab6685570aa6448e36a707c24f	Vorgaben zu Verfügbarkeit und Fortführung der Dienste	-	-
+PR4-INPUT-02	9a699e7761f0b8ac19309e0eed18cdb8a5e5336fdd8659a7bb209541af23d327	Gefährdungen der vereinbarten Dienstleistung	-	-
+PR4-OUTPUT-01	cb87b4777f1cfb626069d5a834ad27e116849c587d915849bc5b2fded0163836	Pläne zur Verfügbarkeit und Dienstfortführung	-	-
+PR4-OUTPUT-02	c191b387816ca9e7245a883bed4e79cdb453aa4395d1f13c79c700291bf37aae	Messdaten zur Verfügbarkeit	-	-
+PR4-OUTPUT-03	8df1e1d0dcc3c1458020bdea4a88be21fcd84489128bd7c5790e031080961d34	Anträge auf Änderungen	-	-
+PR5-INPUT-01	d17f9dfb00e5b3ec3140fdac83e4e373d58b03b56c3ba2b6da98bf61b348eaec	Anforderungen an Leistung und Kapazität	-	-
+PR5-INPUT-02	88cf1e8de0907b3113037641fdcf8823b3ba0d119bcaeb5a9ca67f838656debf	Vorhandene Kapazität und bisherige, aktuelle und erwartete Auslastung	-	-
+PR5-INPUT-03	6452f5274ed7af62e5f44cd064e239ab45b5ef68dbe36b21d1688a64fa72bba8	Verfügbare Ressourcen und Einschränkungen	-	-
+PR5-OUTPUT-01	9dd19e9b118c7f50bdfbe8481f34de53efc4d84764641613ad0c0a990452c202	Kapazitätsplanung mit vorgesehenen Anpassungen	-	-
+PR5-OUTPUT-02	9f5d89e1d16008c9c6eb27c6ffb1bf03ee7d001ae89ac3d9a8893a7f835d8da5	Konzept zur Beobachtung von Kapazität und Leistung	-	-
+PR5-OUTPUT-03	b641db7681792c7cb11640b679fd05ab6a2ddf42b68e95a204c282e2d7be3ffd	Messaufzeichnungen und Berichte über Kapazität und Leistung	-	-
+PR6-INPUT-01	ceb88b378f9ccbd5fb56385ce1bda1c3ceeebe54b452a4e806951d2df2088031	Schutzanforderungen aus Vereinbarungen und Vorgaben	-	-
+PR6-INPUT-02	5afbdc424911741d1d8cb63801a73b959687efdbdc17cb8cc9fec559d1a23b21	Schutzbedürftige Werte	-	-
+PR6-INPUT-03	022efee880be3f0a481714f3321f78f06a2832427f842ec552ddc3462541d734	Risikofaktoren der Informationsverarbeitung	-	-
+PR6-OUTPUT-01	3b1915b90f888986a94da9fecec3205f71c21dcea33b203c29c916a3f0bc972c	Aktuelle Übersicht der Informationswerte	-	-
+PR6-OUTPUT-02	98b2e9be4cfec15c12844072d6950b4b61eed84f684478083c22ae2467abfbbc	Genehmigte Sicherheitsrichtlinien	-	-
+PR6-OUTPUT-03	5559e3c1a1e96c3bfc0c980edb59f02b718fb0cf816bf82bf3d2ccae7dcd9c95	Aktuelle Beurteilung der Informationsrisiken	-	-
+PR6-OUTPUT-04	3e7784b875307be5fd39ad0d1b962573ec08da0ddd6f5e310b4b575778806f51	Dokumentierte Schutzmaßnahmen	-	-
+PR6-OUTPUT-05	3b64876f475d0c3daa444b49a83989400ff34ead7d260f0ee899b1f1236488a5	Berichte zu sicherheitsbezogenen Ereignissen und Folgemaßnahmen	-	-
+PR6-OUTPUT-06	b8a19b6fc64b09140bb3d21f282a6d12bf4d83e0f1079c2f79899619bd6e07bd	Aufzeichnungen zu Zugriffsrechten und deren Überprüfung	-	-
+PR7-INPUT-01	ca266b6c857eb2b70a37727a0221c05ded76aebc76a4e04c8699b9b18475a8d9	Informationen über Dienstkunden	-	-
+PR7-INPUT-02	aa757a43ab35f92afcbf32344b2ff022de32bc940912deb2bcb71175d033864c	Angebotene Dienste im aktuellen Katalog	BP-1246	IP-1472
+PR7-INPUT-03	12485a4ac847d8d467e5d5e25361a1bf9801dbfe925620afeb03f4923bac97c8	Bedarf und Anforderungen der Kunden	-	-
+PR7-INPUT-04	9b4c8012c0c5910e84d45fa96ba591e95de0992c604aea462c93e60ddd633f6e	Bestehende Leistungsvereinbarungen mit Kunden	BP-1246	IP-1884
+PR7-INPUT-05	dc458b35fe392c1393a80c66b0d0b88d029c3f8aa63d45dc3cbad56e647f57de	Eingegangene Beschwerden	-	-
+PR7-OUTPUT-01	ec4784a2b07d9227d2724f51514499b0b18d9dc8bee818767dd6790c41ef1e65	Gepflegter Kundenbestand	-	-
+PR7-OUTPUT-02	324236419743b82b504bbd2dc10db336f63abe774f4511264b77274edf11b8ea	Berichte über Servicegespräche	-	-
+PR7-OUTPUT-03	895babd9bc0ed0cff1d6b9cc01aff9dd2cef63ee00bf82c5e1bb8443ad4851b8	Aufzeichnungen zur Beschwerdebearbeitung	-	-
+PR7-OUTPUT-04	3cc7268a43797767c2aed6e20bfbb672b75a9f4f89676f320596176cd8908f57	Berichte zur Kundenzufriedenheit	-	-
+PR8-INPUT-01	634d1b917ad63e347cadb84802554bb7bcff1d1c0552986602d3e4ea6fb18821	Angaben über Lieferanten	-	-
+PR8-INPUT-02	67b126718f285652673a7fd43f304dfc008d027f59e09c6519ece080b992cbd3	Leistungsangebote der Lieferanten	-	-
+PR8-INPUT-03	6a38c419c1c67512983f0ee446c33f47a2369617f0f034a03ba1e6820a1a1885	Leistungsvereinbarungen mit internen Lieferanten	BP-2060	IP-1376
+PR8-INPUT-04	f6922abe9b8a9677b93b8549c399e3ba14eddfca84214c9b335fd7dcb1873b1c	Unterstützende Vereinbarungen mit externen Lieferanten	BP-2060	IP-1919
+PR8-OUTPUT-01	515449d2b62495030aa5be8fc65a4b60eeecb101d094c43b9829ce7f9558a5a9	Gepflegter Lieferantenbestand	-	-
+PR8-OUTPUT-02	5a14bba8ca8ee858bc191562a79c6e6b64699665a5eaf08432939213992df813	Ergebnisse der Lieferantenbewertung	-	-
+PR9-INPUT-01	d0ab9a3e9d4911e246548acaf328b43c6dd854a5cbb1fae2a56e8388bea5b168	Gemeldete oder festgestellte Störung	-	-
+PR9-INPUT-02	d1cdc80546b04548b34280568e9140233df452c9d841238089239e6aa939dbc9	Dienstleistungsanfrage eines Nutzers	BP-2009	IP-1264
+PR9-INPUT-03	19156e97de6c47c5028d4a226342a2b245b0bb8d8aae9008e191edf8a30c73a3	Dokumentierter Konfigurationsstand	-	-
+PR9-OUTPUT-01	5095eaf9a645161f94ea95bdadadf91434aebde66d4c8830fa9c90ec107a9e35	Einzelfallakte einer Störung	BP-2009	IP-1821
+PR9-OUTPUT-02	5e61a1219d626aec09271d1672e2ef69bec212e510481d08f19071c383670e40	Einzelfallakte einer Dienstleistungsanfrage	-	-
+PR9-OUTPUT-03	efb46f3880c457ffbdfc08ad4b23608d110f818d05ee3b00193b720ffa36567e	Nachbetrachtung einer schwerwiegenden Störung	-	-
+PR9-OUTPUT-04	fe8977a7c43cd1aea1baf4bb57888d7a7e6feb5c993d9d75f311d091d055e7a1	Änderungsantrag zur Erfüllung einer Dienstleistungsanfrage	BP-2009	IP-1135
+PR9-OUTPUT-05	8a76dee8943dc933e34c2b589014af73ac7e3b61679d393643276d4d800fbe84	Aktualisierte Bearbeitungsanleitungen für Standardfälle	-	-
+PR9-OUTPUT-06	04581e316d291d53d97bffcdf33d235962fcc894ee12bc39748e4bd00cd74834	Wiederkehrende Berichte über Störungen	-	-
+PR10-INPUT-01	07026ef71561d286d902eb4d5e43e5d313bd8f4e77cc22856d34d3a08696bde1	Statistik zu Störungen und Anfragen	-	-
+PR10-INPUT-02	398fe8bb7f150df30dec636fe25a22b64e7ab6af86e6ad037ae8a76d0dcdf111	Fallakten zu Störungen und Anfragen	-	-
+PR10-INPUT-03	25f04e26e82efe5306e6ba50f7dd40d1bd910a5c471e0428099a7f1707f26d42	Weitere Anhaltspunkte für Probleme, etwa Änderungen und Releases	-	-
+PR10-INPUT-04	19156e97de6c47c5028d4a226342a2b245b0bb8d8aae9008e191edf8a30c73a3	Dokumentierter Konfigurationsstand	-	-
+PR10-OUTPUT-01	d4f40e2eebadb925d37738bac1006d7bbfc19ce7c0998aeb52f4538c6bf0a0b8	Gepflegte Wissensbasis zu Problemen, bekannten Fehlern und Behelfslösungen	BP-2009	IP-1450
+PR10-OUTPUT-02	b96856fb9c4039e1ccc9fdcb460efb1f662823cbabbd72e469525bcda599818d	Änderungsanträge zur Beseitigung von Problemursachen	BP-2009	IP-1135
+PR11-INPUT-01	ad5c55e78a9702f5ed9eb81d34954dc0498dc000f66aad59575d941e66e077db	Angaben zu Konfigurationselementen und ihren Beziehungen	-	-
+PR11-INPUT-02	195290dc7b28e0ad4a6cd1b02b433c973c3421940f169f22a0795238453f9f87	Änderungen an Konfigurationselementen	-	-
+PR11-OUTPUT-01	e574735e00a35ff8f88d006d6ba63c2cbdba274904559227bd8a77d2ca8bc2f5	Gepflegtes Konfigurationsmodell mit Merkmalen und Beziehungen	-	-
+PR11-OUTPUT-02	563beccfb8b91bba87e582d7336d03dcd5839a7fedb7cf8601857b36ddec2930	Berichte zur Überprüfung der Konfiguration	-	-
+PR12-INPUT-01	9be8843cf991aa2184a0dfa424f25be9741f7477bcb065aa3f206b65c01a8744	Eingereichte Änderungsanträge	-	-
+PR12-INPUT-02	9514cf4b271970b80dfa9dceb9c57ea8f7076a599ad4a1746f0de22d6f76cbe3	Informationen zu vorgesehenen Releases und Bereitstellungen	-	-
+PR12-OUTPUT-01	fbf60080ff96493707506eefca03fc149f5066e21be365b3d7b877333b029518	Datensätze zu Änderungen	-	-
+PR12-OUTPUT-02	3badae7ff857dc56669fd1fdbb50f53579c407c6702e971ace66cde7cc5708cc	Gepflegter Änderungszeitplan	-	-
+PR12-OUTPUT-03	9127a0cde52a4fdf7a3998d28fd6c367ba547a182bd4c63cc0ac1d07d2487224	Ergebnisse der Prüfung nach Umsetzung	-	-
+PR12-OUTPUT-04	2e879d64cf6a21bddcb5eabfd78a700fbfccc7b9094e237d16a5cd05a489d99a	Gepflegtes Verzeichnis von Standardänderungen und Abläufen	-	-
+PR13-INPUT-01	cbe190938624fd563ef8bce70d48e9fcea6276e75eec9ca1c67d5674a6cb02fc	Informationen zu freigegebenen Änderungen	-	-
+PR13-INPUT-02	776a91447ec1c9cdd0aca287a68fa2fee1ce34b13d3fdcaa5e115a69fa133287	Geplante Änderungstermine	-	-
+PR13-INPUT-03	9a88826aeae0f2fc476185a3d85f9b1f0613877984fad5904a75d69bd819cfe7	Vorgaben und Einschränkungen für die Bereitstellung	-	-
+PR13-OUTPUT-01	f16e43b625f1193636fa18efd852299a6c777d52e1421ba7cc143436f4db35ae	Definierte und erfolgreich bereitgestellte Releases	-	-
+PR13-OUTPUT-02	11e1dfd2d0aa56e2c201521c41fadf1cb0715509dc67a9535c2eeb97d76b2123	Angaben über Erfolg und Fehlschläge bei Releases	-	-
+PR14-INPUT-01	1f5fbabb61316095c93021a98c680df673230a71c6ba9b873957d6ad2bd94cfd	Vorschläge zur Verbesserung	-	-
+PR14-INPUT-02	6f29a34c3823292640817f21cfb6451d786370cb885b13274829a84945dee878	Befunde aus Messungen, Beurteilungen und Audits des Servicemanagements	-	-
+PR14-INPUT-03	0fc9fe35e8f287028f829759186f8bd764a76ce16c0abb9fbef3cbe09f993b49	Rückmeldungen von Dienstkunden	-	-
+PR14-INPUT-04	ecec728f530aba1c15e65f45de8df399666215a60296da332f53425ca5a4423b	Weitere Quellen für Verbesserungen	-	-
+PR14-OUTPUT-01	e9d68ed17432c7b432f64c29c81f6022d1b70558391231de782fb7d64bfa5920	Umgesetzte Verbesserungen an Diensten oder am Managementsystem	-	-
+PR14-OUTPUT-02	01efa543b6f4c9be2ed8ec8a3f5e266ea3818263741dd60999ee213b9ccd0cce	Zur Umsetzung erforderliche Änderungsanträge	BP-1987	IP-1135

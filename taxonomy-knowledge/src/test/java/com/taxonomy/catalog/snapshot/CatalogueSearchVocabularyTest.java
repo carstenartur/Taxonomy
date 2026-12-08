@@ -130,6 +130,23 @@ class CatalogueSearchVocabularyTest {
         }
     }
 
+    @Test
+    void serviceIncidentRegistrationNeedsTheActionAndItsObject() {
+        String code = "UA-1269";
+        var source = root("UA", WORKBOOK, code, "903ddaab-2fdb-4fef-8da1-4967a25f6706", "Incident Management Applications");
+        var product = root("IP", WORKBOOK, "IP-1821", "c3d157d3-13ef-421b-8dd7-11d7319cc7d3", "ITSM Incident Records");
+        var index = new CataloguePreviewIndex(List.of(source, product));
+        String requirement = "Gemeldete Dienstvorfälle registrieren und den gesamten Lebenszyklus jedes Vorfalls "
+                + "in einer eigenen Akte verfolgen.";
+        assertThat(index.liveQuery(requirement).whole(Set.of("UA"), 12, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly(code);
+        assertThat(index.liveQuery(requirement).whole(Set.of("IP"), 12, java.util.Optional.empty()).matches()).isEmpty();
+        for (String unrelated : List.of("Akte mit Datumsfeld ohne Dienststörung.",
+                "Der Begriff Dienstvorfall steht nur als Beispiel im Glossar.")) {
+            assertThat(index.liveQuery(unrelated).whole(Set.of("UA"), 12, java.util.Optional.empty()).matches()).isEmpty();
+        }
+    }
+
     private static double score(CataloguePreviewIndex index, String text) {
         var matches = index.query(text, Set.of(), 1, true).matches();
         assertThat(matches).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);

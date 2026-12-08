@@ -265,6 +265,10 @@ final class PdfSnapshotEvidence {
                 add(out, lang.text("Catalogue hypothesis rationale", "Begründung der Kataloghypothese"),
                         english == null ? hypothesis.rationale() : english.rationale());
             }
+            for (var publication : hypothesis.publications()) {
+                add(out, lang.text("External publication", "Externe Publikation"),
+                        String.join(" · ", publication.title(), publication.edition(), publication.locator(), publication.url()));
+            }
             var conditions = english == null ? hypothesis.conditions() : english.conditions();
             for (var condition : prepared.applicability()) {
                 add(out, switch (condition.disposition()) {

@@ -704,6 +704,23 @@
         ],
         "distinction": "Liefert Attributwerte für eine Zugriffsentscheidung."
       }
+    },
+    {
+      "code": "UA-1269",
+      "uuid": "903ddaab-2fdb-4fef-8da1-4967a25f6706",
+      "title": "Incident Management Applications",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Application for registering and analysing incidents affecting a service."
+      },
+      "german": {
+        "aliases": [],
+        "usage": [
+          "Dienstvorfälle registrieren"
+        ],
+        "distinction": "Anwendung zur Erfassung und Analyse von Vorfällen im IT-Service."
+      }
     }
   ],
   "branches": [

@@ -5,6 +5,7 @@ window.TaxonomyCatalogueRelationsApi = (function () {
     const request = (path, init, options) => window.TaxonomyApiClient.request(base + path, init,
         Object.assign({selectedRepository:false, retries:0, acceptedStatuses:[400,404,409,422,503]}, options));
     return Object.freeze({
+        release: () => request('/release', {method:'GET',cache:'no-store'}),
         latest: () => request('', {method:'GET',cache:'no-store'}),
         read: id => request('/' + encodeURIComponent(id), {method:'GET',cache:'no-store'}),
         outcomes: (id, outcome, offset) => request('/' + encodeURIComponent(id) + '/outcomes?'
