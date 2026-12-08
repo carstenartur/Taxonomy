@@ -684,6 +684,7 @@ class CompleteCopilotSessionIT {
         fill(modal, "changeReason", "Exercise the real prompt-budget rejection contract.");
         modal.findElement(By.cssSelector("button[type='submit']")).click();
         chooseIntakeAction("newVersionModal", "CHANGE");
+        modal.findElement(By.cssSelector("button[type='submit']")).click();
         waitForModalClosed("newVersionModal");
         wait.until(textPresent(By.id("detailInfo"), "immutable version"));
         wait.until(browser -> ((Number) javascript().executeScript(
@@ -785,6 +786,7 @@ class CompleteCopilotSessionIT {
         fill(modal, "requirementText", text);
         modal.findElement(By.cssSelector("button[type='submit']")).click();
         chooseIntakeAction("requirementModal", "NEW");
+        modal.findElement(By.cssSelector("button[type='submit']")).click();
         waitForModalClosed("requirementModal");
         wait.until(textPresent(By.cssSelector("#requirementsTable tbody"), key));
     }
