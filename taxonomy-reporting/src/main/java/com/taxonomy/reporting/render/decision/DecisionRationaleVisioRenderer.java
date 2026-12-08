@@ -56,7 +56,11 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         // Visio always draws the recorded hierarchy for the selected taxonomies.
         var nodes = report.scope().decisionTree().rows().stream()
                 .map(row -> new VisioDecisionTree.Node(row.depth(), row.code(), row.title(), row.score(),
-                        reasons.get(row.code()), options.showResponsibilities() ? row.responsibility() : null)).toList();
+                        row.finding() != null && !row.finding().evidenceText(german).isBlank()
+                                ? row.finding().evidenceText(german) : reasons.get(row.code()),
+                        options.showResponsibilities() ? row.responsibility() : null,
+                        row.finding() == null ? null : row.finding().state().name(),
+                        row.finding() == null ? null : row.finding().label(german))).toList();
         DiagramModel architecture = options.includes(Section.ARCHITECTURE) && report.architecture() != null
                 ? report.architecture().diagram() : null;
         if (architecture == null) {
@@ -134,6 +138,8 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             case NO_RESULT -> labels.noResult();
         };
         lines.add(labels.documentStatus() + ": " + status);
+        if (report.scope().decisionTree().candidateReview() != null)
+            lines.add(report.scope().decisionTree().candidateReview().summary(german));
         lines.add((german ? "Analyse im Berichtsumfang: " : "Analysis in report scope: ")
                 + (report.scope().analysisComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));
         lines.add((german ? "Auswahl: " : "Selection: ")

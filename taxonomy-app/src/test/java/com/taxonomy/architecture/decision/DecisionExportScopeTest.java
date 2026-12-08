@@ -1,6 +1,9 @@
 package com.taxonomy.architecture.decision;
 
 import com.taxonomy.acceptance.ScenarioExportQa;
+import com.taxonomy.architecture.report.CandidateTreeEvidence;
+import com.taxonomy.dto.RelationSearchModel;
+import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reporting.render.decision.DecisionChapterDiagramRenderer;
 import com.taxonomy.reporting.render.decision.DecisionRationaleDocxRenderer;
 import com.taxonomy.reporting.render.decision.DecisionRationaleTemplateRenderer;
@@ -123,6 +126,26 @@ class DecisionExportScopeTest {
                 .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(base)))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+        var reviewedRoot = new RelationSearchModel.Node("BP", "BP", "Processes", "", true);
+        var rejected = new RelationSearchModel.SourceAssessment(reviewedRoot, List.of(), "No matching process.", null);
+        var review = new RelationSearchReport(2, StableIdentityHash.sha256("Frozen requirement"), CandidateCohort.REVIEW_POLICY,
+                List.of(rejected), new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 0),
+                1, 2, 0, List.of(), "");
+        var candidateRequest = new LinkedHashMap<String, Object>(base);
+        candidateRequest.put("candidateCohortSize", 1);
+        candidateRequest.put("relationSearchReport", review);
+        var export = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(candidateRequest)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn();
+        var candidateTree = mapper.readTree(export.getResponse().getContentAsByteArray()).path("scope").path("decisionTree");
+        assertThat(candidateTree.path("candidateReview").path("reviewed").asInt()).isEqualTo(1);
+        assertThat(candidateTree.toString()).contains("NO_CONTRIBUTION", "No matching process.");
+        candidateRequest.put("businessText", "Changed requirement");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/decision-report/json")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(candidateRequest)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+
     }
 
     @Test
@@ -135,6 +158,9 @@ class DecisionExportScopeTest {
         var full = generate(input, null);
         var selected = generate(input, compact("CP"));
         assertThat(selected.nodeAssessments()).containsOnlyKeys("BP-looking");
+        var evidenceRow = selected.scope().decisionTree().rows().stream().filter(row -> row.code().equals("BP-looking")).findFirst().orElseThrow();
+        assertThat(evidenceRow.finding().assessments()).containsExactly(selectedClaim);
+        assertThat(evidenceRow.finding().evidenceText(false)).contains("Selected question?").doesNotContain("Other root question?");
         assertThat(full.nodeAssessments()).containsOnlyKeys("BP-looking", "CP-looking");
         assertThat(selected.requirementEvidence().sourceSha256()).isEqualTo(full.requirementEvidence().sourceSha256());
         assertThat(selected.requirementEvidence().witnesses()).extracting(com.taxonomy.dto.RequirementEvidenceRegister.Witness::nodeCode)
@@ -358,6 +384,62 @@ class DecisionExportScopeTest {
                     new TemplateFile(manifest, "a".repeat(40), bytes, Instant.EPOCH));
             return new DecisionRationaleTemplateRenderer(templates, contract);
         }
+    }
+
+    @Test
+    void scorelessReviewRetainsQuotesQuestionsScopeAndVerifiedRelationOrientation() {
+        var source = new RelationSearchModel.Node("BP-looking", "CP", "Reviewed function", "", false);
+        var target = new RelationSearchModel.Node("CP-looking", "BP", "Related function", "", false);
+        var noContribution = new RelationSearchModel.Node("CP-zero", "CP", "Reviewed alternative", "", false);
+        var contribution = new RelationSearchModel.Contribution(source, "Preserve the original.", "Frozen", "Only after approval");
+        var accepted = new RelationSearchModel.SourceAssessment(source, List.of(contribution), "Saved rationale.", "Still open?");
+        var rejected = new RelationSearchModel.SourceAssessment(noContribution, List.of(), "Outside this requirement.", null);
+        var verification = new RelationSearchModel.Decision(target.id(), RelationSearchModel.Outcome.VERIFIED, "Consumes the original.",
+                "requirement", RelationSearchModel.Necessity.REQUIRED, "", "", "Verified rationale.", "");
+        var edge = new RelationSearchModel.Edge(contribution, target, "CONSUMES", RelationSearchModel.Direction.INCOMING, verification);
+        var raw = new RelationSearchReport(2, StableIdentityHash.sha256("Frozen requirement"), CandidateCohort.REVIEW_POLICY,
+                List.of(accepted, rejected), new RelationSearchModel.Result(List.of(edge), List.of(), List.of(), 0, 0, 0),
+                1, 2, 0, List.of(), "");
+        assertThatThrownBy(() -> CandidateTreeEvidence.from("Changed requirement", 4, raw)).isInstanceOf(IllegalArgumentException.class);
+        var input = input(Map.of()).withCandidateReview(CandidateTreeEvidence.from("Frozen requirement", 4, raw));
+        var report = generate(input, null);
+        var tree = report.scope().decisionTree();
+        assertThat(tree.candidateReview()).isEqualTo(new DecisionTreeOverview.ReviewCounts(4, 2, 1, 1));
+        assertThat(report.executiveSummary().conciseConclusion()).contains("2 of 4", "1 with contributions");
+        assertThat(tree.rows()).allMatch(row -> row.score() == null);
+        var supported = tree.rows().stream().filter(row -> row.code().equals(source.id())).findFirst().orElseThrow();
+        assertThat(supported.finding().state()).isEqualTo(DecisionTreeOverview.State.CONDITIONAL);
+        assertThat(supported.finding().question()).isEqualTo("Still open?");
+        assertThat(supported.finding().evidenceText(false)).contains("Frozen", "Only after approval", "Saved rationale.",
+                "Still open?", "CP-looking → CONSUMES → BP-looking");
+        var nodes = new com.taxonomy.reporting.render.decision.DecisionNodeEvidence(report);
+        assertThat(nodes.linkedReasonCodes()).containsExactlyInAnyOrder(source.id(), target.id(), noContribution.id());
+        assertThat(nodes.node(noContribution.id()).evidence().text()).isEqualTo("Outside this requirement.");
+        var selected = generate(input, compact("CP")).scope().decisionTree();
+        assertThat(selected.candidateReview().admitted()).isNull();
+        assertThat(selected.rows()).noneMatch(row -> row.code().equals(target.id()));
+        assertThat(selected.rows()).allMatch(row -> row.finding().relationships().isEmpty());
+    }
+
+    @Test
+    void parentSelectionAndMissingChildOrProductWeightHaveDistinctOutcomes() {
+        var stopped = generate(input(Map.of("CP", 1d, "BP-looking", 0d, "CP-zero", 0d, "BP", 0d)), null);
+        assertThat(stopped.scope().decisionTree().rows()).filteredOn(row -> row.code().equals("CP"))
+                .extracting(DecisionTreeRow::disposition).containsExactly(Disposition.SELECTED_PARENT);
+        assertThat(stopped.executiveSummary().conciseConclusion()).contains("Selection ends", "CP");
+        assertThat(stopped.chapters()).extracting(DecisionChapter::parentCode).contains("CP");
+        assertThat(stopped.scope().analysisComplete()).isTrue();
+        var pending = generate(input(Map.of("CP", 1d, "CP-zero", 0d, "BP", 0d)), null);
+        assertThat(pending.scope().decisionTree().rows()).filteredOn(row -> row.code().equals("CP"))
+                .extracting(DecisionTreeRow::disposition).containsExactly(Disposition.CHILDREN_OPEN);
+        var missingWeight = new AnalysisScoreDetail("BP-looking", AnalysisScoreKind.PRODUCT_SUITABILITY, 60d, 0d, "CP", (Double) null);
+        var base = input(Map.of("BP-looking", 0d));
+        var typed = new DecisionAnalysisInput(base.businessText(), base.scores(), base.reasons(), base.provider(),
+                base.analysisStatus(), List.of(), List.of(), base.taxonomyTree(), base.snapshotProvenance(), Map.of("BP-looking", missingWeight));
+        var row = generate(typed, null).scope().decisionTree().rows().stream().filter(node -> node.code().equals("BP-looking")).findFirst().orElseThrow();
+        assertThat(row.score()).isNull();
+        assertThat(row.finding().label(true)).contains("Eignung 60%", "Effektive Relevanz offen");
+        assertThat(row.disposition()).isNotEqualTo(Disposition.REJECTED);
     }
 
     private DecisionAnalysisInput input(Map<String, Double> scores) {

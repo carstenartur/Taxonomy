@@ -40,7 +40,7 @@ final class VisioWallTree {
         var children = new double[nodes.size()];
         for (int index = nodes.size() - 1; index >= 0; index--) {
             var node = nodes.get(index);
-            String heading = node.code() + " · " + VisioDecisionTree.rating(node.score(), options.german()) + " · " + node.title();
+            String heading = node.code() + " · " + node.caption(options.german()) + " · " + node.title();
             var lines = new ArrayList<>(DiagramTextWrapper.wrapMeasured(heading, FONT, textWidth, headingLines, node.code()));
             if (node.responsibility() != null) {
                 String owner = (options.german() ? "Zuständig: " : "Owner: ") + node.responsibility().name();

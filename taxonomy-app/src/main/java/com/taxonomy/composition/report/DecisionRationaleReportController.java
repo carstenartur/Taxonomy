@@ -1,5 +1,6 @@
 package com.taxonomy.composition.report;
 
+import com.taxonomy.architecture.report.CandidateTreeEvidence;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.dto.AnalysisScope;
@@ -135,7 +136,37 @@ public class DecisionRationaleReportController {
             Map<String, List<RequirementNodeAssessment>> nodeAssessments,
             List<SiblingAssessmentReview> siblingAssessmentReviews,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence,
+            Integer candidateCohortSize, com.taxonomy.dto.RelationSearchReport relationSearchReport) {
+        public DecisionReportRequest(
+                Map<String, Double> scores,
+                Map<String, Double> rawScores,
+                Map<String, Double> effectiveScores,
+                Map<String, AnalysisScoreDetail> scoreDetails,
+                Map<String, Double> productSuitabilityScores,
+                Integer scoreSemanticsVersion,
+                Map<String, String> reasons,
+                String businessText,
+                String provider,
+                String analysisStatus,
+                List<TaxonomyDiscrepancy> discrepancies,
+                List<ProductCoverageGap> productCoverageGaps,
+                String language,
+                Long analysisDurationMillis,
+                com.taxonomy.dto.AnalysisCoverage analysisCoverage,
+                AnalysisScope analysisScope, DecisionReportOptions exportOptions,
+                com.taxonomy.dto.AnalysisReasonLength analysisReasonLength,
+                com.taxonomy.dto.AnalysisLanguage analysisLanguage, com.taxonomy.dto.AnalysisModelBinding modelBinding,
+                Boolean liveResponsibilities,
+                Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                List<SiblingAssessmentReview> siblingAssessmentReviews,
+                com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+            this(scores, rawScores, effectiveScores, scoreDetails, productSuitabilityScores, scoreSemanticsVersion,
+                    reasons, businessText, provider, analysisStatus, discrepancies, productCoverageGaps, language,
+                    analysisDurationMillis, analysisCoverage, analysisScope, exportOptions, analysisReasonLength,
+                    analysisLanguage, modelBinding, liveResponsibilities, nodeAssessments, siblingAssessmentReviews, requirementEvidence, null, null);
+        }
+
         public DecisionReportRequest(
                 Map<String, Double> scores,
                 Map<String, Double> rawScores,
@@ -161,7 +192,7 @@ public class DecisionRationaleReportController {
             this(scores, rawScores, effectiveScores, scoreDetails, productSuitabilityScores, scoreSemanticsVersion,
                     reasons, businessText, provider, analysisStatus, discrepancies, productCoverageGaps, language,
                     analysisDurationMillis, analysisCoverage, analysisScope, exportOptions, analysisReasonLength,
-                    analysisLanguage, modelBinding, liveResponsibilities, nodeAssessments, siblingAssessmentReviews, null);
+                    analysisLanguage, modelBinding, liveResponsibilities, nodeAssessments, siblingAssessmentReviews, null, null, null);
         }
 
         public DecisionReportRequest {
@@ -440,7 +471,8 @@ public class DecisionRationaleReportController {
                 .withAnalysisReasonLength(request.analysisReasonLength())
                 .withNodeAssessments(request.nodeAssessments(), ReportAssessmentInput.activeReviews(
                         request.siblingAssessmentReviews(), request.reasons(), request.nodeAssessments()))
-                .withRequirementEvidence(request.requirementEvidence());
+                .withRequirementEvidence(request.requirementEvidence())
+                .withCandidateReview(CandidateTreeEvidence.from(request.businessText(), request.candidateCohortSize(), request.relationSearchReport()));
         DecisionRationaleReport report;
         if (options != null && options.showResponsibilities()) {
             report = reportService.generate(input, context, viewContext, locale, options,
@@ -470,6 +502,7 @@ public class DecisionRationaleReportController {
                 || (request.analysisDurationMillis() != null && request.analysisDurationMillis() < 0)
                 || !boundedText(request.businessText(), MAX_REQUIREMENT_LENGTH, false)
                 || request.scores().isEmpty() && !ReportAssessmentInput.hasClaims(request.nodeAssessments()) && request.requirementEvidence() == null
+                        && request.candidateCohortSize() == null && request.relationSearchReport() == null
                 || request.scores().size() > MAX_SCORE_ENTRIES
                 || !validScoreMap(request.scores())
                 || !validOptionalScoreMap(request.rawScores())
@@ -487,6 +520,11 @@ public class DecisionRationaleReportController {
                         && request.discrepancies().size() > MAX_DISCREPANCIES)
                 || (request.productCoverageGaps() != null
                         && request.productCoverageGaps().size() > MAX_PRODUCT_COVERAGE_GAPS)) {
+            return false;
+        }
+        try {
+            CandidateTreeEvidence.from(request.businessText(), request.candidateCohortSize(), request.relationSearchReport());
+        } catch (IllegalArgumentException invalid) {
             return false;
         }
         return ReportAssessmentInput.valid(request.requirementEvidence(), request.businessText())

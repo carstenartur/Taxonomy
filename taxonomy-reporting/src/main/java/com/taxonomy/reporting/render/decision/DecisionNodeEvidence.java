@@ -27,7 +27,7 @@ public final class DecisionNodeEvidence {
             if (row.depth() == 0 || root == null) { root = row.code(); path.clear(); }
             while (path.size() > row.depth()) path.removeLast();
             path.add(row.code());
-            var node = new Node(row, root, List.copyOf(path), evidence(row.code()));
+            var node = new Node(row, root, List.copyOf(path), evidence(row));
             roots.computeIfAbsent(root, ignored -> new ArrayList<>()).add(node);
             nodes.put(row.code(), node);
         }
@@ -36,7 +36,7 @@ public final class DecisionNodeEvidence {
             String title = report.scope().availableRoots().stream().filter(r -> r.code().equals(code))
                     .map(r -> r.title()).findFirst().orElse(code);
             var row = new DecisionTreeRow(0, code, title, null, Disposition.NOT_EVALUATED, null, null);
-            var node = new Node(row, code, List.of(code + " · " + title), evidence(code));
+            var node = new Node(row, code, List.of(code + " · " + title), evidence(row));
             roots.put(code, List.of(node)); nodes.put(code, node);
         }
     }
@@ -50,7 +50,17 @@ public final class DecisionNodeEvidence {
     public boolean matches(String code, String text, ReasonSource source) {
         return nodes.containsKey(code) && nodes.get(code).evidence().equals(new Evidence(text, source));
     }
-    private Evidence evidence(String code) {
+    private Evidence evidence(DecisionTreeRow row) {
+        String code = row.code();
+        if (row.finding() != null) {
+            String text = row.finding().evidenceText(report.languageTag().startsWith("de"));
+            if (!text.isBlank()) {
+                var reason = report.scope().recordedReasons().get(code);
+                if (reason != null && !reason.isBlank()) text = reason + "\n" + text;
+                return new Evidence(text, report.scope().decisionTree().candidateReview() != null
+                        ? ReasonSource.CANDIDATE_REVIEW : ReasonSource.REQUIREMENT_ASSESSMENT);
+            }
+        }
         String recorded = report.scope().recordedReasons().get(code);
         var saved = report.chapters().stream().flatMap(ch -> ch.children().stream())
                 .filter(child -> child.code().equals(code)).findFirst().orElse(null);
@@ -73,14 +83,18 @@ public final class DecisionNodeEvidence {
         return switch (evidence.source()) {
             case AI_SCORING -> labels.aiReason();
             case DETERMINISTIC_TRACE -> labels.deterministicReason();
+            case REQUIREMENT_ASSESSMENT -> labels.german() ? "Anforderungsbeurteilung" : "Requirement assessment";
+            case CANDIDATE_REVIEW -> labels.candidateReview();
             case MISSING -> labels.missingReason();
         };
     }
     public static String status(DecisionTreeRow row, DecisionReportLabels labels) {
-        return switch (row.disposition()) {
-            case CONTINUED -> labels.continued(); case LEAF_CANDIDATE -> labels.leafCandidate();
-            case REJECTED -> labels.rejected(); case NOT_EVALUATED -> labels.notEvaluated();
-        };
+        if (row.finding() != null) {
+            var finding = row.finding().label(labels.german());
+            return row.finding().state() == com.taxonomy.reporting.api.document.DecisionTreeOverview.State.ASSESSED && row.score() != null
+                    ? labels.disposition(row.disposition(), false) + " · " + finding : finding;
+        }
+        return labels.disposition(row.disposition(), false);
     }
     public boolean includesFullReasons() {
         var options = report.scope().options();
@@ -115,10 +129,12 @@ public final class DecisionNodeEvidence {
             writer.cell(row.getCell(1), recordedState);
             var candidates = group.stream().filter(n -> n.row().disposition() == Disposition.LEAF_CANDIDATE && n.row().score() != null)
                     .sorted(Comparator.comparingDouble((Node n) -> n.row().score()).reversed().thenComparing(n -> n.row().code())).toList();
-            Node representative = candidates.isEmpty() ? root : candidates.getFirst();
+            Node representative = candidates.isEmpty()
+                    ? group.stream().filter(node -> node.row().finding() != null && !node.row().finding().contributions().isEmpty())
+                            .findFirst().orElse(root) : candidates.getFirst();
             long ties = candidates.stream().filter(n -> Objects.equals(n.row().score(), representative.row().score())).count();
             writer.cell(row.getCell(2), String.join(" → ", representative.path())
-                    + (representative == root ? "" : " · " + representative.row().title() + " · " + score(representative.row(), labels))
+                    + (representative == root ? "" : " · " + representative.row().title() + " · " + (representative.row().finding() == null ? score(representative.row(), labels) : status(representative.row(), labels)))
                     + (ties > 1 ? " · " + ties + (labels.german() ? " gleichauf; keine eindeutige Rangfolge" : " tied; no unique winner") : ""));
             var excerptNodes = new ArrayList<Node>();
             if (hasOriginal(root.row().code())) excerptNodes.add(root);

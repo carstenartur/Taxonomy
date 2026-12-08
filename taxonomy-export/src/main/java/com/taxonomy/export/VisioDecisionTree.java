@@ -19,7 +19,16 @@ public record VisioDecisionTree(List<Node> nodes, boolean german) {
         nodes = List.copyOf(nodes);
     }
 
-    public record Node(int depth, String code, String title, Double score, String reason, Assignment responsibility) { }
+    public record Node(int depth, String code, String title, Double score, String reason, Assignment responsibility,
+                       String finding, String findingLabel) {
+        public Node(int depth, String code, String title, Double score, String reason, Assignment responsibility) {
+            this(depth, code, title, score, reason, responsibility, null, null);
+        }
+        String caption(boolean german) {
+            return findingLabel == null ? rating(score, german)
+                    : score == null ? findingLabel : rating(score, german) + " · " + findingLabel;
+        }
+    }
 
     void appendTo(VisioDocument document, VisioDrawingOptions options) {
         int firstPage = document.getPages().size();
@@ -105,7 +114,7 @@ public record VisioDecisionTree(List<Node> nodes, boolean german) {
         Double score = node.score();
         VisioShape shape;
         if (card == null) {
-            String text = node.code() + " · " + rating(score, options == null ? german : options.german())
+            String text = node.code() + " · " + node.caption(options == null ? german : options.german())
                     + "\n" + VisioPresentation.display(node.title(), 46, 3);
             if (options != null && node.responsibility() != null) {
                 text += VisioPresentation.drawingOwnerCaption(node.responsibility().name(), options);
@@ -121,7 +130,7 @@ public record VisioDecisionTree(List<Node> nodes, boolean german) {
         properties.put("taxonomy.depth", VisioProperty.number(node.depth()));
         if (options != null) {
             properties.put("taxonomy.type", VisioProperty.text(type));
-            properties.put("taxonomy.evaluationStatus", VisioProperty.text(score == null ? "NOT_EVALUATED" : "EVALUATED"));
+            properties.put("taxonomy.evaluationStatus", VisioProperty.text(node.finding() != null ? node.finding() : score == null ? "NOT_EVALUATED" : "EVALUATED"));
         }
         if (score != null) properties.put("taxonomy.relevance", VisioProperty.number(score / 100));
         if (node.reason() != null && !node.reason().isBlank()) {

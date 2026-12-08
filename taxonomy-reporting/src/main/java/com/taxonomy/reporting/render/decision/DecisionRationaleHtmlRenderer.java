@@ -118,7 +118,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) navigation.put("decision_summary", labels.executiveSummary());
         if (options.includes(DecisionReportOptions.Section.TREE)) navigation.put("decision_tree", labels.treeOverview());
         if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null) navigation.put("architecture_figures", labels.architectureOverview());
-        if (options.includes(DecisionReportOptions.Section.CHAPTERS)) navigation.put("decision_chapters", labels.decisionChapters());
+        if (options.includes(DecisionReportOptions.Section.CHAPTERS) && !report.chapters().isEmpty()) navigation.put("decision_chapters", labels.decisionChapters());
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) navigation.put("decision_evidence", labels.appendix());
         if (!reasonCodes.isEmpty()) navigation.put("decision_node_reasons", labels.recordedNodeReasons());
         if (glossary.hasEntries()) navigation.put("report_architecture_glossary", glossary.title());
@@ -232,7 +232,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             html.append("</dl>");
             html.append("</section>");
         }
-        if (options.includes(DecisionReportOptions.Section.CHAPTERS)) { html.append("<div id=\"decision_chapters\">"); renderChapters(html, report, labels, visibleTree); html.append("</div>"); }
+        if (options.includes(DecisionReportOptions.Section.CHAPTERS) && !report.chapters().isEmpty()) { html.append("<div id=\"decision_chapters\">"); renderChapters(html, report, labels, visibleTree); html.append("</div>"); }
         renderRecordedReasons(html, nodeEvidence, labels);
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) { html.append("<div id=\"decision_evidence\">"); renderAppendix(html, report, labels);
             RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german(), glossary); html.append("</div>"); }
@@ -265,8 +265,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         if (report.scope().options().showResponsibilities() || tree.rows().stream().noneMatch(row -> row.responsibility() != null))
             return tree;
         return new DecisionTreeOverview(tree.rows().stream().map(row -> new DecisionTreeOverview.DecisionTreeRow(
-                row.depth(), row.code(), row.title(), row.score(), row.disposition(), row.chapterNumber(), row.bookmark()))
-                .toList(), tree.warnings());
+                row.depth(), row.code(), row.title(), row.score(), row.disposition(), row.chapterNumber(), row.bookmark(), null, row.finding()))
+                .toList(), tree.warnings(), tree.candidateReview());
     }
 
     private void renderTree(StringBuilder html, DecisionRationaleReport report, DecisionReportLabels labels,
@@ -287,7 +287,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 var owner = row.responsibility();
                 if (owner != null) html.append("<br><span style=\"border-left:4px solid ").append(owner.color())
                         .append(";padding-left:6px\">").append(text(labels.responsibility() + ": " + owner.name())).append("</span>");
-                html.append("</td><td>").append(row.score() == null ? text(labels.notEvaluated()) : com.taxonomy.dto.AnalysisPercentages.display(row.score()))
+                html.append("</td><td>").append(row.score() == null ? row.finding() == null ? text(labels.notEvaluated()) : "—" : com.taxonomy.dto.AnalysisPercentages.display(row.score()))
                         .append("</td><td>").append(text(DecisionNodeEvidence.status(row, labels))).append("</td><td>");
                 renderNodeActions(html, row.code(), reasonCodes, chapters, labels);
                 html.append("</td></tr>");
@@ -396,29 +396,31 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                     .append(leading.score()).append("<small>%</small></div></div>");
         }
 
-        html.append("<h3 id=\"decision_highest_path\">").append(text(labels.highestPath())).append("</h3>")
-                .append("<div class=\"decision-table-scroll\" role=\"region\" aria-labelledby=\"decision_highest_path\" tabindex=\"0\">")
-                .append("<table class=\"path-table\"><thead><tr><th>")
-                .append(text(labels.step())).append("</th><th>")
-                .append(text(labels.node())).append("</th><th>")
-                .append(text(labels.score())).append("</th><th>")
-                .append(text(labels.localShare())).append("</th><th>")
-                .append(text(labels.rationale())).append("</th><th>")
-                .append(text(labels.reasonSource())).append("</th></tr></thead><tbody>");
-        for (PathStep step : report.executiveSummary().path()) {
-            html.append("<tr><td>").append(step.position()).append("</td><td><code>")
-                    .append(text(step.code())).append("</code><br><span class=\"muted\">")
-                    .append(text(step.title())).append("</span></td><td>")
-                    .append(score(step.absoluteScore())).append("</td><td>")
-                    .append(percent(step.localSharePercent())).append("</td><td>")
-                    .append(text(DecisionReportPresentation.reason(step.reason(), step.reasonSource(), labels)));
-            if (reasonCodes.contains(step.code())) {
-                html.append("<br>");
-                renderNodeActions(html, step.code(), reasonCodes, java.util.Map.of(), labels);
+        if (!report.executiveSummary().path().isEmpty()) {
+            html.append("<h3 id=\"decision_highest_path\">").append(text(labels.highestPath())).append("</h3>")
+                    .append("<div class=\"decision-table-scroll\" role=\"region\" aria-labelledby=\"decision_highest_path\" tabindex=\"0\">")
+                    .append("<table class=\"path-table\"><thead><tr><th>")
+                    .append(text(labels.step())).append("</th><th>")
+                    .append(text(labels.node())).append("</th><th>")
+                    .append(text(labels.score())).append("</th><th>")
+                    .append(text(labels.localShare())).append("</th><th>")
+                    .append(text(labels.rationale())).append("</th><th>")
+                    .append(text(labels.reasonSource())).append("</th></tr></thead><tbody>");
+            for (PathStep step : report.executiveSummary().path()) {
+                html.append("<tr><td>").append(step.position()).append("</td><td><code>")
+                        .append(text(step.code())).append("</code><br><span class=\"muted\">")
+                        .append(text(step.title())).append("</span></td><td>")
+                        .append(score(step.absoluteScore())).append("</td><td>")
+                        .append(percent(step.localSharePercent())).append("</td><td>")
+                        .append(text(DecisionReportPresentation.reason(step.reason(), step.reasonSource(), labels)));
+                if (reasonCodes.contains(step.code())) {
+                    html.append("<br>");
+                    renderNodeActions(html, step.code(), reasonCodes, java.util.Map.of(), labels);
+                }
+                html.append("</td><td>").append(text(reasonSource(step.reasonSource(), labels))).append("</td></tr>");
             }
-            html.append("</td><td>").append(text(reasonSource(step.reasonSource(), labels))).append("</td></tr>");
+            html.append("</tbody></table></div>");
         }
-        html.append("</tbody></table></div>");
 
         if (!report.warnings().isEmpty()) {
             html.append("<div class=\"warning-box\"><h3>")
@@ -437,8 +439,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         html.append("<section class=\"report-section chapter-intro\"><div class=\"section-kicker\">02</div><h2>")
                 .append(text(labels.decisionChapters())).append("</h2><p>")
                 .append(text(labels.german()
-                        ? "Jedes folgende Kapitel entspricht genau einem Vaterknoten, dessen direkte Kindknoten mindestens einen von Null verschiedenen Bewertungswert enthalten."
-                        : "Each following chapter corresponds to one parent node whose direct children contain at least one non-zero score."))
+                        ? "Jedes Kapitel zeigt die Auswahl auf einer Katalogebene und die Bewertungen ihrer direkten Kinder."
+                        : "Each chapter shows the selection at one catalogue level and the assessments of its direct children."))
                 .append("</p></section>");
 
         var owners = tree.responsibilitiesByCode();
@@ -512,10 +514,10 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             DecisionRationaleReport report,
             DecisionReportLabels labels) {
         html.append("<section class=\"report-section appendix\"><div class=\"section-kicker\">03</div><h2>")
-                .append(text(labels.appendix())).append("</h2><h3 id=\"decision_leaf_ranking\">")
-                .append(text(labels.leadingLeaves())).append("</h3>");
+                .append(text(labels.appendix())).append("</h2>");
+        if (report.scope().decisionTree().candidateReview() == null) html.append("<h3 id=\"decision_leaf_ranking\">").append(text(labels.leadingLeaves())).append("</h3>");
         if (report.leadingLeaves().isEmpty()) {
-            html.append("<p>").append(text(labels.emptyLeafRanking())).append("</p>");
+            if (report.scope().decisionTree().candidateReview() == null) html.append("<p>").append(text(labels.emptyLeafRanking())).append("</p>");
         } else {
             html.append("<div class=\"decision-table-scroll\" role=\"region\" aria-labelledby=\"decision_leaf_ranking\" tabindex=\"0\">")
                     .append("<table><thead><tr><th>").append(text(labels.rank()))
@@ -560,7 +562,9 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         evidence(html, labels.analysisModel(), labels.modelName(report.metadata().analysisModel()));
         evidence(html, labels.analysisStatus(), labels.analysisState(report.metadata().analysisStatus()));
         evidence(html, labels.analysisDuration(), labels.durationMillis(report.metadata().analysisDurationMillis()));
-        evidence(html, labels.decisionTreeCompleteness(), percent(report.metadata().completenessPercent()));
+        var review = report.scope().decisionTree().candidateReview();
+        if (review == null) evidence(html, labels.decisionTreeCompleteness(), percent(report.metadata().completenessPercent()));
+        else evidence(html, labels.candidateReview(), review.summary(labels.german()));
         html.append("</dl><h3>").append(text(labels.methodology())).append("</h3><p>")
                 .append(text(report.executiveSummary().methodologyNote())).append("</p>");
         if (!report.discrepancies().isEmpty()) {
@@ -628,12 +632,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
     }
 
     private String disposition(ChildDecision child, DecisionReportLabels labels) {
-        return switch (child.disposition()) {
-            case CONTINUED -> labels.continued();
-            case LEAF_CANDIDATE -> labels.leafCandidate();
-            case REJECTED -> labels.rejected();
-            case NOT_EVALUATED -> labels.notEvaluated();
-        };
+        return labels.disposition(child.disposition(), false);
     }
 
     private String reasonSource(
@@ -645,6 +644,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         return switch (source) {
             case AI_SCORING -> labels.aiReason();
             case DETERMINISTIC_TRACE -> labels.deterministicReason();
+            case REQUIREMENT_ASSESSMENT -> labels.german() ? "Anforderungsbeurteilung" : "Requirement assessment";
+            case CANDIDATE_REVIEW -> labels.candidateReview();
             case MISSING -> labels.missingReason();
         };
     }

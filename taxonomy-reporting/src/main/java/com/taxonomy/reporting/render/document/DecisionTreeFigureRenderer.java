@@ -134,11 +134,8 @@ public final class DecisionTreeFigureRenderer {
                 int indent = row.depth() * 20;
                 if (width - indent < 180) throw new WordReportLayoutException(
                         "Tree is too deep for a readable figure. Choose the table layout.");
-                String state = switch (row.disposition()) {
-                    case CONTINUED -> labels.continued(); case LEAF_CANDIDATE -> labels.leafCandidate();
-                    case REJECTED -> labels.rejected(); case NOT_EVALUATED -> labels.notEvaluated();
-                };
-                boolean stateIncludesScore = row.score() == null && row.disposition() == com.taxonomy.reporting.api.decision.DecisionRationaleReport.Disposition.NOT_EVALUATED
+                String state = com.taxonomy.reporting.render.decision.DecisionNodeEvidence.status(row, labels);
+                boolean stateIncludesScore = row.score() == null && row.finding() != null || row.score() == null && row.disposition() == com.taxonomy.reporting.api.decision.DecisionRationaleReport.Disposition.NOT_EVALUATED
                         || (row.score() != null && row.score() == 0d) && row.disposition() == com.taxonomy.reporting.api.decision.DecisionRationaleReport.Disposition.REJECTED;
                 String text = row.code() + " · " + row.title() + "  |  " + (stateIncludesScore ? state
                         : (row.score() == null ? labels.notEvaluated() : AnalysisPercentages.display(row.score())) + " · " + state);

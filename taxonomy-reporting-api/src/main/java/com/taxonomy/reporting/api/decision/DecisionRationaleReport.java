@@ -210,7 +210,7 @@ public record DecisionRationaleReport(
     /** Coverage changes the qualification of conclusions, never the original requirement or scores. */
     public DecisionRationaleReport withAnalysisCoverage(com.taxonomy.dto.AnalysisCoverage coverage) {
         if (coverage == null) return this;
-        if (!coverage.hasOpenEvaluations()) return withScope(scope.withCoverage(coverage));
+        if (scope.decisionTree().candidateReview() != null || !coverage.hasOpenEvaluations()) return withScope(scope.withCoverage(coverage));
         var notes = new java.util.ArrayList<>(warnings);
         boolean de = languageTag.startsWith("de");
         String summaryText = (de
@@ -453,6 +453,10 @@ public record DecisionRationaleReport(
 
     public enum Disposition {
         CONTINUED,
+        SELECTED_PARENT,
+        CANDIDATE_REVIEW,
+        NAVIGATION,
+        CHILDREN_OPEN,
         LEAF_CANDIDATE,
         REJECTED,
         NOT_EVALUATED
@@ -460,6 +464,8 @@ public record DecisionRationaleReport(
 
     public enum ReasonSource {
         AI_SCORING,
+        REQUIREMENT_ASSESSMENT,
+        CANDIDATE_REVIEW,
         DETERMINISTIC_TRACE,
         MISSING
     }

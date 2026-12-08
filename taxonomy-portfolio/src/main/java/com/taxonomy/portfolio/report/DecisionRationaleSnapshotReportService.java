@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.report;
 
+import com.taxonomy.architecture.report.CandidateTreeEvidence;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.architecture.decision.DecisionRationaleReportService;
@@ -81,7 +82,7 @@ public class DecisionRationaleSnapshotReportService {
         String analysisPayload = snapshot.getAnalysisPayload();
         AnalysisResult analysis = jsonCodec.read(analysisPayload, AnalysisResult.class);
         if (analysis == null || (analysis.getScores() == null || analysis.getScores().isEmpty())
-                && analysis.getNodeAssessments().isEmpty() && analysis.getRequirementEvidence() == null) {
+                && analysis.getNodeAssessments().isEmpty() && analysis.getRequirementEvidence() == null && !analysis.hasCandidateReview()) {
             throw PortfolioException.conflict(
                     "The analysis snapshot does not contain reportable score evidence or requirement assessments");
         }
@@ -104,6 +105,10 @@ public class DecisionRationaleSnapshotReportService {
                 snapshot.getModelName(),
                 snapshot.getTaxonomyFingerprint(),
                 snapshot.getPromptFingerprint(), analysis.getModelBinding());
+        var search = analysis.getRelationSearchReport() == null && analysis.getArchitectureView() != null
+                ? analysis.getArchitectureView().getRelationSearchReport() : analysis.getRelationSearchReport();
+        var review = analysis.hasCandidateReview() ? CandidateTreeEvidence.from(snapshot.getRequirementVersion().getText(),
+                analysis.getCandidateCohortSize(), search) : null;
         DecisionAnalysisInput input = new DecisionAnalysisInput(
                 snapshot.getRequirementVersion().getText(),
                 analysis.getScores(),
@@ -118,7 +123,7 @@ public class DecisionRationaleSnapshotReportService {
                 scoreDetails, analysis.getAnalysisDurationMillis()).withRecordedReasons(analysis.getReasons())
                 .withScope(jsonCodec.readField(analysisPayload, "analysisScope", com.taxonomy.dto.AnalysisScope.class), analysis.getAnalysisCoverage())
                 .withAnalysisReasonLength(analysis.getAnalysisReasonLength())
-                .withNodeAssessments(analysis.getNodeAssessments()).withRequirementEvidence(analysis.getRequirementEvidence());
+                .withNodeAssessments(analysis.getNodeAssessments()).withRequirementEvidence(analysis.getRequirementEvidence()).withCandidateReview(review);
         DecisionRationaleReport report = options == null
                 ? reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale)
                 : reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale, options);

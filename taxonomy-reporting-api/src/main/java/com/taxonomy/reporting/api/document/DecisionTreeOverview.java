@@ -1,6 +1,6 @@
 package com.taxonomy.reporting.api.document;
 
-import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.reporting.api.decision.DecisionReportScope;
 
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport.*;
@@ -10,7 +10,97 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.*;
 
 /** Complete, ordered navigation evidence, independent of the leading decision path. */
-public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warnings) {
+public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warnings,
+        @JsonInclude(JsonInclude.Include.NON_NULL) ReviewCounts candidateReview) {
+    public DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warnings) {
+        this(rows, warnings, null);
+    }
+
+    /** Counts within the exported roots. The admitted denominator is unknown for a subset or a legacy run. */
+    public record ReviewCounts(Integer admitted, int reviewed, int withContributions, int contributions) {
+        public String summary(boolean de) {
+            String total = admitted == null ? "" : (de ? " von " : " of ") + admitted;
+            return de ? "%d%s Kandidaten geprüft · %d mit Beitrag · %d Beiträge".formatted(reviewed, total, withContributions, contributions)
+                    : "%d%s candidates reviewed · %d with contributions · %d contributions".formatted(reviewed, total, withContributions, contributions);
+        }
+    }
+
+    public enum State {
+        ASSESSED("Fachlich beurteilt", "Requirement assessed"),
+        CONTEXT("Katalogpfad", "Catalogue path"), SUPPORTED("Beitrag belegt", "Contribution supported"),
+        CONDITIONAL("Beitrag mit Bedingung", "Conditional contribution"), QUESTIONED("Offene Frage", "Open question"),
+        NO_CONTRIBUTION("Geprüft ohne Beitrag", "Reviewed without contribution"), UNRESOLVED("Prüfergebnis offen", "Review unresolved"),
+        RELATED("Geprüfte Beziehung", "Verified relationship"),
+        STOPPED("Auswahl endet auf dieser Ebene", "Selection ends at this level"),
+        CHILDREN_OPEN("Prüfung der Kinder offen", "Child assessment open"),
+        WEIGHT_UNKNOWN("Effektive Relevanz offen", "Effective relevance unknown");
+        private final String de;
+        private final String en;
+        State(String de, String en) { this.de = de; this.en = en; }
+        public String label(boolean german) { return german ? de : en; }
+    }
+
+    public record Contribution(String text, String quote, String condition) {}
+    public record Relation(String source, String type, String target, String quote, String condition, String necessity) {}
+    public record Finding(State state, Double suitability, String rationale, String question,
+                          List<Contribution> contributions, List<Relation> relationships,
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementNodeAssessment> assessments) {
+        public Finding(State state, Double suitability, String rationale, String question, List<Contribution> contributions, List<Relation> relationships) {
+            this(state, suitability, rationale, question, contributions, relationships, List.of());
+        }
+
+        public Finding withAssessments(List<RequirementNodeAssessment> values) {
+            return new Finding(state, suitability, rationale, question, contributions, relationships, values);
+        }
+
+        public Finding {
+            Objects.requireNonNull(state);
+            assessments = assessments == null ? List.of() : List.copyOf(assessments);
+            contributions = contributions == null ? List.of() : List.copyOf(contributions);
+            relationships = relationships == null ? List.of() : List.copyOf(relationships);
+        }
+        public Finding(State state) { this(state, null, null, null, List.of(), List.of()); }
+
+        public String label(boolean german) {
+            return suitability == null ? state.label(german)
+                    : (german ? "Eignung " : "Suitability ") + com.taxonomy.dto.AnalysisPercentages.display(suitability)
+                            + " · " + state.label(german);
+        }
+
+        public String evidenceText(boolean german) {
+            var parts = new ArrayList<String>();
+            if (rationale != null && !rationale.isBlank()) parts.add(rationale);
+            if (question != null && !question.isBlank()) parts.add(question);
+            for (var contribution : contributions) {
+                parts.add(contribution.text() + " · “" + contribution.quote() + "”"
+                        + conditionText(contribution.condition(), german));
+            }
+            for (var relation : relationships) {
+                parts.add(relation.source() + " → " + relation.type() + " → " + relation.target()
+                        + (relation.necessity() == null ? "" : " (" + relation.necessity() + ")")
+                        + " · “" + relation.quote() + "”" + conditionText(relation.condition(), german));
+            }
+            for (var assessment : assessments) {
+                String status = switch (assessment.evidenceStatus()) {
+                    case SUPPORTED -> State.SUPPORTED.label(german);
+                    case UNRESOLVED -> State.UNRESOLVED.label(german);
+                    case CONFLICT -> german ? "Widerspruch" : "Conflict";
+                    case NOT_APPLICABLE -> german ? "Nicht anwendbar" : "Not applicable";
+                    case OUT_OF_SCOPE -> german ? "Außerhalb des Umfangs" : "Out of scope";
+                };
+                parts.add(status + " · " + assessment.rationale()
+                        + (assessment.requirementQuote().isBlank() ? "" : " · “" + assessment.requirementQuote() + "”")
+                        + conditionText(assessment.condition(), german));
+                if (!assessment.question().isBlank()) parts.add(assessment.question());
+            }
+            return String.join("\n", parts);
+        }
+
+        private static String conditionText(String condition, boolean german) {
+            return condition == null || condition.isBlank() ? "" : (german ? " · Bedingung: " : " · Condition: ") + condition;
+        }
+    }
+
     public DecisionTreeOverview {
         rows = List.copyOf(rows);
         warnings = List.copyOf(warnings);
@@ -24,7 +114,12 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
             Disposition disposition,
             Integer chapterNumber,
             String bookmark,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Assignment responsibility) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Assignment responsibility,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Finding finding) {
+        public DecisionTreeRow(int depth, String code, String title, Double score, Disposition disposition,
+                Integer chapterNumber, String bookmark, Assignment responsibility) {
+            this(depth, code, title, score, disposition, chapterNumber, bookmark, responsibility, null);
+        }
         public DecisionTreeRow(int depth, String code, String title, Double score, Disposition disposition,
                 Integer chapterNumber, String bookmark) {
             this(depth, code, title, score, disposition, chapterNumber, bookmark, null);
@@ -34,8 +129,8 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
     public DecisionTreeOverview withResponsibilities(Map<String, Assignment> assignments) {
         if (assignments.isEmpty()) return this;
         return new DecisionTreeOverview(rows.stream().map(row -> new DecisionTreeRow(row.depth(), row.code(),
-                row.title(), row.score(), row.disposition(), row.chapterNumber(), row.bookmark(), assignments.get(row.code())))
-                .toList(), warnings);
+                row.title(), row.score(), row.disposition(), row.chapterNumber(), row.bookmark(), assignments.get(row.code()), row.finding()))
+                .toList(), warnings, candidateReview);
     }
 
     public Map<String, Assignment> responsibilitiesByCode() {
