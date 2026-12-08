@@ -34,6 +34,10 @@ class PdfSnapshotEvidenceTest {
         String obligation = "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.";
         String original = obligation + "\n";
         var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(original, Map.of(), null, "");
+        assertThat(register.passages()).hasSize(2);
+        assertThat(register.passages().getLast().span().exactText()).isEqualTo("\n");
+        assertThat(register.getOverview().passages()).isEqualTo(2);
+        assertThat(register.getTextPassageCoverage().passages()).isOne();
         assertThat(PdfSnapshotEvidence.duties(register, original, DiagramLanguage.GERMAN))
                 .contains(new PdfSnapshotEvidence.Item("Zur Pflichtenerfassung vorgemerkte Textstelle", obligation, true),
                         new PdfSnapshotEvidence.Item("Auswertung des Ausgangstextes",

@@ -121,7 +121,7 @@ class DecisionRequirementEvidenceReportTest {
     void procurementCandidateKeepsItsOriginWhileAnAssessedOpenDutyRemainsActionable() throws Exception {
         String candidate = "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.";
         String assessed = "Das Gremium muss den Bericht empfangen.";
-        String source = candidate + " " + assessed;
+        String source = candidate + " " + assessed + "\n";
         var assessment = new RequirementNodeAssessment(assessed, List.of(SubjectKind.PROCESS), List.of(RequirementKind.FUNCTIONAL),
                 ContributionType.REQUIRES, EvidenceStatus.SUPPORTED, EvidenceBasis.EXPLICIT, Necessity.REQUIRED,
                 Scope.DELIVERY, "", "Der Empfang ist erforderlich.", "", null,
@@ -130,6 +130,11 @@ class DecisionRequirementEvidenceReportTest {
                 + "20 unassessed sources; 22 pending and 2 unresolved source/target searches.";
         var evidence = RequirementEvidenceRegister.freeze(source, Map.of("BP", List.of(assessment)), null, stop);
         evidence.requireSource(source);
+        assertThat(evidence.passages()).hasSize(3);
+        assertThat(evidence.passages().getLast().span().exactText()).isEqualTo("\n");
+        assertThat(evidence.getOverview().unvisited()).isEqualTo(2);
+        assertThat(evidence.getTextPassageCoverage()).isEqualTo(new RequirementEvidenceRegister.TextPassageCoverage(2, 1));
+        assertThat(evidence.select(java.util.Set.of()).getTextPassageCoverage().unvisited()).isEqualTo(2);
         assertThat(evidence.duties()).extracting(RequirementDuty::origin)
                 .containsExactlyInAnyOrder(RequirementDuty.Origin.MODEL, RequirementDuty.Origin.SOURCE_CANDIDATE);
         var fixture = baseReport();
@@ -146,7 +151,9 @@ class DecisionRequirementEvidenceReportTest {
                 for (String text : List.of(html, word.getText())) {
                     assertThat(text).contains(next + assessed, de ? "Offen 1" : "Open 1",
                                     de ? "Zur Pflichtenerfassung vorgemerkte Textstellen: 1" : "Passages flagged for duty identification: 1",
-                                    de ? "16/16 Bewertungsversuche" : "16/16 evaluation attempts")
+                                    de ? "16/16 Bewertungsversuche" : "16/16 evaluation attempts",
+                                    de ? "1 von 2 Passagen mit Belegen im betrachteten Umfang · 1 ohne zugeordneten Beleg"
+                                            : "1 of 2 passages with evidence in scope · 1 without attributed evidence")
                             .doesNotContain(next + candidate, de ? "Offen 2" : "Open 2");
                     if (de) assertThat(text).doesNotContain("unfinished search batches");
                 }

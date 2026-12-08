@@ -39,7 +39,7 @@
         openDecisions:'Open decisions in the original requirement', operational:'Operational handoff', searchDetails:'Inspect the recorded workflow search',
         verified:'Attributed model-verified relationship witnesses', passages:'Evidence by source passage', revision:'Source revision', roots:'Catalogue roots', allRoots:'All admitted roots', unrecorded:'Passage overview was not recorded for this revision.',
         of:'of', withEvidence:'passages with evidence in scope', unvisited:'without attributed evidence', unattached:'unattributable records',
-        measured:'Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.',
+        measured:'Coverage counts nonblank source passages. Multiple records for the same passage count once. Functional fulfilment and acceptance were not assessed here.',
         passage:'Passage', openPassage:'Open passage', more:'Additional open issues', all:'Inspect all passages and evidence', stop:'Recorded stop reason',
         previous:'Previous', next:'Next', page:'Page', record:'Evidence record', CONDITIONAL:'Conditional',
         EXACT:'Exact occurrence', NO_QUOTE:'No recorded quote', REPEATED:'Repeated quote', MULTIPLE_PASSAGES:'Cross-passage quote',
@@ -77,7 +77,7 @@
         openDecisions:'Offene Entscheidungen im Originaltext', operational:'Operative Übergabe', searchDetails:'Aufgezeichnete Ablaufsuche prüfen',
         verified:'Zugeordnete modellgeprüfte Beziehungsbelege', passages:'Belege nach Quellpassage', revision:'Quellstand', roots:'Katalogwurzeln', allRoots:'Alle zugelassenen Wurzeln', unrecorded:'Passagenübersicht für diesen Stand nicht aufgezeichnet.',
         of:'von', withEvidence:'Passagen mit Belegen im betrachteten Umfang', unvisited:'ohne zugeordneten Beleg', unattached:'nicht zuordenbare Belege',
-        measured:'Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet.',
+        measured:'Die Abdeckung zählt Textpassagen mit Inhalt. Mehrere Belege für dieselbe Passage zählen einmal. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet.',
         passage:'Passage', openPassage:'Passage öffnen', more:'Weitere offene Punkte', all:'Alle Passagen und Belege prüfen', stop:'Aufgezeichneter Stoppgrund',
         previous:'Zurück', next:'Weiter', page:'Seite', record:'Beleg', CONDITIONAL:'Bedingt',
         EXACT:'Eindeutige Fundstelle', NO_QUOTE:'Kein Zitat aufgezeichnet', REPEATED:'Mehrfach vorkommendes Zitat',
@@ -213,6 +213,19 @@
             list.__pageHtml = pageHtml;
         }
     }
+    function textPassageCoverage(register) {
+        if (register.textPassageCoverage) return register.textPassageCoverage;
+        // Older JSON exports contain the complete inventory but only the physical passage count.
+        const passages = array(register.passages);
+        if (passages.length !== register.overview.passages || !Array.isArray(register.witnesses)
+                || passages.some(p => typeof p?.span?.exactText !== 'string')) return register.overview;
+        // Match Java String.isBlank(), including control separators and excluding nonbreaking spaces.
+        const blank = /^[\u0009-\u000D\u001C-\u0020\u1680\u2000-\u2006\u2008-\u200A\u2028\u2029\u205F\u3000]*$/u;
+        const content = passages.map(p => !blank.test(p.span.exactText));
+        const attributed = new Set(register.witnesses.map(w => w.location?.passage).filter(i => Number.isInteger(i) && content[i]));
+        return {passages: content.filter(Boolean).length, withEvidence: attributed.size};
+    }
+
     function sourceOverview(register, t, surface, scope) {
         const heading = '<h3 class="h6">' + escape(t.passages) + '</h3>';
         if (!register?.overview) {
@@ -220,9 +233,10 @@
             return heading + '<p>' + escape(t.unrecorded) + '</p>';
         }
         const o = register.overview;
+        const coverage = textPassageCoverage(register);
         views.set(surface, {register, t});
         const lines = [t.revision + ' ' + String(register.sourceSha256).slice(0, 12),
-            o.withEvidence + ' ' + t.of + ' ' + o.passages + ' ' + t.withEvidence + ' · ' + o.unvisited + ' '
+            coverage.withEvidence + ' ' + t.of + ' ' + coverage.passages + ' ' + t.withEvidence + ' · ' + (coverage.passages - coverage.withEvidence) + ' '
                 + t.unvisited + ' · ' + o.unattributable + ' ' + t.unattached,
             Object.entries(o.passagesByState || {}).map(([k, n]) => (t[k] || k) + ' ' + n).join(' · '), t.verified + ': ' + o.modelVerifiedWitnesses, t.measured];
         if (scope) lines.splice(1, 0, t.roots + ": " + (array(scope.taxonomyRoots).join(", ") || t.allRoots));

@@ -106,6 +106,7 @@ public final class RequirementEvidenceSection {
         if (register == null) return List.of(de ? "Passagenübersicht für diesen Stand nicht aufgezeichnet."
                 : "Passage overview was not recorded for this revision.");
         var summary = register.getOverview();
+        var textCoverage = register.getTextPassageCoverage();
         var lines = new ArrayList<String>();
         dutySummary(lines, register, de);
         branchSummary(lines, register, de);
@@ -128,7 +129,7 @@ public final class RequirementEvidenceSection {
         lines.add((de ? "Quellstand " : "Source revision ") + register.sourceSha256().substring(0, 12));
         lines.add((de ? "%d von %d Passagen mit Belegen im betrachteten Umfang · %d ohne zugeordneten Beleg · %d nicht zuordenbare Belege"
                 : "%d of %d passages with evidence in scope · %d without attributed evidence · %d unattributable records")
-                .formatted(summary.withEvidence(), summary.passages(), summary.unvisited(), summary.unattributable()));
+                .formatted(textCoverage.withEvidence(), textCoverage.passages(), textCoverage.unvisited(), summary.unattributable()));
         var states = new ArrayList<String>();
         for (var state : RequirementEvidenceRegister.State.values()) {
             int count = summary.passagesByState().getOrDefault(state, 0);
@@ -137,8 +138,8 @@ public final class RequirementEvidenceSection {
         if (!states.isEmpty()) lines.add(String.join(" · ", states));
         lines.add((de ? "Zugeordnete modellgeprüfte Beziehungsbelege: " : "Attributed model-verified relationship witnesses: ")
                 + summary.modelVerifiedWitnesses());
-        lines.add(de ? "Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet."
-                : "Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.");
+        lines.add(de ? "Die Abdeckung zählt Textpassagen mit Inhalt. Mehrere Belege für dieselbe Passage zählen einmal. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet."
+                : "Coverage counts nonblank source passages. Multiple records for the same passage count once. Functional fulfilment and acceptance were not assessed here.");
         for (int i : summary.priorities()) {
             var w = register.witnesses().get(i);
             String location = w.location().passage() == null ? (de ? "Ohne eindeutige Passage" : "No unique passage")

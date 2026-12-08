@@ -118,6 +118,11 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 && (necessity == RelationSearchModel.Necessity.REQUIRED || !blank(conditionOrGroup));
     }
 
+    /** Counts nonblank source passages, including each attributed passage at most once. */
+    public record TextPassageCoverage(int passages, int withEvidence) {
+        public int unvisited() { return passages - withEvidence; }
+    }
+
     public record Overview(int passages, int withEvidence, int unvisited, int unattributable,
                            int modelVerifiedWitnesses, Map<State, Integer> passagesByState, List<Integer> priorities, int omittedIssues) {}
 
@@ -312,6 +317,20 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public RequirementOutcomeTrace getOutcomeTrace() { return RequirementOutcomeTrace.from(this); }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public TextPassageCoverage getTextPassageCoverage() {
+        var nonblank = new java.util.BitSet(passages.size());
+        for (int i = 0; i < passages.size(); i++) {
+            if (!passages.get(i).span().exactText().isBlank()) nonblank.set(i);
+        }
+        var attributed = new java.util.BitSet(passages.size());
+        for (var witness : witnesses) {
+            Integer passage = witness.location().passage();
+            if (passage != null && nonblank.get(passage)) attributed.set(passage);
+        }
+        return new TextPassageCoverage(nonblank.cardinality(), attributed.cardinality());
+    }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public Overview getOverview() {

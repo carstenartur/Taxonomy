@@ -136,6 +136,19 @@ test('live refresh shows the same bounded source issues as the portfolio view an
     assert.match(window.TaxonomyRequirementEvidence.html({requirementEvidence:register},{locale:'en'}),/1 of 1 passages with evidence in scope/);
 });
 
+test('source coverage ignores whitespace while preserving original indices in archived and current registers', () => {
+    const api = renderer();
+    const passages = ['Erste Passage.', '\t', 'Zweite Passage.', '\r\n'].map(exactText => ({span:{exactText}}));
+    const witness = {location:{passage:2}, kind:'NODE_ASSESSMENT', nodeCode:'BP', state:'UNRESOLVED', question:'Wer prüft?'};
+    const register = {sourceSha256:'a'.repeat(64), passages, witnesses:[witness, witness],
+        overview:{withEvidence:1, passages:4, unvisited:3, unattributable:0, priorities:[0], omittedIssues:0}};
+    for (const source of [register, {...register, textPassageCoverage:{passages:2, withEvidence:1}}]) {
+        const html = api.html({requirementEvidence:source}, {locale:'de'});
+        assert.match(html, /1 von 2 Passagen mit Belegen im betrachteten Umfang · 1 ohne zugeordneten Beleg/);
+        assert.match(html, /data-show-passage="2"/);
+    }
+});
+
 test('an open evidence page refreshes its witnesses when counts and original stay the same', () => {
     const listeners = {}, list = {};
     const details = {open:true, matches:() => true, dataset:{sourcePassages:'live',sourceRevision:'revision',page:'0'},
