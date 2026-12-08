@@ -880,11 +880,39 @@
         }
     }
 
+    // A reviewed relation report belongs to the entity/version in which it was accepted.
+    // Keep its evidence intact, but do not make it actionable for another requirement.
+    function decisionEntity() {
+        const entity = window.TaxonomyAppChrome?.getContext?.();
+        return JSON.stringify([entity?.project?.id, entity?.requirement?.id, entity?.requirement?.versionId,
+            entity?.source?.snapshotId, entity?.source?.requirementVersionId]);
+    }
+
+    function decisionEvidence() {
+        return S.currentRelationSearchReport ?? S.currentArchView?.relationSearchReport
+            ?? (Number.isInteger(S.currentCandidateCohortSize) ? S.currentNodeAssessments : null);
+    }
+
+    let presentedDecisionEntity = decisionEntity();
+    let boundDecisionEntity = presentedDecisionEntity;
+    let boundDecisionEvidence = decisionEvidence();
+    function decisionContextStale() {
+        const evidence = decisionEvidence();
+        if (evidence !== boundDecisionEvidence) {
+            boundDecisionEvidence = evidence;
+            boundDecisionEntity = presentedDecisionEntity;
+        }
+        return Boolean(evidence && boundDecisionEntity !== decisionEntity());
+    }
+
     function refreshDecisionValidity() {
         const warning = document.getElementById('decisionTreeStale');
         const tree = document.getElementById('taxonomyTree');
         if (!warning || !tree) return;
-        const stale = S.currentView === 'decision' && window.__TaxonomyAnalysisSessionContext?.isStale?.() === true;
+        const contextStale = decisionContextStale();
+        const stale = S.currentView === 'decision' && (contextStale
+            || window.__TaxonomyAnalysisSessionContext?.isStale?.() === true);
+        warning.textContent = t(contextStale ? 'views.review.context.stale' : 'views.review.stale');
         warning.hidden = !stale;
         tree.inert = stale;
         if (stale) document.getElementById('decisionReasonDialog')?.close();
@@ -915,6 +943,10 @@
     document.addEventListener('taxonomy:responsibility-display-changed', refreshResponsibilities);
     document.addEventListener('taxonomy:page-activated', refreshResponsibilities);
     document.addEventListener('taxonomy:entity-context-changed', function () {
+        // Bind any retained report to the previous entity before advancing the context.
+        decisionContextStale();
+        presentedDecisionEntity = decisionEntity();
+        refreshDecisionValidity();
         if (window.TaxonomyResponsibilityDisplay?.enabled() || S.currentModelBinding) refreshResponsibilities();
     });
 
@@ -1077,6 +1109,10 @@
     }
 
     function handleExport(btnId) {
+        if (decisionContextStale()) {
+            showStatus('warning', t('views.review.context.stale'));
+            return;
+        }
         if (btnId === 'exportCsv') {
             if (window.TaxonomyExport) {
                 window.TaxonomyExport.exportCsv(S.currentScores, S.taxonomyData);

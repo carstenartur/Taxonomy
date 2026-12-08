@@ -27,7 +27,7 @@ function harness() {
     const scope = window.TaxonomyAnalysisScope;
     assert.ok(scope, 'scope control module must be available');
     scope.render(S.taxonomyData);
-    return {scope, S, nodes, window, document, change(target) {listeners.get('change')?.({target});},
+    return {scope, S, nodes, window, document, dispatch(name) {listeners.get(name)?.();}, change(target) {listeners.get('change')?.({target});},
         inputs: () => nodes.get('analysisTaxonomyRoots').querySelectorAll()};
 }
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -156,4 +156,38 @@ test('decision tree validity follows text editing, restoration and view changes'
     h.S.currentView = 'list';
     refresh();
     assert.equal(tree.inert,false);
+});
+
+test('decision review is not actionable for another version with identical wording', () => {
+    const h = harness();
+    const warning = {}, tree = {};
+    h.nodes.set('decisionTreeStale',warning);
+    h.nodes.set('taxonomyTree',tree);
+    let version = 11, closeCount = 0;
+    h.nodes.set('decisionReasonDialog',{close() { closeCount++; }});
+    h.S.currentView = 'decision';
+    const report = {sources:[]};
+    h.S.currentRelationSearchReport = report;
+    h.window.TaxonomyAppChrome = {getContext:() => ({requirement:{id:5,versionId:version}})};
+    h.window.__TaxonomyAnalysisSessionContext = {isStale:() => false};
+    const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-browse.js', import.meta.url),'utf8');
+    vm.runInNewContext(source,canonicalFixture.install({window:h.window,document:h.document,TaxonomyI18n:{t:key=>key},
+        TaxonomyUtils:{escapeHtml:String}},['api/reference-api.js','api/analysis-api.js','api/export-api.js',
+        'api/proposals-api.js','api/search-api.js','api/relations-api.js']));
+    const refresh = h.window.TaxonomyBrowse.refreshDecisionValidity;
+    refresh();
+    assert.equal(tree.inert,false);
+    version = 12;
+    h.dispatch('taxonomy:entity-context-changed');
+    assert.equal(tree.inert,true);
+    assert.equal(warning.hidden,false);
+    assert.equal(warning.textContent,'views.review.context.stale');
+    assert.equal(closeCount,1);
+    assert.equal(h.S.currentRelationSearchReport,report,'Do not discard the recorded evidence');
+    refresh();
+    assert.equal(tree.inert,true);
+    h.S.currentRelationSearchReport = {sources:[]};
+    refresh();
+    assert.equal(tree.inert,false);
+    assert.equal(warning.hidden,true);
 });
