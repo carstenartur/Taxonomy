@@ -28,7 +28,7 @@ public final class DecisionTreeEvidenceBuilder {
         var values = new HashMap<>(findings);
         scoreDetails.forEach((code, detail) -> {
             if (unresolvedProduct(detail))
-                values.put(code, new Finding(State.WEIGHT_UNKNOWN, detail.rawScore(), null, null, List.of(), List.of()));
+                values.putIfAbsent(code, new Finding(State.WEIGHT_UNKNOWN, detail.rawScore(), null, null, List.of(), List.of()));
         });
         assessments.forEach((code, claims) -> values.compute(code, (key, finding) ->
                 (finding == null ? new Finding(State.ASSESSED) : finding).withAssessments(claims)));
@@ -60,24 +60,22 @@ public final class DecisionTreeEvidenceBuilder {
         if (title == null || title.isBlank()) title = node.getCode();
         Double score = scores.get(node.getCode());
         Finding finding = findings.get(node.getCode());
-        if (candidateReview && finding == null) finding = new Finding(State.CONTEXT);
         var detail = details.get(node.getCode());
+        Disposition disposition = disposition(score, children.isEmpty());
         if (unresolvedProduct(detail)) {
-            finding = new Finding(State.WEIGHT_UNKNOWN, detail.rawScore(), null, null, List.of(), List.of());
+            finding = finding.withUnknownWeight(detail.rawScore());
             score = null;
+            disposition = Disposition.NOT_EVALUATED;
         } else if (score != null && score > 0 && !children.isEmpty()
                 && children.stream().noneMatch(child -> scores.getOrDefault(child.getCode(), 0d) > 0)) {
             boolean evaluated = children.stream().allMatch(child -> scores.containsKey(child.getCode())
                     && !unresolvedProduct(details.get(child.getCode())));
-            finding = new Finding(evaluated ? State.STOPPED : State.CHILDREN_OPEN);
+            disposition = evaluated ? Disposition.SELECTED_PARENT : Disposition.CHILDREN_OPEN;
+            if (finding == null) finding = new Finding(evaluated ? State.STOPPED : State.CHILDREN_OPEN);
+        } else if (candidateReview && score == null) {
+            if (finding == null) finding = new Finding(State.CONTEXT);
+            disposition = finding.state() == State.CONTEXT ? Disposition.NAVIGATION : Disposition.CANDIDATE_REVIEW;
         }
-        var recorded = findings.get(node.getCode());
-        if (finding != null && recorded != null && finding != recorded && !recorded.assessments().isEmpty())
-            finding = finding.withAssessments(recorded.assessments());
-        Disposition disposition = disposition(score, children.isEmpty());
-        if (candidateReview) disposition = finding.state() == State.CONTEXT ? Disposition.NAVIGATION : Disposition.CANDIDATE_REVIEW;
-        if (finding != null && finding.state() == State.STOPPED) disposition = Disposition.SELECTED_PARENT;
-        if (finding != null && finding.state() == State.CHILDREN_OPEN) disposition = Disposition.CHILDREN_OPEN;
         rows.add(new DecisionTreeRow(depth, node.getCode(), title, score, disposition,
                 chapter == null ? null : chapter.number(), chapter == null ? null : bookmark(chapter), null, finding));
         for (var child : children) appendEvidence(child, depth + 1, included, scores, chapters, rows, german,

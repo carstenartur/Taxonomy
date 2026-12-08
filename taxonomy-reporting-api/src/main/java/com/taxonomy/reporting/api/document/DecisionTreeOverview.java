@@ -20,8 +20,13 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
     public record ReviewCounts(Integer admitted, int reviewed, int withContributions, int contributions) {
         public String summary(boolean de) {
             String total = admitted == null ? "" : (de ? " von " : " of ") + admitted;
-            return de ? "%d%s Kandidaten geprüft · %d mit Beitrag · %d Beiträge".formatted(reviewed, total, withContributions, contributions)
-                    : "%d%s candidates reviewed · %d with contributions · %d contributions".formatted(reviewed, total, withContributions, contributions);
+            int counted = admitted == null ? reviewed : admitted;
+            String candidates = de ? (counted == 1 ? " Kandidat geprüft" : " Kandidaten geprüft")
+                    : (counted == 1 ? " candidate reviewed" : " candidates reviewed");
+            String countLabel = de ? (contributions == 1 ? " Beitrag" : " Beiträge")
+                    : (contributions == 1 ? " contribution" : " contributions");
+            return reviewed + total + candidates + " · " + withContributions
+                    + (de ? " mit Beitrag · " : " with contributions · ") + contributions + countLabel;
         }
     }
 
@@ -41,12 +46,27 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
     }
 
     public record Contribution(String text, String quote, String condition) {}
-    public record Relation(String source, String type, String target, String quote, String condition, String necessity) {}
+    public record Relation(String source, String type, String target, String quote, String condition, String necessity,
+                           String rationale, String alternativeGroup) {
+        String qualifier(boolean german) {
+            String kind = switch (Objects.toString(necessity, "")) {
+                case "REQUIRED" -> german ? "erforderlich" : "required";
+                case "OPTIONAL" -> "optional";
+                case "ALTERNATIVE" -> german ? "Alternative" : "alternative";
+                default -> Objects.toString(necessity, "");
+            };
+            return alternativeGroup == null || alternativeGroup.isBlank() ? kind : kind + " · " + alternativeGroup;
+        }
+    }
     public record Finding(State state, Double suitability, String rationale, String question,
                           List<Contribution> contributions, List<Relation> relationships,
                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementNodeAssessment> assessments) {
         public Finding(State state, Double suitability, String rationale, String question, List<Contribution> contributions, List<Relation> relationships) {
             this(state, suitability, rationale, question, contributions, relationships, List.of());
+        }
+
+        public Finding withUnknownWeight(double rawSuitability) {
+            return new Finding(state, rawSuitability, rationale, question, contributions, relationships, assessments);
         }
 
         public Finding withAssessments(List<RequirementNodeAssessment> values) {
@@ -64,7 +84,8 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
         public String label(boolean german) {
             return suitability == null ? state.label(german)
                     : (german ? "Eignung " : "Suitability ") + com.taxonomy.dto.AnalysisPercentages.display(suitability)
-                            + " · " + state.label(german);
+                            + " · " + State.WEIGHT_UNKNOWN.label(german)
+                            + (state == State.WEIGHT_UNKNOWN ? "" : " · " + state.label(german));
         }
 
         public String evidenceText(boolean german) {
@@ -76,9 +97,11 @@ public record DecisionTreeOverview(List<DecisionTreeRow> rows, List<String> warn
                         + conditionText(contribution.condition(), german));
             }
             for (var relation : relationships) {
+                String qualifier = relation.qualifier(german);
                 parts.add(relation.source() + " → " + relation.type() + " → " + relation.target()
-                        + (relation.necessity() == null ? "" : " (" + relation.necessity() + ")")
-                        + " · “" + relation.quote() + "”" + conditionText(relation.condition(), german));
+                        + (qualifier.isEmpty() ? "" : " (" + qualifier + ")")
+                        + " · “" + relation.quote() + "”" + conditionText(relation.condition(), german)
+                        + (relation.rationale() == null || relation.rationale().isBlank() ? "" : " · " + relation.rationale()));
             }
             for (var assessment : assessments) {
                 String status = switch (assessment.evidenceStatus()) {

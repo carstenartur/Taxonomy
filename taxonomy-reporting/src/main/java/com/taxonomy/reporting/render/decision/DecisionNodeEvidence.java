@@ -91,7 +91,8 @@ public final class DecisionNodeEvidence {
     public static String status(DecisionTreeRow row, DecisionReportLabels labels) {
         if (row.finding() != null) {
             var finding = row.finding().label(labels.german());
-            return row.finding().state() == com.taxonomy.reporting.api.document.DecisionTreeOverview.State.ASSESSED && row.score() != null
+            return row.score() != null && row.finding().state() != com.taxonomy.reporting.api.document.DecisionTreeOverview.State.STOPPED
+                    && row.finding().state() != com.taxonomy.reporting.api.document.DecisionTreeOverview.State.CHILDREN_OPEN
                     ? labels.disposition(row.disposition(), false) + " · " + finding : finding;
         }
         return labels.disposition(row.disposition(), false);

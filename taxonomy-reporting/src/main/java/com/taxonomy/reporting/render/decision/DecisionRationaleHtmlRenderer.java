@@ -515,7 +515,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             DecisionReportLabels labels) {
         html.append("<section class=\"report-section appendix\"><div class=\"section-kicker\">03</div><h2>")
                 .append(text(labels.appendix())).append("</h2>");
-        if (report.scope().decisionTree().candidateReview() == null) html.append("<h3 id=\"decision_leaf_ranking\">").append(text(labels.leadingLeaves())).append("</h3>");
+        if (report.scope().decisionTree().candidateReview() == null || !report.leadingLeaves().isEmpty()) html.append("<h3 id=\"decision_leaf_ranking\">").append(text(labels.leadingLeaves())).append("</h3>");
         if (report.leadingLeaves().isEmpty()) {
             if (report.scope().decisionTree().candidateReview() == null) html.append("<p>").append(text(labels.emptyLeafRanking())).append("</p>");
         } else {

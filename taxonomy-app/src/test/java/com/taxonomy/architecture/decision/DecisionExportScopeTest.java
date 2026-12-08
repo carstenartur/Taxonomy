@@ -411,10 +411,15 @@ class DecisionExportScopeTest {
         assertThat(supported.finding().state()).isEqualTo(DecisionTreeOverview.State.CONDITIONAL);
         assertThat(supported.finding().question()).isEqualTo("Still open?");
         assertThat(supported.finding().evidenceText(false)).contains("Frozen", "Only after approval", "Saved rationale.",
-                "Still open?", "CP-looking → CONSUMES → BP-looking");
+                "Still open?", "CP-looking → CONSUMES → BP-looking", "Verified rationale.");
         var nodes = new com.taxonomy.reporting.render.decision.DecisionNodeEvidence(report);
         assertThat(nodes.linkedReasonCodes()).containsExactlyInAnyOrder(source.id(), target.id(), noContribution.id());
         assertThat(nodes.node(noContribution.id()).evidence().text()).isEqualTo("Outside this requirement.");
+        var mixed = generate(input(Map.of(source.id(), 0.5)).withCandidateReview(input.candidateReview()), null);
+        var mixedRow = mixed.scope().decisionTree().rows().stream().filter(row -> row.code().equals(source.id())).findFirst().orElseThrow();
+        assertThat(mixedRow.score()).isEqualTo(0.5);
+        assertThat(mixedRow.disposition()).isEqualTo(Disposition.LEAF_CANDIDATE);
+        assertThat(mixedRow.finding()).isEqualTo(supported.finding());
         var selected = generate(input, compact("CP")).scope().decisionTree();
         assertThat(selected.candidateReview().admitted()).isNull();
         assertThat(selected.rows()).noneMatch(row -> row.code().equals(target.id()));

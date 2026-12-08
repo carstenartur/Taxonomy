@@ -51,16 +51,15 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         var report = context.payloadAs(DecisionRationaleReport.class);
         var labels = DecisionReportLabels.forReport(report);
         boolean german = labels.german();
-        var reasons = report.scope().recordedReasons();
+        var evidence = new DecisionNodeEvidence(report);
         var options = report.scope().options();
         // Visio always draws the recorded hierarchy for the selected taxonomies.
         var nodes = report.scope().decisionTree().rows().stream()
                 .map(row -> new VisioDecisionTree.Node(row.depth(), row.code(), row.title(), row.score(),
-                        row.finding() != null && !row.finding().evidenceText(german).isBlank()
-                                ? row.finding().evidenceText(german) : reasons.get(row.code()),
+                        evidence.node(row.code()).evidence().text(),
                         options.showResponsibilities() ? row.responsibility() : null,
                         row.finding() == null ? null : row.finding().state().name(),
-                        row.finding() == null ? null : row.finding().label(german))).toList();
+                        row.finding() == null ? null : DecisionNodeEvidence.status(row, labels))).toList();
         DiagramModel architecture = options.includes(Section.ARCHITECTURE) && report.architecture() != null
                 ? report.architecture().diagram() : null;
         if (architecture == null) {

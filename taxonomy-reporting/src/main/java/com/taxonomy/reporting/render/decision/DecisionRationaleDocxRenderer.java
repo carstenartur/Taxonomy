@@ -552,7 +552,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             DecisionRationaleReport report,
             DecisionReportLabels labels) {
         new WordDocumentWriter(document, labels).heading(labels.appendix(), 1, "decision_evidence");
-        if (report.scope().decisionTree().candidateReview() == null) addHeading(document, labels.leadingLeaves(), 2, false);
+        if (report.scope().decisionTree().candidateReview() == null || !report.leadingLeaves().isEmpty()) addHeading(document, labels.leadingLeaves(), 2, false);
         if (report.leadingLeaves().isEmpty()) {
             if (report.scope().decisionTree().candidateReview() == null)
             addBodyParagraph(document, labels.emptyLeafRanking(), false);

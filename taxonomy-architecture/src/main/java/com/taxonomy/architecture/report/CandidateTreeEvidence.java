@@ -57,12 +57,15 @@ public record CandidateTreeEvidence(Integer admitted, Map<String, Finding> sourc
                 throw new IllegalArgumentException("Verified relationship has no reviewed contribution");
             boolean outgoing = edge.direction() == Direction.OUTGOING;
             edges.add(new Relation(outgoing ? from : to, edge.type(), outgoing ? to : from,
-                    decision.quote(), decision.condition(), decision.necessity() == null ? null : decision.necessity().name()));
+                    decision.quote(), decision.condition(), decision.necessity() == null ? null : decision.necessity().name(),
+                    decision.rationale(), decision.alternativeGroup()));
         }
         var orderedEdges = edges.stream().sorted(Comparator.comparing(Relation::source)
                 .thenComparing(Relation::type).thenComparing(Relation::target).thenComparing(Relation::quote)
                 .thenComparing(Relation::condition, Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparing(Relation::necessity, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+                .thenComparing(Relation::necessity, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(Relation::alternativeGroup, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(Relation::rationale, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
         return new CandidateTreeEvidence(admitted, sources, orderedEdges,
                 admitted != null && sources.size() == admitted && report.isSearchExhausted());
     }
