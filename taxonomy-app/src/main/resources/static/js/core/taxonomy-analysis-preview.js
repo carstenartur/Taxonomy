@@ -9,6 +9,8 @@
     if (live) live.checked = panel.open;
     const status = byId('analysisPreviewStatus');
     const results = byId('analysisPreviewResults');
+    const emptyActions = byId('analysisPreviewEmptyActions');
+    const fullAnalysisJump = byId('analysisPreviewGoToAnalysis');
     const tree = byId('analysisPreviewTree');
     const associations = byId('analysisPreviewAssociations');
     const relationships = byId('analysisPreviewRelationships');
@@ -34,7 +36,7 @@
     let previewModel, graphOwner, graphSource, graphModel, graphActive = false, architectureMode = 'graph';
     const question = byId('analysisPreviewQuestion'), questionStatus = byId('analysisPreviewQuestionStatus');
     const impactNode = byId('analysisPreviewImpactNode'), impactAction = byId('analysisPreviewImpact');
-    let chosenQuestion = false, chosenPresentation = false;
+    let chosenQuestion = false;
     let displayedModel, displayedBasis, displayedQuestion, activeRoots = [];
     const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
     const inlineHost = byId('analysisInlinePreviewHost');
@@ -84,6 +86,29 @@
         if (!workspaceActive) return;
         const start = shortEditor?.matches ? input : byId('analysisLiveWorkspace');
         start?.scrollIntoView?.({block:'start', behavior:'instant'});
+    }
+
+    function fitVisibleEditor() {
+        const viewport = window.visualViewport;
+        if (!viewport) return;
+        const occluded = workspaceActive && pairedColumns?.matches === false && viewport.scale === 1
+            && window.innerHeight - viewport.height > 1 && document.activeElement === input;
+        const style = document.body.style;
+        if (!occluded) {
+            style.removeProperty('--analysis-visual-height');
+            return;
+        }
+        style.setProperty('--analysis-visual-height', viewport.height + 'px');
+        const top = input.getBoundingClientRect().top - viewport.offsetTop - 8;
+        if (Math.abs(top) > 1) window.scrollBy({top, behavior:'instant'});
+    }
+
+    function returnToWriting() {
+        input.focus({preventScroll:true});
+        // First reveal the text inside its scrollable card, then align the editor and diagram together.
+        input.scrollIntoView({block:'nearest', behavior:'instant'});
+        revealLiveWorkspace();
+        fitVisibleEditor();
     }
 
     function projection() {
@@ -206,10 +231,9 @@
 
     function presentArchitecture() {
         const available = Boolean(graph && window.d3 && window.TaxonomyImpactMap?.render);
-        const mode = !chosenPresentation && question?.value === 'fragments' ? 'layers' : architectureMode;
-        const showGraph = available && mode === 'graph';
+        const showGraph = available && architectureMode === 'graph';
         const visible = showGraph && !results.hidden;
-        const showTree = mode === 'tree';
+        const showTree = architectureMode === 'tree';
         if (graph) graph.hidden = !visible;
         if (components) components.hidden = showGraph || showTree;
         tree.hidden = Boolean(treeButton) && !showTree;
@@ -567,7 +591,7 @@
             }
             // Preview offsets refer to the trimmed request. DOM selections use UTF-16 too.
             const leading = current.length - current.trimStart().length;
-            input.focus();
+            returnToWriting();
             input.setSelectionRange(leading + span.start, leading + span.end);
         });
         return button;
@@ -673,6 +697,22 @@
         }
     }
 
+    function matchSummary(displayed, recordedCount) {
+        let direct = 0, fragments = 0, prepared = 0, other = 0;
+        for (const node of displayed) {
+            if (node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT') fragments++;
+            else if (node.retrievalProvenance === 'PREPARED_RELATION') prepared++;
+            else if (node.score != null && (!node.retrievalProvenance || node.retrievalProvenance === 'DIRECT')) direct++;
+            else other++;
+        }
+        const parts = [t('directMatches', direct)];
+        if (fragments) parts.push(t('fragmentElements', fragments));
+        if (prepared) parts.push(t('preparedNeighbors', prepared));
+        if (other) parts.push(t('otherSuggestions', other));
+        if (recordedCount != null) parts.push(t('recordedCount', recordedCount));
+        return parts.join(' · ');
+    }
+
     function render(data, roots, submittedText) {
         const methods = {CATALOGUE_LEXICAL:'lexical',CATALOGUE_ONNX:'semantic',CATALOGUE_HYBRID:'hybrid'};
         if (!Object.hasOwn(methods, data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
@@ -689,14 +729,16 @@
             sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
             language:document.documentElement.lang});
         activeRoots = roots;
-        const nodes = previewModel.nodes;
-        const count = nodes.filter(node => node.score != null || node.architectureCandidate === true).length;
+        const displayed = previewModel.nodes.filter(node => node.score != null || node.architectureCandidate === true);
+        const count = displayed.length;
         retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
-        const matches = Array.isArray(data.relationships)
-            ? t('matchSummary', count, previewModel.relationships.length) : t('matched', count);
-        status.textContent = t('method.' + methods[data.method]) + ' · ' + (count ? matches : t('noMatches'));
+        const recordedCount = Array.isArray(data.relationships) ? previewModel.relationships.length : null;
+        status.textContent = t('method.' + methods[data.method]) + ' · '
+            + (count ? matchSummary(displayed, recordedCount) : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
+        if (emptyActions) emptyActions.hidden = Boolean(count);
+        updateFullAnalysisJump();
         results.setAttribute('aria-busy', 'false');
         confirmed = count ? previewModel : null;
         assessedLabels.clear();
@@ -871,6 +913,7 @@
 
     function cancel(retain) {
         clearDetail();
+        if (emptyActions) emptyActions.hidden = true;
         generation++;
         clearTimeout(timer);
         timer = pendingRun = null;
@@ -1036,10 +1079,10 @@
     }
 
     graphButton?.addEventListener('click', () => {
-        if (!graphButton.disabled) { chosenPresentation = true; architectureMode = 'graph'; presentArchitecture(); }
+        if (!graphButton.disabled) { architectureMode = 'graph'; presentArchitecture(); }
     });
-    treeButton?.addEventListener('click', () => { chosenPresentation = true; architectureMode = 'tree'; presentArchitecture(); });
-    layersButton?.addEventListener('click', () => { chosenPresentation = true; architectureMode = 'layers'; presentArchitecture(); });
+    treeButton?.addEventListener('click', () => { architectureMode = 'tree'; presentArchitecture(); });
+    layersButton?.addEventListener('click', () => { architectureMode = 'layers'; presentArchitecture(); });
     question?.addEventListener('change', () => { chosenQuestion = true; renderProjection(); });
     byId('analysisArchitectureFragments')?.addEventListener('change', () => { chosenQuestion = false; });
     impactNode?.addEventListener('change', updateImpactAction);
@@ -1056,14 +1099,23 @@
         } finally { updateImpactAction(); }
     });
     panel.querySelector?.('.analysis-preview-input-link')?.addEventListener('click', event => {
-        event.preventDefault(); input.focus({preventScroll:true}); input.scrollIntoView({block:'nearest', behavior:'instant'});
+        event.preventDefault(); returnToWriting();
     });
     byId('analysisWorkspacePreviewJump')?.addEventListener('click', () => {
         const region = architectureMode === 'tree' ? tree : graph && !graph.hidden ? graph : components;
-        const target = region?.querySelector('svg') || region;
+        const target = emptyActions && !emptyActions.hidden ? status : region?.querySelector('svg') || region;
         target?.focus({preventScroll:true});
         target?.scrollIntoView({block:'nearest', behavior:'instant'});
     });
+    byId('analysisPreviewChooseSources')?.addEventListener('click', () => {
+        advanced.open = true;
+        byId('analysisAdministrativeCatalogue').focus();
+    });
+    function updateFullAnalysisJump() {
+        const standard = byId('analyzeBtn');
+        if (fullAnalysisJump) fullAnalysisJump.disabled = !standard || standard.disabled || standard.hidden;
+    }
+    fullAnalysisJump?.addEventListener('click', () => byId('analyzeBtn')?.focus());
     action?.addEventListener('click', beginDetail);
     autoRefine?.addEventListener('change', () => {
         if (autoRefine.checked) actionStatus();
@@ -1079,7 +1131,8 @@
     });
     for (const id of ['providerSelect','interactiveMode','includeArchitectureView']) byId(id)?.addEventListener('change', () => refresh());
     if (action && byId('analyzeBtn') && typeof MutationObserver !== 'undefined')
-        new MutationObserver(actionStatus).observe(byId('analyzeBtn'), {attributes:true, attributeFilter:['disabled']});
+        new MutationObserver(() => { actionStatus(); updateFullAnalysisJump(); })
+            .observe(byId('analyzeBtn'), {attributes:true, attributeFilter:['disabled','hidden']});
     document.addEventListener('taxonomy:content-language-changed', () => refresh());
     document.addEventListener('taxonomy:analysis-recovery-updated', () => {
         actionStatus();
@@ -1093,6 +1146,10 @@
         if (event.isComposing) composing = true;
         refresh(false, !composing && committedBoundary(event));
     });
+    // Pinch zoom and deliberate page panning remain under the reader's control.
+    window.visualViewport?.addEventListener('resize', fitVisibleEditor);
+    input.addEventListener('focus', fitVisibleEditor);
+    input.addEventListener('blur', () => document.body.style.removeProperty('--analysis-visual-height'));
     pairedColumns?.addEventListener?.('change', syncWorkspace);
     shortEditor?.addEventListener?.('change', event => {
         if (event.matches && workspaceActive && document.activeElement === input) {

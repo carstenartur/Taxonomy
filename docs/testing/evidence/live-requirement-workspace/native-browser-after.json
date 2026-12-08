@@ -1,0 +1,201 @@
+{
+  "environment": "Authentifizierte lokale Anwendung, gebündelter Katalog, Chromium und deutsche Oberfläche",
+  "observations": [
+    {
+      "case": "hannover-standard",
+      "geometry": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "focus": "businessText",
+        "input": {
+          "width": 404,
+          "height": 200,
+          "visibleWidth": 404,
+          "visibleHeight": 200
+        },
+        "svg": null,
+        "status": "Lokale Textsuche · Keine hinreichende Textübereinstimmung in den gewählten Teiltaxonomien.",
+        "view": "overview",
+        "cards": []
+      }
+    },
+    {
+      "case": "hannover-source",
+      "geometry": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "focus": "businessText",
+        "input": {
+          "width": 404,
+          "height": 200,
+          "visibleWidth": 404,
+          "visibleHeight": 193
+        },
+        "svg": null,
+        "status": "Lokale Textsuche · Keine hinreichende Textübereinstimmung in den gewählten Teiltaxonomien.",
+        "view": "overview",
+        "cards": []
+      }
+    },
+    {
+      "case": "hannover-fragment-1366",
+      "geometry": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "focus": "businessText",
+        "input": {
+          "width": 404,
+          "height": 200,
+          "visibleWidth": 404,
+          "visibleHeight": 200
+        },
+        "svg": {
+          "width": 840,
+          "height": 407,
+          "visibleWidth": 840,
+          "visibleHeight": 407
+        },
+        "status": "Lokale Textsuche · Direkte Treffer: 0 · Aus Bausteinen: 3 · Erfasste Beziehungen: 0",
+        "view": "fragments",
+        "cards": [
+          "BR-1117",
+          "CR-1065",
+          "UA-1584"
+        ]
+      }
+    },
+    {
+      "case": "hannover-fragment-390",
+      "geometry": {
+        "viewport": [
+          390,
+          844
+        ],
+        "overflow": 0,
+        "focus": "businessText",
+        "input": {
+          "width": 324,
+          "height": 101,
+          "visibleWidth": 324,
+          "visibleHeight": 101
+        },
+        "svg": {
+          "width": 322,
+          "height": 287,
+          "visibleWidth": 322,
+          "visibleHeight": 287
+        },
+        "status": "Lokale Textsuche · Direkte Treffer: 0 · Aus Bausteinen: 3 · Erfasste Beziehungen: 0",
+        "view": "fragments",
+        "cards": [
+          "BR-1117",
+          "CR-1065",
+          "UA-1584"
+        ]
+      }
+    },
+    {
+      "case": "stadtarchiv",
+      "geometry": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "focus": "businessText",
+        "input": {
+          "width": 404,
+          "height": 200,
+          "visibleWidth": 404,
+          "visibleHeight": 200
+        },
+        "svg": {
+          "width": 840,
+          "height": 407,
+          "visibleWidth": 840,
+          "visibleHeight": 407
+        },
+        "status": "Lokale Textsuche · Direkte Treffer: 1 · Erfasste Beziehungen: 0",
+        "view": "overview",
+        "cards": [
+          "CR-1004"
+        ]
+      }
+    },
+    {
+      "case": "fachbegriff",
+      "geometry": {
+        "viewport": [
+          1366,
+          768
+        ],
+        "overflow": 0,
+        "focus": "businessText",
+        "input": {
+          "width": 404,
+          "height": 200,
+          "visibleWidth": 404,
+          "visibleHeight": 200
+        },
+        "svg": {
+          "width": 840,
+          "height": 407,
+          "visibleWidth": 840,
+          "visibleHeight": 407
+        },
+        "status": "Lokale Textsuche · Direkte Treffer: 18 · Erfasste Beziehungen: 0",
+        "view": "overview",
+        "cards": [
+          "IP-1415",
+          "IP-1521",
+          "IP-1225",
+          "IP-1598",
+          "IP-1798",
+          "IP-1995",
+          "IP-1665",
+          "IP-1208",
+          "IP-1857",
+          "IP-1280",
+          "IP-1345",
+          "IP-1474",
+          "BR-1301",
+          "BR-1306",
+          "UA-1335",
+          "UA-1382",
+          "UA-1387",
+          "UA-1547"
+        ]
+      }
+    }
+  ],
+  "visualViewportKeyboardEmulation": {
+    "layoutHeight": 844,
+    "visualHeight": 450,
+    "visualTop": 18,
+    "focus": "businessText",
+    "editor": {
+      "top": 25.765625,
+      "bottom": 97.765625,
+      "height": 72
+    },
+    "diagram": {
+      "top": 251.34375,
+      "bottom": 411.34375,
+      "height": 160
+    }
+  },
+  "returnToSource": {
+    "selected": " Erst nach der Prüfung und Abschluss des Mietvertrages ist die Raumanmietung verbindlich.",
+    "focus": "businessText"
+  },
+  "pageErrors": []
+}

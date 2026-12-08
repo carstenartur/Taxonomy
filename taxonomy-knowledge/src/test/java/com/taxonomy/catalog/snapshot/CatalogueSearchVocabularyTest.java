@@ -29,6 +29,10 @@ class CatalogueSearchVocabularyTest {
         assertThat(index.term(ARCHIVE).aliases(true)).contains("Langzeitarchivierung");
         assertThat(index.term("CR")).isNull();
         assertThat(score(index, "Langzeitarchivierung")).isCloseTo(90.0, within(0.00001));
+        String localRequirement = "Das Stadtarchiv muss die beschlossenen Unterlagen für die Langzeitarchivierung "
+                + "übernehmen. Die Sachbearbeitung bestätigt danach den Eingang und informiert die zuständige Stelle.";
+        assertThat(index.liveQuery(localRequirement).whole(Set.of("CR"), 12, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);
         assertThat(score(index, "digitale Archivbestände verwalten")).isCloseTo(78.0, within(0.00001));
         assertThat(score(index, "Generate AIP")).isCloseTo(74.0, within(0.00001));
         // Three matching lookup cues in two figure boxes still resolve to one official candidate and one weight per term.
