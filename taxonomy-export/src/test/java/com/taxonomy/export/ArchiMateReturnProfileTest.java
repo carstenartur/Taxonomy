@@ -4,6 +4,8 @@ import com.taxonomy.archimate.ArchiMateExportMetadata;
 import com.taxonomy.archimate.ArchiMateProperty;
 import com.taxonomy.archimate.exchange.*;
 import com.taxonomy.diagram.*;
+import com.taxonomy.dto.CatalogueTerm;
+import javax.xml.XMLConstants;
 import com.taxonomy.exchange.ExchangeXml;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +33,39 @@ class ArchiMateReturnProfileTest {
         assertEquals(new ArchiMateExchangeReader().toDiagram(new ArchiMateExchangeReader().read(source)),
                 new ArchiMateExchangeReader().toDiagram(model));
         assertTrue(model.losses().stream().anyMatch(loss -> loss.kind().equals("ARCHI_PROPERTY_TYPE_TO_STRING")));
+    }
+
+    @Test void elementDocumentationCanLoseOnlyItsEnglishLanguageMarkerOnReturn() {
+        var term = CatalogueTerm.described("Report", null, "Evaluation results.\nKeep the second line.", null);
+        var node = new DiagramNode("IP", "Report", "Information Products", .9, true, 1,
+                0, false, null, false, null, null, null, null, term);
+        var diagram = new DiagramModel("Report", List.of(node), List.of(), new DiagramLayout("LR", true));
+        byte[] source = new ArchiMateXmlExporter().export(new ArchiMateDiagramService().convert(diagram));
+        var document = ExchangeXml.parse(typedReturn(source));
+        var element = ExchangeXml.all(document, ArchiMateSchema.NAMESPACE, "element").getFirst();
+        var documentation = ExchangeXml.child(element, "documentation");
+        assertEquals("en", documentation.getAttributeNS(XMLConstants.XML_NS_URI, "lang"));
+        String text = documentation.getTextContent();
+        documentation.removeAttributeNS(XMLConstants.XML_NS_URI, "lang");
+
+        var reader = new ArchiMateReturnProfile();
+        byte[] returned = ExchangeXml.write(document);
+        var reviewed = reader.review(source, returned);
+        assertEquals(text, reviewed.model().elements().getFirst().documentation());
+        var losses = reviewed.model().losses().stream()
+                .filter(loss -> "ARCHI_DOCUMENTATION_LANGUAGE_OMITTED".equals(loss.kind())).toList();
+        assertEquals(1, losses.size());
+        assertEquals("element/" + element.getAttribute("identifier"), losses.getFirst().id());
+        assertThrows(IllegalArgumentException.class, () -> new ArchiMateExchangeReader().read(returned));
+
+        documentation.setAttributeNS(XMLConstants.XML_NS_URI, "xml:lang", "de");
+        assertThrows(IllegalArgumentException.class, () -> reader.review(source, ExchangeXml.write(document)));
+        documentation.removeAttributeNS(XMLConstants.XML_NS_URI, "lang");
+        documentation.setTextContent(text.replace("second", "first"));
+        assertNotEquals(text, documentation.getTextContent());
+        assertThrows(IllegalArgumentException.class, () -> reader.review(source, ExchangeXml.write(document)));
+        element.removeChild(documentation);
+        assertThrows(IllegalArgumentException.class, () -> reader.review(source, ExchangeXml.write(document)));
     }
 
     @Test void retainsOriginalMultilineTextOnlyForTheObservedArchiNormalization() {

@@ -47,7 +47,7 @@ public final class ArchiMateReturnProfile {
         comparePropertyRepresentations(before, after, losses);
         compareOrganizations(before, after, losses);
         boolean restoredTrailingSpaces = compareNames(before, after, losses);
-        compareAssessmentDocumentation(before, after, losses);
+        compareDocumentation(before, after, losses);
         compareLabels(before, after, losses);
         compareStyles(before, after, losses);
         compareDefinitions(before, after, losses);
@@ -200,26 +200,30 @@ public final class ArchiMateReturnProfile {
         return result;
     }
 
-    private static void compareAssessmentDocumentation(Document before, Document after, List<ArchiMateLoss> losses) {
+    private static void compareDocumentation(Document before, Document after, List<ArchiMateLoss> losses) {
         var original = scopedFields(before, "documentation");
         var returned = scopedFields(after, "documentation");
         requireEqual("documentation membership", original.keySet(), returned.keySet());
         original.forEach((key, documentation) -> {
             var actual = returned.get(key);
-            if (isAssessmentDocumentation(documentation) && documentation.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")
+            if (isSupportedDocumentation(documentation) && documentation.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")
                     && !actual.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")) {
                 String language = documentation.getAttributeNS(XMLConstants.XML_NS_URI, "lang");
                 documentation.removeAttributeNS(XMLConstants.XML_NS_URI, "lang");
                 losses.add(new ArchiMateLoss("return", key, "documentation.xml:lang", "ARCHI_DOCUMENTATION_LANGUAGE_OMITTED",
-                        "Archi omitted the " + language + " language marker on the retained assessment documentation."));
+                        "Archi omitted the " + language + " language marker on the retained documentation."));
             }
             requireEqual("documentation " + key, field(documentation), field(actual));
         });
     }
 
-    private static boolean isAssessmentDocumentation(Element value) {
-        return "documentation".equals(value.getLocalName()) && value.getParentNode() instanceof Element parent
-                && ("model".equals(parent.getLocalName()) || "view".equals(parent.getLocalName()));
+    private static boolean isSupportedDocumentation(Element value) {
+        if (!"documentation".equals(value.getLocalName()) || !(value.getParentNode() instanceof Element parent)) return false;
+        return switch (parent.getLocalName()) {
+            case "model", "view" -> true;
+            case "element" -> "en".equals(value.getAttributeNS(XMLConstants.XML_NS_URI, "lang"));
+            default -> false;
+        };
     }
 
     private static boolean compareNames(Document before, Document after, List<ArchiMateLoss> losses) {
@@ -333,7 +337,7 @@ public final class ArchiMateReturnProfile {
             var element = (org.w3c.dom.Element) elements.item(index);
             if (element.hasAttributeNS(javax.xml.XMLConstants.XML_NS_URI, "lang")
                     && (!NS.equals(element.getNamespaceURI()) || (!Set.of("name", "label", "value").contains(element.getLocalName())
-                            && !isAssessmentDocumentation(element))))
+                            && !isSupportedDocumentation(element))))
                 throw new IllegalArgumentException("Unexpected language-bearing field: " + element.getLocalName());
         }
     }
