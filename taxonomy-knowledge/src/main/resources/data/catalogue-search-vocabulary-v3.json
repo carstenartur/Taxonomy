@@ -778,6 +778,45 @@
         ],
         "distinction": "Prozess für die Aufstellung, Prüfung und Genehmigung eines detaillierten Haushalts."
       }
+    },
+    {
+      "code": "CR-1073",
+      "uuid": "b08fa4bc-9038-4303-9f09-5e312a7738e5",
+      "title": "Data Format Transformation Services",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Service for converting data from one representation to another for a receiving system."
+      },
+      "german": {
+        "aliases": [
+          "Datenformat-Transformationsdienste",
+          "Dienste zur Formatkonvertierung"
+        ],
+        "usage": [
+          "Informationen in einem anderen Format kodieren"
+        ],
+        "distinction": "Dienst zur Umwandlung von Daten in ein Format, das das empfangende System verarbeiten kann."
+      }
+    },
+    {
+      "code": "BP-1866",
+      "uuid": "30711975-f29b-4467-82c8-58e3a0e1d2c2",
+      "title": "Prepare Data",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Process for organizing data from different sources before analysis."
+      },
+      "german": {
+        "aliases": [
+          "Datenvorbereitung"
+        ],
+        "usage": [
+          "Quelldaten in ein gemeinsames Format umwandeln"
+        ],
+        "distinction": "Prozess zum Ordnen und Vereinheitlichen von Quelldaten für die anschließende Analyse."
+      }
     }
   ],
   "branches": [

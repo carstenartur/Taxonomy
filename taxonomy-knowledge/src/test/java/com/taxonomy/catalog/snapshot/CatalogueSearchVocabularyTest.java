@@ -131,6 +131,21 @@ class CatalogueSearchVocabularyTest {
     }
 
     @Test
+    void retrievesFormatTransformationAndDataPreparationFromGermanRequirements() {
+        var service = root("CR", WORKBOOK, "CR-1073", "b08fa4bc-9038-4303-9f09-5e312a7738e5",
+                "Data Format Transformation Services");
+        var process = root("BP", WORKBOOK, "BP-1866", "30711975-f29b-4467-82c8-58e3a0e1d2c2", "Prepare Data");
+        var index = new CataloguePreviewIndex(List.of(service, process));
+        String requirement = "Datenformat-Transformationsdienste werden für die Datenvorbereitung benötigt. "
+                + "Quelldaten für die Analyse in ein gemeinsames Format umwandeln.";
+        var roots = Set.of("CR", "BP");
+        assertThat(index.liveQuery(requirement).whole(roots, 12, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactlyInAnyOrder("CR-1073", "BP-1866");
+        assertThat(index.liveQuery("Die Analyse wird am Freitag vorgestellt.")
+                .whole(roots, 12, java.util.Optional.empty()).matches()).isEmpty();
+    }
+
+    @Test
     void serviceIncidentRegistrationNeedsTheActionAndItsObject() {
         String code = "UA-1269";
         var source = root("UA", WORKBOOK, code, "903ddaab-2fdb-4fef-8da1-4967a25f6706", "Incident Management Applications");

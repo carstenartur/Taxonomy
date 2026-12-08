@@ -71,6 +71,14 @@ public class CatalogueRelationPreparationApiController {
         return download(CatalogueReleaseCoverage.REVIEW_RESOURCE);
     }
 
+    @Operation(summary = "Download every ranked pair and its editorial status in the installed standard workbook")
+    @GetMapping(value = "/release/plan", produces = "text/tab-separated-values")
+    public ResponseEntity<ClassPathResource> standardPlan() {
+        return preparation.releaseCoverage().map(CatalogueReleaseCoverage::standardPlan)
+                .map(plan -> download(plan.resourcePath()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     private static ResponseEntity<ClassPathResource> download(String path) {
         var file = new ClassPathResource(path);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

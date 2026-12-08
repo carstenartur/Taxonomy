@@ -14475,6 +14475,1543 @@
         ],
         "rationale": "Capability development roles include procurement activities. They can be assigned specification of the goods or services needed for an organizational capability project."
       }
+    },
+    {
+      "sourceCode": "UA-1061",
+      "sourceUuid": "0fad88c0-979a-4d43-ab6e-18b39a485817",
+      "targetCode": "CR-1020",
+      "targetUuid": "33bb741b-fbc4-4434-89ee-854fa0757147",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1061",
+          "field": "descriptionEn",
+          "quote": "reporting; online analytical processing (OLAP); analytics; data mining"
+        },
+        {
+          "code": "CR-1020",
+          "field": "descriptionEn",
+          "quote": "transformation of raw data into insights through visualization and reporting, advanced analytics"
+        }
+      ],
+      "conditions": [
+        "Die Anwendung delegiert die analytische Auswertung oder Berichtserstellung an einen zentralen Data-Science-Dienst."
+      ],
+      "rationale": "Berichte und analytische Auswertungen gehören zu den genannten Anwendungsfunktionen. Der Dienst übernimmt die dafür benötigte Umwandlung von Rohdaten in auswertbare Ergebnisse.",
+      "english": {
+        "conditions": [
+          "The application delegates advanced analysis or reporting to an enterprise data science service."
+        ],
+        "rationale": "Reporting and analysis are listed application functions. The service transforms raw data into insights through advanced analytics and reporting."
+      }
+    },
+    {
+      "sourceCode": "UA-1061",
+      "sourceUuid": "0fad88c0-979a-4d43-ab6e-18b39a485817",
+      "targetCode": "CR-1190",
+      "targetUuid": "db55ed12-b09a-4e39-acc8-24339a62ed49",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1061",
+          "field": "descriptionEn",
+          "quote": "reporting; online analytical processing (OLAP); analytics"
+        },
+        {
+          "code": "CR-1190",
+          "field": "descriptionEn",
+          "quote": "reports and dynamic visual formats and to integrate with diverse data sources and pipelines"
+        }
+      ],
+      "conditions": [
+        "Die Analyseanwendung stellt ihren Nutzern datenbasierte Berichte über einen Berichtsdienst bereit."
+      ],
+      "rationale": "Die Anwendung zählt Berichte zu ihren Standardfunktionen. Der Dienst erzeugt solche Berichte aus Rohdaten oder bereits verarbeiteten Daten.",
+      "english": {
+        "conditions": [
+          "The analytics application delivers data-based reports to users through a reporting service."
+        ],
+        "rationale": "Reporting is a standard function of the analytics application. The service generates reports from raw or processed data."
+      }
+    },
+    {
+      "sourceCode": "UA-1181",
+      "sourceUuid": "7e77be1f-d25c-4594-bcfd-78dfa74a5be6",
+      "targetCode": "CO-1031",
+      "targetUuid": "8024df27-42dd-43cd-871e-452d8f3e64aa",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1181",
+          "field": "descriptionEn",
+          "quote": "simultaneous multi-user voice and video communications"
+        },
+        {
+          "code": "CO-1031",
+          "field": "descriptionEn",
+          "quote": "adaptation of the media involved (analogue voice, video, digital desktop, etc.) for delivery or exchange"
+        }
+      ],
+      "conditions": [
+        "Ein Konferenzendpunkt nutzt den Multimediadienst zur Anpassung und Übertragung seiner Audio- und Videoströme."
+      ],
+      "rationale": "Die Anwendung ermöglicht gleichzeitig übertragene Sprache und Bilder mehrerer Teilnehmer. Der Zugangsdienst passt genau diese Medien für die Übertragung vom oder zum Endgerät an.",
+      "english": {
+        "conditions": [
+          "A conference endpoint uses the multimedia access service to adapt and exchange its audio and video streams."
+        ],
+        "rationale": "The application enables simultaneous multi-user voice and video. The access service adapts these media for exchange with the endpoint."
+      }
+    },
+    {
+      "sourceCode": "UA-1215",
+      "sourceUuid": "6297fb84-95f9-4381-9ecb-19fedc528f9b",
+      "targetCode": "BP-2062",
+      "targetUuid": "a2ae0ee4-1a5d-4890-b8f3-4e5c1ef251b4",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1215",
+          "field": "descriptionEn",
+          "quote": "submit and monitor requisitions (supply and maintenance)"
+        },
+        {
+          "code": "BP-2062",
+          "field": "descriptionEn",
+          "quote": "handling logistic requests"
+        }
+      ],
+      "conditions": [
+        "Der Kundenservice bearbeitet eine Material- oder Instandhaltungsanforderung."
+      ],
+      "rationale": "Die Anwendung erfasst solche Anforderungen und zeigt deren Bearbeitungsstand an. Damit unterstützt sie den Prozessschritt zur Bearbeitung logistischer Anfragen.",
+      "english": {
+        "conditions": [
+          "The customer service function is handling a supply or maintenance requisition."
+        ],
+        "rationale": "The application captures requisitions and lets the user monitor their status. This supports the request-handling activity in Supply and Services Management."
+      }
+    },
+    {
+      "sourceCode": "UA-1215",
+      "sourceUuid": "6297fb84-95f9-4381-9ecb-19fedc528f9b",
+      "targetCode": "CR-1023",
+      "targetUuid": "a67e456e-903a-4ffa-97da-ab13fe0ae628",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1215",
+          "field": "descriptionEn",
+          "quote": "orders history, material master data, and stock availability"
+        },
+        {
+          "code": "CR-1023",
+          "field": "descriptionEn",
+          "quote": "providing a real-time view of financial resource management, human resource management, supply chain management, customer relationship management"
+        }
+      ],
+      "conditions": [
+        "Auftragsverlauf oder Bestandsauskunft werden aus dem ERP-System des Unternehmens abgerufen."
+      ],
+      "rationale": "Die Kundenanwendung zeigt Aufträge und verfügbare Bestände aus Unternehmenssystemen. Der ERP-Dienst stellt die zugehörige Sicht auf die Lieferkette bereit.",
+      "english": {
+        "conditions": [
+          "Order history or stock availability is retrieved from the organization’s ERP system."
+        ],
+        "rationale": "The customer application exposes orders and stock information from corporate systems. The ERP service supplies the corresponding view of supply chain activities."
+      }
+    },
+    {
+      "sourceCode": "UA-1225",
+      "sourceUuid": "adc087a4-508e-48bc-ba0c-436f739e0b34",
+      "targetCode": "BP-1017",
+      "targetUuid": "ab7733f3-2f04-4402-b110-cf71aac1824b",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1225",
+          "field": "descriptionEn",
+          "quote": "find and retrieve information from within, or external to, the enterprise to which they have access rights"
+        },
+        {
+          "code": "BP-1017",
+          "field": "descriptionEn",
+          "quote": "start by examining what data you already have access to"
+        }
+      ],
+      "conditions": [
+        "Bei der Datenbeschaffung sollen bereits zugängliche Quellen vor einer Neubeschaffung ermittelt werden."
+      ],
+      "rationale": "Die Unternehmenssuche kann zugängliche Informationen in internen und externen Beständen auffinden. Der Prozess verlangt diese Bestandsprüfung vor der Beschaffung neuer Daten.",
+      "english": {
+        "conditions": [
+          "Data acquisition begins with identifying sources to which the organization already has access."
+        ],
+        "rationale": "Enterprise search locates accessible information inside and outside the organization. The acquisition process calls for checking available holdings before obtaining new data."
+      }
+    },
+    {
+      "sourceCode": "UA-1225",
+      "sourceUuid": "adc087a4-508e-48bc-ba0c-436f739e0b34",
+      "targetCode": "CR-1086",
+      "targetUuid": "6143f4be-fb3c-40ac-b38a-4926edc272f2",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1225",
+          "field": "descriptionEn",
+          "quote": "find and retrieve information from within, or external to, the enterprise"
+        },
+        {
+          "code": "CR-1086",
+          "field": "descriptionEn",
+          "quote": "automate the discovery and retrieval of information products and their structure"
+        }
+      ],
+      "conditions": [
+        "Die Unternehmenssuche durchsucht strukturierte Datenbestände nach Informationsprodukten."
+      ],
+      "rationale": "Die Oberfläche ermöglicht das Auffinden und Abrufen von Informationen. Der Dienst führt diese Suche für strukturierte Informationsprodukte und deren Metadaten aus.",
+      "english": {
+        "conditions": [
+          "Enterprise search queries structured datasets for information products."
+        ],
+        "rationale": "The user interface provides information search and retrieval. The service implements discovery of structured information products, including searches on their metadata."
+      }
+    },
+    {
+      "sourceCode": "UA-1253",
+      "sourceUuid": "1483810f-6a8e-4cd7-9674-19333287c3cc",
+      "targetCode": "BP-2062",
+      "targetUuid": "a2ae0ee4-1a5d-4890-b8f3-4e5c1ef251b4",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1253",
+          "field": "descriptionEn",
+          "quote": "identify manpower levels, skill availability and manage personnel assignments"
+        },
+        {
+          "code": "BP-2062",
+          "field": "descriptionEn",
+          "quote": "manpower management, personnel skills and competencies"
+        }
+      ],
+      "conditions": [
+        "Im Rahmen der Versorgung wird die Verfügbarkeit von Personal mit bestimmten Qualifikationen geprüft."
+      ],
+      "rationale": "Personalbestand und verfügbare Fähigkeiten sind Abfragen der HR-Anwendung. Sie unterstützen den ausdrücklich genannten Personal- und Kompetenzaspekt des Prozesses.",
+      "english": {
+        "conditions": [
+          "Supply and services management needs to check personnel availability and qualifications."
+        ],
+        "rationale": "The application exposes staffing levels and available skills. These support the manpower and personnel competency activities explicitly listed in the process."
+      }
+    },
+    {
+      "sourceCode": "UA-1453",
+      "sourceUuid": "060323f4-741d-491e-926e-06c431d83a5b",
+      "targetCode": "CR-1016",
+      "targetUuid": "6fe5364b-2627-4501-9477-c7e9932e618d",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1453",
+          "field": "descriptionEn",
+          "quote": "to organize, store and protect information, to retrieve, access, use, modify and disseminate information and to support its disposition and final destruction"
+        },
+        {
+          "code": "CR-1016",
+          "field": "descriptionEn",
+          "quote": "manage the development and lifecycle of information"
+        }
+      ],
+      "conditions": [
+        "Die Büroanwendung übergibt Dokumente zur zentralen Verwaltung ihres Lebenszyklus an den Inhaltsdienst."
+      ],
+      "rationale": "Die Anwendung begleitet Bürodokumente von der Erstellung bis zur Aussonderung. Der Dienst verwaltet den Lebenszyklus solcher Inhalte und nennt Bürodokumente ausdrücklich.",
+      "english": {
+        "conditions": [
+          "The office application delegates management of document lifecycles to the content service."
+        ],
+        "rationale": "Office automation spans creation through disposition. The content management service manages that lifecycle and explicitly includes office documents."
+      }
+    },
+    {
+      "sourceCode": "UA-1453",
+      "sourceUuid": "060323f4-741d-491e-926e-06c431d83a5b",
+      "targetCode": "CR-1038",
+      "targetUuid": "ddbcd8b7-259e-4f4d-98fa-22e220dc5f34",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1453",
+          "field": "descriptionEn",
+          "quote": "integrated with other Information and Knowledge Management applications and services, in order to ensure that they support the Information Lifecycle"
+        },
+        {
+          "code": "CR-1038",
+          "field": "descriptionEn",
+          "quote": "organize, store and retrieve information"
+        }
+      ],
+      "conditions": [
+        "Die Büroanwendung bindet die Informationsverwaltung zum Ablegen und Wiederfinden von Dokumenten an."
+      ],
+      "rationale": "Die Integration mit Informationsverwaltungsdiensten ist in der Beschreibung der Büroanwendung ausdrücklich vorgesehen. Der Dienst stellt die Ablage und Recherche im Lebenszyklus bereit.",
+      "english": {
+        "conditions": [
+          "The office application integrates information management services to store and retrieve documents."
+        ],
+        "rationale": "The application description expressly calls for integration with information management services. The service supplies storage and retrieval over the information lifecycle."
+      }
+    },
+    {
+      "sourceCode": "UA-1583",
+      "sourceUuid": "3b7e4365-6c0b-4cb6-b057-c0cd9bcc057c",
+      "targetCode": "CR-1115",
+      "targetUuid": "53bfded6-6377-4c41-b08f-65cffb6c9adc",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1583",
+          "field": "descriptionEn",
+          "quote": "composition, editing, formatting and possibly printing"
+        },
+        {
+          "code": "CR-1115",
+          "field": "descriptionEn",
+          "quote": "a printer can create documents by putting ink on paper or other carriers"
+        }
+      ],
+      "conditions": [
+        "Ein Benutzer gibt ein bearbeitetes Dokument über den Druckdienst auf Papier aus."
+      ],
+      "rationale": "Die Textverarbeitung nennt Drucken als mögliche Funktion. Der Dienst erzeugt die physische Fassung des elektronischen Dokuments.",
+      "english": {
+        "conditions": [
+          "A user sends an edited document to the printing service for paper output."
+        ],
+        "rationale": "Printing is an optional function of the word processor. The service produces the physical version of the electronic document."
+      }
+    },
+    {
+      "sourceCode": "UA-1583",
+      "sourceUuid": "3b7e4365-6c0b-4cb6-b057-c0cd9bcc057c",
+      "targetCode": "CR-1049",
+      "targetUuid": "0a0c83e3-5cb7-4cbc-8b5c-78cf80d4ffa4",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1583",
+          "field": "descriptionEn",
+          "quote": "spell check, grammar check, thesaurus, autocorrect"
+        },
+        {
+          "code": "CR-1049",
+          "field": "descriptionEn",
+          "quote": "typographic and grammatical verification and auto-correction, thesaurus and natural language translation capabilities"
+        }
+      ],
+      "conditions": [
+        "Die Textverarbeitung bindet für Rechtschreib- oder Grammatikprüfung die zentralen Sprachdienste ein."
+      ],
+      "rationale": "Die Textverarbeitung bietet Rechtschreib- und Grammatikprüfung, Thesaurus und Autokorrektur. Der Dienst beschreibt genau diese Funktionen als sprachliche Unterstützung für Anwendungen.",
+      "english": {
+        "conditions": [
+          "The word processor uses enterprise language support for spelling or grammar checks."
+        ],
+        "rationale": "The word processor offers spelling and grammar checks, a thesaurus and autocorrection. The language service supplies the corresponding linguistic functions."
+      }
+    },
+    {
+      "sourceCode": "UA-1075",
+      "sourceUuid": "cef94bbc-8278-4066-b01f-403318515fa3",
+      "targetCode": "CR-1132",
+      "targetUuid": "73a03cb5-fd4a-426a-a017-1ac32f0270a4",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1075",
+          "field": "descriptionEn",
+          "quote": "retrieve, present and traverse information resources dispersed over a network"
+        },
+        {
+          "code": "CR-1132",
+          "field": "descriptionEn",
+          "quote": "combine rich content from different data sources into a single client web page"
+        }
+      ],
+      "conditions": [
+        "Der Browser zeigt eine vom Präsentationsdienst aus mehreren Datenquellen zusammengesetzte Seite."
+      ],
+      "rationale": "Der Präsentationsdienst erzeugt die an den Client ausgelieferte Webseite. Der Browser ruft sie als Informationsressource ab und stellt sie dar.",
+      "english": {
+        "conditions": [
+          "The browser displays a page assembled by the presentation service from multiple sources."
+        ],
+        "rationale": "The presentation service assembles the client web page. The browser retrieves and presents that page as an information resource."
+      }
+    },
+    {
+      "sourceCode": "UA-1075",
+      "sourceUuid": "cef94bbc-8278-4066-b01f-403318515fa3",
+      "targetCode": "CR-1149",
+      "targetUuid": "7afbf9a1-68c9-4874-aabc-6fa7b2a82226",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1075",
+          "field": "descriptionEn",
+          "quote": "a web page, image, video or other piece of content"
+        },
+        {
+          "code": "CR-1149",
+          "field": "descriptionEn",
+          "quote": "These edge servers store replicated or cached copies of content and deliver them to users"
+        }
+      ],
+      "conditions": [
+        "Der Browser lädt Seiten oder Medien von einem Verteilserver des Inhaltsanbieters."
+      ],
+      "rationale": "Der Dienst liefert Kopien von Webinhalten an Nutzer aus. Der Browser ruft die adressierten Seiten, Bilder oder Videos ab und zeigt sie an.",
+      "english": {
+        "conditions": [
+          "The browser retrieves pages or media from the content provider’s edge server."
+        ],
+        "rationale": "The delivery service serves copies of web assets to users. The browser retrieves and displays the addressed pages, images or videos."
+      }
+    },
+    {
+      "sourceCode": "UA-1075",
+      "sourceUuid": "cef94bbc-8278-4066-b01f-403318515fa3",
+      "targetCode": "CR-1069",
+      "targetUuid": "97092d44-f057-4d43-9157-f3f3aa45e902",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1075",
+          "field": "descriptionEn",
+          "quote": "An information resource is identified by a Uniform Resource Identifier (URI)"
+        },
+        {
+          "code": "CR-1069",
+          "field": "descriptionEn",
+          "quote": "keeping local copies of requested resources and serving those to the client"
+        }
+      ],
+      "conditions": [
+        "Ein gemeinsamer Cache beantwortet die Ressourcenanfrage des Browsers mit einer gespeicherten Kopie."
+      ],
+      "rationale": "Der Browser fordert identifizierte Netzwerkressourcen an. Der Cache kann dem anfragenden Client eine lokale Kopie liefern.",
+      "english": {
+        "conditions": [
+          "A shared cache answers the browser’s resource request with a stored copy."
+        ],
+        "rationale": "The browser requests identified network resources. The caching service can serve a local copy to the requesting client."
+      }
+    },
+    {
+      "sourceCode": "UA-1202",
+      "sourceUuid": "04bf0201-cefc-434f-bb53-f2c7b6de662b",
+      "targetCode": "BP-1534",
+      "targetUuid": "58916a2b-03e9-40ea-89ca-3124fb5a778c",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "UA-1202",
+          "field": "descriptionEn",
+          "quote": "enter and retrieve information from a computer-managed database"
+        },
+        {
+          "code": "BP-1534",
+          "field": "descriptionEn",
+          "quote": "Information must be organized in a standardized way that makes the information easily discoverable and accessible"
+        }
+      ],
+      "conditions": [
+        "Informationen werden nach einem einheitlichen Datenbankschema erfasst und für den späteren Abruf organisiert."
+      ],
+      "rationale": "Die Anwendung erfasst und erschließt Informationen in einer strukturierten Datenbank. Die Organisation solcher Bestände für Zugriff und Nutzung gehört zum Prozess.",
+      "english": {
+        "conditions": [
+          "Information is entered under a standard database schema and organized for subsequent retrieval."
+        ],
+        "rationale": "The application enters and retrieves information in a structured database. Organizing holdings for access and use forms part of the process."
+      }
+    },
+    {
+      "sourceCode": "UA-1202",
+      "sourceUuid": "04bf0201-cefc-434f-bb53-f2c7b6de662b",
+      "targetCode": "CR-1142",
+      "targetUuid": "61163dbd-4293-4d07-89ab-e91b38473077",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1202",
+          "field": "descriptionEn",
+          "quote": "retrieve information from a computer-managed database"
+        },
+        {
+          "code": "CR-1142",
+          "field": "descriptionEn",
+          "quote": "serve data resources for the consumption of various types of data through common data interfaces"
+        }
+      ],
+      "conditions": [
+        "Die Anwendung liest Datenbankinformationen über eine gemeinsame Datenzugriffsschnittstelle."
+      ],
+      "rationale": "Die Datenbankanwendung stellt ihren Nutzern gespeicherte Informationen bereit. Der Dienst liefert Daten über die gemeinsame Schnittstelle für den Abruf.",
+      "english": {
+        "conditions": [
+          "The application retrieves database information through a shared data access interface."
+        ],
+        "rationale": "The application retrieves stored database information for its users. The data access service provides the shared interface through which those data are read."
+      }
+    },
+    {
+      "sourceCode": "UA-1230",
+      "sourceUuid": "7b3aa558-5d8b-46a2-bf93-144c94c9edfa",
+      "targetCode": "CR-1037",
+      "targetUuid": "e683e3a2-ef50-4da3-b286-2ecf23e21aae",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1230",
+          "field": "descriptionEn",
+          "quote": "extend fax delivery to multiple IP and email addressees"
+        },
+        {
+          "code": "CR-1037",
+          "field": "descriptionEn",
+          "quote": "exchange digital messages (electronic mail or email) from a provider to one or more recipients using a store-and-forward model"
+        }
+      ],
+      "conditions": [
+        "Ein Fax-Gateway übergibt eine Kopie zur Auslieferung per E-Mail an den Nachrichtendienst."
+      ],
+      "rationale": "Die Anwendung beschreibt die Faxzustellung an E-Mail-Empfänger als Option. Der Nachrichtendienst übernimmt in diesem Fall den E-Mail-Abschnitt der Zustellung.",
+      "english": {
+        "conditions": [
+          "A fax gateway hands a copy to the mail service for delivery to email addresses."
+        ],
+        "rationale": "Email is an optional destination for fax delivery. In this configuration the mail service handles the email leg of delivery."
+      }
+    },
+    {
+      "sourceCode": "UA-1230",
+      "sourceUuid": "7b3aa558-5d8b-46a2-bf93-144c94c9edfa",
+      "targetCode": "CO-1041",
+      "targetUuid": "a6fef4f6-40e5-4a5c-a3b0-9ee60e4507dd",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1230",
+          "field": "descriptionEn",
+          "quote": "deliver faxes across Internet Protocol (IP) networks"
+        },
+        {
+          "code": "CO-1041",
+          "field": "descriptionEn",
+          "quote": "transport Internet Protocol (IP) packets between two or more end-points"
+        }
+      ],
+      "conditions": [
+        "Das Fax wird mit Fax over IP zwischen IP-Endpunkten übertragen."
+      ],
+      "rationale": "Die Anwendung unterstützt die Faxübermittlung über IP ausdrücklich. Der Pakettransport befördert bei dieser Betriebsart die IP-Pakete zwischen den Endpunkten.",
+      "english": {
+        "conditions": [
+          "Fax over IP carries the document between IP endpoints."
+        ],
+        "rationale": "The application explicitly supports fax delivery over IP. In this mode the packet transport service carries the IP packets between endpoints."
+      }
+    },
+    {
+      "sourceCode": "UA-1618",
+      "sourceUuid": "f7ef4967-421a-4a87-9098-8e1606b94dc8",
+      "targetCode": "CR-1100",
+      "targetUuid": "b4217d76-3d0e-4f21-9243-cc2a404ce745",
+      "relationType": "USES",
+      "evidence": [
+        {
+          "code": "UA-1618",
+          "field": "descriptionEn",
+          "quote": "manage ontologies stored in backend systems"
+        },
+        {
+          "code": "CR-1100",
+          "field": "descriptionEn",
+          "quote": "machine readable formats that can be interpreted automatically within the service-oriented environment (e.g. XML schemas, ontologies)"
+        }
+      ],
+      "conditions": [
+        "Die in der Anwendung gepflegte Ontologie wird als maschinenlesbare Spezifikation in einem Metadatenrepositorium geführt."
+      ],
+      "rationale": "Die Oberfläche bearbeitet im Backend gespeicherte Ontologien. Das Metadatenrepositorium nennt Ontologien ausdrücklich als gespeicherte maschinenlesbare Spezifikationen.",
+      "english": {
+        "conditions": [
+          "The ontology maintained in the application is held in the metadata repository as a machine-readable specification."
+        ],
+        "rationale": "The user interface manages backend-stored ontologies. The metadata repository explicitly lists ontologies among the machine-readable specifications it stores."
+      }
+    },
+    {
+      "sourceCode": "BR-1005",
+      "sourceUuid": "aca5f0ff-d3d6-4676-9179-80526448e796",
+      "targetCode": "BP-1458",
+      "targetUuid": "e1cf29d2-9506-4bde-9384-630c7a3c8e10",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1005",
+          "field": "descriptionEn",
+          "quote": "undertake internal audit activities"
+        },
+        {
+          "code": "BP-1458",
+          "field": "descriptionEn",
+          "quote": "Financial Risk Management, Internal Control and Audit"
+        }
+      ],
+      "conditions": [
+        "Der Prüfauftrag umfasst finanzielle Risiken oder Kontrollen im Finanzwesen."
+      ],
+      "rationale": "Die interne Revision beurteilt Risiken und die Wirksamkeit von Kontrollen im Prüfungsteil des finanziellen Risikomanagements.",
+      "english": {
+        "conditions": [
+          "The engagement covers financial risks or financial controls."
+        ],
+        "rationale": "The audit role assesses risk exposures and controls in the internal-audit component of financial risk management."
+      }
+    },
+    {
+      "sourceCode": "BR-1035",
+      "sourceUuid": "396d53eb-1937-453d-9e8b-9a0a04928229",
+      "targetCode": "BP-1074",
+      "targetUuid": "6b87602c-2844-41b6-ad17-6cbf7529b4ba",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1035",
+          "field": "descriptionEn",
+          "quote": "guide organizations through the business/mission, information, application and technology changes necessary to implement their strategies"
+        },
+        {
+          "code": "BP-1074",
+          "field": "descriptionEn",
+          "quote": "providing guidance and leadership for architectural activities to ensure consistency and alignment with organizational goals"
+        }
+      ],
+      "conditions": [
+        "Gegenstand ist eine Unternehmens- oder Geschäftsarchitektur, und der Auftrag umfasst die fachliche Steuerung der Architekturarbeit."
+      ],
+      "rationale": "Unternehmensarchitekten begleiten Architekturänderungen zur Umsetzung der Organisationsstrategie. Die fachliche Steuerung dieser Änderungen ist eine Aufgabe des Architekturmanagements.",
+      "english": {
+        "conditions": [
+          "The architecture under management is an enterprise or business architecture and the assignment covers architectural guidance."
+        ],
+        "rationale": "Enterprise architects guide architectural change in pursuit of organizational strategy. That is a defined guidance activity within architecture management."
+      }
+    },
+    {
+      "sourceCode": "BR-1101",
+      "sourceUuid": "eeb5aa1c-36eb-4ae7-8321-944856757f1c",
+      "targetCode": "BP-1911",
+      "targetUuid": "4189bea5-57f8-41a8-9ef6-11537fee5760",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1101",
+          "field": "descriptionEn",
+          "quote": "provide human resources management (recruitment and discharge)"
+        },
+        {
+          "code": "BP-1911",
+          "field": "descriptionEn",
+          "quote": "attract and retain an appropriate and capable workforce"
+        }
+      ],
+      "conditions": [
+        "Der Auftrag im Personalprogramm umfasst die Gewinnung ziviler Beschäftigter."
+      ],
+      "rationale": "Die Personalverwaltung ist ausdrücklich für die Personalgewinnung zuständig und kann im Prozess für Gewinnung und Bindung die Einstellung neuer Beschäftigter übernehmen.",
+      "english": {
+        "conditions": [
+          "The assignment covers recruitment of civilian employees within the workforce programme."
+        ],
+        "rationale": "Recruitment is an explicit personnel administration duty and is the hiring component of recruitment and retention."
+      }
+    },
+    {
+      "sourceCode": "BR-1172",
+      "sourceUuid": "dd6d2c7e-0ec0-4042-9d28-f81864d6ab9f",
+      "targetCode": "BP-1948",
+      "targetUuid": "48b1528a-f513-411d-8660-4b65e6c7d266",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1172",
+          "field": "descriptionEn",
+          "quote": "generate, manage and implement an enterprises risk and issue management processes"
+        },
+        {
+          "code": "BP-1948",
+          "field": "descriptionEn",
+          "quote": "definition, maintenance and continual improvement of an organization’s RM processes"
+        }
+      ],
+      "conditions": [
+        "Die Aufgabe betrifft die Definition oder Pflege des unternehmensweiten Risikomanagementprozesses."
+      ],
+      "rationale": "Die Rolle richtet unternehmensweite Risikoprozesse ein und betreut sie. Definition und Pflege dieser Prozesse gehören zur Governance des Risikomanagements.",
+      "english": {
+        "conditions": [
+          "The work concerns the enterprise risk process itself, including its definition or maintenance."
+        ],
+        "rationale": "The role establishes and manages enterprise risk processes. Defining and maintaining those processes is part of risk management governance."
+      }
+    },
+    {
+      "sourceCode": "BR-1172",
+      "sourceUuid": "dd6d2c7e-0ec0-4042-9d28-f81864d6ab9f",
+      "targetCode": "BP-1277",
+      "targetUuid": "519f8d2e-2ac3-427a-84fa-8f5729a2f94d",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1172",
+          "field": "descriptionEn",
+          "quote": "generate, manage and implement an enterprises risk and issue management processes"
+        },
+        {
+          "code": "BP-1277",
+          "field": "descriptionEn",
+          "quote": "Document Organization’s RM principles, processes, guidance and key metrics"
+        }
+      ],
+      "conditions": [
+        "Beim Entwurf des Risikomanagementrahmens sind die Prozesse und die dazugehörigen Leitlinien festzulegen."
+      ],
+      "rationale": "Wer unternehmensweite Risikoprozesse entwickelt, kann den prozessbezogenen Teil des Risikomanagementrahmens festlegen und dokumentieren.",
+      "english": {
+        "conditions": [
+          "The framework design task covers the organization's risk processes and related guidance."
+        ],
+        "rationale": "A role that creates enterprise risk processes can define and document the process component of the organization's risk management framework."
+      }
+    },
+    {
+      "sourceCode": "BR-1176",
+      "sourceUuid": "7b4dfe3c-440c-4496-a255-5a8e44a3d41a",
+      "targetCode": "BP-1188",
+      "targetUuid": "68b6b8a5-c152-4629-a034-f92e0828de30",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1176",
+          "field": "descriptionEn",
+          "quote": "ensure that products, services, and outputs meet specified requirements and stakeholder expectations"
+        },
+        {
+          "code": "BP-1188",
+          "field": "descriptionEn",
+          "quote": "evaluating whether products, processes, services, and management systems meet applicable standards or technical specifications"
+        }
+      ],
+      "conditions": [
+        "Das Qualitätsteam der Organisation ist mit der Konformitätsbewertung anhand festgelegter Standards betraut."
+      ],
+      "rationale": "Die Konformitätsbewertung prüft Ergebnisse anhand der geltenden Standards. Diese Prüfung gehört zum Aufgabenbereich der Qualitätssicherung innerhalb des Qualitätsmanagements.",
+      "english": {
+        "conditions": [
+          "The organization's quality team is responsible for a conformity assessment against specified standards."
+        ],
+        "rationale": "Conformity assessment checks that outputs meet applicable standards, a specific activity covered by the quality role's responsibility for meeting requirements."
+      }
+    },
+    {
+      "sourceCode": "BR-1253",
+      "sourceUuid": "25c76709-9cdd-40f8-a6b0-9a5a05f9b833",
+      "targetCode": "BP-1929",
+      "targetUuid": "c0ed569b-56f3-4c59-af73-c4560ad8a63a",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1253",
+          "field": "descriptionEn",
+          "quote": "each requirement can be traced throughout the project lifecycle"
+        },
+        {
+          "code": "BP-1929",
+          "field": "descriptionEn",
+          "quote": "definition, documentation, and ongoing maintenance of requirements"
+        }
+      ],
+      "conditions": [
+        "Das Projekt pflegt Zuordnungen von Anforderungen zu Entwurfsunterlagen, Umsetzungsartefakten oder Testnachweisen."
+      ],
+      "rationale": "Die Rolle dokumentiert die Verknüpfungen einzelner Anforderungen mit Entwurf und Umsetzung. Die Pflege dieser Zuordnungen gehört zum fortlaufenden Anforderungsmanagement im Requirements Engineering.",
+      "english": {
+        "conditions": [
+          "The project maintains links from its requirements to design, implementation, or test evidence."
+        ],
+        "rationale": "The traceability role maintains documented links from individual requirements into design and implementation. That work forms part of maintaining the requirements throughout the project."
+      }
+    },
+    {
+      "sourceCode": "BR-1059",
+      "sourceUuid": "e48c65df-32f5-46e4-aff5-c7814c1b356d",
+      "targetCode": "BP-1018",
+      "targetUuid": "501fb235-e3e9-410e-a2df-c3012372b900",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1059",
+          "field": "descriptionEn",
+          "quote": "create, share, and apply organizational knowledge, insights, and expertise"
+        },
+        {
+          "code": "BP-1018",
+          "field": "descriptionEn",
+          "quote": "creation, capturing and sharing of knowledge inside Comunities of Interest"
+        }
+      ],
+      "conditions": [
+        "Die Aufgabe betrifft die Erfassung oder den Austausch von Organisationswissen in einer Fachgemeinschaft."
+      ],
+      "rationale": "Der Katalog beschreibt Activity Management als Erfassung und Weitergabe von Wissen in Fachgemeinschaften. Diese Arbeit gehört unmittelbar zur Wissensmanagementrolle.",
+      "english": {
+        "conditions": [
+          "The activity is the capture or exchange of organizational knowledge within a community of interest."
+        ],
+        "rationale": "The catalogue defines activity management in terms of creating, capturing, and sharing knowledge within communities of interest. Those activities fall directly within the knowledge role."
+      }
+    },
+    {
+      "sourceCode": "BR-1175",
+      "sourceUuid": "bf9c01fc-5823-4ccb-871b-f1c3e5595a21",
+      "targetCode": "BP-1070",
+      "targetUuid": "1f7ba340-1c77-497c-831a-15660b9c7424",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1175",
+          "field": "descriptionEn",
+          "quote": "systematically identifying stakeholders"
+        },
+        {
+          "code": "BP-1070",
+          "field": "descriptionEn",
+          "quote": "identifying key stakeholders along with their concerns and requirements"
+        }
+      ],
+      "conditions": [
+        "Für eine Architekturbeschreibung sind die beteiligten Gruppen und ihre Anliegen zu ermitteln."
+      ],
+      "rationale": "Die Architekturbeschreibung umfasst die Identifizierung der Beteiligten und ihrer Anliegen. Die Rolle kann diese Erhebung übernehmen.",
+      "english": {
+        "conditions": [
+          "The task is to identify the stakeholders and their concerns for an architecture description."
+        ],
+        "rationale": "Stakeholder identification and analysis of stakeholder concerns are explicit steps in developing an architecture description."
+      }
+    },
+    {
+      "sourceCode": "BR-1175",
+      "sourceUuid": "bf9c01fc-5823-4ccb-871b-f1c3e5595a21",
+      "targetCode": "BP-1949",
+      "targetUuid": "802498b6-48e7-4c8a-a953-bdfd1f80a9fc",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1175",
+          "field": "descriptionEn",
+          "quote": "planning and implementing various tasks to engage with them"
+        },
+        {
+          "code": "BP-1949",
+          "field": "descriptionEn",
+          "quote": "organizations communicate and consult with stakeholders"
+        }
+      ],
+      "conditions": [
+        "Der Auftrag im Risikomanagement umfasst die Einbindung und Konsultation der betroffenen Gruppen."
+      ],
+      "rationale": "Im Risikomanagement sind Konsultationen mit Beteiligten vorgesehen. Die Rolle kann diese im Auftrag des Risikoteams organisieren.",
+      "english": {
+        "conditions": [
+          "The risk management assignment covers engagement and consultation with the affected stakeholders."
+        ],
+        "rationale": "Stakeholder consultation is an explicit risk management activity. The stakeholder role can organize this consultation for the risk team."
+      }
+    },
+    {
+      "sourceCode": "BR-1175",
+      "sourceUuid": "bf9c01fc-5823-4ccb-871b-f1c3e5595a21",
+      "targetCode": "BP-1072",
+      "targetUuid": "8a6b5cf3-6852-4d06-ac58-d6972deb4b5e",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1175",
+          "field": "descriptionEn",
+          "quote": "analyzing their needs and expectations"
+        },
+        {
+          "code": "BP-1072",
+          "field": "descriptionEn",
+          "quote": "Key stakeholders are identified, along with their concerns or questions related to the architecture"
+        }
+      ],
+      "conditions": [
+        "Zur Abgrenzung der Architekturbewertung sind die Prioritäten und Fragen der Beteiligten zu erheben."
+      ],
+      "rationale": "Für eine Architekturbewertung sind die Beteiligten und ihre Fragen zu ermitteln. Die Rolle kann die Fragen vor der fachlichen Bewertung erheben.",
+      "english": {
+        "conditions": [
+          "Stakeholder priorities and questions are collected to scope an architecture evaluation."
+        ],
+        "rationale": "Architecture evaluation calls for identifying the people affected and their evaluation questions. The stakeholder role can gather these questions before the technical assessment."
+      }
+    },
+    {
+      "sourceCode": "BR-1215",
+      "sourceUuid": "1f842d84-ac7e-45d7-ab89-0adfb00924c9",
+      "targetCode": "BP-1188",
+      "targetUuid": "68b6b8a5-c152-4629-a034-f92e0828de30",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1215",
+          "field": "descriptionEn",
+          "quote": "evaluate whether project processes conform to established standards and procedures"
+        },
+        {
+          "code": "BP-1188",
+          "field": "descriptionEn",
+          "quote": "evaluating whether products, processes, services, and management systems meet applicable standards or technical specifications"
+        }
+      ],
+      "conditions": [
+        "Die Konformitätsbewertung betrifft einen Projektprozess im Zuständigkeitsbereich der Qualitätssicherung."
+      ],
+      "rationale": "Die Qualitätssicherung prüft Projektprozesse anhand festgelegter Standards. Die Bewertung von Prozessen ist ausdrücklich Teil des Konformitätsmanagements.",
+      "english": {
+        "conditions": [
+          "The conformity assessment examines a project process within the quality assurance mandate."
+        ],
+        "rationale": "Quality assurance staff check whether project processes comply with applicable standards. Conformity management explicitly includes assessment of processes."
+      }
+    },
+    {
+      "sourceCode": "BR-1227",
+      "sourceUuid": "57333384-6745-4d36-8917-0a5dcdd793c6",
+      "targetCode": "BP-2125",
+      "targetUuid": "93078565-8611-453b-8432-c414a5afa021",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1227",
+          "field": "descriptionEn",
+          "quote": "training teachers, and providing access to quality education for diverse populations"
+        },
+        {
+          "code": "BP-2125",
+          "field": "descriptionEn",
+          "quote": "systematic instruction of individuals that will enhance their knowledge and skills"
+        }
+      ],
+      "conditions": [
+        "Lehrkräfte erhalten im örtlichen Bildungsprogramm systematischen Unterricht."
+      ],
+      "rationale": "Die Bildungsrolle bildet Lehrkräfte aus. Die systematische Vermittlung von Kenntnissen und Fähigkeiten an diese Lehrkräfte entspricht dem Bildungsprozess des Katalogs.",
+      "english": {
+        "conditions": [
+          "Teachers receive structured instruction as part of the local education programme."
+        ],
+        "rationale": "The education role trains teachers. Providing systematic instruction to develop teachers' knowledge and skills is an education activity in the catalogue."
+      }
+    },
+    {
+      "sourceCode": "BR-1206",
+      "sourceUuid": "4733a360-d8e7-452f-9c39-aa996b5b32dc",
+      "targetCode": "BP-1165",
+      "targetUuid": "fc41d6a2-5727-4808-9bd6-b01d2c5a95bd",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1206",
+          "field": "descriptionEn",
+          "quote": "develop overarching approaches and objectives for managing change initiatives, aligning them with organizational goals, and ensuring a clear vision for successful change adoption"
+        },
+        {
+          "code": "BP-1165",
+          "field": "descriptionEn",
+          "quote": "define a vision and develop practical ways to enact change"
+        }
+      ],
+      "conditions": [
+        "Das strategische Konzept betrifft die Umsetzung eines organisatorischen Veränderungsvorhabens."
+      ],
+      "rationale": "Die Rolle entwickelt Zielbild und Vorgehen für eine Veränderung. Beim Entwurf eines strategischen Konzepts kann sie ausarbeiten, wie die Organisation diese Veränderung umsetzt.",
+      "english": {
+        "conditions": [
+          "The strategic concept concerns adoption of an organizational change initiative."
+        ],
+        "rationale": "The change strategy role develops a vision and an approach for adopting change. These tasks fit strategic concept development when an organization defines how a change will be realized."
+      }
+    },
+    {
+      "sourceCode": "BR-1222",
+      "sourceUuid": "cf196bfa-fcf9-402e-b69a-0559369ab220",
+      "targetCode": "BP-1842",
+      "targetUuid": "ed4ee785-6000-455d-925d-31f829c1509f",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1222",
+          "field": "descriptionEn",
+          "quote": "develop and maintain stakeholder engagement plans in accordance with stakeholder interest, influence/impact"
+        },
+        {
+          "code": "BP-1842",
+          "field": "descriptionEn",
+          "quote": "benefits realization, stakeholder engagement, financial oversight, and governance"
+        }
+      ],
+      "conditions": [
+        "Für das Programm wird ein Beteiligungsplan geführt, für dessen Pflege die Rolle zuständig ist."
+      ],
+      "rationale": "Das Programmmanagement umfasst ausdrücklich die Einbindung der Beteiligten. Die Rolle kann den zugehörigen Plan anhand ihrer Interessen und Einflussmöglichkeiten pflegen.",
+      "english": {
+        "conditions": [
+          "The programme maintains a stakeholder engagement plan and the role is responsible for that plan."
+        ],
+        "rationale": "Programme management explicitly includes stakeholder engagement. The engagement manager can own the plan for involving programme stakeholders according to their interests and influence."
+      }
+    },
+    {
+      "sourceCode": "BR-1035",
+      "sourceUuid": "396d53eb-1937-453d-9e8b-9a0a04928229",
+      "targetCode": "BP-1068",
+      "targetUuid": "9401757a-595c-4bcf-b150-f66333c09d42",
+      "relationType": "ASSIGNED_TO",
+      "evidence": [
+        {
+          "code": "BR-1035",
+          "field": "descriptionEn",
+          "quote": "conduct enterprise analysis, design, planning, and implementation"
+        },
+        {
+          "code": "BP-1068",
+          "field": "descriptionEn",
+          "quote": "formulating candidate architectures, capturing their key concepts and properties"
+        }
+      ],
+      "conditions": [
+        "Gegenstand des Entwurfs sind alternative Unternehmens- oder Geschäftsarchitekturen."
+      ],
+      "rationale": "Unternehmensarchitekten können bei der Konzeptentwicklung alternative Geschäftsarchitekturen entwerfen und deren wesentliche Merkmale festhalten.",
+      "english": {
+        "conditions": [
+          "The design concerns alternative enterprise or business architectures."
+        ],
+        "rationale": "Enterprise architects can design candidate business architectures and document their main properties during architecture conceptualization."
+      }
+    },
+    {
+      "sourceCode": "CR-1038",
+      "sourceUuid": "ddbcd8b7-259e-4f4d-98fa-22e220dc5f34",
+      "targetCode": "IP-2037",
+      "targetUuid": "ec650212-75de-448d-966b-a750c391baed",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "CR-1038",
+          "field": "descriptionEn",
+          "quote": "governed by policies, directives, standards, profiles and guidelines"
+        },
+        {
+          "code": "IP-2037",
+          "field": "descriptionEn",
+          "quote": "guidelines for implementation"
+        }
+      ],
+      "conditions": [
+        "Die einschlägigen Standards und Profile geben Regeln für den Umgang mit Unternehmensinformationen vor."
+      ],
+      "rationale": "Der Dienst richtet die Informationsverarbeitung ausdrücklich an Standards und Profilen aus. Das Informationsprodukt enthält den anzuwendenden Rahmen und Hinweise zur Umsetzung.",
+      "english": {
+        "conditions": [
+          "The applicable standards and profiles specify rules for handling enterprise information."
+        ],
+        "rationale": "The information service explicitly operates under standards and profiles. The product records the applicable framework and implementation guidance."
+      }
+    },
+    {
+      "sourceCode": "CR-1062",
+      "sourceUuid": "b3ceca11-49b7-472b-b558-c15a7a1aed51",
+      "targetCode": "CR-1063",
+      "targetUuid": "53151cf1-2071-4aa5-a73a-07bb4dc5de9c",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1062",
+          "field": "descriptionEn",
+          "quote": "manage and maintain a video conferencing network"
+        },
+        {
+          "code": "CR-1063",
+          "field": "descriptionEn",
+          "quote": "simultaneous videoconferencing among two or more remote points"
+        }
+      ],
+      "conditions": [
+        "Die Konferenzverwaltung betreut Mehrpunktbesprechungen, die der Videokommunikationsdienst bereitstellt."
+      ],
+      "rationale": "Die Konferenzverwaltung betreut Videositzungen und die beteiligten Systeme. Der Videodienst stellt die von ihr verwalteten Verbindungen und Mehrpunktkonferenzen bereit.",
+      "english": {
+        "conditions": [
+          "The conference manager administers multipoint meetings provided by the video communication service."
+        ],
+        "rationale": "The manager administers video conferences and their systems. The target supplies the two-way and multipoint video calling it manages."
+      }
+    },
+    {
+      "sourceCode": "CR-1075",
+      "sourceUuid": "0b645981-167c-4c40-9358-e77101de0a8b",
+      "targetCode": "CR-1091",
+      "targetUuid": "76e67c8a-1d55-44a7-b9f5-0dc0893bdb66",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1075",
+          "field": "descriptionEn",
+          "quote": "physical or virtualised storage components for persistent storage"
+        },
+        {
+          "code": "CR-1091",
+          "field": "descriptionEn",
+          "quote": "shared physical and/or virtual storage components for data persistence"
+        }
+      ],
+      "conditions": [
+        "Der Datenspeicherdienst bezieht seine persistente Kapazität vom gemeinsamen Infrastrukturspeicher."
+      ],
+      "rationale": "Der Datenspeicherdienst benötigt dauerhaften Zugriff auf Speicherkomponenten. Der Infrastrukturdienst stellt die zugrunde liegenden physischen oder virtuellen Komponenten dafür bereit.",
+      "english": {
+        "conditions": [
+          "The data storage service obtains its persistent capacity from shared infrastructure storage."
+        ],
+        "rationale": "The data service needs access to persistent storage components. The infrastructure service exposes the underlying physical or virtual components for this purpose."
+      }
+    },
+    {
+      "sourceCode": "CR-1086",
+      "sourceUuid": "6143f4be-fb3c-40ac-b38a-4926edc272f2",
+      "targetCode": "CR-1085",
+      "targetUuid": "cbb48a7d-095f-476b-9697-8861d0bb42a1",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1086",
+          "field": "descriptionEn",
+          "quote": "automate the discovery and retrieval of information products"
+        },
+        {
+          "code": "CR-1085",
+          "field": "descriptionEn",
+          "quote": "query not only the original information objects but also any annotations which relate to them"
+        }
+      ],
+      "conditions": [
+        "Eine Suchanfrage soll zusammen mit dem Informationsobjekt auch dessen Annotationen liefern."
+      ],
+      "rationale": "Der Annotationsdienst speichert durchsuchbare Annotationen. Seine Beschreibung nennt Suchanfragen, die Originalobjekte und ihre zugehörigen Annotationen erfassen.",
+      "english": {
+        "conditions": [
+          "The discovery query must return annotations associated with a retrieved information object."
+        ],
+        "rationale": "The annotation service persists searchable annotations and explicitly describes discovery queries spanning original objects and related annotations."
+      }
+    },
+    {
+      "sourceCode": "CR-1198",
+      "sourceUuid": "37e0f1d2-056a-4f48-a168-744d349ff274",
+      "targetCode": "BP-1669",
+      "targetUuid": "4d668504-d236-4a8f-91c7-5b35e6a607be",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "CR-1198",
+          "field": "descriptionEn",
+          "quote": "records as authoritative evidence"
+        },
+        {
+          "code": "BP-1669",
+          "field": "descriptionEn",
+          "quote": "maintain accurate and reliable accounting data and records"
+        }
+      ],
+      "conditions": [
+        "Die internen Finanzkontrollen stützen sich auf verwaltete Buchungsunterlagen als verbindlichen Nachweis."
+      ],
+      "rationale": "Die Finanzkontrolle setzt richtige und verlässliche Buchungsunterlagen voraus. Die Schriftgutverwaltung erhält diese Eigenschaften bei den als Nachweis geführten Unterlagen.",
+      "english": {
+        "conditions": [
+          "Internal financial controls rely on managed accounting records as authoritative evidence."
+        ],
+        "rationale": "Financial control requires accurate and reliable accounting records. Records management maintains evidentiary records with these properties."
+      }
+    },
+    {
+      "sourceCode": "CI-1060",
+      "sourceUuid": "481ac660-228f-4b12-b0c5-6c4ffa39a3f5",
+      "targetCode": "IP-1376",
+      "targetUuid": "42962eb0-51ea-4bbd-9922-eeb11187dd07",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "CI-1060",
+          "field": "descriptionEn",
+          "quote": "Incident Management"
+        },
+        {
+          "code": "IP-1376",
+          "field": "descriptionEn",
+          "quote": "provide incident resolution in agreed times"
+        }
+      ],
+      "conditions": [
+        "Das Störungsmanagement entnimmt die vereinbarte Lösungszeit einer internen Unterstützungsgruppe dem Operational Level Agreement."
+      ],
+      "rationale": "Störungsmanagement gehört zum Dienst. Die Vereinbarung nennt als Beispiel die Verpflichtung von Service Desk und Unterstützungsgruppe zur fristgerechten Störungsbehebung.",
+      "english": {
+        "conditions": [
+          "Incident management obtains the internal support group’s agreed resolution time from an operational level agreement."
+        ],
+        "rationale": "Incident management is part of the service. The agreement explicitly gives the service desk and support group an example of a shared incident-resolution commitment."
+      }
+    },
+    {
+      "sourceCode": "CI-1060",
+      "sourceUuid": "481ac660-228f-4b12-b0c5-6c4ffa39a3f5",
+      "targetCode": "IP-1472",
+      "targetUuid": "625d3193-6818-441b-9c92-bd75c21b0aee",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "CI-1060",
+          "field": "descriptionEn",
+          "quote": "Service Catalog Management, Ordering"
+        },
+        {
+          "code": "IP-1472",
+          "field": "descriptionEn",
+          "quote": "information about all live IT services, including those available for deployment"
+        }
+      ],
+      "conditions": [
+        "Die ITSM-Bestellfunktion schlägt die für einen Kunden angebotenen Dienste im Servicekatalog nach."
+      ],
+      "rationale": "Der Dienst umfasst Katalogverwaltung und Bestellung. Der Katalog führt die verfügbaren Dienste einschließlich der für Kunden sichtbaren und zur Bereitstellung angebotenen Dienste auf.",
+      "english": {
+        "conditions": [
+          "ITSM ordering looks up the services offered to a customer in the service catalogue."
+        ],
+        "rationale": "The service includes catalogue management and ordering. The catalogue supplies the list of live services, including customer-facing services and those available for deployment."
+      }
+    },
+    {
+      "sourceCode": "CR-1138",
+      "sourceUuid": "745030a0-1cfc-4557-a0a5-a71e48317510",
+      "targetCode": "CR-1141",
+      "targetUuid": "a3bb9c22-2b1b-4c4b-9a84-0d352ef61ba9",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1138",
+          "field": "descriptionEn",
+          "quote": "data catalogues and data governance"
+        },
+        {
+          "code": "CR-1141",
+          "field": "descriptionEn",
+          "quote": "services manage the data catalogues to gain a unified view"
+        }
+      ],
+      "conditions": [
+        "Die Datenplattform nutzt den Datensuchdienst zur Pflege ihres Datensatzkatalogs."
+      ],
+      "rationale": "Die Datenplattform nennt Kataloge als Werkzeuge zur Datenverwaltung. Der Datensuchdienst pflegt solche Kataloge und registriert Datensätze mit ihren Metadaten.",
+      "english": {
+        "conditions": [
+          "The data platform uses the discovery service to maintain its catalogue of datasets."
+        ],
+        "rationale": "The data platform names catalogues among its data-management tools. The discovery service maintains these catalogues and registers datasets with metadata."
+      }
+    },
+    {
+      "sourceCode": "CR-1073",
+      "sourceUuid": "b08fa4bc-9038-4303-9f09-5e312a7738e5",
+      "targetCode": "BP-1866",
+      "targetUuid": "30711975-f29b-4467-82c8-58e3a0e1d2c2",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "CR-1073",
+          "field": "descriptionEn",
+          "quote": "encode information in different formats"
+        },
+        {
+          "code": "BP-1866",
+          "field": "descriptionEn",
+          "quote": "converting it into a common format"
+        }
+      ],
+      "conditions": [
+        "Bei der Vorbereitung müssen unterschiedlich codierte Quelldaten in ein einheitliches Format überführt werden."
+      ],
+      "rationale": "Die Datenvorbereitung nennt die Überführung verschieden formatierter Eingaben in ein gemeinsames Format. Der Transformationsdienst kann diese Umwandlung übernehmen.",
+      "english": {
+        "conditions": [
+          "Preparation requires data from differently encoded sources to be converted to one common format."
+        ],
+        "rationale": "Preparing data explicitly includes converting disparate inputs into a common format. The format-transformation service provides this conversion."
+      }
+    },
+    {
+      "sourceCode": "CR-1085",
+      "sourceUuid": "cbb48a7d-095f-476b-9697-8861d0bb42a1",
+      "targetCode": "BP-1866",
+      "targetUuid": "30711975-f29b-4467-82c8-58e3a0e1d2c2",
+      "relationType": "SUPPORTS",
+      "evidence": [
+        {
+          "code": "CR-1085",
+          "field": "descriptionEn",
+          "quote": "metadata, tags, comments, attachments"
+        },
+        {
+          "code": "BP-1866",
+          "field": "descriptionEn",
+          "quote": "tagging it with relevant topics"
+        }
+      ],
+      "conditions": [
+        "Bei der Vorbereitung soll das gesammelte Material vor dem Vergleich nach Themen verschlagwortet werden."
+      ],
+      "rationale": "Der Prozess verschlagwortet Quelldaten anhand relevanter Themen. Der Annotationsdienst ergänzt Informationsobjekte um Schlagwörter und zugehörige Metadaten.",
+      "english": {
+        "conditions": [
+          "Data preparation calls for tagging collected material by topic before comparison."
+        ],
+        "rationale": "The preparation process explicitly tags source data by topic. The annotation service adds tags and associated metadata to information objects."
+      }
+    },
+    {
+      "sourceCode": "CR-1100",
+      "sourceUuid": "b4217d76-3d0e-4f21-9243-cc2a404ce745",
+      "targetCode": "IP-2037",
+      "targetUuid": "ec650212-75de-448d-966b-a750c391baed",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "CR-1100",
+          "field": "descriptionEn",
+          "quote": "store a wide range of standards and specifications that describe the structure, format and definitions of data"
+        },
+        {
+          "code": "IP-2037",
+          "field": "descriptionEn",
+          "quote": "guidelines for implementation"
+        }
+      ],
+      "conditions": [
+        "Das Register übernimmt Standards oder Profile, die maschinenlesbare Datenstrukturen oder Formate vorgeben."
+      ],
+      "rationale": "Das Register speichert Standards für die Struktur und das Format von Daten. Die Produktklasse umfasst Standards und Umsetzungsvorgaben für Systeme und Dienste.",
+      "english": {
+        "conditions": [
+          "The repository ingests standards or profiles that specify machine-readable data structures or formats."
+        ],
+        "rationale": "The repository stores standards describing data structure and format. The information-product class supplies standards and implementation guidance applicable to systems and services."
+      }
+    },
+    {
+      "sourceCode": "CR-1140",
+      "sourceUuid": "b2858a89-6130-4866-8be8-7821ded2c5fe",
+      "targetCode": "IP-1171",
+      "targetUuid": "0decccf9-4144-4340-93e5-2a6a8b07478e",
+      "relationType": "CONSUMES",
+      "evidence": [
+        {
+          "code": "CR-1140",
+          "field": "descriptionEn",
+          "quote": "archiving and destroying data per retention schedules"
+        },
+        {
+          "code": "IP-1171",
+          "field": "descriptionEn",
+          "quote": "subsequent actions (archiving or destruction)"
+        }
+      ],
+      "conditions": [
+        "Die Datenverwaltung liest eine Aufbewahrungs- und Aussonderungsmatrix, um Zeitpunkt und Art der Aussonderung festzulegen."
+      ],
+      "rationale": "Die Datenverwaltung richtet Archivierung und Löschung nach den Aufbewahrungsvorgaben aus. Die Matrix legt die anschließende Behandlung der betreffenden Informationen fest.",
+      "english": {
+        "conditions": [
+          "The data management service reads a retention and disposition matrix to determine when data must be archived or destroyed."
+        ],
+        "rationale": "The service applies retention schedules when archiving or destroying data. The matrix records which subsequent action applies to information."
+      }
+    },
+    {
+      "sourceCode": "CI-1124",
+      "sourceUuid": "514b641a-29ef-448f-9016-d8f6c95620a4",
+      "targetCode": "CR-1063",
+      "targetUuid": "53151cf1-2071-4aa5-a73a-07bb4dc5de9c",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CI-1124",
+          "field": "descriptionEn",
+          "quote": "supplement common collaboration and communications services such as VTC, chat and email"
+        },
+        {
+          "code": "CR-1063",
+          "field": "descriptionEn",
+          "quote": "two-way video transmission between different parties"
+        }
+      ],
+      "conditions": [
+        "Eine telemedizinische Beratung umfasst eine Live-Videokonferenz zwischen dem überweisenden Arzt und einem Facharzt."
+      ],
+      "rationale": "Der Telekonsultationsdienst nennt Videokonferenzen als unterstützten Kommunikationsweg. Der Videokommunikationsdienst stellt die beidseitige Verbindung bereit.",
+      "english": {
+        "conditions": [
+          "A remote clinical consultation includes a live video conference between the referring clinician and a specialist."
+        ],
+        "rationale": "The teleconsultation service names video conferencing as a collaboration channel it supplements. The video communication service provides the two-way connection."
+      }
+    },
+    {
+      "sourceCode": "CR-1149",
+      "sourceUuid": "7afbf9a1-68c9-4874-aabc-6fa7b2a82226",
+      "targetCode": "CR-1069",
+      "targetUuid": "97092d44-f057-4d43-9157-f3f3aa45e902",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1149",
+          "field": "descriptionEn",
+          "quote": "edge servers store replicated or cached copies of content"
+        },
+        {
+          "code": "CR-1069",
+          "field": "descriptionEn",
+          "quote": "keeping local copies of requested resources and serving those to the client"
+        }
+      ],
+      "conditions": [
+        "Die Auslieferung am Netzrand liefert eine zwischengespeicherte Webressource, ohne sie erneut vom Ursprungssystem zu laden."
+      ],
+      "rationale": "Der Auslieferungsdienst nutzt ausdrücklich Kopien im Cache der Edge-Server. Der Cache-Dienst hält diese Kopien vor und bedient daraus Anfragen.",
+      "english": {
+        "conditions": [
+          "Edge delivery serves a cached copy of the requested web resource instead of fetching it from the origin."
+        ],
+        "rationale": "The delivery service explicitly uses cached edge copies. The caching service keeps local copies and serves them in place of another origin request."
+      }
+    },
+    {
+      "sourceCode": "CR-1190",
+      "sourceUuid": "db55ed12-b09a-4e39-acc8-24339a62ed49",
+      "targetCode": "CR-1165",
+      "targetUuid": "7febf310-bf0a-4ef7-aa4f-8458689cbfe1",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1190",
+          "field": "descriptionEn",
+          "quote": "integrate with diverse data sources and pipelines"
+        },
+        {
+          "code": "CR-1165",
+          "field": "descriptionEn",
+          "quote": "data flows, supporting real-time analytics and reporting"
+        }
+      ],
+      "conditions": [
+        "Die Berichterstattung verwendet einen laufend aktualisierten Datensatz aus einer Verarbeitungspipeline."
+      ],
+      "rationale": "Die Berichterstattung bindet Datenpipelines an. Der Pipeline-Dienst stellt ausdrücklich Datenflüsse für Echtzeitanalysen und Berichte bereit.",
+      "english": {
+        "conditions": [
+          "The reporting service consumes a continuously updated dataset delivered by a processing pipeline."
+        ],
+        "rationale": "Reporting integrates with data pipelines. The pipeline service explicitly delivers data flows for real-time analytics and reporting."
+      }
+    },
+    {
+      "sourceCode": "CR-1020",
+      "sourceUuid": "33bb741b-fbc4-4434-89ee-854fa0757147",
+      "targetCode": "CR-1190",
+      "targetUuid": "db55ed12-b09a-4e39-acc8-24339a62ed49",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1020",
+          "field": "descriptionEn",
+          "quote": "transformation of raw data into insights through visualization and reporting"
+        },
+        {
+          "code": "CR-1190",
+          "field": "descriptionEn",
+          "quote": "reports and dynamic visual formats"
+        }
+      ],
+      "conditions": [
+        "Der Data-Science-Dienst übergibt die Darstellung seiner Ergebnisse an einen Berichts- und Visualisierungsdienst."
+      ],
+      "rationale": "Der Data-Science-Dienst nutzt Visualisierungen und Berichte zur Vermittlung seiner Erkenntnisse. Der Zieldienst verarbeitet Daten zu den benötigten Berichten und Darstellungen.",
+      "english": {
+        "conditions": [
+          "The data science service delegates presentation of results to a reporting and visualization service."
+        ],
+        "rationale": "Data science explicitly uses visualization and reporting to convey insights. The target transforms data into reports and visual formats for that purpose."
+      }
+    },
+    {
+      "sourceCode": "CR-1020",
+      "sourceUuid": "33bb741b-fbc4-4434-89ee-854fa0757147",
+      "targetCode": "CR-1001",
+      "targetUuid": "ee535476-7d57-494a-adc6-1b284d23f1f5",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1020",
+          "field": "descriptionEn",
+          "quote": "visualization and reporting, advanced analytics"
+        },
+        {
+          "code": "CR-1001",
+          "field": "descriptionEn",
+          "quote": "applying various data mining or statistical techniques to identify trends and draw insights"
+        }
+      ],
+      "conditions": [
+        "Der Data-Science-Dienst bezieht die statistische Trendanalyse vom Analysedienst."
+      ],
+      "rationale": "Der Quelldienst umfasst vertiefte Analysen. Der Zieldienst ermittelt mit statistischen Verfahren und Data-Mining Trends und Erkenntnisse.",
+      "english": {
+        "conditions": [
+          "Data science obtains statistical trend analysis from the analytics service."
+        ],
+        "rationale": "The source explicitly includes advanced analytics. The target applies statistical techniques and data mining to extract trends and insights."
+      }
     }
   ]
 }

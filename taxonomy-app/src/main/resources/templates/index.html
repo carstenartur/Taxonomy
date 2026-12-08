@@ -1318,6 +1318,11 @@
                             <p id="cataloguePreparationReleaseStatus" class="mb-1"></p>
                             <p id="cataloguePreparationReleaseProcesses" class="small mb-1"></p>
                             <p id="cataloguePreparationReleaseRelations" class="small mb-1"></p>
+                            <p id="cataloguePreparationStandardPlan" class="small mb-1"></p>
+                            <div>
+                                <a id="cataloguePreparationPlanIndex" th:href="@{/api/admin/catalogue-relations/preparations/release/plan}"
+                                   class="small" download hidden th:text="#{catalogue.preparation.planIndex}">Download the standard candidate plan (TSV)</a>
+                            </div>
                             <a id="cataloguePreparationReleaseIndex" th:href="@{/api/admin/catalogue-relations/preparations/release/index}"
                                th:text="#{catalogue.preparation.releaseIndex}" class="small" hidden>Download the release source index</a>
                             <div>
@@ -1351,6 +1356,10 @@
                         <div class="form-check mb-2">
                             <input id="cataloguePreparationReassess" type="checkbox" class="form-check-input">
                             <label for="cataloguePreparationReassess" class="form-check-label" th:text="#{catalogue.preparation.reassess}">Include pairs already reviewed for this catalogue</label>
+                        </div>
+                        <div class="form-check">
+                            <input id="cataloguePreparationUntilComplete" type="checkbox" class="form-check-input" aria-describedby="cataloguePreparationBudgetHint">
+                            <label for="cataloguePreparationUntilComplete" class="form-check-label" th:text="#{catalogue.preparation.untilComplete}">Continue with the selected provider until all remaining pairs are processed</label>
                         </div>
                         <p id="cataloguePreparationBudgetHint" class="form-text" th:text="#{catalogue.preparation.budgetHint}">The budget counts logical model requests. Transport retries may add attempts. Stop pauses after the admitted batch; completed results remain available. Resume retains the original catalogue and model configuration.</p>
                         <div class="d-flex gap-2 flex-wrap mb-2">

@@ -45,18 +45,42 @@ Die lokale Maven-Auslieferungsprüfung nutzt das Profil `verify-catalogue-releas
 
 ## Standard-Ranglisten mitliefern und verifizieren
 
-Der Release-Audit berechnet die lexikalische Suche für die zweisprachige und die englische Arbeitsmappe. Bei sechs Kandidaten je zulässigem Ausgangselement enthält jede Tabelle die 8.958 Zielcodes in ihrer Suchreihenfolge. Für jede Wurzel gilt dieselbe Reihenfolge auch bei einer auf diese Wurzel beschränkten Quellauswahl. Der Tabellenkopf bindet die Eingabedaten der Suche, das Metamodell, die Planerversion, die Lucene-Version und den Tabelleninhalt über Prüfsummen.
+Der Release-Audit berechnet die rein lexikalische Suche mit dem produktiven Lucene-Planer für die zweisprachige und die englische Arbeitsmappe. Jede Rangliste enthält sechs Ziele je zulässigem Ausgangselement (1.493 × 6 = 8.958 gerichtete Paare). Der Tabellenkopf der Rangliste bindet die Eingabedaten der Suche und den Inhalt über Prüfsummen. Eine auf einzelne Quellwurzeln eingeschränkte Auswahl kann dieselbe Reihenfolge verwenden.
 
-Im normalen Prüflauf berechnet der produktive Lucene-Planer beide Listen neu. Der Audit vergleicht die Ressourcen bytegenau und prüft an den resultierenden Paaren auch Richtung, zugelassene Typen, Reihenfolge und die für die Wiederverwendung maßgeblichen Fingerabdrücke.
+Der vollständige Prüfplan ergänzt für jedes rangierte Paar die englischen Namen, den Rang, den Prüfstatus und bei belegten Beziehungen den Beziehungstyp. Die Quelle für `SUPPORTED` ist die versionierte Paketdatei. `INSUFFICIENT_EVIDENCE` setzt eine protokollierte Einzelprüfung für genau diese Richtung voraus. `UNADJUDICATED` bezeichnet einen redaktionell offenen Kandidaten. Der Rang allein begründet keine fachliche Entscheidung.
+
+| Arbeitsmappe | Paare im Plan | Paketvorschläge im Plan | Beleg unzureichend | Offen |
+| --- | ---: | ---: | ---: | ---: |
+| Zweisprachig | 8.958 | 325 | 788 | 7.845 |
+| Englisch | 8.958 | 311 | 437 | 8.210 |
+
+Das Paket selbst enthält 532 Hypothesen über beide Sprachfassungen hinweg. Je nach Ausgabe liegt ein Teil davon außerhalb der jeweiligen sechs Ränge.
+
+### Nach einer redaktionellen Änderung
+
+1. Paket und Prüfprotokoll fertigstellen. Bei einer Änderung der Katalogausgabe oder des Planers zuerst die beiden lexikalischen Ranglisten erneuern. Der Audit schreibt sie mit `-Dcatalogue.generateRankings=true` unter `taxonomy-knowledge/target/catalogue-coverage/candidate-ranks/`. Für diesen Erzeugungslauf auch `-Dcatalogue.generateReviewPlans=true` setzen. Die geprüften Ränge in `taxonomy-knowledge/src/main/resources/data/candidate-ranks/` übernehmen. Anschließend den Prüfplan gegen die jetzt installierten Ränge erzeugen. Bei einer rein redaktionellen Änderung können die vorhandenen Ranglisten verwendet werden.
+2. Beide Prüfpläne und die zugehörigen SHA-256-Manifeste mit dem folgenden Befehl erzeugen.
+3. Die vier Dateien prüfen und als Ressourcen in das Knowledge-Modul übernehmen. Pro Arbeitsmappen-SHA entstehen eine TSV-Datei mit den 8.958 Einzelentscheidungen bzw. offenen Paaren und eine JSON-Datei mit Zählern und Prüfsummen. Bei jeder Sprachfassung muss die Summe der drei Statuszähler die Zahl der Planpaare ergeben.
+4. Den normalen Audit ohne Erzeugungsschalter ausführen. Er berechnet die Ränge erneut, prüft die tatsächlichen Kanten und Belege und vergleicht beide ausgelieferten Tabellen und Manifeste mit den reproduzierten Ressourcen.
+
+Die Befehle für die Schritte 2 bis 4 im Wurzelverzeichnis lauten gemeinsam
 
 ```bash
+./mvnw -o -pl taxonomy-knowledge -am -Dtest=BundledCatalogueCoverageAudit \
+  -Dsurefire.failIfNoSpecifiedTests=false -Dcatalogue.generateReviewPlans=true test
+
+plan_output=taxonomy-knowledge/target/catalogue-coverage/candidate-review
+plan_resources=taxonomy-knowledge/src/main/resources/data/candidate-review
+mkdir -p "$plan_resources"
+cp "$plan_output"/*.tsv "$plan_output"/*.json "$plan_resources"/
+
 ./mvnw -o -pl taxonomy-knowledge -am -Dtest=BundledCatalogueCoverageAudit \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
-Bei einer neuen Katalogausgabe zunächst mit `-Dcatalogue.generateRankings=true` laufen lassen. Der Audit legt beide Dateien unter `taxonomy-knowledge/target/catalogue-coverage/candidate-ranks/` ab. Nach Prüfung in `taxonomy-knowledge/src/main/resources/data/candidate-ranks/` übernehmen und den normalen Prüflauf wiederholen. Die Tests des hier untersuchten Katalogstands nennen auch die erwartete Zahl der Kandidaten. Bei einer geänderten Arbeitsmappe die neue Gesamtzahl und die Überschneidungen fachlich prüfen und diese Erwartungen aktualisieren.
+Der Prüfplan wird unter `GET /api/admin/catalogue-relations/preparations/release/plan` als TSV angeboten. Das JSON-Manifest bindet den SHA-256 der aktiven Arbeitsmappe, der Paketdatei, des redaktionellen Prüfprotokolls, der zugehörigen lexikalischen Rangliste und der Plan-TSV. Beim Laden prüft die Anwendung diese Bindungen und die Statuszähler. Fehlt ein passender, intakter Plan, liefert der Download HTTP 404. Der Plan ist damit offline abrufbar und beschreibt den Auslieferungsstand.
 
-Eine Installation liest die vorbereiteten Ränge beim ersten passenden lokalen Vorbereitungslauf. Bei anderen Suchdaten, einer anderen Kandidatenzahl oder aktiven Embeddings berechnet sie die Kandidaten mit dem bestehenden Verfahren. Fingerabdrücke für lokale Entscheidungen stammen immer aus dem jeweils erfassten Katalog.
+Eine Installation kann mit passender Quellauswahl und sechs Kandidaten je Ausgangselement die mitgelieferten Ränge verwenden. Bei abweichenden Suchdaten, einer anderen Kandidatenzahl oder aktiven Embeddings berechnet sie die Kandidaten erneut. Der lokale Fortschritt einer solchen Vorbereitung wird separat gespeichert.
 
 ## Entscheidungen mit unzureichendem Katalogbeleg
 

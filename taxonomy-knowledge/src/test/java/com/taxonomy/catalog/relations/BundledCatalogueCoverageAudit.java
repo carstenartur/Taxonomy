@@ -130,7 +130,7 @@ class BundledCatalogueCoverageAudit {
         var original = plan(false);
         assertThat(bilingual.published()).isEqualTo(original.published());
         assertThat(bilingual.published().size()).as("published stock pairs in the expanded 25AUG2025 edition")
-                .isGreaterThanOrEqualTo(363);
+                .isGreaterThanOrEqualTo(532);
         assertThat(bilingual.endpointCounts()).isEqualTo(original.endpointCounts());
         var keys = new TreeSet<>(bilingual.candidates().keySet());
         keys.addAll(original.candidates().keySet());
@@ -236,9 +236,12 @@ class BundledCatalogueCoverageAudit {
         for (Plan plan : List.of(bilingual, original)) {
             long lacking = insufficient.stream().filter(plan.candidates()::containsKey).count();
             long selected = plan.published().keySet().stream().filter(plan.candidates()::containsKey).count();
-            long minimumPublishedInPlan = plan == bilingual ? 252L : 245L;
+            long minimumPublishedInPlan = plan == bilingual ? 325L : 311L;
             assertThat(selected).as("published pairs in the pinned plan for workbook %s", plan.workbook())
                     .isGreaterThanOrEqualTo(minimumPublishedInPlan);
+            assertThat(selected + lacking).as("reviewed directions for %s", plan.workbook())
+                    .isGreaterThanOrEqualTo(plan == bilingual ? 1113L : 748L);
+            writeStandardPlan(plan, insufficient, selected, lacking);
             summary.append(plan.workbook()).append(" planned=").append(plan.candidates().size())
                     .append(" publishedInPlan=").append(selected).append(" insufficientInPlan=").append(lacking)
                     .append(" unadjudicatedInPlan=").append(plan.candidates().size() - selected - lacking).append('\n');
@@ -263,6 +266,52 @@ class BundledCatalogueCoverageAudit {
         assertThat(original.candidates()).hasSize(8958);
         assertThat(union).isEqualTo(12690);
         assertThat(shared).isEqualTo(5226);
+    }
+
+    private static void writeStandardPlan(Plan plan, Set<String> insufficient, long supported, long lacking) throws IOException {
+        var table = new StringBuilder("sourceCode\ttargetCode\trank\toutcome\trelationType\tsourceNameEn\ttargetNameEn\n");
+        var sorted = plan.candidates().entrySet().stream().sorted(java.util.Comparator
+                .comparing((Map.Entry<String, Hit> item) -> item.getKey().split("\t", 2)[0])
+                .thenComparingInt(item -> item.getValue().rank())).toList();
+        for (var item : sorted) {
+            var key = item.getKey();
+            var codes = key.split("\t", 2);
+            var type = plan.published().get(key);
+            var outcome = type != null ? "SUPPORTED" : insufficient.contains(key) ? "INSUFFICIENT_EVIDENCE" : "UNADJUDICATED";
+            table.append(String.join("\t", key, Integer.toString(item.getValue().rank()), outcome,
+                    type == null ? "" : type, Endpoint.cell(plan.endpoints().get(codes[0]).english()),
+                    Endpoint.cell(plan.endpoints().get(codes[1]).english()))).append('\n');
+        }
+        var metadata = new LinkedHashMap<String, Object>();
+        metadata.put("workbookSha256", plan.workbook());
+        metadata.put("packSha256", resourceDigest("data/prepared-catalogue-relations-v1.json"));
+        metadata.put("reviewSha256", resourceDigest(CatalogueReleaseCoverage.REVIEW_RESOURCE));
+        metadata.put("ranksSha256", resourceDigest(BundledCandidateRanks.DIRECTORY + plan.workbook() + ".tsv"));
+        metadata.put("tableSha256", StableIdentityHash.sha256(table.toString()));
+        metadata.put("perSource", GUI_PER_SOURCE);
+        metadata.put("total", plan.candidates().size());
+        metadata.put("supported", supported);
+        metadata.put("insufficient", lacking);
+        metadata.put("open", plan.candidates().size() - supported - lacking);
+        var index = new tools.jackson.databind.ObjectMapper().writeValueAsString(metadata) + "\n";
+        var directory = OUTPUT.resolve("candidate-review");
+        Files.createDirectories(directory);
+        for (var file : Map.of(plan.workbook() + ".tsv", table.toString(), plan.workbook() + ".json", index).entrySet()) {
+            var generated = directory.resolve(file.getKey());
+            Files.writeString(generated, file.getValue(), StandardCharsets.UTF_8);
+            if (!Boolean.getBoolean("catalogue.generateReviewPlans")) {
+                assertThat(resourceDigest(CatalogueReleaseCoverage.PLAN_DIRECTORY + file.getKey()))
+                        .as("Install reviewed candidate plan from %s", generated)
+                        .isEqualTo(StableIdentityHash.sha256(file.getValue()));
+            }
+        }
+    }
+
+    private static String resourceDigest(String resource) throws IOException {
+        try (var input = BundledCatalogueCoverageAudit.class.getResourceAsStream("/" + resource)) {
+            assertThat(input).as(resource).isNotNull();
+            return StableIdentityHash.sha256(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+        }
     }
 
     private static String rank(Hit hit) {

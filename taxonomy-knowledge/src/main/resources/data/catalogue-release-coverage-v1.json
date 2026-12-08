@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "workbookSha256": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
-  "relationsPackSha256": "ffee4587d31145df7c0196ecb3aa997768994b89ab6d2ba8618012f6e5d3858e",
+  "relationsPackSha256": "6b5e50540a95b95e87c2d6c61eeadbcd4a944d1271bab07ff6872864be502712",
   "catalogueNodes": 2564,
   "nodesWithSourceReference": 801,
   "businessProcesses": 408,
   "processesWithDescription": 408,
   "processesWithSourceReference": 383,
   "processesWithPublicationEvidence": 39,
-  "publishedRelations": 479,
+  "publishedRelations": 532,
   "relationsWithPublicationEvidence": 86,
   "crosswalk": {
     "modelSha256": "243b44dff358ee420c0a8768f08ca1db2ab25bb52909058f992de751807de534",

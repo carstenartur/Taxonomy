@@ -1,6 +1,23 @@
 # Abdeckung der vorinstallierten C3-Katalogbeziehungen
 
-## Aktuelle Messung vom 8. Dezember 2026 · 479 Hypothesen
+## Messung vom 8. Dezember 2026 · 532 Hypothesen
+
+Beide Arbeitsmappen wurden mit dem produktiven lexikalischen Planer vollständig neu berechnet. Jede enthält 1.493 zulässige Ausgangselemente mit je sechs gerichteten Kandidaten. Der Audit vergleicht Rangfolge, Beziehungsstatus und Originalbelege mit den Paketressourcen.
+
+| Arbeitsmappe | Paare | Mit Vorschlag | Beleg unzureichend | Redaktionell offen |
+|---|---:|---:|---:|---:|
+| Zweisprachiger Standard | 8.958 | 325 | 788 | 7.845 |
+| Englisches Original | 8.958 | 311 | 437 | 8.210 |
+
+Seit dem Stand mit 479 Vorschlägen sind 53 neue bedingte Beziehungen hinzugekommen. Für 84 weitere Ausgangselemente wurden alle sechs Vorschläge des zweisprachigen Plans geprüft (39 Anwendungsgruppen, 22 Rollen und 23 Dienste). Das Prüfprotokoll ist um 525 Zeilen auf 1.063 Einzelentscheidungen gewachsen. 422 der neuen Begründungen dokumentieren unzureichende Belege. Im zweisprachigen Plan sind gegenüber dem Vorstand 39 weitere Vorschläge und 419 weitere zurückgestellte Paare erfasst. Für die Standardinstallation sind damit 458 weitere Richtungen vorab entschieden.
+
+Der zusammengeführte Audit umfasst 12.862 Einzelpaare, darunter 12.690 in mindestens einer der beiden Ranglisten. Von den 532 Vorschlägen liegen 207 außerhalb des zweisprachigen Plans. 166 davon liegen außerhalb beider Pläne. Die Vorschau kann sie über einen passenden Endpunkt finden. Insgesamt 86 Vorschläge haben externe Belegstellen mit 39 beteiligten C3-Prozessen. Der FitSM-Abgleich dokumentiert 17 vollständige, 29 teilweise und 40 offene Zuordnungen.
+
+Ein Beispiel für einen positiven Befund ist die Datenformattransformation bei der Datenvorbereitung (`CR-1073 SUPPORTS BP-1866`). Der Prozess verlangt eine Umwandlung von Quelldaten in ein gemeinsames Format. Ein Gegenbeispiel ist die Unterstützung der Geschäftsmodellentwicklung durch eine Workflow-Anwendung (`UA-1584 → BP-1287`). Der vorgelegte Anwendungstext zum Ausführen von Arbeitsabläufen belegt diese Modellierungstätigkeit nicht.
+
+Für jede Arbeitsmappe wird eine sortierbare TSV mit allen 8.958 Richtungen und ein kleiner Index ausgeliefert. Der reguläre Audit vergleicht alle vier Dateien mit den neu erzeugten Daten. Die Summen im Admin-Endpunkt werden für beide Ausgaben gegen die Zeilen der jeweiligen TSV getestet. Ein Oberflächentest verarbeitet 13 Anfragen bis zum Abschluss bei aktiviertem Gesamtlauf. Eine Antwort ohne zusätzlichen Fortschritt pausiert die Verarbeitung.
+
+## Historischer Prüfstand vom 8. Dezember 2026 · 479 Hypothesen
 
 Mit dem produktiven Planer wurden beide bereitgestellten Arbeitsmappen mit allen Wurzeln und sechs lexikalischen Kandidaten je zulässigem Ausgangselement vollständig abgeglichen. Der Audit vergleicht auch die mitgelieferten Ranglisten mit der zur Prüfung neu berechneten Rangfolge. Der ausgewertete Beziehungsbestand hat die SHA-256-Prüfsumme `ffee4587d31145df7c0196ecb3aa997768994b89ab6d2ba8618012f6e5d3858e`.
 
