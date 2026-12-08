@@ -108,6 +108,7 @@ class SavedScopeExchangeTest {
         for (var altered : List.of(original.replace(CandidateCohort.DECISION_POLARITY_POLICY, "unknown-policy"),
                 original.replace("\"quote\":\"  Archive the report.  \"", "\"quote\":\"Different wording.\""),
                 original.replace("IP-looking-selected", "invented-node"),
+                original.replace("\"root\":\"BP\"", "\"root\":\"IP\""),
                 original.replace("\"targetId\":\"BP-looking-other\"", "\"targetId\":\"IP-looking-selected\""))) {
             assertThat(altered).isNotEqualTo(original);
             for (String path : List.of("/api/scores/import", "/api/scores/export"))

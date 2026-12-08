@@ -168,7 +168,7 @@ public class SavedAnalysisService {
         if (saved.hasCandidateReview() != (saved.getVersion() == SavedAnalysis.CANDIDATE_VERSION))
             throw new IllegalArgumentException("A candidate score file requires version 5 and explicit candidate evidence");
         if (saved.getRelationSearchReport() != null)
-            new SavedCandidateReview(taxonomyService, saved).validate();
+            new SavedCandidateReview(taxonomyService.getRootCodes(), taxonomyService::validateNodeRootMembership, saved).validate();
         saved.validateCoverageEvidence();
         if (saved.getVersion() >= 3 && saved.getAnalysisCoverage() != null && !selectedRoots) {
             for (String code : saved.getAnalysisCoverage().nodes().keySet()) {

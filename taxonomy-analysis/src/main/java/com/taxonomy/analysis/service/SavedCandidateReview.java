@@ -1,6 +1,5 @@
 package com.taxonomy.analysis.service;
 
-import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.CandidateCohort;
 import com.taxonomy.dto.RelationSearchModel.Contribution;
 import com.taxonomy.dto.RelationSearchModel.Edge;
@@ -16,25 +15,26 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 /** Checks portable display evidence on export and import; the file supplies no execution authority. */
 final class SavedCandidateReview {
-    private final TaxonomyService catalogue;
+    private final BiConsumer<String, Set<String>> validateMembership;
     private final SavedAnalysis saved;
     private final String original;
     private final RelationSearchReport report;
     private final Set<String> roots;
     private final Set<String> selected;
-    private final Map<String, String> catalogueRoots = new HashMap<>();
+    private final Map<String, Set<String>> validatedMemberships = new HashMap<>();
     private final Set<String> reviewed = new HashSet<>();
     private final Set<Contribution> contributions = new HashSet<>();
 
-    SavedCandidateReview(TaxonomyService catalogue, SavedAnalysis saved) {
-        this.catalogue = catalogue;
+    SavedCandidateReview(Set<String> roots, BiConsumer<String, Set<String>> validateMembership, SavedAnalysis saved) {
+        this.validateMembership = validateMembership;
         this.saved = saved;
         original = saved.getRequirement();
         report = saved.getRelationSearchReport();
-        roots = catalogue.getRootCodes();
+        this.roots = roots;
         selected = saved.getAnalysisScope() == null ? Set.of() : saved.getAnalysisScope().taxonomyRoots();
     }
 
@@ -122,13 +122,13 @@ final class SavedCandidateReview {
 
     private void code(String code, String declaredRoot) {
         if (code == null || code.isBlank() || code.length() > 256) throw new IllegalArgumentException("Invalid candidate identity");
-        String actualRoot = catalogueRoots.computeIfAbsent(code, id -> {
-            var node = catalogue.getNodeByCode(id);
-            if (node == null) throw new IllegalArgumentException("Unknown candidate catalogue identity: " + id);
-            root(node.getTaxonomyRoot());
-            return node.getTaxonomyRoot();
-        });
-        if (declaredRoot != null && !declaredRoot.equals(actualRoot))
-            throw new IllegalArgumentException("Candidate taxonomy does not match the catalogue: " + code);
+        if (declaredRoot != null) root(declaredRoot);
+        Set<String> allowed = declaredRoot == null ? (selected.isEmpty() ? roots : selected) : Set.of(declaredRoot);
+        Set<String> previous = validatedMemberships.get(code);
+        // A previous narrower membership check proves a broader one, but not the reverse.
+        if (previous == null || !allowed.containsAll(previous)) {
+            validateMembership.accept(code, allowed);
+            validatedMemberships.put(code, allowed);
+        }
     }
 }
