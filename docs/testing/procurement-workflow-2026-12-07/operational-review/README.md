@@ -66,7 +66,7 @@ Die Empfängerdateien wurden offline durch direkten Aufruf der Renderer aus den 
 | Empfängerdatei | Prüfung beim Wiederexport |
 |---|---|
 | Architektur-PDF | 9 A4-Seiten mit Poppler gerendert. Beschriftungen und Zitate auf Seite 2 visuell und als Text kontrolliert. |
-| Word-Architekturbericht und Word-Entscheidungsbericht | Mit LibreOffice als 9 bzw. 14 A4-Seiten gerendert. Beide unterscheiden die vorgemerkte Textstelle vom belegten Zuschlagsschritt und lassen den Rückweg offen. Die Suchbudgetmeldung erscheint auf Deutsch. |
+| Word-Architekturbericht und Word-Entscheidungsbericht | Mit LibreOffice als 10 bzw. 14 A4-Seiten gerendert. Auf Seite 10 des Architekturberichts stehen zwei Glossareinträge mit ihren Quellen und Rückverweisen. Beide unterscheiden die vorgemerkte Textstelle vom belegten Zuschlagsschritt und lassen den Rückweg offen. Die Suchbudgetmeldung erscheint auf Deutsch. |
 | HTML-Entscheidungsbericht | In Chromium geöffnet. Die Pflichtenerfassung ist gesondert beschriftet. Die Berichtsvorlage, die positive Zuschlagsentscheidung und der offene Rückweg sind im gerenderten Text erkennbar. |
 | CSV und Excel des Entscheidungsberichts | Als CSV bzw. XLSX geöffnet. Die Pflichtzeile enthält in beiden Formaten `duty_origin=SOURCE_CANDIDATE`, `status=OPEN`, den Originalsatz und `[267, 336)`. |
 
