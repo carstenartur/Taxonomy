@@ -400,6 +400,12 @@ class DecisionExportScopeTest {
         var raw = new RelationSearchReport(2, StableIdentityHash.sha256("Frozen requirement"), CandidateCohort.REVIEW_POLICY,
                 List.of(accepted, rejected), new RelationSearchModel.Result(List.of(edge), List.of(), List.of(), 0, 0, 0),
                 1, 2, 0, List.of(), "");
+        var unclosed = new RelationSearchModel.Decision(target.id(), RelationSearchModel.Outcome.VERIFIED, "Consumes the original.",
+                "requirement", RelationSearchModel.Necessity.REQUIRED, "", "", "Unclosed claim.", "Open issue?");
+        var disputed = new RelationSearchModel.Edge(contribution, target, "CONSUMES", RelationSearchModel.Direction.OUTGOING, unclosed);
+        var historical = new RelationSearchReport(2, raw.originalSha256(), raw.policy(), raw.sources(),
+                new RelationSearchModel.Result(List.of(disputed), List.of(), List.of(), 0, 0, 0), 1, 2, 0, List.of(), "");
+        assertThat(CandidateTreeEvidence.from("Frozen requirement", 4, historical).relationships()).isEmpty();
         assertThatThrownBy(() -> CandidateTreeEvidence.from("Changed requirement", 4, raw)).isInstanceOf(IllegalArgumentException.class);
         var input = input(Map.of()).withCandidateReview(CandidateTreeEvidence.from("Frozen requirement", 4, raw));
         var report = generate(input, null);

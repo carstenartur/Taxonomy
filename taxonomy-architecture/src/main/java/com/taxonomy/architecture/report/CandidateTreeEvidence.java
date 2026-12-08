@@ -1,7 +1,7 @@
 package com.taxonomy.architecture.report;
 
 import com.taxonomy.dto.CandidateCohort;
-import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.dto.RelationSearchModel.Outcome;
 import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.identity.StableIdentityHash;
@@ -50,13 +50,12 @@ public record CandidateTreeEvidence(Integer admitted, Map<String, Finding> sourc
                     || !requirement.contains(decision.quote()))
                 throw new IllegalArgumentException("Verified relationship does not belong to the source and requirement");
             var from = edge.contribution().source().id();
-            var to = edge.target().id();
             var source = sources.get(from);
             if (source == null || source.contributions().stream().noneMatch(part -> part.quote().equals(edge.contribution().quote())
                     && part.text().equals(edge.contribution().text()) && part.condition().equals(edge.contribution().condition())))
                 throw new IllegalArgumentException("Verified relationship has no reviewed contribution");
-            boolean outgoing = edge.direction() == Direction.OUTGOING;
-            edges.add(new Relation(outgoing ? from : to, edge.type(), outgoing ? to : from,
+            if (!RequirementEvidenceRegister.hasClosedVerifiedClaim(edge, requirement)) continue;
+            edges.add(new Relation(edge.sourceId(), edge.type(), edge.targetId(),
                     decision.quote(), decision.condition(), decision.necessity() == null ? null : decision.necessity().name(),
                     decision.rationale(), decision.alternativeGroup()));
         }
