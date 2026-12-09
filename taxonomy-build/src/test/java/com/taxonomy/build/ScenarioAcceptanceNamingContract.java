@@ -14,6 +14,9 @@ final class ScenarioAcceptanceNamingContract {
     private static final Set<String> TEXT = Set.of("java", "json", "xml", "properties", "md", "html", "yml", "yaml", "js", "mjs", "cjs", "sh", "txt");
     private static final String FIXTURE = "taxonomy-app/src/test/resources/scenarios/flood-information.json";
     private static final String CATALOGUE_BINDING = "\"BR-1228\": \"Civilian Roles\"";
+    private static final Set<String> REFERENCE_CATALOGUES = Set.of(
+            "taxonomy-knowledge/src/main/resources/data/catalogue-release-coverage-v1.json",
+            "taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json");
     static final List<String> SELECTED_TESTS = List.of("ScenarioArchitectureAcceptanceTest", "ScenarioLlmPlaybackTest",
             "ScenarioProcurementQaTest",
             "ReformulationScenarioAcceptanceTest", "ReformulationAuthoredScenarioTest",
@@ -51,6 +54,8 @@ final class ScenarioAcceptanceNamingContract {
     }
 
     static boolean outdated(String relative, String text) {
+        // Quoted sources, publication titles and applicability conditions retain their catalogue terminology.
+        if (REFERENCE_CATALOGUES.contains(relative)) return false;
         if (relative.equals(FIXTURE)) text = text.replace(CATALOGUE_BINDING, "");
         // Historical evidence links are not current product labels. Their captions are still checked.
         if (relative.endsWith(".md")) text = text.replaceAll("\\]\\([^)]*\\)", "](reference)");
