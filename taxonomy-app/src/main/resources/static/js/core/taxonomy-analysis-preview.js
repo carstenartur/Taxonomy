@@ -909,7 +909,7 @@
             const canvas = !graph?.hidden && graph?.querySelector('svg')?.getBoundingClientRect();
             const editor = input.getBoundingClientRect();
             const top = viewport?.offsetTop ?? 0, bottom = top + (viewport?.height ?? window.innerHeight);
-            if (canvas && editor.bottom > top && editor.top < bottom && (canvas.top < top || canvas.bottom > bottom)) {
+            if (canvas && (editor.top < top || editor.bottom > bottom || canvas.top < top || canvas.bottom > bottom)) {
                 if (pairedColumns?.matches === false && window.innerHeight - viewport?.height > 1) fitVisibleEditor();
                 else revealLiveWorkspace();
             }

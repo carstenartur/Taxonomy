@@ -46,15 +46,42 @@
 
     let uploadSequence = 0;
     let reviewedDocument = null;
+    let removePendingButton;
+
+    function showPendingButton(cancel) {
+        const remove = window.AnalysisAdapterApi.pendingButton(statusArea)(cancel);
+        function cleanup() {
+            remove();
+            if (removePendingButton === cleanup) removePendingButton = null;
+        }
+        removePendingButton = cleanup;
+        return cleanup;
+    }
+
     function beginUpload() {
         const sequence = ++uploadSequence;
         const context = window.TaxonomyApiClient.captureContext();
+        removePendingButton?.();
         reviewedDocument = null;
         return { sourceType: typeSelect.selectedOptions?.[0]?.text, ownsControls: () => sequence === uploadSequence,
             isCurrent: () => sequence === uploadSequence && context() };
     }
 
     if (!uploadBtn) return; // Guard: elements not present
+
+    document.querySelectorAll('input[name="importMode"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            ++uploadSequence;
+            reviewedDocument = null;
+            const saved = window.AnalysisAdapterApi?.savedDocument?.();
+            if (saved) window.AnalysisAdapterApi.forgetDocument(saved.token);
+            hideAllResultPanels();
+            removePendingButton?.();
+            statusArea.textContent = '';
+            spinner.classList.add('d-none');
+            uploadBtn.disabled = false;
+        });
+    });
 
     async function restoreDocument() {
         var loader = document.querySelector('script[data-taxonomy-analysis-session]');
@@ -67,8 +94,14 @@
         await (window.TaxonomyAnalysisSession?.whenInitialized?.() || window.TaxonomyAnalysisSessionReady);
         if (uploadSequence) return;
         var saved = window.AnalysisAdapterApi?.savedDocument?.();
-        if (saved?.action === 'extract-ai') uploadAndExtractAi(null,saved);
-        if (saved?.action === 'map-regulation') uploadAndMapRegulation(null,saved);
+        if (saved?.action === 'extract-ai') {
+            document.getElementById('modeAiExtract').checked = true;
+            uploadAndExtractAi(null,saved);
+        }
+        if (saved?.action === 'map-regulation') {
+            document.getElementById('modeRegMap').checked = true;
+            uploadAndMapRegulation(null,saved);
+        }
     }
     restoreDocument().catch(() => {});
 
@@ -152,9 +185,8 @@
         statusArea.innerHTML = '<span class="text-muted">⏳ ' + i18n('docimport.ai.extracting', 'AI is analyzing the document…') + '</span>';
 
         try {
-            var pending = window.AnalysisAdapterApi.pendingButton(statusArea);
-            var result = saved ? await window.AnalysisAdapterApi.resumeDocument(saved,{isCurrent:operation.isCurrent,onPending:pending})
-                : await window.ImportApi.extractDocumentWithAi(formData, operation.isCurrent, pending);
+            var result = saved ? await window.AnalysisAdapterApi.resumeDocument(saved,{isCurrent:operation.isCurrent,onPending:showPendingButton})
+                : await window.ImportApi.extractDocumentWithAi(formData, operation.isCurrent, showPendingButton);
             if (!operation.isCurrent()) return;
             reviewedDocument = {candidates:result.aiCandidates || [], fileName:result.fileName, totalPages:result.totalPages,
                 sourceType:saved ? null : operation.sourceType, sourceArtifactId:result.sourceArtifactId};
@@ -189,9 +221,8 @@
         statusArea.innerHTML = '<span class="text-muted">⏳ ' + i18n('docimport.regmap.mapping', 'Mapping regulation to architecture…') + '</span>';
 
         try {
-            var pending = window.AnalysisAdapterApi.pendingButton(statusArea);
-            var result = saved ? await window.AnalysisAdapterApi.resumeDocument(saved,{isCurrent:operation.isCurrent,onPending:pending})
-                : await window.ImportApi.mapRegulation(formData, operation.isCurrent, pending);
+            var result = saved ? await window.AnalysisAdapterApi.resumeDocument(saved,{isCurrent:operation.isCurrent,onPending:showPendingButton})
+                : await window.ImportApi.mapRegulation(formData, operation.isCurrent, showPendingButton);
             if (!operation.isCurrent()) return;
             var matches = result.matches || [];
 

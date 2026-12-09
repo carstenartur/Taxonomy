@@ -2224,6 +2224,7 @@ test('document review lets readers select either extracted candidate by its requ
         for (const [mode, panelId, previousId] of [['extract','docCandidateReviewPanel','docAiResultPanel'],
             ['ai-extract','docAiResultPanel','docCandidateReviewPanel']]) {
             await page.locator('input[name="importMode"][value="' + mode + '"]').check();
+            assert.equal(await page.locator('#' + previousId).isVisible(), false, 'switching method immediately closes the previous review');
             await page.locator('#docImportUploadBtn').click();
             const panel = page.locator('#' + panelId);
             await panel.locator('input[type="checkbox"]').first().waitFor();
@@ -2375,6 +2376,7 @@ test('reload during the first physical document request discovers the admitted o
         await page.reload();
         await mountDocumentImport(page,'en',true);
         await cancel.waitFor();
+        assert.equal(await page.locator('#modeRegMap').isChecked(), true);
         assert.equal(await page.evaluate(() => window.AnalysisAdapterApi.savedDocument().id),id);
         completed = true;
         await page.waitForFunction(() => document.querySelector('#docRegMapTableBody')?.textContent.includes('CP'));
@@ -3345,6 +3347,35 @@ test('the desktop catalogue toolbar exposes the selected surface without moving 
         await live.uncheck();
         assert.ok(Math.abs((await tree.evaluate(topInPane)) - readingTree) < 1,
             'Closing the preview also preserves a newly chosen reading position in the catalogue view');
+    } finally { await finish(page); }
+});
+
+test('a first diagram brings the active editor into a short viewport after a layout change', async () => {
+    const page = await liveWritingPage({width:640,height:360});
+    try {
+        await page.evaluate(() => {
+            const preview = window.AnalysisApi.preview;
+            window.AnalysisApi.preview = async payload => {
+                await new Promise(resolve => {window.releaseFirstDiagram = resolve;});
+                return preview(payload);
+            };
+        });
+        await page.locator('#analysisPreviewLive').check();
+        const input = page.locator('#businessText');
+        await input.fill('Das Gremium erstellt den Bewertungsbericht.');
+        await page.waitForFunction(() => window.releaseFirstDiagram);
+        // A layout update can push the focused editor below the fold before the first result arrives.
+        await input.evaluate(el => {
+            document.documentElement.style.overflowAnchor = 'none';
+            el.parentElement.style.paddingTop = innerHeight + 'px';
+        });
+        assert.ok((await input.boundingBox()).y >= 360);
+        await page.evaluate(() => window.releaseFirstDiagram());
+        await expect(page.locator('#analysisPreviewGraph .impact-map-node').first()).toBeVisible();
+        await expect(input).toBeFocused();
+        const result = await page.evaluate(measureWritingViewport);
+        assert.equal(result.input.visibleH, result.input.h, JSON.stringify(result));
+        assert.equal(result.canvas.visibleH, result.canvas.h, JSON.stringify(result));
     } finally { await finish(page); }
 });
 
