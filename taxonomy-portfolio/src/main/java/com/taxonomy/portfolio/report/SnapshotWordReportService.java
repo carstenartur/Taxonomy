@@ -165,7 +165,9 @@ public class SnapshotWordReportService {
                     + " · " + labels.sourceGraphDigest() + ": " + selection.sourceGraphSha256();
         }
         var coverage = decision.scope().analysisCoverage();
-        if (coverage != null) reportScope += " · " + labels.catalogueAssessmentCoverage(coverage);
+        var review = decision.scope().decisionTree().candidateReview();
+        if (review != null) reportScope += " · " + review.summary(labels.german());
+        else if (coverage != null) reportScope += " · " + labels.catalogueAssessmentCoverage(coverage);
         var gaps = new LinkedHashSet<String>();
         gaps.addAll(decision.warnings());
         gaps.addAll(p.warnings());

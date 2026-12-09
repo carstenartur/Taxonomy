@@ -19,12 +19,34 @@
         const snapshot = copy(data), roots = new Set(options.roots || []);
         const nodes = (snapshot.nodes || []).filter(node => !roots.size || roots.has(node.taxonomyRoot));
         const codes = new Set(nodes.map(node => node.code));
+        const associations = (snapshot.associations || []).filter(pair => codes.has(pair.sourceCode) && codes.has(pair.targetCode));
+        const sharedTerms = new Map();
+        for (const pair of associations) {
+            for (const code of [pair.sourceCode, pair.targetCode]) {
+                if (!sharedTerms.has(code)) sharedTerms.set(code, new Set());
+                for (const term of pair.sharedTerms || []) sharedTerms.get(code).add(term);
+            }
+        }
+        const fragmentSources = new Map();
+        for (const fragment of snapshot.architectureFragments || []) {
+            if (fragment.status !== 'SUGGESTED') continue;
+            for (const candidate of fragment.candidates || []) {
+                if (!codes.has(candidate.code)) continue;
+                const span = fragment.roles?.find(role => role.id === candidate.role)?.evidence;
+                const exact = span && Number.isInteger(span.start) && Number.isInteger(span.end)
+                    && span.start >= 0 && span.end > span.start && span.end <= (options.requirement?.length || 0)
+                    && options.requirement.slice(span.start, span.end) === span.exactText;
+                if (!fragmentSources.has(candidate.code)) fragmentSources.set(candidate.code, []);
+                fragmentSources.get(candidate.code).push({id:fragment.id, role:candidate.role, quote:exact ? span.exactText : null});
+            }
+        }
         const includedElements = nodes.filter(node => node.architectureCandidate === true).map(node => ({
             nodeCode: node.code, taxonomySheet: node.taxonomyRoot,
             title: (String(options.language || 'en').toLowerCase().startsWith('de')
                 ? node.nameDe || node.nameEn : node.nameEn || node.nameDe) || node.code,
             localMatchScore: numeric(node.score, 100), assessedRelevance: null, assessmentLabel: null,
-            assessmentState: 'UNREVIEWED', ...(node.catalogueOrigin ? {catalogueOrigin: node.catalogueOrigin} : {}),
+            assessmentState: 'UNREVIEWED', retrievalMethod: snapshot.method,
+            matchedTerms: [...(sharedTerms.get(node.code) || [])], fragmentSources: fragmentSources.get(node.code) || [], ...(node.catalogueOrigin ? {catalogueOrigin: node.catalogueOrigin} : {}),
             ...(node.catalogueTerm ? {catalogueTerm: node.catalogueTerm} : {}),
             retrievalProvenance: node.retrievalProvenance || 'DIRECT', sourceOrder: node.sourceOrder
         }));
@@ -44,7 +66,7 @@
         relationships.forEach(edge => include(edge, 'RECORDED'));
         hypotheses.forEach(edge => include(edge, 'PREPARED'));
         return freeze({...snapshot, nodes, relationships,
-            associations: (snapshot.associations || []).filter(pair => codes.has(pair.sourceCode) && codes.has(pair.targetCode)),
+            associations,
             preparedFocus: snapshot.preparedFocus ? {...snapshot.preparedFocus, hypotheses} : null,
             sourceKey: options.sourceKey, textVersion: options.textVersion,
             includedElements, includedRelationships: [...edges.values()]});
@@ -55,9 +77,37 @@
         return freeze({...model, includedElements: model.includedElements.map(node => {
             const assessment = Object.hasOwn(assessments, node.nodeCode) ? assessments[node.nodeCode] : null;
             return {...node, assessmentLabel: assessment?.label || null,
+                reviewReason: assessment?.reason || '', reviewQuestion: assessment?.question || '',
+                reviewContributions: copy(assessment?.contributions || []),
                 assessmentState: !assessment ? 'UNREVIEWED' : assessmentStates.has(assessment.state) ? assessment.state : 'UNKNOWN',
                 assessedRelevance: numeric(assessment?.relevance, 1)};
         })});
+    }
+
+    // Labels identify the provenance of each original statement, even for a scoreless or negative review.
+    function reasonRows(node, translate) {
+        const method = {CATALOGUE_LEXICAL:'lexical', CATALOGUE_ONNX:'semantic', CATALOGUE_HYBRID:'hybrid'}[node.retrievalMethod];
+        const origin = {ARCHITECTURE_FRAGMENT:'fragment', PREPARED_RELATION:'prepared', ANCESTOR:'ancestor'}[node.retrievalProvenance];
+        const rows = [[translate('reason.origin'), translate('reason.' + (origin || method || 'catalogue'))]];
+        function add(key, value) {
+            if (typeof value === 'string' && value.trim()) rows.push([translate(key), value]);
+        }
+        if (node.matchedTerms?.length) add('reason.terms', node.matchedTerms.join(', '));
+        for (const source of node.fragmentSources || []) {
+            add('reason.fragmentRole', [source.id, source.role].filter(Boolean).join(' · '));
+            add('reason.fragmentQuote', source.quote);
+        }
+        const retrievalRows = rows.length;
+        add('reason.rationale', node.reviewReason);
+        for (const part of node.reviewContributions || []) {
+            add('reason.contribution', part.text);
+            add('reason.quote', part.quote);
+            add('reason.condition', part.condition);
+        }
+        add('reason.question', node.reviewQuestion);
+        if (rows.length === retrievalRows) rows.push([translate('reason.assessment'), translate(node.assessmentState === 'UNREVIEWED'
+            ? 'reason.unreviewed' : 'reason.noRecordedText')]);
+        return rows;
     }
 
     // These questions change only the admitted presentation. They never retrieve,
@@ -115,5 +165,5 @@
         return hypothesis.modelFingerprint === 'bundled-editorial-v1'
             ? 'analysis.preview.bundledSource' : 'analysis.preview.localSource';
     }
-    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, perspective, formatLocalScore, preparedSourceKey});
+    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, perspective, formatLocalScore, reasonRows, preparedSourceKey});
 }());

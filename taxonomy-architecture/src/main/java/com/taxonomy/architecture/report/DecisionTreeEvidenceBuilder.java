@@ -1,10 +1,11 @@
 package com.taxonomy.architecture.report;
 
-import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.dto.AnalysisScoreDetail;
+import com.taxonomy.dto.RequirementNodeAssessment;
 
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport.*;
 import com.taxonomy.reporting.api.document.DecisionTreeOverview;
-import com.taxonomy.reporting.api.document.DecisionTreeOverview.DecisionTreeRow;
+import com.taxonomy.reporting.api.document.DecisionTreeOverview.*;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import java.util.*;
 import static com.taxonomy.reporting.api.document.DecisionTreeOverview.bookmark;
@@ -16,38 +17,73 @@ public final class DecisionTreeEvidenceBuilder {
     /** Include rejected roots and missing alternatives even when they do not create a positive chapter. */
     public static DecisionTreeOverview fromEvidence(List<TaxonomyNodeDto> tree, Map<String, Double> scores,
             List<DecisionChapter> chapters, Set<String> roots, boolean german) {
+        return fromEvidence(tree, scores, chapters, roots, german, Map.of(), Map.of(), Map.of(), null);
+    }
+
+    public static DecisionTreeOverview fromEvidence(List<TaxonomyNodeDto> tree, Map<String, Double> scores,
+            List<DecisionChapter> chapters, Set<String> roots, boolean german, Map<String, AnalysisScoreDetail> scoreDetails,
+            Map<String, Finding> findings, Map<String, List<RequirementNodeAssessment>> assessments, ReviewCounts review) {
         var chapterByCode = new HashMap<String, DecisionChapter>();
         chapters.forEach(chapter -> chapterByCode.put(chapter.parentCode(), chapter));
+        var values = new HashMap<>(findings);
+        scoreDetails.forEach((code, detail) -> {
+            if (unresolvedProduct(detail))
+                values.putIfAbsent(code, new Finding(State.WEIGHT_UNKNOWN, detail.rawScore(), null, null, List.of(), List.of()));
+        });
+        assessments.forEach((code, claims) -> values.compute(code, (key, finding) ->
+                (finding == null ? new Finding(State.ASSESSED) : finding).withAssessments(claims)));
         var included = new HashSet<String>();
-        for (var root : tree) if (roots.contains(root.getCode())) includeEvidence(root, scores, included, true);
+        for (var root : tree) if (roots.contains(root.getCode())) includeEvidence(root, scores, values, included, true);
         var rows = new ArrayList<DecisionTreeRow>();
         for (var root : tree) if (roots.contains(root.getCode()))
-            appendEvidence(root, 0, included, scores, chapterByCode, rows, german);
-        return new DecisionTreeOverview(rows, List.of());
+            appendEvidence(root, 0, included, scores, chapterByCode, rows, german, scoreDetails, values, review != null);
+        return new DecisionTreeOverview(rows, List.of(), review);
     }
 
     private static boolean includeEvidence(TaxonomyNodeDto node, Map<String, Double> scores,
-            Set<String> included, boolean required) {
-        boolean keep = required || scores.containsKey(node.getCode());
+            Map<String, Finding> findings, Set<String> included, boolean required) {
+        boolean keep = required || scores.containsKey(node.getCode()) || findings.containsKey(node.getCode());
         for (var child : node.getChildren() == null ? List.<TaxonomyNodeDto>of() : node.getChildren())
-            keep |= includeEvidence(child, scores, included, scores.getOrDefault(node.getCode(), 0d) > 0);
+            keep |= includeEvidence(child, scores, findings, included, scores.getOrDefault(node.getCode(), 0d) > 0);
         if (keep) included.add(node.getCode());
         return keep;
     }
 
     private static void appendEvidence(TaxonomyNodeDto node, int depth, Set<String> included,
             Map<String, Double> scores, Map<String, DecisionChapter> chapters, List<DecisionTreeRow> rows,
-            boolean german) {
+            boolean german, Map<String, AnalysisScoreDetail> details, Map<String, Finding> findings, boolean candidateReview) {
         if (!included.contains(node.getCode())) return;
         var children = node.getChildren() == null ? List.<TaxonomyNodeDto>of() : node.getChildren();
         var chapter = chapters.get(node.getCode());
         String title = german ? node.getNameDe() : node.getNameEn();
         if (title == null || title.isBlank()) title = node.getNameEn();
         if (title == null || title.isBlank()) title = node.getCode();
-        rows.add(new DecisionTreeRow(depth, node.getCode(), title, scores.get(node.getCode()),
-                disposition(scores.get(node.getCode()), children.isEmpty()),
-                chapter == null ? null : chapter.number(), chapter == null ? null : bookmark(chapter)));
-        for (var child : children) appendEvidence(child, depth + 1, included, scores, chapters, rows, german);
+        Double score = scores.get(node.getCode());
+        Finding finding = findings.get(node.getCode());
+        var detail = details.get(node.getCode());
+        Disposition disposition = disposition(score, children.isEmpty());
+        if (unresolvedProduct(detail)) {
+            finding = finding.withUnknownWeight(detail.rawScore());
+            score = null;
+            disposition = Disposition.NOT_EVALUATED;
+        } else if (score != null && score > 0 && !children.isEmpty()
+                && children.stream().noneMatch(child -> scores.getOrDefault(child.getCode(), 0d) > 0)) {
+            boolean evaluated = children.stream().allMatch(child -> scores.containsKey(child.getCode())
+                    && !unresolvedProduct(details.get(child.getCode())));
+            disposition = evaluated ? Disposition.SELECTED_PARENT : Disposition.CHILDREN_OPEN;
+            if (finding == null) finding = new Finding(evaluated ? State.STOPPED : State.CHILDREN_OPEN);
+        } else if (candidateReview && score == null) {
+            if (finding == null) finding = new Finding(State.CONTEXT);
+            disposition = finding.state() == State.CONTEXT ? Disposition.NAVIGATION : Disposition.CANDIDATE_REVIEW;
+        }
+        rows.add(new DecisionTreeRow(depth, node.getCode(), title, score, disposition,
+                chapter == null ? null : chapter.number(), chapter == null ? null : bookmark(chapter), null, finding));
+        for (var child : children) appendEvidence(child, depth + 1, included, scores, chapters, rows, german,
+                details, findings, candidateReview);
+    }
+
+    private static boolean unresolvedProduct(AnalysisScoreDetail detail) {
+        return detail != null && detail.isProductSuitability() && detail.parentScore() == null;
     }
 
     private static Disposition disposition(Double score, boolean leaf) {

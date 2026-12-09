@@ -284,6 +284,7 @@ class PortfolioUiAcceptanceIT {
         fill("changeReason","Clarify requirement 9 after requirement 10 was completed");
         click(By.cssSelector("#newVersionForm button[type='submit']"));
         click(By.cssSelector("#newVersionForm .modal-body > .requirement-intake-review > [data-intake-choice='CHANGE']"));
+        click(By.cssSelector("#newVersionForm button[type='submit']"));
         try {
             wait.until(textPresent(By.id("currentText"),"supplier clarifications"));
         } catch (RuntimeException failure) {
@@ -483,6 +484,7 @@ class PortfolioUiAcceptanceIT {
         fill(modal, "requirementText", text);
         modal.findElement(By.cssSelector("button[type='submit']")).click();
         click(By.cssSelector("#requirementForm [data-intake-choice='NEW']"));
+        click(By.cssSelector("#requirementForm button[type='submit']"));
         waitForModalClosed("requirementModal");
         waitUntilPortfolioIdle();
         wait.until(textPresent(By.cssSelector("#requirementsTable tbody"), key));

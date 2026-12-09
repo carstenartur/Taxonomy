@@ -3199,6 +3199,52 @@ test('live status distinguishes the three captured Hannover fragment nodes from 
     } finally { await finish(page); }
 });
 
+test('live graph and tree show source-bound reasons and hand off only the reviewed wording', async () => {
+    const page = await liveWritingPage({width:1366,height:768});
+    try {
+        await page.evaluate(() => {
+            const provider = document.getElementById('providerSelect');
+            provider.add(new Option('Review model','CUSTOM_OPENAI',true,true));
+            document.getElementById('analyzeBtn').disabled = false;
+            window.TaxonomyState = {};
+            window.TaxonomyAnalysisSession = {state:() => ({ready:true,workspaceId:'fixture'})};
+            window.TaxonomyAnalysisRecovery = {startPlan:() => ({kind:'NEW'}), startManagedAnalysis(job) {
+                job.bind('review',() => {});
+                const report = {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+                    {node:{id:'BP-1'},rationale:'Der Prozess liefert den Bericht.',question:'Wer prüft?',
+                        contributions:[{text:'Erzeugt den Bericht',quote:'Der Bericht <A> wird erstellt.',condition:'Nach Freigabe'}]}]};
+                window.TaxonomyState.currentRelationSearchReport = report;
+                job.present('review',{status:'PARTIAL',relationSearchReport:report});
+            }};
+            document.getElementById('viewDecision').addEventListener('click',() => {window.openedDecision = true;});
+        });
+        const live = page.locator('#analysisPreviewLive'), input = page.locator('#businessText');
+        await live.check(); await input.fill('Der Bericht <A> wird erstellt.');
+        const graph = page.locator('#analysisPreviewGraph');
+        await graph.locator('[data-node-id="BP-1"]').click();
+        const graphDetails = graph.locator('.impact-map-details');
+        await expect(graphDetails).toContainText('kombinierte Katalogsuche');
+        await page.locator('#analysisPreviewRefine').click();
+        await expect(graphDetails).toContainText('Der Bericht <A> wird erstellt.');
+        await expect(graphDetails).toContainText('Wer prüft?');
+        await page.locator('#analysisPreviewTreeButton').click();
+        const reason = page.locator('#analysisPreviewTree summary[aria-label="Begründung für BP-1"]');
+        await reason.press('Enter');
+        const details = reason.locator('..');
+        await expect(details).toContainText('Nach Freigabe');
+        await expect(details.locator('dd').filter({hasText:'Der Bericht <A> wird erstellt.'})).toBeVisible();
+        await page.locator('#analysisPreviewDecision').click();
+        await expect(live).not.toBeChecked();
+        assert.equal(await page.evaluate(() => window.openedDecision),true);
+        await live.check();
+        await reason.press('Enter');
+        await expect(reason.locator('..')).toContainText('Der Prozess liefert den Bericht.');
+        await input.fill('Ein anderer Prozess');
+        await expect(page.locator('#analysisPreviewDecision')).toBeHidden();
+        await expect(page.locator('#analysisPreviewTree')).not.toContainText('Der Prozess liefert den Bericht.');
+    } finally {await finish(page);}
+});
+
 test('empty live preview leads from the editor to the source options and the available full analysis', async () => {
     const page = await liveWritingPage({width: 390, height: 844});
     try {

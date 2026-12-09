@@ -165,6 +165,9 @@
 .taxonomy-browser-body:has(> [data-view-rendered="summary"]) > .summary-legend {
     display: flex;
 }
+.taxonomy-browser-body:has(> [data-view-rendered="decision"][data-candidate-review]) > .decision-legend {
+    display: none;
+}
 .decision-legend .legend-box { color: var(--decision-map-text); border-color: var(--decision-rank-stroke); }
 .decision-legend .rank-first { background: var(--decision-rank-1-surface); }
 .decision-legend .rank-second { background: var(--decision-rank-2-surface); }

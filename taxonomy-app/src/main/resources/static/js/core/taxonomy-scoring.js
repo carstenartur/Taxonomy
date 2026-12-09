@@ -91,6 +91,11 @@
             && !Number.isFinite(detail.effectiveRelevance);
     }
 
+    function productWeightUnknown(detail) {
+        return isProductScore(detail) && detail.parentScore === null && productParentScore(detail) === null
+            && detail.effectiveRelevance === 0 && Number.isFinite(detail.rawScore);
+    }
+
     function effectiveProductScore(rawScore, detail) {
         var parentScore = productParentScore(detail);
         if (parentScore === null) return 0;
@@ -135,6 +140,11 @@
                     ? 'Eignung ' + scoreText(raw) + '% · effektive Relevanz ausstehend'
                     : 'Suitability ' + scoreText(raw) + '% · effective relevance pending';
             }
+            if (productWeightUnknown(detail)) {
+                return isGermanLocale()
+                    ? 'Eignung ' + scoreText(raw) + '% · effektive Relevanz offen (Familienbewertung fehlt)'
+                    : 'Suitability ' + scoreText(raw) + '% · effective relevance unknown (family score missing)';
+            }
             return isGermanLocale()
                 ? 'Eignung ' + scoreText(raw) + '% · effektiv ' + scoreText(effective) + '/100'
                 : 'Suitability ' + scoreText(raw) + '% · effective ' + scoreText(effective) + '/100';
@@ -148,6 +158,9 @@
                 return isGermanLocale()
                     ? 'Produkteignung: ' + scoreText(raw) + ' Prozent, effektive Relevanz ausstehend'
                     : 'Product suitability: ' + scoreText(raw) + ' percent, effective relevance pending';
+            }
+            if (productWeightUnknown(detail)) {
+                return scoreLabel(code, effective, raw, detail);
             }
             return isGermanLocale()
                 ? 'Produkteignung: ' + scoreText(raw)
@@ -530,8 +543,16 @@
         S.lastAnalysisStatus = result.status || 'UNKNOWN';
         S.storedBusinessText = text;
         S.lastAnalyzedText = text;
-        if (result.architectureView || replacesDerivedEvidence) S.currentArchView = workingView || null;
+        if (result.architectureView || !options.recoveryManaged || replacesDerivedEvidence) S.currentArchView = workingView || null;
         window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, result.tree, result.modelBinding);
+        // Relation evidence is a result in its own right, not an optional diagram attachment.
+        var hasRelationEvidence = Object.prototype.hasOwnProperty.call(result, 'relationSearchReport')
+            || (result.architectureView && Object.prototype.hasOwnProperty.call(
+                result.architectureView, 'relationSearchReport'));
+        if (!options.recoveryManaged || hasRelationEvidence || replacesDerivedEvidence) {
+            acceptRelationSearchReport(result, workingView);
+        }
+
         B().renderView(S.taxonomyData, S.currentScores);
 
         console.log('[Taxonomy] Analysis result:', result);
@@ -595,14 +616,6 @@
             warnings: result.warnings || [],
             status: result.status
         });
-
-        // Relation evidence is a result in its own right, not an optional diagram attachment.
-        var hasRelationEvidence = Object.prototype.hasOwnProperty.call(result, 'relationSearchReport')
-            || (result.architectureView && Object.prototype.hasOwnProperty.call(
-                result.architectureView, 'relationSearchReport'));
-        if (!options.recoveryManaged || hasRelationEvidence || replacesDerivedEvidence) {
-            acceptRelationSearchReport(result, workingView);
-        }
 
         // Render architecture view if present
         if (result.architectureView) {
@@ -780,7 +793,7 @@
             }
             resultHandled = true;
             refinement?.present(operationId, {status:result.status, scores:S.currentEffectiveScores,
-                architecture:Boolean(result.architectureView), relationSearchReport:relationSearchReportFrom(result)});
+                reasons:result.reasons || {}, architecture:Boolean(result.architectureView), relationSearchReport:relationSearchReportFrom(result)});
             return acceptedResult;
         }
         var progress = window.TaxonomyAnalysisProgress.start(operationId, function (snapshot) {
@@ -792,7 +805,7 @@
                 var previousDetails = S.currentScoreDetails || {};
                 applyLocalRawScores(options.continuation
                     ? Object.assign({}, previousRaw, snapshot.rawScores || {}) : snapshot.rawScores || {}, true, true, true);
-                refinement?.present(operationId, {status:'IN_PROGRESS', scores:S.currentEffectiveScores, details:S.currentScoreDetails});
+                refinement?.present(operationId, {status:'IN_PROGRESS', scores:S.currentEffectiveScores, details:S.currentScoreDetails, reasons:snapshot.reasons || {}});
                 mergeSiblingAssessmentReviews(snapshot.siblingAssessmentReviews);
                 var reasonChanges = mergeAnalysisReasons(snapshot.reasons, snapshot.nodeAssessments);
                 options.rememberProgressEvidence?.();
@@ -1720,6 +1733,7 @@
     }
 
     function acceptRelationSearchReport(evidence, workingView) {
+        S.currentCandidateCohortSize = evidence?.candidateCohortSize ?? null;
         S.currentRelationSearchReport = relationSearchReportFrom(evidence);
         if (evidence?.architectureView && typeof evidence.architectureView === 'object'
                 && Object.prototype.hasOwnProperty.call(evidence, 'relationSearchReport')) {
@@ -1773,9 +1787,10 @@
             html += '<p class="fw-bold">' + escapeHtml(t('relation.search.progress', p.completedSearches,
                 p.totalSearches, p.unresolvedSearches, p.pendingSearches)) + '</p>';
         }
-        function section(label, items, format) {
+        function section(label, items, format, questionSection) {
             if (!Array.isArray(items) || !items.length) return;
-            html += '<h6 class="mt-2">' + escapeHtml(t(label)) + '</h6>';
+            html += (questionSection ? '<h6 class="mt-2 relation-open-questions" tabindex="-1">' : '<h6 class="mt-2">')
+                + escapeHtml(t(label)) + '</h6>';
             items.slice(0, 30).forEach(function (item) {
                 html += '<div class="small border-bottom py-1">' + format(item) + '</div>';
             });
@@ -1791,10 +1806,13 @@
         });
         if (report.stopReason) warnings.push(report.stopReason);
         section('relation.search.warnings', warnings, function (warning) { return escapeHtml(warning); });
-        section('relation.search.questions', result.unfinished, function (item) {
+        const unfinished = (result.unfinished || []).slice();
+        const hasQuestion = item => item.reason === 'UNRESOLVED' && Boolean(item.question?.trim());
+        unfinished.sort((left, right) => Number(hasQuestion(right)) - Number(hasQuestion(left)));
+        section('relation.search.questions', unfinished, function (item) {
             return escapeHtml((item.sourceId || '') + ' · ' + (item.type || '') + ' · '
                 + (item.reason || '') + ': ' + (item.question || ''));
-        });
+        }, true);
         section('relation.search.sources', report.sources, function (source) {
             var node = source.node || {};
             var parts = Array.isArray(source.contributions) ? source.contributions : [];

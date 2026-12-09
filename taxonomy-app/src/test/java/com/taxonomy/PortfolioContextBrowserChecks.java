@@ -742,6 +742,7 @@ final class PortfolioContextBrowserChecks {
         for (String id : List.of("sourceSection", "sourcePage", "sourceOriginal")) fill(id, draft.get(id));
         click(By.cssSelector("#newVersionForm button[type='submit']"));
         click(By.cssSelector("#newVersionForm [data-intake-choice='CHANGE']"));
+        click(By.cssSelector("#newVersionForm button[type='submit']"));
         wait.until(browser -> fixtures.submittedVersions.size() == 1);
         hidden("detailBusy");
         wait.until(ExpectedConditions.textToBe(By.id("newVersionError"), CONFLICT));

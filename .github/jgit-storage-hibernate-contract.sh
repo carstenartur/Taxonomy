@@ -107,7 +107,7 @@ printf '%s\n' "${required_reports[@]}" > "$evidence_dir/required-reports.txt"
   -Dincludes=io.github.carstenartur \
   -DoutputType=text \
   -DoutputFile="$PWD/$evidence_dir/dependency-tree.txt" \
-  dependency:tree
+  org.apache.maven.plugins:maven-dependency-plugin:3.11.0:tree
 
 test -s "$evidence_dir/dependency-tree.txt"
 if grep -Fq 'jgit-storage-hibernate-benchmarks' "$evidence_dir/dependency-tree.txt"; then

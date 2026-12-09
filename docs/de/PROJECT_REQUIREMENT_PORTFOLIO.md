@@ -117,7 +117,7 @@ Workspaces anderer Benutzer werden nicht durchsucht. Ein historischer Treffer
 <a id="requirement-intake"></a>
 ## Eingehenden Text vor dem Speichern prüfen
 
-**Text prüfen** öffnet oder aktualisiert die Prüfung, bevor etwas gespeichert wird. Nach einer ausdrücklichen Auswahl übernimmt **Auswahl speichern** die Entscheidung. Die Prüfung erscheint innerhalb des Dialogs und erhält bei nötiger Rückmeldung den Tastaturfokus. Muss ein Auftrag wiederholt werden, bleiben Wiederholungsbeschriftung und Auftragsidentität erhalten. Die kontextbezogene Hilfe öffnet diesen Abschnitt separat und erhält damit die begonnene Eingabe. Reine Leerzeichen führen zu einem Hinweis am Textfeld.
+**Text prüfen** zeigt die Prüfung des Wortlauts auch bei leerer Kennung, leerem Titel oder fehlendem Änderungsgrund. Falls die Prüfung vorübergehend nicht verfügbar ist, lässt sie sich mit derselben Schaltfläche für denselben Text wiederholen. Wählen Sie eine Aktion, ergänzen Sie die Pflichtfelder und bestätigen Sie mit **Auswahl speichern**. Die Prüfung erscheint innerhalb des Dialogs und erhält bei nötiger Rückmeldung den Tastaturfokus. Muss ein Auftrag wiederholt werden, bleiben Wiederholungsbeschriftung und Auftragsidentität erhalten. Die kontextbezogene Hilfe öffnet diesen Abschnitt separat und erhält damit die begonnene Eingabe. Reine Leerzeichen führen zu einem Hinweis am Textfeld.
 
 Die Eingangsprüfung beim Speichern einer neuen Anforderung oder beim Übertragen
 einer Analyse in ein Projekt verwenden. Sie kann Duplikate, Änderungen, Ergänzungen

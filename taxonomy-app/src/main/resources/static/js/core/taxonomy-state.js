@@ -19,6 +19,7 @@
         currentSiblingAssessmentReviews: [], // recorded groups from individual provider responses
         currentDiscrepancies: [], // TaxonomyDiscrepancy list from analysis
         currentProductCoverageGaps: [], // relevant product families without a suitable product
+        currentCandidateCohortSize: null,
         currentRelationSearchReport: null, // independent of the optional architecture diagram
         currentArchView: null, // latest architecture view from analysis
         currentModelBinding: null, // portable evidence from the displayed result

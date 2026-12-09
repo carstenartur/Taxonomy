@@ -33,6 +33,12 @@ public final class DecisionReportPresentation {
         var lines = new ArrayList<String>();
         for (var group : groups) {
             var root = group.getFirst();
+            if (report.scope().decisionTree().candidateReview() != null) {
+                lines.add(root.code() + " · " + root.title());
+                group.stream().filter(row -> row.finding() != null && !row.finding().contributions().isEmpty())
+                        .findFirst().ifPresent(row -> lines.add(row.code() + " · " + row.finding().evidenceText(labels.german())));
+                continue;
+            }
             var outcome = group.stream().filter(row -> row.disposition() == DecisionRationaleReport.Disposition.LEAF_CANDIDATE)
                     .sorted(java.util.Comparator.comparingDouble((com.taxonomy.reporting.api.document.DecisionTreeOverview.DecisionTreeRow row) -> row.score() == null ? -1 : row.score()).reversed()
                             .thenComparing(row -> row.code())).findFirst().orElse(root);
@@ -48,6 +54,8 @@ public final class DecisionReportPresentation {
                     ? switch (legacyLeaf.reasonSource()) {
                         case AI_SCORING -> labels.aiReason();
                         case DETERMINISTIC_TRACE -> labels.deterministicReason();
+                        case REQUIREMENT_ASSESSMENT -> labels.german() ? "Anforderungsbeurteilung" : "Requirement assessment";
+                        case CANDIDATE_REVIEW -> labels.candidateReview();
                         case MISSING -> labels.missingReason();
                     } : labels.aiReason();
             if (legacyLeaf != null && report.scope().recordedReasons().get(code) == null)
@@ -73,6 +81,8 @@ public final class DecisionReportPresentation {
             case DRAFT_INCOMPLETE -> labels.draft(); case NO_RESULT -> labels.noResult();
         };
         lines.add("Status: " + status);
+        if (scope.decisionTree().candidateReview() != null)
+            lines.add(scope.decisionTree().candidateReview().summary(de));
         lines.add((de ? "Berichtsauswahl: " : "Report selection: ") + String.join(", ", scope.reportRoots()));
         lines.add((de ? "Analyseumfang: " : "Analysis scope: ") + (scope.analysisScope() == null
                 ? (de ? "historisch nicht aufgezeichnet" : "not recorded in this source")

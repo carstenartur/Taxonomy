@@ -114,6 +114,31 @@ test('evidence-only export visibility keeps CSV and legacy Markdown score-depend
     assert.equal(f.elements.get('exportGroup').style.display, 'none');
 });
 
+function installBrowseExportButtons(f) {
+    const browse = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-browse.js'), 'utf8');
+    const registration = browse.slice(browse.indexOf('// Export buttons'), browse.indexOf('// Import JSON button'));
+    const validity = browse.slice(browse.indexOf('function decisionEntity()'), browse.indexOf('function refreshDecisionValidity()'));
+    const handler = browse.slice(browse.indexOf('function handleExport(btnId)'), browse.indexOf('// Retain one explicit evidence snapshot'));
+    const statuses = [];
+    vm.runInNewContext(validity + registration + handler, {window: f.window, document: f.document, S: f.state,
+        showStatus(kind, message) { statuses.push({kind, message}); }, t: key => key});
+    return statuses;
+}
+
+test('the score JSON button refuses reviewed evidence from another requirement version', () => {
+    const f = fixture();
+    let version = 11;
+    const report = {sources: []};
+    f.state.currentRelationSearchReport = report;
+    f.window.TaxonomyAppChrome = {getContext: () => ({requirement: {id: 5, versionId: version}})};
+    const statuses = installBrowseExportButtons(f);
+    version = 12;
+    f.elements.get('exportJson').listeners.click();
+    assert.equal(f.requests.length, 0, 'stale evidence must not be sent to the server');
+    assert.deepEqual(statuses, [{kind: 'warning', message: 'views.review.context.stale'}]);
+    assert.equal(f.state.currentRelationSearchReport, report, 'blocked export must not discard evidence');
+});
+
 for (const recordedProvider of ['Recorded provider', null]) {
     test(`the score JSON button uses ${recordedProvider ? 'the recorded provider' : 'an absent provider'} independently of the next run`, async () => {
         const f = fixture();
@@ -122,10 +147,7 @@ for (const recordedProvider of ['Recorded provider', null]) {
         const nextProvider = f.element('select');
         nextProvider.value = 'NEXT_PROVIDER';
         f.elements.set('providerSelect', nextProvider);
-        const browse = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-browse.js'), 'utf8');
-        const registration = browse.slice(browse.indexOf('// Export buttons'), browse.indexOf('// Import JSON button'));
-        const handler = browse.slice(browse.indexOf('function handleExport(btnId)'), browse.indexOf('// Retain one explicit evidence snapshot'));
-        vm.runInNewContext(registration + handler, {window: f.window, document: f.document, S: f.state});
+        installBrowseExportButtons(f);
 
         f.elements.get('exportJson').listeners.click();
         await new Promise(resolve => setImmediate(resolve));

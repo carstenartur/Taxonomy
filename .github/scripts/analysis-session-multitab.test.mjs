@@ -122,6 +122,27 @@ test('a second tab restores the recorded sibling finding with its draft evidence
   assert.deepEqual(clone(second.C.currentPayload(true).siblingAssessmentReviews), [group]);
 });
 
+test('only the admitted live request compares the trimmed input that it submitted', () => {
+  const f = tab(server(),'live'), text = 'Use the signed records.';
+  f.S.lastAnalyzedText = text;
+  f.S.currentRelationSearchReport = {sources:[]};
+  f.edit(' ' + text + '\n');
+  assert.equal(f.C.isStale(),true,'imported evidence is compared to its exact original source');
+  f.S.recoveryContext = {id:'run',workspaceId:'workspace-1',confirmed:true,
+    request:{businessText:text,candidateReview:true,expectedCatalogueRevision:'catalogue'}};
+  f.S.analysisRecovery = {id:'run'};
+  assert.equal(f.C.isStale(),false);
+  f.edit('Use  the signed records.');
+  assert.equal(f.C.isStale(),true);
+  f.S.recoveryContext.request.businessText = f.S.lastAnalyzedText = ' ' + text;
+  f.edit(text);
+  assert.equal(f.C.isStale(),true,'a source with a recorded leading space cannot be shortened');
+  f.S.lastAnalyzedText = f.S.recoveryContext.request.businessText = text;
+  f.edit(text + ' ');
+  f.S.recoveryContext.workspaceId = 'different';
+  assert.equal(f.C.isStale(),true);
+});
+
 test('assessment-only source edits and second-tab draft restoration retain the stale warning', async () => {
   const backend = server(), first = tab(backend, 'first');
   first.S.currentScores = {};

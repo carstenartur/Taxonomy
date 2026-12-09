@@ -45,6 +45,9 @@
     const advanced = byId('analysisAdvancedControls');
     let workspaceActive = false, advancedWasOpen = Boolean(advanced?.open);
     const assessedLabels = new Map();
+    const reasonDisclosures = new Map();
+    const decisionLink = byId('analysisPreviewDecision');
+    let completedReview, importedReview, restoreCanonicalReview = true;
     const componentGroups = new Map();
     const pendingImports = new Set();
     const preparedImportStates = new Map();
@@ -60,6 +63,110 @@
         if (!assessedLabels.has(node.code)) assessedLabels.set(node.code, []);
         assessedLabels.get(node.code).push(span);
         return span;
+    }
+
+    function nodeReasons(code, details = element('details', null, 'analysis-preview-node-reasons')) {
+        let body;
+        if (!details.children.length) {
+            const summary = element('summary', t('reason.show'), 'small');
+            summary.setAttribute('aria-label', t('reason.showFor', code));
+            body = element('dl', null, 'small mb-1');
+            details.append(summary, body);
+            details.addEventListener('toggle', () => { if (details.open) fillReasons(code, body); });
+        }
+        if (!reasonDisclosures.has(code)) reasonDisclosures.set(code, []);
+        reasonDisclosures.get(code).push(details);
+        if (details.open) fillReasons(code, details.children[1]);
+        return details;
+    }
+
+    function fillReasons(code, body) {
+        const node = confirmed && basisMatches(basis) && previewModel?.includedElements.find(item => item.nodeCode === code);
+        body.replaceChildren();
+        if (!node) return;
+        for (const [heading, value] of window.TaxonomyPreviewModel.reasonRows(node, t)) {
+            body.append(element('dt', heading), element('dd', value));
+        }
+    }
+
+    function updateReasons() {
+        for (const [code, disclosures] of reasonDisclosures) {
+            for (const details of disclosures) if (details.open) fillReasons(code, details.children[1]);
+        }
+    }
+
+    function currentEntity() {
+        const entity = window.TaxonomyAppChrome?.getContext?.();
+        return JSON.stringify([entity?.project?.id,entity?.requirement?.id,entity?.requirement?.versionId,
+            entity?.source?.snapshotId,entity?.source?.requirementVersionId]);
+    }
+
+    function currentReview() {
+        return completedReview && completedReview.basis === basis && basisMatches(basis) && completedReview.entity === currentEntity()
+            && completedReview.report === window.TaxonomyState?.currentRelationSearchReport
+            && window.__TaxonomyAnalysisSessionContext?.isStale?.() !== true;
+    }
+
+    function candidateAssessment(node, review) {
+        const state = !review ? 'UNREVIEWED' : review.question?.trim() ? 'QUESTIONED'
+            : review.contributions?.length ? 'SUPPORTED' : review.rationale?.trim() ? 'REJECTED' : 'UNREVIEWED';
+        const caption = {QUESTIONED:'reviewQuestioned',SUPPORTED:'reviewSupported',REJECTED:'reviewRejected'}[state];
+        return {state, label:caption ? t(caption) : unreviewed(node), reason:review?.rationale,
+            contributions:review?.contributions, question:review?.question};
+    }
+
+    function restoredReview(model) {
+        if (!restoreCanonicalReview) return null;
+        const state = window.TaxonomyState, context = state?.recoveryContext, request = context?.request;
+        const report = state?.currentRelationSearchReport, recovery = window.TaxonomyAnalysisRecovery;
+        if (!candidatePolicy(report?.policy) || !Array.isArray(report.sources)
+            || context?.confirmed !== true || request?.candidateReview !== true
+            || !request.expectedCatalogueRevision || request.expectedCatalogueRevision !== model.catalogueRevision
+            || request.expectedCommit == null && request.expectedSemanticRevision == null
+            || request.expectedCommit != null && request.expectedCommit !== model.commit
+            || request.expectedSemanticRevision != null && request.expectedSemanticRevision !== model.semanticRevision
+            || context.workspaceId !== window.TaxonomyAnalysisSession?.state?.().workspaceId
+            || state.lastAnalyzedText !== input.value.trim() || request.businessText !== state.lastAnalyzedText
+            || window.__TaxonomyAnalysisSessionContext?.matchesAnalysisReference?.() !== true) return null;
+        const plan = recovery?.startPlan?.(true,false,true);
+        if (!plan?.request || !['REUSE','EXTEND','RELATIONS'].includes(plan.kind) || changesCandidateScope(plan,state)
+            || (plan.request.analysisScope?.mode || 'FULL') !== (request.analysisScope?.mode || 'FULL')) return null;
+        const reviewed = new Map(report.sources.map(source => [source.node.id,source]));
+        const assessments = Object.fromEntries(model.nodes.filter(node => node.architectureCandidate)
+            .map(node => [node.code,candidateAssessment(node,reviewed.get(node.code))]));
+        restoreCanonicalReview = false;
+        attemptedBasis = basis;
+        return {basis,entity:currentEntity(),sourceKey:model.sourceKey,report,assessments};
+    }
+
+    function importContext() {
+        const source = window.TaxonomyArchitectureWorkflow?.getScope?.();
+        return JSON.stringify([window.TaxonomyRoleSurface?.getContext?.()?.username,
+            window.TaxonomyAnalysisSession?.state?.().workspaceId, currentEntity(),
+            source?.repositoryId, source?.workspaceScopeKey ?? source?.workspaceId, source?.branch]);
+    }
+
+    function importedCatalogue(model) {
+        return JSON.stringify([model.catalogueRevision, model.commit, model.semanticRevision]);
+    }
+
+    function currentImport() {
+        if (!importedReview) return false;
+        const state = window.TaxonomyState;
+        if (importedReview.report !== state?.currentRelationSearchReport || importedReview.binding !== state.currentModelBinding
+            || importedReview.text !== state.lastAnalyzedText || importedReview.text !== input.value
+            || importedReview.context !== importContext()) {
+            importedReview = null;
+            return false;
+        }
+        return true;
+    }
+
+    function updateDecisionLink() {
+        if (!decisionLink) return;
+        const fromFile = currentImport();
+        decisionLink.hidden = !accountAllowed || !(fromFile || currentReview());
+        decisionLink.textContent = t(fromFile ? 'openImportedDecision' : 'openDecision');
     }
 
     function syncWorkspace() {
@@ -212,11 +319,14 @@
                     card = {row:element('li'), local:element('small'), assessed:element('small', '', 'analysis-preview-assessed')};
                     card.row.dataset.code = node.code;
                     card.row.append(element('span',label(node),'d-block'), card.local, card.assessed);
+                    card.reasons = element('details', null, 'analysis-preview-node-reasons');
+                    card.row.append(card.reasons);
                     group.cards.set(node.code,card);
                 }
                 card.local.textContent = node.retrievalProvenance === 'PREPARED_RELATION'
                     ? t('preparedOrigin') : node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT' ? t('fragments.origin') : node.score == null ? '' : localScore(node.score);
                 assessmentLabel(node, card.assessed);
+                nodeReasons(node.code, card.reasons);
                 position(group.list, card.row, index);
             });
         }
@@ -294,6 +404,9 @@
             if (state.phase === 'pending') preparedImportStates.delete(key);
         }
         confirmed = null;
+        updateReasons();
+        reasonDisclosures.clear();
+        updateDecisionLink();
         updateImpactAction();
         for (const node of previewModel?.nodes || []) {
             for (const span of assessedLabels.get(node.code) || []) span.textContent = unreviewed(node);
@@ -369,7 +482,7 @@
     }
 
     function changesCandidateScope(plan, state) {
-        if (!['EXTEND','RELATIONS'].includes(plan?.kind)) return false;
+        if (!['REUSE','EXTEND','RELATIONS'].includes(plan?.kind)) return false;
         const prior = state?.lastAnalysisScope || state?.recoveryContext?.acceptedAnalysisScope
             || state?.recoveryContext?.request?.analysisScope;
         return JSON.stringify((prior?.taxonomyRoots || []).slice().sort())
@@ -395,7 +508,7 @@
         const replaces = plan?.kind === 'NEW' && visibleEvidence && !priorCandidate;
         const widened = widensScope(plan, state) || changesCandidateScope(plan, state);
         const legacyExtension = ['EXTEND','RELATIONS'].includes(plan?.kind) && !priorCandidate;
-        const hasCandidates = confirmed.nodes.some(node => node.architectureCandidate === true && node.score != null);
+        const hasCandidates = confirmed.nodes.some(node => node.architectureCandidate === true);
         const admitted = hasCandidates && plan && ['NEW','EXTEND','RELATIONS'].includes(plan.kind)
             && !replaces && !widened && !legacyExtension;
         action.hidden = false;
@@ -411,7 +524,7 @@
         if (action.disabled || owner || !confirmed || !basisMatches(basis)) return;
         cancelAutomatic();
         attemptedBasis = basis;
-        const source = confirmed, selected = basis, lifetime = new AbortController();
+        const source = confirmed, selected = basis, entity = currentEntity(), lifetime = new AbortController();
         const candidates = source.nodes;
         let operation, cancelRun, finishRecovered, canonicalView, accepted = false, terminal = false, awaitingReview = false;
         const job = {
@@ -419,7 +532,7 @@
             pins:{expectedCommit:source.commit, expectedSemanticRevision:source.semanticRevision,
                 expectedCatalogueRevision:source.catalogueRevision, candidateReview:true},
             current() {
-                return !lifetime.signal.aborted && owner === job && selected === basis && basisMatches(selected);
+                return !lifetime.signal.aborted && owner === job && selected === basis && basisMatches(selected) && entity === currentEntity();
             },
             canOpenArchitecture() { return job.current() && terminal && canonicalView
                     && canonicalView === window.TaxonomyState?.currentArchView; },
@@ -448,7 +561,7 @@
             reconcile(result) {
                 if (!job.acceptsRecovered(result) || terminal) return;
                 // The authenticated continuation journal has already admitted and hydrated this result.
-                job.present(operation, {status:result.status, scores:result.effectiveScores || result.scores,
+                job.present(operation, {status:result.status, scores:result.effectiveScores || result.scores, reasons:result.reasons,
                     architecture:Boolean(result.architectureView),
                     relationSearchReport:window.TaxonomyScoring?.relationSearchReportFrom(result)});
                 finishRecovered?.(result.status);
@@ -459,22 +572,18 @@
                 if (awaitingReview && ['IN_PROGRESS','CHECKING'].includes(update.status)) return;
                 if (update.status === 'CHECKING') { refinement.textContent = t('checking'); return; }
                 const report = update.relationSearchReport;
-                const reviewed = candidatePolicy(report?.policy)
+                const reviewed = candidatePolicy(report?.policy) && Array.isArray(report.sources)
                     ? new Map(report.sources.map(source => [source.node.id, source])) : null;
                 let reviewedCount = 0;
-                const assessments = {};
+                const assessments = Object.create(null);
                 if (update.status === 'IN_PROGRESS') refinement.textContent = t('running', providerLabel());
                 for (const node of candidates) {
                     const labels = assessedLabels.get(node.code) || [];
                     if (reviewed) {
                         const review = node.architectureCandidate && reviewed.get(node.code);
                         if (review) reviewedCount++;
-                        const caption = review ? t(review.question?.trim() ? 'reviewQuestioned'
-                            : review.contributions.length ? 'reviewSupported' : 'reviewRejected')
-                            : unreviewed(node);
-                        for (const span of labels) span.textContent = caption;
-                        assessments[node.code] = {label:caption, state:!review ? 'UNREVIEWED'
-                            : review.question?.trim() ? 'QUESTIONED' : review.contributions.length ? 'SUPPORTED' : 'REJECTED'};
+                        assessments[node.code] = candidateAssessment(node,review);
+                        for (const span of labels) span.textContent = assessments[node.code].label;
                         continue;
                     }
                     let score = update.scores?.[node.code];
@@ -489,15 +598,20 @@
                     }
                     const validScore = Number.isFinite(score) && score >= 0 && score <= 100;
                     for (const span of labels) span.textContent = validScore ? t('assessed',decimal.format(score)) : unreviewed(node);
-                    if (validScore) assessments[node.code] = {relevance:score / 100,state:'ASSESSED'};
+                    if (validScore) assessments[node.code] = {relevance:score / 100,state:'ASSESSED',reason:update.reasons?.[node.code]};
                 }
                 if (previewModel) {
                     previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments);
+                    updateReasons();
                     if (question?.value && question.value !== 'overview') renderProjection();
                     else presentArchitecture();
                 }
                 if (update.status === 'IN_PROGRESS') return;
                 terminal = true; accepted = true;
+                if (reviewed && ['SUCCESS','PARTIAL'].includes(update.status) && report === window.TaxonomyState?.currentRelationSearchReport) {
+                    completedReview = {basis:selected, entity, sourceKey:source.sourceKey, report, assessments};
+                    updateDecisionLink();
+                }
                 canonicalView = update.architecture ? window.TaxonomyState?.currentArchView : null;
                 const statusKey = {SUCCESS:reviewed ? 'reviewedSuccess' : 'success',
                     PARTIAL:reviewed ? 'reviewedPartial' : 'partial', CANCELLED:'cancelled'}[update.status] || 'failed';
@@ -567,6 +681,7 @@
                     item.append(element('small', ' ' + t('preparedOrigin'), 'text-body-secondary'));
                 }
                 item.append(assessmentLabel(node));
+                if (node.architectureCandidate) item.append(nodeReasons(node.code));
                 if (children.has(node.code)) item.append(list(node.code));
                 group.append(item);
             }
@@ -725,9 +840,22 @@
             if (!hasFragment && question.value === 'fragments') question.value = 'overview';
             if (hasFragment && !chosenQuestion && question.value === 'overview') question.value = 'fragments';
         }
-        previewModel = window.TaxonomyPreviewModel.create(data, {roots, textVersion:generation,
+        previewModel = window.TaxonomyPreviewModel.create(data, {roots, requirement:submittedText, textVersion:generation,
             sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
             language:document.documentElement.lang});
+        // A portable report opens its own decision tree. Never project its findings onto a local hit.
+        if (currentImport()) {
+            const catalogue = importedCatalogue(previewModel);
+            if (importedReview.catalogue && importedReview.catalogue !== catalogue) importedReview = null;
+            else importedReview.catalogue = catalogue;
+        }
+        if (!completedReview) completedReview = restoredReview(previewModel);
+        if (currentReview() && completedReview.sourceKey === previewModel.sourceKey) {
+            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments);
+        } else {
+            completedReview = null;
+        }
+        updateDecisionLink();
         activeRoots = roots;
         const displayed = previewModel.nodes.filter(node => node.score != null || node.architectureCandidate === true);
         const count = displayed.length;
@@ -756,6 +884,7 @@
     function renderProjection() {
         const view = projection();
         if (!view) return;
+        reasonDisclosures.clear();
         assessedLabels.clear();
         const scroll = [tree, components].filter(Boolean).map(region => [region, region.scrollTop, region.scrollLeft]);
         const byCode = renderTree(view.nodes);
@@ -942,7 +1071,7 @@
         let nextBasis, context;
         try { context = currentContext(); nextBasis = JSON.stringify([text, context]); } catch (_) { nextBasis = null; }
         const sourceChanged = nextBasis !== basis;
-        if (sourceChanged) { clearDetail(); basis = nextBasis; }
+        if (sourceChanged) { completedReview = null; clearDetail(); basis = nextBasis; }
         if (!panel.open || page !== 'analyze') {
             cancel();
             return;
@@ -1122,6 +1251,17 @@
         if (fullAnalysisJump) fullAnalysisJump.disabled = !standard || standard.disabled || standard.hidden;
     }
     fullAnalysisJump?.addEventListener('click', () => byId('analyzeBtn')?.focus());
+    decisionLink?.addEventListener('click', () => {
+        if (!accountAllowed || !(currentReview() || currentImport())) { updateDecisionLink(); return; }
+        const decision = byId('viewDecision');
+        if (!decision || decision.disabled) return;
+        panel.open = false;
+        if (live) live.checked = false;
+        refresh();
+        decision.click();
+        decision.focus();
+        decision.scrollIntoView({block:'nearest'});
+    });
     action?.addEventListener('click', beginDetail);
     autoRefine?.addEventListener('change', () => {
         if (autoRefine.checked) actionStatus();
@@ -1141,14 +1281,40 @@
             .observe(byId('analyzeBtn'), {attributes:true, attributeFilter:['disabled','hidden']});
     document.addEventListener('taxonomy:content-language-changed', () => refresh());
     document.addEventListener('taxonomy:analysis-recovery-updated', () => {
+        if (restoreCanonicalReview && !owner && !completedReview && confirmed && basisMatches(basis)) {
+            completedReview = restoredReview(previewModel);
+            if (completedReview && currentReview()) {
+                previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments);
+                renderProjection();
+            }
+        }
         actionStatus();
+        updateDecisionLink();
         if (owner && architectureLink && !owner.canOpenArchitecture()) architectureLink.hidden = true;
     });
     for (const event of ['taxonomy:analysis-evidence-imported','taxonomy:analysis-invalidated','taxonomy:analysis-draft-reset',
-        'taxonomy:analysis-manual-edit']) document.addEventListener(event, () => { clearDetail(); refresh(true); });
+        'taxonomy:analysis-manual-edit', 'taxonomy:analysis-draft-restored']) document.addEventListener(event, change => {
+        restoreCanonicalReview = event === 'taxonomy:analysis-draft-restored';
+        importedReview = null;
+        const state = window.TaxonomyState, text = change?.detail?.requirement;
+        if (event === 'taxonomy:analysis-evidence-imported' && typeof text === 'string' && text.trim()
+            && text === state?.lastAnalyzedText && text === input.value
+            && candidatePolicy(state.currentRelationSearchReport?.policy)
+            && Array.isArray(state.currentRelationSearchReport.sources)) {
+            importedReview = {report:state.currentRelationSearchReport, binding:state.currentModelBinding,
+                text, context:importContext(), catalogue:confirmed && importedCatalogue(confirmed)};
+        }
+        completedReview = null; clearDetail(); refresh(true);
+    });
+    document.addEventListener('taxonomy:analysis-text-restored', () => {
+        restoreCanonicalReview = true;
+        refresh(true, true);
+    });
     input.addEventListener('compositionstart', () => { composing = true; refresh(); });
     input.addEventListener('compositionend', () => { composing = false; refresh(false, true); });
     input.addEventListener('input', event => {
+        if (importedReview) updateDecisionLink();
+        if (!basisMatches(basis)) restoreCanonicalReview = false;
         if (event.isComposing) composing = true;
         refresh(false, !composing && committedBoundary(event));
     });
@@ -1177,15 +1343,33 @@
     });
     retry.addEventListener('click', () => refresh(true));
     document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; updateSavedLink(); refresh(); });
-    for (const name of ['taxonomy:analysis-selection-changed', 'taxonomy:analysis-draft-restored',
+    for (const name of ['taxonomy:analysis-selection-changed',
         'taxonomy:analysis-source-ready', 'taxonomy:repository-context-changed']) {
         document.addEventListener(name, () => refresh());
     }
-    document.addEventListener('taxonomy:entity-context-changed', () => { updateSavedLink(); refresh(); });
+    let presentedEntity = currentEntity();
+    document.addEventListener('taxonomy:entity-context-changed', () => {
+        const next = currentEntity();
+        if (next !== presentedEntity) restoreCanonicalReview = false;
+        if (next !== presentedEntity && (owner || completedReview)) {
+            // The local query uses text and catalogue scope. Only the review belongs to a requirement.
+            const hadPreview = Boolean(confirmed);
+            completedReview = null;
+            clearDetail();
+            if (hadPreview && basisMatches(basis)) {
+                confirmed = previewModel;
+                renderProjection();
+                actionStatus();
+            }
+        }
+        presentedEntity = next;
+        updateSavedLink();
+        refresh();
+    });
     window.addEventListener?.('pagehide', () => cancel());
 
     document.addEventListener('taxonomy:roles-ready', () => {
-        if (window.TaxonomyRoleSurface?.getContext?.()?.analysisExecutionAllowed !== true) { accountAllowed = false; clearDetail(); }
+        if (window.TaxonomyRoleSurface?.getContext?.()?.analysisExecutionAllowed !== true) { accountAllowed = false; completedReview = null; importedReview = null; clearDetail(); }
         refresh(true);
     });
     document.addEventListener('DOMContentLoaded', () => {

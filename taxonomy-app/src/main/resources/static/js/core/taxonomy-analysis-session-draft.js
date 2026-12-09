@@ -452,7 +452,7 @@
         S.currentDiscrepancies = [];
         S.currentProductCoverageGaps = [];
         S.currentArchView = null;
-        S.currentRelationSearchReport = null;
+        S.currentCandidateCohortSize = null; S.currentRelationSearchReport = null;
         S.storedBusinessText = null;
         S.lastAnalyzedText = null;
         S.evaluatedNodes = new Set();
@@ -562,6 +562,7 @@
             S.currentArchView = workingView || null;
             window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, payload.taxonomyTree, payload.modelBinding);
             // Hydration precedes renderer readiness; never depend on the scoring module here.
+            S.currentCandidateCohortSize = payload.candidateCohortSize ?? null;
             var report = Object.prototype.hasOwnProperty.call(payload, 'relationSearchReport')
                 ? payload.relationSearchReport : payload.architectureView?.relationSearchReport;
             S.currentRelationSearchReport = report && typeof report === 'object' && !Array.isArray(report)
@@ -646,9 +647,9 @@
         if (summaryButton) summaryButton.style.display = S.currentArchView ? '' : 'none';
 
         var input = businessTextElement();
-        if (input && S.lastAnalyzedText !== null && input.value !== S.lastAnalyzedText
-                && hasDerivedAnalysis()) {
-            input.classList.add('stale-results');
+        if (input) {
+            if (isStale()) input.classList.add('stale-results');
+            else input.classList.remove('stale-results');
         }
 
         runtime.restoring = false;

@@ -16,11 +16,34 @@ import java.util.Map;
  * <ul>
  *   <li><b>Version 1</b>: Original format with requirement, scores, reasons</li>
  *   <li><b>Version 2</b>: Adds optional provenance data (sources, sourceVersions, sourceFragments, requirementSourceLinks)</li>
+ *   <li><b>Version 5</b>: Qualitative candidate review, optionally alongside recorded scores.</li>
  *   <li><b>Version 4</b>: Decimal percentages; raw scores remain distinct from effective relevance. Automatic coverage, when supplied, is validated as in version 3.</li>
  *   <li><b>Version 3</b>: Requires raw scores, own assessment/subtree coverage and analysis status; older readers reject it rather than silently losing unknowns.</li>
  * </ul>
  */
 public class SavedAnalysis {
+
+    public static final int CANDIDATE_VERSION = 5;
+    private Integer candidateCohortSize;
+    private RelationSearchReport relationSearchReport;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Integer getCandidateCohortSize() { return candidateCohortSize; }
+
+    /** Accept a JSON integer, including zero, without coercing numeric strings or decimals. */
+    public void setCandidateCohortSize(Object size) {
+        if (size == null) { candidateCohortSize = null; return; }
+        if (!(size instanceof Integer || size instanceof Long) || ((Number) size).longValue() < 0
+                || ((Number) size).longValue() > CandidateCohort.MAX_CANDIDATES)
+            throw new IllegalArgumentException("Invalid candidate cohort size");
+        candidateCohortSize = ((Number) size).intValue();
+    }
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public RelationSearchReport getRelationSearchReport() { return relationSearchReport; }
+    public void setRelationSearchReport(RelationSearchReport value) { relationSearchReport = value; }
+
+    public boolean hasCandidateReview() { return candidateCohortSize != null || relationSearchReport != null; }
 
     /** Frozen passage inventory. Historical score files may omit it. */
     private RequirementEvidenceRegister requirementEvidence;

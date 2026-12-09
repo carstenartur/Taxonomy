@@ -62,15 +62,10 @@ public final class DecisionTreeWordSectionRenderer {
             }
             writer.cell(
                     row.getCell(1),
-                    entry.score() == null ? labels.notEvaluated() : entry.score() + "%");
+                    entry.score() == null ? entry.finding() == null ? labels.notEvaluated() : "—" : entry.score() + "%");
             writer.cell(
                     row.getCell(2),
-                    switch (entry.disposition()) {
-                        case CONTINUED -> labels.continued();
-                        case LEAF_CANDIDATE -> labels.leafCandidate();
-                        case REJECTED -> labels.rejected();
-                        case NOT_EVALUATED -> labels.notEvaluated();
-                    });
+                    com.taxonomy.reporting.render.decision.DecisionNodeEvidence.status(entry, labels));
             if (chapterLinks && entry.bookmark() != null)
                 writer.link(
                         row.getCell(3).getParagraphs().getFirst(),

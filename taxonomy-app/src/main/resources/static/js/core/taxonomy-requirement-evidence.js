@@ -134,6 +134,20 @@
     function language(options) {
         return String(options?.locale || (typeof document !== 'undefined' ? document.documentElement?.lang : '') || 'en').startsWith('de') ? 'de' : 'en';
     }
+    /** Plain text for the decision dialog and its printable evidence appendix. */
+    function assessmentText(claims, options = {}) {
+        const t = labels[language(options)];
+        return array(claims).map(claim => {
+            const state = order.includes(claim.evidenceStatus) ? claim.evidenceStatus : 'NOT_ASSESSED';
+            const parts = [t[state]];
+            for (const [label, value] of [[t.rationale,claim.rationale], [t.quote,claim.requirementQuote],
+                    [t.condition,claim.condition], [t.question,claim.question]]) {
+                if (typeof value === 'string' && value.trim()) parts.push(label + ': ' + value);
+            }
+            return parts.join('\n');
+        }).join('\n\n');
+    }
+
     function status(claims) {
         const values = array(claims).map(claim => claim?.evidenceStatus);
         return order.find(value => values.includes(value)) || 'NOT_ASSESSED';
@@ -743,7 +757,7 @@
         scheduled = true;
         queueMicrotask(() => { scheduled = false; refresh(); });
     }
-    window.TaxonomyRequirementEvidence = {html, status, questions, hasAuthorQuestions, refresh:schedule};
+    window.TaxonomyRequirementEvidence = {html, status, assessmentText, questions, hasAuthorQuestions, refresh:schedule};
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('toggle', event => {
             if (event.target?.open && event.target.matches?.('[data-source-passages]')) showPage(event.target, Number(event.target.dataset.page || 0));

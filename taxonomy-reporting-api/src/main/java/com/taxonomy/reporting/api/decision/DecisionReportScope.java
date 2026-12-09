@@ -87,7 +87,7 @@ public record DecisionReportScope(AnalysisScope analysisScope, AnalysisCoverage 
 
     public DecisionReportScope withCoverage(AnalysisCoverage coverage) {
         return new DecisionReportScope(analysisScope, coverage, availableRoots, reportRoots, selectedNodeCodes,
-                decisionTree, options, analysisComplete && (coverage == null || !coverage.hasOpenEvaluations()),
+                decisionTree, options, analysisComplete && (decisionTree.candidateReview() != null || coverage == null || !coverage.hasOpenEvaluations()),
                 selectionComplete, scoreSemanticsFingerprint, recordedReasons, analysisReasonLength, modelBinding);
     }
 }
