@@ -367,6 +367,7 @@
           "com.taxonomy.AnalysisRelationGeneratorTests",
           "com.taxonomy.ArchiMateWorkspaceImportTests",
           "com.taxonomy.ArchitectureViewTests",
+          "com.taxonomy.BundledCataloguePreviewTest",
           "com.taxonomy.CsvRelationsIntegrationTest",
           "com.taxonomy.DecisionRationaleReportTests",
           "com.taxonomy.DefaultArchitectureAnalysisTest",

@@ -39,6 +39,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -52,6 +53,22 @@ class CatalogueRelationPreparationHttpTest {
             {"sourceRoots":["UA"],"perSource":1,"provider":"CUSTOM_OPENAI"}
             """;
     private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void olderHttpBodiesKeepReviewedPairsAndOnlyAnExplicitFlagSkipsThem() throws Exception {
+        var useCase = mock(PrepareCatalogueRelationsUseCase.class);
+        var mvc = standaloneSetup(new CatalogueRelationPreparationApiController(useCase)).build();
+        mvc.perform(post(ROUTE).contentType("application/json").content(START)).andExpect(status().isOk());
+        verify(useCase).start(Set.of("UA"), 1, "CUSTOM_OPENAI", false, false);
+        mvc.perform(post(ROUTE).contentType("application/json").content("""
+                {"skipPublished":true}
+                """)).andExpect(status().isOk());
+        verify(useCase).start(null, null, null, true, false);
+        mvc.perform(post(ROUTE).contentType("application/json").content("""
+                {"skipInsufficientEvidence":true}
+                """)).andExpect(status().isOk());
+        verify(useCase).start(null, null, null, false, true);
+    }
 
     @Test
     void failedHttpResponseResumesAndAnUnchangedPairReusesItsEvidenceAcrossRevisions() throws Exception {

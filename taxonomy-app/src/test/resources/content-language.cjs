@@ -22,7 +22,13 @@ let {api, document} = load('alice', 'de');
 assert.equal(api.analysis(), 'de');
 assert.equal(api.documentLanguage('en'), 'en');
 assert.equal(api.documentLanguage(null), null, 'Legacy evidence language stays unknown');
+const catalogue = {rationale: 'Begründung', conditions: ['Bedingung'],
+    english: {rationale: 'Rationale', conditions: ['Condition']}};
+assert.equal(api.preparedText(catalogue), catalogue);
 api.setPreference('analysis', 'en');
+assert.equal(api.preparedText(catalogue), catalogue.english);
+const historical = {rationale: 'Original', conditions: ['Original condition']};
+assert.equal(api.preparedText(historical), historical);
 assert.equal(api.analysis(), 'en');
 document.documentElement.lang = 'de';
 assert.equal(api.analysis(), 'en', 'Fixed output is independent of UI');

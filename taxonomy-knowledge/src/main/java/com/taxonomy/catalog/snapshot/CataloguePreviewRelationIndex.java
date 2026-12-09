@@ -200,6 +200,9 @@ public class CataloguePreviewRelationIndex {
                         .filter(h -> inScope(h.sourceCode(), selectedRoots) && inScope(h.targetCode(), selectedRoots))
                         .filter(this::permittedHypothesis).toList();
             }
+            if (allowed.isEmpty() && PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE.equals(graph.modelFingerprint())) {
+                return ranking.withRelationships(select(ranking.nodes(), selectedRoots));
+            }
             var expanded = CatalogueCandidateExpansion.expand(ranking, direct, graph, allowed, catalogue.nodes(), limitPerRoot);
             return expanded.withRelationships(select(expanded.nodes(), selectedRoots));
         }

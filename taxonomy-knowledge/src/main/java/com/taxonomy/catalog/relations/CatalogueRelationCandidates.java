@@ -47,6 +47,28 @@ public class CatalogueRelationCandidates {
         var catalogue = RelationCatalogue.of(snapshots);
         if (perSource < 1 || perSource > MAX_PER_SOURCE || !catalogue.definition().rootCodes().containsAll(sourceRoots))
             throw new IllegalArgumentException("Invalid source roots or candidate limit");
+        var records = retainedEntries(snapshots);
+        var domains = domains(catalogue.definition());
+        if (perSource == BundledCandidateRanks.PER_SOURCE && "lexical".equals(retrieval)) {
+            var workbook = snapshots.getFirst().catalogueProvenance().workbook().sha256();
+            var table = BundledCandidateRanks.read(workbook, catalogue.definitionFingerprint(), records, domains);
+            if (table.isPresent()) {
+                var selected = new ArrayList<Pair>();
+                for (var source : records.values()) {
+                    String root = source.node.taxonomyRoot();
+                    if (!sourceRoots.isEmpty() && !sourceRoots.contains(root)) continue;
+                    for (String code : table.get().getOrDefault(source.node.code(), List.of())) {
+                        var target = records.get(code);
+                        selected.add(pair(catalogue, source, target, domains.get(root).get(target.node.taxonomyRoot())));
+                    }
+                }
+                return List.copyOf(selected);
+            }
+        }
+        return rank(catalogue, records, domains, sourceRoots, perSource, retrieval);
+    }
+
+    private static Map<String, Entry> retainedEntries(List<RootCatalogueSnapshot> snapshots) {
         var nodes = RelationCatalogue.nodes(snapshots);
         var records = new LinkedHashMap<String,Entry>();
         // Keep deterministic insertion order for tied Lucene hits. Virtual roots have no retained UUID.
@@ -71,6 +93,23 @@ public class CatalogueRelationCandidates {
             records.put(node.code(), new Entry(node, text(node.nameEn(), node.nameDe(), node.descriptionEn(), node.descriptionDe()),
                     context.toString(), endpoint));
         }
+        return records;
+    }
+
+    /** Independent release and audit path. Always computes Lucene ranks from the full retained catalogue. */
+    List<Pair> computeLexicalPlan(List<RootCatalogueSnapshot> snapshots) {
+        var catalogue = RelationCatalogue.of(snapshots);
+        return rank(catalogue, retainedEntries(snapshots), domains(catalogue.definition()),
+                Set.of(), BundledCandidateRanks.PER_SOURCE, "lexical");
+    }
+
+    static String lexicalInputDigest(List<RootCatalogueSnapshot> snapshots) {
+        return BundledCandidateRanks.inputDigest(RelationCatalogue.of(snapshots).definitionFingerprint(), retainedEntries(snapshots));
+    }
+
+    private List<Pair> rank(RelationCatalogue catalogue, Map<String, Entry> records,
+                            Map<String, Map<String, List<String>>> domains, Set<String> sourceRoots,
+                            int perSource, String retrieval) {
         try (var directory = new ByteBuffersDirectory(); var analyzer = new StandardAnalyzer()) {
             boolean semantic = !"lexical".equals(retrieval);
             var vectors = new HashMap<String,float[]>();
@@ -90,7 +129,6 @@ public class CatalogueRelationCandidates {
                 }
             }
             var result = new ArrayList<Pair>();
-            var domains = domains(catalogue.definition());
             try (var reader = DirectoryReader.open(directory)) {
                 var searcher = new IndexSearcher(reader);
                 for (var source : records.values()) {
@@ -114,8 +152,7 @@ public class CatalogueRelationCandidates {
                                     .thenComparing(Map.Entry.comparingByKey())).limit(perSource).forEach(hit -> {
                         var target = records.get(hit.getKey());
                         var types = admissible.get(target.node.taxonomyRoot());
-                        result.add(new Pair(source.node.code(), target.node.code(), types, RelationCatalogue.hash(
-                                catalogue.definitionFingerprint(), source.fingerprint, target.fingerprint, types)));
+                        result.add(pair(catalogue, source, target, types));
                     });
                 }
             }
@@ -126,7 +163,12 @@ public class CatalogueRelationCandidates {
         }
     }
 
-    private record Entry(Node node, String content, String context, String fingerprint) {}
+    private static Pair pair(RelationCatalogue catalogue, Entry source, Entry target, List<String> types) {
+        return new Pair(source.node.code(), target.node.code(), types,
+                RelationCatalogue.hash(catalogue.definitionFingerprint(), source.fingerprint, target.fingerprint, types));
+    }
+
+    record Entry(Node node, String content, String context, String fingerprint) {}
 
     private static Map<String,Map<String,List<String>>> domains(CatalogueDefinition definition) {
         var domains = new HashMap<String,Map<String,List<String>>>();

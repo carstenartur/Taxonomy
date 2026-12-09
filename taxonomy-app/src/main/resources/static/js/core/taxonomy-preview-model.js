@@ -161,5 +161,10 @@
                 complete:model.preparedFocus?.complete === true}
         });
     }
-    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, perspective, formatLocalScore, reasonRows});
+    function preparedSourceKey(hypothesis) {
+        const bundled = globalThis.document?.body?.dataset?.bundledEditorialSource;
+        return bundled && hypothesis.modelFingerprint === bundled
+            ? 'analysis.preview.bundledSource' : 'analysis.preview.localSource';
+    }
+    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, perspective, formatLocalScore, reasonRows, preparedSourceKey});
 }());

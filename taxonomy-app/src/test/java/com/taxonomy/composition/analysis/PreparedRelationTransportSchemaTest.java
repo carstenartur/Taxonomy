@@ -147,7 +147,9 @@ class PreparedRelationTransportSchemaTest {
         return new PreparedRelationGraph.Hypothesis(target.id(), SOURCE.id(), null, target.id(), null, "CONSUMES",
                 List.of(new PreparedRelationGraph.Evidence(SOURCE.id(), "descriptionEn", "reads"),
                         new PreparedRelationGraph.Evidence(target.id(), "descriptionEn", target.description())),
-                conditions, "Uses input", "prep", "catalogue", "model", "policy");
+                conditions, "Uses input", "prep", "catalogue", PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, "policy",
+                null, List.of(new PreparedRelationGraph.Publication("guidance", "Case management", "2025", "https://example.org/manual",
+                        "b".repeat(64), "§ 1")));
     }
 
     private static Map<String, Object> answer(JsonNode input) {

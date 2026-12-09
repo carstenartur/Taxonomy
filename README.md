@@ -102,6 +102,7 @@ relationship between requirements, projects and enduring architecture models.
 | Capability | Description |
 |---|---|
 | Rapid architecture prototyping | Proposes C3 elements and directed relations where the analysis finds supporting evidence. Review the saved architecture together with open obligations and alternatives. A completed search can produce an empty model. |
+| Catalogue relationship suggestions | A fresh installation can use 374 evidence-backed, directed hypotheses in the live preview without a model endpoint. Inspect the catalogue evidence, rationale and applicability condition before submitting a proposal for project review. [Shipped selection](docs/dev/PREPARED_CATALOGUE_RELATIONS.md#relationships-available-on-a-fresh-installation) |
 | Reusable architecture fragments | The optional local preview matches four versioned C3 patterns. Jump to the exact role in the original text or download its editable ArchiMate reference view. Review the proposed catalogue elements against the project. The [test dossier](docs/testing/fragment-reuse/README.md) includes withdrawn steps, timing measurements and an Archi exchange check. |
 | Hierarchical analysis trace | Preserves assessed roots, intermediate nodes, leaves, paths and rationales; unvisited or unselected nodes are not negative findings |
 | Selectable analysis and recovery | Select roots and FULL/TAXONOMIES_ONLY mode; retain scope, completed work and validated answers during compatible continuation |

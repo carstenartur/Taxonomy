@@ -16,7 +16,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.sql.DataSource;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,12 +61,17 @@ public class HistoryIndexWriterContractTest {
                 var neighbour = add(factory, otherRepo, "__shared__", "d");
                 var grant = new Grant("verified-owner", "LOCAL", "current-binding");
                 var manager = new JpaTransactionManager(factory);
-                var journal = new HistoryIndexJournal(jdbc, manager, Clock.systemUTC());
+                // The external database also serves a running application with scheduled recovery.
+                var clock = Clock.fixed(Instant.now().plus(Duration.ofDays(2)), ZoneOffset.UTC);
+                var journal = new HistoryIndexJournal(jdbc, manager, clock);
                 var receipt = journal.admit(selected, selected.branch(), HistoryIndexJournal.Kind.PURGE, grant,
                         "purge-key", null, () -> new HistoryIndexJournal.Capture(null, "owner"));
                 String id = receipt.receipt().operationId();
                 var firstTarget = new HistoryIndexPurgeTarget.Key(id, first);
                 try {
+                    var background = new HistoryIndexJournal(jdbc, manager, Clock.systemUTC());
+                    assertThat(background.due(true)).doesNotContain(id);
+                    assertThat(background.claim(id, "application-recovery", false)).isNull();
                     factory.inTransaction(session -> {
                         var captured = session.find(HistoryIndexPurgeTarget.class, firstTarget);
                         assertThat(captured).isNotNull();
@@ -80,6 +87,7 @@ public class HistoryIndexWriterContractTest {
                     var writer = new CommitIndexService(mock(DslGitRepositoryFactory.class), mock(ArchitectureCommitIndexRepository.class));
                     ReflectionTestUtils.setField(writer, "entityManager", SharedEntityManagerCreator.createSharedEntityManager(factory));
                     var original = journal.claim(id, "first", false);
+                    assertThat(original).isNotNull();
                     assertThatThrownBy(() -> journal.execute(original, row -> {
                         assertThat(writer.purgeCaptured(selected, id)).isEqualTo(1);
                         throw new org.springframework.security.access.AccessDeniedException("permission changed before commit");
@@ -87,6 +95,7 @@ public class HistoryIndexWriterContractTest {
                     assertThat(factory.fromTransaction(session -> session.find(ArchitectureCommitIndex.class, first)) != null).isTrue();
                     journal.failed(original, "RETRYABLE", "TRANSIENT_TEST_CHECKPOINT");
                     var retry = journal.claim(id, "next", true);
+                    assertThat(retry).isNotNull();
                     assertThat(journal.execute(retry, row -> writer.purgeCaptured(selected, id)).count()).isEqualTo(1);
                     factory.inTransaction(session -> {
                         assertThat(session.find(ArchitectureCommitIndex.class, first)).isNull();

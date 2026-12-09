@@ -98,12 +98,15 @@ class BuildCacheWorkflowContractTest {
             }
         }
     }
-    @Test void cacheSeedResolvesDynamicProvidersForTheReactorUiAndStandalonePlugins() throws Exception {
+    @Test void cacheSeedResolvesSurefirePluginsAndDynamicProvidersForEveryBuild() throws Exception {
         String ci = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
         String seed = ci.substring(ci.indexOf("id: maven-seed"), ci.indexOf("Save warmed Maven dependency cache"));
         assertThat(seed).contains("for pom in pom.xml .github/ui-verification-pom.xml plugins/*/pom.xml; do",
                 "-N -f \"$pom\"", "maven-dependency-plugin:3.11.0:get",
+                "'-Dartifact=org.apache.maven.plugins:maven-surefire-plugin:${maven-surefire-plugin.version}'",
                 "org.apache.maven.surefire:surefire-junit-platform:${maven-surefire-plugin.version}");
+        assertThat(seed.indexOf("org.apache.maven.plugins:maven-surefire-plugin:"))
+                .isLessThan(seed.indexOf("surefire-junit-platform"));
         assertThat(seed.indexOf("surefire-junit-platform")).isLessThan(seed.indexOf("echo \"repository="));
         try (var modules = Files.newDirectoryStream(root().resolve("plugins"))) {
             for (Path module : modules) {

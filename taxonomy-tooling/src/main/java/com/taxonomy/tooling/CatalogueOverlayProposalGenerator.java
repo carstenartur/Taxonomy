@@ -256,7 +256,7 @@ public final class CatalogueOverlayProposalGenerator {
         return Files.exists(left) && Files.exists(right) && Files.isSameFile(left, right);
     }
 
-    private static void atomicWrite(Path target, String content) throws IOException {
+    static void atomicWrite(Path target, String content) throws IOException {
         Path parent = target.getParent();
         if (parent == null) {
             parent = Path.of(".").toAbsolutePath().normalize();
@@ -289,7 +289,7 @@ public final class CatalogueOverlayProposalGenerator {
         return HexFormat.of().formatHex(digest.digest());
     }
 
-    private static String sha256(byte[] bytes) {
+    static String sha256(byte[] bytes) {
         return HexFormat.of().formatHex(sha256Digest().digest(bytes));
     }
 

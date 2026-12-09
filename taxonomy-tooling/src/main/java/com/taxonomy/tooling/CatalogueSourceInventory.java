@@ -31,6 +31,11 @@ final class CatalogueSourceInventory {
     }
 
     static Map<String, Object> inventory(Path workbook, String expectedSha256) throws IOException {
+        return inventory(workbook, expectedSha256, false);
+    }
+
+    static Map<String, Object> inventory(Path workbook, String expectedSha256, boolean includeDescriptions)
+            throws IOException {
         String digest = CatalogueOverlayProposalGenerator.sha256(workbook);
         if (expectedSha256 != null && !digest.equalsIgnoreCase(expectedSha256))
             throw new IllegalArgumentException("Workbook SHA-256 differs from the requested edition: " + digest);
@@ -57,6 +62,11 @@ final class CatalogueSourceInventory {
                 entry.put("row", sheet.rowNumbers().get(i));
                 for (String field : FIELDS) entry.put(field, row.get(field));
                 entry.put("missingFields", missing);
+                if (includeDescriptions) {
+                    if (!sheet.headers().contains("Description"))
+                        throw new IllegalArgumentException("Missing Description on sheet " + name);
+                    entry.put("Description", row.get("Description"));
+                }
                 entries.add(entry);
 
                 boolean hasSource = !missing.contains("Source");

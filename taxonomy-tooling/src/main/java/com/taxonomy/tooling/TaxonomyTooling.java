@@ -85,6 +85,8 @@ public final class TaxonomyTooling {
             case "check-admbw-source", "compare-archimate-consumer" ->
                     ArchitectureExchangeChecks.run(command, commandArguments, workingDirectory, output, error);
             case "inventory-catalogue-sources" -> CatalogueSourceInventory.run(commandArguments, workingDirectory, output, error);
+            case "prepare-fitsm-processes" -> FitSmProcessInventory.run(commandArguments, workingDirectory, output, error);
+            case "prepare-catalogue-release" -> CatalogueReleasePreparation.run(commandArguments, workingDirectory, output, error);
             case "compare-catalogue-leaves" -> CatalogueLeafComparison.run(commandArguments, workingDirectory, output, error);
             case "compare-versions" -> compareVersions(commandArguments, error);
             case "read-pom-version" -> readPomVersion(

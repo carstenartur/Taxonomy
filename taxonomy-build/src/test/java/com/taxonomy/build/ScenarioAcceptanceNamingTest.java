@@ -32,6 +32,23 @@ class ScenarioAcceptanceNamingTest {
         assertTrue(ScenarioAcceptanceNamingContract.outdated("docs/testing/example.md", "[Civilian workflow](../qa/civilian-acceptance-evidence.json)"));
     }
 
+    @Test void referenceCataloguesPreserveSourceTitlesQuotesAndApplicabilityConditions() {
+        String coverage = "taxonomy-knowledge/src/main/resources/data/catalogue-release-coverage-v1.json";
+        String relationships = "taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json";
+        assertFalse(ScenarioAcceptanceNamingContract.outdated(coverage, "NATO Civilian Personnel Regulations"));
+        for (String text : new String[]{
+                "management and employment of civilian and military human resources",
+                "Der Auftrag umfasst die Gewinnung ziviler Beschäftigter.",
+                "The assignment covers recruitment of civilian employees."}) {
+            assertFalse(ScenarioAcceptanceNamingContract.outdated(relationships, text), text);
+            assertTrue(ScenarioAcceptanceNamingContract.outdated("docs/en/USER_GUIDE.md", text), text);
+            assertTrue(ScenarioAcceptanceNamingContract.outdated(
+                    "taxonomy-app/src/main/resources/i18n/messages.properties", text), text);
+        }
+        assertTrue(ScenarioAcceptanceNamingContract.outdated(
+                "taxonomy-knowledge/src/main/resources/data/product-settings.json", "Civilian application"));
+    }
+
     private static Path root() {
         Path root = Path.of(System.getProperty("user.dir")).toAbsolutePath();
         while (root != null && !Files.isRegularFile(root.resolve(".mvn/verification-suites.json"))) root = root.getParent();

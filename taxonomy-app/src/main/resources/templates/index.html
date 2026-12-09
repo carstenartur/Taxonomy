@@ -22,11 +22,12 @@
     <!-- i18n: load translations before other scripts -->
     <script th:src="@{/js/taxonomy-i18n.js}"></script>
 <script th:src="@{/js/shared/content-language.js}" src="/js/shared/content-language.js"></script>
+<script th:src="@{/js/shared/catalogue-publications.js}" src="/js/shared/catalogue-publications.js"></script>
     <th:block th:replace="~{fragments/context-help :: styles}"></th:block>
     <th:block th:replace="~{fragments/application-chrome :: styles}"></th:block>
     <th:block th:replace="~{fragments/customer-stylesheet :: link}"></th:block>
 </head>
-<body>
+<body th:attr="data-bundled-editorial-source=${bundledEditorialSource}">
 <!-- Skip-Link (BITV 2.0 / WCAG 2.4.1) -->
 <a href="#mainContent" class="skip-link" th:text="#{skip.link}">Skip to main content</a>
 
@@ -1325,7 +1326,26 @@
                 <details id="cataloguePreparationPanel" class="mb-3" data-required-roles="ADMIN" hidden>
                     <summary class="fw-semibold" th:text="#{catalogue.preparation.title}">Prepare catalogue relationships</summary>
                     <div class="border rounded p-3 mt-2">
-                        <p th:text="#{catalogue.preparation.hint}">Prepare reusable proposals from the catalogue descriptions. Each batch uses the selected generative provider. The interactive preview reuses completed results.</p>
+                        <div id="cataloguePreparationRelease" class="mb-3" aria-live="polite">
+                            <p id="cataloguePreparationReleaseStatus" class="mb-1"></p>
+                            <p id="cataloguePreparationReleaseProcesses" class="small mb-1"></p>
+                            <p id="cataloguePreparationReleaseRelations" class="small mb-1"></p>
+                            <p id="cataloguePreparationStandardPlan" class="small mb-1"></p>
+                            <div>
+                                <a id="cataloguePreparationPlanIndex" th:href="@{/api/admin/catalogue-relations/preparations/release/plan}"
+                                   class="small" download hidden th:text="#{catalogue.preparation.planIndex}">Download the standard candidate plan (TSV)</a>
+                            </div>
+                            <a id="cataloguePreparationReleaseIndex" th:href="@{/api/admin/catalogue-relations/preparations/release/index}"
+                               th:text="#{catalogue.preparation.releaseIndex}" class="small" hidden>Download the release source index</a>
+                            <div>
+                                <a id="cataloguePreparationReviewIndex" th:href="@{/api/admin/catalogue-relations/preparations/release/decisions}"
+                                   class="small" download hidden th:text="#{catalogue.preparation.reviewIndex}">Download editorial pair decisions (TSV)</a>
+                            </div>
+                            <p id="cataloguePreparationFitSmSummary" class="small mt-2 mb-1"></p>
+                            <a id="cataloguePreparationFitSmIndex" th:href="@{/api/admin/catalogue-relations/preparations/release/fitsm}"
+                               th:text="#{catalogue.preparation.fitSmIndex}" class="small" hidden>Download the FitSM inputs and outputs (JSON)</a>
+                        </div>
+                        <p th:text="#{catalogue.preparation.hint}">The standard catalogue includes reusable relationship proposals. Use a generative provider here to assess additional pairs for this installation.</p>
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
                                 <label class="form-label" for="cataloguePreparationProvider" th:text="#{catalogue.preparation.provider}">Provider for a new preparation</label>
@@ -1344,6 +1364,14 @@
                                 <input id="cataloguePreparationSourceRoots" class="form-control" type="text" maxlength="512" placeholder="UA, CR" aria-describedby="cataloguePreparationRootsHint">
                                 <p id="cataloguePreparationRootsHint" class="form-text" th:text="#{catalogue.preparation.rootsHint}">Separate taxonomy codes with commas. Leave empty for all. Target elements can come from any permitted catalogue taxonomy; each analysis still respects its selected scope.</p>
                             </div>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input id="cataloguePreparationReassess" type="checkbox" class="form-check-input">
+                            <label for="cataloguePreparationReassess" class="form-check-label" th:text="#{catalogue.preparation.reassess}">Include pairs already reviewed for this catalogue</label>
+                        </div>
+                        <div class="form-check">
+                            <input id="cataloguePreparationUntilComplete" type="checkbox" class="form-check-input" aria-describedby="cataloguePreparationBudgetHint">
+                            <label for="cataloguePreparationUntilComplete" class="form-check-label" th:text="#{catalogue.preparation.untilComplete}">Continue with the selected provider until all remaining pairs are processed</label>
                         </div>
                         <p id="cataloguePreparationBudgetHint" class="form-text" th:text="#{catalogue.preparation.budgetHint}">The budget counts logical model requests. Transport retries may add attempts. Stop pauses after the admitted batch; completed results remain available. Resume retains the original catalogue and model configuration.</p>
                         <div class="d-flex gap-2 flex-wrap mb-2">

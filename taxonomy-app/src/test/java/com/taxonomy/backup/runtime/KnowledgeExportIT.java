@@ -5,6 +5,7 @@ import com.taxonomy.backup.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.taxonomy.catalog.backup.KnowledgeBackupContributor;
 import com.taxonomy.catalog.backup.KnowledgeBackupContributor.ProposalRecord;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.PreparedRelationGraph.Evidence;
 import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
 import com.taxonomy.exchange.backup.PortableRows;
@@ -89,7 +90,9 @@ class KnowledgeExportIT {
                             new Evidence("B", "descriptionEn", "Responds to audit queries. ".repeat(50))),
                     List.of("Only when the audit programme is enabled"), "A depends on B for audits.",
                     "67eda0f9-bb0c-4b89-b4a5-788fee63aef4", "9a26aad2-32ba-4f23-b454-005ada18c504",
-                    "a".repeat(64), "b".repeat(64));
+                    PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, "b".repeat(64), null, List.of(
+                    new PreparedRelationGraph.Publication("audit", "Audit manual", "2024", "https://example.org/audit",
+                            "8".repeat(64), "Appendix, p. 6")));
             String payload = json.writeValueAsString(hypothesis);
             assertThat(payload.length()).isGreaterThan(2000);
             var prepared = f.proposal(RelationType.DEPENDS_ON);

@@ -1,0 +1,10 @@
+# Release inputs and reports are identified by their exact UTF-8 bytes.
+taxonomy-knowledge/src/main/resources/data/candidate-ranks/*.tsv text eol=lf
+taxonomy-knowledge/src/main/resources/data/candidate-review/*.tsv text eol=lf
+taxonomy-knowledge/src/main/resources/data/candidate-review/*.json text eol=lf
+taxonomy-knowledge/src/main/resources/catalogue-relations/editorial-review.tsv text eol=lf
+taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json text eol=lf
+taxonomy-knowledge/src/main/resources/data/catalogue-release-coverage-v1.json text eol=lf
+taxonomy-knowledge/src/main/resources/data/fitsm-process-inventory-v1.json text eol=lf
+taxonomy-knowledge/src/main/resources/data/nato-taxonomy.json text eol=lf
+taxonomy-knowledge/src/main/resources/data/relations.csv text eol=lf

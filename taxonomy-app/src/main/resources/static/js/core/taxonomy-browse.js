@@ -2605,16 +2605,20 @@
             let evidenceHtml = '<span class="proposal-rationale" title="' + rationale + '">' + rationaleTrunc + '</span>';
             if (p.preparedHypothesis) {
                 const hypothesis = p.preparedHypothesis;
-                evidenceHtml = '<details><summary>' + escapeHtml(t('analysis.preview.preparedLinks')) + '</summary><p>' + rationale + '</p>';
-                if (hypothesis.conditions?.length) {
+                const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
+                evidenceHtml = '<details><summary>' + escapeHtml(t('analysis.preview.preparedLinks')) + '</summary><small>'
+                    + escapeHtml(t(window.TaxonomyPreviewModel.preparedSourceKey(hypothesis))) + '</small><p>'
+                    + escapeHtml(content.rationale || p.rationale || '—') + '</p>';
+                if (content.conditions?.length) {
                     evidenceHtml += '<strong>' + escapeHtml(t('analysis.preview.preparedConditions')) + '</strong><ul>'
-                        + hypothesis.conditions.map(condition => '<li>' + escapeHtml(condition) + '</li>').join('') + '</ul>';
+                        + content.conditions.map(condition => '<li>' + escapeHtml(condition) + '</li>').join('') + '</ul>';
                 }
                 for (const evidence of hypothesis.evidence || []) {
                     evidenceHtml += '<small>' + escapeHtml(evidence.code) + ' · '
                         + escapeHtml(t('analysis.preview.evidenceField.' + evidence.field)) + '</small>'
                         + '<blockquote class="small border-start ps-2 text-break">' + escapeHtml(evidence.quote) + '</blockquote>';
                 }
+                evidenceHtml += window.TaxonomyCataloguePublications?.list(hypothesis)?.outerHTML || '';
                 evidenceHtml += '<small>' + escapeHtml(t('analysis.preview.preparedRequirementCheck')) + '</small></details>';
             }
 

@@ -147,6 +147,12 @@ class CataloguePreviewRelationIndexTest {
         assertThat(excluded.expand(direct, Set.of(), 1).preparedFocus().hypotheses()).isEmpty();
         var accepted = index.open(binding(SOURCE, "f", Set.of(), List.of()), roots, List.of(project(USES, "UA", "CR")));
         assertThat(accepted.expand(direct, Set.of(), 1).preparedFocus().hypotheses()).doesNotContain(edge);
+        var bundled = new PreparedRelationGraph("package", REVISION, "definition", PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE,
+                "package-policy", false, List.of(edge));
+        when(store.readCurrent(roots, Set.of("UA-1"))).thenReturn(Optional.of(bundled));
+        assertThat(restricted.expand(direct, Set.of(), 1)).isEqualTo(direct.withRelationships(List.of()));
+        assertThat(changed.expand(direct, Set.of(), 1)).isEqualTo(direct.withRelationships(List.of()));
+        assertThat(view.expand(direct, Set.of("UA"), 1)).isEqualTo(direct.withRelationships(List.of()));
         // An operation retains its original payload after a later read has withdrawn every hypothesis.
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         var captured = new com.taxonomy.dto.CandidateCohort(REVISION, result.method(), result.nodes().stream()

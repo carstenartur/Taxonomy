@@ -395,7 +395,8 @@
             const term = document.createElement('dt');
             term.textContent = row[0];
             const description = document.createElement('dd');
-            description.textContent = text(row[1]);
+            if (row[1]?.nodeType === 1) description.append(row[1]);
+            else description.textContent = text(row[1]);
             details.append(term, description);
         });
         detailHint.classList.add('d-none');
@@ -497,11 +498,15 @@
                 for (const item of Array.isArray(checked.preparedEvidence) ? checked.preparedEvidence : []) {
                     const hypothesis = item?.hypothesis;
                     if (!hypothesis) continue;
+                    const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
                     add('catalogueHypothesis', hypothesis.id);
                     add('preparation', hypothesis.preparationId);
+                    const publications = window.TaxonomyCataloguePublications?.list(hypothesis);
+                    if (publications) rows.push([t('analysis.preview.publicationEvidence'), publications.lastElementChild]);
+                    add('reason', content.rationale);
                     for (const condition of Array.isArray(item.applicability) ? item.applicability : []) {
                         if (!condition) continue;
-                        add('catalogueCondition', hypothesis.conditions?.[condition.conditionIndex]);
+                        add('catalogueCondition', content.conditions?.[condition.conditionIndex]);
                         if (condition.disposition) add('conditionStatus', window.TaxonomyI18n.formatEnum(condition.disposition));
                         add('evidence', condition.requirementQuote);
                         add('reason', condition.rationale);

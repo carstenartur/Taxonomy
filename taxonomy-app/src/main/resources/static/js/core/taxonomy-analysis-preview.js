@@ -992,7 +992,10 @@
             else state.present = null;
         }
         if (!hypotheses.length) {preparedRelationships.textContent = t('noPreparedLinks'); return;}
-        preparedRelationships.append(element('p', t(focus.complete ? 'preparedComplete' : 'preparedPartial'), 'form-text'));
+        const bundledOnly = hypotheses.every(h => h.preparationId === focus.preparationId
+            && window.TaxonomyPreviewModel.preparedSourceKey(h) === 'analysis.preview.bundledSource');
+        const coverage = bundledOnly ? 'bundledSelection' : focus.complete ? 'preparedComplete' : 'preparedPartial';
+        preparedRelationships.append(element('p', t(coverage), 'form-text'));
         for (const hypothesis of hypotheses) {
             const details = element('details', null, 'border rounded p-2 mb-2');
             const key = 'mermaid.relation.' + hypothesis.relationType.toLowerCase().replaceAll('_','.');
@@ -1000,17 +1003,22 @@
             const type = translated && translated !== key ? translated : hypothesis.relationType;
             details.append(element('summary', t('recordedLink', label(byCode.get(hypothesis.sourceCode)), type, '→',
                 label(byCode.get(hypothesis.targetCode)))));
-            details.append(element('p', hypothesis.rationale, 'small mt-2 mb-1'));
-            if (hypothesis.conditions?.length) {
+            details.append(element('small', window.TaxonomyI18n.t(window.TaxonomyPreviewModel.preparedSourceKey(hypothesis)),
+                'd-block text-body-secondary mt-2'));
+            const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
+            details.append(element('p', content.rationale, 'small mt-2 mb-1'));
+            if (content.conditions?.length) {
                 details.append(element('strong', t('preparedConditions'), 'small'));
                 const conditions = element('ul', null, 'small');
-                hypothesis.conditions.forEach(condition => conditions.append(element('li', condition)));
+                content.conditions.forEach(condition => conditions.append(element('li', condition)));
                 details.append(conditions);
             }
             for (const evidence of hypothesis.evidence || []) {
                 details.append(element('small', evidence.code + ' · ' + t('evidenceField.' + evidence.field), 'text-body-secondary'));
                 details.append(element('blockquote', evidence.quote, 'small border-start ps-2 text-break'));
             }
+            const publications = window.TaxonomyCataloguePublications?.list(hypothesis);
+            if (publications) details.append(publications);
             details.append(element('small', t('preparedRequirementCheck'), 'd-block text-body-secondary'));
             if (window.TaxonomyRoleSurface?.getContext?.()?.architectureMutationAllowed === true && window.TaxonomyProposalsApi?.fromPrepared) {
                 const button = element('button', t('preparedImport'), 'btn btn-sm btn-outline-primary mt-2');

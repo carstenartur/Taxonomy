@@ -1,8 +1,45 @@
 # Prepared catalogue relationships
 
+## Release preparation and external source evidence
+
+The administration panel displays the active release's source coverage and offers its JSON indexes and editorial decision table for download. A new GUI preparation skips shipped hypotheses and previously reviewed directions with insufficient workbook evidence. Select **Include pairs already reviewed for this catalogue** to reassess both sets locally. API clients can request either exclusion independently on creation with `skipPublished` and `skipInsufficientEvidence`. Existing preparations keep their admitted queues. Reviewed text evidence concerns the catalogue. An installation can reassess a direction, and a compatible local result takes precedence.
+
+The package contains 532 directed hypotheses. 86 directions cite external publications. Each cited relationship includes both workbook excerpts, bilingual rationale and applicability conditions. The source edition, SHA-256, URL and chapter or page locator accompany the hypothesis during preview, transfer to a pending proposal and freezing.
+
+The source inventory covers every actual workbook node and every business process. An external reference in a cell supplies a research lead. The publication evidence count measures distinct processes that occur in a reviewed, externally supported direction. The separate FitSM inventory covers the input and output sections of all 14 processes in that publication. It exposes outstanding C3 mappings for subsequent editorial review. The source artifacts are prepared at release time. An installed application uses its bundled JSON resources without running extraction tools or contacting a model.
+
+[Verifying and rebuilding the indexes locally](CATALOGUE_RELEASE_PREPARATION.md) · [Deutsche Anleitung mit Anwendungsfall](../de/KATALOGVORBEREITUNG.md)
+
+
+
 Catalogue preparation derives reusable, directed relationship hypotheses from the retained bilingual taxonomy. Interactive preview reads those hypotheses, adds otherwise missed component candidates, and shows their evidence. Detailed analysis checks their applicability to the actual requirement using the existing relation verification protocol.
 
 The preparation uses catalogue descriptions, names and hierarchy context. It never uses project requirements, workspace content or project decisions as shared training or preparation input. No model training is required. No generative provider is called when the application starts, when preview opens, or when a saved hypothesis is displayed.
+
+## Relationships available on a fresh installation
+
+The standard installation includes 532 directed hypotheses covering all eight C3 roots, with information products on the target side. Open the live preview, enter a requirement, and expand the evidence for a suggested relationship. **Shipped with the catalogue** identifies the source. For example, a request to publish blog posts through a content management system can bring up **Blog Applications (UA-1074) → USES → Content Management Services (CR-1016)**. Each entry carries two original English excerpts and its rationale and applicability conditions in German and English. Both endpoints must lie within the selected roots. A user can submit the hypothesis to project review without configuring a model or running a preparation.
+
+The package is stored in [prepared-catalogue-relations-v1.json](../../taxonomy-knowledge/src/main/resources/data/prepared-catalogue-relations-v1.json). The knowledge module checks the retained workbook, the applied stock overlay, the applied relation source and the standard metamodel against the manifest. It also checks the concrete endpoint UUIDs, directed relation type and literal excerpts. Identical shipped inputs bind to each installation's own catalogue revision. A custom workbook, incompatible overlay or changed definition falls back to that installation's normal preview and local preparation. No application database rows are needed to install or upgrade the shipped selection.
+
+Local preparation remains optional. Starting a preparation with a different provider keeps applicable package entries visible. Once the active local preparation has assessed a directed pair, its result takes precedence for that pair. A local negative assessment suppresses the corresponding package suggestion. Project decisions, root selection and active profile restrictions apply to both sources. Recorded project relationships and previously admitted analysis snapshots follow their existing lifecycle.
+
+### Maintaining the selection
+
+Edit the versioned JSON to include a well-supported directed pair. Check that each quoted field belongs to the stated endpoint in both shipped workbooks and explain when the relationship applies to a requirement. Keep the German and English condition lists aligned by index. An explicit use of another service is strong evidence. A description that merely compares similar types is insufficient. The workbook's *Software Development Applications* entry, for example, refers to *Software Factory Services* to discuss their overlapping scope. This pair is excluded. The workbook marks 66 of the 431 distinct referenced endpoints as draft. The audit includes these statuses alongside each original sheet and UUID. The 145 hypotheses involving a draft endpoint remain suggestions for project review.
+
+The release plan contains the six highest-ranked directed lexical candidates for each of 1,493 eligible source nodes across all roots. This gives 8,958 pairs for each workbook. A fresh local preparation using the same inputs, settings and editorial exclusions can start with the open pairs.
+
+| Workbook | Shipped hypotheses in plan | Insufficient workbook evidence | Open |
+| --- | ---: | ---: | ---: |
+| Bilingual | 325 | 788 | 7,845 (87.6%) |
+| English | 311 | 437 | 8,210 (91.6%) |
+
+The 532 hypotheses also include directions identified outside either workbook's top six for a given source. The release plan download lists each ranked pair with source and target codes, English names, rank, editorial outcome and relation type where supported. The checked-in TSV and its JSON manifest are specific to the workbook. The runtime verifies the workbook identity and SHA-256 digests of the package, editorial ledger, lexical ranks and plan table before making the download available. The file describes the release. Read the preparation status endpoint for locally completed assessments.
+
+With compatible inputs the local lexical planner can reuse the shipped ranks, including a selection of source roots. Different candidate limits, custom inputs or active embeddings can produce a different local queue. Analysis root selection, project decisions and active profile restrictions still apply when a suggestion is displayed. The release build instructions describe how to regenerate and check the tables. [Release preparation](CATALOGUE_RELEASE_PREPARATION.md)
+
+`BundledCatalogueRelationsTest` checks every entry against both workbooks. `CatalogueRelationPreparationStoreTest` checks local precedence and frozen decisions. `BundledCataloguePreviewTest` exercises an installation without embeddings or a configured generation provider through the preview and proposal APIs. The admin workflow below can supply further candidates for an editorial review.
 
 ## Administrator workflow
 
@@ -10,11 +47,11 @@ Open **Admin → Prepare catalogue relationships**. The German label is **Katalo
 
 1. Select a configured generative provider. An existing local vLLM endpoint can use `CUSTOM_OPENAI`; `LOCAL_ONNX` supplies embeddings and cannot generate relation assessments.
 2. Optionally enter source taxonomy codes, such as `UA, CR`. An empty selection prepares sources from all retained roots. Targets can come from any root permitted by the catalogue's direction/type rules. This preparation selection is independent of each analysis's selected roots.
-3. Choose candidates per source, from 1 to 12, and a request budget for this UI run, from 1 to 100. The UI defaults are six candidates and ten requests. A larger candidate limit broadens discovery and increases preparation work; it does not imply exhaustive coverage.
-4. Choose **Start with these settings**. Planning creates the durable preparation without a generative call. The UI then advances it in bounded batches. One advance admits at most one logical generation request, assessing at most four directed candidate pairs; smaller provider budgets can reduce that batch.
-5. **Stop after this batch** prevents another batch from being submitted. The already admitted request may finish. **Resume preparation** keeps its original catalogue, model and policy identity. **Refresh status** reads the saved progress without invoking the model.
+3. Choose 1–12 candidates per source. The GUI defaults to six. For a bounded run, choose a budget of 1–100 logical generation requests. The default is ten requests. One request can assess up to four pairs, and provider limits may reduce that number.
+4. To process the entire local queue, select **Run the selected provider until all remaining pairs are processed (keep this tab open)** before starting or resuming. Choose **Start with these settings** to create the durable preparation. Planning itself needs no generative call. The open tab submits one bounded advance at a time. In this mode it continues past ten calls while each advance reports progress.
+5. Use **Stop after this batch** to pause after the already admitted request. **Refresh status** reads the saved progress. **Resume preparation** continues the saved queue with its original catalogue, model and policy settings. A failed request, a batch already running in another worker, or a response without additional completed pairs stops automatic submission. Refresh status and resolve a provider error before resuming.
 
-The budget counts logical generation requests, including admitted requests that fail. The existing transport can retry a logical request, so the value is not a guaranteed count of HTTP attempts or billed tokens. Another tab or worker may own the current batch; the UI then displays its running state and pauses further advances.
+The logical request count includes admitted requests that fail. Transport retries can cause additional HTTP attempts. Local progress persists between browser sessions. Closing the tab ends the browser-driven sequence of submissions.
 
 Saved progress distinguishes supported, unsupported, insufficient-evidence and source-conflict decisions. **Inspect saved assessments** displays their rationale and original field excerpts, with pagination. Failed preparations retain their pending work and a stable error code. Correct provider errors and resume; catalogue or model identity changes require a new preparation. Compatible unchanged pair assessments can be reused by that new preparation.
 
@@ -67,13 +104,18 @@ All administrator routes below are under `/api/admin/catalogue-relations/prepara
 
 | Method and suffix | Contract |
 | --- | --- |
-| `POST /` | `{sourceRoots?, perSource?, provider?}`; create or reopen the deterministic preparation. API default: four candidates per source. No generation request in planning. |
+| `POST /` | `{sourceRoots?, perSource?, provider?, skipPublished?, skipInsufficientEvidence?}` creates or reopens the deterministic preparation. The API defaults to four candidates per source and includes both categories unless the corresponding flag is true. Planning requires no generation request. |
+| `GET /release` | Read the matching release summary for the active catalogue. |
+| `GET /release/index` | Download the release source index, including the process and NISP inventories. |
+| `GET /release/fitsm` | Download all FitSM statements with their mapping status and editorial reasons. |
+| `GET /release/plan` | Download the active workbook’s full ranked lexical release plan as UTF-8 TSV. Its outcome is `SUPPORTED`, `INSUFFICIENT_EVIDENCE` or `UNADJUDICATED`. Returns `404` if no verified plan matches. |
+| `GET /release/decisions` | Download the editorial decisions with endpoint quotations and reasons as UTF-8 TSV. |
 | `GET /` | Latest persisted preparation, or `204` if none exists. |
 | `GET /{id}` | Exact persisted status and progress. |
 | `POST /{id}/advance` | Advance one bounded batch with the pinned provider configuration. No request body. |
 | `GET /{id}/outcomes?outcome=SOURCE_CONFLICT&offset=0&limit=25` | Read saved decisions and evidence. |
 
-The progress DTO includes `id`, `catalogueRevision`, `definitionFingerprint`, `providerId`, `modelFingerprint`, `policyFingerprint`, `sourceRoots`, `perSource`, `status`, `totalPairs`, `completedPairs`, `reusedPairs`, `logicalRequests`, `lastError` and `outcomeCounts`. Status is `READY`, `RUNNING`, `FAILED` or `COMPLETE`. Completion concerns the planned pairs, not every possible catalogue relationship.
+The progress DTO includes `id`, `catalogueRevision`, `definitionFingerprint`, `providerId`, `modelFingerprint`, `policyFingerprint`, `sourceRoots`, `perSource`, `status`, `totalPairs`, `completedPairs`, `reusedPairs`, `skippedPublishedPairs`, `skippedInsufficientPairs`, `logicalRequests`, `lastError` and `outcomeCounts`. Status is `READY`, `RUNNING`, `FAILED` or `COMPLETE`. Completion concerns the planned pairs, not every possible catalogue relationship.
 
 `POST /api/proposals/from-prepared` accepts `{preparationId, hypothesisId, catalogueRevision}` in the existing selected repository/workspace context. The returned proposal includes `preparedHypothesis`. When preview combines several preparations, use the hypothesis's own `preparationId`, not the aggregate focus ID.
 
