@@ -117,7 +117,16 @@ test('a working investigation previews only the relationships explicitly selecte
         assert.match(await candidates.locator('button').first().innerText(), /Training application — unterstützt → User service/);
         assert.equal(await candidates.evaluate(el=>getComputedStyle(el).overflowY), 'visible');
         const checks = candidates.getByRole('checkbox');
-        await checks.nth(0).check();
+        const firstCheck = await checks.nth(0).elementHandle();
+        const settings = page.locator('#editorLensSettings');
+        await checks.nth(0).focus();
+        const before = await settings.boundingBox();
+        await checks.nth(0).press('Space');
+        assert.deepEqual(await settings.boundingBox(), before, 'Marking a candidate must leave the settings in place');
+        assert.ok(await firstCheck.evaluate(el => el === document.activeElement), 'The original checkbox keeps keyboard focus');
+        await checks.nth(0).press('Space');
+        assert.ok(await page.locator('#editorLensBatch').isDisabled());
+        await checks.nth(0).press('Space');
         await checks.nth(2).check();
         assert.ok(await checks.nth(0).isChecked());
         assert.ok(!await checks.nth(1).isChecked());

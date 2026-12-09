@@ -103,7 +103,9 @@ window.TaxonomyDatabaseSetup = (function () {
 
     function setStep(value) {
         step = value;
-        element('TlsWarning').hidden = step === 0 || element('Tls').checked;
+        var warning = element('TlsWarning');
+        if (step === 2) element('ApplyTitle').after(warning);
+        else element('Transport').append(warning);
         element('Compatibility').hidden = step === 0 || element('Type').value === 'postgres';
         element('Dialog').querySelectorAll('[data-database-step]').forEach(function (section) {
             section.hidden = Number(section.dataset.databaseStep) !== step;
@@ -117,7 +119,9 @@ window.TaxonomyDatabaseSetup = (function () {
         provisionPlan = null;
         element('Review').hidden = true;
         var focus = step === 0 ? element('Type') : step === 1 ? element('Host') : element('ApplyTitle');
-        element('Dialog').querySelector('.database-setup-body').scrollTop = 0;
+        var body = element('Dialog').querySelector('.database-setup-body');
+        body.style.removeProperty('--database-setup-edit-space');
+        body.scrollTop = 0;
         focus.focus();
     }
 
@@ -175,9 +179,11 @@ window.TaxonomyDatabaseSetup = (function () {
         text('Check', t(creating ? (needsInspection ? 'database.setup.inspect.again' : 'database.setup.inspect') : 'database.setup.check'));
         text('CheckScope', t(creating ? 'database.setup.inspect.scope' : 'database.setup.check.scope'));
         var tls = element('Tls').checked;
-        element('TlsWarning').hidden = step === 0 || tls;
-        element('CaGroup').hidden = type !== 'postgres' || !tls;
-        element('JvmTrust').hidden = type === 'postgres' || !tls;
+        element('Tls').setAttribute('aria-describedby', tls ? 'databaseSetupTlsHelp' : 'databaseSetupTlsHelp databaseSetupTlsWarning');
+        element('TlsWarning').hidden = tls;
+        element('TlsOptions').hidden = !tls;
+        element('CaGroup').hidden = type !== 'postgres';
+        element('JvmTrust').hidden = type === 'postgres';
         navigation();
     }
 
@@ -259,6 +265,7 @@ window.TaxonomyDatabaseSetup = (function () {
     }
 
     function showResult(status, title, message, next) {
+        element('Dialog').querySelector('.database-setup-body').style.removeProperty('--database-setup-edit-space');
         var result = element('Result');
         result.dataset.status = status;
         text('Status', t(title));
@@ -443,7 +450,7 @@ window.TaxonomyDatabaseSetup = (function () {
     function trapFocus(event) {
         if (event.key !== 'Tab') return;
         var controls = Array.from(element('Dialog').querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), summary, a[href], [tabindex="0"]'))
-            .filter(function (control) { return control.getClientRects().length > 0; });
+            .filter(function (control) { return !control.closest('[hidden]') && control.getClientRects().length > 0; });
         var first = controls[0];
         var last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) {
@@ -477,7 +484,20 @@ window.TaxonomyDatabaseSetup = (function () {
         element('Check').addEventListener('click', function () { submit(true); });
         element('Provision').addEventListener('click', function () { prepareDatabase(true); });
         element('Form').addEventListener('submit', function (event) { event.preventDefault(); if (step === 1) submit(true); });
-        element('Form').addEventListener('input', function () { invalidate(); updateTarget(false); });
+        element('Form').addEventListener('input', function () {
+            var body = element('Dialog').querySelector('.database-setup-body');
+            var hadResult = step === 1 && !element('Result').hidden;
+            var scrollTop = hadResult ? body.scrollTop : 0;
+            var visibleBottom = hadResult ? scrollTop + body.clientHeight : 0;
+            invalidate();
+            updateTarget(false);
+            // Removing an obsolete result near the end can clamp the scroll position.
+            // Retain only the space needed by the part of the form already in view.
+            if (hadResult && body.scrollTop < scrollTop) {
+                body.style.setProperty('--database-setup-edit-space', Math.max(0, visibleBottom - body.scrollHeight) + 'px');
+                body.scrollTop = scrollTop;
+            }
+        });
         element('Type').addEventListener('change', function () { updateTarget(true); });
         element('Tls').addEventListener('change', function () { updateTarget(false); });
         element('ModeExisting').addEventListener('change', function () { updateTarget(false); });

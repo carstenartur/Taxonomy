@@ -75,9 +75,14 @@
 label.responsibility-display-control {
     display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: .4rem;
     font-weight: normal;
 }
 label.responsibility-display-control input[type="checkbox"] { width: auto; margin: 0; }
-.responsibility-display-control small:empty { display: none; }
+[data-responsibility-control] > small { display: block; }
+[data-responsibility-control] > small:empty { display: none; }
+.tax-diagram-controls > [data-responsibility-control] { display: contents; }
+.tax-diagram-controls > [data-responsibility-control] > small {
+    order: 1;
+    flex-basis: 100%;
+}

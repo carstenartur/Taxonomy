@@ -274,8 +274,17 @@ window.ArchitectureFocusPanel = function (options) {
             return names?.get(id) || item.evidence?.find(function (e) { return e.elementId === id && e.field === 'title'; })?.quote || id;
         }
         function label(item) { return window.ArchitectureFocusPanel.relationLabel(item, name, t); }
-        var marked = visible.filter(function (item) { return canAccept(item) && checked.has(item.id); });
-        checked = new Set(marked.map(function (item) { return item.id; }));
+        var selectable = visible.filter(canAccept);
+        var batch = el('editorLensBatch');
+        checked = new Set(selectable.filter(item => checked.has(item.id)).map(item => item.id));
+        function updateBatch() {
+            if (!batch) return;
+            batch.hidden = readOnly || !options.acceptSelection || !selectable.length;
+            batch.disabled = !checked.size || state.locked || !state.available;
+            batch.textContent = t('relationshipReview.previewSelected', checked.size);
+        }
+        if (batch) batch.onclick = function () { options.acceptSelection(selectable.filter(item => checked.has(item.id))); };
+        updateBatch();
         visible.forEach(function (item) {
             var row = node('li');
             var select = action(label(item), function () { reviewSuggestion(item.id); });
@@ -289,7 +298,7 @@ window.ArchitectureFocusPanel = function (options) {
                 checkbox.setAttribute('aria-label', t('relationshipReview.mark', label(item)));
                 checkbox.onchange = function () {
                     if (this.checked) checked.add(item.id); else checked.delete(item.id);
-                    render(session.snapshot());
+                    updateBatch();
                 };
                 row.className = 'relationship-review-selectable';
                 row.append(checkbox);
@@ -301,13 +310,6 @@ window.ArchitectureFocusPanel = function (options) {
         if (focusedProposal) {
             var restore = Array.from(list.querySelectorAll(controlTag)).find(function (control) { return control.dataset.proposalId === focusedProposal; });
             if (restore) restore.focus({ preventScroll: true });
-        }
-        var batch = el('editorLensBatch');
-        if (batch) {
-            batch.hidden = !marked.length;
-            batch.disabled = state.locked || !state.available;
-            batch.textContent = t(marked.length === 1 ? 'editor.lens.accept' : 'relationshipReview.previewSelected', marked.length);
-            batch.onclick = function () { options.acceptSelection(marked); };
         }
         var count = el('editorLensCount');
         count.hidden = state.suggestions.length === 0;
