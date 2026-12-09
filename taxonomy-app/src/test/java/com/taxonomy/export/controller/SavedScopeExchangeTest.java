@@ -50,6 +50,87 @@ class SavedScopeExchangeTest {
     }
 
 
+    private Map<String, Object> candidateFile() {
+        var source = new RelationSearchModel.Node("IP-looking-selected", "BP", "Review", "", false);
+        var target = new RelationSearchModel.Node("BP-looking-other", "IP", "Report", "", false);
+        var requirement = "  Archive the report.  ";
+        var part = new RelationSearchModel.Contribution(source, "Retain a report.", requirement, "After approval");
+        var assessment = new RelationSearchModel.SourceAssessment(source, List.of(part), "Retains the archive.", "Who approves?");
+        var decision = new RelationSearchModel.Decision(target.id(), RelationSearchModel.Outcome.VERIFIED, "Reviewed",
+                requirement, RelationSearchModel.Necessity.REQUIRED, "", "", "Supplies the report.", "");
+        var edge = new RelationSearchModel.Edge(part, target, "PRODUCES", RelationSearchModel.Direction.OUTGOING, decision);
+        var result = new RelationSearchModel.Result(List.of(edge), List.of(), List.of(), 1, 1, 0);
+        var report = new RelationSearchReport(2, com.taxonomy.identity.StableIdentityHash.sha256(requirement),
+                CandidateCohort.DECISION_POLARITY_POLICY, List.of(assessment), result, 2, 4, 0, List.of(), "");
+        return new HashMap<>(Map.of("requirement", requirement, "provider", "RECORDED", "scores", Map.of(),
+                "analysisScope", new AnalysisScope(Set.of("BP", "IP"), AnalysisMode.FULL), "candidateCohortSize", 2,
+                "relationSearchReport", report));
+    }
+
+    @Test
+    void candidateFileCarriesOriginalSourcesQuestionsAndEdgesAlongsideAnyRecordedScores() throws Exception {
+        var http = MockMvcBuilders.standaloneSetup(controller()).build();
+        var payload = candidateFile();
+        for (var scores : List.of(Map.of(), Map.of("IP-looking-selected", 0, "BP-looking-other", 37.5))) {
+            payload.put("scores", scores);
+            var exported = http.perform(post("/api/scores/export").contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse();
+            var stored = mapper.readTree(exported.getContentAsByteArray());
+            assertThat(stored.path("version").asInt()).isEqualTo(5);
+            var restored = http.perform(post("/api/scores/import").contentType(MediaType.APPLICATION_JSON)
+                    .content(exported.getContentAsByteArray())).andExpect(status().isOk()).andReturn().getResponse();
+            var data = mapper.readTree(restored.getContentAsByteArray());
+            assertThat(data.path("candidateCohortSize").asInt()).isEqualTo(2);
+            assertThat(data.path("relationSearchReport")).isEqualTo(stored.path("relationSearchReport"));
+            assertThat(data.path("relationSearchReport").path("sources").get(0).path("question").asString()).isEqualTo("Who approves?");
+            assertThat(data.path("relationSearchReport").path("result").path("edges").get(0).path("evidence").path("quote").asString())
+                    .isEqualTo(payload.get("requirement"));
+            assertThat(data.path("scores").size()).isEqualTo(scores.size());
+        }
+    }
+
+    @Test
+    void neitherPortableDirectionAcceptsRelabelledEvidenceOrAnAmbiguousCandidateMarker() throws Exception {
+        var http = MockMvcBuilders.standaloneSetup(controller()).build();
+        var file = candidateFile();
+        file.put("version", 5);
+        var invalid = List.of(Map.of("requirement", "Other source"), Map.of("candidateCohortSize", 0),
+                Map.of("candidateCohortSize", 513), Map.of("candidateCohortSize", 2.25), Map.of("candidateCohortSize", "2"),
+                Map.of("analysisScope", new AnalysisScope(Set.of("BP"), AnalysisMode.FULL)));
+        for (var changes : invalid) {
+            var changed = new HashMap<>(file);
+            changed.putAll(changes);
+            for (String path : List.of("/api/scores/import", "/api/scores/export"))
+                http.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(changed)))
+                        .andExpect(status().isBadRequest());
+        }
+        String original = mapper.writeValueAsString(file);
+        for (var altered : List.of(original.replace(CandidateCohort.DECISION_POLARITY_POLICY, "unknown-policy"),
+                original.replace("\"quote\":\"  Archive the report.  \"", "\"quote\":\"Different wording.\""),
+                original.replace("IP-looking-selected", "invented-node"),
+                original.replace("\"root\":\"BP\"", "\"root\":\"IP\""),
+                original.replace("\"targetId\":\"BP-looking-other\"", "\"targetId\":\"IP-looking-selected\""))) {
+            assertThat(altered).isNotEqualTo(original);
+            for (String path : List.of("/api/scores/import", "/api/scores/export"))
+                http.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(altered)).andExpect(status().isBadRequest());
+        }
+
+        file.remove("relationSearchReport");
+        file.put("candidateCohortSize", 0);
+        for (String path : List.of("/api/scores/import", "/api/scores/export")) {
+            var response = http.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(file)))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            var data = mapper.readTree(response.getContentAsByteArray());
+            assertThat(data.path("candidateCohortSize").asInt()).isZero();
+            assertThat(data.has("relationSearchReport")).isFalse();
+        }
+        file.remove("candidateCohortSize");
+        file.put("version", 4);
+        for (String path : List.of("/api/scores/import", "/api/scores/export"))
+            http.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(file)))
+                    .andExpect(status().isBadRequest());
+    }
+
     @Test
     void assessmentOnlyScoreFileRoundTripChecksOwningTaxonomyScope() throws Exception {
         var claim = new RequirementNodeAssessment("Retain archive copies.",

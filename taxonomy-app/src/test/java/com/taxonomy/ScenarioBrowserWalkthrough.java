@@ -77,6 +77,7 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
         modal.findElement(By.cssSelector("button[type='submit']")).click();
         wait.until(ExpectedConditions.elementToBeClickable(
                 By.cssSelector("#requirementModal [data-intake-choice='NEW']"))).click();
+        modal.findElement(By.cssSelector("button[type='submit']")).click();
         wait.until(ExpectedConditions.invisibilityOfElementLocated(By.id("requirementModal")));
         var row = wait.until(browser -> browser.findElements(By.cssSelector("#requirementsTable tbody tr")).stream()
                 .filter(element -> element.getText().contains("FLOOD-001")).findFirst().orElse(null));

@@ -102,6 +102,15 @@
                                 <option value="positive" th:text="#{view.relevance.positive}">Score &gt; 0</option>
                             </select>
                         </div>
+                        <div id="decisionReviewFilterGroup" class="small" hidden>
+                            <label class="mb-0" for="decisionReviewFilter" th:text="#{views.review.filter}">Review findings</label>
+                            <select id="decisionReviewFilter" class="form-select form-select-sm">
+                                <option value="findings" th:text="#{views.review.findings}">All findings</option>
+                                <option value="contributions" th:text="#{views.review.withContribution}">With contribution</option>
+                                <option value="questions" th:text="#{views.review.withQuestion}">Open source questions</option>
+                                <option value="reviewed" th:text="#{views.review.reviewed}">Reviewed candidates</option>
+                            </select>
+                        </div>
                         <!-- Show/hide descriptions -->
                         <div class="form-check form-switch mb-0 ms-1 d-flex align-items-center gap-1">
                             <input class="form-check-input" type="checkbox" id="showDescriptions" checked/>
@@ -179,6 +188,7 @@
                     <div th:replace="~{fragments/score-legend :: forTaxonomyBrowser('analysisScoreLegend')}"></div>
                     <div id="taxonomyResponsibilityControl" class="mb-2" hidden></div>
                     <div id="taxonomyResponsibilitySummary" class="mb-2" hidden></div>
+                    <p id="decisionTreeStale" class="alert alert-warning" role="status" hidden th:text="#{views.review.stale}">The tree belongs to the previous requirement text.</p>
                     <div id="taxonomyTree" th:attr="aria-label=#{ui.aria.taxonomy_tree}" aria-label="Taxonomy Tree" aria-busy="true">
                         <div class="text-center text-muted py-5">
                             <div class="spinner-border spinner-border-sm" role="status"></div>
@@ -219,6 +229,8 @@
                                   th:placeholder="#{analyze.placeholder}" placeholder="Example: We need a company-wide system for recording working hours.&#10;&#10;Demo without AI: Enter &quot;produktdemo&quot; and select &quot;Analyze with AI&quot;."></textarea>
                         <button id="analysisWorkspacePreviewJump" type="button" class="visually-hidden-focusable btn btn-sm btn-outline-secondary"
                                 th:text="#{analysis.preview.jumpToView}">Go to live preview</button>
+                        <button id="analysisPreviewDecision" type="button" class="btn btn-sm btn-outline-secondary mb-2" hidden
+                                aria-controls="taxonomyTree" th:text="#{analysis.preview.openDecision}">Open the reviewed decision tree</button>
                         <div id="analysisInlinePreviewHost" hidden></div>
                         <section id="analysisIntakeChoices" class="mb-3" aria-labelledby="analysisIntakeLabel" hidden>
                             <p id="analysisIntakeLabel" class="form-text mb-1" th:text="#{analyze.intake.draft}">Analyze this text as a draft, or review it for a project.</p>
@@ -1875,6 +1887,7 @@
 <script th:src="@{/js/core/taxonomy-state.js}"></script>
 <script th:src="@{/js/shared/responsibility-display.js}" src="/js/shared/responsibility-display.js"></script>
 <script th:src="@{/js/shared/match-scale.js}"></script>
+<script th:src="@{/js/core/decision-review-tree.js}"></script>
 <script th:src="@{/js/core/taxonomy-views.js}"></script>
 <script th:src="@{/js/workspace/taxonomy-git-status.js}"></script>
 <script th:src="@{/js/workspace/taxonomy-branch-adoption.js}"></script>

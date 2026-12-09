@@ -4,6 +4,7 @@ import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionReportScope;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.architecture.report.DecisionTreeEvidenceBuilder;
+import com.taxonomy.architecture.report.CandidateTreeEvidence;
 
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport.ChildDecision;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport.DecisionChapter;
@@ -62,6 +63,11 @@ import java.util.stream.Collectors;
  */
 @Service
 public class DecisionRationaleReportService {
+
+    /** Validate the same source-bound evidence used to construct the report. */
+    public static void validateCandidateReview(String requirement, Integer admitted, com.taxonomy.dto.RelationSearchReport report) {
+        CandidateTreeEvidence.from(requirement, admitted, report);
+    }
     private static final tools.jackson.databind.ObjectWriter LIVE_EVIDENCE = new tools.jackson.databind.ObjectMapper().writer();
     private static final tools.jackson.databind.ObjectWriter MODEL_EVIDENCE =
             new tools.jackson.databind.ObjectMapper().writerFor(AnalysisModelBinding.class);
@@ -114,7 +120,31 @@ public class DecisionRationaleReportService {
             Map<String, List<RequirementNodeAssessment>> nodeAssessments,
             List<SiblingAssessmentReview> siblingAssessmentReviews,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence, CandidateTreeEvidence candidateReview) {
+        public DecisionAnalysisInput(
+                String businessText,
+                Map<String, Double> scores,
+                Map<String, String> reasons,
+                String provider,
+                String analysisStatus,
+                List<TaxonomyDiscrepancy> discrepancies,
+                List<ProductCoverageGap> productCoverageGaps,
+                List<TaxonomyNodeDto> taxonomyTree,
+                AnalysisSnapshotProvenance snapshotProvenance,
+                Map<String, AnalysisScoreDetail> scoreDetails,
+                Long analysisDurationMillis,
+                AnalysisScope analysisScope,
+                AnalysisCoverage analysisCoverage,
+                Map<String, String> recordedReasons,
+                com.taxonomy.dto.AnalysisReasonLength analysisReasonLength,
+                Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                List<SiblingAssessmentReview> siblingAssessmentReviews,
+                com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+            this(businessText, scores, reasons, provider, analysisStatus, discrepancies, productCoverageGaps,
+                    taxonomyTree, snapshotProvenance, scoreDetails, analysisDurationMillis, analysisScope, analysisCoverage,
+                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence, null);
+        }
+
         public DecisionAnalysisInput(
                 String businessText,
                 Map<String, Double> scores,
@@ -135,13 +165,24 @@ public class DecisionRationaleReportService {
                 List<SiblingAssessmentReview> siblingAssessmentReviews) {
             this(businessText, scores, reasons, provider, analysisStatus, discrepancies, productCoverageGaps,
                     taxonomyTree, snapshotProvenance, scoreDetails, analysisDurationMillis, analysisScope, analysisCoverage,
-                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, null);
+                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, null, null);
+        }
+
+        /** Accept the recorded search data at the existing report-service boundary. */
+        public DecisionAnalysisInput withCandidateReview(Integer admitted, com.taxonomy.dto.RelationSearchReport report) {
+            return withCandidateReview(CandidateTreeEvidence.from(businessText, admitted, report));
+        }
+
+        public DecisionAnalysisInput withCandidateReview(CandidateTreeEvidence review) {
+            return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus, discrepancies, productCoverageGaps,
+                    taxonomyTree, snapshotProvenance, scoreDetails, analysisDurationMillis, analysisScope, analysisCoverage,
+                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence, review);
         }
 
         public DecisionAnalysisInput withRequirementEvidence(com.taxonomy.dto.RequirementEvidenceRegister value) {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus, discrepancies, productCoverageGaps,
                     taxonomyTree, snapshotProvenance, scoreDetails, analysisDurationMillis, analysisScope, analysisCoverage,
-                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, value);
+                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, value, candidateReview);
         }
 
         public DecisionAnalysisInput(String businessText, Map<String, Double> scores,
@@ -178,7 +219,7 @@ public class DecisionRationaleReportService {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
                     analysisDurationMillis, analysisScope, analysisCoverage, recordedReasons,
-                    analysisReasonLength, assessments, reviews, requirementEvidence);
+                    analysisReasonLength, assessments, reviews, requirementEvidence, candidateReview);
         }
 
         public DecisionAnalysisInput(String businessText, Map<String, Double> scores,
@@ -212,18 +253,18 @@ public class DecisionRationaleReportService {
         public DecisionAnalysisInput withScope(AnalysisScope scope, AnalysisCoverage coverage) {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
-                    analysisDurationMillis, scope, coverage, recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
+                    analysisDurationMillis, scope, coverage, recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence, candidateReview);
         }
         /** Preserve unmodified source reasons independently of score-semantic display additions. */
         public DecisionAnalysisInput withRecordedReasons(Map<String, String> original) {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
-                    analysisDurationMillis, analysisScope, analysisCoverage, original, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
+                    analysisDurationMillis, analysisScope, analysisCoverage, original, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence, candidateReview);
         }
         public DecisionAnalysisInput withAnalysisReasonLength(com.taxonomy.dto.AnalysisReasonLength length) {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
-                    analysisDurationMillis, analysisScope, analysisCoverage, recordedReasons, length, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
+                    analysisDurationMillis, analysisScope, analysisCoverage, recordedReasons, length, nodeAssessments, siblingAssessmentReviews, requirementEvidence, candidateReview);
         }
         public DecisionAnalysisInput(
   String businessText,
@@ -361,6 +402,9 @@ public class DecisionRationaleReportService {
         boolean german = "de".equalsIgnoreCase(effectiveLocale.getLanguage());
         var labels = new DecisionReportSourceLabels(effectiveLocale.toLanguageTag());
         Map<String, Double> scores = sanitizeScores(input.scores());
+        input.scoreDetails().forEach((code, detail) -> {
+            if (detail.isProductSuitability() && detail.parentScore() == null) scores.remove(code);
+        });
         Map<String, String> recordedReasons = sanitizeReasons(input.recordedReasons());
 
         HierarchyData hierarchy = input.taxonomyTree().isEmpty()
@@ -401,13 +445,20 @@ public class DecisionRationaleReportService {
         input.nodeAssessments().forEach((code, claims) -> {
             if (selectedCodes.contains(code)) selectedAssessments.put(code, claims);
         });
+        var candidateReview = input.candidateReview();
+        if (candidateReview != null && (!analyzedCodes.containsAll(candidateReview.sources().keySet())
+                || candidateReview.relationships().stream().anyMatch(edge -> !analyzedCodes.contains(edge.source())
+                        || !analyzedCodes.contains(edge.target()))))
+            throw new IllegalArgumentException("Reviewed sources must belong to the recorded taxonomy scope");
+        var reviewCounts = candidateReview == null ? null
+                : candidateReview.counts(selectedCodes, analysisRoots.size() == reportRoots.size());
         List<ProductCoverageGap> productCoverageGaps = validateProductCoverageGaps(
                 input.productCoverageGaps(), nodesByCode, childrenMap, scores);
 
         Completeness completeness = assessCompleteness(
-                analysisRoots, analysisOrder, childrenMap, scores, productCoverageGaps);
+                analysisRoots, analysisOrder, childrenMap, scores);
         Completeness selectedCompleteness = assessCompleteness(
-                reportRoots, hierarchyOrder, childrenMap, scores, productCoverageGaps);
+                reportRoots, hierarchyOrder, childrenMap, scores);
         List<DecisionChapter> chapters = buildChapters(
                 hierarchyOrder, childrenMap, scores, recordedReasons, german);
         List<LeafCandidate> leaves = findLeadingLeaves(
@@ -420,6 +471,7 @@ public class DecisionRationaleReportService {
         List<String> warnings = new ArrayList<>(buildWarnings(
                 input, viewContext, completeness, scores, recordedReasons, leaves,
                 nodesByCode.keySet(), childrenMap, productCoverageGaps, german));
+        if (reviewCounts != null) warnings.addAll(reviewCounts.diagnostics(german));
         Instant generatedAt = Instant.now();
 
         TaxonomyCatalogueMetadataService.CatalogueMetadata catalogue =
@@ -443,8 +495,15 @@ public class DecisionRationaleReportService {
         }
 
         ReportStatus reportStatus = determineStatus(
-                completeness.complete(), input.analysisStatus(), leaves, warnings,
+                completeness.complete(), input.analysisStatus(), leaves.isEmpty() && selectedCompleteness.terminalParents().isEmpty(), warnings,
                 input.discrepancies());
+
+        boolean candidateComplete = candidateReview != null && candidateReview.complete()
+                && "SUCCESS".equalsIgnoreCase(input.analysisStatus());
+        if (candidateReview != null) {
+            reportStatus = !candidateComplete ? ReportStatus.DRAFT_INCOMPLETE
+                    : warnings.isEmpty() ? ReportStatus.FINAL : ReportStatus.FINAL_WITH_WARNINGS;
+        }
 
         int suppliedReasonCount = (int) recordedReasons.values().stream()
                 .filter(reason -> reason != null && !reason.isBlank())
@@ -512,14 +571,22 @@ public class DecisionRationaleReportService {
                 positiveNodeCount,
                 completeness.percent(), input.analysisDurationMillis());
 
+        String conclusion = conciseConclusion(leadingLeaf, leadingPath, german);
+        if (leadingLeaf == null && !selectedCompleteness.terminalParents().isEmpty()) {
+            conclusion = (german ? "Die Auswahl endet auf der Ebene folgender Katalogknoten: "
+                    : "Selection ends at the following catalogue nodes: ") + String.join(", ", selectedCompleteness.terminalParents()) + ".";
+        }
         ExecutiveSummary executiveSummary = new ExecutiveSummary(
                 leadingLeaf,
                 leadingPath,
-                conciseConclusion(leadingLeaf, leadingPath, german),
-                methodologyNote(german));
+                reviewCounts == null ? conclusion : reviewCounts.summary(german),
+                reviewCounts == null ? methodologyNote(german) : german
+                        ? "Die Kandidatenprüfung dokumentiert Beiträge, Bedingungen und offene Fragen zu ausgewählten Katalogelementen."
+                        : "The candidate review records contributions, conditions and open questions for selected catalogue elements.");
 
         var reportRootCodes = reportRoots.stream().map(TaxonomyNode::getCode).collect(Collectors.toCollection(LinkedHashSet::new));
-        var decisionTree = DecisionTreeEvidenceBuilder.fromEvidence(fingerprintTree, scores, chapters, reportRootCodes, german);
+        var decisionTree = DecisionTreeEvidenceBuilder.fromEvidence(fingerprintTree, scores, chapters, reportRootCodes, german,
+                input.scoreDetails(), candidateReview == null ? Map.of() : candidateReview.findings(selectedCodes), selectedAssessments, reviewCounts);
         if (options.showResponsibilities() && responsibilityLookup != null) {
             var source = input.snapshotProvenance();
             var binding = source == null ? displayedModel : source.modelBinding();
@@ -531,8 +598,8 @@ public class DecisionRationaleReportService {
                 roots.stream().map(root -> new DecisionReportScope.Root(root.getCode(), displayName(root, german),
                         analysisRootCodes.contains(root.getCode()))).toList(),
                 reportRootCodes, selectedCodes, decisionTree,
-                options, completeness.complete() && (input.analysisCoverage() == null || !input.analysisCoverage().hasOpenEvaluations()),
-                selectedCompleteness.complete()).withRecordedReasons(recordedReasons.entrySet().stream()
+                options, candidateReview != null ? candidateComplete : completeness.complete() && (input.analysisCoverage() == null || !input.analysisCoverage().hasOpenEvaluations()),
+                candidateReview != null ? candidateComplete : selectedCompleteness.complete()).withRecordedReasons(recordedReasons.entrySet().stream()
                         .filter(entry -> selectedCodes.contains(entry.getKey()))
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)))
                 .withAnalysisReasonLength(input.analysisReasonLength())
@@ -823,12 +890,11 @@ public class DecisionRationaleReportService {
             List<TaxonomyNode> roots,
             List<TaxonomyNode> hierarchyOrder,
             Map<String, List<TaxonomyNode>> childrenMap,
-            Map<String, Double> scores,
-            List<ProductCoverageGap> productCoverageGaps) {
+            Map<String, Double> scores) {
         Set<String> expectedCodes = new LinkedHashSet<>();
         roots.stream().map(TaxonomyNode::getCode).forEach(expectedCodes::add);
         List<String> incompleteParents = new ArrayList<>();
-        List<String> unresolvedParents = new ArrayList<>();
+        List<String> terminalParents = new ArrayList<>();
 
         for (TaxonomyNode node : hierarchyOrder) {
             List<TaxonomyNode> children = childrenMap.getOrDefault(node.getCode(), List.of());
@@ -856,10 +922,8 @@ public class DecisionRationaleReportService {
             boolean allEvaluated = childCodes.stream().allMatch(scores::containsKey);
             if (!allEvaluated) {
                 incompleteParents.add(node.getCode());
-            } else if (!anyPositiveChild
-                    && !hasResolvedProductCoverageGap(
-                            node.getCode(), score, childCodes, scores, productCoverageGaps)) {
-                unresolvedParents.add(node.getCode());
+            } else if (!anyPositiveChild) {
+                terminalParents.add(node.getCode());
             }
         }
 
@@ -869,29 +933,12 @@ public class DecisionRationaleReportService {
                 : roundOneDecimal(evaluatedExpected * 100.0 / expectedCodes.size());
         return new Completeness(
                 incompleteParents.isEmpty()
-                        && unresolvedParents.isEmpty()
                         && evaluatedExpected == expectedCodes.size(),
                 percent,
                 List.copyOf(incompleteParents),
-                List.copyOf(unresolvedParents));
+                List.copyOf(terminalParents));
     }
 
-
-    private boolean hasResolvedProductCoverageGap(
-  String familyCode,
-  Double familyScore,
-  List<String> directChildCodes,
-  Map<String, Double> scores,
-  List<ProductCoverageGap> productCoverageGaps) {
-        return productCoverageGaps.stream().anyMatch(gap ->
-      familyCode.equals(gap.productFamilyCode())
-              && familyScore != null
-              && familyScore == gap.familyScore()
-              && !gap.candidateCodes().isEmpty()
-              && directChildCodes.containsAll(gap.candidateCodes())
-              && gap.candidateCodes().stream().allMatch(code ->
-                      scores.containsKey(code) && scores.get(code) == 0));
-    }
 
     private List<DecisionChapter> buildChapters(
             List<TaxonomyNode> hierarchyOrder,
@@ -904,8 +951,8 @@ public class DecisionRationaleReportService {
 
         for (TaxonomyNode parent : hierarchyOrder) {
             List<TaxonomyNode> children = childrenMap.getOrDefault(parent.getCode(), List.of());
-            if (children.isEmpty()
-                    || children.stream().noneMatch(child -> scores.getOrDefault(child.getCode(), 0d) > 0)) {
+            if (children.isEmpty() || scores.getOrDefault(parent.getCode(), 0d) <= 0
+                    && children.stream().noneMatch(child -> scores.getOrDefault(child.getCode(), 0d) > 0)) {
                 continue;
             }
 
@@ -943,7 +990,8 @@ public class DecisionRationaleReportService {
             List<ChildDecision> childDecisions = new ArrayList<>();
             for (TaxonomyNode child : children) {
                 Double score = scores.get(child.getCode());
-                boolean leaf = childrenMap.getOrDefault(child.getCode(), List.of()).isEmpty();
+                var descendants = childrenMap.getOrDefault(child.getCode(), List.of());
+                boolean leaf = descendants.isEmpty();
                 Disposition disposition;
                 if (score == null) {
                     disposition = Disposition.NOT_EVALUATED;
@@ -951,8 +999,11 @@ public class DecisionRationaleReportService {
                     disposition = Disposition.REJECTED;
                 } else if (leaf) {
                     disposition = Disposition.LEAF_CANDIDATE;
-                } else {
+                } else if (descendants.stream().anyMatch(node -> scores.getOrDefault(node.getCode(), 0d) > 0)) {
                     disposition = Disposition.CONTINUED;
+                } else {
+                    disposition = descendants.stream().allMatch(node -> scores.containsKey(node.getCode()))
+                            ? Disposition.SELECTED_PARENT : Disposition.CHILDREN_OPEN;
                 }
                 Reason reason = reasonFor(child, score, reasons, german);
                 childDecisions.add(new ChildDecision(
@@ -1106,14 +1157,7 @@ public class DecisionRationaleReportService {
                     : "The analysis is incomplete. Not all direct children were evaluated for these positive parent nodes: "
                         + String.join(", ", completeness.incompleteParents()) + ".");
         }
-        if (!completeness.unresolvedParents().isEmpty()) {
-            warnings.add(german
-                    ? "Positive Vaterknoten ohne positiv bewertetes direktes Kind: "
-                        + String.join(", ", completeness.unresolvedParents()) + "."
-                    : "Positive parent nodes without a positively scored direct child: "
-                        + String.join(", ", completeness.unresolvedParents()) + ".");
-        }
-        if (leaves.isEmpty()) {
+        if (leaves.isEmpty() && completeness.terminalParents().isEmpty() && input.candidateReview() == null) {
             warnings.add(german
                     ? "Es wurde kein positiv bewerteter tatsächlicher Blattknoten ermittelt."
                     : "No positively scored actual leaf node was identified.");
@@ -1214,11 +1258,11 @@ public class DecisionRationaleReportService {
     private ReportStatus determineStatus(
             boolean complete,
             String analysisStatus,
-            List<LeafCandidate> leaves,
+            boolean noSelection,
             List<String> warnings,
             List<TaxonomyDiscrepancy> discrepancies) {
         boolean analysisSucceeded = "SUCCESS".equalsIgnoreCase(analysisStatus);
-        if (leaves.isEmpty()) {
+        if (noSelection) {
             return complete && analysisSucceeded
                     ? ReportStatus.NO_RESULT : ReportStatus.DRAFT_INCOMPLETE;
         }
@@ -1238,6 +1282,13 @@ public class DecisionRationaleReportService {
         List<ChildDecision> positive = children.stream()
                 .filter(child -> child.absoluteScore() != null && child.absoluteScore() > 0)
                 .toList();
+        if (positive.isEmpty()) {
+            if (children.stream().allMatch(child -> child.absoluteScore() != null))
+                return german ? "Die Auswahl endet bei " + parent.getCode() + ". Alle direkten Kinder wurden mit null bewertet."
+                        : "Selection ends at " + parent.getCode() + ". All direct children were scored zero.";
+            return german ? "Die Prüfung der direkten Kinder von " + parent.getCode() + " ist offen."
+                    : "Assessment of the direct children of " + parent.getCode() + " is open.";
+        }
         List<ChildDecision> leaders = positive.stream().filter(ChildDecision::leadingSibling).toList();
         String allPositive = positive.stream()
                 .map(child -> child.code() + " (" + child.absoluteScore() + " %)")
@@ -1271,6 +1322,10 @@ public class DecisionRationaleReportService {
                 .filter(child -> child.disposition() == Disposition.NOT_EVALUATED)
                 .count();
 
+        if (positive.isEmpty()) {
+            return german ? "Direkte Kinder mit einer Nullbewertung: %d. Kinder ohne Bewertung: %d.".formatted(rejected, missing)
+                    : "Direct children scored zero: %d. Children without a score: %d.".formatted(rejected, missing);
+        }
         String leaderReasons = leaders.stream()
                 .map(child -> child.code() + ": " + child.reason())
                 .collect(Collectors.joining(" "));
@@ -1446,6 +1501,8 @@ public class DecisionRationaleReportService {
                 updateDigest(digest, "node-assessments-v1", evidenceWriter.writeValueAsString(orderedAssessments));
                 updateDigest(digest, "original-requirement-v1", evidenceWriter.writeValueAsString(input.businessText()));
             }
+            if (input.candidateReview() != null)
+                updateDigest(digest, "candidate-tree-v1", LIVE_EVIDENCE.writeValueAsString(input.candidateReview()));
             if (input.requirementEvidence() != null)
                 updateDigest(digest, "source-passages-v1", LIVE_EVIDENCE.writeValueAsString(input.requirementEvidence()));
             for (var review : input.siblingAssessmentReviews()) {
@@ -1540,7 +1597,7 @@ public class DecisionRationaleReportService {
             boolean complete,
             double percent,
             List<String> incompleteParents,
-            List<String> unresolvedParents) {
+            List<String> terminalParents) {
     }
 
     private record Reason(String text, ReasonSource source) {

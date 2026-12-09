@@ -55,10 +55,10 @@ final class ScenarioDocumentQa {
                 .map(edge -> object(edge.get("metadata")))
                 .mapToInt(metadata -> array(metadata.get("requirementEvidence")).size()).sum();
         var scope = object(decision.get("scope"));
+        var rows = array(object(scope.get("decisionTree")).get("rows"));
         require(array(diagram.get("nodes")).size() == 50 && edges.size() == 36 && scopedEvidence == 72
-                        && array(decision.get("chapters")).size() == 45
-                        && array(object(scope.get("decisionTree")).get("rows")).size() == 298
-                        && object(scope.get("recordedReasons")).size() == 298,
+                        && rows.size() == 298 && object(scope.get("recordedReasons")).size() == 298
+                        && reviewedChapterInventory(array(decision.get("chapters")), rows),
                 "Reviewed complete flood corpus mismatch: graph, scoped evidence or decision inventory");
         if (architecture.containsKey("nodeReasons")) {
             var reasons = object(architecture.get("nodeReasons"));
@@ -75,6 +75,51 @@ final class ScenarioDocumentQa {
         // Complete fixture: CI LibreOffice 24.2 decision 165; local LibreOfficeDev 26.8 report 52.
         // Retain measured 3/2-page variance only for this corpus; final CI report confirmation remains required.
         return new PageProfile(168, 54);
+    }
+
+    /** Historical reports had 45 chapters. The reviewed terminal-parent report retains
+     * those decisions and adds exactly the two selections with fully rejected children.
+     * Evidence and existing page ceilings are unchanged. */
+    private static boolean reviewedChapterInventory(List<?> chapters, List<?> rows) {
+        var selectedParents = rows.stream().map(ScenarioDocumentQa::object)
+                .filter(row -> "SELECTED_PARENT".equals(row.get("disposition"))).toList();
+        if (chapters.size() == 45 && selectedParents.isEmpty()) return true;
+        if (chapters.size() != 47 || selectedParents.size() != 2) return false;
+        var expectedCodes = Set.of(
+                "BP", "BP-1000", "BP-1327", "BP-1147", "BP-1141", "BP-2001", "BP-1060", "BP-1533",
+                "BR", "BR-1000", "BR-1228", "BR-1094",
+                "CI", "CI-1000", "CI-1023", "CI-1045", "CI-1021",
+                "CO", "CO-1000", "CO-1011", "CO-1030", "CO-1031",
+                "CP", "CP-1000", "CP-1023", "CP-1059",
+                "CR", "CR-1000", "CR-1011", "CR-1014", "CR-1038", "CR-1111", "CR-1099", "CR-1047", "CR-1039",
+                "IP", "IP-1000", "IP-1005", "IP-1069", "IP-1102", "IP-2049", "IP-2054",
+                "UA", "UA-1000", "UA-1100", "UA-1524", "UA-1226");
+        var codes = chapters.stream().map(ScenarioDocumentQa::object)
+                .map(chapter -> text(chapter, "parentCode")).collect(java.util.stream.Collectors.toSet());
+        return codes.equals(expectedCodes)
+                && reviewedTerminalChapter(chapters, selectedParents, "BR-1094", 55,
+                        Set.of("BR-1223", "BR-1224", "BR-1225", "BR-1226", "BR-1227", "BR-1235"))
+                && reviewedTerminalChapter(chapters, selectedParents, "IP-2054", 10,
+                        Set.of("IP-1171", "IP-1320", "IP-1406", "IP-1491", "IP-1702",
+                                "IP-1916", "IP-1965", "IP-1970", "IP-1998"));
+    }
+
+    private static boolean reviewedTerminalChapter(List<?> chapters, List<Map<?, ?>> selectedParents,
+                                                   String code, double score, Set<String> childCodes) {
+        var chapter = chapters.stream().map(ScenarioDocumentQa::object)
+                .filter(value -> code.equals(value.get("parentCode"))).findFirst().orElseThrow();
+        var children = array(chapter.get("children"));
+        return chapter.get("parentScore") instanceof Number parentScore && parentScore.doubleValue() == score
+                && children.size() == childCodes.size()
+                && children.stream().map(ScenarioDocumentQa::object)
+                        .map(child -> text(child, "code")).collect(java.util.stream.Collectors.toSet()).equals(childCodes)
+                && children.stream().map(ScenarioDocumentQa::object).allMatch(child ->
+                        child.get("absoluteScore") instanceof Number value && value.doubleValue() == 0
+                                && "REJECTED".equals(child.get("disposition")))
+                && chapter.get("number") instanceof Number chapterNumber
+                && selectedParents.stream().anyMatch(row -> code.equals(row.get("code"))
+                        && row.get("score") instanceof Number rowScore && rowScore.doubleValue() == score
+                        && row.get("chapterNumber") instanceof Number link && link.intValue() == chapterNumber.intValue());
     }
 
     static int run(String[] rawArguments, Path workingDirectory, PrintStream output, PrintStream error) {

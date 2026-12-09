@@ -651,7 +651,7 @@ test('Reducing the node limit preserves the complete draft without another analy
 // selection: restore must preserve the presentation of actual manual decisions.
 function hypothesisFixture({reviewStatus = 200, reviewStatuses = [], applyStatus = 200, lateAdapter = false} = {}) {
     const rows = new Map(), calls = [];
-    const input = {value: 'Authored hypothesis restore fixture', classList: {add() {}}};
+    const input = {value: 'Authored hypothesis restore fixture', classList: {add() {}, remove() {}}};
     const panel = {style: {}}, badge = {};
     function actionsElement(html) {
         const actions = {innerHTML: html, undo: null};

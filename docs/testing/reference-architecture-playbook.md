@@ -169,6 +169,16 @@ Die Werte für Aufrufbudget und Gesamtbudget bei beiden Profilen gleich halten. 
 
 Für Messreihen mit Fortsetzungen stammt der kumulierte Relationsverbrauch aus `relationSearchReport.budget.spentCalls`. Der Wert `relationSearchReport.totalCalls` gibt zusammen mit `budget.newCalls` den Verbrauch der aktuellen Ausführung an. Der Prüflauf erfasst beide Größen pro Snapshot.
 
+### Vom Live-Vorschlag zur geprüften Begründung
+
+1. Im Live-Diagramm einen Vorschlag auswählen und seine Suchherkunft lesen. In der Baumansicht dieselbe Kennung öffnen. Nach der Detailprüfung die gespeicherte Begründung, das Originalzitat und eine vorhandene Bedingung am selben Knoten vergleichen.
+2. In den geprüften Entscheidungsbaum wechseln. Live aus- und wieder einschalten, bei unverändertem Wortlaut die Begründung erneut aufsuchen und die Zahl der Prüfaufträge kontrollieren. Die Umschaltung allein benötigt keinen weiteren Modellaufruf.
+3. Bei geöffneter Begründung die Anforderung inhaltlich ändern. Der vorherige zitierte Befund darf keine Aussage über die neue Fassung erhalten. Die neue Prüfung abschließen und prüfen, dass eine verspätete Antwort zur alten Fassung den neuen Befund nicht überschreibt.
+4. Den archivierten Vergabefall für BP und IP öffnen. In der Kandidatenprüfung 12 geprüfte von 32 aufgenommenen Kandidaten, vier Knoten mit insgesamt neun Beiträgen und zwei gerichtete Beziehungen vergleichen. Für „Mit Beitrag“ die vier Quellknoten mit ihren Vorfahren verfolgen. In Bildschirm, Druck und Entscheidungsbericht Originalzitat und Richtung für `BP-1964 PRODUCES IP-1158` und `BP-1101 CONSUMES IP-1158` prüfen. Die Kohorte beschreibt die erfasste Auswahl. Der Status des gesamten Laufs bleibt partiell.
+5. Für eine numerische Gegenprobe einen positiven Dezimalwert, eine ausdrückliche Null, fehlende Familienbewertung bei bekannter Produkteignung und einen positiv bewerteten Elternknoten mit ausschließlich geprüften Nullkindern vergleichen. Dabei jeweils Darstellungswert, Filter und fachlichen Status prüfen.
+
+[Originalaufnahme des Vergabefalls](procurement-workflow-2026-12-07/operational-review/portfolio/native-capture.tar.xz)
+
 ### Anforderungsspezifische Übergaben prüfen
 
 Für einen Paarvergleich dieselbe unveränderte Anforderung, denselben Katalog, dieselben Modell- und Budgeteinstellungen sowie getrennte frische Arbeitsbereiche verwenden. Der Antwortgeber erhält pro Aufruf ausschließlich den tatsächlich gesendeten Prompt einschließlich seines Antwortschemas. Ein über mehrere Anfragen behaltenes Gesprächsgedächtnis kann Übergaben scheinbar verbinden, die Taxonomy dem Modell nie mitgeteilt hat. Solche Versuche gesondert als Diagnose protokollieren.

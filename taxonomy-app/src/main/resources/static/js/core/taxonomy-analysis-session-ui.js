@@ -170,7 +170,7 @@
         S.currentCopilot = null;
         S.currentModelBinding = null;
         runtime.analysisReference = null; runtime.analysisEvidence = null;
-        S.currentRelationSearchReport = null;
+        S.currentCandidateCohortSize = null; S.currentRelationSearchReport = null;
         S.storedBusinessText = null;
         S.evaluatedNodes = new Set();
         S.lastAnalyzedText = null;
@@ -207,6 +207,7 @@
         var input = businessTextElement();
         if (!input || S.lastAnalyzedText === null) return;
         input.value = S.lastAnalyzedText;
+        document.dispatchEvent(new CustomEvent('taxonomy:analysis-text-restored'));
         input.classList.remove('stale-results');
         guardStaleActions(false);
         if (statusArea()) {

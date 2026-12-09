@@ -376,7 +376,7 @@
             || Object.values(S.currentNodeAssessments || {}).some(function (claims) {
                 return Array.isArray(claims) && claims.length > 0;
             })
-            || Boolean(S.currentRelationSearchReport)
+            || Number.isInteger(S.currentCandidateCohortSize) || Boolean(S.currentRelationSearchReport)
             || Boolean(S.currentArchView)
             || (Array.isArray(S.currentDiscrepancies) && S.currentDiscrepancies.length > 0)
             || (Array.isArray(S.currentProductCoverageGaps)
@@ -387,8 +387,13 @@
 
     function isStale() {
         var input = businessTextElement();
-        return Boolean(input && hasDerivedAnalysis() && S.lastAnalyzedText !== null
-            && input.value !== S.lastAnalyzedText);
+        if (!input || !hasDerivedAnalysis() || S.lastAnalyzedText == null || input.value === S.lastAnalyzedText) return false;
+        // Live refinement submits the trimmed editor text. Stored evidence, source offsets and imported text stay exact.
+        const source = S.recoveryContext, request = source?.request;
+        const confirmedLiveRequest = request?.candidateReview === true && request.expectedCatalogueRevision
+            && source.confirmed === true && source.workspaceId === runtime.workspaceId && source.id
+            && source.id === S.analysisRecovery?.id && request.businessText === S.lastAnalyzedText;
+        return !(confirmedLiveRequest && input.value.trim() === S.lastAnalyzedText);
     }
 
     // Only accepted canonical evidence can be replaced by a durable reference. Compare
@@ -398,7 +403,7 @@
         'analysisScope', 'modelBinding', 'analysisReasonLength', 'analysisLanguage', 'scores', 'rawScores',
         'effectiveScores', 'scoreDetails', 'productSuitabilityScores', 'scoreSemanticsVersion',
         'scoreSemanticsWarnings', 'reasons', 'nodeAssessments', 'requirementEvidence', 'siblingAssessmentReviews', 'discrepancies', 'productCoverageGaps',
-        'architectureView', 'relationSearchReport', 'provisionalRelations', 'evaluatedNodes', 'copilot'];
+        'architectureView', 'candidateCohortSize', 'relationSearchReport', 'provisionalRelations', 'evaluatedNodes', 'copilot'];
     function evidencePayload(payload) {
         return JSON.stringify(evidenceFields.map(function (key) { return [key, payload[key]]; }));
     }
@@ -425,6 +430,7 @@
             siblingAssessmentReviews: result.siblingAssessmentReviews || [],
             discrepancies: result.discrepancies || [], productCoverageGaps: result.productCoverageGaps || [],
             architectureView: window.TaxonomyCandidateEvidence?.workingView?.(result) || result.architectureView || null,
+            candidateCohortSize: result.candidateCohortSize ?? null,
             relationSearchReport: result.relationSearchReport || result.architectureView?.relationSearchReport || null,
             provisionalRelations: result.provisionalRelations || [], evaluatedNodes: [], copilot: result.copilot || null
         };
@@ -456,12 +462,12 @@
             S.currentScores || {}, S.currentReasons || {}, S.currentNodeAssessments || {},
             S.currentRequirementEvidence || null, S.currentSiblingAssessmentReviews || [], S.currentDiscrepancies || [],
             S.currentProductCoverageGaps || [], S.currentArchView || null,
-            S.currentRelationSearchReport || null, window._currentProvisionalRelations || [], S.currentCopilot || null, S.currentModelBinding || null];
+            S.currentCandidateCohortSize ?? null, S.currentRelationSearchReport || null, window._currentProvisionalRelations || [], S.currentCopilot || null, S.currentModelBinding || null];
         var canonical = [result.rawScores || result.scores || {}, result.effectiveScores || result.scores || {},
             result.effectiveScores || result.scores || {}, result.reasons || {}, result.nodeAssessments || {},
             result.requirementEvidence || null, result.siblingAssessmentReviews || [], result.discrepancies || [],
             result.productCoverageGaps || [], result.architectureView || null,
-            result.relationSearchReport || result.architectureView?.relationSearchReport || null,
+            result.candidateCohortSize ?? null, result.relationSearchReport || result.architectureView?.relationSearchReport || null,
             result.provisionalRelations || [], result.copilot || null, result.modelBinding || null];
         return JSON.stringify(current) === JSON.stringify(canonical);
     }
@@ -522,6 +528,7 @@
             siblingAssessmentReviews: result.siblingAssessmentReviews || [],
             discrepancies: result.discrepancies || [], productCoverageGaps: result.productCoverageGaps || [],
             architectureView: window.TaxonomyCandidateEvidence?.workingView?.(result) || result.architectureView || null,
+            candidateCohortSize: result.candidateCohortSize ?? null,
             relationSearchReport: result.relationSearchReport || result.architectureView?.relationSearchReport || null,
             provisionalRelations: result.provisionalRelations || [], evaluatedNodes: [], copilot: result.copilot || null
         });
@@ -561,6 +568,7 @@
             discrepancies: S.currentDiscrepancies || [],
             productCoverageGaps: S.currentProductCoverageGaps || [],
             architectureView: S.currentArchView,
+            candidateCohortSize: S.currentCandidateCohortSize ?? null,
             relationSearchReport: S.currentRelationSearchReport || null,
             provisionalRelations: Array.isArray(window._currentProvisionalRelations)
                 ? window._currentProvisionalRelations : [],
@@ -592,7 +600,7 @@
             String(payload.businessText || '').trim()
             || payload.analysisReference
             || (payload.scores && Object.keys(payload.scores).length > 0)
-            || payload.relationSearchReport
+            || Number.isInteger(payload.candidateCohortSize) || payload.relationSearchReport
             || payload.architectureView
             || (payload.discrepancies && payload.discrepancies.length > 0)
             || (payload.productCoverageGaps && payload.productCoverageGaps.length > 0)
@@ -683,6 +691,7 @@
     }
 
     function guardStaleActions(stale) {
+        window.TaxonomyBrowse?.refreshDecisionValidity?.();
         document.body.classList.toggle('analysis-results-stale', stale);
         document.querySelectorAll(
             '#exportGroup button, #suggestedRelationsPanel button, '
