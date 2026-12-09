@@ -43,35 +43,40 @@ public class CatalogueRelationPreparationApiController {
                 Boolean.TRUE.equals(input.skipInsufficientEvidence())));
     }
 
-    @Operation(summary = "Read the coverage of the release installed for the active catalogue")
+    @Operation(summary = "Read the coverage of the release installed for the active catalogue",
+            description = "Returns source and publication evidence coverage for the installed release, including available FitSM and standard candidate plan summaries. Returns HTTP 204 when no validated release matches the active catalogue.")
     @GetMapping("/release")
     public ResponseEntity<CatalogueReleaseCoverage> release() {
         return preparation.releaseCoverage().map(CatalogueRelationPreparationApiController::response)
                 .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
     }
 
-    @Operation(summary = "Download the release source index for the active catalogue")
+    @Operation(summary = "Download the release source index for the active catalogue",
+            description = "Downloads the installed release source index as a JSON attachment after validating the active catalogue against the release. Returns HTTP 404 when no matching release is available.")
     @GetMapping(value = "/release/index", produces = "application/json")
     public ResponseEntity<ClassPathResource> releaseIndex() {
         if (preparation.releaseCoverage().isEmpty()) return ResponseEntity.notFound().build();
         return download(CatalogueReleaseCoverage.RESOURCE);
     }
 
-    @Operation(summary = "Download the FitSM process inputs, outputs and open mappings for the active catalogue")
+    @Operation(summary = "Download the FitSM process inputs, outputs and open mappings for the active catalogue",
+            description = "Downloads the installed FitSM process inventory and its reviewed mappings as a JSON attachment. Returns HTTP 404 when the active catalogue has no validated release or the FitSM inventory is unavailable.")
     @GetMapping(value = "/release/fitsm", produces = "application/json")
     public ResponseEntity<ClassPathResource> fitSmIndex() {
         if (preparation.releaseCoverage().map(CatalogueReleaseCoverage::fitSm).isEmpty()) return ResponseEntity.notFound().build();
         return download(CatalogueReleaseCoverage.FITSM_RESOURCE);
     }
 
-    @Operation(summary = "Download the editorial pair decisions and their original catalogue evidence")
+    @Operation(summary = "Download the editorial pair decisions and their original catalogue evidence",
+            description = "Downloads the installed editorial review ledger as a tab-separated attachment, including pair decisions and their original catalogue evidence. Returns HTTP 404 when no validated release matches the active catalogue.")
     @GetMapping(value = "/release/decisions", produces = "text/tab-separated-values")
     public ResponseEntity<ClassPathResource> editorialDecisions() {
         if (preparation.releaseCoverage().isEmpty()) return ResponseEntity.notFound().build();
         return download(CatalogueReleaseCoverage.REVIEW_RESOURCE);
     }
 
-    @Operation(summary = "Download every ranked pair and its editorial status in the installed standard workbook")
+    @Operation(summary = "Download every ranked pair and its editorial status in the installed standard workbook",
+            description = "Downloads the ranked candidate pairs and their editorial statuses as a tab-separated attachment for the active workbook. Returns HTTP 404 when no validated release matches the catalogue or its standard candidate plan is unavailable.")
     @GetMapping(value = "/release/plan", produces = "text/tab-separated-values")
     public ResponseEntity<ClassPathResource> standardPlan() {
         return preparation.releaseCoverage().map(CatalogueReleaseCoverage::standardPlan)
