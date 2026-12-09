@@ -54,7 +54,9 @@ class PdfSnapshotEvidenceTest {
         var hypothesis = new PreparedRelationGraph.Hypothesis("hyp", A.id(), "source", B.id(), "target", "PRODUCES",
                 List.of(), List.of("Nur nach Freigabe."), "Der Prozess erstellt den Bericht.", "package", "revision",
                 PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, "policy",
-                new PreparedRelationGraph.English("The process produces the report.", List.of("Only after approval.")));
+                new PreparedRelationGraph.English("The process produces the report.", List.of("Only after approval.")),
+                List.of(new PreparedRelationGraph.Publication("manual", "Handbook", "2025", "https://example.org/manual",
+                        "a".repeat(64), "§ 2")));
         var evidence = new PreparedEvidence(hypothesis, List.of(new ConditionAssessment(0, Applicability.SATISFIED, QUOTE, "Review")));
         var decision = new Decision(B.id(), Outcome.VERIFIED, "Contribution", QUOTE, Necessity.REQUIRED, "", "", "Review", "")
                 .withPreparedEvidence(List.of(evidence));
@@ -64,11 +66,13 @@ class PdfSnapshotEvidenceTest {
 
         assertThat(PdfSnapshotEvidence.edge(edge, Map.of(), DiagramLanguage.ENGLISH)).contains(
                 new PdfSnapshotEvidence.Item("Bundled catalogue hypothesis", "hyp · package", false),
+                new PdfSnapshotEvidence.Item("External publication", "Handbook · 2025 · § 2 · https://example.org/manual", false),
                 new PdfSnapshotEvidence.Item("Catalogue hypothesis rationale", hypothesis.english().rationale(), false),
                 new PdfSnapshotEvidence.Item("Condition met", hypothesis.english().conditions().getFirst(), false),
                 new PdfSnapshotEvidence.Item("Requirement excerpt", QUOTE, true));
         assertThat(PdfSnapshotEvidence.edge(edge, Map.of(), DiagramLanguage.GERMAN)).contains(
                 new PdfSnapshotEvidence.Item("Mitgelieferte Kataloghypothese", "hyp · package", false),
+                new PdfSnapshotEvidence.Item("Externe Publikation", "Handbook · 2025 · § 2 · https://example.org/manual", false),
                 new PdfSnapshotEvidence.Item("Begründung der Kataloghypothese", hypothesis.rationale(), false),
                 new PdfSnapshotEvidence.Item("Bedingung erfüllt", hypothesis.conditions().getFirst(), false),
                 new PdfSnapshotEvidence.Item("Beleg im Anforderungstext", QUOTE, true));

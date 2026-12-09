@@ -16,13 +16,19 @@
         byId('Resume').disabled = busy || !access || !current || current.status === 'COMPLETE';
         byId('Refresh').disabled = busy || !access;
         byId('Stop').disabled = !busy || stop;
-        for (const field of ['Provider','SourceRoots','PerSource','Budget']) byId(field).disabled = busy || !access;
+        for (const field of ['Provider','SourceRoots','PerSource']) byId(field).disabled = busy || !access;
+        const untilComplete = byId('UntilComplete');
+        if (untilComplete) untilComplete.disabled = busy || !access;
+        byId('Budget').disabled = busy || !access || untilComplete?.checked === true;
+        if (byId('Reassess')) byId('Reassess').disabled = busy || !access;
         panel.setAttribute('aria-busy', String(busy));
     }
 
     function render() {
         byId('Summary').textContent = current ? t('progress', current.completedPairs, current.totalPairs,
-            current.reusedPairs || 0, current.logicalRequests || 0) : t('empty');
+            current.reusedPairs || 0, current.logicalRequests || 0) : '';
+        if (current?.skippedInsufficientPairs) byId('Summary').textContent += ' ' + t('skippedInsufficient', current.skippedInsufficientPairs);
+        if (current?.skippedPublishedPairs) byId('Summary').textContent += ' ' + t('skippedPublished', current.skippedPublishedPairs);
         const counts = current?.outcomeCounts || {};
         byId('Counts').textContent = current ? t('outcomes', counts.SUPPORTED || 0, counts.UNSUPPORTED || 0,
             counts.INSUFFICIENT_EVIDENCE || 0, counts.SOURCE_CONFLICT || 0) : '';
@@ -129,11 +135,49 @@
         select.value = values.includes(selected) ? selected : values.includes(source.value) ? source.value : '';
     }
 
+    function renderRelease(coverage, status) {
+        if (!byId('ReleaseStatus')) return;
+        byId('ReleaseStatus').textContent = coverage
+            ? t('releaseNodes', coverage.catalogueNodes, coverage.nodesWithSourceReference)
+            : t(status);
+        byId('ReleaseProcesses').textContent = coverage
+            ? t('releaseProcesses', coverage.businessProcesses, coverage.processesWithSourceReference,
+                coverage.processesWithPublicationEvidence) : '';
+        byId('ReleaseRelations').textContent = coverage
+            ? t('releaseRelations', coverage.publishedRelations, coverage.relationsWithPublicationEvidence,
+                coverage.nispMatches) : '';
+        const plan = coverage?.standardPlan;
+        if (byId('StandardPlan')) byId('StandardPlan').textContent = plan
+            ? t('standardPlan', plan.perSource, plan.total, plan.supported, plan.insufficient, plan.open) : '';
+        if (byId('PlanIndex')) byId('PlanIndex').hidden = !plan;
+        byId('ReleaseIndex').hidden = !coverage;
+        if (byId('ReviewIndex')) byId('ReviewIndex').hidden = !coverage;
+        const fitSm = coverage?.fitSm;
+        byId('FitSmSummary').textContent = fitSm
+            ? t('fitSmSummary', fitSm.processes, fitSm.statements, fitSm.mappedStatements, fitSm.openStatements, fitSm.partiallyMappedStatements || 0) : '';
+        byId('FitSmIndex').hidden = !fitSm;
+    }
+
+    async function refreshRelease() {
+        if (!api.release || !byId('ReleaseStatus')) return;
+        renderRelease(null, 'releaseLoading');
+        try {
+            const response = await api.release();
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const coverage = response.status === 204 ? null : await response.json();
+            if (allowed()) renderRelease(coverage, 'releaseUnavailable');
+        } catch {
+            if (allowed()) renderRelease(null, 'releaseError');
+        }
+    }
+
     async function refresh() {
         if (busy || !allowed()) return;
         busy = true; buttons(); byId('Status').textContent = t('loading');
         try {
-            const loaded = await decode(current ? await api.read(current.id) : await api.latest());
+            const [loaded] = await Promise.all([
+                (current ? api.read(current.id) : api.latest()).then(decode), refreshRelease()
+            ]);
             if (!allowed()) return;
             current = loaded;
             byId('Status').textContent = stateMessage();
@@ -144,7 +188,8 @@
     async function run(create) {
         if (busy || !allowed() || (!create && !current)) return;
         const budget = Number(byId('Budget').value), perSource = Number(byId('PerSource').value);
-        if (!Number.isInteger(budget) || budget < 1 || budget > 100
+        const untilComplete = byId('UntilComplete')?.checked === true;
+        if ((!untilComplete && (!Number.isInteger(budget) || budget < 1 || budget > 100))
                 || (create && (!Number.isInteger(perSource) || perSource < 1 || perSource > 12))) {
             byId('Status').textContent = t('invalidBudget'); return;
         }
@@ -154,17 +199,23 @@
             if (create) {
                 byId('Status').textContent = t('creating');
                 const sourceRoots = [...new Set(byId('SourceRoots').value.split(/[\s,;]+/).filter(Boolean))];
-                current = await decode(await api.create({sourceRoots,perSource,provider:byId('Provider').value || null}));
+                current = await decode(await api.create({sourceRoots,perSource,provider:byId('Provider').value || null,
+                    skipPublished:byId('Reassess')?.checked !== true, skipInsufficientEvidence:byId('Reassess')?.checked !== true}));
                 if (!current) throw new Error(t('invalidResponse'));
             }
-            while (used < budget && !stop && allowed() && current.status !== 'COMPLETE') {
-                byId('Status').textContent = t('running', used + 1, budget);
+            while ((untilComplete || used < budget) && !stop && allowed() && current.status !== 'COMPLETE') {
+                byId('Status').textContent = untilComplete ? t('runningToEnd', used + 1) : t('running', used + 1, budget);
+                const previous = current;
                 render();
                 current = await decode(await api.advance(current.id));
                 if (!current) throw new Error(t('invalidResponse'));
                 render();
                 if (current.status === 'FAILED' || current.status === 'RUNNING') {
                     byId('Status').textContent = stateMessage(); return;
+                }
+                if (untilComplete && current.status !== 'COMPLETE' && (current.id !== previous.id
+                        || !Number.isInteger(current.completedPairs) || !(current.completedPairs > previous.completedPairs))) {
+                    byId('Status').textContent = t('noProgress'); return;
                 }
                 used++;
             }
@@ -174,6 +225,7 @@
         finally { busy = false; render(); }
     }
 
+    byId('UntilComplete')?.addEventListener('change', buttons);
     byId('Start').addEventListener('click', () => run(true));
     byId('Resume').addEventListener('click', () => run(false));
     byId('Refresh').addEventListener('click', refresh);

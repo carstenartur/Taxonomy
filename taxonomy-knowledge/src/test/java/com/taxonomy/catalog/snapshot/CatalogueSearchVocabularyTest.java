@@ -130,6 +130,71 @@ class CatalogueSearchVocabularyTest {
         }
     }
 
+    @Test
+    void retrievesFormatTransformationAndDataPreparationFromGermanRequirements() {
+        var service = root("CR", WORKBOOK, "CR-1073", "b08fa4bc-9038-4303-9f09-5e312a7738e5",
+                "Data Format Transformation Services");
+        var process = root("BP", WORKBOOK, "BP-1866", "30711975-f29b-4467-82c8-58e3a0e1d2c2", "Prepare Data");
+        var index = new CataloguePreviewIndex(List.of(service, process));
+        String requirement = "Datenformat-Transformationsdienste werden für die Datenvorbereitung benötigt. "
+                + "Quelldaten für die Analyse in ein gemeinsames Format umwandeln.";
+        var roots = Set.of("CR", "BP");
+        assertThat(index.liveQuery(requirement).whole(roots, 12, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactlyInAnyOrder("CR-1073", "BP-1866");
+        assertThat(index.liveQuery("Die Analyse wird am Freitag vorgestellt.")
+                .whole(roots, 12, java.util.Optional.empty()).matches()).isEmpty();
+    }
+
+    @Test
+    void serviceIncidentRegistrationNeedsTheActionAndItsObject() {
+        String code = "UA-1269";
+        var source = root("UA", WORKBOOK, code, "903ddaab-2fdb-4fef-8da1-4967a25f6706", "Incident Management Applications");
+        var product = root("IP", WORKBOOK, "IP-1821", "c3d157d3-13ef-421b-8dd7-11d7319cc7d3", "ITSM Incident Records");
+        var index = new CataloguePreviewIndex(List.of(source, product));
+        String requirement = "Gemeldete Dienstvorfälle registrieren und den gesamten Lebenszyklus jedes Vorfalls "
+                + "in einer eigenen Akte verfolgen.";
+        assertThat(index.liveQuery(requirement).whole(Set.of("UA"), 12, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly(code);
+        assertThat(index.liveQuery(requirement).whole(Set.of("IP"), 12, java.util.Optional.empty()).matches()).isEmpty();
+        for (String unrelated : List.of("Akte mit Datumsfeld ohne Dienststörung.",
+                "Der Begriff Dienstvorfall steht nur als Beispiel im Glossar.")) {
+            assertThat(index.liveQuery(unrelated).whole(Set.of("UA"), 12, java.util.Optional.empty()).matches()).isEmpty();
+        }
+    }
+
+    @Test
+    void matchesBudgetActionsInGermanWithoutActivatingOnGenericFinancialLanguage() {
+        record BudgetCase(String code, String uuid, String title, List<String> requirements, List<String> unrelated) {}
+        var cases = List.of(
+                new BudgetCase("BP-1105", "9f47a464-8204-42ac-8be9-4504d77c1c2a", "Budget Preparation and Approval",
+                        List.of("Die Budgetvorbereitung und Genehmigung erstellt einen Entwurf für den Jahreshaushalt.",
+                                "Wir erstellen einen Haushaltsentwurf und legen ihn zur Genehmigung vor."),
+                        List.of("Die Registratur archiviert den bereits genehmigten Jahreshaushalt.",
+                                "Ein fertiger Haushaltsentwurf wird zur Einsicht abgelegt.")),
+                new BudgetCase("BP-2099", "ae6fa44d-7651-4437-970c-4471ce24adb4", "Transfer Appropriations",
+                        List.of("Mittelübertragungen sind im Jahresabschluss zu erfassen.",
+                                "Die Fachabteilung muss Haushaltsmittel übertragen."),
+                        List.of("Der Jahresabschluss wird als PDF archiviert.",
+                                "Das Glossar enthält den Begriff Mittelübertragung.")),
+                new BudgetCase("BP-1861", "2b45b5ac-73bb-4b15-b273-8f11cc33ed13", "Prepare and Submit the Budget",
+                        List.of("Die Dienststelle erstellt die Haushaltsvoranschläge für das kommende Jahr und reicht sie zur Genehmigung ein.",
+                                "Die Kämmerei muss den Haushaltsvoranschlag einreichen."),
+                        List.of("Die Dienststelle reicht die Einladung für das kommende Jahr zur Genehmigung ein.",
+                                "Das Glossar erläutert den Begriff Haushaltsvoranschlag.")));
+        for (var example : cases) {
+            var snapshot = root("BP", WORKBOOK, example.code(), example.uuid(), example.title());
+            var index = new CataloguePreviewIndex(List.of(snapshot));
+            for (String requirement : example.requirements()) {
+                var matches = index.liveQuery(requirement).whole(Set.of("BP"), 12, java.util.Optional.empty()).matches();
+                assertThat(matches).as(requirement).extracting(CataloguePreviewIndex.Match::code).containsExactly(example.code());
+            }
+            for (String unrelated : example.unrelated()) {
+                assertThat(index.liveQuery(unrelated).whole(Set.of("BP"), 12, java.util.Optional.empty()).matches())
+                        .as(unrelated).isEmpty();
+            }
+        }
+    }
+
     private static double score(CataloguePreviewIndex index, String text) {
         var matches = index.query(text, Set.of(), 1, true).matches();
         assertThat(matches).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);

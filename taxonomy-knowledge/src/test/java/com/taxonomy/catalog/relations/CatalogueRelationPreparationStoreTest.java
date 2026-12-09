@@ -176,7 +176,9 @@ class CatalogueRelationPreparationStoreTest {
                 "package version", false, edges);
         try (var bundle = mockStatic(BundledCatalogueRelations.class);
              var factory = factory("jdbc:hsqldb:mem:bundle-" + UUID.randomUUID(), "create-drop")) {
-            bundle.when(() -> BundledCatalogueRelations.read(roots)).thenReturn(Optional.of(packaged));
+            var indexed = new BundledCatalogueRelations.IndexedGraph(packaged);
+            bundle.when(() -> BundledCatalogueRelations.read(eq(roots), any(), any())).thenAnswer(invocation ->
+                    indexed.select(invocation.getArgument(1), invocation.getArgument(2)));
             bundle.when(() -> BundledCatalogueRelations.owns(packageId)).thenReturn(true);
             var json = new ObjectMapper();
             var store = new CatalogueRelationPreparationStore(factory, new JpaTransactionManager(factory), json, new CatalogueRelationCandidates());
@@ -189,7 +191,22 @@ class CatalogueRelationPreparationStoreTest {
             assertThat(store.find(packageId, roots, edges.getLast().id())).contains(edges.getLast());
             assertThat(store.find(packageId, roots, "unknown")).isEmpty();
 
+            bundle.when(() -> BundledCatalogueRelations.read(roots)).thenReturn(Optional.of(packaged));
+            var skipped = store.create(roots, Set.of("BP"), 2, "custom", "configured model", "local policy", true);
+            assertThat(skipped.skippedPublishedPairs()).isEqualTo(2);
+            assertThat(skipped.totalPairs()).isZero();
+            assertThat(skipped.status()).isEqualTo("COMPLETE");
+            assertThat(skipped.logicalRequests()).isZero();
+            assertThat(store.claim(skipped.id(), roots, 2)).isEmpty();
+            assertThat(store.create(roots, Set.of("BP"), 2, "custom", "configured model", "local policy", true))
+                    .isEqualTo(skipped);
             var preparation = store.create(roots, Set.of("BP"), 2, "custom", "configured model", "local policy");
+            assertThat(preparation.id()).isNotEqualTo(skipped.id());
+            assertThat(preparation.skippedPublishedPairs()).isZero();
+            var legacy = (tools.jackson.databind.node.ObjectNode) json.valueToTree(preparation);
+            legacy.remove("skippedPublishedPairs");
+            legacy.remove("skippedInsufficientPairs");
+            assertThat(json.treeToValue(legacy, CatalogueRelationPreparationStore.Preparation.class)).isEqualTo(preparation);
             assertThat(store.readCurrent(roots).orElseThrow().hypotheses()).containsExactlyElementsOf(edges);
             var batch = store.claim(preparation.id(), roots, 1).orElseThrow();
             var pair = batch.pairs().getFirst();
@@ -204,6 +221,7 @@ class CatalogueRelationPreparationStoreTest {
             assertThat(local.preparationId()).isEqualTo(preparation.id());
             assertThat(local.conditions()).containsExactly("local condition");
             assertThat(store.find(local.preparationId(), roots, local.id())).contains(local);
+            assertThat(store.find(packageId, roots, local.id())).isEmpty();
             assertThat(store.find(local.preparationId(), roots, other.id())).isEmpty();
             assertThat(store.find(other.preparationId(), roots, other.id())).contains(other);
             assertThat(store.readGraph(local.preparationId(), roots).orElseThrow().hypotheses()).containsExactly(local);
@@ -215,12 +233,97 @@ class CatalogueRelationPreparationStoreTest {
             store.checkpoint(preparation.id(), pending.token(), roots, List.of(new Decision(other.sourceCode(), other.targetCode(),
                     "UNSUPPORTED", null, other.evidence(), List.of(), "local review rejected the pair")));
             assertThat(store.readCurrent(roots).orElseThrow().hypotheses()).containsExactly(local);
+            assertThat(store.find(packageId, roots, matching.id())).isEmpty();
+            assertThat(store.find(packageId, roots, other.id())).isEmpty();
             assertThat(json.readValue(payload, PreparedRelationGraph.Focus.class)).isEqualTo(frozen);
             var differentModel = new Hypothesis(local.id(), local.sourceCode(), local.sourceUuid(), local.targetCode(), local.targetUuid(),
                     local.relationType(), local.evidence(), local.conditions(), local.rationale(), local.preparationId(), REVISION,
                     "other local model", local.policyFingerprint());
             assertThatThrownBy(() -> new PreparedRelationGraph.Focus(preparation.id(), REVISION, false, List.of(other, local, differentModel)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("incompatible");
+        }
+    }
+
+    @Test void editorialReviewsSkipOnlyTheOptedInDirectionAndManualReviewRestoresTheWholePlan() throws Exception {
+        var roots = BundledCatalogueRelationsTest.capture(true);
+        var nodes = RelationCatalogue.nodes(roots);
+        var reviewed = new CatalogueRelationPreparationStore.DirectedPair("BP-1016", "CR-1054");
+        var reverse = new CatalogueRelationPreparationStore.DirectedPair("CR-1054", "BP-1016");
+        assertThat(BundledCatalogueReview.read(nodes).orElseThrow().insufficient()).contains(reviewed).doesNotContain(reverse);
+        var excluded = new CatalogueRelationCandidates.Pair(reviewed.source(), reviewed.target(), List.of("USES"), "accounting-service");
+        var retained = new CatalogueRelationCandidates.Pair(reverse.source(), reverse.target(), List.of("SUPPORTS"), "service-accounting");
+        var published = new CatalogueRelationCandidates.Pair("BP-1987", "IP-1959", List.of("PRODUCES"), "improvement-plan");
+        var planner = mock(CatalogueRelationCandidates.class);
+        when(planner.retrievalIdentity()).thenReturn("lexical");
+        when(planner.select(eq(roots), anySet(), eq(2), eq("lexical"))).thenReturn(List.of(excluded, retained, published));
+        var selectedRoots = Set.of("BP", "CR");
+        try (var factory = factory("jdbc:hsqldb:mem:editorial-review-" + UUID.randomUUID(), "create-drop")) {
+            var store = new CatalogueRelationPreparationStore(factory, new JpaTransactionManager(factory), new ObjectMapper(), planner);
+            var filtered = store.create(roots, selectedRoots, 2, "custom", "model", "policy", true, true);
+            assertThat(filtered.skippedPublishedPairs()).isOne();
+            assertThat(filtered.skippedInsufficientPairs()).isOne();
+            assertThat(filtered.totalPairs()).isOne();
+            assertThat(filtered.logicalRequests()).isZero();
+            assertThat(store.claim(filtered.id(), roots, 3).orElseThrow().pairs()).containsExactly(retained);
+
+            var editorialOnly = store.create(roots, selectedRoots, 2, "custom", "model", "policy", false, true);
+            assertThat(store.claim(editorialOnly.id(), roots, 3).orElseThrow().pairs()).containsExactly(retained, published);
+            var previousApi = store.create(roots, selectedRoots, 2, "custom", "model", "policy", true);
+            assertThat(previousApi.skippedInsufficientPairs()).isZero();
+            assertThat(store.claim(previousApi.id(), roots, 3).orElseThrow().pairs()).containsExactly(excluded, retained);
+            var full = store.create(roots, selectedRoots, 2, "custom", "model", "policy", false, false);
+            assertThat(full).isEqualTo(store.create(roots, selectedRoots, 2, "custom", "model", "policy"));
+            assertThat(store.claim(full.id(), roots, 3).orElseThrow().pairs()).containsExactly(excluded, retained, published);
+        }
+        // A missing reviewed endpoint invalidates the ledger before it can suppress a row.
+        nodes.remove(reviewed.source());
+        assertThat(BundledCatalogueReview.read(nodes)).isEmpty();
+    }
+
+    @Test void negativeLookupReadsOnlyTheTwoSeededPairsOutOfFourLocalDecisions() {
+        var roots = roots(REVISION, "weather").stream().map(root -> {
+            if (!root.rootCode().equals("BP")) return root;
+            var nodes = new ArrayList<>(root.nodes());
+            nodes.add(node("BP", "BP-2", "BP", "Second process", "weather data", "Wetter"));
+            return new RootCatalogueSnapshot(root.schemaVersion(), root.source(), "BP", nodes, root.overlayMetadata(),
+                    root.catalogueProvenance(), null, SPEC);
+        }).toList();
+        try (var bundle = mockStatic(BundledCatalogueRelations.class);
+             var factory = factory("jdbc:hsqldb:mem:exact-pairs-" + UUID.randomUUID(), "create-drop")) {
+            var store = new CatalogueRelationPreparationStore(factory, new JpaTransactionManager(factory),
+                    new ObjectMapper(), new CatalogueRelationCandidates());
+            var preparation = store.create(roots, Set.of("BP"), 2, "custom", "model", "policy");
+            var batch = store.claim(preparation.id(), roots, 4).orElseThrow();
+            assertThat(batch.pairs()).hasSize(4);
+            var seeds = new ArrayList<Hypothesis>();
+            var decisions = new ArrayList<Decision>();
+            var nodes = RelationCatalogue.nodes(roots);
+            for (var pair : batch.pairs()) {
+                var source = nodes.get(pair.sourceCode());
+                var target = nodes.get(pair.targetCode());
+                var evidence = List.of(new Evidence(source.code(), "descriptionDe", "Wetter"),
+                        new Evidence(target.code(), "descriptionDe", "Wetter"));
+                decisions.add(new Decision(source.code(), target.code(), "UNSUPPORTED", null, evidence,
+                        List.of(), "Weather alone does not establish production."));
+                if (source.code().substring(3).equals(target.code().substring(3))) {
+                    seeds.add(new Hypothesis(pair.fingerprint(), source.code(), source.uuid(), target.code(), target.uuid(),
+                            "PRODUCES", evidence, List.of(), "Packaged fixture", "package", REVISION,
+                            PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, "package policy"));
+                }
+            }
+            assertThat(seeds).hasSize(2);
+            store.checkpoint(preparation.id(), batch.token(), roots, decisions);
+            var packaged = new PreparedRelationGraph("package", REVISION, preparation.definitionFingerprint(),
+                    PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, "package policy", false, seeds);
+            bundle.when(() -> BundledCatalogueRelations.read(roots, null, null)).thenReturn(Optional.of(packaged));
+            var stats = factory.getStatistics();
+            stats.setStatisticsEnabled(true);
+            stats.clear();
+            assertThat(store.readCurrent(roots).orElseThrow().hypotheses()).isEmpty();
+            // No negative evidence blobs hydrated. Only the two requested directed tuples cross the SQL boundary.
+            assertThat(stats.getEntityStatistics(CataloguePairRecord.class.getName()).getLoadCount()).isZero();
+            assertThat(Arrays.stream(stats.getQueries()).filter(q -> q.contains("r.outcome is not null"))
+                    .mapToLong(q -> stats.getQueryStatistics(q).getExecutionRowCount()).sum()).isEqualTo(2);
         }
     }
 

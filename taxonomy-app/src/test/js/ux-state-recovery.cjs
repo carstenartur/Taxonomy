@@ -177,6 +177,7 @@ function cataloguePreparationFixture(api) {
     for(const id of ['Panel','Status','Summary','Counts','Provider','SourceRoots','PerSource','Budget','Start','Resume','Stop','Refresh',
         'Findings','Outcome','FindingsStatus','FindingsResults','FindingsMore'])
         f.element(['Start','Resume','Stop','Refresh'].includes(id)?'button':id==='Panel'?'details':'div','cataloguePreparation'+id);
+    f.element('input','cataloguePreparationUntilComplete');
     const el=id=>f.document.getElementById('cataloguePreparation'+id);
     el('Budget').value='2'; el('PerSource').value='4'; el('SourceRoots').value=''; el('Provider').value='CUSTOM_OPENAI';
     el('Outcome').value='SOURCE_CONFLICT';
@@ -186,6 +187,49 @@ function cataloguePreparationFixture(api) {
     vm.runInNewContext(source('core/catalogue-relation-preparation.js'),{window,document:f.document,AbortController});
     return {...f,el,window,account};
 }
+
+test('catalogue release and saved progress survive workspace initialization during the first admin read', async () => {
+    const calls = [];
+    const window = {TaxonomyApiClient:{request:(path, init, options) => calls.push({path,init,options})}};
+    vm.runInNewContext(source('api/catalogue-relations-api.js'), {window,URLSearchParams});
+    const api = window.TaxonomyCatalogueRelationsApi;
+    await Promise.all([api.release(), api.latest(), api.read('sample'), api.outcomes('sample','SUPPORTED',0)]);
+    assert.equal(calls.length, 4);
+    for (const {options} of calls) {
+        assert.equal(options.workspaceScoped, false);
+        assert.equal(options.contextSensitive, false);
+    }
+});
+
+test('catalogue release refresh shows the five standard plan counts and removes a stale plan download', async () => {
+    const coverage = {catalogueNodes:100, nodesWithSourceReference:68, businessProcesses:25,
+        processesWithSourceReference:22, processesWithPublicationEvidence:7, publishedRelations:88,
+        relationsWithPublicationEvidence:18, nispMatches:4};
+    let release = {...coverage, standardPlan:{perSource:6, total:90, supported:23, insufficient:18, open:49}};
+    const f = cataloguePreparationFixture({
+        latest:async () => new Response(null, {status:204}),
+        release:async () => Response.json(release)
+    });
+    for (const id of ['ReleaseStatus','ReleaseProcesses','ReleaseRelations','StandardPlan','FitSmSummary'])
+        f.element('p','cataloguePreparation' + id);
+    for (const id of ['PlanIndex','ReleaseIndex','ReviewIndex','FitSmIndex'])
+        f.element('a','cataloguePreparation' + id).hidden = true;
+    const page = readFileSync(path.join(resources, 'templates/index.html'), 'utf8');
+    const planAnchor = page.match(/<a\b[^>]*\bid="cataloguePreparationPlanIndex"[^>]*>/)?.[0];
+    assert.ok(planAnchor, 'The template contains the plan download anchor');
+    assert.match(planAnchor, /th:href="@\{\/api\/admin\/catalogue-relations\/preparations\/release\/plan\}"/);
+    assert.match(planAnchor, /\sdownload\b/);
+
+    await f.el('Refresh').click();
+    assert.equal(f.el('StandardPlan').textContent, 'catalogue.preparation.standardPlan 6 90 23 18 49');
+    assert.equal(f.el('PlanIndex').hidden, false);
+
+    release = coverage;
+    await f.el('Refresh').click();
+    assert.equal(f.el('StandardPlan').textContent, '');
+    assert.equal(f.el('PlanIndex').hidden, true);
+    assert.equal(f.el('ReleaseIndex').hidden, false, 'The rest of the release remains available');
+});
 
 test('catalogue preparation honors the explicit request budget and resumes the same preparation', async()=>{
     let advances=0, starts=0;
@@ -201,6 +245,43 @@ test('catalogue preparation honors the explicit request budget and resumes the s
     assert.match(f.el('Summary').textContent,/4.*20/);
     f.el('Budget').value='1';await f.el('Resume').click();
     assert.equal(starts,1);assert.equal(advances,3,'Resume must advance the retained preparation');
+});
+
+test('catalogue preparation runs through completion past ten requests when explicitly selected', async () => {
+    let advances = 0;
+    const total = 13;
+    const response = () => Response.json({id:'complete-plan', totalPairs:total, completedPairs:advances,
+        logicalRequests:advances, status:advances === total ? 'COMPLETE' : 'READY'});
+    const f = cataloguePreparationFixture({create:async () => response(), advance:async () => {
+        advances++;
+        if (advances > total) throw new Error('Already complete');
+        return response();
+    }});
+    f.el('Budget').value = '10';
+    f.el('UntilComplete').checked = true;
+    await f.el('UntilComplete').fire('change');
+    assert.equal(f.el('Budget').disabled, true);
+    await f.el('Start').click();
+    assert.equal(advances, total);
+    assert.equal(f.el('Status').textContent, 'catalogue.preparation.complete');
+    assert.equal(f.el('Resume').disabled, true);
+});
+
+test('unbounded catalogue preparation stops on a READY response without new completed pairs', async () => {
+    let advances = 0;
+    const response = () => Response.json({id:'stalled-plan', status:'READY', totalPairs:50,
+        completedPairs:3, logicalRequests:5 + advances});
+    const f = cataloguePreparationFixture({create:async () => response(), advance:async () => {
+        advances++;
+        if (advances > 1) throw new Error('Unexpected retry of a stalled batch');
+        return response();
+    }});
+    f.el('Budget').value = '10';
+    f.el('UntilComplete').checked = true;
+    await f.el('Start').click();
+    assert.equal(advances, 1, 'A higher request count alone is not progress');
+    assert.equal(f.el('Status').textContent, 'catalogue.preparation.noProgress');
+    assert.equal(f.el('Resume').disabled, false);
 });
 
 test('catalogue preparation stops after an admitted batch and preserves failed work for retry', async()=>{

@@ -704,6 +704,119 @@
         ],
         "distinction": "Liefert Attributwerte für eine Zugriffsentscheidung."
       }
+    },
+    {
+      "code": "UA-1269",
+      "uuid": "903ddaab-2fdb-4fef-8da1-4967a25f6706",
+      "title": "Incident Management Applications",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Application for registering and analysing incidents affecting a service."
+      },
+      "german": {
+        "aliases": [],
+        "usage": [
+          "Dienstvorfälle registrieren"
+        ],
+        "distinction": "Anwendung zur Erfassung und Analyse von Vorfällen im IT-Service."
+      }
+    },
+    {
+      "code": "BP-2099",
+      "uuid": "ae6fa44d-7651-4437-970c-4471ce24adb4",
+      "title": "Transfer Appropriations",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Process for authorizing and recording transfers of budget appropriations."
+      },
+      "german": {
+        "aliases": [],
+        "usage": [
+          "Mittelübertragungen im Jahresabschluss",
+          "Haushaltsmittel übertragen",
+          "Mittelübertragungen verbuchen"
+        ],
+        "distinction": "Prozess für die Genehmigung und Verbuchung von Mittelübertragungen im Haushalt."
+      }
+    },
+    {
+      "code": "BP-1861",
+      "uuid": "2b45b5ac-73bb-4b15-b273-8f11cc33ed13",
+      "title": "Prepare and Submit the Budget",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Process for preparing and submitting estimates for the upcoming budget year."
+      },
+      "german": {
+        "aliases": [],
+        "usage": [
+          "erstellt Haushaltsvoranschläge",
+          "Haushaltsvoranschlag einreichen",
+          "Haushaltsvoranschläge vorlegen"
+        ],
+        "distinction": "Prozess für die Erstellung und Vorlage der Haushaltsvoranschläge für das kommende Jahr."
+      }
+    },
+    {
+      "code": "BP-1105",
+      "uuid": "9f47a464-8204-42ac-8be9-4504d77c1c2a",
+      "title": "Budget Preparation and Approval",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Process for drafting the detailed budget, reviewing it and securing approval."
+      },
+      "german": {
+        "aliases": [],
+        "usage": [
+          "Budgetvorbereitung und Genehmigung",
+          "Haushaltsentwurf erstellen",
+          "Haushaltsentwurf genehmigen"
+        ],
+        "distinction": "Prozess für die Aufstellung, Prüfung und Genehmigung eines detaillierten Haushalts."
+      }
+    },
+    {
+      "code": "CR-1073",
+      "uuid": "b08fa4bc-9038-4303-9f09-5e312a7738e5",
+      "title": "Data Format Transformation Services",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Service for converting data from one representation to another for a receiving system."
+      },
+      "german": {
+        "aliases": [
+          "Datenformat-Transformationsdienste",
+          "Dienste zur Formatkonvertierung"
+        ],
+        "usage": [
+          "Informationen in einem anderen Format kodieren"
+        ],
+        "distinction": "Dienst zur Umwandlung von Daten in ein Format, das das empfangende System verarbeiten kann."
+      }
+    },
+    {
+      "code": "BP-1866",
+      "uuid": "30711975-f29b-4467-82c8-58e3a0e1d2c2",
+      "title": "Prepare Data",
+      "english": {
+        "aliases": [],
+        "usage": [],
+        "distinction": "Process for organizing data from different sources before analysis."
+      },
+      "german": {
+        "aliases": [
+          "Datenvorbereitung"
+        ],
+        "usage": [
+          "Quelldaten in ein gemeinsames Format umwandeln"
+        ],
+        "distinction": "Prozess zum Ordnen und Vereinheitlichen von Quelldaten für die anschließende Analyse."
+      }
     }
   ],
   "branches": [

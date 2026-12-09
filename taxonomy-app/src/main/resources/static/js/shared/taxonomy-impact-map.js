@@ -936,6 +936,8 @@
                     section.appendChild(createElement('small', 'text-body-secondary', evidence.code + ' · ' + (field === key ? evidence.field : field)));
                     section.appendChild(createElement('blockquote', 'small border-start ps-2 text-break', evidence.quote));
                 });
+                const publications = window.TaxonomyCataloguePublications?.list(entry);
+                if (publications) section.appendChild(publications);
                 parent.appendChild(section);
             });
         }

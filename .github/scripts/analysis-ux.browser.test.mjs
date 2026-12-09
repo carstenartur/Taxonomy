@@ -10,6 +10,7 @@ import { chromium } from 'playwright';
 import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import os from 'node:os';
 import { readButtonContrast, verifyImportModeContrast } from './ui-outline-button-contrast.mjs';
 import { installBrowserApiFixture } from './canonical-browser-fixture.mjs';
@@ -2771,9 +2772,20 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
     test(`prepared catalogue evidence and bounded preparation remain usable in ${locale} at ${width}px`, async () => {
         const page = await browser.newPage({viewport:{width,height:900}});
         const errors=[]; page.on('pageerror',error=>errors.push(error.message));
+        const downloadPath = '/api/admin/catalogue-relations/preparations/release/decisions';
+        const table = 'sourceCode\ttargetCode\n';
+        const server = createServer((request, response) => {
+            if (request.url === downloadPath) {
+                response.writeHead(200, {'Content-Type':'text/tab-separated-values', 'Content-Disposition':'attachment; filename=editorial-review.tsv'});
+                response.end(table);
+            } else {
+                response.writeHead(200, {'Content-Type':'text/html'});
+                response.end('<!doctype html><html></html>');
+            }
+        });
         try {
-            await page.route('http://prepared.fixture/', route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html></html>'}));
-            await page.goto('http://prepared.fixture/');
+            await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+            await page.goto(`http://127.0.0.1:${server.address().port}/`);
             const template=await readFile(path.join(resources,'templates/index.html'),'utf8');
             const preview=template.slice(template.indexOf('<details id="analysisPreview"'), template.indexOf('</details><!-- /analysisPreview -->') + '</details>'.length);
             const begin=template.indexOf('<details id="cataloguePreparationPanel"');
@@ -2794,8 +2806,10 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 window.TaxonomyArchitectureWorkflow={getScope:()=>({repositoryId:'catalogue',workspaceId:'private',branch:'draft'})};
                 window.TaxonomyArchitectureWorkspace={ready:async()=>true};
                 window.TaxonomyArchitectureLifecycle={ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:3})};
-                const hypothesis={id:'prepared-identity',modelFingerprint:bundled?'bundled-editorial-v1':'local-model',preparationId:'preparation-1',catalogueRevision:'catalogue-1',
+                document.body.dataset.bundledEditorialSource='fixture-editorial-model';
+                const hypothesis={id:'prepared-identity',modelFingerprint:bundled?'fixture-editorial-model':'local-model',preparationId:'preparation-1',catalogueRevision:'catalogue-1',
                     sourceCode:'UA-1219',targetCode:'CR-1006',relationType:'USES',
+                    publications:[{title:'Reference handbook',edition:'2025',locator:'§ 3, p. 6',url:'https://example.org/handbook'}],
                     rationale:locale==='de'?'Die Anwendung nennt die Authentisierung beim Austausch von Behandlungsakten.':'The application describes authentication when exchanging treatment records.',
                     conditions:[locale==='de'?'Bei einem Austausch über Organisationsgrenzen hinweg':'When exchanging records across organizational boundaries'],
                     evidence:[{code:'UA-1219',field:'descriptionEn',quote:'addresses authentication, authorization, integrity and confidentiality.'},
@@ -2815,12 +2829,15 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                     preparedFocus:{preparationId:'preparation-1',catalogueRevision:'catalogue-1',complete:false,hypotheses:[hypothesis]}})};
                 window.preparedImports=0;window.releasePreparedImport=null;
                 window.TaxonomyProposalsApi={fromPrepared:async()=>{window.preparedImports++;return new Promise(resolve=>{window.releasePreparedImport=()=>resolve({ok:true,json:async()=>({id:12})});});}};
+                const releaseReady = new Promise(resolve => { window.showReleaseCoverage = resolve; });
                 window.preparationRequests=0;
                 const state=()=>({id:'preparation-1',catalogueRevision:'catalogue-1',providerId:'CUSTOM_OPENAI',status:'READY',totalPairs:20,
                     completedPairs:2+window.preparationRequests*2,reusedPairs:0,logicalRequests:1+window.preparationRequests,
                     outcomeCounts:{SUPPORTED:1+window.preparationRequests,SOURCE_CONFLICT:1+window.preparationRequests}});
                 const response=()=>({ok:true,status:200,json:async()=>state()});
-                window.TaxonomyCatalogueRelationsApi={latest:async()=>response(),read:async()=>response(),create:async()=>response(),
+                window.TaxonomyCatalogueRelationsApi={release:async()=>{ await releaseReady; return {ok:true,status:200,json:async()=>({
+                    catalogueNodes:2564,nodesWithSourceReference:801,businessProcesses:408,processesWithSourceReference:383,
+                    processesWithPublicationEvidence:7,publishedRelations:370,relationsWithPublicationEvidence:12,nispMatches:128,fitSm:{processes:14,statements:86,mappedStatements:40,openStatements:46,partiallyMappedStatements:12}})}; },latest:async()=>response(),read:async()=>response(),create:async()=>response(),
                     advance:async()=>{window.preparationRequests++;return response();},
                     outcomes:async()=>({ok:true,json:async()=>[{sourceCode:'IP-1527',targetCode:'BP-1709',outcome:'SOURCE_CONFLICT',
                         rationale:locale==='de'?'Der Titel beschreibt medizinische Evakuierungsmittel, die Beschreibung eine ISR-Bodenstation.':'The title describes medical evacuation assets, but the description refers to an ISR ground station.',
@@ -2828,6 +2845,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 document.getElementById('analysisPreview').hidden=false;
                 document.getElementById('cataloguePreparationPanel').hidden=false;
             },{messages:await applicationMessages(locale),locale,bundled:width===1180});
+            await page.addScriptTag({path:path.join(resources,'static/js/shared/catalogue-publications.js')});
             await page.addScriptTag({path:path.join(resources,'static/js/shared/content-language.js')});
             for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js','catalogue-relation-preparation.js'])
                 await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
@@ -2850,6 +2868,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             assert.equal(await page.locator('#analysisPreviewPreparedRelationships blockquote').count(),2);
             await page.locator('#analysisPreviewPreparedRelationships button').click();
             await page.waitForFunction(()=>window.preparedImports===1);
+            assert.equal(await page.locator('#analysisPreviewPreparedRelationships a[href="https://example.org/handbook"]').count(), 1);
             await page.locator('#analysisPreviewQuestion').selectOption('conditions');
             await page.locator('#analysisPreviewPreparedRelationships details summary').click();
             assert.equal(await page.locator('#analysisPreviewPreparedRelationships button').isDisabled(),true,
@@ -2865,6 +2884,28 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             assert.equal(await page.evaluate(()=>window.preparedImports),1);
             assert.equal(await page.evaluate(()=>preparationRequests),0,'Preview and import do not start catalogue generation');
             await page.locator('#cataloguePreparationPanel > summary').click();
+            const reviewLink = page.locator('#cataloguePreparationReviewIndex');
+            await expect(reviewLink).toBeHidden();
+            await page.evaluate(() => window.showReleaseCoverage());
+            await expect(page.locator('#cataloguePreparationReleaseProcesses')).toContainText('408');
+            await expect(page.locator('#cataloguePreparationReleaseRelations')).toContainText('128');
+            await expect(page.locator('#cataloguePreparationReleaseIndex')).toBeVisible();
+            await expect(reviewLink).toBeVisible();
+            await expect(page.locator('#cataloguePreparationFitSmSummary')).toContainText(locale === 'de' ? '12 teilweise' : '12 partial');
+            // In the running app Thymeleaf resolves this same context-relative download URL.
+            const route = await reviewLink.getAttribute('th:href');
+            assert.equal(route, `@{${downloadPath}}`);
+            await reviewLink.evaluate((el, url) => { el.href = url; }, route.slice(2, -1));
+            await expect(reviewLink).toHaveAccessibleName(messages['catalogue.preparation.reviewIndex']);
+            const download = page.waitForEvent('download');
+            await reviewLink.click();
+            const downloaded = await download;
+            assert.equal(downloaded.suggestedFilename(), 'editorial-review.tsv');
+            assert.equal(await readFile(await downloaded.path(), 'utf8'), table);
+            assert.equal(await reviewLink.evaluate(el => {
+                const rect=el.getBoundingClientRect();return rect.left>=0 && rect.right<=innerWidth;
+            }),true);
+            await expect(page.locator('#cataloguePreparationReassess')).not.toBeChecked();
             await page.locator('#cataloguePreparationBudget').fill('1');
             await page.locator('#cataloguePreparationStart').click();
             await page.waitForFunction(()=>window.preparationRequests===1 && !document.getElementById('cataloguePreparationResume').disabled);
@@ -2878,7 +2919,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 const directory=path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'prepared-catalogue');await mkdir(directory,{recursive:true});
                 await page.screenshot({path:path.join(directory,`prepared-${locale}-${width}.png`),fullPage:true});
             }
-        } finally {await page.close();}
+        } finally {await page.close(); await new Promise(resolve => server.close(resolve));}
     });
 }
 

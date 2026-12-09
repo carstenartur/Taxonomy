@@ -117,8 +117,8 @@ function harness(kind, { translationsPending = false, proposals = false, forms =
         console: { ...console, error: (...values) => errors.push(values) } };
     canonicalFixture.install(scope, ['api/analysis-api.js', 'api/workspace-api.js', 'api/reference-api.js', 'api/search-api.js', 'api/proposals-api.js']);
     if (kind === 'browse') {
-        for (const script of ['static/js/shared/taxonomy-startup-progress.js', 'static/js/core/taxonomy-preview-model.js']) {
-            vm.runInNewContext(readFileSync(new URL(script, resources), 'utf8'), scope);
+        for (const script of ['shared/taxonomy-startup-progress.js', 'core/taxonomy-preview-model.js']) {
+            vm.runInNewContext(readFileSync(new URL('static/js/' + script, resources), 'utf8'), scope);
         }
     }
     vm.runInNewContext(sources[kind], scope, { filename: `production-${kind}-poll.js` });
@@ -711,9 +711,9 @@ test('prepared proposal review displays conditions and literal evidence without 
         }}]);
     await settle();
     const html = h.nodes.get('proposalsTableContainer').innerHTML;
-    assert.match(html,/preparedUnscored/);
+    assert.match(html,/browse\.proposals\.preparedUnscored/);
     assert.match(html,/analysis\.preview\.localSource/);
-    assert.doesNotMatch(html,/>0%<|Confidence 0%/);
+    assert.doesNotMatch(html,/\d+(?:[.,]\d+)?%/);
     assert.match(html,/Only for shared identities/);
     assert.match(html,/Authentication &lt;source&gt; &amp; identity/);
     assert.doesNotMatch(html,/Authentication <source>/);

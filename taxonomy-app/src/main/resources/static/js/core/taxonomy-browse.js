@@ -2616,6 +2616,7 @@
                         + escapeHtml(t('analysis.preview.evidenceField.' + evidence.field)) + '</small>'
                         + '<blockquote class="small border-start ps-2 text-break">' + escapeHtml(evidence.quote) + '</blockquote>';
                 }
+                evidenceHtml += window.TaxonomyCataloguePublications?.list(hypothesis)?.outerHTML || '';
                 evidenceHtml += '<small>' + escapeHtml(t('analysis.preview.preparedRequirementCheck')) + '</small></details>';
             }
 

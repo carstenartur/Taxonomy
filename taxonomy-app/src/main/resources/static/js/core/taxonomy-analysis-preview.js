@@ -982,6 +982,8 @@
                 details.append(element('small', evidence.code + ' · ' + t('evidenceField.' + evidence.field), 'text-body-secondary'));
                 details.append(element('blockquote', evidence.quote, 'small border-start ps-2 text-break'));
             }
+            const publications = window.TaxonomyCataloguePublications?.list(hypothesis);
+            if (publications) details.append(publications);
             details.append(element('small', t('preparedRequirementCheck'), 'd-block text-body-secondary'));
             if (window.TaxonomyRoleSurface?.getContext?.()?.architectureMutationAllowed === true && window.TaxonomyProposalsApi?.fromPrepared) {
                 const button = element('button', t('preparedImport'), 'btn btn-sm btn-outline-primary mt-2');

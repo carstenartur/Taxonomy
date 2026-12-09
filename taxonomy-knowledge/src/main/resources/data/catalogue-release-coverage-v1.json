@@ -1,0 +1,3656 @@
+{
+  "schemaVersion": 1,
+  "workbookSha256": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+  "relationsPackSha256": "6b5e50540a95b95e87c2d6c61eeadbcd4a944d1271bab07ff6872864be502712",
+  "catalogueNodes": 2564,
+  "nodesWithSourceReference": 801,
+  "businessProcesses": 408,
+  "processesWithDescription": 408,
+  "processesWithSourceReference": 383,
+  "processesWithPublicationEvidence": 39,
+  "publishedRelations": 532,
+  "relationsWithPublicationEvidence": 86,
+  "crosswalk": {
+    "modelSha256": "243b44dff358ee420c0a8768f08ca1db2ab25bb52909058f992de751807de534",
+    "modelTitle": "NATO Interoperability Standards and Profiles (NISP) ver. ADatP-34 ed. N Ver. 2",
+    "modelId": "id-93c48180-9e5b-4220-a666-ee020c07d53a",
+    "modelElements": 3225,
+    "modelRelations": 7627,
+    "c3Uuids": 141,
+    "exactMatches": 128,
+    "changedTitles": 4,
+    "relationsWithOneMatchedEndpoint": 550,
+    "relationsWithBothMatchedEndpoints": 0,
+    "matches": {
+      "BP-1309": {
+        "modelId": "id-e42d952d-be8c-44b4-a765-958e6c9a2cb8",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1000": {
+        "modelId": "id-c4eea9ff-c404-4ae6-9f02-a12826657675",
+        "modelTitle": "Community Of Interest (COI) Services",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1005": {
+        "modelId": "id-03b284a3-18d9-454b-b774-f5ef496504bb",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CI-1015": {
+        "modelId": "id-54f06201-f6f4-4939-a537-75a0c1ff70bc",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CI-1016": {
+        "modelId": "id-d8fd520c-940b-48e6-ab46-2ccf9f6858ed",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CI-1022": {
+        "modelId": "id-d46e44a9-17df-4751-9d70-a42676e18dd3",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1024": {
+        "modelId": "id-0c8e2f7c-e5b2-4052-b936-d6167197a8d9",
+        "relationsWithOneMatchedEndpoint": 0
+      },
+      "CI-1055": {
+        "modelId": "id-f2b6df95-56b6-4ddf-93e5-89194b0bde3a",
+        "relationsWithOneMatchedEndpoint": 4
+      },
+      "CI-1057": {
+        "modelId": "id-ea3f59bb-8e11-43d8-bafe-d51b4ff5fdc1",
+        "relationsWithOneMatchedEndpoint": 0
+      },
+      "CI-1058": {
+        "modelId": "id-12fecbb1-056c-45a0-99ba-df534554a8fc",
+        "relationsWithOneMatchedEndpoint": 0
+      },
+      "CI-1059": {
+        "modelId": "id-dd6e56dc-ee96-4f9a-a284-6fe8bdf06c5a",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1061": {
+        "modelId": "id-aaa76e79-9f9b-44a7-8dd8-ff64ed793c45",
+        "relationsWithOneMatchedEndpoint": 0
+      },
+      "CI-1062": {
+        "modelId": "id-c9798f7d-5cf4-454b-97d0-4ea5d4e9281a",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CI-1073": {
+        "modelId": "id-0153c11b-7ec2-4a70-9162-a838d4b76f39",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1077": {
+        "modelId": "id-b46ef62a-c85f-4b03-af01-3cbcba47f673",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1086": {
+        "modelId": "id-addefcae-f004-47a1-822d-153067a17458",
+        "relationsWithOneMatchedEndpoint": 0
+      },
+      "CI-1089": {
+        "modelId": "id-2262d449-7736-4835-a053-c794fbf338a1",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1090": {
+        "modelId": "id-4c1f205a-ad2a-49cf-8f84-8a76ade0244f",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CI-1092": {
+        "modelId": "id-b0523d88-fcef-4265-a6aa-69ce20c9ec8f",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CI-1097": {
+        "modelId": "id-ae510ede-1c97-44ee-8f0b-32142ff3538e",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1100": {
+        "modelId": "id-31ac992b-efdc-4d04-8da6-e9162f4a76f8",
+        "relationsWithOneMatchedEndpoint": 6
+      },
+      "CI-1102": {
+        "modelId": "id-87945412-c010-4ba3-9e01-35f93b7ed0c5",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CI-1109": {
+        "modelId": "id-75a41fc4-9672-479c-a7fe-2b0cc8b01d4b",
+        "relationsWithOneMatchedEndpoint": 13
+      },
+      "CI-1117": {
+        "modelId": "id-3edec962-1d0e-4dc0-ab28-b01e0efc1064",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CI-1122": {
+        "modelId": "id-1be80686-963c-4196-8c2c-b2e5f63cf26d",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CI-1126": {
+        "modelId": "id-7de33633-668c-4d32-ba13-944acbc798fe",
+        "relationsWithOneMatchedEndpoint": 6
+      },
+      "CI-1127": {
+        "modelId": "id-6980cc23-83cd-4174-81c3-ffb7ac3997b9",
+        "relationsWithOneMatchedEndpoint": 11
+      },
+      "CO-1000": {
+        "modelId": "id-2c978bbc-f422-42e8-83e6-105a6bdb1e54",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CO-1009": {
+        "modelId": "id-6c78c8dd-a68d-478d-8655-fc38569c1b30",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1011": {
+        "modelId": "id-5788a0ab-705f-4a2a-99a9-5325bdee4b43",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1013": {
+        "modelId": "id-83ad154b-3e76-485d-8e72-04a22ea70be8",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CO-1015": {
+        "modelId": "id-f862a730-e78b-46c6-a1d7-5c04bce6e7ec",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1020": {
+        "modelId": "id-0ae4ee95-5370-4a73-b946-a036440eaaad",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1024": {
+        "modelId": "id-8b0fcb44-08fd-4757-a12a-0fe3ea9aad7b",
+        "relationsWithOneMatchedEndpoint": 9
+      },
+      "CO-1025": {
+        "modelId": "id-3a549feb-b0ac-4aa9-987c-efa4010ac493",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1032": {
+        "modelId": "id-d423c6a1-de1a-43ae-887a-2dcb58b5afe0",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1035": {
+        "modelId": "id-b4f004a3-5940-4438-be5b-2ee8ba014ac2",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CO-1037": {
+        "modelId": "id-5c6b2b30-6819-4224-9afa-e299e6e49e33",
+        "relationsWithOneMatchedEndpoint": 6
+      },
+      "CO-1038": {
+        "modelId": "id-634cdcd8-6b7c-4427-94ba-8098b03b6b0b",
+        "relationsWithOneMatchedEndpoint": 5
+      },
+      "CO-1039": {
+        "modelId": "id-92b6a7e7-7f82-41f4-90e2-45569d3cccbd",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1040": {
+        "modelId": "id-45601b01-2ac4-4744-8cf6-bb248fbd8dea",
+        "relationsWithOneMatchedEndpoint": 6
+      },
+      "CO-1041": {
+        "modelId": "id-a6fef4f6-40e5-4a5c-a3b0-9ee60e4507dd",
+        "relationsWithOneMatchedEndpoint": 15
+      },
+      "CO-1049": {
+        "modelId": "id-7a409ea6-6137-442d-8f77-f19ba8387772",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CO-1056": {
+        "modelId": "id-8a45e97a-f563-4d05-9256-92c51eef8909",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1058": {
+        "modelId": "id-4760c261-4248-4da0-8b39-05ecbe7b2297",
+        "relationsWithOneMatchedEndpoint": 4
+      },
+      "CO-1059": {
+        "modelId": "id-01ad5108-bbdf-4652-be58-4360ab09e25b",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1063": {
+        "modelId": "id-1e047c12-ca5f-4e1c-9d60-42195ef9a10d",
+        "relationsWithOneMatchedEndpoint": 4
+      },
+      "CO-1066": {
+        "modelId": "id-d77bcdab-f242-4d6b-96dc-6474aabc0d7d",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CO-1069": {
+        "modelId": "id-6c7b5ec2-1772-4876-bbe3-ffd1f3f765d0",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1070": {
+        "modelId": "id-6e3551c3-4131-48e7-b39a-6a8927f5a7ba",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1071": {
+        "modelId": "id-ece8fc03-3661-41f1-ba4b-7ba8fedf9a56",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CO-1072": {
+        "modelId": "id-30406e59-7929-4d51-b45a-8bf58ee002b0",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1073": {
+        "modelId": "id-e0173077-44d2-4717-94cb-a7586da1fe60",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CO-1074": {
+        "modelId": "id-26c8e604-d72a-4eb1-b03f-71214fed385f",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1078": {
+        "modelId": "id-ab020d8f-c2bc-468d-9d36-9327a5295563",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CO-1079": {
+        "modelId": "id-cf5a3df7-cff8-4a27-abdc-a40b32b9f0c4",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CO-1080": {
+        "modelId": "id-19eefbaa-c1cd-4154-b101-d6bd0994bd34",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CO-1081": {
+        "modelId": "id-3c22730c-af51-467c-9fef-195a0e211138",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1000": {
+        "modelId": "id-3567de6b-7a0a-47c9-bc7f-18d7904c5df6",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1002": {
+        "modelId": "id-eac52524-151f-414a-913c-6120561eaf55",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1004": {
+        "modelId": "id-0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+        "relationsWithOneMatchedEndpoint": 11
+      },
+      "CR-1005": {
+        "modelId": "id-9f408558-029b-4625-ab8a-3dfcdb677800",
+        "relationsWithOneMatchedEndpoint": 35
+      },
+      "CR-1006": {
+        "modelId": "id-ba82b230-5e03-44bc-897a-ea5890dae4cb",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1008": {
+        "modelId": "id-9fe03e23-01b3-4ce0-a790-05c48fe3fdcd",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1009": {
+        "modelId": "id-7e15f5b0-5297-482c-8a51-b747c4b176a9",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1010": {
+        "modelId": "id-95e4fb5e-3528-4c23-b2bf-ebe107f3c294",
+        "relationsWithOneMatchedEndpoint": 10
+      },
+      "CR-1012": {
+        "modelId": "id-d5b2a8d5-e4d6-4e91-89d4-9c2539aac1c6",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1014": {
+        "modelId": "id-95fb2995-cc13-45d3-a055-e97a438969da",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1016": {
+        "modelId": "id-6fe5364b-2627-4501-9477-c7e9932e618d",
+        "relationsWithOneMatchedEndpoint": 13
+      },
+      "CR-1020": {
+        "modelId": "id-33bb741b-fbc4-4434-89ee-854fa0757147",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1021": {
+        "modelId": "id-13a17bdd-8eb2-418c-8cb8-7f32a435f432",
+        "relationsWithOneMatchedEndpoint": 10
+      },
+      "CR-1024": {
+        "modelId": "id-e00b1a32-6d87-4ee0-97ca-f47f45001e61",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1026": {
+        "modelId": "id-c65a1e19-5880-46bf-841b-b514aaf1464d",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CR-1028": {
+        "modelId": "id-ed04f89a-d902-4208-8887-e94faba7edf1",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1030": {
+        "modelId": "id-54a19444-8cd5-4766-9140-6cdc53aafb79",
+        "modelTitle": "Geospatial Services",
+        "relationsWithOneMatchedEndpoint": 5
+      },
+      "CR-1032": {
+        "modelId": "id-9b3d1f57-cc2c-4208-a8c0-a45b01f93d38",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1033": {
+        "modelId": "id-6b8ade43-9cd5-4845-a616-2ae553c64e53",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1034": {
+        "modelId": "id-4a3a0865-33e0-4cff-9a7c-9f334e46a61c",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1035": {
+        "modelId": "id-c7ed5167-7186-464a-bce4-173a98470b93",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1037": {
+        "modelId": "id-e683e3a2-ef50-4da3-b286-2ecf23e21aae",
+        "relationsWithOneMatchedEndpoint": 28
+      },
+      "CR-1038": {
+        "modelId": "id-ddbcd8b7-259e-4f4d-98fa-22e220dc5f34",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1039": {
+        "modelId": "id-d339cfb9-96a1-493a-a2ab-11cf0dae8aab",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CR-1040": {
+        "modelId": "id-c8ad3ca4-2897-46f0-aacd-0746fc492cd0",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CR-1047": {
+        "modelId": "id-4b707108-a19f-48a9-96b0-799e592921e1",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1052": {
+        "modelId": "id-c31cbe2b-47ef-432a-b428-90cdea2e377c",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1056": {
+        "modelId": "id-25166e6e-2929-44e2-90a6-6378b7417f76",
+        "relationsWithOneMatchedEndpoint": 4
+      },
+      "CR-1060": {
+        "modelId": "id-f6a4c0a6-787d-43c2-bd3e-48eeb41d4827",
+        "relationsWithOneMatchedEndpoint": 37
+      },
+      "CR-1063": {
+        "modelId": "id-53151cf1-2071-4aa5-a73a-07bb4dc5de9c",
+        "relationsWithOneMatchedEndpoint": 23
+      },
+      "CR-1065": {
+        "modelId": "id-9a740413-5005-459b-9100-7e7cc08fa41d",
+        "relationsWithOneMatchedEndpoint": 0
+      },
+      "CR-1070": {
+        "modelId": "id-b3ae55d3-855e-4a2b-99d3-652b6f012549",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1073": {
+        "modelId": "id-b08fa4bc-9038-4303-9f09-5e312a7738e5",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CR-1074": {
+        "modelId": "id-6d22f034-635e-4e05-92a7-f5de15688d2b",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1076": {
+        "modelId": "id-c742df52-642c-4799-b678-4acf5d278fb5",
+        "relationsWithOneMatchedEndpoint": 18
+      },
+      "CR-1079": {
+        "modelId": "id-f15d7721-33a3-48e1-b2c6-b0d896f642dc",
+        "relationsWithOneMatchedEndpoint": 5
+      },
+      "CR-1080": {
+        "modelId": "id-92db9afd-4dab-4e76-9ba6-0287ded2d4e7",
+        "relationsWithOneMatchedEndpoint": 4
+      },
+      "CR-1081": {
+        "modelId": "id-fa08eb86-75d1-4178-8bd6-bd7ff5849440",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CR-1082": {
+        "modelId": "id-0337220d-bb82-4719-ad7b-19e9b1d86371",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1083": {
+        "modelId": "id-39186b7e-1207-4057-b584-04f61af700da",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1085": {
+        "modelId": "id-cbb48a7d-095f-476b-9697-8861d0bb42a1",
+        "relationsWithOneMatchedEndpoint": 11
+      },
+      "CR-1086": {
+        "modelId": "id-6143f4be-fb3c-40ac-b38a-4926edc272f2",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1087": {
+        "modelId": "id-1ee510f8-aae8-41dc-a052-29262988e9df",
+        "relationsWithOneMatchedEndpoint": 11
+      },
+      "CR-1089": {
+        "modelId": "id-1c9fd0c0-433e-4426-b6cd-f914e3682f74",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1090": {
+        "modelId": "id-ecae370f-6af0-40de-9629-3b468757e5db",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1093": {
+        "modelId": "id-13aba303-3b24-4b90-9d48-ad9ac4313c37",
+        "relationsWithOneMatchedEndpoint": 8
+      },
+      "CR-1094": {
+        "modelId": "id-c53aeca6-b29b-4f96-bc08-3b39f30b9e55",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1099": {
+        "modelId": "id-d7fa6cd9-1b88-4807-890c-6240ba3e563a",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CR-1100": {
+        "modelId": "id-b4217d76-3d0e-4f21-9243-cc2a404ce745",
+        "relationsWithOneMatchedEndpoint": 4
+      },
+      "CR-1105": {
+        "modelId": "id-6226703b-0575-4d13-a350-a7913ad83f3b",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1106": {
+        "modelId": "id-b54cd448-d1f9-4968-bf48-f58c2d5d301b",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1110": {
+        "modelId": "id-60aedc7e-b256-4242-9a18-51b116dc8559",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1111": {
+        "modelId": "id-d6f1a264-9503-4723-9cb5-04aa2a57e3a5",
+        "relationsWithOneMatchedEndpoint": 2
+      },
+      "CR-1113": {
+        "modelId": "id-f9b492da-a24a-4eaa-b797-0fc1c37068ec",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1122": {
+        "modelId": "id-913128ae-4838-4883-a03f-730df0cb0517",
+        "relationsWithOneMatchedEndpoint": 11
+      },
+      "CR-1123": {
+        "modelId": "id-c901eec8-f60b-4a78-b8ff-f556eeb156fd",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1126": {
+        "modelId": "id-0d78bbb9-f4f7-4488-a700-cd728c9c947c",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1128": {
+        "modelId": "id-9908d905-bbe8-4fe9-9e33-2407a01add2b",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1129": {
+        "modelId": "id-79a75dca-4a3d-4f30-8c3f-3c52520f9499",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "CR-1130": {
+        "modelId": "id-06d559b4-1bdf-40cc-904f-4e745a170f24",
+        "relationsWithOneMatchedEndpoint": 39
+      },
+      "CR-1131": {
+        "modelId": "id-28813595-c7db-40fd-9b9a-9ea769ef9920",
+        "relationsWithOneMatchedEndpoint": 3
+      },
+      "CR-1132": {
+        "modelId": "id-73a03cb5-fd4a-426a-a017-1ac32f0270a4",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "UA-1000": {
+        "modelId": "id-cdd0fd6c-5d52-4d46-8d36-6f9c67475fcb",
+        "relationsWithOneMatchedEndpoint": 12
+      },
+      "UA-1064": {
+        "modelId": "id-3bcf6864-7fbe-4355-b30f-6a9e390a5a9d",
+        "modelTitle": "Architecture Management Application",
+        "relationsWithOneMatchedEndpoint": 8
+      },
+      "UA-1075": {
+        "modelId": "id-cef94bbc-8278-4066-b01f-403318515fa3",
+        "modelTitle": "Browser Application",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "UA-1179": {
+        "modelId": "id-651d28f4-2dc8-4c77-afd1-8f7f456ea0a5",
+        "relationsWithOneMatchedEndpoint": 6
+      },
+      "UA-1245": {
+        "modelId": "id-c62c8dfd-357b-4315-8513-9d1a4bbba70c",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "UA-1299": {
+        "modelId": "id-c7cbdd74-1e68-4c20-9fd7-b5d45407e923",
+        "relationsWithOneMatchedEndpoint": 1
+      },
+      "UA-1453": {
+        "modelId": "id-060323f4-741d-491e-926e-06c431d83a5b",
+        "relationsWithOneMatchedEndpoint": 4
+      },
+      "UA-1524": {
+        "modelId": "id-7112b28c-674f-4816-a19c-9565fac5eabf",
+        "relationsWithOneMatchedEndpoint": 3
+      }
+    },
+    "unmatched": {
+      "067fc1be-b7a7-471d-bef4-a42f91ac95b8": "id-067fc1be-b7a7-471d-bef4-a42f91ac95b8",
+      "0cc8df53-d57e-4d20-bb33-9debce304a72": "id-0cc8df53-d57e-4d20-bb33-9debce304a72",
+      "13e9c092-4043-4584-9fd9-9950c3e77050": "id-13e9c092-4043-4584-9fd9-9950c3e77050",
+      "1fe4aade-3ad5-4b31-a08d-ecb9d90cdbd3": "id-1fe4aade-3ad5-4b31-a08d-ecb9d90cdbd3",
+      "3898a275-2231-4656-96aa-b9b37e5cbc78": "id-3898a275-2231-4656-96aa-b9b37e5cbc78",
+      "574cfb9f-4c80-4a4a-b623-6c72146cb9c0": "id-574cfb9f-4c80-4a4a-b623-6c72146cb9c0",
+      "9e4e8670-e8b4-4b9b-b340-8efe47a3a232": "id-9e4e8670-e8b4-4b9b-b340-8efe47a3a232",
+      "a091bcfc-8d4e-4bb7-bda6-3db7030ce014": "id-a091bcfc-8d4e-4bb7-bda6-3db7030ce014",
+      "ba0363bc-1b29-47fd-ae97-7fb061ca5076": "id-ba0363bc-1b29-47fd-ae97-7fb061ca5076",
+      "cfd424b7-6d14-4c37-a22b-2673b433e296": "id-cfd424b7-6d14-4c37-a22b-2673b433e296",
+      "d3d5d3c5-89b3-4ce3-9a00-ffb04431deb4": "id-d3d5d3c5-89b3-4ce3-9a00-ffb04431deb4",
+      "da4a7c62-0dd4-4b5b-a4cc-8b2a84a737ae": "id-da4a7c62-0dd4-4b5b-a4cc-8b2a84a737ae",
+      "f50b7a95-a560-406c-8e7b-ba95e3c11878": "id-f50b7a95-a560-406c-8e7b-ba95e3c11878"
+    }
+  },
+  "processInventory": {
+    "BP-1000": {
+      "row": 37,
+      "descriptionSha256": "5baac11da9af08f4ba70a91fedff89659a67cba7f026646638f4cd25c3c56f67",
+      "source": "NAF v4, 3, 3.1, 3.1.1",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1016": {
+      "row": 2,
+      "descriptionSha256": "def0f68bed8407d112d8a58d30f408583b2532363e113990304787ff584ece98",
+      "source": "NFR, 35.1",
+      "reference": "NATO Accounting Framework",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1017": {
+      "row": 3,
+      "descriptionSha256": "ff0eb21edcd26eaefab80a31384a9bf6b70364a364f79d6d5099c670905dc7a5",
+      "source": "AJP-3, Section 4, 3.17"
+    },
+    "BP-1018": {
+      "row": 4,
+      "descriptionSha256": "b96060eca0a6dcf592f77bc692091a0f2767ad0a844fa84bb5275c1ddcb580e3",
+      "source": "AJP-3, 3.21"
+    },
+    "BP-1019": {
+      "row": 5,
+      "descriptionSha256": "66d9a129756bb8ef05a2673b425ad98678aff3bfe09bac782f07acfa1dff6f15"
+    },
+    "BP-1021": {
+      "row": 6,
+      "descriptionSha256": "14556024eb55f88aab5544b4908b9fd0d5eba0ef09501ee885b5931e42126e10",
+      "reference": "AAP-47 Edition C"
+    },
+    "BP-1022": {
+      "row": 7,
+      "descriptionSha256": "94373bbed990019eeea1f2d9f892943797425a4d76aae8efbde78e6319ebe744",
+      "source": "AJP-01, 1.4",
+      "reference": "NATO Logistics Handbook"
+    },
+    "BP-1024": {
+      "row": 8,
+      "descriptionSha256": "f0dffdcde6182b73e3c196c06a97147c5a5140d506937637740d580166e02339",
+      "source": "AJP-3.3, 2.5"
+    },
+    "BP-1026": {
+      "row": 9,
+      "descriptionSha256": "34271bb08fff4bd6acce369652c4efd1af392572ea9c0cbffed403a59ef3bfc4",
+      "source": "AJP-3.3, 2.3.1., 2.",
+      "reference": "Functional Planning Guide for Joint Air Operations Planning"
+    },
+    "BP-1055": {
+      "row": 11,
+      "descriptionSha256": "c831ba87fd3d3995d65eea2aa829fc4cd2e2822982349fd280aa3a07e0025f21",
+      "source": "AJP-2, 4.4.3",
+      "reference": "NATO Operations Assessment Handbook"
+    },
+    "BP-1056": {
+      "row": 12,
+      "descriptionSha256": "05c0916e6c9e3df5ce9b6d294d9b073c42cc99e90f0c9d01bb459b48af160f34"
+    },
+    "BP-1060": {
+      "row": 10,
+      "descriptionSha256": "4c80972a44c5618148373ac67e0ef54c1ff131b1b7e123b2037bad4ef29ce41d",
+      "source": "AJP-2, 2.4, 2."
+    },
+    "BP-1061": {
+      "row": 13,
+      "descriptionSha256": "dcc20e76831edf8ab9a9b7bacac98667f5de8100203120494aaaf5e49f8b9e14",
+      "source": "AJP-2.7, 11.; AJP-3, Annex A, paragraph A.2.e."
+    },
+    "BP-1063": {
+      "row": 14,
+      "descriptionSha256": "4e5b04eade042d57072e5932c5cdf1c34aaa4610139167a9e3ec6c13ec63ebd1",
+      "source": "APQC, Process Classification Framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1067": {
+      "row": 15,
+      "descriptionSha256": "d4d7a7939482bc350e2c705ad4ab742e333d05e082b1bfa07392a394d0564612",
+      "source": "NAF v4, 8.2",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1068": {
+      "row": 16,
+      "descriptionSha256": "44b2753ee9646dfa9e8504ed409557e029165bec2c271f9bc14d56c10ccb8bc9",
+      "source": "NAF v4, 3",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1070": {
+      "row": 17,
+      "descriptionSha256": "dd290fd6147b47016fde5bb73efbdf3fe12fbf9f6ebc7eab3aab56f5c16a6798",
+      "source": "NAF v4, 5.9",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1071": {
+      "row": 18,
+      "descriptionSha256": "20a144c423bab61f87aa97822e11b39859701db8d3088bc950144f0570b9fc0c",
+      "source": "NAF v4, 5.11.2",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1072": {
+      "row": 19,
+      "descriptionSha256": "d8ac9314e7e7f2d4462601d137498daaffbd84881a9cbe4fa33d0bedd6e2ceea",
+      "source": "NAF v4, 5.10",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1073": {
+      "row": 20,
+      "descriptionSha256": "9e742d16ec490b9f7da69d6d5b33e8b807930311dd3c2ef88db6965794d6d02e",
+      "source": "NAF v4, 5.7",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1074": {
+      "row": 21,
+      "descriptionSha256": "ad8cf4f47f2c8b17cf9ccc887b8be2e496df54d61099bad42b26a6d0b5b3d6ad",
+      "source": "NAFv4, 5.8",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1082": {
+      "row": 22,
+      "descriptionSha256": "b9c05f0c95e237db6f6cf1eb6b367c1a776b61a9bba37cbff6c0dac151eba530",
+      "source": "AJP-3, 3.16"
+    },
+    "BP-1083": {
+      "row": 23,
+      "descriptionSha256": "1fea7a9e3abb96a1604789593c42cfc8507a9e53103e0d9dcf175aa98b3121a7"
+    },
+    "BP-1084": {
+      "row": 24,
+      "descriptionSha256": "cbd187dd040e1ee77171ec92d090694880d0d8f3c9a01cf87a1271b28eb87b02",
+      "source": "APQC, IT Organization Performance Practices Report",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1085": {
+      "row": 25,
+      "descriptionSha256": "c4c166bf1c2f5ad7ad2706727b0198e1c3ce923b96d171ec946d01e6dec3ecc7",
+      "source": "COPD, 1-3c.",
+      "reference": "MC 0133 Edition 4"
+    },
+    "BP-1087": {
+      "row": 26,
+      "descriptionSha256": "78f88930e8ac721b8adfd5eaee0723e5747ce9a081cd647fcb1ebdad6a5b6641",
+      "source": "AJP-5, 1.3; ATP-3.2.2, Section II, 0406"
+    },
+    "BP-1088": {
+      "row": 27,
+      "descriptionSha256": "9a09cded4d0d5544a1ebd8dd07da7c1f6b6bdfa0e9035df03c5c474bbc7c7184",
+      "source": "AJP-3.1, 3.43.c."
+    },
+    "BP-1090": {
+      "row": 28,
+      "descriptionSha256": "9e2dd809323ab25b86ac32e16ca9c0237a53c42d66303821d89e80e70f26dc23",
+      "source": "APQC, Process Classification framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1091": {
+      "row": 29,
+      "descriptionSha256": "0e4120a67756ebf85d11e6b805fedb5caa3e52ac44655319d87a59a78bdf7d7b",
+      "source": "COPD, 2-3",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1092": {
+      "row": 30,
+      "descriptionSha256": "b72bea6ccb197dc146511460b39fc356d68beef3402cec1f416a1246b65955c8",
+      "source": "NATO Operations Assessment Handbook,  Stage 3, 3.1-3.4",
+      "reference": "NATO Operations Assessment Handbook"
+    },
+    "BP-1097": {
+      "row": 31,
+      "descriptionSha256": "57ab36f1c43a66465e81e2f2984c2b8b788fa75ef373aedf8816924ae0c7999e",
+      "source": "AJP-3.15, chapter 3"
+    },
+    "BP-1098": {
+      "row": 32,
+      "descriptionSha256": "245d7a94ad10f5ace60f1e0ba0a1d4c4a242a372457e6dc503cc8f8190128d1e",
+      "source": "APQC, Strengthen Internal Controls Compliance",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1100": {
+      "row": 33,
+      "descriptionSha256": "8d5934a2144103707add627ba9c1c20a106e7d4b4cf3a856ca0ed5cca291489e"
+    },
+    "BP-1101": {
+      "row": 34,
+      "descriptionSha256": "5b5a615124852c0d70c448b2d31bf95c38e50ae35e925246833587aef13bfd15",
+      "source": "NFR, FRP XXXII, 2)",
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1105": {
+      "row": 35,
+      "descriptionSha256": "bdd35701f033bec333e6c11ca21435de49c7f5a1da675cb6f52ed99280d3e388",
+      "source": "NFR, 21.1",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1106": {
+      "row": 36,
+      "descriptionSha256": "d5a7ab819f23110a37fd94f2963f984baca8cce50b17daf74ef875b8958d4115",
+      "source": "NAF v4, 5.19",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1110": {
+      "row": 51,
+      "descriptionSha256": "7d38a3d5e0b093df88cb10be3c8005b9cd506c85678ccbe345d35290a1f71f45",
+      "source": "NFR, 29.4, FRP XXIX 1) and 5.2",
+      "reference": "NATO Financial Regulations"
+    },
+    "BP-1111": {
+      "row": 50,
+      "descriptionSha256": "5331eaf411ec7c25bcd63235cdc213882525eb0b9c85b1e4aaf099bd216a5f2c",
+      "source": "BI-SC CTE, 3.1 b.(6)"
+    },
+    "BP-1121": {
+      "row": 38,
+      "descriptionSha256": "45ea036b527d0ce0c591d921909b8f1afec69bf22a2e705cad984811caa9afe2",
+      "source": "AJP-3.19, 3-4"
+    },
+    "BP-1124": {
+      "row": 39,
+      "descriptionSha256": "c003e5bfa7aa05ba32101205974484b4c24a866fce930d602339d65551efd3d8",
+      "source": "AJP-6, 0306.,  b."
+    },
+    "BP-1125": {
+      "row": 40,
+      "descriptionSha256": "78dc3a19b182b5c78d078cb878c0541a8510195a701b96677c5c4d0193729fc0",
+      "source": "AJP-6, 0104b."
+    },
+    "BP-1128": {
+      "row": 43,
+      "descriptionSha256": "9c0173fd229216baffc3da8f72d241b491c9c1758e33c9697ae65ffd480c3940",
+      "source": "AJP-6, 0402",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1131": {
+      "row": 44,
+      "descriptionSha256": "f6a5b529b0c5e6b92a1d16734b29cfe5818380f45527f267dfabff683b48d95d",
+      "source": "AJP-6, 0103e., (5) (a)"
+    },
+    "BP-1137": {
+      "row": 45,
+      "descriptionSha256": "8a7d8214960a426a444c976c39fd4547809e0480d65c8a12f7fde5f657e76b04",
+      "source": "AJP-6, 0103.e.(3)",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1140": {
+      "row": 46,
+      "descriptionSha256": "44a57370fc1ea437c0c6a450f204cce18c8863c01857f016210610657b80b7ed",
+      "source": "AJP-6, 0102m."
+    },
+    "BP-1141": {
+      "row": 42,
+      "descriptionSha256": "2ff83518d5e0669d29f42776a269ed7f52cab462c870d20a6d4571db1e0a1fa9",
+      "source": "AJP-6, 0102., m.",
+      "reference": "MC 0571 Edition 1",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1145": {
+      "row": 47,
+      "descriptionSha256": "1524071aca75a3eac96a8a7d67a23592aa42223f065ade7072f1b88fda815a13",
+      "source": "AJP-6, 0102.q."
+    },
+    "BP-1147": {
+      "row": 49,
+      "descriptionSha256": "a66ca0d03a88b54752d224dadac86f7e2b12f9bf027baa63798adb1464724fb6",
+      "source": "AJP-6, 0101",
+      "reference": "MC 0571 Edition 1"
+    },
+    "BP-1152": {
+      "row": 52,
+      "descriptionSha256": "578c6dc711c20e69890ea2e9e51048dd82e3dd7d9b4be34c6204f17b893b3014",
+      "source": "AJP-4.10, 2.22-2.23"
+    },
+    "BP-1157": {
+      "row": 53,
+      "descriptionSha256": "2f2977b817f0b27a20c0de4621c5e1ff9bd6d4f8752e9ebc53bb89457bc8cd9a",
+      "source": "AJP-2, 4.1, 2.b."
+    },
+    "BP-1158": {
+      "row": 54,
+      "descriptionSha256": "a840b39477a99205904af942bdec83eff372f376ace0b569e2827dd2c982b0ce",
+      "source": "BI-SC CTE, 1.5 a-b",
+      "reference": "Bi-SC Directive 75-3"
+    },
+    "BP-1160": {
+      "row": 55,
+      "descriptionSha256": "ad2cf3c402cc741e7537db6b9fc9ae92db0b9df0d4bd9116a926cf88edecf785",
+      "source": "COPD V2.0, 4-110",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1161": {
+      "row": 56,
+      "descriptionSha256": "5e01f196be9643b32a40ba6d5e56a598c2546d1c66f44a7655cfa5573bfee936",
+      "source": "NFR, 27.1-27.3",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1162": {
+      "row": 57,
+      "descriptionSha256": "5d7576766d6e9ea0e5d0b54fe7f6f4db57a45695f75305f803592b1c0b2b45bf",
+      "source": "NFR, 25.1",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1163": {
+      "row": 58,
+      "descriptionSha256": "21ac42aca46c9a8df516e4634471139b7fff0417870a615f61580b16c5c24aac",
+      "source": "AJP-3, 3.21; AJP-6, 0102., e."
+    },
+    "BP-1164": {
+      "row": 59,
+      "descriptionSha256": "6662d072540a443e65f1e60c0ffad5844b3aa3692203b857ab7eded430df7c44",
+      "source": "ACT Reflections, Panel 1 – Changing Security Environment",
+      "reference": "ACT Reflections"
+    },
+    "BP-1165": {
+      "row": 376,
+      "descriptionSha256": "373600a35e3d1dac39d535057440646c95675c478161a2fa8559874a8038493a",
+      "source": "AJP-01, 2.5"
+    },
+    "BP-1168": {
+      "row": 60,
+      "descriptionSha256": "7bb9996efcc48217ba4ef0198b92e0121930277a9919a3ec89408e0ba86f01c7",
+      "source": "AJP-01, 4.11"
+    },
+    "BP-1171": {
+      "row": 61,
+      "descriptionSha256": "798b681a3a6e03398bbdf004b73c3cbcdc17d8e014f51c089ff94fc7006a926a",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1172": {
+      "row": 62,
+      "descriptionSha256": "7bee4c4af0256f1ca3b4f2bb682305bc23499cfce9ae2f241715ab1b2966f73d",
+      "source": "AJP-2, 6.4"
+    },
+    "BP-1173": {
+      "row": 63,
+      "descriptionSha256": "fd42e9278cd91230c0cc4c8c16f2a68573c0cd182f99e22c42a421f693663221"
+    },
+    "BP-1174": {
+      "row": 64,
+      "descriptionSha256": "ce8806fb2fb851364c5af28f386016cb2978d47d699161767ccd6a2730ac2721",
+      "source": "AJP-6, 0102 e.",
+      "reference": "2009"
+    },
+    "BP-1177": {
+      "row": 65,
+      "descriptionSha256": "73f046fab00fd316f19ed5c41ff36f73d0b33732e4adafb7cbec1a2ee54af389",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1178": {
+      "row": 66,
+      "descriptionSha256": "5162b553d227de886f2156a2752df103f9839d4bbc98eb47be02490c350a6ce0"
+    },
+    "BP-1180": {
+      "row": 67,
+      "descriptionSha256": "be3da4005a17c90e2f03881ffc077b4b95ca1ff54ab5fd68c0c858cdd9921036",
+      "source": "AJP-6 0103., e. (5) f."
+    },
+    "BP-1188": {
+      "row": 68,
+      "descriptionSha256": "5cedc0a88fcfc3988c791ef7d77f5fabca8623212d4d0a19dc2715352c8080d9",
+      "source": "AJP-01, 1.7"
+    },
+    "BP-1192": {
+      "row": 69,
+      "descriptionSha256": "b928d8cef11cf76f7030ce80c7bac60c628e21c2ecf88a33609c761df67a2e00",
+      "source": "AJP-3, 1.74c."
+    },
+    "BP-1193": {
+      "row": 70,
+      "descriptionSha256": "3fd7500a92ae159598be9bf444abc10c1750b74311d3c771e58ef8129745030b",
+      "reference": "Strategic Concept 2010"
+    },
+    "BP-1196": {
+      "row": 71,
+      "descriptionSha256": "6bb5c93d82558996c56cfd96643728a580aacb33b641a70ee596596976ef5559",
+      "source": "AJP-4, 6.7",
+      "reference": "NATO Financial Regulations"
+    },
+    "BP-1200": {
+      "row": 72,
+      "descriptionSha256": "fb35623f6e3b276fdd2412776c6cab6769f724a1c890b47b9ba9420e5d3528f1"
+    },
+    "BP-1201": {
+      "row": 73,
+      "descriptionSha256": "bd3acd360e4cfbe7af72aa5605095b4a05fabbc0b587eb06ef31b6bf91407582",
+      "source": "AJP-3, D.11-D.12"
+    },
+    "BP-1202": {
+      "row": 74,
+      "descriptionSha256": "6980de9d15bb247db2aaa53ad3ad523390ffaddb3c853056d06d40dbf03bf8ea",
+      "source": "NFR, 17.1",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1211": {
+      "row": 75,
+      "descriptionSha256": "bbfb8f5bee1b6d51ad63855844b7752ab3cc89668f0c15a48591bf8c70b9e7e8",
+      "source": "AJP-3.15, Chapters 2-5",
+      "reference": "MCM-0026-2016"
+    },
+    "BP-1212": {
+      "row": 76,
+      "descriptionSha256": "063975d9fe03a6d35d32d05db848961d8887231929bc351361673daba4f8acab",
+      "source": "AJP-3.15, chapter 2",
+      "reference": "MCM-0026-2016"
+    },
+    "BP-1221": {
+      "row": 77,
+      "descriptionSha256": "7cb2df5a4788b414fbaff57a8620922b0cdc2596c639dace957a3d32c94e9a5a",
+      "source": "AJP-2.1, 2.5.a.",
+      "reference": "MC 0133 Edition 4"
+    },
+    "BP-1245": {
+      "row": 78,
+      "descriptionSha256": "900421d4e353974c4ec664faf8d00e873bb0cc0aabf5a1de78a1ab483efca53d",
+      "source": "AJP-3, C.2"
+    },
+    "BP-1246": {
+      "row": 79,
+      "descriptionSha256": "3ed8f25990bcb88b05fdd46246a406b7d8e9a8846de18a42786de4d0b5ea427a",
+      "source": "ITIL v4, 3.3",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1250": {
+      "row": 80,
+      "descriptionSha256": "40d8111b8530ddcb3b62d004c0f7af384e86870236f59330c573ea99444993d2",
+      "source": "AJP-3.20, Chapter 1, 1.2, 2."
+    },
+    "BP-1251": {
+      "row": 81,
+      "descriptionSha256": "9bfb8ab97dc480add5970ffaafe10ba1dc976e0b916216e050db7000d4e81b32",
+      "source": "AJP-3.20, Section 6, 3.40"
+    },
+    "BP-1252": {
+      "row": 82,
+      "descriptionSha256": "480d0df662ce33968d3b4465ced1096d5e2ecc0bc2337ae503cd61db5ec7e311",
+      "source": "AJP-3.20, 3.32-3.39"
+    },
+    "BP-1254": {
+      "row": 83,
+      "descriptionSha256": "3f795ce1201564096c5b318edb038cb1eb194c242a95232ba9396ca1e14509dd",
+      "source": "AJP-6, 0103e.(5)(a)"
+    },
+    "BP-1255": {
+      "row": 84,
+      "descriptionSha256": "f255bf5883136c160a9d5c2c97c30003c426e2fdb5afd72fd976719c604255e8",
+      "source": "AJP-3.20, Section 2, 3.3"
+    },
+    "BP-1256": {
+      "row": 85,
+      "descriptionSha256": "d852d7bca82a0a99da7932c01e36e211031e40cee34a94176c3bf79c9553cf5e",
+      "source": "AJP-6, 0106a.(1)"
+    },
+    "BP-1258": {
+      "row": 86,
+      "descriptionSha256": "fbe9e2e51634b3acd7227044d29288ec3c9a240f17018c4dcd006890b534f929",
+      "source": "COPD,1-5b., COPD, 5-9c.",
+      "reference": "Joint Publication 5-0"
+    },
+    "BP-1259": {
+      "row": 87,
+      "descriptionSha256": "752890ea65306d1f628318357a487a0f6d64a864a640fb874975f503b86483f5",
+      "source": "AJP-3.15, chapter 4",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1260": {
+      "row": 88,
+      "descriptionSha256": "e164dc880553f64a6c04ec686d0e92d0a24252ae7fb610bb1b9f9da6923352b2",
+      "source": "COPD, 4-59a.; AJP-01, 4.23",
+      "reference": "UN Security Sector Reform Integrated Technical Guidance Notes"
+    },
+    "BP-1262": {
+      "row": 89,
+      "descriptionSha256": "4e301c6ed884ffc47099d2f9f1efde37d9a9501dd0e68dab92f48a683b40bd8d",
+      "source": "AJP-3.14, 0003",
+      "reference": "MC 0326 Edition 4"
+    },
+    "BP-1263": {
+      "row": 90,
+      "descriptionSha256": "c6626b3c0fd066b60dd8412ee3303b9de5905528a0ce53c6abb018f1028790d5",
+      "source": "NAFv4, p15",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1264": {
+      "row": 91,
+      "descriptionSha256": "be69caf331192b2c0ef1db22a9d0af3b99417d35498114960930a3c141975ccf",
+      "source": "AJP-01, 1.34"
+    },
+    "BP-1265": {
+      "row": 92,
+      "descriptionSha256": "ac8d012d5b260e9a968e9c7cf08e12a61e737d59f7b689203f337680a7fdf334",
+      "source": "APQC, Cross industry process classification framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1266": {
+      "row": 93,
+      "descriptionSha256": "6aa53b611732a483474d9ec86207294f46b94e868aba6b5eeaac866554a42ddc",
+      "source": "AJP-3.19, A-3"
+    },
+    "BP-1272": {
+      "row": 94,
+      "descriptionSha256": "b2a4a6047565c949c216f918b9e0940e4aa8be1f10bface854cab321d74fed4b",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1274": {
+      "row": 95,
+      "descriptionSha256": "6df3db1c1c90433739b01251b0b2eecf42af40448c4c460e030032248475a0e0"
+    },
+    "BP-1277": {
+      "row": 96,
+      "descriptionSha256": "3590bfeb7b832b8d05661e381de7b3e9bc5233c80d74bef04479df2f0b954ef9",
+      "source": "AJP-3, D.10b.",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1284": {
+      "row": 97,
+      "descriptionSha256": "81a8c4ee8c0a887dafd29e53b1be72b130c77b020a6100c7f46f05c400f5065d"
+    },
+    "BP-1285": {
+      "row": 109,
+      "descriptionSha256": "bfeae94c9ec48eeb28587f50ca0718f7b15b1bcde7cc9a8ee6a7200479d77fc5",
+      "source": "AJP-6, 0103. e. (5) (a); AJP-2, 7.4, 3.; AJP-3.21, 1.3.3. f."
+    },
+    "BP-1286": {
+      "row": 110,
+      "descriptionSha256": "562299fb8a9df67869f08037039f44e1db61af146b9e1eaa58ebcefd4a549c1c",
+      "source": "AJP-3, A.17a."
+    },
+    "BP-1287": {
+      "row": 98,
+      "descriptionSha256": "f7d73f5ed1043ce7c370694c865415c086bb1d7bffb49ccedd67b55c9075f819",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1288": {
+      "row": 99,
+      "descriptionSha256": "3447fd8e898cd87a0bd878fdb8219ace1d45998d6efb36ef457677d6879064f1",
+      "source": "NFR, 32.2",
+      "reference": "NATO International Staff Procurement Manual"
+    },
+    "BP-1289": {
+      "row": 100,
+      "descriptionSha256": "954afd6d62e27fed657e68adf8ba9609cce8611da303306160c000ac6d7f5dce",
+      "source": "AJP-03, C.8; AJP-3 A.2d."
+    },
+    "BP-1290": {
+      "row": 101,
+      "descriptionSha256": "3ecb944a3baee5e65d8667e638d314f3399da085a4b858588a24ead0c01ff9fe",
+      "source": "AJP-3.19, 5.8",
+      "reference": "MC 0133 Edition 4"
+    },
+    "BP-1291": {
+      "row": 102,
+      "descriptionSha256": "b6a7252b52c648922ce0b9b78d0838bfa10220739cbbde1b608a251beddf6cfb",
+      "source": "COPD, 5-18",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1292": {
+      "row": 103,
+      "descriptionSha256": "a9f549a5667c5c529cb8c1744159ab29747ea5dd591058fd07925d43634a15f8",
+      "reference": "AAP-47 Edition C"
+    },
+    "BP-1293": {
+      "row": 104,
+      "descriptionSha256": "6b9c7effa965b4d906c9f4f9e8a442b8449450428d96457fae58be1ebd11da8d",
+      "source": "NATO Governance and Delivery of Commonly Funded Capabilities: Improving Support to NATO Commanders, GSE Report, 2017"
+    },
+    "BP-1297": {
+      "row": 105,
+      "descriptionSha256": "197b6ce34f47b7d216f0e6ddaa38b8f3c4bb7ea3829ed351863eabebe7cdd856",
+      "source": "AJP-5, 1.4; AJP-5, 4.66",
+      "reference": "MC 0133 Edition 4"
+    },
+    "BP-1299": {
+      "row": 106,
+      "descriptionSha256": "218d618ea3301ff27a43c6ab814f361b12d10584f0226e6d5089b39d00dfb16d",
+      "source": "AJP-3, D.10a."
+    },
+    "BP-1301": {
+      "row": 107,
+      "descriptionSha256": "058ef8bad6a9a94553bb9dfac128c51a506504f2140ef6588cda3439b06ea84e",
+      "source": "AJP-01, 1.4-1.5"
+    },
+    "BP-1303": {
+      "row": 108,
+      "descriptionSha256": "1e67c843808af0baf6b27c97cf1710b78c3ba34cfcd766453d8827c9380b2c93",
+      "source": "BI-SC CTE, 1.1",
+      "reference": "MC 0458 Edition 3"
+    },
+    "BP-1304": {
+      "row": 111,
+      "descriptionSha256": "17da46eaf5a7335119b0bbdf04c44fd1a5f068ea79906dcc356596555d24d1e8",
+      "source": "COPD, 5-17",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1306": {
+      "row": 112,
+      "descriptionSha256": "ec64c0ac0f1ec08070cc2da22946c1f489fab3f8686a0543b94ec30b05686676",
+      "source": "AJP-3.3, 2.5"
+    },
+    "BP-1307": {
+      "row": 113,
+      "descriptionSha256": "92930f045635efa7c6ae341c8d65565ac208dab0fa1cfbe1d9fb548d5a295360",
+      "source": "AJP-3.2, 0129; AJP-3.2, 0154 , AJP-6, 0305a. (2)"
+    },
+    "BP-1308": {
+      "row": 114,
+      "descriptionSha256": "7a7dca71605230ed8887df95c04a525238795ef63732ce7837eff98405302327",
+      "source": "AJP-2, 4.1, 2.a."
+    },
+    "BP-1309": {
+      "row": 115,
+      "descriptionSha256": "e39934e26625c25d71393a45039e2ab887b3896be9b3acd98746bafd2c7f8e77",
+      "source": "AJP-03, C.8"
+    },
+    "BP-1310": {
+      "row": 116,
+      "descriptionSha256": "85e8c6086c642bbdea2a8a244d07a767ccb2b39ccc92225567061243c5853292",
+      "source": "COPD,  3-53b.",
+      "reference": "MC 0400 Edition 3"
+    },
+    "BP-1311": {
+      "row": 117,
+      "descriptionSha256": "3e5253bdd3a70191818bc1fecde08f29a3b11f389c01579119c58af4927464b9",
+      "source": "AJP-03, 1.62; AJP-3, 3.16"
+    },
+    "BP-1312": {
+      "row": 118,
+      "descriptionSha256": "af1f7ec8ffe97b98946c178aafc6699546557cf6fb90da3e173969686a80ddf9",
+      "source": "AJP-2, 8.2, 2., AJP-2, 8.3, 3.;AJP-2, 4.5, 4.d."
+    },
+    "BP-1315": {
+      "row": 119,
+      "descriptionSha256": "7323d33fe32a1bc51b65fefdbb5d3e57d2815a0d8a17f056b7e2f0880ef7c630",
+      "source": "AJP-01, 1.1"
+    },
+    "BP-1317": {
+      "row": 120,
+      "descriptionSha256": "a612fa6ed9ea1a06909fe969b330cff7f02f8ddad560a83bedba59b65994bf9b",
+      "source": "AJP-01, 4.25"
+    },
+    "BP-1319": {
+      "row": 121,
+      "descriptionSha256": "96523015eb93bd1f6fa0a12adaae125900bcfe140c8a08465b8e3e77721ccfd5",
+      "source": "AJP-01, 2.11",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1321": {
+      "row": 124,
+      "descriptionSha256": "0106b6e56c46f43018a6c5601cd374cbdce221a699a948e38fdb1dc13598a58c",
+      "source": "AJP-3.6, 3.5"
+    },
+    "BP-1323": {
+      "row": 125,
+      "descriptionSha256": "da15188dc381a20532f8a21b90300a621b2fbc330b7c94e0c22d5f1c8afe1bf2",
+      "source": "AJP-3.6, 3.8"
+    },
+    "BP-1325": {
+      "row": 126,
+      "descriptionSha256": "40427d900a685d0cb086c8558e61fdbd1edf7d7ac544f42692f78aabe1ef8a8f",
+      "source": "AJP-3.6, 1.1-1.7"
+    },
+    "BP-1327": {
+      "row": 127,
+      "descriptionSha256": "4495f93cdf52b7f32402f5be116b388512d0e8c6a58a5484d07d230e1c72d419",
+      "source": "AJP-01, 1.10"
+    },
+    "BP-1328": {
+      "row": 128,
+      "descriptionSha256": "7fddf9a34fa6ac78771584e3820d6deb787f105659cb0ebdf87b0e55cd52af06",
+      "source": "AJP-3, 2.8"
+    },
+    "BP-1332": {
+      "row": 130,
+      "descriptionSha256": "640081f2e1582e4d528642c00bf31529e60cc72ca6abad462021dc16fd7504a3",
+      "source": "AJP-3.12, 1.4"
+    },
+    "BP-1333": {
+      "row": 131,
+      "descriptionSha256": "a5a66864c046db1077729cc361c808db2a365377d0afb65ed909e183d5aa12f6",
+      "source": "NFR, 32.1",
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1334": {
+      "row": 132,
+      "descriptionSha256": "802b973b5ce464e83cdf668a957f5fa8575cc5b7d8568df68ac04a38eddf28e9",
+      "source": "MC 0216, SMAP11",
+      "reference": "NATO Civilian Personnel Regulations"
+    },
+    "BP-1340": {
+      "row": 133,
+      "descriptionSha256": "c1cf6b42129bbc4d6e77479db80771a1d89163c8ae5bacbecf2ea0f895d1f942",
+      "source": "NAFv4, 5.19.2",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1341": {
+      "row": 135,
+      "descriptionSha256": "4a3e22cc3539782635ef4e567050c6daaf8ede1fc03bd05cff7b8faa564a231c",
+      "source": "Strategic Concept 2010, 32",
+      "reference": "Strategic Concept 2010"
+    },
+    "BP-1342": {
+      "row": 136,
+      "descriptionSha256": "f2b73e5f50707bef199a89e0c719af6a87580fac42bcf47c6e6efbf2b5ed03b5",
+      "source": "AJP-3, 2.7"
+    },
+    "BP-1343": {
+      "row": 134,
+      "descriptionSha256": "4e595931ed28dd44ad4b82cee57c0255d373ff19daac16d4dfbaf91e1f14a512",
+      "source": "AJP-6, 0402"
+    },
+    "BP-1345": {
+      "row": 137,
+      "descriptionSha256": "31890d03fef5be54ba4a12bd43785bddc54c348e5b24b102d7c0b568a3741a9d",
+      "source": "AJP-3.12, 1.13"
+    },
+    "BP-1346": {
+      "row": 138,
+      "descriptionSha256": "28df3eb9a7e158439c74a7c11577f7f8a8be78c6508f75b0c800ec94a318863b",
+      "source": "AJP-5, 4.31-4-32"
+    },
+    "BP-1347": {
+      "row": 139,
+      "descriptionSha256": "cd9b2a5be6700840ffa2ae491e7fb965ea78b2c4672c99d6db5ecf6b9949e57b",
+      "source": "AJP-4.10, Section 5",
+      "reference": "MC 0326 Edition 4"
+    },
+    "BP-1348": {
+      "row": 140,
+      "descriptionSha256": "dfbbe6dccc9160d21d98492fa04ab38b04bc2b4728e2ccde154e8c50dfa7165e"
+    },
+    "BP-1351": {
+      "row": 123,
+      "descriptionSha256": "d26bb6274b58988ad98ba449ad22fdbcc692e24c9fcb514fba2403635cbf6d0c",
+      "source": "AJP-1, 2.6, c.; AJP-1, 3.12"
+    },
+    "BP-1355": {
+      "row": 141,
+      "descriptionSha256": "18943d18c098e9d03cf478406bd0722b98791ecbb49137af9f4d15caea1821da",
+      "source": "AJP-5, 4.3"
+    },
+    "BP-1356": {
+      "row": 144,
+      "descriptionSha256": "2359ef0e9ef34c56b3b0d8d3894b07a4220e42c7467c70df9013d96b703c8045",
+      "source": "COPD, 4-27.k.",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1357": {
+      "row": 142,
+      "descriptionSha256": "7e72647d1e5e6baeb77f9e70b9302d9da001f670212cfb8f8f7ec19975ae2373",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1358": {
+      "row": 143,
+      "descriptionSha256": "c9e4ed224cdc280a0dbd3a64ddacc514e6bb8429ef27a28a2e5ac8db6f99b045"
+    },
+    "BP-1366": {
+      "row": 328,
+      "descriptionSha256": "b1e79acc25d585d0e2095e52387e8cea7e98b6cc818cf282fc7d670fb762844a",
+      "source": "BI-SC CTE, 3.36",
+      "reference": "Bi-SC Directive 75-3"
+    },
+    "BP-1369": {
+      "row": 146,
+      "descriptionSha256": "1ba97fb58a11dd7aad775755c00683ae595ed617fa959cc6577b57260179cac2",
+      "source": "AJP-3.6, 5.34"
+    },
+    "BP-1370": {
+      "row": 147,
+      "descriptionSha256": "a45f20e6cacf19d465a5c130e211a2bfd5baeb13bedd7e2658e875e391a2a5a4"
+    },
+    "BP-1371": {
+      "row": 148,
+      "descriptionSha256": "f3a96a3cb4dd57fc6543905fa158fce8f29a485b9d6a961a2a9f0618366beaf2",
+      "source": "AJP-3.12, 4.3 g."
+    },
+    "BP-1372": {
+      "row": 149,
+      "descriptionSha256": "79569179584c648887750db607d433f33fe472c0b4dc16ab91a5f400081e9b92",
+      "source": "AJP-3.2, 0283."
+    },
+    "BP-1373": {
+      "row": 150,
+      "descriptionSha256": "08f2d318074808cfda568314aad7299fd870902a45a53d17da97d40139e78206",
+      "source": "COPD, 5-3d.(3)",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1374": {
+      "row": 151,
+      "descriptionSha256": "8238c5ed71c368bd443141c70e674339f01852b8ecb1b713971a4a7dcde101d8",
+      "source": "APQC, Process Classification Framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1375": {
+      "row": 152,
+      "descriptionSha256": "583a80d86e9c1667517b9f43ec86c2fa6b9544c8f3ccf6b874e420e3d69578f9",
+      "source": "AJP-5, 1.7; AJP-5, 1.3"
+    },
+    "BP-1377": {
+      "row": 153,
+      "descriptionSha256": "094b618b0b155f477c11f523b0b9220357ec2ed60cbae5b43ae94a0e35da1669",
+      "reference": "Guide for Understanding and Implementing Defense Experimentation"
+    },
+    "BP-1380": {
+      "row": 154,
+      "descriptionSha256": "f1259a3f433873924b42b58b182e54d7dab56ad8c029e43223e19da07368ad79",
+      "reference": "ACO Directive 15-4"
+    },
+    "BP-1382": {
+      "row": 155,
+      "descriptionSha256": "c1a45a83b9855fb3d7379518d218e417bab4c3aead344c09cd22536da781182a",
+      "source": "BI-SC CTE, 1., 1.1",
+      "reference": "Bi-SC Directive 75-3"
+    },
+    "BP-1383": {
+      "row": 156,
+      "descriptionSha256": "7e3d7e60d6719c4eb65ed6ecd112536d65d1369c0c125a7079dc20b104117b44",
+      "source": "AJP-3.12, 1.3 a-c"
+    },
+    "BP-1456": {
+      "row": 157,
+      "descriptionSha256": "f892ebb60ebd626e8dc1552a91e030cc2ae4cc9fbee0d81876835b6d4a27b5a6",
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "fitsm-2-v3-0-2",
+        "nato-hq-terms-2019"
+      ]
+    },
+    "BP-1457": {
+      "row": 158,
+      "descriptionSha256": "68024f26e85de4fb8346cd944f26c5007a287fef4f038f73969b311f9a1aebab",
+      "source": "NFR, 12.2",
+      "reference": "ITIL 4",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1458": {
+      "row": 159,
+      "descriptionSha256": "88978f930bf088db88c8af0a66a5028d9f058a2007be0045f1ab6a81f167c743",
+      "source": "NFR, 11.1",
+      "reference": "NATO Financial Regulations"
+    },
+    "BP-1459": {
+      "row": 160,
+      "descriptionSha256": "43e1b4aa7d4a079052dfd047c4d2253492c15ba6ac89362b1e0b2f9837943a0c",
+      "source": "NFR, 1.1 and 4.2",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1473": {
+      "row": 161,
+      "descriptionSha256": "5f31b0b1d52d6bdeaf6d5a6a4961ebdaa20997651c8acb473efd39d82de4526d",
+      "source": "AJP-4.10, Section 3, 2.28",
+      "reference": "MC 0326 Edition 4"
+    },
+    "BP-1475": {
+      "row": 163,
+      "descriptionSha256": "ff2a63505bd8c604465a5c1ba2aea38f08b74061178834deb1126c88c1ba19b8",
+      "source": "AJP-3.14, 2.3b.; AJP-3.14, 0305",
+      "reference": "MC 0161/NSIE/15"
+    },
+    "BP-1476": {
+      "row": 164,
+      "descriptionSha256": "ae01497066c9433a7f7434a8fe931f12dd9cad0f6be9a3c54561d8551c8270a0",
+      "source": "AJP-3.14, 0304",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1477": {
+      "row": 162,
+      "descriptionSha256": "b212d6bcd6849712f0a7e80af0ef992f82fe9d9ad5fd92e1043659922df39948",
+      "source": "AJP-3.21, 1.3.3. f."
+    },
+    "BP-1480": {
+      "row": 165,
+      "descriptionSha256": "b752c2920ae23e32ca5a39c9d955c9dac70e476f13a56e0fa0e3bfcae7c8835e",
+      "source": "AJP-3, D.6.a.; AJP-3, 1.4"
+    },
+    "BP-1481": {
+      "row": 166,
+      "descriptionSha256": "ebe4b12421977d183abcf21f0696d895304699fb89f97ce979a581c43218f8b2",
+      "source": "COPD, 3-40; AJP-01, 3.3",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1483": {
+      "row": 167,
+      "descriptionSha256": "b9f253a294df1accc6ad796dd07f3c847b10951df36cbfae865de23c005e073f",
+      "source": "NFR, 23.1-23.5",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1484": {
+      "row": 168,
+      "descriptionSha256": "f446917cce208457c5824886ffc8d27d6b8ad6034d54ebb6d8571d960a5f6b48",
+      "source": "MC 0216/4, 8.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1485": {
+      "row": 169,
+      "descriptionSha256": "07727907fc30ac71af18e83d0be893abe7890c1d6732c0e121319b358f8f56dc",
+      "reference": "ACO Directive 15-4"
+    },
+    "BP-1486": {
+      "row": 170,
+      "descriptionSha256": "b6258be5b228cf7e8bc828fb5ee9520113d80db9925821425f6fe97d92d01b2f",
+      "source": "ITILv4, 4.4.1",
+      "reference": "ITIL 4"
+    },
+    "BP-1487": {
+      "row": 171,
+      "descriptionSha256": "1a69e3574532403d2e85daa952518a447e833980c456d0bd8b6d284a00f1f537",
+      "reference": "PO(2016)0655 (INV)"
+    },
+    "BP-1489": {
+      "row": 172,
+      "descriptionSha256": "0ea55f8085871a1aee77f40c68cdb4974694a94b7f3168734d49573fd8ac8e24",
+      "source": "ITILv4, 5.2.15.1",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1490": {
+      "row": 173,
+      "descriptionSha256": "3a0fb0a215f8650dd53b3d341b9cde11f5a4e9c2cd0ccd81714158deef230800",
+      "source": "AJP-4.10, 2.3"
+    },
+    "BP-1491": {
+      "row": 174,
+      "descriptionSha256": "b82f183823e69c09cde41e9422a12ecb1a128e78654da036f633c18a58e081a8",
+      "source": "AJP-4.10, 2.31"
+    },
+    "BP-1500": {
+      "row": 175,
+      "descriptionSha256": "4571a1bea5d968c9ce68e4ca981e116c8b343a0dbbfee5d63da4e5c1468cbc72",
+      "source": "MC0216/4, SMAP4, 6.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1502": {
+      "row": 41,
+      "descriptionSha256": "222797689e53793c6eb9b494217639134ebffd07ac493d936c55a1a9b0a6cc96",
+      "source": "AJP-6, 0104.,b., f.; AJP-6, 0102., s.; AJP-6, 0102., q."
+    },
+    "BP-1503": {
+      "row": 48,
+      "descriptionSha256": "7351af11c72c86578657eebd954aea7d07ba9ac2d81592cf0df3f3cd4d572276",
+      "source": "AJP-6, 0102e."
+    },
+    "BP-1512": {
+      "row": 177,
+      "descriptionSha256": "f180c3e7fe552ccca282dd7df63eb883cbafd48790172d1a0749b3fd29988b74",
+      "source": "ITIL v4, 4.5.3",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1521": {
+      "row": 176,
+      "descriptionSha256": "82e267ab5f730e2a85f8414b8b85bd32a50caa470fc02e1f34c47d9bbe5924c9",
+      "source": "COPD, 2-5,b.(7)",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1524": {
+      "row": 178,
+      "descriptionSha256": "b3bc72190c0f7790edd4b1b2f4e07bd69e29afb7a38a0f249d066edea25cf3bd",
+      "source": "AJP-3.14, 0205. b.(5); AJP-3.14, A007., d."
+    },
+    "BP-1525": {
+      "row": 179,
+      "descriptionSha256": "e24c878a08c8d8053f0358837528ed54d4da82a38a37eb51f495922644f34ab3",
+      "source": "COPD, 2-3b.(7)",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1526": {
+      "row": 180,
+      "descriptionSha256": "eac4a7126b3e1472d220935dc5a1bba66544fa88991bd5a880bb3f5b6c51ff1c",
+      "source": "APQC, Criteria testing",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1527": {
+      "row": 181,
+      "descriptionSha256": "bb20e8bc29155373c89ea8349db0b3b2bf2339ba6ebd645d564ebf95971af076",
+      "source": "BI-SC CTE, 1.5, d.",
+      "reference": "Bi-SC Directive 75-3"
+    },
+    "BP-1528": {
+      "row": 182,
+      "descriptionSha256": "e42ae3d5c1c454caedc652f12917a27324bd6b67f3f6d5a04e79b22363fd3692",
+      "source": "CAPDEV, CD&E as Catalyst for Cooperation",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1529": {
+      "row": 183,
+      "descriptionSha256": "c1c730a110a20331859b4f86caab1a8242483dd7b838bade38ca3786311b6700",
+      "source": "AJP-3, 1.52-1.53"
+    },
+    "BP-1530": {
+      "row": 184,
+      "descriptionSha256": "8574463aa1f178b3ae193bbebd321e4de78462863308567a1942412a0253e452",
+      "source": "AJP-6, 0102e."
+    },
+    "BP-1531": {
+      "row": 185,
+      "descriptionSha256": "8c61898a9078e73c466c020d85fb494d8a4eb43b99a62ab44dce962df60a8d77",
+      "source": "CRISP-DM, II",
+      "reference": "CRISP-DM 1.0"
+    },
+    "BP-1532": {
+      "row": 187,
+      "descriptionSha256": "5cbd54798d365bfb14286b40b7488326c7ffce1751b2ceda99e07cabf1956abc",
+      "source": "AJP-3, 3.17",
+      "reference": "C-M(2007)0018"
+    },
+    "BP-1533": {
+      "row": 186,
+      "descriptionSha256": "40031b8fe5e39e56f6a884884a132636b6fe8245e4bd5a0aa2790fa7521e0213",
+      "source": "AJP-3, 3.17",
+      "reference": "C-M(2008)0113"
+    },
+    "BP-1534": {
+      "row": 188,
+      "descriptionSha256": "e605e828ed00ae04ba9da8d611a81bf4d42cacf615a08951dd4b8353b808bd56",
+      "source": "AJP-3, 3.17"
+    },
+    "BP-1535": {
+      "row": 189,
+      "descriptionSha256": "2ba67ebe3aa3801875cd4e6fc4e3be5b253bcad9efaf7211142fee499f65e6e9",
+      "source": "AJP-6,  0102 e.(1)"
+    },
+    "BP-1536": {
+      "row": 190,
+      "descriptionSha256": "c8d531e9b95dd06b9f792cd1b747f969277bbdd341a1da619f7c9f20a4ce85bb",
+      "source": "AJP-6, 0102e. AC/324-D(2013)0001_ Annex 1",
+      "reference": "AC/324-D(2013)0001"
+    },
+    "BP-1545": {
+      "row": 192,
+      "descriptionSha256": "4af1800bf5b557dc64d32afc0c89bb68aab2926daba2441009d4d7055786cac0",
+      "source": "NAFv4, 8.2",
+      "reference": "NATO Architecture Framework"
+    },
+    "BP-1546": {
+      "row": 193,
+      "descriptionSha256": "021211106d71555b777e8e611a6155e3d000157ed8b8af6c775df4ddf15d0cba",
+      "reference": "AAP-47 Edition C"
+    },
+    "BP-1547": {
+      "row": 194,
+      "descriptionSha256": "62e05bc9d32427faf846d954232d788d8f926bebab59f3be13c027a6ba39250f",
+      "source": "AJP-3, A.17"
+    },
+    "BP-1549": {
+      "row": 195,
+      "descriptionSha256": "b368996c23be718215a24a18944653c74166602a8551082d346be9dc5fd5266d",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1550": {
+      "row": 196,
+      "descriptionSha256": "69329b53ff89589eab85da6530cf4885c858ddb2716eee82346a4b8a1c068b9b",
+      "source": "AJP-3.12, Preface"
+    },
+    "BP-1551": {
+      "row": 197,
+      "descriptionSha256": "7845e258539f8b701acc7d8fbb539b636b52b99f9fd48c4f298372e71f7e979c",
+      "source": "NFR, FRP XXXII",
+      "reference": "NATO International Staff Procurement Manual"
+    },
+    "BP-1552": {
+      "row": 198,
+      "descriptionSha256": "04231e53c535cf27114db522568df91b200d4e8a31ba46feb276e3d47fa596a4",
+      "source": "AJP-3.12, 5.20"
+    },
+    "BP-1553": {
+      "row": 199,
+      "descriptionSha256": "9da7605b67e262eeba08fa5c6b50deace27e2c3acc96ef6234e148de30478abb",
+      "source": "AJP-2, 3.2, 2.; AJP-2.1, 2.17"
+    },
+    "BP-1554": {
+      "row": 200,
+      "descriptionSha256": "80a7981b4bd04f41b916ba1a85112bdd3e46b3ee5c8e9012d8c6790d0ea8a24e",
+      "source": "AJP-2.1, 1.13"
+    },
+    "BP-1555": {
+      "row": 201,
+      "descriptionSha256": "6775ee4545f72ee3ad6543b349294f022e4ce526bcc8cfea2dad6d972645104e",
+      "source": "AJP-3, Edition C, Version 1, Section 1, 1.11"
+    },
+    "BP-1556": {
+      "row": 202,
+      "descriptionSha256": "4595e7f723e6e7e40bcdea5cb8e4ef7b4de65039323557986b86a7f0c85590d5",
+      "reference": "ACO Directive 15-4"
+    },
+    "BP-1558": {
+      "row": 203,
+      "descriptionSha256": "30f343231d4664c2444e7a20456c16b5e5e5a9b24d56658f72cda262ab74b9db",
+      "source": "NFR, 31.3",
+      "reference": "NATO Financial Regulations"
+    },
+    "BP-1567": {
+      "row": 204,
+      "descriptionSha256": "c57a298b6dffa5d980d52bb85b53128ccd0cff20a8e7ced0566dc1db797b0eec",
+      "source": "AJP-3.9, 0209; AArty-01, 4.2.5i.",
+      "reference": "STANAG 2484 Edition 3"
+    },
+    "BP-1568": {
+      "row": 205,
+      "descriptionSha256": "51c935928d9f02ebe469b1c8b14e2ba0539b9c87582b8d5d9b390633eb73886c",
+      "source": "AArtyP-01, 2.4.4. 2.",
+      "reference": "STANAG 2484 Edition 3"
+    },
+    "BP-1569": {
+      "row": 206,
+      "descriptionSha256": "5207ec8f80594a9d2504cea330ff35e700adbe267695823ae7d3a54f092b5151",
+      "source": "AArty-01, 2.3.4",
+      "reference": "STANAG 2484 Edition 3"
+    },
+    "BP-1570": {
+      "row": 207,
+      "descriptionSha256": "931e280d2f076101ab17b7cd604a0b4d420b99bdba6ac82f4ecf59e91f8e2b4b",
+      "source": "AJP-3, 1.44",
+      "reference": "STANAG 2484 Edition 3"
+    },
+    "BP-1572": {
+      "row": 208,
+      "descriptionSha256": "d173881d3345abe82ecbe6fed8a266d237cf38c3de22a02c7d1a42ed7005d152",
+      "source": "AJP-2, 3.9, 1.",
+      "reference": "NATO JISR TTP v3.3"
+    },
+    "BP-1577": {
+      "row": 209,
+      "descriptionSha256": "3b23033d6d4129edaeddd50bf8b40a3c9406127546415e370f466637dedb2d51",
+      "source": "AJP-3, 1.27; AJP-3, 1.14"
+    },
+    "BP-1578": {
+      "row": 210,
+      "descriptionSha256": "8553d8c5e057edb441985ead593c5e22bd498f2763ba8c18977f92b5beb73cfd",
+      "source": "AJP-3.9, 0205"
+    },
+    "BP-1579": {
+      "row": 212,
+      "descriptionSha256": "bb8fb242f8a8adf53b2b27a4a10bf105b1b11d9d849b2e2e86c2c6109d800a3d",
+      "source": "AJP-3.9, 0209"
+    },
+    "BP-1580": {
+      "row": 213,
+      "descriptionSha256": "16b1b47c2d2eaa89e15beab5489e32f11215ecdeb5bcd53a18adeadc6c9d369c",
+      "source": "AJP-3.9, 0206"
+    },
+    "BP-1581": {
+      "row": 214,
+      "descriptionSha256": "f3cabcbca7c16726b8d04503b89536180c63b830e60953e1f30998b6c4ab8155",
+      "source": "AJP-3.9, 0207"
+    },
+    "BP-1582": {
+      "row": 215,
+      "descriptionSha256": "34eec243a44ca36e194975a32419e61851aa00d4a343f17872bb1218304864e0",
+      "source": "AJP-3.9, 0208"
+    },
+    "BP-1583": {
+      "row": 211,
+      "descriptionSha256": "d7a321002686f7de12cd611f814643cbe742e79018416e188819274e5dba572e",
+      "source": "AJP-3.9, 0203",
+      "reference": "MC 0471 Edition 1"
+    },
+    "BP-1591": {
+      "row": 216,
+      "descriptionSha256": "a02de16fd929110ce9087f3ac242153e048fbb974a106000777afa908a43b173",
+      "source": "ATP-3.2.2, 0416; AJP-3.2, 0168"
+    },
+    "BP-1597": {
+      "row": 217,
+      "descriptionSha256": "7db3c7ce4c7068346919368a29f7115477bf0fbd9c07b0de5004f9657efefd01",
+      "source": "ATP-3.2.2, 0415; AJP-5, 4.74; AJP-3.2, 0139"
+    },
+    "BP-1599": {
+      "row": 218,
+      "descriptionSha256": "fc580c62ab36f764f8b886df59b0019e9a991c9e2d9ec872c21feae262da045d",
+      "source": "AJP-3, A.2c.",
+      "reference": "NATO Legal Deskbook"
+    },
+    "BP-1616": {
+      "row": 219,
+      "descriptionSha256": "5eebf5032309ce508abed55bc64a8a178d303f863255efc28bfe68890a68f569",
+      "source": "AJP-4, 1.2"
+    },
+    "BP-1624": {
+      "row": 220,
+      "descriptionSha256": "18cf461f2f28d0a8aa7a0121be47e7e0a7a86010e4489e687cb8a68e6191b986",
+      "source": "AJP-4, 1.18"
+    },
+    "BP-1650": {
+      "row": 221,
+      "descriptionSha256": "072470a3a95df8d7ab2c6b724155ad6fe2c4c0c9cdf125c215c4e51b3c65eafc",
+      "source": "NAFv4, 6.1.3",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1651": {
+      "row": 222,
+      "descriptionSha256": "1cdf782bf5db488adab15620125ce552e23a72ce87402aeb836188609165f927",
+      "source": "ITIL v4, 3.3",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1652": {
+      "row": 223,
+      "descriptionSha256": "d8d7efc6ab33c5d3620b518ec9fba72ef4694af1b1c201254746fc0b5af485ef",
+      "reference": "AAP-47 Edition C"
+    },
+    "BP-1653": {
+      "row": 224,
+      "descriptionSha256": "d5aba4b79bc8fda96fbdbd871c6fa48910843d0aaa42956d3201255b1f4423cd",
+      "source": "NFR, 24.2",
+      "reference": "NATO International Staff Procurement Manual"
+    },
+    "BP-1654": {
+      "row": 225,
+      "descriptionSha256": "7e2072d4b20addefa24cf59f426c0b14b323b4e01387c8430949a7fcf5aa0532",
+      "source": "NFR, 32.1-32.3",
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1655": {
+      "row": 226,
+      "descriptionSha256": "b22215ea00a37e8f62b85c0466a8509c5a48f43c733f725cbecb59411a44172c",
+      "source": "AJP-01, 1.2"
+    },
+    "BP-1656": {
+      "row": 227,
+      "descriptionSha256": "bec7d553bfa58051a73d307592e095def2560f05ee71eab044c546f85bd5aed4",
+      "source": "AJP-5, 1.3; AJP-3, Annex C, C.8"
+    },
+    "BP-1660": {
+      "row": 228,
+      "descriptionSha256": "2fb28f3122fdaa28685a51cd1f0788cea1ab40d9739f801e324ed693b9331b11",
+      "source": "AJP-4, 5.8"
+    },
+    "BP-1662": {
+      "row": 229,
+      "descriptionSha256": "706f9d6ab79b4579680d425996924bccf7e8bf2747efdfa057106f5b8e86e42e",
+      "source": "MC 0216, 25.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1663": {
+      "row": 230,
+      "descriptionSha256": "c82f4278a2852ff27619a66d72611c2ba189b0688d80094111a1e8deb5a44bb2",
+      "source": "AJP-2, 4.1, 2.b."
+    },
+    "BP-1664": {
+      "row": 231,
+      "descriptionSha256": "302524456ff90311cc2184a59450e0c201abf7720339d5e76e8e570d5a3313f1",
+      "source": "NFR, 3.1",
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "fitsm-2-v3-0-2",
+        "nato-hq-terms-2019"
+      ]
+    },
+    "BP-1665": {
+      "row": 232,
+      "descriptionSha256": "7aeb93866ff8d2a815928a939e0e216ae76ff5773b53ddc341b53dcad43dcf1f",
+      "source": "AJP-3. 1.11",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1666": {
+      "row": 233,
+      "descriptionSha256": "8c668f73616d7bd133a91ceee0fe55271b5f45b1a38d924b9fcc4c58d47d07db",
+      "reference": "NATO Financial Regulations"
+    },
+    "BP-1667": {
+      "row": 234,
+      "descriptionSha256": "6bbc18380548fe6940dcd44c102a2cbbefbbfb0c1778272c8dccb54e8fe9aa23",
+      "source": "NFR, 30.4",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1668": {
+      "row": 235,
+      "descriptionSha256": "13022cf4f41a52898bbd4ffb59c1fcae35241c80bcd8163237b2a1ff10ff1e6f",
+      "source": "NFR, 29.1-29.3",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1669": {
+      "row": 236,
+      "descriptionSha256": "d5a3c8d1e80cf032f2c776e4662fd98070ca0180452d00461353aefb5c92ec33",
+      "source": "NFR, 12.2",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1670": {
+      "row": 237,
+      "descriptionSha256": "ba1ac6310d8e80273759f65c03ef84538e7db34cbc62713aa099f3b9b70a5068",
+      "source": "MC 0216, SMAP 4, 4-5",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1672": {
+      "row": 238,
+      "descriptionSha256": "1e89111b39915d8cf11aa3ba621cba5bd9dc60e93ddc1b9fd7b65a8f9d1d3154",
+      "source": "MC 0216, SMAP 12, 2.a.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1673": {
+      "row": 239,
+      "descriptionSha256": "b9ecb1c82ab7d62fae1dda8b027c75aa511d875a488834970a3531b0630ad898"
+    },
+    "BP-1675": {
+      "row": 240,
+      "descriptionSha256": "754cfe700006ce418099b74d3b41edcbb9a60cfb41811375d0d8c20efd952c96",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1679": {
+      "row": 241,
+      "descriptionSha256": "463919d6b6c126259f6bcae7140aea5bfa85a94d12f44f5479e0b3ce94bff4d7",
+      "source": "MC 0216, SMAP 6, 8.a.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1680": {
+      "row": 242,
+      "descriptionSha256": "75133ba350161620643875d9f72a78852480e21bf2bd3753043cf3f68fb9165f",
+      "source": "MC 0216/4, 19.",
+      "reference": "NATO Civilian Personnel Regulations"
+    },
+    "BP-1681": {
+      "row": 243,
+      "descriptionSha256": "ae7f3188f01e6acfee766635f12485b6c08aaa068fae1120ddcb03aa518bba1b",
+      "source": "MC 0216, SMAP 11, 8.f.",
+      "reference": "NATO Civilian Personnel Regulations"
+    },
+    "BP-1682": {
+      "row": 244,
+      "descriptionSha256": "185a8ad2cb9443ba9ba53603528c9e050186c2dd4ff5fb90fea57f022caba2a1",
+      "source": "NFR, 29.4",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1683": {
+      "row": 245,
+      "descriptionSha256": "4257764c458e0aa5b9224544aceda1e7bbf38c9009f435fbb6f517cc4b45f9b5",
+      "source": "MC 0216, SMAP 2, 12-15",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1685": {
+      "row": 247,
+      "descriptionSha256": "6f0f494a8a4e9ae2856509a7da08c9598568a258c08f2b692bc9971efde2014c",
+      "source": "MC 0216, SMAP 6, 8.a.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1686": {
+      "row": 246,
+      "descriptionSha256": "e0ba02cc75b86d924b03b2a9aedca5e877e728a8ffc828411488603b9859476b",
+      "source": "MC 0216/4, Chapter 4",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1690": {
+      "row": 248,
+      "descriptionSha256": "2b365f207cecc5d2b154eaef910c1420f669a6e2cefc976046b71900220c01fc",
+      "source": "AJP-3.1, 1.5-1.6"
+    },
+    "BP-1692": {
+      "row": 249,
+      "descriptionSha256": "3a5e757cc4834c58e4ecd3b245b30113427662f29f3cee43adea8e4569134bb6",
+      "source": "AJP-3.1, 2.19",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1695": {
+      "row": 250,
+      "descriptionSha256": "8e3e9cb9220898fb2adfe285cda9601fe909ac0cfed89185dd51127a4631b729",
+      "source": "AJP-6, 0102; ITIL v4, 5.1.5.1.",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1697": {
+      "row": 251,
+      "descriptionSha256": "1562e668ea478ef691c2eebcb1dd4430b1de2bcde2e50da7dc841596a4f84059",
+      "source": "AJP-4.10, 4.61",
+      "reference": "MC 0326 Edition 4"
+    },
+    "BP-1709": {
+      "row": 252,
+      "descriptionSha256": "8723fc1f978d63a16e83177bea251503d6a95d6bb58879c059d3742d0b4e15f1",
+      "source": "AJP-4.10, 2.50"
+    },
+    "BP-1713": {
+      "row": 253,
+      "descriptionSha256": "63d7d85e4b5405f0992d07b68665b804f3d02451e161dfaf83c7534fe440e5bd",
+      "source": "AJP-4.10, Section 2, 3.3",
+      "reference": "MC 0326 Edition 4"
+    },
+    "BP-1714": {
+      "row": 254,
+      "descriptionSha256": "d2cf809293902d80aa90399a8d20d78d6ee9f5f5068009bbfc004b8076e7237d",
+      "source": "AJP-4.10, 3.4"
+    },
+    "BP-1716": {
+      "row": 255,
+      "descriptionSha256": "ceb11d02449e6880aa172ad522855e09cc7ec1a631fb25c94ce7a2806ba78a42",
+      "source": "AJP-4.10, 2.21"
+    },
+    "BP-1719": {
+      "row": 257,
+      "descriptionSha256": "bbf274ae66f4b66123beb786b282f2248c8d66ae4e33cb1120b6af33ac2051fb",
+      "source": "AJP-4.10, 2.10"
+    },
+    "BP-1720": {
+      "row": 256,
+      "descriptionSha256": "232c8a5bf02dfd6361737f4052c98a516c0580e1ab46c9653c40992831e873df",
+      "source": "AJP-4.10, 2.10"
+    },
+    "BP-1732": {
+      "row": 258,
+      "descriptionSha256": "13fe69f3f04ceb764e254f55f0223144c6d8e9ea5945cd6906143859feee47ad",
+      "source": "AJP-3.12, Section 4, 2.7-2.10"
+    },
+    "BP-1742": {
+      "row": 259,
+      "descriptionSha256": "1a42353c76e7592feb78dafb9c94efe9de19af7cab0f14a21257855452f50943",
+      "source": "AJP-3.3, , 1. c., AJP-3.3, 2.5.1, b."
+    },
+    "BP-1743": {
+      "row": 263,
+      "descriptionSha256": "d7bda837526b1dd484bf85dd8909cbc3ecf0044219380fa15c393237c372d78c",
+      "source": "AJP-3.6, 5.6a"
+    },
+    "BP-1744": {
+      "row": 260,
+      "descriptionSha256": "fb7527e029b3f8d8a35af37897f13f569c37738fada0e52656652c968a5652c5",
+      "source": "ITILv4, 5.2.15.1",
+      "reference": "ITIL 4"
+    },
+    "BP-1745": {
+      "row": 261,
+      "descriptionSha256": "9f41bbf98c4b748cc2f73ff36c3aebbb6562c63d2aac84b411dfb5204b6e683a",
+      "source": "AJP-5, 1.3; AJP-03, 1.14 , AJP-3 Annex C, C. ,AJP -3, 3.16 c.  ,AJP-3, 1.78b.; AJP-3, 1.34"
+    },
+    "BP-1747": {
+      "row": 262,
+      "descriptionSha256": "529aa8a16ca8468e7f826cf4a9f3f2201f0514efaedb6092d31cb02f554767a7",
+      "source": "AJP-3, 3.16"
+    },
+    "BP-1750": {
+      "row": 264,
+      "descriptionSha256": "e4f2a7c018b3b6b2ce7ccd6572a0ffb30876b8c316d9c0c21bc1dcb1db5f12be",
+      "source": "AJP-3, 3.16"
+    },
+    "BP-1751": {
+      "row": 265,
+      "descriptionSha256": "9d4d279c78c878c3848200f3b8e61eea6d8ee38df2885459440cf81371e15101"
+    },
+    "BP-1752": {
+      "row": 266,
+      "descriptionSha256": "e5b59c301204210d6fd71d549be5d2d088d8792faa7745d9812a01e323b2497e",
+      "source": "AJP-5, 4.100., e.(b); AJP-4.6, 1.1"
+    },
+    "BP-1779": {
+      "row": 267,
+      "descriptionSha256": "d8509a76b4c44f4c0f8b92fe7db974b505c8c6ed75893738b47743de38a03ecf",
+      "source": "AJP-03, 1.62; AJP-6, 0104.b., f."
+    },
+    "BP-1791": {
+      "row": 268,
+      "descriptionSha256": "46e19a3c82f5d0a6f55688a5846316ca1162e756559d5998e37f473ac0c0b257"
+    },
+    "BP-1793": {
+      "row": 269,
+      "descriptionSha256": "661b6e3654f349c3a6057cd89c4e23a3a2b875cf8626246094633b2b5a1bbd7b",
+      "source": "AJP-4, Section 6, 2.26"
+    },
+    "BP-1809": {
+      "row": 270,
+      "descriptionSha256": "4e9523936e6e4a2e6ab74cda58c275c9f37eb169fcd985bddd556ad45d1bde46",
+      "source": "MC 0216/4, Chapter 2",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1810": {
+      "row": 271,
+      "descriptionSha256": "35fb9f3b00144f2a23b1d7974abef0064257faa880d5a6769f588456feb838b8",
+      "source": "MC 0216/4, ANNEX C to SMAP 7, 4.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1812": {
+      "row": 273,
+      "descriptionSha256": "19d0d00b3d8ec17c792930766899aadea2f88deda9891d31664a82654a3b68ee",
+      "source": "COPD, 3-44c.(1); AJP-01, 1.8",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1814": {
+      "row": 274,
+      "descriptionSha256": "70ac46b137bca210de714e4e6917f0270d4a55185b6d035b78329d3f5c236f5a"
+    },
+    "BP-1817": {
+      "row": 275,
+      "descriptionSha256": "96ac320ccef385c978fdd79716495d8f046c6584e408b1cd3b361ecffdfa3e47",
+      "source": "MC 216/4, Appendix 2 Annex D",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1818": {
+      "row": 276,
+      "descriptionSha256": "ca0c994b741067b2c6c738ef0936ed68bfc9aae162155c71ad3df408ac8949e3",
+      "source": "AJP-3.3, 1.5.5",
+      "reference": "Military Operations Personnel Recovery Procedures"
+    },
+    "BP-1819": {
+      "row": 278,
+      "descriptionSha256": "4530a20a48d8bfe17ae6459a3a835068af9b6d78534920806f83ae9c209358a2",
+      "source": "AJP-3, A.4",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1821": {
+      "row": 291,
+      "descriptionSha256": "1cabc4aebc0bb0ddff9adc2ed2213513f9ca025243f21c011e7658531942523d"
+    },
+    "BP-1822": {
+      "row": 279,
+      "descriptionSha256": "fa1570cb3170c6a2645f94c6972a3061fb27abe62afde0b936ffbf8a35e70a0f",
+      "source": "AJP-3.19, 5.2",
+      "reference": "ACO Manual 86-1"
+    },
+    "BP-1823": {
+      "row": 280,
+      "descriptionSha256": "c4b61e5451a065ed245aef58ba7429c44bef9dc562cf929ad400242900407e50",
+      "source": "APQC, Open Standards Benchmarking Measures",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1824": {
+      "row": 281,
+      "descriptionSha256": "5c1183417c0683089153a13291c40f5300c01aea7af0d80a8b1245f9acbc8cb9",
+      "source": "AJP-3, A.2b."
+    },
+    "BP-1826": {
+      "row": 282,
+      "descriptionSha256": "4ca011f90e15c12af011202ec4bd61bc4bfd9ee1778792efdbcde62ef757d853",
+      "source": "AJP-3.6, 6.5, Table 6.1 AJP-3.6, 4.4"
+    },
+    "BP-1827": {
+      "row": 283,
+      "descriptionSha256": "f78b93432685315e4aec355ffdd842e2205bcf104cb4e25126981e0c4bd4cc8c"
+    },
+    "BP-1830": {
+      "row": 284,
+      "descriptionSha256": "6891d0d1b8c91a2704e3dea4c28a2675718c10968a379279644dbd23fb38934e",
+      "source": "AJP-3, A.2b."
+    },
+    "BP-1831": {
+      "row": 285,
+      "descriptionSha256": "dfe768c9ad6a9ff1ea32529bf2a2a36bd00877d655a804e490fc9c9402374f33",
+      "source": "AJP-3.12, 4.3"
+    },
+    "BP-1832": {
+      "row": 286,
+      "descriptionSha256": "6dfd1cb07237ddeb8d8350a5d4f3af109624cb8612a8c873533cd85808c3dbbc",
+      "source": "Framework For NATO-Industry Engagement",
+      "reference": "Framework For NATO-Industry Engagement"
+    },
+    "BP-1833": {
+      "row": 287,
+      "descriptionSha256": "cb097744ff8939fadb9578aba7ace257e1f4512dcf523d43d1baa8d6a2034fbf",
+      "source": "AJP-3, Annex A",
+      "reference": "MC 0133 Edition 4"
+    },
+    "BP-1836": {
+      "row": 288,
+      "descriptionSha256": "1b325dac066396a161c78bd8f1fdc7775cad9ebbec25d8ec740f113b08336db3",
+      "source": "COPD, 5-14",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1837": {
+      "row": 289,
+      "descriptionSha256": "a447c049b9662b7ce3d1651ee2fff2c4286b8bd741c5cddcee4cd159f81956e4"
+    },
+    "BP-1838": {
+      "row": 290,
+      "descriptionSha256": "6072d69634fb3132b3c8d63014f1ec8a8ba974e7362f41a658257ef2ec8d66d0",
+      "source": "APQC, Process Classification Framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1840": {
+      "row": 292,
+      "descriptionSha256": "f85ae9dde1f925cd934d0d6cf1ec50ad3b5084406e6f15b1625db7d74dc6108d",
+      "source": "AJP-01, 1.2"
+    },
+    "BP-1841": {
+      "row": 293,
+      "descriptionSha256": "df1428c1be07e477209acb4a014a68139627bb8ec26c730d17574c8e7747adc7",
+      "reference": "P3M3"
+    },
+    "BP-1842": {
+      "row": 294,
+      "descriptionSha256": "c020e12c48a6c873ba3a81bf2df8113b95d3ea7f76d911374f26e88e1ed466e7",
+      "reference": "P3M3"
+    },
+    "BP-1843": {
+      "row": 295,
+      "descriptionSha256": "cbd7721314711daa9bbca15ecfaff70a643c0fea626f1d9197dbab8724c043d8",
+      "source": "AJP-3, 5.13"
+    },
+    "BP-1847": {
+      "row": 272,
+      "descriptionSha256": "3b77b265f5fae288dcb828e0d971f9176d9a74d82444b8c8ac35006ce98ca43e",
+      "source": "JP 3-50, 4.b.",
+      "reference": "Military Operations Personnel Recovery Procedures"
+    },
+    "BP-1858": {
+      "row": 277,
+      "descriptionSha256": "ea70c75391f497dc4d6def914bcf6f90c94a953806ee9b9dd81e8823fe7e6324",
+      "source": "AJP-3.3, 1.5.5",
+      "reference": "Military Operations Personnel Recovery Procedures"
+    },
+    "BP-1861": {
+      "row": 307,
+      "descriptionSha256": "5b590b70e8489bd3d2412778f812cd98e09377e726af19ceabf6a03f1d001f8e",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1862": {
+      "row": 296,
+      "descriptionSha256": "aca8c636a27aa78e4a9df5b61b3f797a376ac396e8063f355ccbb5969b4e64c7",
+      "source": "AJP-4, 2.7 j.; AJP-3.12, Section 3, 2.6a.; AJP-4.6, 1.12 g."
+    },
+    "BP-1863": {
+      "row": 297,
+      "descriptionSha256": "3dc53ef28c8f9e2e8eb176e5116e26b4f7c5942a1e2829dd346d6e0d4d3660b3",
+      "source": "AJP-03, 1.62; AJP-3, 2.23"
+    },
+    "BP-1864": {
+      "row": 298,
+      "descriptionSha256": "834b1250a0ab2a0ec42e48d23277b4ada5421eeb4d3fb0736457c84ec341c922",
+      "source": "ACT Reflections, Panel 4 – NATO’s Strategy for the early 21st century",
+      "reference": "ACT Reflections"
+    },
+    "BP-1865": {
+      "row": 299,
+      "descriptionSha256": "9d9f27005c626bf488091e790ca3c8f7978010310dc3fd9b285b9eb1bcb525a1",
+      "source": "APQC, Leading and leveraging process case study",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1866": {
+      "row": 300,
+      "descriptionSha256": "8089b63126fe379a1ea3d2056b9d680d58b7f0e5f6ca4e592f6a350a143376d4",
+      "source": "AJP-3, 3.21",
+      "reference": "NATO Operations Assessment Handbook"
+    },
+    "BP-1867": {
+      "row": 301,
+      "descriptionSha256": "073e7775efb9fb3fbbb8a17ca15b750a8410d10e48cde709d6ba8f82f3cdeeb3",
+      "source": "AJP-3.21, 1.3.3. f."
+    },
+    "BP-1870": {
+      "row": 302,
+      "descriptionSha256": "7e5a3b07a521f180d9c550b7b1e32d9195b8d194cb557ff9233ca40b235cf624",
+      "source": "AJP-3, A.2; AJP-3.2, 0119."
+    },
+    "BP-1871": {
+      "row": 303,
+      "descriptionSha256": "eebc7d0f165031919b620e33681cc2ad9509ce81225f50244a8470819e3bdb5f"
+    },
+    "BP-1872": {
+      "row": 304,
+      "descriptionSha256": "24474c781cfc750a3889ea4fb32e156dac61f8859b1f739a7e411f6492ce3a85",
+      "source": "AJP-4.10, 2.10; AJP-4.10, 1.91"
+    },
+    "BP-1873": {
+      "row": 305,
+      "descriptionSha256": "ab8d04319ec0a65096df49c1f65dc82d1aad47f4e49093f7cb6182b2c48dd632",
+      "source": "AJP-3, Edition C, Version 1, Section 1, 1.11"
+    },
+    "BP-1874": {
+      "row": 306,
+      "descriptionSha256": "f45d469bd5543e532b76dca3e7c787497824ac7ffa2a99a94b5296cf2d2a6daf",
+      "source": "AJP-4.6, 3.7; AJP-4.6, 1.12c. (1); AJP-4.6, 1.12 g."
+    },
+    "BP-1875": {
+      "row": 308,
+      "descriptionSha256": "139777dcde2d846d85129ec132bfaee2dc4fae71ee926d04c7e7887091ae48ee",
+      "source": "AJP-3.15, chapter 5",
+      "reference": "ACIEDP-01A"
+    },
+    "BP-1877": {
+      "row": 309,
+      "descriptionSha256": "a01391a7432035f46bdd3b8cc7d490fbff795c89fc11ee245e0e1bc56a60d9d4",
+      "source": "AJP-3, 3.6"
+    },
+    "BP-1878": {
+      "row": 311,
+      "descriptionSha256": "ce718316778f27ab7eab400268039bdc5799ad72c8f84c8142d42d4ede4176c9",
+      "source": "CAPDEV, Introduction",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1879": {
+      "row": 310,
+      "descriptionSha256": "39b8e0ce618430925450e70e8e96187f85c471e7265d694e1ed7ec721140f84d",
+      "source": "MC 0216/4, 26.",
+      "reference": "PO(2016)0655 (INV)"
+    },
+    "BP-1883": {
+      "row": 312,
+      "descriptionSha256": "d6f07b044be68af7ed3dea65bf960c36be972eb82db09f5c0ed3ed57e8e2b81f",
+      "source": "AJP-2.1, 3.33"
+    },
+    "BP-1884": {
+      "row": 313,
+      "descriptionSha256": "2e141ade75cb073acd4ba37cb3349cf51ce28798eeed9ebbe913b078be60eea3",
+      "source": "NFR, 28.1",
+      "reference": "NATO Financial Regulations"
+    },
+    "BP-1885": {
+      "row": 314,
+      "descriptionSha256": "0ec52558f97d3031cf2d59347d759736a6b01aa2603eb1318b3c9a57bfe51338",
+      "source": "NFR, 32.1",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-hq-terms-2019"
+      ]
+    },
+    "BP-1886": {
+      "row": 315,
+      "descriptionSha256": "7d752c82c4943043f75604b3739f0a8e8692eb2b254537e0b93f8d81afcf58f1",
+      "reference": "MSP"
+    },
+    "BP-1887": {
+      "row": 316,
+      "descriptionSha256": "7a36a51f7056011ecff8ee6aae1c3af1eac9a9f26e907467f474d4f9f7da3d59",
+      "reference": "PRINCE2"
+    },
+    "BP-1888": {
+      "row": 317,
+      "descriptionSha256": "d779c4ebed14b90c23cf1be8e6d9810d694f359d6c283eec108fb4235408d905",
+      "source": "AJP-01, 2.6c."
+    },
+    "BP-1889": {
+      "row": 318,
+      "descriptionSha256": "70a05850302c3703cdaedab0f5a517104b803856b59002af04c624206775ca69",
+      "source": "AJP-3.19, 4.28"
+    },
+    "BP-1890": {
+      "row": 319,
+      "descriptionSha256": "13cf5c7d15705b6dad44261e2bd066a6d7fda98d31e0cce754fe9cca59f7ae83",
+      "reference": "NATO Legal Deskbook"
+    },
+    "BP-1891": {
+      "row": 320,
+      "descriptionSha256": "89bc0453ab6e024bd0ecd50bb62a34f6b4646c9dd26d0e9335fc589423c4aaec",
+      "source": "COPD, 4-19m.",
+      "reference": "NATO Legal Deskbook"
+    },
+    "BP-1892": {
+      "row": 321,
+      "descriptionSha256": "fb366438fe2488ba0056b5543dfed9dd9c627521ed64b65b8777e990f0b5b2b4",
+      "source": "COPD, 4-8a.",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1893": {
+      "row": 322,
+      "descriptionSha256": "f64bd614c4b8385f735b5cb988ceecd299683d45988793ab8aec1021c154a4d0",
+      "source": "AJP-4.10, 2.60",
+      "reference": "MC 0326 Edition 4"
+    },
+    "BP-1894": {
+      "row": 323,
+      "descriptionSha256": "c2951a5b6d7dd5cca7ef2fd57699256e8edfb13f0139eb18585b1a1382867988",
+      "source": "COPD, 2-4",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1896": {
+      "row": 324,
+      "descriptionSha256": "6ca5284902d749e2ce02d65145b1ad74bdc493a680aefa979881dabd6d25e035",
+      "source": "AJP-4.10, 1.79",
+      "reference": "MC 0326 Edition 4"
+    },
+    "BP-1898": {
+      "row": 325,
+      "descriptionSha256": "939262d2d41d4d6718c7c530c6412f36afb16e10dd448f7a9e0deff197d0ec84",
+      "source": "AJP-3, A.16 b."
+    },
+    "BP-1899": {
+      "row": 326,
+      "descriptionSha256": "cc879798678982915fe6d750e2479a39ba00993290dfbb21126cee5fde180218",
+      "source": "AJP-01, 1.1",
+      "reference": "NATO Logistics Handbook"
+    },
+    "BP-1903": {
+      "row": 327,
+      "descriptionSha256": "8c81909506da7c445ba1ea710051a9d35c9343d36ed30b14ced954696398ebe8",
+      "source": "AQAP-2110, 5.1.1, 2."
+    },
+    "BP-1907": {
+      "row": 329,
+      "descriptionSha256": "cf29defbc0f5085c73a9c2b121614bc197f8001f45479bf589b54bde0bb803f4",
+      "source": "AJP-3.6, 6.17"
+    },
+    "BP-1911": {
+      "row": 330,
+      "descriptionSha256": "2efd3f3c432d6e938a07d2b28804bfc7f99f1dc39ccd1b194bf57e5ff046834e",
+      "source": "AJP-03, A.4",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-1913": {
+      "row": 331,
+      "descriptionSha256": "9a908bc83cb717345cdfa90987e12b04aed57c1aed93ca647ed2d52c329a65ab",
+      "source": "AJP-03, C.8"
+    },
+    "BP-1914": {
+      "row": 332,
+      "descriptionSha256": "604e8d7a7bee863c2d32655250d45e1ce2fecfd675c083e468679958c5dbbcc1",
+      "reference": "Strategic Concept 2010"
+    },
+    "BP-1915": {
+      "row": 333,
+      "descriptionSha256": "41dde09ad2491bd6d8f19cb74ca34466a5b1853ce9abc7fd367e9d8309ca3e33",
+      "source": "AJP-6, 0103e. (5)(c)"
+    },
+    "BP-1916": {
+      "row": 334,
+      "descriptionSha256": "0cbfad192b3c357572deef61456861e3b646401d2e316a9ecd920e3777e8df87",
+      "source": "AJP-3, 3.11; AJP-6, 0103c.(3)"
+    },
+    "BP-1919": {
+      "row": 338,
+      "descriptionSha256": "0746a81f0928d86d8bed281b1cd60800a79a7ee7d2427e40fbead24b0ddd5ede",
+      "source": "AJP-3, d.28-D.29"
+    },
+    "BP-1920": {
+      "row": 335,
+      "descriptionSha256": "f3072a42c43afca416a24080b460287a2684b3128b196455aba9457ea4756dd4"
+    },
+    "BP-1922": {
+      "row": 337,
+      "descriptionSha256": "6d6b1961c6e2d2dec9c8f179984c4843825a6bd7ebf1230b38173aac8e49aa7f",
+      "source": "APQC, Process Classification Framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-1923": {
+      "row": 336,
+      "descriptionSha256": "319f1454adb7a35e3338efbfe7d5f7d556b2d810d35c522359beaff441b987fc"
+    },
+    "BP-1925": {
+      "row": 339,
+      "descriptionSha256": "891127f43b642d7ae03dfb59b51f9a415935d6e4de83ba6765644a016b0c38cf",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1929": {
+      "row": 340,
+      "descriptionSha256": "de6a35c3d942a843fee4f34d1c6a36cc9cbc7fabb0dec8667fda805eda58dce7",
+      "source": "MC 0593/1, 2.3.2",
+      "reference": "MC 0593 Edition 1"
+    },
+    "BP-1934": {
+      "row": 341,
+      "descriptionSha256": "5c9c6de36f5ee0daf576490f4e78e9ee1b15b9c49696c890beb536b3b64d3904",
+      "source": "Gazing back and looking forward: Why NATO CD&C?",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-1941": {
+      "row": 342,
+      "descriptionSha256": "c6b7571de2ef50fba5391c8fc92756a576bb2b109bd9f02ed57078caa8e46e93",
+      "source": "Strategic Concept 2010, 17-19",
+      "reference": "Strategic Concept 2010"
+    },
+    "BP-1944": {
+      "row": 343,
+      "descriptionSha256": "5196220746443644c7a62792af55beb7df7f80de601895f1c5287f420ebcee48",
+      "source": "COPD, 3-53e.",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-1947": {
+      "row": 344,
+      "descriptionSha256": "e381d94a81a169008fbbc3632d7296a6ec0b931cebf2243edbe866c6f1f150ba",
+      "source": "AJP-3.14, 0306"
+    },
+    "BP-1948": {
+      "row": 346,
+      "descriptionSha256": "301b3f37cb5b1807e2517ba665f9c6d0cdc3a88ae6023776c7f3d14d0cf12b7f",
+      "source": "COPD, 4-26",
+      "reference": "NCIA PDED 06.01.03 Govern Risk Management"
+    },
+    "BP-1949": {
+      "row": 345,
+      "descriptionSha256": "4a585014841556d93705979589f8b0ec76287a76d2c29e1bd5973922e3632245",
+      "source": "AJP-3, D.2a."
+    },
+    "BP-1957": {
+      "row": 352,
+      "descriptionSha256": "2a0b99a3704724282187802bfe03120ef74522482d4c7e2104ed2505d447ade0",
+      "source": "CAPDEV3, page 62",
+      "reference": "AC/259-D(2018)0015"
+    },
+    "BP-1959": {
+      "row": 353,
+      "descriptionSha256": "db7183ccd82d9ef09ad54d399876a99c0aa0575e3e2742cda90edafe38ca4beb",
+      "source": "NFR FRP XXIII",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1960": {
+      "row": 354,
+      "descriptionSha256": "297f6bf721cf58ff0cc6a8b2541d1e97d66e9450f6265af1498a9fe1f05ef57e",
+      "source": "NFR, 22.1-22.3",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1962": {
+      "row": 355,
+      "descriptionSha256": "afaabb5e519b8e6640498bd690d55f6a984624a61c652fa5f6e806f7efe8cea0",
+      "source": "AJP-3, Edition C, Annex A, paragraph A.6",
+      "reference": "MC 0133 Edition 4"
+    },
+    "BP-1963": {
+      "row": 356,
+      "descriptionSha256": "1d376c6eb2d92b5035122598ec736864140671131f2ba7259c929fdcb15099d1"
+    },
+    "BP-1964": {
+      "row": 357,
+      "descriptionSha256": "f56b3579a615f5dc5c6ab4bf84406b45e4758be2419ead228d34c6c5101e1102",
+      "source": "NATO Financial Regulations (NFR) and Financial Rules and Procedures (FRP), 12.3(f)",
+      "reference": "NATO International Staff Procurement Manual",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-1965": {
+      "row": 358,
+      "descriptionSha256": "8ff5bfaeeb737e4b4251df35f32bd999c64617d9a12e4627aa4d2eddea98d592",
+      "source": "ITILv4, 5.1.4.",
+      "reference": "ITIL 4"
+    },
+    "BP-1972": {
+      "row": 360,
+      "descriptionSha256": "c0088e476045f7ce13aedd1b0c7196c927a125a2d32a0f6ff87a510b7da0a224",
+      "source": "ITIL v4, 4.5",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-1987": {
+      "row": 347,
+      "descriptionSha256": "e048f180b9f8cbc0b890a01035566239963d3c71e33975e94d3cbfd096493128",
+      "source": "ITILv4, 5.1.2.",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-2001": {
+      "row": 359,
+      "descriptionSha256": "120688c73704de83b1162bcede2cb1f6abfa0b9c77a7e93ca169f90122298a9f",
+      "source": "AJP-6, 0102u.",
+      "reference": "TMForum eTOM Version 20.5"
+    },
+    "BP-2007": {
+      "row": 348,
+      "descriptionSha256": "332e33ef746a8e578b4664e7ccb7f992e942be9d0249bc2a2b6c84a3facc6340",
+      "source": "ITILv4, 5.1.1.",
+      "reference": "ITIL 4"
+    },
+    "BP-2009": {
+      "row": 349,
+      "descriptionSha256": "15e9ee09774d061ddab7391868bbb6092f935384e03222992453572f52f5cce8",
+      "source": "ITILv4, 4.5",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-2012": {
+      "row": 350,
+      "descriptionSha256": "68db28aaa4dc1fc5f43879dede028604590ce274b9f646955508bf2c10db5ae0",
+      "source": "ITLv4, 5.1.12",
+      "reference": "TMForum eTOM Version 20.5",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-2013": {
+      "row": 351,
+      "descriptionSha256": "4652ba87ca1cfd63dee8ac0ff049f4ef3de08a9e0d793ba02a9a2df4c66f80d4",
+      "source": "ITILv4, 5.1.6.",
+      "reference": "ITIL 4"
+    },
+    "BP-2018": {
+      "row": 361,
+      "descriptionSha256": "1279214ec608d6d87e76716f0b95b1558e359411ef1fe4f288277c4665b9b814",
+      "source": "NFR,12.3, and 32.1a."
+    },
+    "BP-2019": {
+      "row": 362,
+      "descriptionSha256": "38fb21351cb15cb2c2e27b3e3059d855c57e1f1a939f4d5d3235a3d897775c93",
+      "source": "AJP-3.3, Chapter1, 1.1, 2.",
+      "reference": "PO(2020)0320"
+    },
+    "BP-2026": {
+      "row": 364,
+      "descriptionSha256": "7ce5f015a27285b40a44d13475341ebd2ee03ffcb3b5e59124363cfe9f1cb0c3",
+      "source": "AJP-3.5, 3.13",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-2027": {
+      "row": 363,
+      "descriptionSha256": "5629f6fb3b1a8523004324bda1144ad8fe82995f8489ebaaa3f33cf5f9b79ea4",
+      "source": "AJP-3.5, 1.1",
+      "reference": "NSHQ SOCC Manual"
+    },
+    "BP-2029": {
+      "row": 365,
+      "descriptionSha256": "0359a7a06fd3f39b8df46bc3226edf4acc8fa00b82548a0af701f6e18ef83477",
+      "source": "AJP-3.5, B.5"
+    },
+    "BP-2033": {
+      "row": 366,
+      "descriptionSha256": "86948b22d6344381660adfd0061d820df534d56b3d1726da073684c830ff0889",
+      "source": "AJP-01, 2."
+    },
+    "BP-2034": {
+      "row": 367,
+      "descriptionSha256": "9f879a3427e074384ce1b6f3e22aee37d6f6fb88150a0b9b596a0ec1b9a98277",
+      "source": "AJP-03, section 4, 3.17"
+    },
+    "BP-2035": {
+      "row": 368,
+      "descriptionSha256": "02ed220090626de8f5bf42244ff1d451e988a156f3658e7f847c05c8b7add139",
+      "reference": "MC 0400 Edition 3"
+    },
+    "BP-2041": {
+      "row": 369,
+      "descriptionSha256": "a84a6fd1fe338f5a86f2c3aa955b2defadb881f1752cf585b4eb86b79504f984",
+      "source": "COPD, 2-4",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-2043": {
+      "row": 370,
+      "descriptionSha256": "72dd81caccdcbce5b37ca078e0ec67cce1e6329f09e74dc852888415509a96c4",
+      "source": "AJP-3.10, 0305",
+      "reference": "TT-140221"
+    },
+    "BP-2044": {
+      "row": 372,
+      "descriptionSha256": "3474629c96ffed45120186aadb720f93ddb48e9a64bbedada912fecff2228950",
+      "source": "AJP-5, 4.92; AJP-6,  0102 e.(1)",
+      "reference": "MC 0628 Edition 1"
+    },
+    "BP-2045": {
+      "row": 373,
+      "descriptionSha256": "a04922a3b54abea96c29a176f35b19b000278f4e5c0f117434c8874e253b5a1a",
+      "reference": "MC 0628 Edition 1"
+    },
+    "BP-2046": {
+      "row": 374,
+      "descriptionSha256": "953f843cba681687c2f6b3ca7fd3a8e6cddb3263c93f4f9a267be3e4235c3462",
+      "source": "MC 0628, 26-27",
+      "reference": "MC 0628 Edition 1"
+    },
+    "BP-2047": {
+      "row": 371,
+      "descriptionSha256": "1e189e30b6aee6dc94aa59f4e915d280e28203da3f8e9b354f3238c4eb499a38",
+      "source": "AJP-03, 1.10; AJP-3, A.16 a.; AJP-3. 1.11",
+      "reference": "IMSWM-0051-2011(SD1)"
+    },
+    "BP-2048": {
+      "row": 375,
+      "descriptionSha256": "5aae0eeedb08f5ff73c9d69e04ce9aa06685595cf160f5aeed403cf93dbf99a1",
+      "source": "AJP-3.10.1, 0523"
+    },
+    "BP-2049": {
+      "row": 377,
+      "descriptionSha256": "7c66a53cf88f45659c8d0d8e7478a9e45ca3a45c29d072f8243689e684edc05e",
+      "source": "AJP-3, 1.61"
+    },
+    "BP-2051": {
+      "row": 378,
+      "descriptionSha256": "c309c7a97e1c731c41244d5f5fff380a2380e2da47542fa9a0450a961fce30ea",
+      "source": "COPD, 2-1d.",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-2052": {
+      "row": 379,
+      "descriptionSha256": "bbf6667a6e4d0025faac49bcaff67457c7157f40718eb8a04743434f75666b1f",
+      "source": "COPD, 5-5",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-2058": {
+      "row": 380,
+      "descriptionSha256": "1bb7750cd5d852e3ad25e1d00833acac0bf132bb32dfafe094eed8d29129cfed",
+      "source": "COPD, 3-11c.",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-2059": {
+      "row": 381,
+      "descriptionSha256": "2ee2b471666a03eb5990fe8b24f507b893e4c52c226dab9b52c47b2094f8f3b8",
+      "source": "AJP-3.14, 0309"
+    },
+    "BP-2060": {
+      "row": 382,
+      "descriptionSha256": "9f4c439622d7ebaa80606fb890ef4cb616cccedbe0fb8a1cdcb0f31b838a0810",
+      "source": "ITILv4, 5.1.13.3",
+      "reference": "ITIL 4",
+      "publications": [
+        "fitsm-2-v3-0-2"
+      ]
+    },
+    "BP-2062": {
+      "row": 384,
+      "descriptionSha256": "844342ccea9d807637365c5164f66ef9aef45367f758089db6a25d979284d229",
+      "source": "AJP-4.6, 1.12 c."
+    },
+    "BP-2063": {
+      "row": 383,
+      "descriptionSha256": "db25bc1732f1fb2707ecc67dfdd9522288223b4852887cacc224bf68556bfca9",
+      "source": "NFR and Financial Rules and Procedures (FRP), 32.1",
+      "reference": "NATO Financial Regulations"
+    },
+    "BP-2064": {
+      "row": 386,
+      "descriptionSha256": "132408a819502ff2932a70ce63adb42d3ccc7b1f02187dd1e3306fbdde68e510",
+      "reference": "NATO Legal Deskbook"
+    },
+    "BP-2068": {
+      "row": 385,
+      "descriptionSha256": "b89df21440cb44e26d127868ef2da3b1ff3ba0931300131cbd8d72bc493af939",
+      "source": "AJP-3, D.3"
+    },
+    "BP-2069": {
+      "row": 387,
+      "descriptionSha256": "461a347e584f866b4e4112e24e4bd7d1a1114bb914e427cec554ecfc5ae558a1",
+      "source": "AJP-3.12, LEX-7a."
+    },
+    "BP-2070": {
+      "row": 388,
+      "descriptionSha256": "91b4aabd260cfec392547964cd1577d05d18010f3fd8144579923199b9c6d2a5",
+      "source": "APQC, Launching the right quality initiatives",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-2078": {
+      "row": 389,
+      "descriptionSha256": "edbde130cca1a21cad41a72ca99b9ac27f91f9dc6ef5a09eec25dccd591b20b5",
+      "source": "COPD, 5-7a.",
+      "reference": "Comprehensive Operations Planning Directive"
+    },
+    "BP-2080": {
+      "row": 390,
+      "descriptionSha256": "c240c03c77515f9610ea48408028962c03fea1d74927ad17d2361a6a0123527a",
+      "source": "APQC, Cross Industry Process Classification Framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-2081": {
+      "row": 391,
+      "descriptionSha256": "fa4fb8db34dfc3f76f93f7a9777705bb31f9c79409a3fc0a5a4ea4f2de616917",
+      "source": "AJP-5, 4.69"
+    },
+    "BP-2082": {
+      "row": 392,
+      "descriptionSha256": "7e6cd5f80b9c2146e5e6c081e6ba508f2903ec9652f7b0867e1633d25aa79055",
+      "source": "AJP-01, 3.6 and 3.12",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-2083": {
+      "row": 393,
+      "descriptionSha256": "ac3ba5b078356e206793541dc7d8d09e7557cfac3b9ce17cf143a6778aae5018",
+      "source": "APQC, Process Classification Framework",
+      "reference": "APQC Process Classification Framework"
+    },
+    "BP-2095": {
+      "row": 394,
+      "descriptionSha256": "73b0efc9a6d57713f232e07fea67fc75f4f60610e3b5c040ab66af9a5ac29ead",
+      "source": "AJP-3.9, 0208 a.",
+      "reference": "MC 0471 Edition 1"
+    },
+    "BP-2098": {
+      "row": 395,
+      "descriptionSha256": "0db80a6bf3332bd97e13123be5cb3a3680cc6d3405488f783b3efce510b33eee",
+      "source": "BI-SC CTE, 3.6"
+    },
+    "BP-2099": {
+      "row": 397,
+      "descriptionSha256": "9f673ebd202f344ee5f83adfa87d2746b64888ea0a76f46f087b58d1627d2ce6",
+      "source": "NATO Financial Regulations (NFR) and Financial Rules and Procedures (FRP), 34.3; 6.5, 4) (a);",
+      "reference": "NATO Financial Regulations",
+      "publications": [
+        "nato-financial-regulations-2015"
+      ]
+    },
+    "BP-2101": {
+      "row": 398,
+      "descriptionSha256": "047c384ffc5b647fc6ec1f59f6f3b5d85abf21beadb124283b445d9589cdacb6",
+      "source": "AJP-3, Section 3"
+    },
+    "BP-2103": {
+      "row": 402,
+      "descriptionSha256": "94e63ce34922a3e31caa3776a4dfb62c2bd8b6c5fe1ec0df1e7570f996dd1d4e",
+      "source": "COPD, 4-27",
+      "reference": "MC 0133 Edition 4"
+    },
+    "BP-2104": {
+      "row": 399,
+      "descriptionSha256": "93d6f0756400a71496079f38b44547b08621d921127f513d91d80be5c57cf17e",
+      "source": "AJP-3, 5.4"
+    },
+    "BP-2105": {
+      "row": 400,
+      "descriptionSha256": "84959ed6e13e9bfbe88445ebb3d884ac7729cd877db5388d6416beead62c209b",
+      "source": "AJP-3.12, 4.3 h."
+    },
+    "BP-2106": {
+      "row": 401,
+      "descriptionSha256": "eb996f20c872298e6dbf64d220452828f72639c5a0a66432b6d2d6bf45de2051",
+      "reference": "Innovation in Capability Development Volume 3"
+    },
+    "BP-2114": {
+      "row": 403,
+      "descriptionSha256": "2e0bcb511cd4e0b945adf0af1e05ecbdeaeb4b4dec3cafed7576f8a9c9fa6a80",
+      "source": "AJP-3.12, 4.3"
+    },
+    "BP-2118": {
+      "row": 404,
+      "descriptionSha256": "54755b3e487b6f512eef63f575ae93ec1d7975c9d4239551305714d3a51ddef0",
+      "source": "AJP-3.12, 1.3"
+    },
+    "BP-2119": {
+      "row": 405,
+      "descriptionSha256": "8f789d54883dffd838268667b15e1ababfa51886fa565c8caae86e765fe2b209",
+      "source": "MC 0216, Chapter 3, 3.f.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-2120": {
+      "row": 406,
+      "descriptionSha256": "7e1d9a050187d8ebe747b70c7c5d270e8fe340d7920911e475dd7320784aa28a",
+      "source": "AJP-6, 0106a. (6)"
+    },
+    "BP-2122": {
+      "row": 407,
+      "descriptionSha256": "1ac055027695c19edc0785fca76fa40a7cf535e75ab01535e0acf8ef0fd48a23",
+      "source": "AJP-6, 0106a.(6)"
+    },
+    "BP-2123": {
+      "row": 408,
+      "descriptionSha256": "3e1014f398becddcb128e36bc1af16f6290ab0ef06b1f20326407f0d398d78e2",
+      "source": "MC 0216/4, Annex D to Chapter 4",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-2124": {
+      "row": 409,
+      "descriptionSha256": "ac11c7b736bfb43c3ab4bf5f5d8c7dacdd2bdd46058b2f81f11b14c4696cb127",
+      "source": "MC 0216/4, Chapter 4, 13.",
+      "reference": "MC 0216 Edition 4"
+    },
+    "BP-2125": {
+      "row": 122,
+      "descriptionSha256": "6591ec7f7d1e4c57fe4c28f00d92adf01d619e95ef27abb8ba28fb6c3ca623c7",
+      "source": "MC 0458/3, 22",
+      "reference": "MC 0458 Edition 3"
+    },
+    "BP-2126": {
+      "row": 396,
+      "descriptionSha256": "c00280807637afe61619154c35a480c50e512b1fd5d4de60558aae2c4194cd71",
+      "source": "MC 0458/3, 42",
+      "reference": "MC 0458 Edition 3"
+    },
+    "BP-2127": {
+      "row": 145,
+      "descriptionSha256": "3ffc85a7e2ff831b47ca2e84acf490074749384a9a0c8d13456f6a9ff69dfdef",
+      "source": "MC 0458/3, 56",
+      "reference": "MC 0458 Edition 3"
+    },
+    "BP-2129": {
+      "row": 129,
+      "descriptionSha256": "4fdf44c3b421aea370cb2228acf7d85e4b65cde30318d3f73d276f741731dfaf"
+    },
+    "BP-2130": {
+      "row": 191,
+      "descriptionSha256": "05f2d86d922467ec761042bfbbd27e689272218921d257d44962b872bb8e95ec"
+    }
+  },
+  "processesWithoutPublicationEvidenceByWorkbookLabel": {
+    "2009": [
+      "BP-1174"
+    ],
+    "AAP-47 Edition C": [
+      "BP-1021",
+      "BP-1292",
+      "BP-1546",
+      "BP-1652"
+    ],
+    "AC/259-D(2018)0015": [
+      "BP-1957"
+    ],
+    "AC/324-D(2013)0001": [
+      "BP-1536"
+    ],
+    "ACIEDP-01A": [
+      "BP-1875"
+    ],
+    "ACO Directive 15-4": [
+      "BP-1380",
+      "BP-1485",
+      "BP-1556"
+    ],
+    "ACO Manual 86-1": [
+      "BP-1822"
+    ],
+    "ACT Reflections": [
+      "BP-1164",
+      "BP-1864"
+    ],
+    "AJP-01, 1.1": [
+      "BP-1315"
+    ],
+    "AJP-01, 1.10": [
+      "BP-1327"
+    ],
+    "AJP-01, 1.2": [
+      "BP-1655",
+      "BP-1840"
+    ],
+    "AJP-01, 1.34": [
+      "BP-1264"
+    ],
+    "AJP-01, 1.4-1.5": [
+      "BP-1301"
+    ],
+    "AJP-01, 1.7": [
+      "BP-1188"
+    ],
+    "AJP-01, 2.": [
+      "BP-2033"
+    ],
+    "AJP-01, 2.5": [
+      "BP-1165"
+    ],
+    "AJP-01, 2.6c.": [
+      "BP-1888"
+    ],
+    "AJP-01, 4.11": [
+      "BP-1168"
+    ],
+    "AJP-01, 4.25": [
+      "BP-1317"
+    ],
+    "AJP-03, 1.62; AJP-3, 2.23": [
+      "BP-1863"
+    ],
+    "AJP-03, 1.62; AJP-3, 3.16": [
+      "BP-1311"
+    ],
+    "AJP-03, 1.62; AJP-6, 0104.b., f.": [
+      "BP-1779"
+    ],
+    "AJP-03, C.8": [
+      "BP-1309",
+      "BP-1913"
+    ],
+    "AJP-03, C.8; AJP-3 A.2d.": [
+      "BP-1289"
+    ],
+    "AJP-03, section 4, 3.17": [
+      "BP-2034"
+    ],
+    "AJP-1, 2.6, c.; AJP-1, 3.12": [
+      "BP-1351"
+    ],
+    "AJP-2, 2.4, 2.": [
+      "BP-1060"
+    ],
+    "AJP-2, 3.2, 2.; AJP-2.1, 2.17": [
+      "BP-1553"
+    ],
+    "AJP-2, 4.1, 2.a.": [
+      "BP-1308"
+    ],
+    "AJP-2, 4.1, 2.b.": [
+      "BP-1157",
+      "BP-1663"
+    ],
+    "AJP-2, 6.4": [
+      "BP-1172"
+    ],
+    "AJP-2, 8.2, 2., AJP-2, 8.3, 3.;AJP-2, 4.5, 4.d.": [
+      "BP-1312"
+    ],
+    "AJP-2.1, 1.13": [
+      "BP-1554"
+    ],
+    "AJP-2.1, 3.33": [
+      "BP-1883"
+    ],
+    "AJP-2.7, 11.; AJP-3, Annex A, paragraph A.2.e.": [
+      "BP-1061"
+    ],
+    "AJP-3, 1.27; AJP-3, 1.14": [
+      "BP-1577"
+    ],
+    "AJP-3, 1.52-1.53": [
+      "BP-1529"
+    ],
+    "AJP-3, 1.61": [
+      "BP-2049"
+    ],
+    "AJP-3, 1.74c.": [
+      "BP-1192"
+    ],
+    "AJP-3, 2.7": [
+      "BP-1342"
+    ],
+    "AJP-3, 2.8": [
+      "BP-1328"
+    ],
+    "AJP-3, 3.11; AJP-6, 0103c.(3)": [
+      "BP-1916"
+    ],
+    "AJP-3, 3.16": [
+      "BP-1082",
+      "BP-1747",
+      "BP-1750"
+    ],
+    "AJP-3, 3.17": [
+      "BP-1534"
+    ],
+    "AJP-3, 3.21": [
+      "BP-1018"
+    ],
+    "AJP-3, 3.21; AJP-6, 0102., e.": [
+      "BP-1163"
+    ],
+    "AJP-3, 3.6": [
+      "BP-1877"
+    ],
+    "AJP-3, 5.13": [
+      "BP-1843"
+    ],
+    "AJP-3, 5.4": [
+      "BP-2104"
+    ],
+    "AJP-3, A.16 b.": [
+      "BP-1898"
+    ],
+    "AJP-3, A.17": [
+      "BP-1547"
+    ],
+    "AJP-3, A.17a.": [
+      "BP-1286"
+    ],
+    "AJP-3, A.2; AJP-3.2, 0119.": [
+      "BP-1870"
+    ],
+    "AJP-3, A.2b.": [
+      "BP-1824",
+      "BP-1830"
+    ],
+    "AJP-3, C.2": [
+      "BP-1245"
+    ],
+    "AJP-3, D.10a.": [
+      "BP-1299"
+    ],
+    "AJP-3, D.11-D.12": [
+      "BP-1201"
+    ],
+    "AJP-3, D.2a.": [
+      "BP-1949"
+    ],
+    "AJP-3, D.3": [
+      "BP-2068"
+    ],
+    "AJP-3, D.6.a.; AJP-3, 1.4": [
+      "BP-1480"
+    ],
+    "AJP-3, Edition C, Version 1, Section 1, 1.11": [
+      "BP-1555",
+      "BP-1873"
+    ],
+    "AJP-3, Section 3": [
+      "BP-2101"
+    ],
+    "AJP-3, Section 4, 3.17": [
+      "BP-1017"
+    ],
+    "AJP-3, d.28-D.29": [
+      "BP-1919"
+    ],
+    "AJP-3.1, 1.5-1.6": [
+      "BP-1690"
+    ],
+    "AJP-3.1, 3.43.c.": [
+      "BP-1088"
+    ],
+    "AJP-3.10.1, 0523": [
+      "BP-2048"
+    ],
+    "AJP-3.12, 1.13": [
+      "BP-1345"
+    ],
+    "AJP-3.12, 1.3": [
+      "BP-2118"
+    ],
+    "AJP-3.12, 1.3 a-c": [
+      "BP-1383"
+    ],
+    "AJP-3.12, 1.4": [
+      "BP-1332"
+    ],
+    "AJP-3.12, 4.3": [
+      "BP-1831",
+      "BP-2114"
+    ],
+    "AJP-3.12, 4.3 g.": [
+      "BP-1371"
+    ],
+    "AJP-3.12, 4.3 h.": [
+      "BP-2105"
+    ],
+    "AJP-3.12, 5.20": [
+      "BP-1552"
+    ],
+    "AJP-3.12, LEX-7a.": [
+      "BP-2069"
+    ],
+    "AJP-3.12, Preface": [
+      "BP-1550"
+    ],
+    "AJP-3.12, Section 4, 2.7-2.10": [
+      "BP-1732"
+    ],
+    "AJP-3.14, 0205. b.(5); AJP-3.14, A007., d.": [
+      "BP-1524"
+    ],
+    "AJP-3.14, 0306": [
+      "BP-1947"
+    ],
+    "AJP-3.14, 0309": [
+      "BP-2059"
+    ],
+    "AJP-3.15, chapter 3": [
+      "BP-1097"
+    ],
+    "AJP-3.19, 3-4": [
+      "BP-1121"
+    ],
+    "AJP-3.19, 4.28": [
+      "BP-1889"
+    ],
+    "AJP-3.19, A-3": [
+      "BP-1266"
+    ],
+    "AJP-3.2, 0129; AJP-3.2, 0154 , AJP-6, 0305a. (2)": [
+      "BP-1307"
+    ],
+    "AJP-3.2, 0283.": [
+      "BP-1372"
+    ],
+    "AJP-3.20, 3.32-3.39": [
+      "BP-1252"
+    ],
+    "AJP-3.20, Chapter 1, 1.2, 2.": [
+      "BP-1250"
+    ],
+    "AJP-3.20, Section 2, 3.3": [
+      "BP-1255"
+    ],
+    "AJP-3.20, Section 6, 3.40": [
+      "BP-1251"
+    ],
+    "AJP-3.21, 1.3.3. f.": [
+      "BP-1477",
+      "BP-1867"
+    ],
+    "AJP-3.3, , 1. c., AJP-3.3, 2.5.1, b.": [
+      "BP-1742"
+    ],
+    "AJP-3.3, 2.5": [
+      "BP-1024",
+      "BP-1306"
+    ],
+    "AJP-3.5, B.5": [
+      "BP-2029"
+    ],
+    "AJP-3.6, 1.1-1.7": [
+      "BP-1325"
+    ],
+    "AJP-3.6, 3.5": [
+      "BP-1321"
+    ],
+    "AJP-3.6, 3.8": [
+      "BP-1323"
+    ],
+    "AJP-3.6, 5.34": [
+      "BP-1369"
+    ],
+    "AJP-3.6, 5.6a": [
+      "BP-1743"
+    ],
+    "AJP-3.6, 6.17": [
+      "BP-1907"
+    ],
+    "AJP-3.6, 6.5, Table 6.1 AJP-3.6, 4.4": [
+      "BP-1826"
+    ],
+    "AJP-3.9, 0205": [
+      "BP-1578"
+    ],
+    "AJP-3.9, 0206": [
+      "BP-1580"
+    ],
+    "AJP-3.9, 0207": [
+      "BP-1581"
+    ],
+    "AJP-3.9, 0208": [
+      "BP-1582"
+    ],
+    "AJP-3.9, 0209": [
+      "BP-1579"
+    ],
+    "AJP-4, 1.18": [
+      "BP-1624"
+    ],
+    "AJP-4, 1.2": [
+      "BP-1616"
+    ],
+    "AJP-4, 2.7 j.; AJP-3.12, Section 3, 2.6a.; AJP-4.6, 1.12 g.": [
+      "BP-1862"
+    ],
+    "AJP-4, 5.8": [
+      "BP-1660"
+    ],
+    "AJP-4, Section 6, 2.26": [
+      "BP-1793"
+    ],
+    "AJP-4.10, 2.10": [
+      "BP-1719",
+      "BP-1720"
+    ],
+    "AJP-4.10, 2.10; AJP-4.10, 1.91": [
+      "BP-1872"
+    ],
+    "AJP-4.10, 2.21": [
+      "BP-1716"
+    ],
+    "AJP-4.10, 2.22-2.23": [
+      "BP-1152"
+    ],
+    "AJP-4.10, 2.3": [
+      "BP-1490"
+    ],
+    "AJP-4.10, 2.31": [
+      "BP-1491"
+    ],
+    "AJP-4.10, 2.50": [
+      "BP-1709"
+    ],
+    "AJP-4.10, 3.4": [
+      "BP-1714"
+    ],
+    "AJP-4.6, 1.12 c.": [
+      "BP-2062"
+    ],
+    "AJP-4.6, 3.7; AJP-4.6, 1.12c. (1); AJP-4.6, 1.12 g.": [
+      "BP-1874"
+    ],
+    "AJP-5, 1.3; AJP-03, 1.14 , AJP-3 Annex C, C. ,AJP -3, 3.16 c.  ,AJP-3, 1.78b.; AJP-3, 1.34": [
+      "BP-1745"
+    ],
+    "AJP-5, 1.3; AJP-3, Annex C, C.8": [
+      "BP-1656"
+    ],
+    "AJP-5, 1.3; ATP-3.2.2, Section II, 0406": [
+      "BP-1087"
+    ],
+    "AJP-5, 1.7; AJP-5, 1.3": [
+      "BP-1375"
+    ],
+    "AJP-5, 4.100., e.(b); AJP-4.6, 1.1": [
+      "BP-1752"
+    ],
+    "AJP-5, 4.3": [
+      "BP-1355"
+    ],
+    "AJP-5, 4.31-4-32": [
+      "BP-1346"
+    ],
+    "AJP-5, 4.69": [
+      "BP-2081"
+    ],
+    "AJP-6 0103., e. (5) f.": [
+      "BP-1180"
+    ],
+    "AJP-6,  0102 e.(1)": [
+      "BP-1535"
+    ],
+    "AJP-6, 0102.q.": [
+      "BP-1145"
+    ],
+    "AJP-6, 0102e.": [
+      "BP-1503",
+      "BP-1530"
+    ],
+    "AJP-6, 0102m.": [
+      "BP-1140"
+    ],
+    "AJP-6, 0103. e. (5) (a); AJP-2, 7.4, 3.; AJP-3.21, 1.3.3. f.": [
+      "BP-1285"
+    ],
+    "AJP-6, 0103e. (5)(c)": [
+      "BP-1915"
+    ],
+    "AJP-6, 0103e.(5)(a)": [
+      "BP-1254"
+    ],
+    "AJP-6, 0103e., (5) (a)": [
+      "BP-1131"
+    ],
+    "AJP-6, 0104.,b., f.; AJP-6, 0102., s.; AJP-6, 0102., q.": [
+      "BP-1502"
+    ],
+    "AJP-6, 0104b.": [
+      "BP-1125"
+    ],
+    "AJP-6, 0106a. (6)": [
+      "BP-2120"
+    ],
+    "AJP-6, 0106a.(1)": [
+      "BP-1256"
+    ],
+    "AJP-6, 0106a.(6)": [
+      "BP-2122"
+    ],
+    "AJP-6, 0306.,  b.": [
+      "BP-1124"
+    ],
+    "AJP-6, 0402": [
+      "BP-1343"
+    ],
+    "APQC Process Classification Framework": [
+      "BP-1063",
+      "BP-1084",
+      "BP-1090",
+      "BP-1091",
+      "BP-1098",
+      "BP-1265",
+      "BP-1287",
+      "BP-1304",
+      "BP-1340",
+      "BP-1356",
+      "BP-1373",
+      "BP-1374",
+      "BP-1526",
+      "BP-1650",
+      "BP-1823",
+      "BP-1836",
+      "BP-1838",
+      "BP-1865",
+      "BP-1922",
+      "BP-2070",
+      "BP-2080",
+      "BP-2082",
+      "BP-2083"
+    ],
+    "AQAP-2110, 5.1.1, 2.": [
+      "BP-1903"
+    ],
+    "ATP-3.2.2, 0415; AJP-5, 4.74; AJP-3.2, 0139": [
+      "BP-1597"
+    ],
+    "ATP-3.2.2, 0416; AJP-3.2, 0168": [
+      "BP-1591"
+    ],
+    "BI-SC CTE, 3.1 b.(6)": [
+      "BP-1111"
+    ],
+    "BI-SC CTE, 3.6": [
+      "BP-2098"
+    ],
+    "Bi-SC Directive 75-3": [
+      "BP-1158",
+      "BP-1366",
+      "BP-1382",
+      "BP-1527"
+    ],
+    "C-M(2007)0018": [
+      "BP-1532"
+    ],
+    "C-M(2008)0113": [
+      "BP-1533"
+    ],
+    "CRISP-DM 1.0": [
+      "BP-1531"
+    ],
+    "Comprehensive Operations Planning Directive": [
+      "BP-1160",
+      "BP-1277",
+      "BP-1291",
+      "BP-1319",
+      "BP-1476",
+      "BP-1481",
+      "BP-1521",
+      "BP-1525",
+      "BP-1692",
+      "BP-1812",
+      "BP-1892",
+      "BP-1894",
+      "BP-1944",
+      "BP-2026",
+      "BP-2041",
+      "BP-2051",
+      "BP-2052",
+      "BP-2058",
+      "BP-2078"
+    ],
+    "Framework For NATO-Industry Engagement": [
+      "BP-1832"
+    ],
+    "Functional Planning Guide for Joint Air Operations Planning": [
+      "BP-1026"
+    ],
+    "Guide for Understanding and Implementing Defense Experimentation": [
+      "BP-1377"
+    ],
+    "IMSWM-0051-2011(SD1)": [
+      "BP-2047"
+    ],
+    "ITIL 4": [
+      "BP-1486",
+      "BP-1744",
+      "BP-1965",
+      "BP-2007",
+      "BP-2013"
+    ],
+    "Innovation in Capability Development Volume 3": [
+      "BP-1177",
+      "BP-1259",
+      "BP-1357",
+      "BP-1528",
+      "BP-1549",
+      "BP-1675",
+      "BP-1878",
+      "BP-1934",
+      "BP-2106"
+    ],
+    "Joint Publication 5-0": [
+      "BP-1258"
+    ],
+    "MC 0133 Edition 4": [
+      "BP-1085",
+      "BP-1221",
+      "BP-1290",
+      "BP-1297",
+      "BP-1833",
+      "BP-1962",
+      "BP-2103"
+    ],
+    "MC 0161/NSIE/15": [
+      "BP-1475"
+    ],
+    "MC 0216 Edition 4": [
+      "BP-1484",
+      "BP-1500",
+      "BP-1662",
+      "BP-1665",
+      "BP-1670",
+      "BP-1672",
+      "BP-1679",
+      "BP-1683",
+      "BP-1685",
+      "BP-1686",
+      "BP-1809",
+      "BP-1810",
+      "BP-1817",
+      "BP-1819",
+      "BP-1911",
+      "BP-2119",
+      "BP-2123",
+      "BP-2124"
+    ],
+    "MC 0326 Edition 4": [
+      "BP-1262",
+      "BP-1347",
+      "BP-1473",
+      "BP-1697",
+      "BP-1713",
+      "BP-1893",
+      "BP-1896"
+    ],
+    "MC 0400 Edition 3": [
+      "BP-1310",
+      "BP-2035"
+    ],
+    "MC 0458 Edition 3": [
+      "BP-1303",
+      "BP-2125",
+      "BP-2126",
+      "BP-2127"
+    ],
+    "MC 0471 Edition 1": [
+      "BP-1583",
+      "BP-2095"
+    ],
+    "MC 0571 Edition 1": [
+      "BP-1147"
+    ],
+    "MC 0593 Edition 1": [
+      "BP-1929"
+    ],
+    "MC 0628 Edition 1": [
+      "BP-2044",
+      "BP-2045",
+      "BP-2046"
+    ],
+    "MCM-0026-2016": [
+      "BP-1211",
+      "BP-1212"
+    ],
+    "MSP": [
+      "BP-1886"
+    ],
+    "Military Operations Personnel Recovery Procedures": [
+      "BP-1818",
+      "BP-1847",
+      "BP-1858"
+    ],
+    "NATO Architecture Framework": [
+      "BP-1000",
+      "BP-1067",
+      "BP-1068",
+      "BP-1070",
+      "BP-1071",
+      "BP-1072",
+      "BP-1073",
+      "BP-1074",
+      "BP-1106",
+      "BP-1263",
+      "BP-1545"
+    ],
+    "NATO Civilian Personnel Regulations": [
+      "BP-1334",
+      "BP-1680",
+      "BP-1681"
+    ],
+    "NATO Financial Regulations": [
+      "BP-1110",
+      "BP-1196",
+      "BP-1458",
+      "BP-1558",
+      "BP-1666",
+      "BP-1884",
+      "BP-2063"
+    ],
+    "NATO Governance and Delivery of Commonly Funded Capabilities: Improving Support to NATO Commanders, GSE Report, 2017": [
+      "BP-1293"
+    ],
+    "NATO International Staff Procurement Manual": [
+      "BP-1288",
+      "BP-1551",
+      "BP-1653"
+    ],
+    "NATO JISR TTP v3.3": [
+      "BP-1572"
+    ],
+    "NATO Legal Deskbook": [
+      "BP-1599",
+      "BP-1890",
+      "BP-1891",
+      "BP-2064"
+    ],
+    "NATO Logistics Handbook": [
+      "BP-1022",
+      "BP-1899"
+    ],
+    "NATO Operations Assessment Handbook": [
+      "BP-1055",
+      "BP-1092",
+      "BP-1866"
+    ],
+    "NCIA PDED 06.01.03 Govern Risk Management": [
+      "BP-1948"
+    ],
+    "NFR,12.3, and 32.1a.": [
+      "BP-2018"
+    ],
+    "NSHQ SOCC Manual": [
+      "BP-2027"
+    ],
+    "P3M3": [
+      "BP-1841",
+      "BP-1842"
+    ],
+    "PO(2016)0655 (INV)": [
+      "BP-1487",
+      "BP-1879"
+    ],
+    "PO(2020)0320": [
+      "BP-2019"
+    ],
+    "PRINCE2": [
+      "BP-1887"
+    ],
+    "STANAG 2484 Edition 3": [
+      "BP-1567",
+      "BP-1568",
+      "BP-1569",
+      "BP-1570"
+    ],
+    "Strategic Concept 2010": [
+      "BP-1193",
+      "BP-1341",
+      "BP-1914",
+      "BP-1941"
+    ],
+    "TMForum eTOM Version 20.5": [
+      "BP-2001"
+    ],
+    "TT-140221": [
+      "BP-2043"
+    ],
+    "UN Security Sector Reform Integrated Technical Guidance Notes": [
+      "BP-1260"
+    ]
+  },
+  "processesWithoutPublicationEvidenceOrSourceReference": [
+    "BP-1019",
+    "BP-1056",
+    "BP-1083",
+    "BP-1100",
+    "BP-1173",
+    "BP-1178",
+    "BP-1200",
+    "BP-1274",
+    "BP-1284",
+    "BP-1348",
+    "BP-1358",
+    "BP-1370",
+    "BP-1673",
+    "BP-1751",
+    "BP-1791",
+    "BP-1814",
+    "BP-1821",
+    "BP-1827",
+    "BP-1837",
+    "BP-1871",
+    "BP-1920",
+    "BP-1923",
+    "BP-1963",
+    "BP-2129",
+    "BP-2130"
+  ]
+}
