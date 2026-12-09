@@ -40,10 +40,12 @@
     let displayedModel, displayedBasis, displayedQuestion, activeRoots = [];
     const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
     const inlineHost = byId('analysisInlinePreviewHost');
-    const pairedColumns = window.matchMedia?.('(min-width: 48rem), (min-width: 36rem) and (max-height: 28rem)');
-    const shortEditor = window.matchMedia?.('(max-width: 35.99rem) and (max-height: 38rem)');
+    const cataloguePane = workspaceHost?.closest('.taxonomy-browser-body');
+    let catalogueScrollAtOpen = 0;
+    const pairedColumns = window.matchMedia?.('(min-width: 992px)');
+    const shortEditor = window.matchMedia?.('(max-width: 991.98px) and (max-height: 38rem)');
     const advanced = byId('analysisAdvancedControls');
-    let workspaceActive = false, advancedWasOpen = Boolean(advanced?.open);
+    let workspaceActive = false, writing = false;
     const assessedLabels = new Map();
     const reasonDisclosures = new Map();
     const decisionLink = byId('analysisPreviewDecision');
@@ -169,6 +171,14 @@
         decisionLink.textContent = t(fromFile ? 'openImportedDecision' : 'openDecision');
     }
 
+    function revealCatalogueSurface(target) {
+        if (!cataloguePane || !target || panel.parentElement !== workspaceHost) return;
+        const offset = target.getBoundingClientRect().top - cataloguePane.getBoundingClientRect().top - cataloguePane.clientTop;
+        // A live preview may open above a scrolled catalogue. A chosen catalogue
+        // view may already have restored a deeper reading position of its own.
+        if (target === workspaceHost ? offset < 0 : offset > 0) cataloguePane.scrollTop += offset;
+    }
+
     function syncWorkspace() {
         if (!workspaceHost || !previewHome) return;
         const enabled = panel.open && !panel.hidden && page === 'analyze';
@@ -176,22 +186,29 @@
         // Move the same view on a breakpoint change. Keep its selection, camera and input caret.
         if (enabled === workspaceActive && (!enabled || panel.parentElement === host)) return;
         const focused = panel.contains(document.activeElement) ? document.activeElement : null;
-        if (enabled !== workspaceActive) {
-            if (enabled) advancedWasOpen = Boolean(advanced?.open);
-            if (advanced) advanced.open = enabled ? false : advancedWasOpen;
-        }
+        const leavingCatalogue = cataloguePane && panel.parentElement === workspaceHost;
+        const catalogueTree = byId('taxonomyTree');
+        const treeTop = () => catalogueTree.getBoundingClientRect().top - cataloguePane.getBoundingClientRect().top;
+        const previousTreeTop = leavingCatalogue ? treeTop() : null;
+        if (cataloguePane && host === workspaceHost) catalogueScrollAtOpen = cataloguePane.scrollTop;
         workspaceActive = enabled;
         document.body.classList.toggle('analysis-live-workspace', enabled);
         workspaceHost.hidden = host !== workspaceHost;
         if (inlineHost) inlineHost.hidden = host !== inlineHost;
-        if (enabled) host.append(panel);
-        else previewHome.insertBefore(panel, previewNext?.parentNode === previewHome ? previewNext : null);
+        if (enabled) {
+            host.append(panel);
+            if (host === workspaceHost) revealCatalogueSurface(workspaceHost);
+        } else previewHome.insertBefore(panel, previewNext?.parentNode === previewHome ? previewNext : null);
+        if (leavingCatalogue) {
+            if (previousTreeTop > cataloguePane.clientTop + 1) cataloguePane.scrollTop = catalogueScrollAtOpen;
+            else cataloguePane.scrollTop += treeTop() - previousTreeTop;
+        }
         focused?.focus({preventScroll:true});
     }
 
     function revealLiveWorkspace() {
         if (!workspaceActive) return;
-        const start = shortEditor?.matches ? input : byId('analysisLiveWorkspace');
+        const start = pairedColumns?.matches ? workspaceHost : shortEditor?.matches ? input : byId('analysisLiveWorkspace');
         start?.scrollIntoView?.({block:'start', behavior:'instant'});
     }
 
@@ -206,13 +223,17 @@
             return;
         }
         style.setProperty('--analysis-visual-height', viewport.height + 'px');
-        const top = input.getBoundingClientRect().top - viewport.offsetTop - 8;
+        const editor = input.getBoundingClientRect();
+        const canvas = !graph?.hidden && graph?.querySelector('svg')?.getBoundingClientRect();
+        const visible = box => box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height;
+        if (visible(editor) && (!canvas || visible(canvas))) return;
+        const top = editor.top - viewport.offsetTop - 8;
         if (Math.abs(top) > 1) window.scrollBy({top, behavior:'instant'});
     }
 
     function returnToWriting() {
         input.focus({preventScroll:true});
-        // First reveal the text inside its scrollable card, then align the editor and diagram together.
+        // This link explicitly brings the editor and diagram back into view.
         input.scrollIntoView({block:'nearest', behavior:'instant'});
         revealLiveWorkspace();
         fitVisibleEditor();
@@ -864,6 +885,7 @@
         status.textContent = t('method.' + methods[data.method]) + ' · '
             + (count ? matchSummary(displayed, recordedCount) : t('noMatches'));
         localStatus = status.textContent;
+        const firstResults = results.hidden;
         results.hidden = !count;
         if (emptyActions) emptyActions.hidden = Boolean(count);
         updateFullAnalysisJump();
@@ -879,6 +901,19 @@
         }
         actionStatus();
         renderProjection();
+        // Bring the first diagram into reach while writing. A toggle, an ordinary
+        // focus change, later result updates and deliberate panning keep their viewport.
+        if (firstResults && workspaceActive && document.activeElement === input && writing
+                && (!window.visualViewport || window.visualViewport.scale === 1)) {
+            const viewport = window.visualViewport;
+            const canvas = !graph?.hidden && graph?.querySelector('svg')?.getBoundingClientRect();
+            const editor = input.getBoundingClientRect();
+            const top = viewport?.offsetTop ?? 0, bottom = top + (viewport?.height ?? window.innerHeight);
+            if (canvas && editor.bottom > top && editor.top < bottom && (canvas.top < top || canvas.bottom > bottom)) {
+                if (pairedColumns?.matches === false && window.innerHeight - viewport?.height > 1) fitVisibleEditor();
+                else revealLiveWorkspace();
+            }
+        }
     }
 
     function renderProjection() {
@@ -1059,7 +1094,27 @@
         timer = setTimeout(pendingRun, Math.max(delay, lastStarted + 150 - Date.now()));
     }
 
+    function keepOptionInPlace(update) {
+        const option = document.activeElement;
+        if (!workspaceActive || panel.parentElement !== inlineHost || !option?.matches?.('#analysisRequirementCard input[type="checkbox"]')
+                || !(inlineHost.compareDocumentPosition(option) & Node.DOCUMENT_POSITION_FOLLOWING)) return update();
+        const before = option.getBoundingClientRect();
+        if (before.bottom <= 0 || before.top >= window.innerHeight) return update();
+        // Measure each synchronous update separately. Native scroll anchoring can
+        // absorb part of it; scrolling while waiting for the server stays untouched.
+        try {
+            return update();
+        } finally {
+            const delta = option.getBoundingClientRect().top - before.top;
+            if (document.activeElement === option && Math.abs(delta) >= 1) window.scrollBy({top:delta, behavior:'instant'});
+        }
+    }
+
     function refresh(force, immediate) {
+        keepOptionInPlace(() => schedulePreview(force, immediate));
+    }
+
+    function schedulePreview(force, immediate) {
         syncWorkspace();
         const text = input.value.trim();
         let nextBasis, context;
@@ -1184,16 +1239,18 @@
                     || model.expectedSemanticRevision != null && model.expectedSemanticRevision !== data.semanticRevision) {
                     throw Object.assign(new Error('Preview source changed'), {status:409});
                 }
-                render(data, scope.taxonomyRoots, text);
+                keepOptionInPlace(() => render(data, scope.taxonomyRoots, text));
                 admittedContext = context;
             } catch (failure) {
                 if (ticket !== generation || !text) return;
-                clearDetail();
-                clearDisplay();
-                const reason = failure.status === 400 ? 'invalid' : failure.status === 401 || failure.status === 403
-                    ? (failure.status === 401 ? 'signedOut' : 'denied') : [404,409,503].includes(failure.status) ? 'unavailable' : 'error';
-                status.textContent = t(reason);
-                retry.hidden = false;
+                keepOptionInPlace(() => {
+                    clearDetail();
+                    clearDisplay();
+                    const reason = failure.status === 400 ? 'invalid' : failure.status === 401 || failure.status === 403
+                        ? (failure.status === 401 ? 'signedOut' : 'denied') : [404,409,503].includes(failure.status) ? 'unavailable' : 'error';
+                    status.textContent = t(reason);
+                    retry.hidden = false;
+                });
             } finally {
                 if (ticket === generation) controller = null;
             }
@@ -1229,6 +1286,9 @@
     });
     panel.querySelector?.('.analysis-preview-input-link')?.addEventListener('click', event => {
         event.preventDefault(); returnToWriting();
+    });
+    byId('diagramViewSelector')?.addEventListener('click', event => {
+        if (event.target.closest('button[data-view]')) revealCatalogueSurface(byId('taxonomyTree'));
     });
     byId('analysisWorkspacePreviewJump')?.addEventListener('click', () => {
         const region = architectureMode === 'tree' ? tree : graph && !graph.hidden ? graph : components;
@@ -1307,15 +1367,24 @@
     input.addEventListener('compositionstart', () => { composing = true; refresh(); });
     input.addEventListener('compositionend', () => { composing = false; refresh(false, true); });
     input.addEventListener('input', event => {
+        writing = true;
         if (importedReview) updateDecisionLink();
         if (!basisMatches(basis)) restoreCanonicalReview = false;
         if (event.isComposing) composing = true;
         refresh(false, !composing && committedBoundary(event));
     });
+    // A native caret or scroll anchor can change scrollY after input. Only user
+    // interaction cancels bringing the first result into reach while typing.
+    for (const event of ['pointerdown', 'wheel', 'touchmove']) {
+        window.addEventListener?.(event, () => { writing = false; }, {capture:true, passive:true});
+    }
     // Pinch zoom and deliberate page panning remain under the reader's control.
     window.visualViewport?.addEventListener('resize', fitVisibleEditor);
     input.addEventListener('focus', fitVisibleEditor);
-    input.addEventListener('blur', () => document.body.style.removeProperty('--analysis-visual-height'));
+    input.addEventListener('blur', () => {
+        writing = false;
+        document.body.style.removeProperty('--analysis-visual-height');
+    });
     pairedColumns?.addEventListener?.('change', syncWorkspace);
     shortEditor?.addEventListener?.('change', event => {
         if (event.matches && workspaceActive && document.activeElement === input) {
@@ -1325,7 +1394,6 @@
     live?.addEventListener('change', () => {
         panel.open = live.checked;
         refresh(false, true);
-        if (live.checked) revealLiveWorkspace();
     });
     panel.addEventListener('toggle', () => {
         syncWorkspace();

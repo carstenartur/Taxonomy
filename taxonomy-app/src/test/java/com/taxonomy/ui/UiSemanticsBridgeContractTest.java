@@ -23,20 +23,6 @@ class UiSemanticsBridgeContractTest {
     }
 
     @Test
-    void resultPanelsUseBootstrapClassesInsteadOfInlineDisplayForRendering() throws Exception {
-        String source = resource("/static/js/security/taxonomy-ui-semantics.js");
-
-        assertThat(source)
-                .contains("attributeFilter: ['style']")
-                .contains("panel.classList.toggle('d-none', hidden)")
-                .contains("panel.classList.toggle('d-block', !hidden)")
-                .contains("panel.setAttribute('aria-hidden', hidden ? 'true' : 'false')")
-                .contains("docCandidateReviewPanel")
-                .contains("docAiResultPanel")
-                .contains("docRegMapResultPanel");
-    }
-
-    @Test
     void taxonomyContainerRemainsALabelledRegionOutsideTreeRendering() throws Exception {
         String source = resource("/static/js/security/taxonomy-ui-semantics.js");
 

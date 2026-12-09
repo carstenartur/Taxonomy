@@ -468,7 +468,6 @@
         var input = document.getElementById('businessText');
         var analyzeButton = document.getElementById('analyzeBtn');
         var spinner = document.getElementById('analyzeSpinner');
-        var status = document.getElementById('statusArea');
         var nextAction = document.getElementById('taskNextAction');
         var reportAction = document.getElementById('exportDecisionReportDocx');
         if (!input || !analyzeButton || !nextAction) {
@@ -479,9 +478,11 @@
         var scores = window.TaxonomyState && window.TaxonomyState.currentScores;
         var hasScores = scores && Object.keys(scores).length > 0;
         var stale = input.classList.contains('stale-results');
-        var running = analyzeButton.disabled || (spinner && !spinner.classList.contains('d-none'));
-        var statusText = status ? status.textContent || '' : '';
-        var error = /error|failed|unavailable|503|fehler|fehlgeschlagen|nicht verfügbar/i.test(statusText);
+        var running = spinner && !spinner.classList.contains('d-none');
+        var session = window.TaxonomyAnalysisSession?.state?.();
+        var unavailable = analyzeButton.disabled || session?.ready === false;
+        var error = ['ERROR', 'FAILED'].includes(window.TaxonomyState?.lastAnalysisStatus)
+            || Boolean(document.getElementById('copilotContent')?.querySelector('[data-operation-status="FAILED"]'));
         var reportReady = Boolean(hasScores && !stale && !running && !error);
 
         if (reportAction) {
@@ -504,7 +505,13 @@
             nextAction.textContent = t('analysis.task.next.running');
             nextAction.disabled = true;
             nextAction.dataset.action = 'running';
-        } else if (error) {
+        } else if (unavailable && (!hasScores || stale || error)) {
+            reviewAcknowledged = false;
+            setTaskState(1, 'current');
+            nextAction.textContent = t('analysis.task.next.unavailable');
+            nextAction.disabled = true;
+            nextAction.dataset.action = 'unavailable';
+        } else if (error && !stale) {
             reviewAcknowledged = false;
             setTaskState(1, 'error');
             nextAction.textContent = t('analysis.task.next.retry');

@@ -143,6 +143,41 @@ async function check(page) {
     await page.waitForFunction(() => !document.getElementById('databaseSetupCheck').disabled);
 }
 
+for (const [locale, width, height, input] of [['de', 390, 844, 'pointer'], ['en', 1440, 1000, 'keyboard'],
+    ['de', 320, 640, 'keyboard'], ['en', 1920, 1200, 'pointer']]) {
+    test(`${locale}: toggling TLS keeps its control and the connection actions in place (${width} px, ${input})`, async () => {
+        const page = await fixture({locale, width, height});
+        try {
+            await connection(page);
+            const tls = page.locator('#databaseSetupTls');
+            const checkButton = page.locator('#databaseSetupCheck');
+            for (const previousResult of [false, true]) {
+                if (previousResult) await check(page);
+                await tls.evaluate(node => { node.scrollIntoView({block: 'center'}); node.focus({preventScroll: true}); });
+                for (const checked of [false, true]) {
+                    const before = await tls.boundingBox();
+                    const action = await checkButton.boundingBox();
+                    if (input === 'keyboard') await page.keyboard.press('Space');
+                    else await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
+                    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+                    const after = await tls.boundingBox();
+                    assert.equal(await tls.isChecked(), checked);
+                    assert.equal(await tls.evaluate(node => document.activeElement === node), true);
+                    for (const axis of ['x', 'y']) {
+                        assert.ok(Math.abs(after[axis] - before[axis]) <= 1, `TLS ${axis}: ${before[axis]} → ${after[axis]}`);
+                        const current = (await checkButton.boundingBox())[axis];
+                        assert.ok(Math.abs(current - action[axis]) <= 1, `Test connection ${axis}: ${action[axis]} → ${current}`);
+                    }
+                    assert.equal(await page.locator('#databaseSetupTlsWarning').isVisible(), !checked);
+                    assert.equal(await page.locator('#databaseSetupCa').isVisible(), checked);
+                    assert.equal(await page.locator('#databaseSetupResult').isVisible(), false);
+                }
+            }
+            assert.deepEqual(page.errors, []);
+        } finally { await page.close(); }
+    });
+}
+
 test('a successful plaintext check is the primary result and TLS is a single separate warning', async () => {
     const page = await fixture({width: 420, height: 720});
     try {

@@ -17,25 +17,6 @@
                 <li data-database-stage="1" th:text="#{database.setup.step.connection}">2. Connection</li>
                 <li data-database-stage="2" th:text="#{database.setup.step.deployment}">3. Deployment</li>
             </ol>
-            <section id="databaseSetupResult" class="database-setup-result" role="status" aria-live="polite" aria-atomic="true" hidden>
-                <h3 id="databaseSetupStatus" class="h5 mb-2" tabindex="-1"></h3>
-                <p id="databaseSetupResultMessage" class="mb-2"></p>
-                <p id="databaseSetupResultContext" class="small mb-2"></p>
-                <p id="databaseSetupResultNext" class="fw-semibold mb-0"></p>
-            </section>
-            <section id="databaseSetupReview" class="database-setup-review" aria-labelledby="databaseSetupReviewTitle" hidden>
-                <h3 id="databaseSetupReviewTitle" class="h5" th:text="#{database.setup.review.title}">Review before creating</h3>
-                <dl class="database-setup-plan">
-                    <dt th:text="#{database.setup.host}">Server</dt><dd id="databaseSetupReviewServer"></dd>
-                    <dt id="databaseSetupReviewDatabaseLabel" th:text="#{database.setup.name}">Database</dt><dd id="databaseSetupReviewDatabase"></dd>
-                    <dt id="databaseSetupReviewRoleLabel" th:text="#{database.setup.username}">Application user</dt><dd id="databaseSetupReviewRole"></dd>
-                    <dt id="databaseSetupReviewStorageLabel" th:text="#{database.setup.oracle.storage}" hidden>Tablespace and quota</dt><dd id="databaseSetupReviewStorage" hidden></dd>
-                    <dt th:text="#{database.setup.transport}">Connection protection</dt><dd id="databaseSetupReviewTransport"></dd>
-                </dl>
-                <p id="databaseSetupReviewHelp" class="small" th:text="#{database.setup.review.help}">The application user owns its database. Existing accounts and databases are reused only after verification.</p>
-                <button type="button" id="databaseSetupProvision" class="btn btn-primary" th:text="#{database.setup.provision}">Create database and account now</button>
-            </section>
-            <p id="databaseSetupTlsWarning" class="alert alert-warning mt-2" hidden th:text="#{database.setup.tls.warning}">TLS is disabled.</p>
             <section id="databaseSetupCompatibility" class="alert alert-warning" hidden>
                 <p class="mb-1" th:text="#{database.setup.compatibility.schema}">SQL Server and Oracle: creating resources does not initialize application tables. The exported configuration validates an existing schema.</p>
                 <a target="_blank" rel="noopener noreferrer" th:href="@{/(lang=${#locale.language})} + '#help/DATABASE_SETUP/schema-initialization'" th:text="#{database.setup.compatibility.help}">Schema initialization for evaluation (opens a new tab)</a>
@@ -101,18 +82,23 @@
                         </div>
                         <div class="col-12">
                             <div class="form-check">
-                                <input id="databaseSetupTls" class="form-check-input" type="checkbox" checked aria-describedby="databaseSetupTlsHelp databaseSetupTlsWarning"/>
+                                <input id="databaseSetupTls" class="form-check-input" type="checkbox" checked aria-describedby="databaseSetupTlsHelp"/>
                                 <label for="databaseSetupTls" class="form-check-label" th:text="#{database.setup.tls}">TLS with certificate and server identity verification</label>
                             </div>
                             <p id="databaseSetupTlsHelp" class="form-text" th:text="#{database.setup.tls.help}">This setting must match the database server. It does not enable TLS on the server.</p>
                         </div>
-                        <div class="col-12" id="databaseSetupCaGroup">
-                            <label for="databaseSetupCa" class="form-label" th:text="#{database.setup.ca}">Optional PostgreSQL CA path on the Taxonomy server</label>
-                            <input id="databaseSetupCa" class="form-control" type="text" maxlength="256"
-                                   placeholder="/etc/taxonomy-db-ca/ca.crt" aria-describedby="databaseSetupCaHelp"/>
-                            <div id="databaseSetupCaHelp" class="form-text" th:text="#{database.setup.ca.help}">An already mounted absolute server path, not a browser file upload.</div>
+                        <div id="databaseSetupTransport" class="col-12 database-setup-transport">
+                            <div id="databaseSetupTlsOptions">
+                                <div id="databaseSetupCaGroup">
+                                    <label for="databaseSetupCa" class="form-label" th:text="#{database.setup.ca}">Optional PostgreSQL CA path on the Taxonomy server</label>
+                                    <input id="databaseSetupCa" class="form-control" type="text" maxlength="256"
+                                           placeholder="/etc/taxonomy-db-ca/ca.crt" aria-describedby="databaseSetupCaHelp"/>
+                                    <div id="databaseSetupCaHelp" class="form-text" th:text="#{database.setup.ca.help}">An already mounted absolute server path, not a browser file upload.</div>
+                                </div>
+                                <p id="databaseSetupJvmTrust" class="small text-muted" hidden th:text="#{database.setup.jvm.trust}">Provision trusted certificates in the JVM truststore before testing.</p>
+                            </div>
+                            <p id="databaseSetupTlsWarning" class="alert alert-warning mt-2" hidden th:text="#{database.setup.tls.warning}">TLS is disabled.</p>
                         </div>
-                        <p id="databaseSetupJvmTrust" class="small text-muted" hidden th:text="#{database.setup.jvm.trust}">Provision trusted certificates in the JVM truststore before testing.</p>
                     </div>
                     <fieldset id="databaseSetupAdminFields" class="database-setup-admin mt-3" hidden disabled>
                         <legend class="h6" th:text="#{database.setup.admin.title}">Server administrator — for this setup only</legend>
@@ -145,6 +131,24 @@
                     </fieldset>
                     <button type="button" id="databaseSetupCheck" class="btn btn-outline-primary mt-3" th:text="#{database.setup.check}">Test connection</button>
                     <p id="databaseSetupCheckScope" class="small text-muted mt-2" th:text="#{database.setup.check.scope}">The test checks reachability and login.</p>
+                </section>
+                <section id="databaseSetupResult" class="database-setup-result" role="status" aria-live="polite" aria-atomic="true" hidden>
+                    <h3 id="databaseSetupStatus" class="h5 mb-2" tabindex="-1"></h3>
+                    <p id="databaseSetupResultMessage" class="mb-2"></p>
+                    <p id="databaseSetupResultContext" class="small mb-2"></p>
+                    <p id="databaseSetupResultNext" class="fw-semibold mb-0"></p>
+                </section>
+                <section id="databaseSetupReview" class="database-setup-review" aria-labelledby="databaseSetupReviewTitle" hidden>
+                    <h3 id="databaseSetupReviewTitle" class="h5" th:text="#{database.setup.review.title}">Review before creating</h3>
+                    <dl class="database-setup-plan">
+                        <dt th:text="#{database.setup.host}">Server</dt><dd id="databaseSetupReviewServer"></dd>
+                        <dt id="databaseSetupReviewDatabaseLabel" th:text="#{database.setup.name}">Database</dt><dd id="databaseSetupReviewDatabase"></dd>
+                        <dt id="databaseSetupReviewRoleLabel" th:text="#{database.setup.username}">Application user</dt><dd id="databaseSetupReviewRole"></dd>
+                        <dt id="databaseSetupReviewStorageLabel" th:text="#{database.setup.oracle.storage}" hidden>Tablespace and quota</dt><dd id="databaseSetupReviewStorage" hidden></dd>
+                        <dt th:text="#{database.setup.transport}">Connection protection</dt><dd id="databaseSetupReviewTransport"></dd>
+                    </dl>
+                    <p id="databaseSetupReviewHelp" class="small" th:text="#{database.setup.review.help}">The application user owns its database. Existing accounts and databases are reused only after verification.</p>
+                    <button type="button" id="databaseSetupProvision" class="btn btn-primary" th:text="#{database.setup.provision}">Create database and account now</button>
                 </section>
                 <section data-database-step="2" hidden aria-labelledby="databaseSetupApplyTitle">
                     <h3 id="databaseSetupApplyTitle" class="h5" tabindex="-1" th:text="#{database.setup.apply.title}">Apply through your deployment</h3>

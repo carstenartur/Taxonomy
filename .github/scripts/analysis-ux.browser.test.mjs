@@ -2089,6 +2089,37 @@ for (const locale of ['de', 'en']) for (const method of ['renderTreeDiagram', 'r
     });
 }
 
+test('responsibility feedback leaves diagram controls and the checkbox name in place', async () => {
+    const page = await fixture('de', 640);
+    try {
+        await page.addStyleTag({path: path.join(resources, 'static/css/architecture-responsibility-tree.css')});
+        await page.addScriptTag({path: path.join(resources, 'static/js/shared/responsibility-display.js')});
+        const messages = await readFile(path.join(resources, 'i18n/messages_de.properties'), 'utf8');
+        const words = Object.fromEntries(messages.split('\n').filter(line => line.startsWith('responsibility.'))
+            .map(line => line.split('=')));
+        await page.evaluate(words => {
+            window.TaxonomyI18n.t = key => words[key] || key;
+            const toolbar = document.createElement('div');
+            toolbar.className = 'tax-diagram-controls';
+            const print = document.createElement('button');
+            print.textContent = 'Drucken';
+            toolbar.append(TaxonomyResponsibilityDisplay.control(), print);
+            document.getElementById('taxonomyTree').append(toolbar);
+            document.addEventListener('taxonomy:responsibility-display-changed', () => TaxonomyResponsibilityDisplay.bindAnalysis());
+        }, words);
+        const checkbox = page.getByRole('checkbox', {name: words['responsibility.show'], exact: true});
+        const print = page.getByRole('button', {name: 'Drucken'});
+        const before = await print.boundingBox();
+        await checkbox.check();
+        await expect(page.getByRole('status')).toContainText(words['responsibility.unbound']);
+        assert.deepEqual(await print.boundingBox(), before);
+        await expect(checkbox).toBeFocused();
+        await checkbox.press('Space');
+        await expect(checkbox).not.toBeChecked();
+        assert.deepEqual(await print.boundingBox(), before);
+    } finally { await page.close(); }
+});
+
 test('tree and decision map keep score styling when toggling a responsibility branch and its override', async () => {
     const page = await fixture();
     try {
@@ -2167,6 +2198,54 @@ async function mountDocumentImport(page, locale, deferWorkspace = false) {
     for (const script of ['api/analysis-adapter-api.js','api/import-api.js','shared/taxonomy-document-import.js'])
         await page.addScriptTag({path:path.join(resources,'static/js',script)});
 }
+
+test('document review lets readers select either extracted candidate by its requirement text', async () => {
+    const page = await browser.newPage({viewport:{width:390,height:844}});
+    const paragraphs = ['Das System archiviert die Akte.', 'Das System protokolliert die Freigabe.'];
+    const candidates = paragraphs.map(text => ({text, sectionHeading:'A', sectionRef:'A', type:'FUNCTIONAL', confidence:0.9}));
+    try {
+        await page.route('https://taxonomy.fixture/**', route => {
+            if (new URL(route.request().url()).pathname === '/') return route.fulfill({contentType:'text/html', body:'<html></html>'});
+            const ai = new URL(route.request().url()).pathname.endsWith('/extract-ai');
+            return route.fulfill({json:ai ? {fileName:'second.pdf', totalPages:2, aiCandidates:candidates}
+                : {fileName:'first.pdf', totalPages:1, totalCandidates:2, candidates}});
+        });
+        await page.goto('https://taxonomy.fixture');
+        await page.evaluate(() => {
+            document.body.innerHTML = '<textarea id="businessText"></textarea><div id="provenanceContent"></div>';
+            document.addEventListener('input', event => {
+                if (event.target.id === 'businessText') window.transferredChanges = (window.transferredChanges || 0) + 1;
+            });
+        });
+        await mountDocumentImport(page, 'de');
+        await page.addStyleTag({path:path.join(resources, 'static/css/taxonomy-ergonomics.css')});
+        await page.addScriptTag({path:path.join(resources,'static/js/security/taxonomy-ui-semantics.js')});
+        await page.locator('#docImportFile').setInputFiles({name:'akte.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')});
+        for (const [mode, panelId, previousId] of [['extract','docCandidateReviewPanel','docAiResultPanel'],
+            ['ai-extract','docAiResultPanel','docCandidateReviewPanel']]) {
+            await page.locator('input[name="importMode"][value="' + mode + '"]').check();
+            await page.locator('#docImportUploadBtn').click();
+            const panel = page.locator('#' + panelId);
+            await panel.locator('input[type="checkbox"]').first().waitFor();
+            assert.equal(await page.locator('#' + previousId).isVisible(), false, 'old selection is hidden after upload');
+            const control = panel.getByRole('checkbox', {name:new RegExp(paragraphs[0], 'u')});
+            assert.equal(await control.count(), 1, 'candidate has its own accessible name');
+            await panel.getByText(paragraphs[0], {exact:true}).click();
+            assert.equal(await control.isChecked(), false);
+            assert.equal(await control.evaluate(node => node === document.activeElement), true);
+            await page.keyboard.press('Space');
+            assert.equal(await control.isChecked(), true);
+            assert.equal(await panel.getByRole('checkbox', {name:new RegExp(paragraphs[1], 'u')}).isChecked(), true);
+            await control.uncheck();
+            await panel.locator(mode === 'extract' ? '#docAnalyzeSelectedBtn' : '#docAiAnalyzeBtn').click();
+            assert.match(await page.locator('#businessText').inputValue(), /protokolliert/);
+            assert.doesNotMatch(await page.locator('#businessText').inputValue(), /archiviert/);
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'businessText');
+            assert.equal(await page.evaluate(() => window.transferredChanges), mode === 'extract' ? 1 : 2);
+            assert.match(await page.locator('#provenanceContent').innerText(), mode === 'extract' ? /first\.pdf/ : /second\.pdf/);
+        }
+    } finally { await page.close(); }
+});
 
 for (const locale of ['en', 'de']) {
     test('native document receipt can be recovered and cancelled in ' + locale, async () => {
@@ -2879,7 +2958,7 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
             const begin=template.indexOf('<div id="analysisLiveWorkspace">');
             const markup=template.slice(begin,template.indexOf('</div><!-- /analysisLiveWorkspace -->',begin)+'</div>'.length);
             await page.setContent(`<html lang="${locale}"><body><main class="container-fluid p-3"><div class="row g-3">
-                <div id="leftPanel" class="col-lg-7"><p>Taxonomy browser</p></div>
+                <div id="leftPanel" class="col-lg-7"><div id="analysisPreviewHost" hidden></div><p>Taxonomy browser</p></div>
                 <div id="rightPanel" class="col-lg-5"><section id="tab-analyze">${markup}</section></div>
                 </div></main></body></html>`);
             const bootstrap=execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),
@@ -2950,17 +3029,16 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
             await graph.locator('.impact-map-node[data-node-id="UA-1"]').waitFor();
             await page.waitForFunction(()=>document.querySelector('#analysisPreviewGraph .impact-map-workbench')?.dataset.fitState==='complete');
             assert.equal(await graph.isVisible(),true);assert.equal(await tree.isVisible(),false);
-            const host = width >= 768 ? '#analysisPreviewHost' : '#analysisInlinePreviewHost';
+            const host = width >= 992 ? '#analysisPreviewHost' : '#analysisInlinePreviewHost';
             assert.equal(await page.locator(host+' > #analysisPreview').count(),1);
             assert.equal(await page.locator('#businessText').count(),1,'The editing workspace must retain one actual input');
-            assert.equal(await page.locator('#analysisAdvancedControls').evaluate(el=>el.open),false);
+            assert.equal(await page.locator('#analysisAdvancedControls').evaluate(el=>el.open),true);
             const editorBox=await input.boundingBox(),previewBox=await page.locator('#analysisPreview').boundingBox();
-            if(width>=768) {
-                assert.ok(editorBox.x+editorBox.width<=previewBox.x,'Requirement and architecture should be adjacent');
+            if(width>=992) {
+                assert.ok(previewBox.x+previewBox.width<=editorBox.x,'Preview uses the existing reference column beside the requirement');
             } else assert.ok(previewBox.y>editorBox.y && previewBox.y-editorBox.y<700,'Mobile preview stays close to its input');
             const options = page.locator('#analysisAdvancedControls');
             const optionsSummary = options.locator(':scope > summary');
-            await optionsSummary.click();
             await expect(options.locator('#analysisAdministrativeCatalogue')).toBeVisible();
             await expect(options.locator('#analysisArchitectureFragments')).toBeVisible();
             assert.equal(await options.locator('#analysisAdministrativeCatalogue').inputValue(), '');
@@ -3160,6 +3238,181 @@ async function liveWritingPage(viewport) {
     return page;
 }
 
+test('changing the selected taxonomies keeps the focused root and adjacent actions in place', async () => {
+    const page = await liveWritingPage({width:320,height:568});
+    try {
+        await page.evaluate(() => {
+            window.TaxonomyState = {taxonomyData:[
+                {code:'BP',nameDe:'Geschäftsprozesse'}, {code:'CR',nameDe:'Gemeinsame Dienste'},
+                {code:'UA',nameDe:'Benutzeranwendungen'}, {code:'IP',nameDe:'Informationsprodukte'}
+            ]};
+        });
+        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-scope.js')});
+        await page.evaluate(() => {
+            window.TaxonomyAnalysisScope.render(window.TaxonomyState.taxonomyData);
+            document.getElementById('analysisScopeControls').open = true;
+        });
+        const all = page.locator('#analysisSelectAll');
+        for (const root of await page.locator('#analysisTaxonomyRoots input').all()) {
+            await root.evaluate(el => {el.scrollIntoView({block:'center', behavior:'instant'}); el.focus({preventScroll:true});});
+            const start = await root.boundingBox(), action = await all.boundingBox();
+            await root.press('Space');
+            await expect(root).not.toBeChecked();
+            await expect(root).toBeFocused();
+            const after = await root.boundingBox(), afterAction = await all.boundingBox();
+            assert.ok(Math.abs(start.y - after.y) < 1 && Math.abs(action.y - afterAction.y) < 1,
+                JSON.stringify({start,after,action,afterAction}));
+        }
+        await expect(page.locator('#analysisScopeProblem')).toBeVisible();
+        await all.click();
+        await expect(page.locator('#analysisScopeProblem')).toBeHidden();
+        await expect(page.locator('#analysisTaxonomyRoots input:checked')).toHaveCount(4);
+    } finally { await finish(page); }
+});
+
+for (const viewport of [{width:1366,height:768}, {width:781,height:900}, {width:640,height:360},
+    {width:390,height:844}, {width:320,height:568}]) {
+    test(`live switch stays under the pointer and retains keyboard focus at ${viewport.width}x${viewport.height}`, async () => {
+        const page = await liveWritingPage(viewport);
+        try {
+            const live = page.locator('#analysisPreviewLive');
+            const input = page.locator('#businessText');
+            const options = page.locator('#analysisAdvancedControls');
+            const optionsOpen = viewport.width >= 640;
+            await options.evaluate((element, open) => {element.open = open;}, optionsOpen);
+            await input.fill('Das Gremium erstellt den Bewertungsbericht.');
+            await live.evaluate(control => {
+                control.scrollIntoView({block:'center', behavior:'instant'});
+                control.focus({preventScroll:true});
+            });
+            const anchor = await live.boundingBox(), editor = await input.boundingBox();
+            const catalogueControls = page.locator('#viewList, #showDescriptions, #searchPanel > summary');
+            const controlBoxes = () => catalogueControls.evaluateAll(controls => controls.map(control => {
+                const {x,y,width,height} = control.getBoundingClientRect();
+                return {id:control.id,x,y,width,height};
+            }));
+            const catalogue = viewport.width >= 992 ? await controlBoxes() : null;
+            const x = anchor.x + anchor.width / 2, y = anchor.y + anchor.height / 2;
+            const scroll = await page.evaluate(() => scrollY);
+            for (const [action, enabled] of [['click',true],['Space',false],['Space',true],['click',false]]) {
+                if (action === 'click') await page.mouse.click(x, y);
+                else await page.keyboard.press(action);
+                await expect(live).toBeChecked({checked:enabled});
+                await expect(live).toBeFocused();
+                if (enabled) await expect(page.locator('#analysisPreviewGraph svg')).toBeVisible();
+                const box = await live.boundingBox();
+                const scrollAfter = await page.evaluate(() => scrollY);
+                assert.ok(Math.abs(box.x - anchor.x) < 1 && Math.abs(box.y - anchor.y) < 1
+                    && Math.abs(scrollAfter - scroll) < 1,
+                    JSON.stringify({viewport, action, enabled, anchor, box, scroll, scrollAfter}));
+                assert.deepEqual(await input.boundingBox(), editor, 'The writing field keeps its position and size');
+                if (catalogue) assert.deepEqual(await controlBoxes(), catalogue, 'The adjacent catalogue controls stay in place');
+                assert.equal(await options.evaluate(element => element.open), optionsOpen, 'An unrelated option group keeps its state');
+            }
+            await expect(input).toHaveValue('Das Gremium erstellt den Bewertungsbericht.');
+        } finally { await finish(page); }
+    });
+}
+
+test('the desktop catalogue toolbar exposes the selected surface without moving the editor', async () => {
+    const page = await liveWritingPage({width:1366,height:768});
+    try {
+        const tree = page.locator('#taxonomyTree'), live = page.locator('#analysisPreviewLive');
+        await tree.evaluate(element => {
+            element.style.minHeight = '180rem';
+            element.closest('.taxonomy-browser-body').scrollTop = 500;
+        });
+        await page.locator('#businessText').fill('Das Gremium erstellt den Bewertungsbericht.');
+        await live.check();
+        await expect(page.locator('#analysisPreviewGraph svg')).toBeVisible();
+        await live.uncheck();
+        assert.equal(await tree.evaluate(el => el.closest('.taxonomy-browser-body').scrollTop), 500,
+            'Closing the preview restores the previously scrolled catalogue');
+        await live.check();
+        await expect(page.locator('#analysisPreviewGraph svg')).toBeVisible();
+        const topInPane = el => el.getBoundingClientRect().top - el.closest('.taxonomy-browser-body').getBoundingClientRect().top;
+        const previewY = await page.locator('#analysisPreviewHost').evaluate(topInPane);
+        assert.ok(previewY >= -1 && previewY < 150, 'The preview opens in the previously scrolled catalogue pane');
+        const list = page.locator('#viewList');
+        await list.evaluate(el => {el.scrollIntoView({block:'nearest',behavior:'instant'}); el.focus({preventScroll:true});});
+        const editor = await page.locator('#businessText').boundingBox();
+        await list.press('Enter');
+        assert.ok(Math.abs(await tree.evaluate(topInPane)) < 2, 'The selected catalogue view is at the top of its own reading pane');
+        await expect(live).toBeChecked();
+        assert.deepEqual(await page.locator('#businessText').boundingBox(), editor);
+        await tree.evaluate(el => {el.closest('.taxonomy-browser-body').scrollTop += 200;});
+        const readingTree = await tree.evaluate(topInPane);
+        await live.uncheck();
+        assert.ok(Math.abs((await tree.evaluate(topInPane)) - readingTree) < 1,
+            'Closing the preview also preserves a newly chosen reading position in the catalogue view');
+    } finally { await finish(page); }
+});
+
+test('a deliberate wheel scroll keeps its position when the first live diagram arrives', async () => {
+    const page = await liveWritingPage({width:390,height:450});
+    try {
+        await page.evaluate(() => {
+            const preview = window.AnalysisApi.preview;
+            window.AnalysisApi.preview = async payload => {
+                await new Promise(resolve => {window.releaseFirstDiagram = resolve;});
+                return preview(payload);
+            };
+        });
+        await page.locator('#analysisPreviewLive').check();
+        const input = page.locator('#businessText');
+        await input.fill('Das Gremium erstellt den Bewertungsbericht.');
+        await page.waitForFunction(() => window.releaseFirstDiagram);
+        await input.evaluate(el => window.scrollBy({top:el.getBoundingClientRect().top - 260, behavior:'instant'}));
+        const start = await page.evaluate(() => scrollY);
+        await page.mouse.move(10,100);
+        await page.mouse.wheel(0,-40);
+        await page.waitForFunction(previous => scrollY <= previous - 35, start);
+        const chosen = await page.evaluate(() => scrollY);
+        await page.evaluate(() => window.releaseFirstDiagram());
+        await expect(page.locator('#analysisPreviewGraph svg')).toBeVisible();
+        await expect(input).toBeFocused();
+        assert.equal(await page.evaluate(() => scrollY), chosen);
+    } finally { await finish(page); }
+});
+
+test('changing options beneath a live result stays in place while the new preview is pending', async () => {
+    const page = await liveWritingPage({width:390,height:844});
+    try {
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Das Gremium erstellt den Bewertungsbericht.');
+        await expect(page.locator('#analysisPreviewGraph svg')).toBeVisible();
+        await page.evaluate(() => {
+            const preview = window.AnalysisApi.preview;
+            window.AnalysisApi.preview = async payload => {
+                const outcome = await new Promise(resolve => {window.releaseOptionPreview = resolve;});
+                window.releaseOptionPreview = null;
+                if (outcome === 'error') throw new Error('test server unavailable');
+                const result = await preview(payload);
+                return outcome === 'empty' ? {...result,nodes:[],relationships:[]} : result;
+            };
+        });
+        for (const [id, outcome] of [['includeArchitectureView','success'], ['interactiveMode','empty'], ['includeArchitectureView','error']]) {
+            const option = page.locator('#' + id);
+            await option.evaluate(el => {el.scrollIntoView({block:'center',behavior:'instant'}); el.focus({preventScroll:true});});
+            const start = await option.boundingBox();
+            await option.press('Space');
+            await page.waitForFunction(() => window.releaseOptionPreview);
+            await expect(option).toBeFocused();
+            const pending = await option.boundingBox();
+            assert.ok(Math.abs(start.y - pending.y) < 1, JSON.stringify({id,outcome,start,pending}));
+            // Scrolling while the request is in flight must remain effective when its response arrives.
+            await page.evaluate(() => window.scrollBy({top:32,behavior:'instant'}));
+            const chosen = await option.boundingBox();
+            await page.evaluate(result => window.releaseOptionPreview(result), outcome);
+            await expect(page.locator('#analysisPreviewResults')).toHaveAttribute('aria-busy','false');
+            const done = await option.boundingBox();
+            assert.ok(Math.abs(chosen.y - done.y) < 1, JSON.stringify({id,outcome,chosen,done}));
+            if (outcome === 'empty') await expect(page.locator('#analysisPreviewEmptyActions')).toBeVisible();
+            if (outcome === 'error') await expect(page.locator('#analysisPreviewRetry')).toBeVisible();
+        }
+    } finally { await finish(page); }
+});
+
 test('live status distinguishes the three captured Hannover fragment nodes from direct search hits', async () => {
     const capture = JSON.parse(await readFile(new URL('../../docs/testing/evidence/live-requirement-workspace/catalogue-preview-after.json', import.meta.url), 'utf8'))
         .find(entry => entry.case === 'fragment');
@@ -3295,7 +3548,7 @@ function measureWritingViewport() {
         }))};
 }
 
-for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
+for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720}, {width: 768, height: 1024},
     {width: 390, height: 844}, {width: 640, height: 360}, {width: 390, height: 450}, {width: 320, height: 568}]) {
     test(`editing and live diagram share a viewport at ${viewport.width}x${viewport.height}`, async () => {
         const page = await liveWritingPage(viewport);
@@ -3356,10 +3609,23 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
                 const diagram = document.querySelector('#analysisPreviewGraph svg').getBoundingClientRect();
                 return editor.top >= -0.5 && diagram.top >= -0.5 && editor.bottom <= innerHeight + 0.5
                     && diagram.bottom <= innerHeight + 0.5;
+            }).catch(async error => {
+                throw new Error(JSON.stringify(await page.evaluate(measureWritingViewport)), {cause:error});
             });
             const returned = await page.evaluate(measureWritingViewport);
             assert.equal(returned.input.visibleH, returned.input.h, 'The return link brings the whole editor back into view');
             assert.equal(returned.canvas.visibleH, returned.canvas.h, 'Returning to the requirement also restores its live diagram');
+
+            // Return to the visible field from a slightly different reading position.
+            await input.evaluate(el => {
+                el.blur();
+                window.scrollBy({top:4, behavior:'instant'});
+            });
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            const readingPosition = await page.evaluate(() => scrollY);
+            const field = await input.boundingBox();
+            await page.mouse.click(field.x + 12, field.y + 12);
+            assert.equal(await page.evaluate(() => scrollY), readingPosition, 'Clicking inside a visible editor preserves the reading position');
 
             if (viewport.width === 390 && viewport.height === 844) {
                 await page.setViewportSize({width: 390, height: 450});
@@ -3480,5 +3746,67 @@ test('a suggested fragment keeps the live diagram and the editor visible while t
         await input.fill('Das Gremium ergänzt den Bericht.');
         await expect(page.locator('#analysisPreviewLayersButton')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('#analysisPreviewComponents')).toBeVisible();
+    } finally { await page.close(); }
+});
+
+for (const width of [390, 1280]) test(`decision result filtering keeps its control under the pointer and keyboard focus (${width}px)`, async () => {
+    const page = await fixture('de', width);
+    try {
+        await loadD3(page);
+        await page.addScriptTag({path: path.join(resources, 'static/js/core/taxonomy-views.js')});
+        await page.evaluate(() => {
+            const panel = document.createElement('div');
+            panel.className = 'taxonomy-browser-body';
+            panel.style.cssText = 'overflow:auto;max-height:60vh';
+            const tree = document.getElementById('taxonomyTree');
+            tree.replaceWith(panel);
+            panel.appendChild(tree);
+            let root = {code: 'leaf', name: 'Leaf', children: []};
+            const scores = {leaf: 80};
+            for (let i = 0; i < 18; i++) {
+                root = {code: 'parent-' + i, name: 'Parent', children: [root]};
+                scores[root.code] = 90;
+            }
+            window.drawDecision = analysisKey => {
+                TaxonomyViews.prepareDiagramContext(tree, {analysisKey, view: 'decision'});
+                TaxonomyViews.renderDecisionMap(tree, [root], scores);
+            };
+            window.drawDecision('one');
+        });
+        const leaves = page.locator('#dmFilterLeaves');
+        const minimum = page.locator('#dmMinScore');
+        const rows = page.locator('#decision-table-body tr');
+        await expect(rows).toHaveCount(19);
+        await expect(page.locator('#taxonomyTree')).toHaveAttribute('data-transitions-complete', 'true');
+        await leaves.focus();
+        const position = () => leaves.evaluate(box => [box.getBoundingClientRect().x, box.getBoundingClientRect().y]);
+        await leaves.evaluate(box => {
+            const panel = box.closest('.taxonomy-browser-body');
+            panel.scrollTop += box.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientHeight / 2;
+        });
+        const before = await position();
+        if (width === 390) await page.locator('label[for="dmFilterLeaves"]').click();
+        else await page.keyboard.press('Space');
+        await expect(rows).toHaveCount(1);
+        await expect(rows).toContainText('leaf');
+        assert.deepEqual(await position(), before);
+        await minimum.fill('65');
+        for (const field of [minimum, leaves]) {
+            await field.focus();
+            const previous = await position();
+            await page.evaluate(() => window.drawDecision('one'));
+            await expect(field).toBeFocused();
+            await expect(leaves).toBeChecked();
+            await expect(minimum).toHaveValue('65');
+            await expect(rows).toHaveCount(1);
+            assert.deepEqual(await position(), previous);
+        }
+        await page.locator('#businessText').focus();
+        await page.evaluate(() => window.drawDecision('two'));
+        await expect(leaves).not.toBeChecked();
+        await expect(minimum).toHaveValue('0');
+        await expect(rows).toHaveCount(19);
+        await expect(page.locator('#businessText')).toBeFocused();
+        assert.deepEqual(page.uiErrors, []);
     } finally { await page.close(); }
 });

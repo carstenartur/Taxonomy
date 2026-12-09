@@ -134,7 +134,26 @@ export async function runProposalWorkflows({ page, evidence }) {
   await loadPending(page);
   assert(await page.locator('.proposal-select').count() >= 2,
     'Bulk proposal fixture has fewer than two pending proposals');
-  await page.locator('#proposalSelectAll').check();
+  const selectAll = page.locator('#proposalSelectAll');
+  const first = page.locator('.proposal-select').first();
+  const actionPosition = () => page.locator('#bulkAcceptBtn').evaluate(button => {
+    const box = button.getBoundingClientRect();
+    const toolbar = button.parentElement.getBoundingClientRect();
+    return [box.x - toolbar.x, box.y - toolbar.y];
+  });
+  const before = await actionPosition();
+  await first.focus();
+  await page.keyboard.press('Space');
+  assert(await selectAll.evaluate(box => box.indeterminate && !box.checked), 'One pending selection must put Select all in the mixed state');
+  await selectAll.check();
+  assert(await selectAll.evaluate(box => box.checked && !box.indeterminate), 'Selecting every pending proposal must clear mixed state');
+  await first.uncheck();
+  assert(await selectAll.evaluate(box => box.indeterminate && !box.checked), 'Deselecting one row must update Select all');
+  await first.check();
+  assert(await selectAll.evaluate(box => box.checked && !box.indeterminate), 'Selecting the last row must update Select all');
+  const after = await actionPosition();
+  assert(before.every((value, index) => Math.abs(value - after[index]) < 1),
+    'Updating the selection count moved the bulk action');
   await page.locator('#bulkAcceptBtn').click();
   await waitForText('#statusArea', text => /accept/i.test(text));
   await axeState('proposals-bulk-result', '#proposalsPanel');

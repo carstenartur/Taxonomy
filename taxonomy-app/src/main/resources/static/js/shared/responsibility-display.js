@@ -6,6 +6,7 @@ window.TaxonomyResponsibilityDisplay = (function () {
     let enabled = false;
     try { enabled = window.sessionStorage.getItem(preference) === 'true'; } catch (_) { /* optional preference */ }
     let analysis = null;
+    let controlSequence = 0;
     const t = (...args) => window.TaxonomyI18n.t(...args);
 
     function unit(id, name, sourceId) {
@@ -54,8 +55,7 @@ window.TaxonomyResponsibilityDisplay = (function () {
         for (const control of document.querySelectorAll('[data-responsibility-control]')) {
             control.querySelector('input').checked = enabled;
             const status = control.querySelector('small');
-            status.textContent = enabled && control.dataset.responsibilityControl === 'analysis' && analysis?.message
-                ? t(analysis.message) : '';
+            if (status) status.textContent = enabled && analysis?.message ? t(analysis.message) : '';
         }
     }
 
@@ -77,17 +77,25 @@ window.TaxonomyResponsibilityDisplay = (function () {
     }
 
     function control(forEditor) {
+        const group = document.createElement('span');
+        group.dataset.responsibilityControl = forEditor === true ? 'editor' : 'analysis';
         const label = document.createElement('label'), box = document.createElement('input');
         label.className = 'responsibility-display-control';
-        label.dataset.responsibilityControl = forEditor === true ? 'editor' : 'analysis';
         box.type = 'checkbox'; box.checked = enabled;
         box.className = 'responsibility-display-toggle';
         box.addEventListener('change', () => setEnabled(box.checked));
         const title = document.createElement('span'); title.textContent = t('responsibility.show');
-        const status = document.createElement('small'); status.setAttribute('role', 'status');
-        if (enabled && !forEditor && analysis?.message) status.textContent = t(analysis.message);
-        label.append(box, title, status);
-        return label;
+        label.append(box, title);
+        group.append(label);
+        if (!forEditor) {
+            const status = document.createElement('small');
+            status.id = 'responsibility-display-status-' + (++controlSequence);
+            status.setAttribute('role', 'status');
+            box.setAttribute('aria-describedby', status.id);
+            if (enabled && analysis?.message) status.textContent = t(analysis.message);
+            group.append(status);
+        }
+        return group;
     }
 
     function bindAnalysis(showAffected = false) {

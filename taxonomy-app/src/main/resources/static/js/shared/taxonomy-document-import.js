@@ -45,15 +45,14 @@
     const provenanceContent = document.getElementById('provenanceContent');
 
     let uploadSequence = 0;
+    let reviewedDocument = null;
     function beginUpload() {
         const sequence = ++uploadSequence;
         const context = window.TaxonomyApiClient.captureContext();
-        return { ownsControls: () => sequence === uploadSequence,
+        reviewedDocument = null;
+        return { sourceType: typeSelect.selectedOptions?.[0]?.text, ownsControls: () => sequence === uploadSequence,
             isCurrent: () => sequence === uploadSequence && context() };
     }
-
-    let currentParseResult = null;
-    let currentAiCandidates = null;
 
     if (!uploadBtn) return; // Guard: elements not present
 
@@ -119,7 +118,8 @@
         try {
             var result = await window.ImportApi.uploadDocument(formData);
             if (!operation.isCurrent()) return;
-            currentParseResult = result;
+            reviewedDocument = {candidates:result.candidates || [], fileName:result.fileName, totalPages:result.totalPages,
+                sourceType:operation.sourceType, sourceArtifactId:result.sourceArtifactId};
 
             statusArea.innerHTML = '<span class="text-success">✅ ' +
                 i18n('docimport.success', 'Extracted {0} candidates from {1} pages.')
@@ -156,11 +156,12 @@
             var result = saved ? await window.AnalysisAdapterApi.resumeDocument(saved,{isCurrent:operation.isCurrent,onPending:pending})
                 : await window.ImportApi.extractDocumentWithAi(formData, operation.isCurrent, pending);
             if (!operation.isCurrent()) return;
-            currentAiCandidates = result.aiCandidates || [];
+            reviewedDocument = {candidates:result.aiCandidates || [], fileName:result.fileName, totalPages:result.totalPages,
+                sourceType:saved ? null : operation.sourceType, sourceArtifactId:result.sourceArtifactId};
 
             statusArea.innerHTML = '<span class="text-success">✅ ' +
                 i18n('docimport.ai.success', 'AI extracted {0} requirements from {1} pages.')
-                    .replace('{0}', currentAiCandidates.length)
+                    .replace('{0}', reviewedDocument.candidates.length)
                     .replace('{1}', result.totalPages) + '</span>';
 
             showAiExtractionResults(result);
@@ -214,7 +215,7 @@
     // ── Candidate review (rule-based) ──────────────────────────────────────────
 
     function showCandidateReview(result) {
-        reviewPanel.removeAttribute('style');
+        reviewPanel.hidden = false;
         countBadge.textContent = result.totalCandidates;
         sourceInfo.innerHTML = '<strong>' + escapeHtml(result.fileName || '') + '</strong> — ' +
             (result.mimeType || '') + ' — ' + result.totalPages + ' page(s)' +
@@ -239,7 +240,7 @@
                        (c.pageNumber ? ' (p.' + c.pageNumber + ')' : '') + '</small>' +
                 '  </label>' +
                 '</div>' +
-                '<div class="small mt-1" style="white-space:pre-wrap;">' + escapeHtml(c.text) + '</div>';
+                '<label for="cand-' + idx + '" class="doc-candidate-text small mt-1">' + escapeHtml(c.text) + '</label>';
             candidateList.appendChild(card);
         });
     }
@@ -248,7 +249,7 @@
 
     function showAiExtractionResults(result) {
         if (!aiResultPanel) return;
-        aiResultPanel.removeAttribute('style');
+        aiResultPanel.hidden = false;
 
         var aiCandidates = result.aiCandidates || [];
         var ruleBasedCount = result.ruleBased ? result.ruleBased.length : 0;
@@ -284,7 +285,7 @@
                        (c.sectionRef ? ' <span class="text-muted">' + escapeHtml(c.sectionRef) + '</span>' : '') +
                 '  </label>' +
                 '</div>' +
-                '<div class="small mt-1" style="white-space:pre-wrap;">' + escapeHtml(c.text || '') + '</div>';
+                '<label for="ai-cand-' + idx + '" class="doc-candidate-text small mt-1">' + escapeHtml(c.text || '') + '</label>';
             aiCandidateList.appendChild(card);
         });
     }
@@ -293,7 +294,7 @@
 
     function showRegulationMappingResults(result) {
         if (!regMapPanel) return;
-        regMapPanel.removeAttribute('style');
+        regMapPanel.hidden = false;
 
         var matches = result.matches || [];
 
@@ -366,8 +367,8 @@
 
     if (analyzeBtn) {
         analyzeBtn.addEventListener('click', function () {
-            if (!currentParseResult || !currentParseResult.candidates) return;
-            transferSelectedCandidates('.doc-candidate-cb', currentParseResult.candidates, function (c) {
+            if (reviewPanel.hidden || !reviewedDocument) return;
+            transferSelectedCandidates('.doc-candidate-cb', reviewedDocument, function (c) {
                 return (c.sectionHeading ? c.sectionHeading + ':\n' : '') + c.text;
             });
         });
@@ -377,19 +378,19 @@
 
     if (aiAnalyzeBtn) {
         aiAnalyzeBtn.addEventListener('click', function () {
-            if (!currentAiCandidates) return;
-            transferSelectedCandidates('.doc-ai-candidate-cb', currentAiCandidates, function (c) {
+            if (aiResultPanel.hidden || !reviewedDocument) return;
+            transferSelectedCandidates('.doc-ai-candidate-cb', reviewedDocument, function (c) {
                 return (c.sectionRef ? c.sectionRef + ':\n' : '') + c.text;
             });
         });
     }
 
-    function transferSelectedCandidates(checkboxSelector, candidates, textFn) {
+    function transferSelectedCandidates(checkboxSelector, source, textFn) {
         var selected = [];
         document.querySelectorAll(checkboxSelector + ':checked').forEach(function (cb) {
             var idx = parseInt(cb.dataset.idx, 10);
-            if (candidates[idx]) {
-                selected.push(candidates[idx]);
+            if (source.candidates[idx]) {
+                selected.push(source.candidates[idx]);
             }
         });
 
@@ -404,25 +405,24 @@
         var textarea = document.getElementById('businessText');
         if (textarea) {
             textarea.value = combinedText;
+            textarea.dispatchEvent(new Event('input', {bubbles:true}));
         }
 
-        if (currentParseResult) {
-            updateProvenanceDisplay(currentParseResult, selected.length);
-        }
+        updateProvenanceDisplay(source, selected.length);
 
         statusArea.innerHTML = '<span class="text-success">✅ ' +
             i18n('docimport.transferred', '{0} candidate(s) transferred to analysis.')
                 .replace('{0}', selected.length) + '</span>';
 
-        if (textarea) textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (textarea) textarea.focus();
     }
 
     // ── Helper: hide all result panels ─────────────────────────────────────────
 
     function hideAllResultPanels() {
-        if (reviewPanel) reviewPanel.style.display = 'none';
-        if (aiResultPanel) aiResultPanel.style.display = 'none';
-        if (regMapPanel) regMapPanel.style.display = 'none';
+        if (reviewPanel) reviewPanel.hidden = true;
+        if (aiResultPanel) aiResultPanel.hidden = true;
+        if (regMapPanel) regMapPanel.hidden = true;
     }
 
     // ── Provenance display ─────────────────────────────────────────────────────
@@ -433,9 +433,9 @@
             '<div class="small">' +
             '<strong>' + i18n('provenance.source', 'Source') + ':</strong> ' + escapeHtml(result.fileName || '') + '<br>' +
             '<strong>' + i18n('provenance.type', 'Type') + ':</strong> ' +
-                escapeHtml(document.getElementById('docImportType')?.selectedOptions?.[0]?.text || '') + '<br>' +
+                escapeHtml(result.sourceType || '—') + '<br>' +
             '<strong>' + i18n('provenance.artifact', 'Artifact ID') + ':</strong> ' + (result.sourceArtifactId || '—') + '<br>' +
-            '<strong>' + i18n('provenance.candidates', 'Candidates') + ':</strong> ' + candidateCount + ' selected<br>' +
+            '<strong>' + i18n('provenance.candidates', 'Candidates') + ':</strong> ' + candidateCount + '<br>' +
             '<strong>' + i18n('provenance.pages', 'Pages') + ':</strong> ' + result.totalPages +
             '</div>';
     }

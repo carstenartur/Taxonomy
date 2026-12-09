@@ -12,7 +12,9 @@
         container._taxRestoreNodeFocus = !!(focused && container.contains(focused)
             && focused.getAttribute('data-diagram-node'));
         container._taxRestoreControlFocus = null;
-        if (focused && container.contains(focused) && focused.closest && focused.closest('.tax-diagram-controls')) {
+        if (focused && container.contains(focused) && focused.closest?.('.decision-filter')) {
+            container._taxRestoreControlFocus = {id: focused.id};
+        } else if (focused && container.contains(focused) && focused.closest && focused.closest('.tax-diagram-controls')) {
             var controls = Array.from(container.querySelectorAll('.tax-diagram-controls button, .tax-diagram-controls input, .tax-diagram-controls select'));
             container._taxRestoreControlFocus = {index: controls.indexOf(focused), tag: focused.tagName,
                 className: focused.className, text: focused.tagName === 'BUTTON' ? focused.textContent : ''};
@@ -23,6 +25,11 @@
         var saved = container._taxRestoreControlFocus;
         container._taxRestoreControlFocus = null;
         if (!saved) { return; }
+        if (saved.id) {
+            const field = document.getElementById(saved.id);
+            if (field && container.contains(field)) field.focus({preventScroll: true});
+            return;
+        }
         var controls = Array.from(container.querySelectorAll('.tax-diagram-controls button, .tax-diagram-controls input, .tax-diagram-controls select'));
         var matching = controls.find(function (control) {
             return control.tagName === saved.tag && control.className === saved.className
@@ -2018,7 +2025,7 @@
 
         if (data.length === 0) {
             appendContainerHeadings(container, data, scores);
-            renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, rankMap);
+            renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, readState);
             container.setAttribute('data-view-rendered', 'decision');
             return;
         }
@@ -2327,7 +2334,7 @@
 
         // ── Results table ────────────────────────────────────────────────────
         if (review) renderReviewTable(container, data, scores);
-        else renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, rankMap);
+        else renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, readState);
         if (svg && decisionNavigation) {
             restoreDiagramViewport(readState, svg, decisionZoom, root, nodePosition, svgWrapper, container);
             bindDiagramReadState(container, readState, {root: root, surface: svg.node(), navigation: decisionNavigation,
@@ -2370,7 +2377,7 @@
     /**
      * Render the Decision Map results table (Top-N scored nodes with filters).
      */
-    function renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, rankMap) {
+    function renderDecisionTable(container, allScored, nameMap, pathMap, levelMap, isLeafSet, readState) {
         if (!allScored || allScored.length === 0) { return; }
 
         var RANK_EMOJIS = ['', '\uD83E\uDD47', '\uD83E\uDD48', '\uD83E\uDD49'];
@@ -2439,18 +2446,29 @@
             }
         }
 
-        renderRows(false, 0);
-
-        var leavesChk = document.getElementById('dmFilterLeaves');
-        var minScoreInput = document.getElementById('dmMinScore');
-        function onFilterChange() {
-            renderRows(
-                leavesChk ? leavesChk.checked : false,
-                Number(minScoreInput ? minScoreInput.value : '0') || 0
-            );
+        var leavesChk = filterDiv.querySelector('#dmFilterLeaves');
+        var minScoreInput = filterDiv.querySelector('#dmMinScore');
+        leavesChk.checked = readState.leavesOnly === true;
+        minScoreInput.value = readState.minimumScore ?? '0';
+        function applyFilters() {
+            tableWrapper.style.setProperty('--decision-table-reading-space', (readState.tableSpace || 0) + 'px');
+            readState.leavesOnly = leavesChk.checked;
+            readState.minimumScore = minScoreInput.value;
+            renderRows(leavesChk.checked, Number(minScoreInput.value) || 0);
         }
-        if (leavesChk) { leavesChk.addEventListener('change', onFilterChange); }
-        if (minScoreInput) { minScoreInput.addEventListener('input', onFilterChange); }
+        function onFilterChange() {
+            // Removing the final rows can clamp the panel or document scroll position.
+            // Retain just the visible space below the filters in that scrolled viewport.
+            const panel = container.closest('.taxonomy-browser-body');
+            const bottom = Math.max(panel?.scrollTop > 0 ? panel.getBoundingClientRect().bottom : 0,
+                window.scrollY > 0 ? window.innerHeight : 0);
+            const box = tableWrapper.getBoundingClientRect();
+            readState.tableSpace = Math.max(0, Math.ceil(Math.min(box.height, bottom - box.top)));
+            applyFilters();
+        }
+        applyFilters();
+        leavesChk.addEventListener('change', onFilterChange);
+        minScoreInput.addEventListener('input', onFilterChange);
     }
 
     // ── Canvas Tree Renderer (Phase 1) ────────────────────────────────────────
