@@ -211,22 +211,8 @@
                 window.TaxonomyOnboarding.syncTaskProgress();
             }
             if (next.dataset.action === 'analyze') {
+                // Onboarding owns the label and distinguishes first run, changed input and retry.
                 next.dataset.action = 'copilot';
-                var input = document.getElementById('businessText');
-                var status = document.getElementById('statusArea');
-                var stale = Boolean(input && input.classList.contains('stale-results'));
-                var error = /error|failed|unavailable|503|fehler|fehlgeschlagen|nicht verfügbar/i
-                    .test(status ? status.textContent || '' : '');
-                next.textContent = stale
-                    ? text('analysis.task.next.update',
-                        'Änderung mit Copilot neu verarbeiten',
-                        'Run Copilot again for the change')
-                    : error
-                        ? text('analysis.task.next.retry',
-                            'Fehler prüfen und Copilot erneut starten',
-                            'Review the error and retry Copilot')
-                        : text('analysis.task.next.run',
-                            'Copilot starten', 'Run Copilot');
             }
         }
         previousCopilotBusy = busy;

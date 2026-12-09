@@ -251,3 +251,31 @@ test('unknown score codes still show the existing unavailable state without a fa
     assert.equal(h.elements.taskGuidance.getAttribute('role'), 'status');
     assert.equal(h.elements.taskNextAction.dataset.action, 'review-results');
 });
+
+test('task offers a first run after unrelated workspace errors and a retry after an actual analysis failure', () => {
+    const h = harness();
+    h.elements.statusArea.textContent = 'Der Arbeitsbereich ist nicht verfügbar (503).';
+    h.sync();
+    assert.equal(h.elements.taskNextAction.textContent, 'analysis.task.next.run');
+    h.state.lastAnalysisStatus = 'ERROR';
+    h.elements.statusArea.textContent = '';
+    h.sync();
+    assert.equal(h.elements.taskStageAnalyze.dataset.state, 'error');
+    assert.equal(h.elements.taskNextAction.textContent, 'analysis.task.next.retry');
+});
+
+test('a disabled analysis command during workspace startup is distinct from an active run', () => {
+    const h = harness();
+    h.elements.analyzeBtn.disabled = true;
+    h.sync();
+    assert.equal(h.elements.taskNextAction.disabled, true);
+    assert.equal(h.elements.taskNextAction.textContent, 'analysis.task.next.unavailable');
+    h.elements.analyzeSpinner.className = '';
+    h.sync();
+    assert.equal(h.elements.taskNextAction.textContent, 'analysis.task.next.running');
+    h.elements.analyzeBtn.disabled = false;
+    h.elements.analyzeSpinner.className = 'd-none';
+    h.sync();
+    assert.equal(h.elements.taskNextAction.disabled, false);
+    assert.equal(h.elements.taskNextAction.textContent, 'analysis.task.next.run');
+});

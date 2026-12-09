@@ -93,12 +93,10 @@ export async function runImportWorkflows({ page, evidence }) {
         statusText: text,
         statusHtml: status.innerHTML,
         mode: selected?.value || null,
-        panelStyle: panel?.getAttribute('style'),
+        panelHidden: panel?.hidden,
         panelClass: panel?.className,
         panelAriaHidden: panel?.getAttribute('aria-hidden'),
-        semanticsLoaded: Boolean(window.TaxonomyUiSemantics),
-        statusObserved: status.dataset.resultPanelObserved || null,
-        lifecycleObserved: document.getElementById('docImportUploadBtn')?.dataset.resultLifecycleObserved || null
+        semanticsLoaded: Boolean(window.TaxonomyUiSemantics)
       };
     }, null, { timeout: 15_000 });
     outcome = await outcomeHandle.jsonValue();
@@ -112,12 +110,10 @@ export async function runImportWorkflows({ page, evidence }) {
         statusText: (status?.textContent || '').trim(),
         statusHtml: status?.innerHTML || null,
         mode: selected?.value || null,
-        panelStyle: panel?.getAttribute('style'),
+        panelHidden: panel?.hidden,
         panelClass: panel?.className,
         panelAriaHidden: panel?.getAttribute('aria-hidden'),
-        semanticsLoaded: Boolean(window.TaxonomyUiSemantics),
-        statusObserved: status?.dataset.resultPanelObserved || null,
-        lifecycleObserved: document.getElementById('docImportUploadBtn')?.dataset.resultLifecycleObserved || null
+        semanticsLoaded: Boolean(window.TaxonomyUiSemantics)
       };
     });
     throw new Error(`Document upload UI did not settle; network=${JSON.stringify(network)}, outcome=${JSON.stringify(outcome)}; ${error}`);

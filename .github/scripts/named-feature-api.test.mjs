@@ -824,6 +824,28 @@ test('the actual import catch and finally handlers leave a newer upload status a
 });
 
 
+test('switching import method while an upload is pending discards the old review and releases the controls', async () => {
+  const pending = deferred();
+  const nodes = new Map();
+  for (const id of ['docImportUploadBtn', 'docImportFile', 'docImportTitle', 'docImportType',
+    'docImportSpinner', 'docImportStatus', 'docCandidateReviewPanel']) nodes.set(id, node());
+  nodes.get('docImportFile').files = [new Blob(['fixture'])];
+  const app = boot(() => pending.promise, {nodes});
+  const mode = node();
+  app.document.querySelectorAll = selector => selector === 'input[name="importMode"]' ? [mode] : [];
+  app.load('shared/taxonomy-document-import.js');
+  const button = nodes.get('docImportUploadBtn');
+  const uploading = button.handlers.get('click')();
+  assert.equal(button.disabled, true);
+  mode.handlers.get('change')();
+  assert.equal(button.disabled, false);
+  assert.equal(nodes.get('docImportSpinner').classList.contains('d-none'), true);
+  pending.resolve(Response.json({candidates: [], totalCandidates: 0, totalPages: 1}));
+  await uploading;
+  assert.equal(nodes.get('docCandidateReviewPanel').hidden, true);
+  assert.equal(nodes.get('docImportStatus').textContent, '');
+});
+
 const actualClients = {
   Import: app => app.window.ImportApi.uploadDocument(new FormData()),
   Analysis: app => app.window.AnalysisApi.analyzeGap({scores: {}}, selectedAnalysisSource(app)),

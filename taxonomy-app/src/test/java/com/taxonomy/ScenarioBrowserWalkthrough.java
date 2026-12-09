@@ -132,9 +132,18 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
             for (var size : List.of(new Dimension(1366, 768), new Dimension(390, 844))) {
                 cdp.executeCdpCommand("Emulation.setDeviceMetricsOverride", Map.of("width", size.getWidth(), "height", size.getHeight(),
                         "deviceScaleFactor", 1, "mobile", size.getWidth() == 390));
-                // Reopen by the ordinary writer control, from a populated text field.
-                click(By.id("analysisPreviewLive"));
-                click(By.id("analysisPreviewLive"));
+                // Reopening retains the switch's position. Returning to the editor explicitly frames the diagram.
+                By liveSwitch = By.id("analysisPreviewLive");
+                click(liveSwitch);
+                var control = driver.findElement(liveSwitch);
+                String bounds = "const r=arguments[0].getBoundingClientRect();return [r.x,r.y,scrollY]";
+                Object position = driver.executeScript(bounds, control);
+                click(liveSwitch);
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("#analysisPreviewGraph [data-node-id]")));
+                assertThat(driver.switchTo().activeElement()).isEqualTo(control);
+                assertThat(driver.executeScript(bounds, control)).as("Opening the live diagram keeps its switch in place").isEqualTo(position);
+                click(By.cssSelector("#analysisPreview .analysis-preview-input-link"));
+                assertThat(driver.switchTo().activeElement()).isEqualTo(editor);
                 wait.until(browser -> Boolean.TRUE.equals(driver.executeScript("""
                         const graph=document.querySelector('#analysisPreviewGraph:not([hidden]) svg');
                         if (!graph || !graph.querySelector('[data-node-id]')) return false;

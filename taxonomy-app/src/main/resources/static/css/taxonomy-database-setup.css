@@ -11,7 +11,13 @@
 .database-setup-dialog:not([open]) { display: none; }
 .database-setup-dialog [hidden] { display: none !important; }
 .database-setup-dialog[open] { display: flex; flex-direction: column; }
+.database-setup-dialog:has([data-database-step="1"]:not([hidden])) { margin-block: 1rem auto; }
+.database-setup-body::after { content: ''; display: block; height: var(--database-setup-edit-space, 0); }
 .database-setup-dialog::backdrop { background: #0009; }
+/* The alternative transport details occupy the same row, including when a translation wraps. */
+.database-setup-transport { display: grid; }
+.database-setup-transport > * { grid-area: 1 / 1; align-self: start; }
+.database-setup-transport > [hidden] { display: block !important; visibility: hidden; }
 .database-setup-heading, .database-setup-footer {
     display: flex;
     align-items: center;
@@ -21,7 +27,7 @@
 }
 .database-setup-heading { justify-content: space-between; border-bottom: 1px solid var(--bs-border-color, #bbb); }
 .database-setup-footer { flex-wrap: wrap; border-top: 1px solid var(--bs-border-color, #bbb); }
-.database-setup-body { overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 1.5rem; }
+.database-setup-body { overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; padding: 1.25rem 1.5rem; }
 .database-setup-steps { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; padding: 0; }
 .database-setup-steps li { border-bottom: 3px solid transparent; padding: .25rem 0; }
 .database-setup-steps [aria-current="step"] { border-color: var(--bs-primary); font-weight: 700; }

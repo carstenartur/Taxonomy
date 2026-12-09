@@ -2550,14 +2550,16 @@
             return;
         }
 
-        const hasPending = proposals.some(function (p) { return p.status === 'PENDING'; });
+        const pendingCount = proposals.reduce((count, p) => p.status === 'PENDING' ? count + 1 : count, 0);
+        const hasPending = pendingCount > 0;
 
         let html = '';
 
         // Bulk actions bar (only for pending proposals)
         if (hasPending) {
             html += '<div class="bulk-actions-bar" id="bulkActionsBar">' +
-                '<span class="bulk-count" id="bulkCount">' + t('browse.proposals.selected', 0) + '</span>' +
+                '<span class="bulk-count" data-count-capacity="' + escapeHtml(t('browse.proposals.selected', pendingCount)) + '">' +
+                '<output id="bulkCount">' + escapeHtml(t('browse.proposals.selected', 0)) + '</output></span>' +
                 '<button class="btn btn-sm btn-accept" id="bulkAcceptBtn" disabled>' + t('browse.proposals.accept.selected') + '</button>' +
                 '<button class="btn btn-sm btn-reject" id="bulkRejectBtn" disabled>' + t('browse.proposals.reject.selected') + '</button>' +
                 '</div>';
@@ -2642,7 +2644,8 @@
             if (hasPending) {
                 html += '<td>';
                 if (isPending) {
-                    html += '<input type="checkbox" class="proposal-select" data-id="' + p.id + '" aria-label="Select proposal ' + p.id + '">';
+                    html += '<input type="checkbox" class="proposal-select" data-id="' + p.id + '" aria-label="' +
+                        escapeHtml(t('browse.proposals.select.row', p.id)) + '">';
                 }
                 html += '</td>';
             }
@@ -2664,7 +2667,7 @@
 
         // Attach bulk action event listeners
         if (hasPending) {
-            attachBulkListeners();
+            attachBulkListeners(container);
         }
     }
 
@@ -2832,29 +2835,31 @@
         }
     }
 
-    function attachBulkListeners() {
-        var selectAll = document.getElementById('proposalSelectAll');
-        var bulkAccept = document.getElementById('bulkAcceptBtn');
-        var bulkReject = document.getElementById('bulkRejectBtn');
+    function attachBulkListeners(container) {
+        const selectAll = container.querySelector('#proposalSelectAll');
+        if (!selectAll) return;
+        const bulkAccept = container.querySelector('#bulkAcceptBtn');
+        const bulkReject = container.querySelector('#bulkRejectBtn');
+        const countEl = container.querySelector('#bulkCount');
+        const boxes = container.querySelectorAll('.proposal-select');
 
         function updateBulkCount() {
-            var checked = document.querySelectorAll('.proposal-select:checked');
-            var countEl = document.getElementById('bulkCount');
-            if (countEl) countEl.textContent = t('browse.proposals.selected', checked.length);
-            if (bulkAccept) bulkAccept.disabled = checked.length === 0;
-            if (bulkReject) bulkReject.disabled = checked.length === 0;
+            const count = container.querySelectorAll('.proposal-select:checked').length;
+            selectAll.checked = count === boxes.length;
+            selectAll.indeterminate = count > 0 && count < boxes.length;
+            countEl.textContent = t('browse.proposals.selected', count);
+            bulkAccept.disabled = count === 0;
+            bulkReject.disabled = count === 0;
         }
 
-        if (selectAll) {
-            selectAll.addEventListener('change', function () {
-                document.querySelectorAll('.proposal-select').forEach(function (cb) {
-                    cb.checked = selectAll.checked;
-                });
-                updateBulkCount();
+        selectAll.addEventListener('change', function () {
+            boxes.forEach(function (cb) {
+                cb.checked = selectAll.checked;
             });
-        }
+            updateBulkCount();
+        });
 
-        document.querySelectorAll('.proposal-select').forEach(function (cb) {
+        boxes.forEach(function (cb) {
             cb.addEventListener('change', updateBulkCount);
         });
 
