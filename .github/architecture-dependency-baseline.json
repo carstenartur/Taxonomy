@@ -27,7 +27,7 @@
       "fromPackage": "com.taxonomy.analysis.catalogue",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.relations",
-      "classDependencyCount": 11
+      "classDependencyCount": 14
     },
     {
       "fromContext": "analysis",
