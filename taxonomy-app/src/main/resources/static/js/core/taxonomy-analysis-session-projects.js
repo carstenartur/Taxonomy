@@ -453,7 +453,12 @@
                 function applyKey(key) {
                     if (parts.dialog.open && generation === keyGeneration && projectSelect.value === projectId
                             && !keyEdited && keyInput.value === previousKey && current()) {
-                        keyInput.value = key;
+                        if (keyInput.value !== key) {
+                            keyInput.value = key;
+                            // Intake captures the complete form. Notify it when a delayed
+                            // suggestion changes metadata during an in-flight text review.
+                            keyInput.dispatchEvent(new Event('change', {bubbles:true}));
+                        }
                     }
                 }
 

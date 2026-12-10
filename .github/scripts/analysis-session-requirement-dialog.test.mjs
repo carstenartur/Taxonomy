@@ -94,7 +94,7 @@ function harness(projects = [{id: 1, projectKey: 'P1', title: 'One'}, {id: 2, pr
     location: {pathname: '/', search: '', assign() {}},
     setTimeout() {}, clearTimeout() {}
   };
-  const context = vm.createContext({window, document, TextEncoder, Uint8Array, Uint32Array, DataView});
+  const context = vm.createContext({window, document, Event, TextEncoder, Uint8Array, Uint32Array, DataView});
   vm.runInContext(intakeSource, context, {filename: 'requirement-intake.js'});
   vm.runInContext(projectsSource, context, {filename: 'taxonomy-analysis-session-projects.js'});
   function controls() {
