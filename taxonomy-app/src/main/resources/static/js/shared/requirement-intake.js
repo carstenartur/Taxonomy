@@ -50,11 +50,14 @@
     }
     function node(tag, text) { var value = document.createElement(tag); if (text !== undefined) value.textContent = text; return value; }
     function updateSubmitLabel(state) {
+        var enabled = state.options.enabled?.() !== false;
+        var reviewing = Boolean(state.pending || state.reviewAttempt);
+        state.section.hidden = !enabled;
+        state.section.setAttribute('aria-busy',String(enabled && reviewing));
         var submit = state.options.submitElement || state.form.querySelector?.('button[type="submit"]');
         if (!submit) return;
-        var enabled = state.options.enabled?.() !== false;
-        state.section.hidden = !enabled;
         submit.dataset.intakeLabel = !enabled ? state.options.inactiveSubmitLabel
+            : reviewing ? label('Reviewing text…','Text wird geprüft…')
             : state.selected ? label('Save selection','Auswahl speichern') : label('Review text','Text prüfen');
         var value = submit.dataset.intakePendingLabel || submit.dataset.intakeLabel;
         submit.textContent = value; submit.setAttribute('aria-label',value);
@@ -72,7 +75,11 @@
             if(!value)delete submit.dataset.intakeIdleLabel;
         }
     }
-    function cancel(state) { state.cancellation++; state.selected=null; updateSubmitLabel(state); if (state.choose) { state.choose(null); state.choose = null; } }
+    function cancel(state) {
+        state.cancellation++; state.selected=null; state.reviewAttempt=null;
+        updateSubmitLabel(state);
+        if (state.choose) { state.choose(null); state.choose = null; }
+    }
     function invalidate(state) {
         state.generation++; state.response = null; state.pending = null; state.commandCapture = null; cancel(state);
         state.section.replaceChildren(node('p', label('Review updates when the text is ready.', 'Die Prüfung wird nach der Texteingabe aktualisiert.')));
@@ -110,7 +117,7 @@
         submit?.addEventListener('click', function (event) {
             if (state.selected || submit.dataset.intakePendingLabel || options.enabled?.() === false) return;
             event.preventDefault();
-            showReview(state);
+            if (!state.reviewAttempt) showReview(state);
         });
         options.textElement.addEventListener('input',function () {
             if (options.textElement.value.trim()) clearFieldError(options.textElement);
@@ -126,7 +133,7 @@
         if (dialog) ['close','cancel','hidden.bs.modal'].forEach(function (event) {
             dialog.addEventListener(event,function () {
                 clearFieldError(options.textElement);
-                cancel(state);
+                invalidate(state);
             });
         });
         review(state); return state;
@@ -179,7 +186,13 @@
             state.response = {capture:capture,value:response}; render(state,response,capture); return response;
         });
         state.pending = {capture:capture,promise:promise};
-        promise.finally(function () { if (state.pending?.promise === promise) state.pending = null; });
+        updateSubmitLabel(state);
+        promise.finally(function () {
+            if (state.pending?.promise === promise) {
+                state.pending = null;
+                updateSubmitLabel(state);
+            }
+        });
         return promise;
     }
     function choose(state,choice,candidate,capture,response) {
@@ -364,14 +377,25 @@
 
     async function showReview(state) {
         if (!hasReviewText(state.options.textElement)) return;
-        window.clearTimeout(state.timer);
         // An explicit retry can recover a failed lookup for unchanged text.
         if (state.response && state.response.value.status !== 'COMPLETE') state.response = null;
-        var cancellation = state.cancellation;
         state.section.focus();
-        await review(state);
-        if (state.cancellation === cancellation && document.activeElement === state.section) {
-            state.section.scrollIntoView?.({block:'start'});
+        // Focusing the review can commit a text control's native change event.
+        window.clearTimeout(state.timer);
+        var cancellation = state.cancellation;
+        var attempt = {};
+        state.reviewAttempt = attempt;
+        updateSubmitLabel(state);
+        try {
+            await review(state);
+            if (state.cancellation === cancellation && document.activeElement === state.section) {
+                state.section.scrollIntoView?.({block:'start'});
+            }
+        } finally {
+            if (state.reviewAttempt === attempt) {
+                state.reviewAttempt = null;
+                updateSubmitLabel(state);
+            }
         }
     }
 

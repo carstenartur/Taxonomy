@@ -2,6 +2,7 @@
  * one optimistic draft fixture. This does not replace backend/auth acceptance. */
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -13,6 +14,70 @@ before(async () => {
     ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}) });
 });
 after(async () => { await browser?.close(); });
+
+test('same-architecture requirement review survives a late automatic key suggestion', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 600 } });
+  const failures = [];
+  page.on('pageerror', error => failures.push(error.message));
+  try {
+    await page.setContent('<html lang="de"><body><textarea id="businessText">Die Meldungen müssen archiviert werden.</textarea></body></html>');
+    await page.evaluate(() => {
+      const source = {repositoryId:'repo', workspaceId:'work', branch:'draft'};
+      const labels = {requirementDialogTitle:'Anforderung zur selben Architektur hinzufügen',
+        project:'Projekt', requirementKey:'Anforderungskennung', requirementTitle:'Titel',
+        requirementText:'Anforderungstext', cancel:'Abbrechen', create:'Erstellen', saving:'Speichern…'};
+      window.__TaxonomyAnalysisSessionContext = {
+        S:{}, runtime:{initialized:true}, language:() => 'de', text:key => labels[key] || key,
+        businessTextElement:() => document.getElementById('businessText'),
+        showActionAlert() {},
+        jsonRequest(path) {
+          if (path === '/api/projects') return Promise.resolve([{id:7, projectKey:'P7', title:'Meldewesen'}]);
+          return new Promise(resolve => { window.finishKey = resolve; });
+        }
+      };
+      window.TaxonomyApiClient = {captureContext:() => () => true};
+      window.TaxonomyArchitectureWorkflow = {getScope:() => source};
+      window.TaxonomyArchitectureWorkspace = {getSource:() => source};
+      window.TaxonomyArchitectureLifecycle = {ready:async () => ({context:source})};
+      window.reviewRequests = [];
+      window.TaxonomyArchitectureLifecycleApi = {
+        reviewRequirementIntake(request) {
+          window.reviewRequests.push(request);
+          return new Promise(resolve => { window.finishReview = resolve; });
+        }
+      };
+    });
+    for (const file of ['shared/requirement-intake.js','core/taxonomy-analysis-session-projects.js'])
+      await page.addScriptTag({path:path.join(resources, 'static/js', file)});
+    await page.evaluate(() => window.TaxonomyAnalysisSession.addAsRequirement({preserveDraft:true}));
+    const dialog = page.locator('dialog[open]');
+    const section = dialog.getByRole('region', {name:'Anforderungsprüfung'});
+    await dialog.locator('button[type="submit"]').click();
+    await page.waitForFunction(() => window.reviewRequests.length === 1);
+    assert.equal(await dialog.getByRole('button', {name:'Text wird geprüft…', exact:true}).count(), 1);
+    assert.equal(await section.getAttribute('aria-busy'), 'true');
+    await dialog.getByRole('button', {name:'Text wird geprüft…', exact:true}).click();
+    assert.equal(await page.evaluate(() => window.reviewRequests.length), 1,
+      'Repeated review clicks share the pending lookup and never submit a save');
+    await page.evaluate(() => window.finishKey([{requirementKey:'REQ-005'}]));
+    assert.equal(await dialog.getByLabel('Anforderungskennung', {exact:true}).inputValue(), 'REQ-006');
+    const response = {status:'COMPLETE', scope:{repositoryId:'repo', workspaceId:'work', branch:'draft'}, candidates:[],
+      inputHash:createHash('sha256').update('Die Meldungen müssen archiviert werden.').digest('hex')};
+    await page.evaluate(response => window.finishReview(response), response);
+    // The automatic metadata update must either retain a matching review or
+    // schedule a fresh one; it must never leave the completed lookup invisible.
+    await page.waitForFunction(() => window.reviewRequests.length === 2, null, {timeout:3000});
+    assert.equal(await dialog.getByRole('button', {name:'Text wird geprüft…', exact:true}).count(), 1);
+    assert.equal(await section.getAttribute('aria-busy'), 'true');
+    await dialog.getByRole('button', {name:'Text wird geprüft…', exact:true}).click();
+    assert.equal(await page.evaluate(() => window.reviewRequests.length), 2);
+    await page.evaluate(response => window.finishReview(response), response);
+    await section.getByRole('button', {name:'Separate neue Anforderung erstellen', exact:true}).waitFor({timeout:3000});
+    assert.equal(await dialog.getByRole('button', {name:'Text prüfen', exact:true}).count(), 1);
+    assert.equal(await section.getAttribute('aria-busy'), 'false');
+    assert.deepEqual(failures, []);
+  } finally { await page.close(); }
+});
 
 test('two pages can open and observe the same running draft without writes or conflicts', async () => {
   const context = await browser.newContext();
@@ -209,6 +274,7 @@ test('Text prüfen reviews the current text independently of required save field
       await review.click();
       await section.getByText('Die Prüfung ist unvollständig', {exact:false}).waitFor({timeout:4000});
       assert.equal(await page.evaluate(() => window.reviewed.length), attempt);
+      assert.equal(await section.getAttribute('aria-busy'), 'false');
       assert.equal(await section.evaluate(el => el.contains(document.activeElement)), true);
       assert.deepEqual(await page.evaluate(() => window.commands), []);
     }

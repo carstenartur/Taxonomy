@@ -75,6 +75,39 @@ test('pending retry retains visible and accessible priority over newer intake la
   h.api.setPendingLabel(h.form,null);
   assert.equal(submit.textContent,'Review text');assert.equal(submit['aria-label'],'Review text');
 });
+test('active replacement reviews own the busy state until failure or dialog cancellation',async()=>{
+  const requests=[];
+  const h=harness(()=>new Promise((resolve,reject)=>requests.push({resolve,reject})));
+  const submit=new Element('button');submit.type='submit';h.form.append(h.input,submit);
+  h.input.value='candidate';
+  const state=h.api.attach(h.form,{textElement:h.input,projectId:7});
+  assert.equal(submit.textContent,'Reviewing text…');
+  assert.equal(state.section.getAttribute('aria-busy'),'true');
+
+  h.input.value='Changed text';h.input.dispatch('input');h.flushTimers();
+  assert.equal(requests.length,2);
+  requests[0].resolve(completedReview({repositoryId:'repo',workspaceId:'work',branch:'draft'}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(submit.textContent,'Reviewing text…','A superseded response must not clear the active request state');
+  assert.equal(state.section.getAttribute('aria-busy'),'true');
+  requests[1].reject(new Error('Unavailable service'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(state.response.value.status,'UNAVAILABLE');
+  assert.equal(submit.textContent,'Review text');
+  assert.equal(state.section.getAttribute('aria-busy'),'false');
+
+  h.input.value='Another edit';h.input.dispatch('input');h.flushTimers();
+  assert.equal(requests.length,3);
+  assert.equal(state.section.getAttribute('aria-busy'),'true');
+  h.dialog.dispatch('cancel');
+  assert.equal(submit.textContent,'Review text');
+  assert.equal(state.section.getAttribute('aria-busy'),'false');
+  requests[2].resolve(completedReview({repositoryId:'repo',workspaceId:'work',branch:'draft'}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(state.response,null);
+  assert.equal(state.pending,null);
+  assert.equal(state.section.getAttribute('aria-busy'),'false');
+});
 test('native change on blur keeps an exact review while a real form change refreshes it',async()=>{
   const active={repositoryId:'repo',workspaceId:'work',branch:'draft'};
   let requests=0;
