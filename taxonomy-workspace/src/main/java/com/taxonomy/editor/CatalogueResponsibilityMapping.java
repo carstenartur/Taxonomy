@@ -28,7 +28,7 @@ final class CatalogueResponsibilityMapping {
     record Issue(int rowNumber, String code, String value) {}
     record Change(String code, String organization) {}
     record Mapping(List<ArchitectureOrganization> newOrganizations, List<SetCatalogueResponsibility> assignments,
-                   int unchanged, List<Issue> issues, List<Change> changes) {}
+                   int unchanged, List<Issue> issues, List<Change> changes, List<Issue> skipped) {}
 
     private static final Pattern LEADING_ID = Pattern.compile("[\\p{L}\\p{N}_.-]+");
     private static final Pattern HYPHENATED_TITLE = Pattern.compile("[\\p{L}][\\p{L}-]*");
@@ -45,6 +45,10 @@ final class CatalogueResponsibilityMapping {
     }
 
     static Mapping plan(CatalogueDirectory directory, List<SelectedRow> rows) {
+        return plan(directory, rows, false);
+    }
+
+    static Mapping plan(CatalogueDirectory directory, List<SelectedRow> rows, boolean skipUnknownTaxonomyIds) {
         var units = new Units(directory.organizations());
         var catalogue = new HashMap<String, Set<String>>();
         directory.catalogue().forEach(n -> addLabel(catalogue, n.code(), n.code()));
@@ -52,12 +56,16 @@ final class CatalogueResponsibilityMapping {
         directory.assignments().forEach(a -> current.put(a.code(), a.organizationId()));
         var inputs = new ArrayList<Input>();
         var issues = new ArrayList<Issue>();
+        var skipped = new ArrayList<Issue>();
         for (var row : rows) {
             if (row.organization().isBlank()) continue;
             var code = leadingCode(row.taxonomyId(), catalogue);
             if (code.size() != 1) {
-                String issue = code.isEmpty() ? "UNKNOWN_TAXONOMY_ID" : "AMBIGUOUS_TAXONOMY_ID";
-                issues.add(new Issue(row.rowNumber(), issue, row.taxonomyId()));
+                String issueCode = code.isEmpty() ? "UNKNOWN_TAXONOMY_ID" : "AMBIGUOUS_TAXONOMY_ID";
+                var issue = new Issue(row.rowNumber(), issueCode, row.taxonomyId());
+                if (skipUnknownTaxonomyIds && code.isEmpty()) skipped.add(issue);
+                else issues.add(issue);
+                // Excluded rows must never create organizations or affect other rows' name resolution.
                 continue;
             }
             inputs.add(new Input(row.rowNumber(), code.iterator().next(), row.organization().strip()));
@@ -95,9 +103,11 @@ final class CatalogueResponsibilityMapping {
             }
         }
         issues.sort(Comparator.comparingInt(Issue::rowNumber));
+        skipped.sort(Comparator.comparingInt(Issue::rowNumber));
         var sample = changes.stream().limit(20)
                 .map(a -> new Change(a.code(), units.exportLabel(a.organizationId()))).toList();
-        return new Mapping(List.copyOf(units.created), List.copyOf(changes), unchanged, List.copyOf(issues), sample);
+        return new Mapping(List.copyOf(units.created), List.copyOf(changes), unchanged, List.copyOf(issues), sample,
+                List.copyOf(skipped));
     }
 
     private static Set<String> leadingCode(String value, Map<String, Set<String>> catalogue) {

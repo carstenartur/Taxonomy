@@ -222,6 +222,8 @@ public class ArchitectureEditorController {
             @RequestParam int organizationColumn,
             @Parameter(description = "Whether to treat the first nonempty worksheet row as a header.")
             @RequestParam boolean header,
+            @Parameter(description = "Explicitly omit rows whose taxonomy ID is absent from the selected catalogue. Skipped rows are reported; ambiguous IDs, organizations and conflicting assignments remain blocking.")
+            @RequestParam(defaultValue = "false") boolean skipUnknownTaxonomyIds,
             @Parameter(description = "Required ETag for the exact semantic revision displayed in the editor.", required = true)
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Parameter(description = "Unsupported for workbook imports. Supplying this header rejects the request.")
@@ -230,7 +232,7 @@ public class ArchitectureEditorController {
         var document = editableWorkbookDocument(repository, context);
         try (var stream = file.getInputStream()) {
             var rows = CatalogueResponsibilityWorkbook.read(stream).select(idColumn, organizationColumn, header);
-            var mapping = CatalogueResponsibilityMapping.plan(directory(document, true), rows);
+            var mapping = CatalogueResponsibilityMapping.plan(directory(document, true), rows, skipUnknownTaxonomyIds);
             return documentResponse(document).body(CatalogueWorkbookReview.prepare(service, repository, context, mapping));
         }
     }
