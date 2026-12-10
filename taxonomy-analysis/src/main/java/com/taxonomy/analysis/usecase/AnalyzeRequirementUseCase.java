@@ -165,8 +165,10 @@ public class AnalyzeRequirementUseCase {
                 ? llmService.withProviderBinding(command.provider(), command.providerBinding()) : null) {
             llmService.requireProviderAdmissible(command.provider(), command.provenance() != null);
             applyProviderOverride(command.provider());
+            // An unbound provider choice does not disable global mock execution.
+            String executionProvider = llmService.isMockMode() ? "MOCK" : command.provider();
             var target = promptBudgetPolicy.requireWithinBudget(
-                    command.businessText(), command.provider());
+                    command.businessText(), executionProvider);
             // Exact read authority is captured once before any task and reported on the result.
             ViewContext viewContext = resolveViewContext(command);
             operation = InProcessAnalysisOperation.open(operationContext(command, viewContext), null);
