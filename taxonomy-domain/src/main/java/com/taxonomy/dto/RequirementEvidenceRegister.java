@@ -95,8 +95,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                         || !RelationSearchModel.Necessity.REQUIRED.name().equals(necessity) || condition != null && !condition.isBlank()))
                     throw new IllegalArgumentException("Invalid verified relationship state");
             } else if (!catalogueConditions.isEmpty()) throw new IllegalArgumentException("Catalogue conditions require a verified relationship");
-            if (duty != null && (kind != Kind.NODE_ASSESSMENT || quote == null || !quote.contains(duty.quote())
-                    || duty.selection() != null && !quote.equals(duty.quote())))
+            if (duty != null && (kind != Kind.NODE_ASSESSMENT || quote == null || !quote.contains(duty.quote())))
                 throw new IllegalArgumentException("Duty extraction requires a source assessment quotation");
             if (confirmedHandoff != null && (kind != Kind.VERIFIED_RELATION || !"REQUIRED".equals(necessity) || !confirmedHandoff.matches(
                     counterparts.getFirst(), relationType, direction) || location.attribution() == Attribution.OTHER_SOURCE))
@@ -511,9 +510,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         Location locate(String quote) { return cache.computeIfAbsent(Objects.toString(quote, ""), this::find); }
         Location locate(String quote, RequirementDuty.Claim duty) {
             if (duty == null || duty.selection() == null) return locate(quote);
-            duty.requireSource(original);
-            if (!quote.equals(duty.quote())) throw new IllegalArgumentException("Quote and selected duty differ");
-            return at(duty.selection().quoteStart(), quote.length());
+            return at(duty.selectedAssessmentStart(original, quote), quote.length());
         }
         private static Location missing(Attribution reason) { return new Location(reason, null, null, null); }
         private Location find(String quote) {

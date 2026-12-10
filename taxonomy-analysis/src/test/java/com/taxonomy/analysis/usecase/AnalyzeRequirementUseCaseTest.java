@@ -223,6 +223,11 @@ class AnalyzeRequirementUseCaseTest {
         var selected = new WorkspaceContext("alice", "alice-ws", "main", "repository");
         var command = new AnalyzeRequirementCommand("requirement", false, 20, "MOCK", "alice",
                 selected, null, new AnalysisScope(java.util.Set.of("CP"), AnalysisMode.TAXONOMIES_ONLY));
+        var providers = org.mockito.Mockito.mock(LlmProviderConfig.class);
+        when(providers.isMockMode()).thenReturn(true);
+        var target = new AiTargetCatalogService(providers).activeTarget();
+        when(promptBudgetPolicy.requireWithinBudget("requirement", "MOCK"))
+                .thenReturn(target);
         when(repositoryStateService.getViewContext(org.mockito.ArgumentMatchers.eq("alice"),
                 any(), org.mockito.ArgumentMatchers.eq(selected))).thenAnswer(i -> {
             String branch = i.getArgument(1);
@@ -235,10 +240,15 @@ class AnalyzeRequirementUseCaseTest {
             assertThat(operation.authority().branch()).isEqualTo("main");
             assertThat(operation.authority().sourceCommit()).isEqualTo("main-commit");
             assertThat(captured.basedOnBranch()).isEqualTo("main");
-            return new AnalysisResult(Map.of("CP", 71d), List.of());
+            var recorded = new AnalysisResult(Map.of("CP", 71d), List.of());
+            recorded.setAnalysisOperationId(operation.operationId());
+            recorded.setAnalysisProviderId("MOCK");
+            return recorded;
         });
 
-        assertThat(useCase.analyze(command).analysisResult().getRawScores()).containsEntry("CP", 71d);
+        var result = useCase.analyze(command).analysisResult();
+        assertThat(result.getRawScores()).containsEntry("CP", 71d);
+        assertThat(result.getAnalysisModelName()).as("Older durable results do not acquire a current server model").isNull();
 
         verify(repositoryStateService).getViewContext("alice", "main", selected);
         verify(repositoryStateService, never()).resolveWorkspaceBranch(any());
@@ -494,6 +504,33 @@ class AnalyzeRequirementUseCaseTest {
         verify(hypothesisService).persistFromAnalysis(
                 provisionalRelations, null, command.workspaceContext());
         verify(llmService).clearRequestProvider();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,false", "true,false", "true,true"})
+    void adHocAnalysisRecordsItsResolvedModelAndPreservesAnExecutionIdentity(
+            boolean providerRecorded, boolean modelRecorded) {
+        var scope = new AnalysisScope(java.util.Set.of("BP"), AnalysisMode.TAXONOMIES_ONLY);
+        var workspace = new WorkspaceContext("alice", "alice-ws", "draft");
+        var command = new AnalyzeRequirementCommand("requirement", false, 20, "CUSTOM_OPENAI",
+                "alice", workspace, null, scope);
+        var evidence = assessedBusinessProcess();
+        if (providerRecorded) evidence.setAnalysisProviderId("CUSTOM_OPENAI");
+        if (modelRecorded) evidence.setAnalysisModelName("Original/recorded-model");
+        var providers = org.mockito.Mockito.mock(LlmProviderConfig.class);
+        when(providers.getActiveProviderId()).thenReturn(LlmProvider.CUSTOM_OPENAI.id());
+        when(providers.getOpenAiCompatibleModel(LlmProvider.CUSTOM_OPENAI)).thenReturn("Qwen/selected-model");
+        var target = new AiTargetCatalogService(providers).activeTarget();
+        when(promptBudgetPolicy.requireWithinBudget("requirement", "CUSTOM_OPENAI")).thenReturn(target);
+        when(llmService.analyzeWithBudget("requirement", scope)).thenReturn(evidence);
+        when(repositoryStateService.getViewContext("alice", "draft", workspace))
+                .thenReturn(new ViewContext("abc123", "draft", Instant.EPOCH, false, false, false));
+
+        var result = useCase.analyze(command).analysisResult();
+
+        assertThat(result.getAnalysisProviderId()).isEqualTo("CUSTOM_OPENAI");
+        assertThat(result.getAnalysisModelName()).isEqualTo(modelRecorded
+                ? "Original/recorded-model" : "Qwen/selected-model");
     }
 
     @ParameterizedTest

@@ -879,6 +879,8 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         var assessments = new LinkedHashMap<String, List<RequirementNodeAssessment>>();
         retained.getNodeAssessments().forEach((code, value) -> { if (codes.contains(code)) assessments.put(code, value); });
         var result = new AnalysisResult(raw, tree); result.setReasons(reasons); result.setProvider(retained.getProvider());
+        result.setAnalysisProviderId(retained.getAnalysisProviderId());
+        result.setAnalysisModelName(retained.getAnalysisModelName());
         result.setNodeAssessments(assessments);
         result.setSiblingAssessmentReviews(retained.getSiblingAssessmentReviews().stream()
                 .filter(review -> codes.contains(review.parentCode()) && codes.containsAll(review.nodeCodes())).toList());
@@ -909,16 +911,22 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         var retained = command.retainedAnalysis();
         var previousRelations = handoff == null || handoff.previous() == null ? retainedRelations(command) : handoff.previous();
         String provider = retained == null ? null : retained.getProvider();
+        var recordedModels = new HashSet<String>();
+        boolean allModelsRecorded = true;
         if (retained != null) warnings.addAll(retained.getWarnings());
         for (var work : works(run.id)) {
             if (retained != null) break;
             if (!work.taskType.equals(AnalysisTaskType.SUBTAXONOMY_ANALYSIS.name())) continue;
             if (work.resultJson == null) {
+                allModelsRecorded = false;
                 coverage.add(work.root, null);
                 warnings.add(work.root + ": " + Objects.toString(work.failureReason, "unexecuted root") + "; no negative finding");
                 continue;
             }
             var result = read(work.resultJson, AnalysisResult.class);
+            String recordedModel = result.getAnalysisModelName();
+            if (recordedModel == null || recordedModel.isBlank()) allModelsRecorded = false;
+            else recordedModels.add(recordedModel);
             coverage.add(work.root, result);
             siblingReviews.addAll(result.getSiblingAssessmentReviews());
             for (var score : result.getRawScores().entrySet()) {
@@ -983,7 +991,11 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         if (retained == null) { result.setDiscrepancies(discrepancies); result.setProductCoverageGaps(gaps); }
         result.setProvider(provider); result.setStatus(warnings.isEmpty() && (retained == null || "SUCCESS".equals(retained.getStatus())) ? "SUCCESS" : "PARTIAL");
         result.setAnalysisOperationId(run.id);
-        result.setAnalysisProviderId(command.provider());
+        if (retained == null) {
+            result.setAnalysisProviderId(command.provider());
+            if (allModelsRecorded && recordedModels.size() == 1)
+                result.setAnalysisModelName(recordedModels.iterator().next());
+        }
         result.setAnalysisScope(command.analysisScope());
         result.setAdministrativeSources(command.administrativeSources());
         result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());

@@ -253,13 +253,15 @@ public class AnalyzeRequirementUseCase {
 
     private static AnalyzeRequirementResult analysisResult(AnalyzeRequirementCommand command,
                                                             AiTargetDescriptor target, AnalysisResult result) {
-        // Keep an identity already recorded by the execution. Otherwise take the public identity
-        // resolved at this project's admission, before scoring.
-        if (command.provenance() != null && target != null && result != null
-                && (result.getAnalysisProviderId() == null || result.getAnalysisProviderId().isBlank())
-                && (result.getAnalysisModelName() == null || result.getAnalysisModelName().isBlank())) {
-            result.setAnalysisProviderId(target.provider());
-            result.setAnalysisModelName(target.publicModelId());
+        // Fresh in-process work uses the target resolved before scoring. Durable and retained
+        // results carry their own recorded identity; missing historical data stays unknown.
+        if (target != null && result != null && command.retainedAnalysis() == null
+                && (result.getAnalysisOperationId() == null || result.getAnalysisOperationId().isBlank())) {
+            boolean modelMissing = result.getAnalysisModelName() == null || result.getAnalysisModelName().isBlank();
+            if (modelMissing && (result.getAnalysisProviderId() == null || result.getAnalysisProviderId().isBlank()))
+                result.setAnalysisProviderId(target.provider());
+            if (modelMissing && target.provider().equals(result.getAnalysisProviderId()))
+                result.setAnalysisModelName(target.publicModelId());
         }
         return new AnalyzeRequirementResult(result);
     }

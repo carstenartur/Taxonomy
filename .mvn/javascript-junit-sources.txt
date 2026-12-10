@@ -14,6 +14,8 @@
 .github/scripts/analysis-readiness.test.mjs
 .github/scripts/analysis-recovery-viewport.test.mjs
 .github/scripts/analysis-recovery.test.mjs
+.github/scripts/analysis-result-feedback.browser.test.mjs
+.github/scripts/analysis-result-feedback.test.mjs
 .github/scripts/analysis-scope.test.mjs
 .github/scripts/analysis-session-api-routing.test.mjs
 .github/scripts/analysis-session-draft-serialization.test.mjs

@@ -251,8 +251,9 @@ public class AnalysisApiController {
                     : followUpProviders.execute(operationId, null, request.getBusinessText(), username, context,
                             () -> analyzeRequirementUseCase.analyze(boundCommand));
             result.analysisResult().setAnalysisOperationId(operationId);
-            result.analysisResult().setAnalysisProviderId(continuation != null && boundCommand.provider() != null
-                    ? boundCommand.provider() : pinnedProvider);
+            if (result.analysisResult().getAnalysisProviderId() == null || result.analysisResult().getAnalysisProviderId().isBlank())
+                result.analysisResult().setAnalysisProviderId(continuation != null && boundCommand.provider() != null
+                        ? boundCommand.provider() : pinnedProvider);
             result.analysisResult().setAnalysisReasonLength(reasonLength);
             result.analysisResult().setAnalysisLanguage(language);
             AnalysisResult response = continuation == null ? result.analysisResult() : continuation.complete(result.analysisResult());

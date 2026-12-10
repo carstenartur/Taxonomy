@@ -84,8 +84,7 @@ public record RequirementNodeAssessment(
             if ((necessity == Necessity.OPTIONAL || necessity == Necessity.ALTERNATIVE) && condition.isBlank())
                 throw new IllegalArgumentException("Supported optional or alternative node evidence requires a condition");
         }
-        if (duty != null && (!requirementQuote.contains(duty.quote())
-                || duty.selection() != null && !requirementQuote.equals(duty.quote())))
+        if (duty != null && !requirementQuote.contains(duty.quote()))
             throw new IllegalArgumentException("The extracted duty must occur in the assessment quotation");
         if (evidenceStatus == EvidenceStatus.CONFLICT && requirementQuote.isEmpty())
             throw new IllegalArgumentException("Conflicting node evidence requires an original quote");
@@ -93,7 +92,10 @@ public record RequirementNodeAssessment(
 
     /** Tests exact membership of the verbatim quote in the analysed source. */
     public void requireOriginalSource(String originalRequirement) {
-        if (duty != null) duty.requireSource(originalRequirement);
+        if (duty != null) {
+            if (duty.selection() == null) duty.requireSource(originalRequirement);
+            else duty.selectedAssessmentStart(originalRequirement, requirementQuote);
+        }
         if (!requirementQuote.isEmpty() && (originalRequirement == null || !originalRequirement.contains(requirementQuote)))
             throw new IllegalArgumentException("Requirement quote must occur verbatim in the original analysed text");
     }

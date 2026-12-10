@@ -515,6 +515,68 @@
         }
     }
 
+    function renderAnalysisFeedback(result) {
+        var host = document.getElementById('statusArea');
+        if (!host || !result) return;
+        document.getElementById('analysisResultFeedback')?.remove();
+        var feedback = document.createElement('section');
+        feedback.id = 'analysisResultFeedback';
+        feedback.className = 'mt-2';
+        function recorded(value) {
+            return typeof value === 'string' && value.trim() ? value.trim() : null;
+        }
+        var identity = document.createElement('p');
+        identity.id = 'analysisResultIdentity';
+        identity.className = 'small text-break mb-2';
+        // The current selection and server defaults do not identify a past execution.
+        identity.textContent = t('analysis.run.identity',
+            recorded(result.analysisProviderId) || recorded(result.provider) || t('analysis.run.notRecorded'),
+            recorded(result.analysisModelName) || t('analysis.run.notRecorded'));
+        feedback.append(identity);
+
+        var evidenceWarnings = [], otherWarnings = [], affected = new Set();
+        var knownEvidenceFailures = new Set([
+            'The extracted duty must occur in the assessment quotation',
+            'Assessment quotation does not enclose the selected duty occurrence',
+            'Assessment quotation has multiple source occurrences around the selected duty',
+            'Requirement quote must occur verbatim in the original analysed text'
+        ]);
+        (Array.isArray(result.warnings) ? result.warnings : []).forEach(function (warning) {
+            var message = String(warning);
+            var match = message.match(/^Incomplete analysis for ([A-Za-z0-9_-]+): Failed to parse LLM response: ([^.;]+)(?:$|[.;])/);
+            if (match && knownEvidenceFailures.has(match[2])) {
+                affected.add(match[1]);
+                evidenceWarnings.push(message);
+            } else otherWarnings.push(message);
+        });
+        function warningList(messages, id) {
+            var list = document.createElement('ul');
+            if (id) list.id = id;
+            list.className = 'mb-0 mt-1 ps-3 small text-break';
+            messages.forEach(function (message) {
+                var item = document.createElement('li');
+                item.textContent = message;
+                list.append(item);
+            });
+            return list;
+        }
+        if (evidenceWarnings.length) {
+            var explanation = document.createElement('p');
+            explanation.id = 'analysisEvidenceWarning';
+            explanation.className = 'mb-2';
+            explanation.textContent = t('analysis.evidence.quotationMismatch', Array.from(affected).join(', '));
+            var details = document.createElement('details');
+            details.id = 'analysisEvidenceDetails';
+            details.className = 'mb-2';
+            var summary = document.createElement('summary');
+            summary.textContent = t('analysis.evidence.originalErrors');
+            details.append(summary, warningList(evidenceWarnings));
+            feedback.append(explanation, details);
+        }
+        if (otherWarnings.length) feedback.append(warningList(otherWarnings, 'analysisOtherWarnings'));
+        host.append(feedback);
+    }
+
     function applyAnalysisResult(result, settings) {
         const workingView = window.TaxonomyCandidateEvidence?.workingView?.(result) || result?.architectureView;
         var text = settings.text, requestedScope = settings.requestedScope, provider = settings.provider;
@@ -584,13 +646,7 @@
             }
         }
 
-        if (result.warnings && result.warnings.length > 0) {
-            const warningList = result.warnings
-                .map(w => '<li>' + escapeHtml(w) + '</li>')
-                .join('');
-            document.getElementById('statusArea').innerHTML +=
-                '<ul class="mb-0 mt-1 ps-3" style="font-size:0.9em">' + warningList + '</ul>';
-        }
+        renderAnalysisFeedback(result);
 
         const analysisFindings = [];
         if (S.currentDiscrepancies.length > 0) {
@@ -2697,6 +2753,7 @@
         showLeafJustificationModal: showLeafJustificationModal,
         renderRelationSearchReport: renderRelationSearchReport,
         renderArchitectureView: renderArchitectureView,
+        renderAnalysisFeedback: renderAnalysisFeedback,
         relationSearchReportFrom: relationSearchReportFrom,
         acceptRelationSearchReport: acceptRelationSearchReport,
         acceptAnalysisReasonLength: acceptAnalysisReasonLength,

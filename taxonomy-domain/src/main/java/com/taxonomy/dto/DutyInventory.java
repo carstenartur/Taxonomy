@@ -177,11 +177,17 @@ final class DutyInventory {
         return quote.endsWith("?") || UNDECIDED_QUESTION.matcher(quote).find();
     }
 
-    // A repeated parent quote also repeats every clause inside it. Only an unambiguous
-    // occurrence within a located parent can identify an extraction on this revision.
+    // Explicit selections retain their own occurrence inside a located parent. Without a
+    // selection, only an unambiguous clause within that parent can identify an extraction.
     private static SourceSpan claimSpan(Witness w) {
         if (w.duty() == null || w.location().start() == null) return null;
         String quote = w.duty().quote();
+        if (w.duty().selection() != null) {
+            int start = w.duty().selection().quoteStart();
+            int relative = start - w.location().start();
+            return relative >= 0 && w.quote().startsWith(quote, relative)
+                    ? new SourceSpan(start, start + quote.length(), quote) : null;
+        }
         int local = w.quote().indexOf(quote);
         if (local < 0 || w.quote().indexOf(quote, local + 1) >= 0) return null;
         int start = w.location().start() + local;
