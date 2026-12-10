@@ -6,7 +6,14 @@ import com.taxonomy.analysis.service.LlmProviderConfig;
 import com.taxonomy.analysis.service.AnalysisRelationGenerator;
 import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmService;
+import com.taxonomy.analysis.service.LlmGateway;
+import com.taxonomy.analysis.service.LlmGatewayRegistry;
+import com.taxonomy.analysis.service.PromptBudgetExceededException;
+import com.taxonomy.analysis.service.PromptTemplateService;
+import com.taxonomy.analysis.service.SavedAnalysisService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
+import com.taxonomy.catalog.service.LocalEmbeddingService;
+import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisRecoveryView;
@@ -223,6 +230,11 @@ class AnalyzeRequirementUseCaseTest {
         var selected = new WorkspaceContext("alice", "alice-ws", "main", "repository");
         var command = new AnalyzeRequirementCommand("requirement", false, 20, "MOCK", "alice",
                 selected, null, new AnalysisScope(java.util.Set.of("CP"), AnalysisMode.TAXONOMIES_ONLY));
+        var providers = org.mockito.Mockito.mock(LlmProviderConfig.class);
+        when(providers.isMockMode()).thenReturn(true);
+        var target = new AiTargetCatalogService(providers).activeTarget();
+        when(promptBudgetPolicy.requireWithinBudget("requirement", "MOCK"))
+                .thenReturn(target);
         when(repositoryStateService.getViewContext(org.mockito.ArgumentMatchers.eq("alice"),
                 any(), org.mockito.ArgumentMatchers.eq(selected))).thenAnswer(i -> {
             String branch = i.getArgument(1);
@@ -235,10 +247,15 @@ class AnalyzeRequirementUseCaseTest {
             assertThat(operation.authority().branch()).isEqualTo("main");
             assertThat(operation.authority().sourceCommit()).isEqualTo("main-commit");
             assertThat(captured.basedOnBranch()).isEqualTo("main");
-            return new AnalysisResult(Map.of("CP", 71d), List.of());
+            var recorded = new AnalysisResult(Map.of("CP", 71d), List.of());
+            recorded.setAnalysisOperationId(operation.operationId());
+            recorded.setAnalysisProviderId("MOCK");
+            return recorded;
         });
 
-        assertThat(useCase.analyze(command).analysisResult().getRawScores()).containsEntry("CP", 71d);
+        var result = useCase.analyze(command).analysisResult();
+        assertThat(result.getRawScores()).containsEntry("CP", 71d);
+        assertThat(result.getAnalysisModelName()).as("Older durable results do not acquire a current server model").isNull();
 
         verify(repositoryStateService).getViewContext("alice", "main", selected);
         verify(repositoryStateService, never()).resolveWorkspaceBranch(any());
@@ -495,6 +512,138 @@ class AnalyzeRequirementUseCaseTest {
                 provisionalRelations, null, command.workspaceContext());
         verify(llmService).clearRequestProvider();
     }
+
+    @ParameterizedTest
+    @CsvSource({"false,false", "true,false", "true,true"})
+    void adHocAnalysisRecordsItsResolvedModelAndPreservesAnExecutionIdentity(
+            boolean providerRecorded, boolean modelRecorded) {
+        var scope = new AnalysisScope(java.util.Set.of("BP"), AnalysisMode.TAXONOMIES_ONLY);
+        var workspace = new WorkspaceContext("alice", "alice-ws", "draft");
+        var command = new AnalyzeRequirementCommand("requirement", false, 20, "CUSTOM_OPENAI",
+                "alice", workspace, null, scope);
+        var evidence = assessedBusinessProcess();
+        if (providerRecorded) evidence.setAnalysisProviderId("CUSTOM_OPENAI");
+        if (modelRecorded) evidence.setAnalysisModelName("Original/recorded-model");
+        var providers = org.mockito.Mockito.mock(LlmProviderConfig.class);
+        when(providers.getActiveProviderId()).thenReturn(LlmProvider.CUSTOM_OPENAI.id());
+        when(providers.getOpenAiCompatibleModel(LlmProvider.CUSTOM_OPENAI)).thenReturn("Qwen/selected-model");
+        var target = new AiTargetCatalogService(providers).activeTarget();
+        when(promptBudgetPolicy.requireWithinBudget("requirement", "CUSTOM_OPENAI")).thenReturn(target);
+        when(llmService.analyzeWithBudget("requirement", scope)).thenReturn(evidence);
+        when(repositoryStateService.getViewContext("alice", "draft", workspace))
+                .thenReturn(new ViewContext("abc123", "draft", Instant.EPOCH, false, false, false));
+
+        var result = useCase.analyze(command).analysisResult();
+
+        assertThat(result.getAnalysisProviderId()).isEqualTo("CUSTOM_OPENAI");
+        assertThat(result.getAnalysisModelName()).isEqualTo(modelRecorded
+                ? "Original/recorded-model" : "Qwen/selected-model");
+    }
+
+    @Test
+    void inProcessMockExecutionDoesNotClaimTheRequestedGeminiModel() {
+        var fixture = inProcessProviderFixture();
+
+        var result = fixture.useCase().analyze(fixture.command()).analysisResult();
+
+        assertThat(result.getStatus()).isEqualTo("SUCCESS");
+        assertThat(result.getRawScores()).containsExactlyEntriesOf(Map.of("CP", 58d));
+        assertThat(result.getProvider()).isEqualTo("Mock");
+        verifyNoInteractions(fixture.gateways(), fixture.embedding());
+        assertThat(result.getAnalysisProviderId()).isEqualTo("MOCK");
+        assertThat(result.getAnalysisModelName()).isEqualTo("taxonomy-deterministic-v1");
+        assertThat(fixture.providers().isMockMode()).isTrue();
+        assertThat(fixture.providers().getActiveProviderId()).isEqualTo(LlmProvider.OPENAI.id());
+    }
+
+    @Test
+    void inProcessExplicitGeminiBindingKeepsItsExecutedRemoteIdentity() {
+        var fixture = inProcessProviderFixture();
+        var gateway = org.mockito.Mockito.mock(LlmGateway.class);
+        when(fixture.gateways().getGatewayById(LlmProvider.GEMINI.id())).thenReturn(gateway);
+        when(fixture.templates().renderRootPrompt(eq("CP"), eq(fixture.command().businessText()), any()))
+                .thenReturn("Assess the frozen capability root");
+        when(gateway.sendHttpRequest("Assess the frozen capability root", "test-key")).thenReturn("remote-response");
+        when(gateway.extractResponseText("remote-response")).thenReturn("{\"CP\":75}");
+
+        AnalysisResult result;
+        try (var binding = fixture.providers().withRequestProvider("GEMINI", null)) {
+            result = fixture.useCase().analyze(fixture.command()).analysisResult();
+        }
+
+        assertThat(result.getStatus()).isEqualTo("SUCCESS");
+        assertThat(result.getRawScores()).containsExactlyEntriesOf(Map.of("CP", 75d));
+        assertThat(result.getProvider()).isEqualTo("Gemini");
+        assertThat(result.getAnalysisProviderId()).isEqualTo("GEMINI");
+        assertThat(result.getAnalysisModelName()).isEqualTo("gemini-3-flash-preview");
+        verify(gateway).sendHttpRequest("Assess the frozen capability root", "test-key");
+        verifyNoInteractions(fixture.embedding());
+        assertThat(fixture.providers().isMockMode()).isTrue();
+        assertThat(fixture.providers().getActiveProviderId()).isEqualTo(LlmProvider.OPENAI.id());
+    }
+
+    @Test
+    void clusterAdmissionKeepsTheRequestedRemoteBudgetDespiteCoordinatorMockMode() {
+        var embedding = org.mockito.Mockito.mock(LocalEmbeddingService.class);
+        var providers = new LlmProviderConfig(embedding);
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "llmMock", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "customLlmUrl", "https://provider.invalid/chat/completions");
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "customLlmModel", "small-context-model");
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "customLlmContextWindowTokens", 8);
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "customLlmMaxOutputTokens", 4);
+        var gateways = org.mockito.Mockito.mock(LlmGatewayRegistry.class);
+        var actualLlm = new LlmService(providers, gateways, new tools.jackson.databind.ObjectMapper(),
+                org.mockito.Mockito.mock(TaxonomyService.class), org.mockito.Mockito.mock(PromptTemplateService.class),
+                embedding, org.mockito.Mockito.mock(SavedAnalysisService.class));
+        var actualUseCase = new AnalyzeRequirementUseCase(actualLlm,
+                new AiPromptBudgetPolicy(new AiTargetCatalogService(providers)), architectureViewService,
+                analysisRelationGenerator, hypothesisService, repositoryStateService, preferencesService);
+        var cluster = org.mockito.Mockito.mock(com.taxonomy.analysis.cluster.ClusterAnalysisExecution.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(actualUseCase, "clusterExecution", cluster);
+        var command = new AnalyzeRequirementCommand("Need secure voice comms", false, 20, "CUSTOM_OPENAI", "alice",
+                new WorkspaceContext("alice", "alice-ws", "draft"), null,
+                new AnalysisScope(java.util.Set.of("CP"), AnalysisMode.TAXONOMIES_ONLY));
+        var view = new ViewContext("abc123", "draft", Instant.EPOCH, false, false, false);
+        var context = AnalysisOperationContexts.create("remote-budget", command, view);
+
+        assertThatThrownBy(() -> actualUseCase.analyze(command, context, view))
+                .isInstanceOfSatisfying(PromptBudgetExceededException.class, failure ->
+                        assertThat(failure.getMaxInputCharacters()).isEqualTo(16));
+
+        verifyNoInteractions(cluster, gateways, embedding);
+    }
+
+    private InProcessProviderFixture inProcessProviderFixture() {
+        var embedding = org.mockito.Mockito.mock(LocalEmbeddingService.class);
+        var providers = new LlmProviderConfig(embedding);
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "llmMock", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "llmProviderConfig", "OPENAI");
+        org.springframework.test.util.ReflectionTestUtils.setField(providers, "geminiApiKey", "test-key");
+        var gateways = org.mockito.Mockito.mock(LlmGatewayRegistry.class);
+        var taxonomy = org.mockito.Mockito.mock(TaxonomyService.class);
+        var root = new com.taxonomy.catalog.model.TaxonomyNode();
+        root.setCode("CP"); root.setTaxonomyRoot("CP"); root.setNameEn("Capability packages"); root.setLevel(0);
+        var tree = node("CP", null, "Capability packages", 0);
+        when(taxonomy.getRootNodes()).thenReturn(List.of(root));
+        when(taxonomy.getFullTree()).thenReturn(List.of(tree));
+        when(taxonomy.applyScores(eq(tree), any())).thenReturn(tree);
+        var templates = org.mockito.Mockito.mock(PromptTemplateService.class);
+        var actualLlm = new LlmService(providers, gateways, new tools.jackson.databind.ObjectMapper(), taxonomy,
+                templates, embedding, org.mockito.Mockito.mock(SavedAnalysisService.class));
+        var actualUseCase = new AnalyzeRequirementUseCase(actualLlm,
+                new AiPromptBudgetPolicy(new AiTargetCatalogService(providers)), architectureViewService,
+                analysisRelationGenerator, hypothesisService, repositoryStateService, preferencesService);
+        var workspace = new WorkspaceContext("alice", "alice-ws", "draft");
+        var command = new AnalyzeRequirementCommand("Need secure voice comms", false, 20, "GEMINI", "alice",
+                workspace, null, new AnalysisScope(java.util.Set.of("CP"), AnalysisMode.TAXONOMIES_ONLY));
+        when(repositoryStateService.getViewContext("alice", "draft", workspace))
+                .thenReturn(new ViewContext("abc123", "draft", Instant.EPOCH, false, false, false));
+        return new InProcessProviderFixture(actualUseCase, command, providers, gateways, templates, embedding);
+    }
+
+    private record InProcessProviderFixture(AnalyzeRequirementUseCase useCase, AnalyzeRequirementCommand command,
+            LlmProviderConfig providers, LlmGatewayRegistry gateways, PromptTemplateService templates,
+            LocalEmbeddingService embedding) { }
 
     @ParameterizedTest
     @CsvSource(nullValues = "omitted", value = {

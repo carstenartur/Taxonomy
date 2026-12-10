@@ -331,7 +331,9 @@ public class PromptTemplateService {
                   When a numbered source selection table follows, prefer its selection form for an atomic whole
                   sentence: {sourceId,kind,quote,actor,object,condition,requiredEvidence}. Copy sourceId exactly.
                   For duty.quote copy the printed sentence label as a JSON string, for example "S3". Keep
-                  requirementQuote as the exact original sentence. For duty.actor, duty.object and duty.condition
+                  requirementQuote verbatim: use the selected sentence or a larger original passage that
+                  unambiguously contains that exact occurrence, preserving its spelling, punctuation and whitespace.
+                  For duty.actor, duty.object and duty.condition
                   use a quoted range such as "[23,24]" for tokens 23 through 24 of that sentence, or null if
                   unspecified. A verbatim phrase occurring exactly once in that sentence at token boundaries is
                   also accepted. When a field depends on another sentence, use the verbatim form above.

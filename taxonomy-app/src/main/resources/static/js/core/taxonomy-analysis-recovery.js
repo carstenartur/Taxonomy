@@ -408,6 +408,7 @@
         window.TaxonomyAnalysis?.renderCopilotResult?.(S.currentCopilot);
         C.retainAnalysisReference?.(result, context.request);
         window.TaxonomyScoring?.renderSuggestedRelations(result.provisionalRelations || []);
+        window.TaxonomyScoring?.renderAnalysisFeedback?.(result);
         return true;
     }
     function refresh(options) {

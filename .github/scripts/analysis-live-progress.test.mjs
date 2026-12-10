@@ -129,6 +129,37 @@ function snapshot(sequence = 1, status = 'RUNNING') {
         rawScores: { CP: 80 }, memory: { percent: 81, warning: true } };
 }
 
+for (const locale of ['en', 'de']) {
+    for (const [status, severity, english, german] of [
+        ['PARTIAL', 'warning', 'Analysis incomplete', 'Analyse unvollständig'],
+        ['ERROR', 'danger', 'Analysis failed', 'Analyse fehlgeschlagen'],
+        ['CANCELLED', 'warning', 'Analysis cancelled', 'Analyse abgebrochen']
+    ]) test(`${locale}: ${status} keeps its outcome visible after the final diagnostic refresh`, async () => {
+        const f = fixture(async () => response({...snapshot(2, 'COMPLETED'), phase: 'FINISHED', memory: {}}),
+            'workspace-a', true);
+        f.document.documentElement.lang = locale;
+        f.monitor.finish(status, true);
+        await new Promise(resolve => setImmediate(resolve));
+        const panel = f.elements.get('analysisLiveProgress');
+        assert.equal(panel.querySelector('strong').textContent, locale === 'de' ? german : english);
+        assert.match(panel.className, new RegExp(`\\balert-${severity}\\b`));
+        assert.doesNotMatch(panel.className, /\balert-success\b/);
+    });
+    for (const [status, severity, title] of [
+        ['PARTIAL', 'warning', locale === 'de' ? 'Analyse unvollständig' : 'Analysis incomplete'],
+        ['ERROR', 'danger', locale === 'de' ? 'Analyse fehlgeschlagen' : 'Analysis failed'],
+        ['CANCELLED', 'warning', locale === 'de' ? 'Analyse abgebrochen' : 'Analysis cancelled']
+    ]) test(`${locale}: the terminal ${status} snapshot reports its outcome before a result envelope arrives`, async () => {
+        const f = fixture(async () => response({...snapshot(2, status), phase: 'FINISHED', memory: {}}),
+            'workspace-a', true);
+        f.document.documentElement.lang = locale;
+        await f.step(0);
+        const panel = f.elements.get('analysisLiveProgress');
+        assert.equal(panel.querySelector('strong').textContent, title);
+        assert.match(panel.className, new RegExp(`\\balert-${severity}\\b`));
+    });
+}
+
 for (const locale of ['en', 'de']) test(`${locale}: bounded requirement assessment previews have their own neutral notice`, async () => {
     const claims = {BP: [{requirementQuote: 'Recovery', evidenceStatus: 'SUPPORTED', contributionType: 'SUPPORTS'},
         {requirementQuote: 'Recovery', evidenceStatus: 'UNRESOLVED', question: 'Which process?'}]};

@@ -959,6 +959,15 @@
             STOPPING: ['Analyse wird kontrolliert gestoppt', 'Stopping analysis cooperatively'],
             FINISHED: ['Analyse beendet', 'Analysis finished']
         };
+        function terminalPresentation(status) {
+            var terminalStatus = status === 'SUCCESS' ? 'COMPLETED' : status === 'FAILED' ? 'ERROR' : status;
+            return {
+                COMPLETED: { title: text('Analyse beendet', 'Analysis finished'), severity: 'success' },
+                PARTIAL: { title: text('Analyse unvollständig', 'Analysis incomplete'), severity: 'warning' },
+                ERROR: { title: text('Analyse fehlgeschlagen', 'Analysis failed'), severity: 'danger' },
+                CANCELLED: { title: text('Analyse abgebrochen', 'Analysis cancelled'), severity: 'warning' }
+            }[terminalStatus];
+        }
         return {
             button: button,
             retryResult: retryResult,
@@ -985,8 +994,10 @@
                 // A running estimate may include admission/connection time. Only an
                 // authoritative result or measured terminal snapshot can finalize it.
                 showDuration(terminalDuration);
-                title.textContent = text('Analyse beendet', 'Analysis finished');
                 var terminalStatus = status === 'SUCCESS' ? 'COMPLETED' : status === 'FAILED' ? 'ERROR' : status;
+                var terminal = terminalPresentation(terminalStatus);
+                title.textContent = terminal ? terminal.title : text('Analyse beendet', 'Analysis finished');
+                panel.className = 'alert mt-2 alert-' + (terminal ? terminal.severity : 'info');
                 var resultMessages = {
                     COMPLETED: text('Vollständiges Ergebnis empfangen.', 'Complete result received.'),
                     CANCELLED: text('Analyse abgebrochen.', 'Analysis cancelled.'),
@@ -1068,7 +1079,9 @@
                 var phase = phases[snapshot.phase];
                 if (snapshot.phase === 'RELATIONS' && snapshot.relationProgress && ['SOURCES', 'NAVIGATE', 'VERIFY'].indexOf(snapshot.relationProgress.step) >= 0)
                     phase = ['Relationen bewerten', 'Assessing relationships'];
-                title.textContent = phase ? text(phase[0], phase[1]) : text('Analyse läuft', 'Analysis running');
+                var terminal = terminalPresentation(snapshot.status);
+                title.textContent = terminal ? terminal.title
+                    : phase ? text(phase[0], phase[1]) : text('Analyse läuft', 'Analysis running');
                 var isTerminal = ['COMPLETED', 'PARTIAL', 'ERROR', 'CANCELLED'].indexOf(snapshot.status) >= 0;
                 var measuredExecution = Number.isSafeInteger(snapshot.executionMillis) && snapshot.executionMillis >= 0;
                 var elapsedMillis = measuredExecution ? snapshot.executionMillis : Number.isSafeInteger(snapshot.elapsedMillis) && snapshot.elapsedMillis >= 0
@@ -1124,7 +1137,8 @@
                     : snapshot.databaseStorage === 'IN_MEMORY' || snapshot.indexStorage === 'IN_MEMORY'
                         ? text('Ergebnisse liegen in flüchtigem Speicher und können bei einem Serverneustart verloren gehen.',
                             'Results use volatile storage and may be lost when the server restarts.') : '');
-                panel.className = 'alert mt-2 ' + (memory.warning || snapshot.stopReason ? 'alert-warning' : 'alert-info');
+                panel.className = 'alert mt-2 alert-' + (terminal ? terminal.severity
+                    : memory.warning || snapshot.stopReason ? 'warning' : 'info');
                 var cancellable = snapshot.status === 'RUNNING' || snapshot.status === 'QUEUED';
                 var awaitingCancellation = cancellable && ['CANCELLING', 'CANCELLATION_UNCONFIRMED'].includes(announcedState);
                 if (!diagnosticsOnly && !awaitingCancellation) {

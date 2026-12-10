@@ -74,6 +74,8 @@ class FrozenClusterAnalysisComputationTest {
         assertThat(result.getTree()).singleElement().satisfies(root -> assertThat(root.getNameEn()).isEqualTo("Frozen CP"));
         assertThat(result.getAnalysisScope().taxonomyRoots()).containsExactly("CP");
         assertThat(result.getProvider()).isEqualTo("Mock");
+        assertThat(result.getAnalysisProviderId()).isEqualTo("MOCK");
+        assertThat(result.getAnalysisModelName()).isEqualTo("taxonomy-deterministic-v1");
         assertThat(result.getAnalysisReasonLength()).isEqualTo(com.taxonomy.dto.AnalysisReasonLength.DETAILED);
         assertThat(result.getAnalysisLanguage()).isEqualTo(com.taxonomy.dto.AnalysisLanguage.GERMAN);
         assertThat(AnalysisLanguageContext.current()).isNull();

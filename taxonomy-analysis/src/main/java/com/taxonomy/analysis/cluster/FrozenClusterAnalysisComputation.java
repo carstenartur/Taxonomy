@@ -5,6 +5,7 @@ import com.taxonomy.analysis.dag.inprocess.InProcessAnalysisOperation;
 import com.taxonomy.analysis.service.AnalysisMemoryGuard;
 import com.taxonomy.analysis.service.AnalysisRunControl;
 import com.taxonomy.analysis.service.AnalysisStoppedException;
+import com.taxonomy.analysis.service.AiTargetCatalogService;
 import com.taxonomy.analysis.service.LlmTransportMeter;
 import com.taxonomy.analysis.service.LlmProviderConfig;
 import com.taxonomy.analysis.service.LlmService;
@@ -88,7 +89,10 @@ public final class FrozenClusterAnalysisComputation implements ClusterAnalysisCo
                 AnalysisRunControl.checkpoint();
             }
             var scope = new AnalysisScope(Set.of(root), AnalysisMode.TAXONOMIES_ONLY);
+            var target = new AiTargetCatalogService(providers).activeTarget();
             var result = candidateReview ? llm.unscoredCandidateBase(scope) : llm.analyzeWithBudget(command.businessText(), scope);
+            result.setAnalysisProviderId(target.provider());
+            result.setAnalysisModelName(target.publicModelId());
             try {
                 AnalysisRunControl.checkpoint();
             } catch (AnalysisStoppedException stopped) {

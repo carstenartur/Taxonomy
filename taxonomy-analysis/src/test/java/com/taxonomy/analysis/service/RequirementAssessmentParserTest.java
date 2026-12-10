@@ -361,6 +361,127 @@ class RequirementAssessmentParserTest {
                 .at("/$defs/duty/anyOf").size());
     }
 
+    @Test
+    void selectedDutyRetainsItsLargerOriginalAssessmentQuote() throws Exception {
+        String source = "Vorbedingung. Das Amt muss die Akte speichern.";
+        var parsed = parse(response(selectedClaim(source, source, "S2")), source);
+        var claim = parsed.nodeAssessments().get("BP").getFirst();
+        assertEquals(source, claim.requirementQuote());
+        assertEquals("Das Amt muss die Akte speichern.", claim.duty().quote());
+
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parsed.nodeAssessments(), null, "");
+        register.requireSource(source);
+        assertEquals(0, register.witnesses().getFirst().location().start());
+        assertEquals(source.length(), register.witnesses().getFirst().location().end());
+        var duties = register.duties().stream()
+                .filter(duty -> duty.origin() == com.taxonomy.dto.RequirementDuty.Origin.MODEL).toList();
+        assertEquals(1, duties.size());
+        assertEquals(14, duties.getFirst().span().start());
+        assertEquals("Das Amt muss die Akte speichern.", duties.getFirst().span().exactText());
+    }
+
+    @Test
+    void selectedDutyPreservesQuotationMarksAndWhitespaceInTheOriginalContext() throws Exception {
+        for (String name : List.of("\"Akte A\"", "„Akte A“", "»Akte A«", "„Akte\u00a0A“")) {
+            String sentence = "Das Amt muss " + name + " speichern.";
+            String source = "Kontext.\r\n" + sentence + "\r\nDer Beleg bleibt erhalten.";
+            var parsed = parse(response(selectedClaim(source, source, "S2")), source);
+            var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parsed.nodeAssessments(), null, "");
+            register.requireSource(source);
+            var witness = register.witnesses().getFirst();
+            assertEquals(source, witness.quote());
+            assertEquals(sentence, witness.duty().quote());
+            assertEquals(10, witness.duty().selection().quoteStart());
+            assertEquals(0, witness.location().start());
+            assertEquals(source.length(), witness.location().end());
+            assertEquals(com.taxonomy.dto.RequirementEvidenceRegister.Attribution.MULTIPLE_PASSAGES,
+                    witness.location().attribution());
+        }
+    }
+
+    @Test
+    void selectedDutyKeepsItsOccurrenceInsideRepeatedContextAfterArchiveRoundTrip() throws Exception {
+        String sentence = "Das Amt muss die Akte speichern.";
+        String source = sentence + "\r\n" + sentence;
+        var parsed = parse(response(selectedClaim(source, source, "S2")), source);
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parsed.nodeAssessments(), null, "");
+        var restored = JSON.readValue(JSON.writeValueAsBytes(register), com.taxonomy.dto.RequirementEvidenceRegister.class);
+        restored.requireSource(source);
+        var selected = restored.select(java.util.Set.of("BP"));
+        selected.requireSource(source);
+        var duties = selected.duties().stream()
+                .filter(duty -> duty.origin() == com.taxonomy.dto.RequirementDuty.Origin.MODEL).toList();
+        assertEquals(1, duties.size());
+        assertEquals(34, duties.getFirst().span().start());
+        assertEquals(sentence, duties.getFirst().span().exactText());
+        assertEquals(source, selected.witnesses().getFirst().quote());
+        assertEquals(34, selected.witnesses().getFirst().duty().selection().quoteStart());
+
+        var changed = (tools.jackson.databind.node.ObjectNode) JSON.valueToTree(restored);
+        ((tools.jackson.databind.node.ObjectNode) changed.at("/witnesses/0/duty/selection")).put("quoteStart", 0);
+        var forged = JSON.treeToValue(changed, com.taxonomy.dto.RequirementEvidenceRegister.class);
+        assertThrows(IllegalArgumentException.class, () -> forged.requireSource(source));
+    }
+
+    @Test
+    void selectedDutyLocatesTheRightOccurrenceOfItsRepeatedEnclosingQuote() throws Exception {
+        String quote = "Kontext. Das Amt muss handeln.";
+        String source = quote + "\r\n" + quote;
+        var parsed = parse(response(selectedClaim(source, quote, "S4")), source);
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parsed.nodeAssessments(), null, "");
+        register.requireSource(source);
+        assertEquals(quote, register.witnesses().getFirst().quote());
+        assertEquals(32, register.witnesses().getFirst().location().start());
+        assertEquals(62, register.witnesses().getFirst().location().end());
+        var duties = register.duties().stream()
+                .filter(duty -> duty.origin() == com.taxonomy.dto.RequirementDuty.Origin.MODEL).toList();
+        assertEquals(1, duties.size());
+        assertEquals(41, duties.getFirst().span().start());
+    }
+
+    @Test
+    void selectedDutyRejectsContextFromAnotherOccurrence() {
+        String source = "Kontext. Das Amt muss handeln. Abweichung. Das Amt muss handeln.";
+        String quote = "Kontext. Das Amt muss handeln.";
+        assertThrows(IllegalArgumentException.class,
+                () -> parse(response(selectedClaim(source, quote, "S4")), source));
+    }
+
+    @Test
+    void selectedDutyRejectsAnAmbiguousEnclosingQuote() {
+        String sentence = "Das Amt muss handeln.";
+        String quote = sentence + " " + sentence;
+        String source = quote + " " + sentence;
+        assertThrows(IllegalArgumentException.class,
+                () -> parse(response(selectedClaim(source, quote, "S2")), source));
+    }
+
+    @Test
+    void selectedDutyRejectsChangedSourceCharactersAndMeaning() {
+        String source = "Kontext.\r\nDas Amt darf „Akte\u00a0A“ nicht vor 3 Tagen freigeben.";
+        for (String quote : List.of(source.replace('„', '"').replace('“', '"'),
+                source.replace('\u00a0', ' '), source.replace("\r\n", "\n"),
+                source.replace("nicht ", ""), source.replace("3 Tagen", "2 Tagen"),
+                source.replace("freigeben", "speichern"))) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> parse(response(selectedClaim(source, quote, "S2")), source), quote);
+        }
+    }
+
+    private static String selectedClaim(String source, String quote, String sentence) {
+        var claim = (tools.jackson.databind.node.ObjectNode) JSON.readTree(CLAIM);
+        claim.put("requirementQuote", quote);
+        var duty = claim.putObject("duty");
+        duty.put("sourceId", AssessmentSourceSpans.offer(source).selectionId());
+        duty.put("kind", "FUNCTION");
+        duty.put("quote", sentence);
+        duty.putNull("actor");
+        duty.putNull("object");
+        duty.putNull("condition");
+        duty.put("requiredEvidence", "Speicherung prüfen.");
+        return JSON.writeValueAsString(claim);
+    }
+
     private static String response(String claims) {
         return """
                 {"BP":{"score":5,"reason":"Ranking explanation","assessments":[%s]}}

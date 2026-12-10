@@ -59,6 +59,26 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
                 throw new IllegalArgumentException("Duty fields must identify the original requirement");
             if (selection != null) selection.requireSource(original, this);
         }
+
+        /** Locate the complete assessment quote at its unique occurrence enclosing this selected duty. */
+        int selectedAssessmentStart(String original, String assessmentQuote) {
+            Objects.requireNonNull(selection, "A selected duty is required");
+            requireSource(original);
+            int found = -1;
+            for (int relative = assessmentQuote.indexOf(quote); relative >= 0;
+                    relative = assessmentQuote.indexOf(quote, relative + 1)) {
+                int candidate = selection.quoteStart() - relative;
+                if (candidate < 0) break;
+                if (original.startsWith(assessmentQuote, candidate)) {
+                    if (found >= 0)
+                        throw new IllegalArgumentException("Assessment quotation has multiple source occurrences around the selected duty");
+                    found = candidate;
+                }
+            }
+            if (found < 0)
+                throw new IllegalArgumentException("Assessment quotation does not enclose the selected duty occurrence");
+            return found;
+        }
     }
 
     public RequirementDuty {
@@ -132,7 +152,10 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
             for (int index : witnessIndices) {
                 Witness item = witnesses.get(index);
                 if (!assigned.contains(index) || !matches(item.duty())) throw new IllegalArgumentException("Duty witness references a different obligation");
-                if (source.indexOf(span.exactText()) != source.lastIndexOf(span.exactText())) {
+                if (item.duty().selection() != null) {
+                    if (item.duty().selection().quoteStart() != span.start())
+                        throw new IllegalArgumentException("Duty witness references another source occurrence");
+                } else if (source.indexOf(span.exactText()) != source.lastIndexOf(span.exactText())) {
                     Integer anchor = item.location().start();
                     int within = item.quote().indexOf(span.exactText());
                     if (anchor == null || within < 0 || within != item.quote().lastIndexOf(span.exactText()) || anchor + within != span.start())

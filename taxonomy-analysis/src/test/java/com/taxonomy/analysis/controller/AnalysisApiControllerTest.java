@@ -110,6 +110,21 @@ class AnalysisApiControllerTest {
     }
 
     @Test
+    void ordinaryResponseKeepsTheExecutionModelWhenTheRequestUsesTheServerDefault() throws Exception {
+        var result = new AnalysisResult();
+        result.setStatus("PARTIAL");
+        result.setAnalysisProviderId("CUSTOM_OPENAI");
+        result.setAnalysisModelName("Qwen/recorded-model");
+        when(analyzeRequirementUseCase.analyze(any())).thenReturn(new AnalyzeRequirementResult(result));
+
+        mockMvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessText\":\"A source requirement\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.analysisProviderId").value("CUSTOM_OPENAI"))
+                .andExpect(jsonPath("$.analysisModelName").value("Qwen/recorded-model"));
+    }
+
+    @Test
     void ordinaryAndStreamedAdmissionsCaptureOnlyTheAuthorizedExpectedVersion() throws Exception {
         var models = org.mockito.Mockito.mock(com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort.class);
         org.springframework.test.util.ReflectionTestUtils.setField(controller, "admissionModels", models);

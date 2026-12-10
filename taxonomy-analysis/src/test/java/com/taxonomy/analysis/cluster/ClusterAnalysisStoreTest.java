@@ -24,6 +24,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class ClusterAnalysisStoreTest {
     private static final TaxonomyShardRoot CP = TaxonomyShardRoot.of("CP"), IP = TaxonomyShardRoot.of("IP");
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource(nullValues = "absent", value = {
+            "recorded-model,recorded-model,recorded-model",
+            "recorded-model,other-model,absent",
+            "recorded-model,absent,absent"})
+    void persistedResultRetainsOnlyAnUnambiguousRecordedModel(String firstModel, String secondModel, String expected) {
+        try (var db = new Database()) {
+            var context = context("recorded-model");
+            db.admit(context);
+            var first = result("CP", 70);
+            first.setAnalysisProviderId("MOCK");
+            first.setAnalysisModelName(firstModel);
+            var second = result("IP", 60);
+            second.setAnalysisProviderId("MOCK");
+            second.setAnalysisModelName(secondModel);
+            assertTrue(db.store.accept(db.complete(db.task(CP), first)));
+            assertTrue(db.store.accept(db.complete(db.task(IP), second)));
+
+            assertEquals(expected, db.store.snapshot(context).result().getAnalysisModelName());
+            try (var observation = new DurableClusterAnalysisObservation(db.store,
+                    new ClusterAnalysisSignals(), AnalysisEventPublisher.NONE)) {
+                assertEquals(expected, observation.result(context.operationId(), "alice",
+                        command("requirement").workspaceContext()).getAnalysisModelName());
+            }
+        }
+    }
+
     @Test void configuredMuseumRootIsPersistedDispatchedAndObservedFromItsAdmittedGeneration() {
         var catalogue = new com.taxonomy.dsl.model.CatalogueDefinition("museum-1", true,
                 List.of(new com.taxonomy.dsl.model.CatalogueDefinition.Root("Museum Collections", "MC", "MuseumCollection")),
