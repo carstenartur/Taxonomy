@@ -802,9 +802,11 @@ for (const unavailable of [false, true]) test(`real session admission waits for 
     TaxonomyContextBar: {fetchAndRender: () => actualBar.fetchAndRender('absent-context-container')}
   });
   const requests = [], announcements = [];
-  const feedback = {dataset: {}, innerHTML: ''};
+  const element = () => ({children: [], append(...children) {this.children.push(...children);}});
+  const feedback = Object.assign(element(), {dataset: {}, innerHTML: ''});
   const text = {value: 'communications', classList: {remove() {}}};
   h.document.documentElement = {lang: 'en'};
+  h.document.createElement = element;
   h.document.getElementById = id => id === 'businessText' ? text : id === 'includeArchitectureView' ? {checked: false} : id === 'statusArea' ? feedback : null;
   h.document.querySelectorAll = () => [];
   h.window.TaxonomyState = h.context.S;
@@ -855,6 +857,9 @@ for (const unavailable of [false, true]) test(`real session admission waits for 
   assert.equal(h.context.S.lastAnalysisStatus, 'SUCCESS');
   assert.equal(h.context.S.lastAnalysisDurationMillis, 1200);
   assert.equal(h.context.S.currentScores.CP, 80);
+  assert.ok(feedback.children.some(node => node.id === 'analysisResultFeedback'
+    && node.children.some(child => child.id === 'analysisResultIdentity')),
+    'The admitted result renders its recorded-model feedback through the real scoring renderer');
 });
 
 test('confirmed source readiness is handed off once the existing draft-confirmation barrier also opens', async () => {
