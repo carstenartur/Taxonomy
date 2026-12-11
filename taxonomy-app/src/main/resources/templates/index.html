@@ -294,7 +294,8 @@
                             </dl>
                         </details>
                         <details id="analysisPreview" class="mb-3" data-taxonomy-feature="analysis architecture" hidden>
-                            <summary class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
+                            <summary id="analysisPreviewHeading" class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
+                            <div class="analysis-preview-content" tabindex="0" role="region" aria-labelledby="analysisPreviewHeading">
                             <p id="analysisPreviewStatus" tabindex="-1" class="small mb-2" role="status" aria-live="polite"></p>
                             <div id="analysisPreviewEmptyActions" class="mb-2" hidden>
                                 <button id="analysisPreviewChooseSources" type="button" class="btn btn-sm btn-outline-secondary"
@@ -372,6 +373,7 @@
                                 <p class="form-text mb-1" th:text="#{analysis.preview.hint}">As you type, the preview ranks entries in the selected taxonomies. Scores are provisional and stay outside the saved analysis. Even explicitly excluded topics can score highly.</p>
                                 <p class="form-text mb-0" th:text="#{analysis.preview.componentHint}">Local matches rank the components. At its start, detailed analysis selects candidates for this text and reviews their contributions and relationships.</p>
                             </details>
+                            </div><!-- /analysis-preview-content -->
                         </details><!-- /analysisPreview -->
                         <details id="analysisAdvancedControls" class="mt-2" open>
                             <summary class="fw-semibold" th:text="#{analysis.preview.analysisOptions}">Analysis options, taxonomies, administrative sources and C3 fragments</summary>

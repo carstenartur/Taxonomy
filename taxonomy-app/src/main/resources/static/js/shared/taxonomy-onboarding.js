@@ -494,8 +494,12 @@
         var stale = input.classList.contains('stale-results');
         var running = spinner && !spinner.classList.contains('d-none');
         var session = window.TaxonomyAnalysisSession?.state?.();
+        var recovery = window.TaxonomyAnalysisRecovery;
+        var managed = recovery?.isManaged?.() === true;
+        var admissionRejected = managed && recovery.isAdmissionRejected?.() === true;
+        var unconfirmed = managed && !admissionRejected && recovery.isStatusKnown?.() === false;
         var unavailable = analyzeButton.disabled || session?.ready === false;
-        var error = ['ERROR', 'FAILED'].includes(window.TaxonomyState?.lastAnalysisStatus)
+        var error = admissionRejected || ['ERROR', 'FAILED'].includes(window.TaxonomyState?.lastAnalysisStatus)
             || Boolean(document.getElementById('copilotContent')?.querySelector('[data-operation-status="FAILED"]'));
         var reportReady = Boolean(hasResults && !stale && !running && !error);
 
@@ -519,6 +523,17 @@
             nextAction.textContent = t('analysis.task.next.running');
             nextAction.disabled = true;
             nextAction.dataset.action = 'running';
+        } else if (unconfirmed) {
+            reviewAcknowledged = false;
+            setTaskState(1, 'current');
+            nextAction.textContent = t('analysis.task.next.checkStatus');
+            nextAction.dataset.action = 'check-analysis-status';
+            nextAction.disabled = session?.ready === false;
+            var guidance = document.getElementById('taskGuidance');
+            if (guidance) {
+                guidance.className = 'small text-body-secondary mb-2';
+                guidance.textContent = t('analysis.task.status.unconfirmed');
+            }
         } else if (unavailable && (!hasResults || stale || error)) {
             reviewAcknowledged = false;
             setTaskState(1, 'current');
@@ -589,6 +604,10 @@
         var action = button && button.dataset.action;
         if (action === 'analyze') {
             document.getElementById('analyzeBtn')?.click();
+        } else if (action === 'check-analysis-status') {
+            var recovery = window.TaxonomyAnalysisRecovery;
+            if (recovery?.isManaged?.() && window.TaxonomyAnalysisSession?.state?.().ready !== false) recovery.open();
+            else syncTaskProgress();
         } else if (action === 'review-results') {
             var state = window.TaxonomyState;
             if (hasReviewedCandidates()) {
@@ -599,6 +618,8 @@
                     showReviewUnavailable();
                     return;
                 }
+                var details = report.querySelector('details.relation-search-report');
+                if (details) details.open = true;
                 report.tabIndex = -1;
                 report.scrollIntoView({block: 'center'});
                 report.focus({preventScroll: true});
@@ -695,6 +716,7 @@
                 characterData: true
             });
         });
+        document.addEventListener('taxonomy:analysis-recovery-updated', syncTaskProgress);
         syncTaskProgress();
     }
 

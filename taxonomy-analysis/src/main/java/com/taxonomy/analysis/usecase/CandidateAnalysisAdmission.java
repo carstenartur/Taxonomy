@@ -77,7 +77,8 @@ public class CandidateAnalysisAdmission {
         var plan = new CandidateRetrievalPlan(policy, sourceHash,
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()
                 .map(query -> new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),
-                        survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes), fragments);
+                        survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes), fragments)
+                .withCompletePreparedRoutes();
         if (scope.publicAdministrationRevision() != null)
             plan = plan.withAdministrativeSources(scope.publicAdministrationRevision(),
                     administrativeCatalogue.search(scope.publicAdministrationRevision(), text, workspace));

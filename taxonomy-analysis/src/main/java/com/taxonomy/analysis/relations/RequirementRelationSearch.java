@@ -96,6 +96,7 @@ public final class RequirementRelationSearch {
         }
         boolean reviewsBranches() { return templates != null && templates.usesBranchReview(); }
         boolean protectsBranchReview() { return templates != null && templates.protectsBranchReview(); }
+        boolean completesPreparedRoutes() { return dutyReview != null && dutyReview.completesPreparedRoutes(); }
         Options withAdmittedDirections(Set<CatalogueDefinition.Direction> directions) {
             return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
                     candidateReview, preparedFocus, rejectedRelations, directions, passageSchedule, dutyReview);
@@ -264,7 +265,7 @@ public final class RequirementRelationSearch {
             // engine concern after the caller has already paid for model calls.
             List<Node> roots = targetRoots(selected);
             nodes = selected == null ? sourceNodes(scores, warnings) : candidateNodes(selected, warnings);
-            var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections());
+            var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections(), options.completesPreparedRoutes());
             budget.targetRoutes(routes.available());
             budget.reviewedCandidates = selected == null ? List.of() : sources;
             plan = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true);
@@ -299,7 +300,7 @@ public final class RequirementRelationSearch {
                 }
                 return children;
             }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters,
-                    selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null, options.dutyReview());
+                    selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null, options.dutyReview(), options.preparedFocus());
             var workPlan = plan;
             result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents(), options.reviewsBranches(), options.protectsBranchReview(), (edge, reserve) -> {
                 if (options.templates() == null || !options.templates().searchesGaps()) return List.of();
@@ -420,7 +421,7 @@ public final class RequirementRelationSearch {
             checkpoint.run();
             roots = targetRoots(selected);
             nodes = selected == null ? sourceNodes(scores, warnings) : candidateNodes(selected, warnings);
-            var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections());
+            var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections(), options.completesPreparedRoutes());
             if (selected != null && com.taxonomy.relations.service.AdmittedRelationRules.restrictsArchitecture())
                 frozenOptions = options.withAdmittedDirections(routes.canonicalDirections(nodes));
             int[] sourceAllowance = { routes.available()
@@ -575,7 +576,7 @@ public final class RequirementRelationSearch {
             return children;
         }, protocol::evaluateRecovering, checkpoint, progress, true, plan.options().maxPromptCharacters(), protocol::decisionRequestCharacters,
                 reviewsCandidates(plan.options()) ? null : protocol.wrapperEvaluator(
-                        () -> calls[0] < work.maxCalls() && calls[0] < work.maxWorkItems()), plan.options().dutyReview());
+                        () -> calls[0] < work.maxCalls() && calls[0] < work.maxWorkItems()), plan.options().dutyReview(), plan.options().preparedFocus());
         Result result = new Result(List.of(), List.of(), List.of(), 0, 0, 0);
         String stop = "";
         try {

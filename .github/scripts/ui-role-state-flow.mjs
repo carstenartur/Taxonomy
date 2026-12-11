@@ -676,6 +676,7 @@ export async function runRoleStateFlow({
     return document.querySelector('#taskStageContinue[data-state="current"]')
       && nextAction?.dataset.action === 'open-architecture'
       && document.activeElement?.id === 'relationSearchReportPanel'
+      && document.querySelector('#relationSearchReportPanel details.relation-search-report')?.open === true
       && !nextAction.disabled;
   });
   passed('review action advances explicit continuation stage');
@@ -691,6 +692,13 @@ export async function runRoleStateFlow({
   await sunburst.click();
   await page.waitForFunction(() => window.TaxonomyState.currentView === 'sunburst');
   const rejectedAnalysis = createRejectedAnalysisFixture();
+  const failedStarts = [];
+  const recordFailedStart = request => {
+    if (new URL(request.url()).pathname.endsWith('/api/analyze') && request.method() === 'POST') {
+      failedStarts.push(request.postDataJSON());
+    }
+  };
+  page.on('request', recordFailedStart);
   await page.route(url => url.pathname.endsWith('/api/analyze'),
     route => rejectedAnalysis.rejectStart(route), { times: 1 });
   await page.locator('#analyzeBtn').click();
@@ -699,17 +707,37 @@ export async function runRoleStateFlow({
     return text.includes('error') || text.includes('failed') || text.includes('503')
       || text.includes('unavailable');
   }, null, { timeout: 30_000 });
-  await page.waitForFunction(() =>
-    document.querySelector('#taskStageAnalyze[data-state="error"]')
-      && !document.getElementById('taskNextAction')?.disabled);
-  await page.waitForFunction(() => {
-    const panel = document.getElementById('analysisLiveProgress');
-    return panel?.querySelector('button')?.disabled
-      && /Analysis finished|Analyse beendet/.test(panel.textContent || '');
-  });
-  passed('rejected analysis finalizes live progress and disables cancellation');
-  passed('analysis provider error retains hierarchy and retry action');
   await rejectedAnalysis.waitForObservation(page);
+  assert(failedStarts.length === 1 && failedStarts[0].candidateReview === true,
+    'The unavailable-provider case must retain one actual targeted START');
+  const failedContinuation = failedStarts[0].continuationId;
+  await page.waitForFunction(() =>
+    document.querySelector('#taskStageAnalyze[data-state="current"]')
+      && document.getElementById('taskNextAction')?.dataset.action === 'check-analysis-status'
+      && !document.getElementById('taskNextAction')?.disabled);
+  await page.locator('#taskNextAction').click();
+  await page.locator('#analysisRecoveryRefresh').waitFor({state: 'visible'});
+  const [rechecked] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'GET'
+      && new URL(response.url()).pathname.endsWith('/api/analysis-continuations/' + failedContinuation)),
+    page.locator('#analysisRecoveryRefresh').click()
+  ]);
+  assert(rechecked.status() === 404,
+    `The explicit status check returned ${rechecked.status()} instead of the same missing receipt`);
+  await rejectedAnalysis.waitForObservation(page);
+  await page.waitForFunction(id => {
+    const recovery = window.TaxonomyState?.recoveryContext;
+    return recovery?.id === id && recovery.syncState === 'UNAVAILABLE'
+      && window.TaxonomyAnalysisRecovery?.isStatusKnown() === false
+      && !document.getElementById('analysisRecoveryRefresh')?.disabled
+      && document.getElementById('taskNextAction')?.dataset.action === 'check-analysis-status';
+  }, failedContinuation);
+  assert(failedStarts.length === 1,
+    'Rechecking an unconfirmed targeted run must not submit another analysis POST');
+  page.off('request', recordFailedStart);
+  await page.locator('#analysisRecoveryClose').click();
+  passed('unconfirmed targeted admission exposes status review instead of a new start');
+  passed('explicit recovery rechecks the same continuation by GET without another POST');
   await runAxe('analysis-error');
   await saveState('analysis-error');
 

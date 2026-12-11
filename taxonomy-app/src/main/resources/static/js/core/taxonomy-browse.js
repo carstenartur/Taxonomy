@@ -68,7 +68,10 @@
                 : executionMode.value === 'EXHAUSTIVE' ? 'analysis.execution.exhaustiveHint' : 'analysis.execution.targetedHint');
         }
         executionMode?.addEventListener('change', explainExecutionMode);
-        document.addEventListener('taxonomy:analysis-draft-restored', explainExecutionMode);
+        document.addEventListener('taxonomy:analysis-draft-restored', function () {
+            // The dynamically loaded transport restores these controls in a later listener.
+            Promise.resolve().then(explainExecutionMode);
+        });
         explainExecutionMode();
 
         document.getElementById('expandAll').addEventListener('click', expandAll);

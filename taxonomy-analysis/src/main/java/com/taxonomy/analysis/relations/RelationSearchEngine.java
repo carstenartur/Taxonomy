@@ -18,6 +18,7 @@ public final class RelationSearchEngine {
     private final ToIntFunction<Query> requestCharacters;
     private final WrapperEvaluator wrapperEvaluator;
     private final CandidateRetrievalPlan retrievalPlan;
+    private final com.taxonomy.dto.PreparedRelationGraph.Focus preparedFocus;
 
     @FunctionalInterface
     interface WrapperEvaluator {
@@ -59,7 +60,15 @@ public final class RelationSearchEngine {
     RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
                          boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters,
                          WrapperEvaluator wrapperEvaluator, CandidateRetrievalPlan retrievalPlan) {
+        this(catalogue, evaluator, checkpoint, observer, externalBudget, maxPromptCharacters, requestCharacters,
+                wrapperEvaluator, retrievalPlan, null);
+    }
+    RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
+                         boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters,
+                         WrapperEvaluator wrapperEvaluator, CandidateRetrievalPlan retrievalPlan,
+                         com.taxonomy.dto.PreparedRelationGraph.Focus preparedFocus) {
         this.retrievalPlan = retrievalPlan;
+        this.preparedFocus = retrievalPlan != null && retrievalPlan.completesPreparedRoutes() ? preparedFocus : null;
         this.catalogue = Objects.requireNonNull(catalogue);
         this.evaluator = Objects.requireNonNull(evaluator);
         this.checkpoint = Objects.requireNonNull(checkpoint);
@@ -440,6 +449,13 @@ public final class RelationSearchEngine {
             List<Node> ordered = retrievalPlan != null && retrievalPlan.ranksTargets()
                     ? CandidateDutyReview.targets(original, contribution.quote(), candidates, retrievalPlan)
                     : candidates.stream().sorted(Comparator.comparing(Node::id)).toList();
+            if (preparedFocus != null) {
+                var ids = candidates.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
+                var preferred = RelationSearchProtocol.scopedHints(preparedFocus, contribution.source().id(), type, direction, ids)
+                        .stream().map(hint -> direction == Direction.OUTGOING ? hint.targetCode() : hint.sourceCode())
+                        .collect(java.util.stream.Collectors.toSet());
+                ordered = ordered.stream().sorted(Comparator.comparing(node -> !preferred.contains(node.id()))).toList();
+            }
             List<Query> batches = new ArrayList<>();
             for (List<Node> batch : RelationCandidateBatches.split(ordered, limits.batchSize(), maxPromptCharacters,
                     offered -> requestCharacters.applyAsInt(new Query(original, contribution, type, direction, phase, offered, proposal)))) {

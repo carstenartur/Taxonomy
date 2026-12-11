@@ -714,6 +714,14 @@
         var taxonomyOrder = [];
         var lastNodeProgress = null;
         var startedTaxonomies = new Set(), failedTaxonomies = new Set(), clarificationTaxonomies = new Set();
+        function taxonomyDetails(label, parts) {
+            var details = node('details'); details.id = 'analysisTaxonomyProgressDetails'; details.open = expandedTaxonomies;
+            var summary = node('summary', label); summary.id = 'analysisTaxonomyProgressToggle';
+            summary.addEventListener('click', function () { taxonomyDisclosureChosen = true; });
+            details.append(summary, parts);
+            details.addEventListener('toggle', function () { expandedTaxonomies = details.open; });
+            return details;
+        }
         function assessmentState(part, snapshot) {
             var terminal = ['COMPLETED', 'PARTIAL', 'ERROR', 'CANCELLED'].indexOf(snapshot.status) >= 0;
             var task = (snapshot.cluster?.tasks || []).find(function (entry) {
@@ -811,11 +819,6 @@
                         sum.total += part.total; sum.completed += part.completed; sum.unresolved += part.unresolved; return sum;
                     }, { total: 0, completed: 0, unresolved: 0 }) : null;
                 colourNodeBar(overall.bar, Object.assign({}, n, { positive: positive }), sourceTotals, r);
-                var details = node('details'); details.id = 'analysisTaxonomyProgressDetails'; details.open = expandedTaxonomies;
-                var summary = node('summary', text('Fortschritt je Teiltaxonomie', 'Progress by taxonomy'));
-                summary.id = 'analysisTaxonomyProgressToggle';
-                summary.addEventListener('click', function () { taxonomyDisclosureChosen = true; });
-                details.append(summary);
                 var parts = node('div', undefined, 'analysis-taxonomy-progress');
                 if (!taxonomyOrder.length) taxonomyOrder = (window.TaxonomyState?.taxonomyData || []).map(function (root) { return root.code; });
                 (n.taxonomies || []).forEach(function (part) { if (taxonomyOrder.indexOf(part.root) < 0) taxonomyOrder.push(part.root); });
@@ -838,9 +841,7 @@
                     if (r && source) meter.row.append(node('div', sourceCoverage(source), 'analysis-work-meter-detail analysis-source-progress'));
                     if (assessment === 'RUNNING' || sourceRoot(r, part.root)) meter.row.setAttribute('data-active', 'true');
                 });
-                details.append(parts);
-                details.addEventListener('toggle', function () { expandedTaxonomies = details.open; });
-                work.append(details);
+                work.append(taxonomyDetails(text('Fortschritt je Teiltaxonomie', 'Progress by taxonomy'), parts));
                 workLegend(work);
             }
             if (r) {
@@ -863,14 +864,14 @@
                 }
                 // Older runs without node coverage retain their truthful target-task
                 // meters. Modern runs keep exactly one catalogue row per taxonomy.
-                if (!n) {
+                if (!n && r.taxonomies?.length) {
                     var targets = node('div', undefined, 'analysis-taxonomy-progress');
                     (r.taxonomies || []).forEach(function (part) {
                         workMeter(targets, 'relations', part.root, text('Ziel: ', 'Target: ') + nodeLabel(part.root),
                             part.completed, part.total, relationRemaining(part), empty,
                             text('Gesamter Suchumfang noch nicht bekannt', 'Total search work not yet known'));
                     });
-                    work.append(targets);
+                    work.append(taxonomyDetails(text('Fortschritt nach Zieltaxonomie', 'Progress by target taxonomy'), targets));
                 }
                 var b = r.budget;
                 var hasBudget = b && [b.callsPerSlice, b.maxTotalCalls, b.newCalls, b.spentCalls]

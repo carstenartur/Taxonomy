@@ -3293,11 +3293,13 @@ test('live preview is opt-in and the checkbox and disclosure share cancellation 
     assert.equal(f.requests.length,2);
 });
 
-test('scoreless live review exposes literal reasons, hands off once and revokes them after editing or restoring a draft', async () => {
+for (const policy of ['candidate-review-v9/decision-polarity-v1',
+    'candidate-review-v9/decision-polarity-v1/complete-prepared-routes-v1'])
+test(`scoreless live review exposes literal reasons, hands off once and revokes them after editing or restoring a draft: ${policy}`, async () => {
     const f = livePreviewFixture(true);
     f.data.nodes[1] = {...f.data.nodes[1], score:null, retrievalProvenance:'ARCHITECTURE_FRAGMENT'};
     const original = 'Transfer the <signed> records.';
-    const report = {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+    const report = {policy,sources:[
         {node:{id:'BP-1'}, rationale:'Use the transfer function.', question:'Who signs?',
             contributions:[{text:'Transfer signed records',quote:original,condition:'After approval'}]},
         {node:{id:'BP-2'}, rationale:'Outside the requested process', contributions:[]}]};
@@ -4117,6 +4119,43 @@ test('interactive analysis makes the automatic approach inactive while preservin
     assert.equal(execution.disabled,false);
     assert.equal(execution.value,'EXHAUSTIVE');
     assert.match(hint.textContent,/exhaustiveHint/);
+});
+
+for (const options of [
+    {interactiveMode:false,executionMode:'TARGETED'},
+    {interactiveMode:false,executionMode:'EXHAUSTIVE'},
+    {interactiveMode:true,executionMode:'EXHAUSTIVE'}
+]) test(`restored analysis options refresh method availability after later transport listeners: ${JSON.stringify(options)}`, async () => {
+    const f=dom(), interactive=f.element('input','interactiveMode');
+    const execution=f.element('select','analysisExecutionMode'), hint=f.element('p','analysisExecutionHint');
+    interactive.checked=!options.interactiveMode;
+    execution.value='TARGETED';
+    const C={S:{},observeDraftChanges:update=>update()};
+    const runtime={restoredPayload:{analysisOptions:options}};
+    const context=vm.createContext({document:f.document,C,S:C.S,runtime,t:key=>key,window:{}});
+    const browse=source('core/taxonomy-browse.js');
+    const start=browse.indexOf('// Sync interactive mode checkbox state');
+    const end=browse.indexOf("document.getElementById('expandAll')",start);
+    assert.ok(start>=0&&end>start);
+    vm.runInContext(`(function(){${browse.slice(start,end)}})();`,context);
+    assert.equal(execution.disabled,!options.interactiveMode);
+
+    // The dynamic session transport is registered after browse initialization.
+    // Run its real restore functions and listener in that order, without a change event.
+    const transport=source('core/taxonomy-analysis-session-transport.js');
+    const restoreStart=transport.indexOf('function restoreOptions(');
+    const restoreEnd=transport.indexOf('function resetBusyControls(',restoreStart);
+    const listenerStart=transport.indexOf("document.addEventListener('taxonomy:analysis-draft-restored'");
+    const listenerEnd=transport.indexOf("document.addEventListener('change'",listenerStart);
+    assert.ok(restoreStart>=0&&restoreEnd>restoreStart&&listenerStart>=0&&listenerEnd>listenerStart);
+    vm.runInContext(transport.slice(restoreStart,restoreEnd)+transport.slice(listenerStart,listenerEnd),context);
+    await f.document.fire('taxonomy:analysis-draft-restored');
+    assert.equal(interactive.checked,options.interactiveMode);
+    assert.equal(C.S.interactiveMode,options.interactiveMode);
+    assert.equal(execution.value,options.executionMode,'The saved next-run choice remains intact');
+    assert.equal(execution.disabled,options.interactiveMode,'Availability must reflect the restored checkbox');
+    assert.equal(hint.textContent,'analysis.execution.'+(options.interactiveMode?'interactiveHint'
+        :options.executionMode==='EXHAUSTIVE'?'exhaustiveHint':'targetedHint'));
 });
 
 test('contribution percentages follow the complete parent path and remain stable across review filters', () => {

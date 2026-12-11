@@ -124,6 +124,10 @@
     }
     function stopped() { return S.analysisRecovery?.state === 'CANCELLED' || current()?.followupState === 'CANCELLED'; }
     function statusKnown() { return !current()?.syncState && !current()?.observationError; }
+    function admissionRejected(context) {
+        return Boolean(context && !context.confirmed && context.observationStatus === 404
+            && [400,401,403,404,409,413,422,429].includes(context.rejectionStatus));
+    }
     function decisionsAvailable() {
         return !busy && !decisionBusy && !current()?.evidenceConflict && statusKnown() && reading?.context !== current()
             && ['PAUSED', 'STOPPED', 'COMPLETED_WITH_GAPS'].includes(S.analysisRecovery?.state);
@@ -611,8 +615,7 @@
             if (!inScope(c)) return;
             setBusy(false); await recoverDecision(c, error,
                 newOperation === true && c.noFollowups && body.continuationAction === 'START');
-            if (inScope(c) && !c.confirmed && c.observationStatus === 404
-                    && [400,401,403,404,409,413,422,429].includes(c.rejectionStatus)) {
+            if (inScope(c) && admissionRejected(c)) {
                 refinements.get(c)?.owner.rejected();
                 refinements.delete(c);
             }
@@ -1319,6 +1322,7 @@
         extendRelations: extendRelations, nodeEvidenceMatches: nodeEvidenceMatches, stage: stage, open: open,
         refresh: refresh, cancel: cancel, renderCoverage: renderCoverage, partialResultMessage: partialResultMessage,
         isManaged: function () { return inScope(current()); },
+        isAdmissionRejected: function () { return inScope(current()) && admissionRejected(current()); },
         isStatusKnown: function () { return statusKnown() && reading?.context !== current(); },
         hasOpenEvaluations: function () { return !statusKnown() || Boolean(S.analysisCoverage?.failedOrBlockedNodes)
             || Boolean(S.analysisRecovery?.openQuestions?.length)

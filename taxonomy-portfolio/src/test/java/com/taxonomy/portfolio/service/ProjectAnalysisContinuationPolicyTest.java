@@ -138,6 +138,54 @@ class ProjectAnalysisContinuationPolicyTest {
     }
 
     @Test
+    void preparedScopeGapDoesNotPreventIndependentBudgetWorkOrEraseAcceptedQuestions() {
+        var analysis = partial("CALL_BUDGET");
+        var question = new AnalysisRecoveryView.OpenQuestion("Rquestion", List.of("CR-1066"),
+                "RELATION_UNRESOLVED: CR-1066: Which storage architecture?", 1, false, false);
+        var recovery = new AnalysisRecoveryView("run", 12, "STOPPED", 8, 9, null, List.of(question));
+        analysis.setRecovery(recovery);
+        var source = new Node("CR-1004", "CR", "Archiving", "Archiving service", false);
+        var openSource = new Node("CR-1066", "CR", "Object storage", "Storage service", false);
+        var subset = "PREPARED_ROUTE_SUBSET CR-1004 OUTGOING SUPPORTS BR: unassessed candidates [BR-1276, BR-1071]";
+        var warnings = List.of("CALL_BUDGET: independent work remains unassessed", subset,
+                "SOURCE_UNRESOLVED CR-1066: Which storage architecture?");
+        var report = new RelationSearchReport(1, "0".repeat(64), "reference",
+                List.of(new SourceAssessment(source, List.of(), "Retained source", ""),
+                        new SourceAssessment(openSource, List.of(), "Storage choice is open", "Which storage architecture?")),
+                analysis.getRelationSearchReport().result(), 3, 24, 0, warnings, "");
+        analysis.setRelationSearchReport(report);
+
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNull();
+        assertThat(analysis.getStatus()).isEqualTo("PARTIAL");
+        assertThat(analysis.getRecovery()).isSameAs(recovery);
+        assertThat(analysis.getRelationSearchReport()).isSameAs(report);
+        assertThat(analysis.getRelationSearchReport().warnings()).containsExactlyElementsOf(warnings);
+
+        // A historical omitted scope remains open; it grants no calls after real budget work ends.
+        analysis.setRelationSearchReport(new RelationSearchReport(1, "0".repeat(64), "reference", report.sources(),
+                report.result(), 3, 24, 0, warnings.subList(1, warnings.size()), ""));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).contains("No resumable execution budget");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "PREPARED_ROUTE_SUBSET UNKNOWN OUTGOING SUPPORTS BR: unassessed candidates [BR-1276]",
+            "PREPARED_ROUTE_SUBSET CR-1004 OUTGOING SUPPORTS BR: provider response invalid",
+            "PREPARED_ROUTE_SUBSET CR-1004 SIDEWAYS SUPPORTS BR: unassessed candidates [BR-1276]",
+            "PREPARED_ROUTE_SUBSET CR-1004 OUTGOING SUPPORTS BR: unassessed candidates []",
+            "INVALID_SOURCE_RESPONSE [CR-1004]: unsupported duty"
+    })
+    void onlyRecordedPreparedScopeDiagnosticsCanCoexistWithABudgetDecision(String warning) {
+        var analysis = partial("CALL_BUDGET");
+        var source = new Node("CR-1004", "CR", "Archiving", "Archiving service", false);
+        var report = analysis.getRelationSearchReport();
+        analysis.setRelationSearchReport(new RelationSearchReport(1, "0".repeat(64), "reference",
+                List.of(new SourceAssessment(source, List.of(), "", "")), report.result(), 3, 24, 0,
+                List.of(report.warnings().getFirst(), warning), ""));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).contains("unaccepted evidence");
+    }
+
+    @Test
     void anUnjournaledSourceQuestionCannotBeHiddenByAnotherPendingSource() {
         var analysis = partial("SOURCE_LIMIT");
         var source = new Node("BP-1", "BP", "Process", "Existing evidence read", false);

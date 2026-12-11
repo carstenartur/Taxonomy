@@ -239,6 +239,7 @@ for (const event of ['taxonomy:analysis-source-ready', 'taxonomy:analysis-draft-
     await start;
     const context = h.S.recoveryContext;
     assert.equal(context.observationStatus, 404);
+    assert.equal(h.recovery.isAdmissionRejected(),false,'A 503 with a missing receipt still has an uncertain outcome');
     const observed = {url:'/api/analysis-continuations/' + context.id, method:'GET', workspace:'ws-a'};
     assert.deepEqual(h.requests, [observed]);
 
@@ -1662,6 +1663,7 @@ test('a rejected refinement with no saved execution ends checking without accept
  h.readResponses.push({ok:false,status:404,json:async()=>({detail:'No such continuation'})});
  h.reject(Object.assign(new Error('Source revision changed'),{httpStatus:409}));await pending;
  assert.equal(rejected,1);
+ assert.equal(h.recovery.isAdmissionRejected(),true);
  assert.equal(h.analyses.length,1);
 });
 

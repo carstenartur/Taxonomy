@@ -239,6 +239,33 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void previewExplanationSharesTheAnalysisQuotaWhileLocalPreviewRemainsAvailable() throws Exception {
+        RateLimitFilter filter = filter(new AtomicLong(35_000L), 1, 10);
+
+        for (String path : List.of("/api/analysis/preview", "/api/analysis/preview/prepare")) {
+            assertThat(perform(filter, "POST", "/taxonomy", path,
+                    "alice", "192.0.2.35", null).getStatus()).isEqualTo(200);
+        }
+        assertThat(filter.trackedPrincipalCount()).isZero();
+        assertThat(perform(filter, "POST", "/taxonomy", "/api/analysis/preview/justify",
+                "alice", "192.0.2.35", null).getStatus()).isEqualTo(200);
+        assertThat(perform(filter, "POST", "/taxonomy", "/api/analyze",
+                "alice", "192.0.2.35", null).getStatus()).isEqualTo(429);
+
+        assertThat(perform(filter, "POST", "/taxonomy", "/api/analyze",
+                "bob", "192.0.2.35", null).getStatus()).isEqualTo(200);
+        var rejected = perform(filter, "POST", "/taxonomy", "/api/analysis/preview/justify",
+                "bob", "192.0.2.35", null);
+        assertThat(rejected.getStatus()).isEqualTo(429);
+        assertThat(rejected.getHeader("Retry-After")).isEqualTo("60");
+        assertThat(rejected.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(filter.trackedPrincipalCount()).isEqualTo(2);
+
+        assertThat(perform(filter, "POST", "/taxonomy", "/api/analysis/preview",
+                "alice", "192.0.2.35", null).getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void expiredPrincipalEntriesAreRemoved() throws Exception {
         AtomicLong now = new AtomicLong(40_000L);
         RateLimitFilter filter = filter(now, 1, 10);

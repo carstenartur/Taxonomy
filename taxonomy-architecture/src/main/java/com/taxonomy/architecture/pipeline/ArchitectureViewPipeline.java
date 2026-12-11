@@ -33,24 +33,31 @@ public class ArchitectureViewPipeline {
 
     /** Separate projection strategy on the same view model: never expand seeds or score products. */
     public RequirementArchitectureView projectEvidence(com.taxonomy.dto.RelationSearchReport report,
-                                                       java.util.Map<String,Double> scores, int maxNodes) {
-        return projectEvidence(report, scores, java.util.Map.of(), maxNodes);
+                                                       java.util.Map<String,Double> scores, int maxNodes,
+                                                       String originalRequirement) {
+        return projectEvidence(report, scores, java.util.Map.of(), maxNodes, originalRequirement);
     }
 
     /** Untyped relevance alone must never be relabelled as an original model score. */
     public RequirementArchitectureView projectEvidence(com.taxonomy.dto.RelationSearchReport report,
             java.util.Map<String,Double> effectiveScores,
-            java.util.Map<String,com.taxonomy.dto.AnalysisScoreDetail> scoreDetails, int maxNodes) {
-        return projectEvidence(report, effectiveScores, scoreDetails, maxNodes, Set.of());
+            java.util.Map<String,com.taxonomy.dto.AnalysisScoreDetail> scoreDetails, int maxNodes,
+            String originalRequirement) {
+        return projectEvidence(report, effectiveScores, scoreDetails, maxNodes, Set.of(), originalRequirement);
     }
 
     public RequirementArchitectureView projectEvidence(com.taxonomy.dto.RelationSearchReport report,
             java.util.Map<String,Double> effectiveScores,
             java.util.Map<String,com.taxonomy.dto.AnalysisScoreDetail> scoreDetails, int maxNodes,
-            Set<String> navigationContext) {
-        ArchitectureViewContext context = new ArchitectureViewContext(effectiveScores, "", maxNodes, java.util.List.of());
+            Set<String> navigationContext, String originalRequirement) {
+        if (originalRequirement == null || !com.taxonomy.identity.StableIdentityHash.sha256(originalRequirement)
+                .equals(report.originalSha256()))
+            throw new IllegalArgumentException("Relation evidence belongs to a different original requirement");
+        ArchitectureViewContext context = new ArchitectureViewContext(effectiveScores, originalRequirement,
+                maxNodes, java.util.List.of());
         EvidenceRelationProjection.apply(context, report, scoreDetails, navigationContext);
         invariantValidator.beforeReturn(context);
+        context.getView().setOriginalRequirementText(originalRequirement);
         return context.getView();
     }
 

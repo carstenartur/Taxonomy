@@ -1051,6 +1051,34 @@ for (const status of ['COMPLETED', 'PARTIAL', 'ERROR', 'CANCELLED']) {
     });
 }
 
+for (const locale of ['en', 'de']) {
+    test(`${locale}: targeted runs without node coverage keep terminal target rows in the reflow disclosure`, async () => {
+        let value = { ...snapshot(), relationProgress: relationshipWork() };
+        const f = fixture(async () => response(value), 'workspace-a', true);
+        f.document.documentElement.lang = locale;
+        f.window.matchMedia = () => ({ matches: true });
+        await f.step(0);
+        assert.equal(f.elements.get('analysisTaxonomyProgressDetails').open, true);
+        f.elements.get('analysisTaxonomyProgressToggle').focus();
+        value = { ...value, sequence: 2, status: 'COMPLETED' };
+        await f.step(1000);
+        const details = f.elements.get('analysisTaxonomyProgressDetails');
+        assert.equal(details.open, false);
+        assert.equal(details.tag, 'details');
+        assert.match(f.elements.get('analysisTaxonomyProgressToggle').textContent,
+            locale === 'de' ? /Zieltaxonomie/ : /target taxonomy/);
+        assert.equal(f.document.activeElement, f.elements.get('analysisTaxonomyProgressToggle'));
+        assert.equal(workBar(f, 'relations').getAttribute('value'), '4');
+        assert.ok(!descendants(details).includes(workBar(f, 'relations')),
+            'The overall relationship measure stays visible');
+        for (const part of value.relationProgress.taxonomies) {
+            assert.ok(descendants(details).includes(workBar(f, 'relations', part.root)),
+                'Every target remains reachable through the native disclosure');
+        }
+        f.monitor.stop();
+    });
+}
+
 for (const chosenOpen of [false, true]) {
     test(`an explicit taxonomy disclosure choice ${chosenOpen} survives terminal reflow and a label refresh`, async () => {
         let value = { ...snapshot(), nodeProgress: coverage() };

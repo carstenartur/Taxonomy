@@ -46,6 +46,7 @@ import java.util.function.LongSupplier;
  *   <li>{@code GET /api/analyze-stream}</li>
  *   <li>{@code GET /api/analyze-node}</li>
  *   <li>{@code POST /api/justify-leaf}</li>
+ *   <li>{@code POST /api/analysis/preview/justify}</li>
  * </ul>
  *
  * <p>The effective limit is read at request time from {@link PreferencesService}
@@ -213,7 +214,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     static boolean isRateLimitedOperation(String method, String path) {
         return ("POST".equalsIgnoreCase(method)
                     && ("/api/analyze".equals(path)
-                        || "/api/justify-leaf".equals(path)))
+                        || "/api/justify-leaf".equals(path)
+                        || "/api/analysis/preview/justify".equals(path)))
                 || ("GET".equalsIgnoreCase(method)
                     && ("/api/analyze-stream".equals(path)
                         || "/api/analyze-node".equals(path)));

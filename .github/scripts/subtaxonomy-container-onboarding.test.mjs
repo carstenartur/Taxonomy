@@ -144,7 +144,7 @@ function harness({ data = catalogue(), scores = {}, legacyRolePending = false } 
         'window.TaxonomyOnboarding = { strongestForTest: strongestKnownMatch, actForTest: performNextAction,'),
     context, { filename: 'taxonomy-onboarding.js' });
     const api = window.TaxonomyOnboarding;
-    return { document, state, elements, rows, groups, viewChanges, expanded,
+    return { window, document, state, elements, rows, groups, viewChanges, expanded,
         strongest: () => api.strongestForTest(state.currentScores),
         sync: () => api.syncTaskProgress(),
         review() { api.syncTaskProgress(); api.actForTest(); }
@@ -291,18 +291,23 @@ function candidateReview(h) {
     ]};
     h.elements.relationSearchReportPanel.hidden = false;
     h.elements.relationSearchReportPanel.textContent = 'BP-1000: Which record must be archived?';
+    const details = { open: false };
+    h.elements.relationSearchReportPanel.querySelector = selector => selector === 'details.relation-search-report' ? details : null;
+    return details;
 }
 
 for (const status of ['SUCCESS', 'PARTIAL']) {
     test(`${status} qualitative candidate evidence advances to review without scores and opens its recorded assessment`, () => {
-        const h = harness(); candidateReview(h); h.state.lastAnalysisStatus = status;
+        const h = harness(); const details = candidateReview(h); h.state.lastAnalysisStatus = status;
         const before = JSON.stringify(h.state);
         h.sync();
         assert.equal(h.elements.taskStageReview.dataset.state,'current');
         assert.equal(h.elements.taskNextAction.dataset.action,'review-results');
         assert.equal(h.elements.taskNextAction.textContent,'analysis.task.next.assessments');
         assert.equal(h.elements.exportDecisionReportDocx.classList.contains('d-none'),false);
+        assert.equal(details.open,false,'The evidence report starts collapsed');
         h.review();
+        assert.equal(details.open,true,'Review reveals the recorded evidence before acknowledging it');
         assert.equal(h.document.activeElement,h.elements.relationSearchReportPanel);
         assert.equal(h.elements.relationSearchReportPanel.scrolled,true);
         assert.equal(h.elements.taskNextAction.dataset.action,'open-architecture');
@@ -335,6 +340,46 @@ test('a cleared canonical candidate report cannot revive assessments from an old
     delete h.state.currentRelationSearchReport;
     h.sync();
     assert.equal(h.elements.taskNextAction.dataset.action,'review-results','Only legacy records without the canonical field may fall back');
+});
+
+for(const retained of [false,true])test(`an unconfirmed targeted start offers status review without another start, retained=${retained}`,()=>{
+    const h=harness();
+    if(retained){candidateReview(h);h.state.lastAnalysisStatus='PARTIAL';}
+    else h.state.lastAnalysisStatus='IN_PROGRESS';
+    h.state.recoveryContext={id:'same-continuation',rejectionStatus:503,observationStatus:404,syncState:'UNAVAILABLE'};
+    const before=JSON.stringify(h.state);
+    let opened=0,started=0;
+    h.elements.analyzeBtn.click=()=>started++;
+    h.window.TaxonomyAnalysisRecovery={isManaged:()=>true,isStatusKnown:()=>false,
+        isAdmissionRejected:()=>false,open:()=>opened++};
+    h.sync();
+    assert.equal(h.elements.taskNextAction.dataset.action,'check-analysis-status');
+    assert.equal(h.elements.taskNextAction.disabled,false);
+    assert.equal(h.elements.taskNextAction.textContent,'analysis.task.next.checkStatus');
+    assert.equal(h.elements.taskGuidance.textContent,'analysis.task.status.unconfirmed');
+    assert.equal(h.elements.taskGuidance.className.includes('visually-hidden'),false);
+    h.review();
+    assert.equal(opened,1,'Use the existing same-continuation recovery surface');
+    assert.equal(started,0,'Checking an uncertain admission never resubmits analysis');
+    assert.equal(JSON.stringify(h.state),before,'Already accepted partial evidence remains intact');
+    if(retained)assert.equal(h.elements.relationSearchReportPanel.hidden,false);
+});
+
+test('a definitive admission rejection keeps the existing error task instead of an unknown outcome',()=>{
+    const h=harness();h.state.lastAnalysisStatus='IN_PROGRESS';
+    h.window.TaxonomyAnalysisRecovery={isManaged:()=>true,isStatusKnown:()=>false,isAdmissionRejected:()=>true};
+    h.sync();
+    assert.equal(h.elements.taskStageAnalyze.dataset.state,'error');
+    assert.equal(h.elements.taskNextAction.dataset.action,'analyze');
+    assert.equal(h.elements.taskNextAction.textContent,'analysis.task.next.retry');
+});
+
+test('an unconfirmed operation outside the current source cannot take over task guidance',()=>{
+    const h=harness();
+    h.window.TaxonomyAnalysisRecovery={isManaged:()=>false,isStatusKnown:()=>false,isAdmissionRejected:()=>false};
+    h.sync();
+    assert.equal(h.elements.taskNextAction.dataset.action,'analyze');
+    assert.equal(h.elements.taskNextAction.textContent,'analysis.task.next.run');
 });
 
 for(const blocked of ['stale','running','failed'])test(`retained candidate evidence does not bypass a ${blocked} task state`,()=>{

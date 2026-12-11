@@ -154,6 +154,20 @@ class RateLimitFilterSecurityChainTest implements AnalysisCatalogueSourceFixture
                 .andExpect(status().isTooManyRequests());
     }
 
+    @Test
+    void previewExplanationUsesTheExistingAuthorizedPrincipalQuota() throws Exception {
+        analyzeNode("/taxonomy", "alice", "203.0.113.10")
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/taxonomy/api/analysis/preview/justify")
+                        .contextPath("/taxonomy").servletPath("/api/analysis/preview/justify")
+                        .with(user(authentication.loadUserByUsername("rate-limit-alice")))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isTooManyRequests());
+        assertThat(rateLimitFilter.trackedPrincipalCount()).isOne();
+    }
+
     private ResultActions analyzeNode(
             String contextPath,
             String username,

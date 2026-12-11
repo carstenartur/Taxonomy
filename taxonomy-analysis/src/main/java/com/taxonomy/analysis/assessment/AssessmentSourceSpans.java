@@ -137,8 +137,7 @@ public final class AssessmentSourceSpans {
     }
 
     public RequirementDuty.Claim claim(Map<?, ?> fields, RequirementDuty.Kind kind, String requiredEvidence) {
-        if (!selectionId.equals(fields.get("sourceId"))) throw new IllegalArgumentException("Wrong duty source revision");
-        var quote = quote(fields.get("quote"));
+        var quote = offeredQuote(fields.get("sourceId"), fields.get("quote"));
         var actor = range(fields.get("actor"), quote);
         var object = range(fields.get("object"), quote);
         var condition = range(fields.get("condition"), quote);
@@ -146,6 +145,23 @@ public final class AssessmentSourceSpans {
                 offset(actor), offset(object), offset(condition));
         return new RequirementDuty.Claim(quote.text(source), kind, text(actor), text(object), text(condition),
                 requiredEvidence, selection);
+    }
+
+    /** Resolve an offered quote independently of other, possibly invalid duty fields; never infer a source span. */
+    public SourceSpan selectedQuote(Object sourceId, Object selection) {
+        var quote = offeredQuote(sourceId, selection);
+        return new SourceSpan(quote.start(), quote.end(), quote.text(source));
+    }
+
+    /** Resolve one field independently, retaining the exact selected occurrence within its offered quote. */
+    public SourceSpan selectedField(Object sourceId, Object quoteSelection, Object selection) {
+        var field = range(selection, offeredQuote(sourceId, quoteSelection));
+        return field == null ? null : new SourceSpan(field.start(), field.end(), field.text(source));
+    }
+
+    private Span offeredQuote(Object sourceId, Object selection) {
+        if (!selectionId.equals(sourceId)) throw new IllegalArgumentException("Wrong duty source revision");
+        return quote(selection);
     }
 
     private Span quote(Object label) {

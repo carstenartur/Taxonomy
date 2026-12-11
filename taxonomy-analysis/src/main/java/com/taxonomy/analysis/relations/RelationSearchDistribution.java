@@ -291,7 +291,7 @@ public final class RelationSearchDistribution {
             throw new IllegalArgumentException("Inline candidate evidence escaped the admitted cohort");
         if (inline != null && (cohort.preparedFocus() != null || !cohort.rejectedRelations().isEmpty() || plan.options().admittedDirections() != null)) {
             var routes = new RelationTargetRoutes(plan.sourceNodes(), plan.targetRoots(),
-                    new com.taxonomy.relations.service.RelationCompatibilityMatrix(plan.definition()), true, cohort.preparedFocus(), cohort.rejectedRelations(), plan.options().admittedDirections());
+                    new com.taxonomy.relations.service.RelationCompatibilityMatrix(plan.definition()), true, cohort.preparedFocus(), cohort.rejectedRelations(), plan.options().admittedDirections(), plan.options().completesPreparedRoutes());
             var result = inline.result();
             if (result.edges().stream().anyMatch(e -> !routes.offers(e.contribution().source().id(), e.type(), e.direction(), e.target().id()))
                     || result.trace().stream().anyMatch(t -> !routes.offers(t.sourceId(), t.type(), t.direction(), t.targetId()))
@@ -322,7 +322,7 @@ public final class RelationSearchDistribution {
         var routes = new RelationTargetRoutes(plan.sourceNodes(), plan.targetRoots(),
                 new com.taxonomy.relations.service.RelationCompatibilityMatrix(plan.definition()),
                 RequirementRelationSearch.reviewsCandidates(plan.options()), plan.options().preparedFocus(), plan.options().rejectedRelations(),
-                plan.options().admittedDirections());
+                plan.options().admittedDirections(), plan.options().completesPreparedRoutes());
         var progress = new RelationWorkPlan(plan.sourceNodes(), routes, plan.options().limits().maxCalls(), false);
         progress.restore(previous);
         plan.sources().forEach(progress::assessed);
@@ -416,7 +416,7 @@ public final class RelationSearchDistribution {
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Missing prepared target root"));
         var targets = RelationTargetRoutes.resolve(contribution.source(), root, item.type(), item.direction(),
                 plan.sourceNodes(), RequirementRelationSearch.reviewsCandidates(plan.options()), plan.options().preparedFocus(),
-                plan.options().rejectedRelations()).targets();
+                plan.options().rejectedRelations(), plan.options().completesPreparedRoutes()).targets();
         if (item.directPeer() != null) {
             var pool = RequirementRelationSearch.reviewsCandidates(plan.options()) ? targets : plan.sourceNodes();
             targets = pool.stream().filter(node -> !node.container() && node.root().equals(root.root())

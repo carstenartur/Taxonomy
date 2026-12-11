@@ -44,6 +44,9 @@ public class ProjectAnalysisContinuationService {
     }
 
     private static final Set<String> BUDGETS = Set.of("CALL_BUDGET", "TOTAL_CALL_BUDGET", "SOURCE_LIMIT", "WORK_LIMIT");
+    private static final java.util.regex.Pattern PREPARED_SUBSET = java.util.regex.Pattern.compile(
+            "PREPARED_ROUTE_SUBSET ([^\\s\\[\\]]+) (?:OUTGOING|INCOMING) [A-Z_]+ [A-Z_]+: unassessed candidates "
+                    + "\\[[^\\s\\[\\],]+(?:, [^\\s\\[\\],]+)*\\]");
 
     private final AnalysisContinuationService continuations;
     private final WorkspaceManager workspaces;
@@ -347,6 +350,7 @@ public class ProjectAnalysisContinuationService {
                 || report.unfinished().stream().anyMatch(work -> !budgetReason(work.reason())
                         && !(clarifications && "UNRESOLVED".equals(work.reason()) && hasText(work.question())))
                 || report.warnings().stream().anyMatch(warning -> !budgetWarning(warning)
+                        && !preparedSubsetWarning(report, warning)
                         && !(clarifications && sourceClarificationWarning(report, warning))))
             return "This partial result contains an interruption or unaccepted evidence that needs a separate recovery decision";
         boolean stopped = budgetReason(report.stopReason())
@@ -365,6 +369,14 @@ public class ProjectAnalysisContinuationService {
     private static boolean sourceClarificationWarning(ContinuationPolicyInputs.RelationEvidence report, String warning) {
         return report.sources().stream().anyMatch(source -> hasText(source.question())
                 && warning.equals("SOURCE_UNRESOLVED " + Objects.requireNonNull(source.nodeId()) + ": " + source.question()));
+    }
+
+    /** A recorded historical scope gap stays open while independent, budget-deferred work advances. */
+    private static boolean preparedSubsetWarning(ContinuationPolicyInputs.RelationEvidence report, String warning) {
+        if (warning == null) return false;
+        var match = PREPARED_SUBSET.matcher(warning);
+        return match.matches() && report.sources().stream()
+                .anyMatch(source -> Objects.equals(source.nodeId(), match.group(1)));
     }
 
     private static boolean hasText(String value) { return value != null && !value.isBlank(); }

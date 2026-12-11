@@ -109,7 +109,10 @@ public final class EvidenceRelationProjectionContract {
                 "existing evidence", "Read evidence.", n, n == Necessity.OPTIONAL ? "if requested" : "", n == Necessity.ALTERNATIVE ? "channel" : "", "Reader needs the record", ""));
     }
     static RelationSearchReport report(List<Edge> edges) {
-        return new RelationSearchReport(1, "a".repeat(64), "test", List.of(),
+        return report(edges, "Read evidence.");
+    }
+    static RelationSearchReport report(List<Edge> edges, String original) {
+        return new RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(original), "test", List.of(),
                 new Result(edges, List.of(), List.of(), 3, 3, 0), 4, 10, 0, List.of(), "");
     }
     static ArchitectureViewContext project(RelationSearchReport report, int maxNodes) {

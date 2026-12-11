@@ -103,16 +103,17 @@ class FrozenClusterAnalysisFinalizerTest {
     @Test
     void existingRelationEvidenceUsesOnlyTheEvidenceProjectionAndRemainsUnchanged() {
         var context = prepare();
+        String original = store.command(context).businessText();
         var state = store.snapshot(context);
-        var report = new RelationSearchReport(1, "digest", "frozen-test", List.of(),
+        var report = new RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(original), "frozen-test", List.of(),
                 new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 1), 0, 2, 1, List.of(), "");
         state.result().setRelationSearchReport(report);
-        when(architecture.buildFromEvidence(anyMap(), anyMap(), eq(1), eq(report), anySet())).thenAnswer(i -> {
+        when(architecture.buildFromEvidence(anyMap(), anyMap(), eq(1), eq(report), anySet(), eq(original))).thenAnswer(i -> {
             assertThat(FrozenCatalogueContext.current().source()).isEqualTo(DurableClusterAnalysisExecutionTest.source(context));
             return new RequirementArchitectureView();
         });
         finalizer.accept(context);
-        verify(architecture).buildFromEvidence(anyMap(), anyMap(), eq(1), eq(report), anySet());
+        verify(architecture).buildFromEvidence(anyMap(), anyMap(), eq(1), eq(report), anySet(), eq(original));
         verify(architecture, never()).build(anyMap(), anyString(), anyInt(), anyList());
         verify(store).finalizeResult(eq(context), argThat(result -> report.equals(result.getRelationSearchReport())
                 && result.getArchitectureView() != null));
@@ -138,7 +139,7 @@ class FrozenClusterAnalysisFinalizerTest {
         var generic = trainingRelation("BP-1000", "Business Processes");
         var scoped = trainingRelation("BP-1351", "Education, Training, Exercises and Evaluation");
         var edges = concreteEdge ? List.of(generic, scoped) : List.of(generic);
-        var retained = new RelationSearchReport(1, "digest", "historical", List.of(),
+        var retained = new RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(store.command(context).businessText()), "historical", List.of(),
                 new RelationSearchModel.Result(edges, List.of(), List.of(), 0, 0, 1), 0, 2, 1, List.of(), "");
         result.setRelationSearchReport(retained);
 
@@ -146,6 +147,7 @@ class FrozenClusterAnalysisFinalizerTest {
 
         verify(store).finalizeResult(eq(context), argThat(finalized -> {
             var view = finalized.getArchitectureView();
+            assertThat(finalized.getWarnings()).noneMatch(warning -> warning.startsWith("ARCHITECTURE_VIEW_INCOMPLETE:"));
             assertThat(finalized.getRelationSearchReport()).isEqualTo(retained);
             assertThat(view.getNotes()).anyMatch(note -> note.startsWith("GENERIC_RELATION_CONTEXT:"));
             assertThat(view.getNotes()).noneMatch(note -> note.startsWith("NODE_LIMIT:"));
@@ -203,13 +205,14 @@ class FrozenClusterAnalysisFinalizerTest {
                 snapshotNode("BP-1000", "BP", "BP", "Business Processes", 1),
                 snapshotNode("BP-1327", "BP", "BP-1000", "Enable", 2)));
         var edge = trainingRelation("BP-1000", "Business Processes");
-        var retained = new RelationSearchReport(1, "digest", "historical", List.of(),
+        var retained = new RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(store.command(context).businessText()), "historical", List.of(),
                 new RelationSearchModel.Result(List.of(edge), List.of(), List.of(), 0, 0, 1), 0, 2, 1, List.of(), "");
         result.setRelationSearchReport(retained);
 
         productionEvidenceFinalizer().accept(context);
 
         verify(store).finalizeResult(eq(context), argThat(finalized -> {
+            assertThat(finalized.getWarnings()).noneMatch(warning -> warning.startsWith("ARCHITECTURE_VIEW_INCOMPLETE:"));
             assertThat(finalized.getArchitectureView().getIncludedRelationships()).isEmpty();
             assertThat(finalized.getArchitectureView().getIncludedElements()).isEmpty();
             assertThat(finalized.getRelationSearchReport()).isEqualTo(retained);
@@ -319,7 +322,7 @@ class FrozenClusterAnalysisFinalizerTest {
     void renderingFailureDoesNotRepublishUncheckedEdgesFromAnOlderView() {
         var context = prepareBoundedProjection();
         var result = store.snapshot(context).result();
-        var report = new RelationSearchReport(1, "digest", "frozen-test", List.of(),
+        var report = new RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(store.command(context).businessText()), "frozen-test", List.of(),
                 new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 1), 0, 2, 1, List.of(), "");
         result.setRelationSearchReport(report);
         var staleView = new RequirementArchitectureView();
@@ -329,7 +332,7 @@ class FrozenClusterAnalysisFinalizerTest {
         staleRelation.setRelationType("REQUIRES");
         staleView.getIncludedRelationships().add(staleRelation);
         result.setArchitectureView(staleView);
-        when(architecture.buildFromEvidence(anyMap(), anyMap(), eq(2), eq(report), anySet()))
+        when(architecture.buildFromEvidence(anyMap(), anyMap(), eq(2), eq(report), anySet(), anyString()))
                 .thenThrow(new IllegalArgumentException("Unusable historical evidence"));
         finalizer.accept(context);
         verify(store).finalizeResult(eq(context), argThat(finalized -> {
@@ -408,15 +411,16 @@ class FrozenClusterAnalysisFinalizerTest {
         String source = "  Frozen submitted input\nÜnicode: Österreich.  ";
         var context = prepare(source);
         if (path.equals("evidence")) {
-            var report = new RelationSearchReport(1, "digest", "frozen-test", List.of(),
+            var report = new RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(source), "frozen-test", List.of(),
                     new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 1), 0, 2, 1, List.of(), "");
             store.snapshot(context).result().setRelationSearchReport(report);
-            when(architecture.buildFromEvidence(anyMap(), anyMap(), eq(1), eq(report), anySet())).thenReturn(new RequirementArchitectureView());
+            when(architecture.buildFromEvidence(anyMap(), anyMap(), eq(1), eq(report), anySet(), eq(source))).thenReturn(new RequirementArchitectureView());
         }
         if (path.equals("rendering-fallback")) when(metadata.resolve()).thenThrow(new IllegalStateException("fixture metadata unavailable"));
 
         finalizer.accept(context);
 
+        if (path.equals("evidence")) verify(architecture).buildFromEvidence(anyMap(), anyMap(), eq(1), any(), anySet(), eq(source));
         verify(store).finalizeResult(eq(context), argThat(result -> {
             assertThat(result.getArchitectureView().getOriginalRequirementText()).isEqualTo(source);
             var restored = mapper.readValue(mapper.writeValueAsString(result), AnalysisResult.class);
