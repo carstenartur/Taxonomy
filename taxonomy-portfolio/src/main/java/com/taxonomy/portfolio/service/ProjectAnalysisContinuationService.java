@@ -325,6 +325,11 @@ public class ProjectAnalysisContinuationService {
                 budget.spentCalls(), budget.callsPerSlice(), budget.maxTotalCalls());
     }
 
+    /** Identifies an immutable budget instruction; the live journal still owns claims, decisions and funding. */
+    static boolean executionBudgetStopped(ContinuationPolicyInputs analysis) {
+        return evidenceProblem(analysis) == null;
+    }
+
     private static String evidenceProblem(ContinuationPolicyInputs analysis) {
         if (analysis == null || !"PARTIAL".equals(analysis.status()) || analysis.recovery() == null)
             return "This snapshot has no resumable partial analysis";

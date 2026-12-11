@@ -5,6 +5,8 @@ import com.taxonomy.analysis.recovery.AnalysisContinuationService;
 import com.taxonomy.analysis.recovery.AnalysisContinuationStore;
 import com.taxonomy.analysis.recovery.RelationCallDispatch;
 import com.taxonomy.analysis.service.AnalysisStoppedException;
+import com.taxonomy.analysis.service.AnalysisMemoryGuard;
+import com.taxonomy.analysis.service.AnalysisRunControl;
 import com.taxonomy.analysis.service.LlmCompletionOptions;
 import com.taxonomy.analysis.relations.RelationSearchBudgetSettings;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
@@ -20,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 import static com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
@@ -32,6 +35,138 @@ import static org.mockito.Mockito.when;
 /** Actual SQL/journal claims and the normal portfolio worker; crashes are injected only in this fixture. */
 class ProjectAnalysisJournalRecoveryTest {
     @TempDir Path database;
+
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void anInterruptedBudgetCycleRecoversItsCurrentJournalWithoutRepeatingAcceptedAnswers(boolean timeBudget) throws Exception {
+        try (var f = fixture()) {
+            var interrupted = strandBudgetCycle(f, "lost-budget-" + timeBudget, timeBudget, false);
+            var lost = interrupted.lost();
+            var original = interrupted.original();
+            String snapshotBefore = f.json.writeValueAsString(original.analysis());
+            var acceptedPrompts = List.copyOf(f.prompts);
+            var acceptedQuestions = original.analysis().getRecovery().openQuestions();
+            var acceptedEvidence = new LinkedHashMap<String, String>();
+            for (var question : acceptedQuestions)
+                acceptedEvidence.put(question.key(), f.questionEvidence(lost.claim().id(), question.key()));
+            var live = recovery(f, lost);
+            assertThat(live.available()).as("A live claim is never taken over").isFalse();
+            assertThat(live.reason()).contains("claim", "expired");
+            assertThat(live.actions()).isEmpty();
+
+            expire(f, lost);
+            f.restart();
+            var view = recovery(f, lost);
+            assertThat(view.available()).as(view.reason()).isTrue();
+            assertThat(view.state()).isEqualTo("STOPPED");
+            assertThat(view.continuationId()).isEqualTo(original.analysis().getRecovery().id());
+            assertThat(view.continuationVersion()).isGreaterThan(original.analysis().getRecovery().version());
+            assertThat(view.actions()).contains("CONTINUE");
+            assertThat(view.questions()).noneMatch(question -> question.outcomeUncertain());
+            assertThat(f.current(lost.job()).items().getFirst().snapshotId()).isEqualTo(original.summary().id());
+            assertThat(f.prompts).containsExactlyElementsOf(acceptedPrompts);
+            assertThat(f.queue).isEmpty();
+
+            assertThatThrownBy(() -> recover(f, lost, new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(),
+                    view.continuationId(), original.analysis().getRecovery().version(), "CONTINUE", List.of(), original.summary().id())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("revision");
+            assertThatThrownBy(() -> recover(f, lost, request(view, "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("identity");
+            int spent = f.prompts.size();
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, spent, false, 32, 512));
+            assertThat(recovery(f, lost).available()).as("Interrupted work retains cumulative funding").isFalse();
+            assertThatThrownBy(() -> recover(f, lost, new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(),
+                    view.continuationId(), view.continuationVersion(), "CONTINUE", List.of(), original.summary().id())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining(spent + "/" + spent);
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(128, 4096, false, 32, 512));
+            var decision = new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(), view.continuationId(),
+                    view.continuationVersion(), "CONTINUE", List.of(), original.summary().id());
+            recover(f, lost, decision);
+            f.runQueued();
+
+            var completed = f.current(lost.job());
+            var saved = f.snapshot(completed).analysis();
+            assertThat(completed.status()).as(completed.errorSummary()).isEqualTo(AnalysisStatus.PARTIAL);
+            assertThat(completed.items().getFirst().attempt()).isEqualTo(lost.work().attempt() + 1);
+            assertThat(saved.getRecovery().id()).isEqualTo(view.continuationId());
+            assertThat(saved.getRecovery().state()).isEqualTo("COMPLETED_WITH_GAPS");
+            assertThat(saved.getRecovery().openQuestions()).containsAll(acceptedQuestions);
+            for (var question : acceptedQuestions)
+                assertThat(f.questionEvidence(view.continuationId(), question.key())).isEqualTo(acceptedEvidence.get(question.key()));
+            assertThat(saved.getRelationSearchReport().budget().spentCalls()).isEqualTo(f.prompts.size());
+            assertThat(f.prompts).startsWith(acceptedPrompts.toArray(String[]::new)).doesNotHaveDuplicates();
+            assertThat(f.classifications).hasValue(1);
+            assertThat(f.json.writeValueAsString(f.service.getSnapshot(f.projectId, original.summary().id(), "owner", f.scope).analysis()))
+                    .isEqualTo(snapshotBefore);
+        }
+    }
+
+    @Test
+    void aBudgetSnapshotAloneCannotAuthorizeRecoveryOfANewJournalGeneration() throws Exception {
+        try (var f = fixture()) {
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, 4096, false, 32, 512));
+            var first = f.start("budget-not-started");
+            var saved = f.snapshot(first);
+            var budget = f.eligibility(first);
+            assertThat(budget.available()).as(budget.reason()).isTrue();
+            f.continueWith(first, new ContinueAnalysisRequest(budget.snapshotId(), budget.continuationVersion()));
+            f.queue.clear();
+            var work = f.workQueue.pending(first.id(), f.projectId, PortfolioScope.key("owner", f.scope)).getFirst();
+            assertThat(f.current(first).items().getFirst().status()).isEqualTo(AnalysisStatus.RUNNING);
+            assertThat(f.journals.read(saved.analysis().getRecovery().id(), f.scope).recovery().version())
+                    .isEqualTo(saved.analysis().getRecovery().version());
+
+            var view = f.service.getRecovery(first.id(), f.projectId, work.itemId(), "owner", f.scope);
+
+            assertThat(view.available()).isFalse();
+            assertThat(view.reason()).contains("no newer interrupted budget cycle");
+            assertThat(view.actions()).isEmpty();
+            assertThatThrownBy(() -> f.service.enqueueRecovery(first.id(), f.projectId, work.itemId(),
+                    new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(), view.continuationId(),
+                            view.continuationVersion(), "CONTINUE", List.of(), saved.summary().id()), "owner", f.scope))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("no newer interrupted budget cycle");
+            assertThat(f.prompts).hasSize(1);
+            assertThat(f.queue).isEmpty();
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"RETRY", "SKIP"})
+    void anInterruptedBudgetCycleRequiresAnExplicitDecisionForAnUncertainProviderAttempt(String action) throws Exception {
+        try (var f = fixture()) {
+            var interrupted = strandBudgetCycle(f, "uncertain-budget-" + action, true, true);
+            var lost = interrupted.lost();
+            String snapshot = interrupted.original().summary().id();
+            var acceptedPrompts = List.copyOf(f.prompts);
+            expire(f, lost);
+            f.restart();
+            var view = recovery(f, lost);
+            assertThat(view.available()).as(view.reason()).isTrue();
+            assertThat(view.state()).isEqualTo("PAUSED");
+            assertThat(view.actions()).containsExactly("RETRY", "SKIP");
+            var uncertain = view.questions().stream().filter(question -> question.outcomeUncertain()).toList();
+            assertThat(uncertain).hasSize(1);
+            String key = uncertain.getFirst().key();
+            assertThat(f.questionState(view.continuationId(), key)).isEqualTo("FAILED");
+            assertThatThrownBy(() -> recover(f, lost, new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(),
+                    view.continuationId(), view.continuationVersion(), "CONTINUE", List.of(), snapshot)))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("decision");
+            assertThatThrownBy(() -> recover(f, lost, new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(),
+                    view.continuationId(), view.continuationVersion(), action, List.of(), snapshot)))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("identities");
+            assertThat(f.prompts).containsExactlyElementsOf(acceptedPrompts);
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(128, 4096, false, 32, 512));
+            recover(f, lost, new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(), view.continuationId(),
+                    view.continuationVersion(), action, List.of(key), snapshot));
+            f.runQueued();
+            var completed = f.current(lost.job());
+            assertThat(completed.items().getFirst().attempt()).isEqualTo(lost.work().attempt() + 1);
+            assertThat(f.snapshot(completed).analysis().getRecovery().id()).isEqualTo(view.continuationId());
+            assertThat(f.questionState(view.continuationId(), key)).isEqualTo("RETRY".equals(action) ? "SUCCESS" : "SKIPPED");
+            assertThat(f.prompts).startsWith(acceptedPrompts.toArray(String[]::new)).doesNotHaveDuplicates();
+            assertThat(f.snapshot(completed).analysis().getRelationSearchReport().budget().spentCalls())
+                    .as("The unanswered original attempt remains charged").isEqualTo(f.prompts.size() + 1);
+            assertThat(f.classifications).hasValue(1);
+        }
+    }
 
     @Test
     void interruptionBeforeJournalCreationReturnsUnavailableWithoutRollingBackTheObservation() throws Exception {
@@ -443,6 +578,81 @@ class ProjectAnalysisJournalRecoveryTest {
 
     private record Stranded(AnalysisJobView job, PortfolioAnalysisWorkQueue.WorkItem work,
                             AnalysisContinuationStore.Claim claim) { }
+
+    private record BudgetStranded(Stranded lost, SnapshotDetail original) { }
+
+    private BudgetStranded strandBudgetCycle(ProjectAnalysisBudgetContinuationTest.Fixture f, String key,
+                                             boolean timeBudget, boolean uncertain) {
+        f.clarifySource = true;
+        f.clarifyRelation = true;
+        when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(
+                timeBudget ? 128 : 1, 4096, false, 32, 512));
+        var policy = new AnalysisMemoryGuard.Policy(85, 95, 16L * 1024 * 1024, 0, 1800);
+        var sample = new AnalysisMemoryGuard.Sample(32L * 1024 * 1024, 512L * 1024 * 1024);
+        AnalysisJobView first;
+        if (timeBudget) {
+            try (var control = AnalysisRunControl.worker(key, () -> false,
+                    new AnalysisMemoryGuard(policy, () -> sample, () -> f.prompts.size() * 100L))) {
+                first = f.start(key);
+            }
+        } else first = f.start(key);
+        var original = f.snapshot(first);
+        if (timeBudget) assertThat(original.analysis().getRelationSearchReport().stopReason()).startsWith("TIME_LIMIT:");
+        else assertThat(original.analysis().getRelationSearchReport().result().unfinished())
+                .anyMatch(work -> work.reason().equals("CALL_BUDGET"));
+        assertThat(f.service.getRecovery(first.id(), f.projectId, first.items().getFirst().id(), "owner", f.scope).available())
+                .as("A stopped snapshot continues through the existing budget decision").isFalse();
+        var budget = f.eligibility(first);
+        assertThat(budget.available()).as(budget.reason()).isTrue();
+        when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(128, 4096, false, 32, 512));
+        f.continueWith(first, new ContinueAnalysisRequest(budget.snapshotId(), budget.continuationVersion()));
+        f.queue.clear();
+        var work = f.workQueue.pending(first.id(), f.projectId, PortfolioScope.key("owner", f.scope)).getFirst();
+        assertThat(work.continuationSnapshotId()).isEqualTo(original.summary().id());
+        var running = f.current(first);
+        assertThat(running.items().getFirst().status()).isEqualTo(AnalysisStatus.RUNNING);
+        AnalysisContinuationService.Execution abandoned = f.portfolioContinuations.begin(work, running, "owner", f.scope,
+                f.binding, f.service.admitOwner("owner", f.scope));
+        var claim = (AnalysisContinuationStore.Claim) ReflectionTestUtils.getField(abandoned, "claim");
+        int acceptedBefore = f.prompts.size();
+        if (uncertain) {
+            var calls = new java.util.concurrent.atomic.AtomicInteger();
+            doAnswer(call -> {
+                if (calls.incrementAndGet() == 3) throw new SimulatedProcessLoss();
+                return f.answer(call.getArgument(0));
+            }).when(f.llm).callLlmRaw(anyString(), any(LlmCompletionOptions.class));
+        }
+        var observer = new AnalysisRunControl.Observer() {
+            @Override public void phase(String phase, String node) { }
+            @Override public long started(String provider, String node) { return 0; }
+            @Override public void completed(long id, com.taxonomy.dto.LlmCallDetail detail, long duration) { }
+            @Override public void failed(long id, String failure, long duration) { }
+            @Override public void stopped(AnalysisStoppedException.Reason reason) { }
+            @Override public void relations(com.taxonomy.dto.RelationSearchProgress progress) {
+                if (uncertain || f.prompts.size() < acceptedBefore + 2) return;
+                boolean[] inFlight = {false};
+                f.transaction(em -> inFlight[0] = em.createQuery("select count(q) from AnalysisQuestionCheckpoint q "
+                                + "where q.run.id=:id and q.state='ATTEMPT'", Long.class)
+                        .setParameter("id", claim.id()).getSingleResult() > 0);
+                // This boundary follows the durable answer; the other fixture crashes inside the provider call.
+                if (!inFlight[0]) throw new SimulatedProcessLoss();
+            }
+        };
+        try (var control = AnalysisRunControl.worker(observer, () -> false,
+                new AnalysisMemoryGuard(policy, () -> sample, () -> 0L))) {
+            assertThatThrownBy(() -> f.useCase.analyze(abandoned.bind(new AnalyzeRequirementCommand(
+                    work.requirementText(), true, 100, "CUSTOM_OPENAI", "owner", f.scope, null))))
+                    .isInstanceOf(SimulatedProcessLoss.class);
+        } finally {
+            // Deliberately model process loss: no journal settlement and no new immutable snapshot.
+            ((AnalysisCheckpointSession) ReflectionTestUtils.getField(abandoned, "session")).close();
+            doAnswer(call -> f.answer(call.getArgument(0))).when(f.llm).callLlmRaw(anyString(), any(LlmCompletionOptions.class));
+        }
+        assertThat(f.prompts).hasSize(acceptedBefore + 2);
+        assertThat(f.current(first).items().getFirst().snapshotId()).isEqualTo(original.summary().id());
+        assertThat(f.service.listSnapshots(f.projectId, f.requirementId, "owner", f.scope)).hasSize(1);
+        return new BudgetStranded(new Stranded(running, work, claim), original);
+    }
 
     private Stranded strand(ProjectAnalysisBudgetContinuationTest.Fixture f, String key, boolean uncertain) {
         var queued = f.service.enqueueProject(f.projectId, new AnalyzeProjectRequest(

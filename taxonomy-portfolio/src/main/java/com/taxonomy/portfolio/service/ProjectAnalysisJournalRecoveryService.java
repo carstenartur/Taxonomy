@@ -67,7 +67,7 @@ public class ProjectAnalysisJournalRecoveryService {
         String limitation = ownerProblem(username, context, owner);
         if (limitation != null) return unavailable(item, limitation);
         var saved = snapshotInputs(item);
-        if (item.getSnapshotId() != null && !ProjectAnalysisContinuationService.memoryStopped(saved))
+        if (item.getSnapshotId() != null && !recoverableSnapshot(item, saved))
             return unavailable(item, SNAPSHOT_DECISION);
         AnalysisContinuationStore.Snapshot source;
         // A worker may have been interrupted before creating its journal. The
@@ -213,7 +213,7 @@ public class ProjectAnalysisJournalRecoveryService {
             ContinuationPolicyInputs saved) {
         // A budget continuation increments the portfolio attempt while retaining the original journal.
         if (item.getSnapshotId() != null) {
-            if (!ProjectAnalysisContinuationService.memoryStopped(saved)) throw PortfolioException.conflict(SNAPSHOT_DECISION);
+            if (!recoverableSnapshot(item, saved)) throw PortfolioException.conflict(SNAPSHOT_DECISION);
             return journals.read(saved.recovery().id(), context);
         }
         var previous = receipt(item, item.getAttempt());
@@ -234,7 +234,12 @@ public class ProjectAnalysisJournalRecoveryService {
     private String problem(RequirementAnalysisJobItem item, ContinuationPolicyInputs snapshot,
             AnalysisContinuationStore.Snapshot source, String username, WorkspaceContext context, AnalysisOwner owner) {
         if (snapshot != null) {
-            if (item.getStatus() != AnalysisStatus.PARTIAL
+            if (interruptedBudgetCycle(item, snapshot)) {
+                // The old snapshot is only the accepted instruction for this later attempt.
+                // Read and decide the current journal revision, including normal uncertain-outcome bookkeeping.
+                if (source.recovery().version() <= snapshot.recovery().version())
+                    return "The retained journal has no newer interrupted budget cycle for this snapshot";
+            } else if (item.getStatus() != AnalysisStatus.PARTIAL
                     || snapshot.recovery().version() != source.recovery().version()
                     || !ProjectAnalysisContinuationService.memoryStopped(ContinuationPolicyInputs.from(source.result())))
                 return "The memory-stopped snapshot and the retained journal no longer share the same revision";
@@ -275,6 +280,18 @@ public class ProjectAnalysisJournalRecoveryService {
                     List.of(new ProjectProviderBinding.Target(item.getRequirementId(), item.getRequirementVersionId())), username, context);
         } catch (PortfolioException changed) { return changed.getMessage(); }
         return null;
+    }
+
+    private static boolean recoverableSnapshot(RequirementAnalysisJobItem item, ContinuationPolicyInputs saved) {
+        return ProjectAnalysisContinuationService.memoryStopped(saved) || interruptedBudgetCycle(item, saved);
+    }
+
+    private static boolean interruptedBudgetCycle(RequirementAnalysisJobItem item, ContinuationPolicyInputs saved) {
+        // Ordinary retries clear snapshotId. Only an admitted budget continuation retains its prior
+        // exact-item snapshot while a later attempt runs; stopped snapshots keep their normal decision path.
+        return item.getSnapshotId() != null && item.getAttempt() > 1
+                && Set.of(AnalysisStatus.RUNNING, AnalysisStatus.FAILED).contains(item.getStatus())
+                && ProjectAnalysisContinuationService.executionBudgetStopped(saved);
     }
 
     private static List<String> actions(AnalysisContinuationStore.Snapshot source) {

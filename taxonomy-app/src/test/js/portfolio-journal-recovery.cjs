@@ -79,6 +79,75 @@ test('a saved partial snapshot permits a read and pins an explicit decision to i
     assert.deepEqual(Array.from(posts[0].args[3].questions), ['question-1']);
 });
 
+for (const status of ['RUNNING', 'PENDING', 'FAILED']) test(status + ': a follow-up with a retained snapshot can be inspected without overriding the server', async () => {
+    const f=fixture({decision:{attempt:5, available:false, state:'RUNNING', actions:['CONTINUE'],
+        reason:'The execution claim is still active'}});
+    Object.assign(f.operation.jobs[0].items[0], {status, attempt:5, snapshotId:'previous-cycle-snapshot'});
+    f.view.update(f.operation);
+    assert.deepEqual(f.calls, []);
+    assert.equal(f.buttons()[0].disabled, false, 'A saved earlier cycle must not hide journal inspection');
+    await f.buttons()[0].click();
+    assert.equal(f.calls.length, 1);
+    assert.deepEqual(Array.from(f.calls[0].args).slice(0,3), [41,'pass-1',11]);
+    assert.equal(f.buttons().some(button=>button.dataset.recoveryAction), false);
+    assert.ok(f.all.some(node=>node.textContent==='The execution claim is still active'));
+    assert.equal(f.calls.some(call=>call.kind==='POST'), false);
+});
+
+test('a stopped follow-up is recovered only with its reviewed attempt, journal version and retained snapshot', async () => {
+    const f=fixture({decision:{attempt:5, state:'STOPPED', actions:['CONTINUE'], questions:[]}});
+    Object.assign(f.operation.jobs[0].items[0], {attempt:5, snapshotId:'previous-cycle-snapshot'});
+    f.view.update(f.operation);
+    await f.buttons()[0].click();
+    assert.equal(f.calls.some(call=>call.kind==='POST'), false);
+    const action=f.buttons().find(button=>button.dataset.recoveryAction==='CONTINUE');
+    assert.ok(action);
+    await action.click();
+    const posts=f.calls.filter(call=>call.kind==='POST');
+    assert.equal(posts.length, 1);
+    assert.deepEqual(Array.from(posts[0].args).slice(0,3), [41,'pass-1',11]);
+    assert.deepEqual(JSON.parse(JSON.stringify(posts[0].args[3])), {attempt:5, requirementVersionId:17,
+        continuationId:'retained-journal', continuationVersion:9, action:'CONTINUE', questions:[],
+        snapshotId:'previous-cycle-snapshot'});
+});
+
+for (const changed of [{attempt:6}, {snapshotId:'newer-cycle-snapshot'}, {requirementVersionId:18}]) {
+    test('a changed follow-up identity discards a pending recovery read: ' + JSON.stringify(changed), async () => {
+        let finish;
+        const f=fixture({decision:{attempt:5, state:'STOPPED', actions:['CONTINUE'], questions:[]},
+            read:()=>new Promise(resolve=>{finish=resolve;})});
+        const item=f.operation.jobs[0].items[0];
+        Object.assign(item, {attempt:5, snapshotId:'previous-cycle-snapshot'});
+        f.view.update(f.operation);
+        const read=f.buttons()[0].click(); await tick();
+        assert.equal(typeof finish, 'function', 'The explicit inspection must reach the server');
+        Object.assign(item, changed); f.view.update(f.operation);
+        finish(f.decision); await read;
+        assert.equal(f.buttons().some(button=>button.dataset.recoveryAction), false);
+        assert.equal(f.calls.some(call=>call.kind==='POST'||call.kind==='accepted'), false);
+    });
+}
+
+for (const status of ['SUCCESS', 'CANCELLED']) test(status + ': a saved terminal snapshot is not a journal recovery candidate', async () => {
+    const f=fixture();
+    Object.assign(f.operation.jobs[0].items[0], {status, snapshotId:'terminal-snapshot'});
+    f.view.update(f.operation);
+    assert.equal(f.buttons()[0].disabled, true);
+    await f.buttons()[0].click();
+    assert.deepEqual(f.calls, []);
+});
+
+test('a follow-up without a newer interrupted budget cycle explains the server refusal in German', async () => {
+    const f=fixture({decision:{attempt:5, available:false, actions:['CONTINUE'],
+        reason:'The retained journal has no newer interrupted budget cycle for this snapshot'}});
+    Object.assign(f.operation.jobs[0].items[0], {attempt:5, snapshotId:'previous-cycle-snapshot'});
+    f.view.update(f.operation);
+    await f.buttons()[0].click();
+    assert.ok(f.all.some(node=>node.textContent==='Das gespeicherte Fragenjournal enthält zu diesem Teilstand keinen neueren unterbrochenen Fortsetzungslauf.'));
+    assert.equal(f.buttons().some(button=>button.dataset.recoveryAction), false);
+    assert.equal(f.calls.some(call=>call.kind==='POST'), false);
+});
+
 test('an active server claim is shown without a recovery mutation or client-side age override',async()=>{
     const f=fixture({decision:{available:false,state:'RUNNING',actions:[],reason:'The execution claim is still active'}});
     await f.buttons()[0].click();
