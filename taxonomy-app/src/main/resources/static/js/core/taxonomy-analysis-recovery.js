@@ -1323,6 +1323,13 @@
         refresh: refresh, cancel: cancel, renderCoverage: renderCoverage, partialResultMessage: partialResultMessage,
         isManaged: function () { return inScope(current()); },
         isAdmissionRejected: function () { return inScope(current()) && admissionRejected(current()); },
+        // Read-only presentation may retain the last confirmed observation during
+        // a passive GET. Decision/write callers must keep using isStatusKnown.
+        hasConfirmedObservation: function () {
+            var context = current();
+            return inScope(context) && context.confirmed === true
+                && S.analysisRecovery?.id === context.id && statusKnown();
+        },
         isStatusKnown: function () { return statusKnown() && reading?.context !== current(); },
         hasOpenEvaluations: function () { return !statusKnown() || Boolean(S.analysisCoverage?.failedOrBlockedNodes)
             || Boolean(S.analysisRecovery?.openQuestions?.length)

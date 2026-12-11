@@ -7,6 +7,7 @@
     var S = window.TaxonomyState;
     // An independent result (including an explicit null) belongs only to the view supplied with it.
     var relationReportsByView = new WeakMap();
+    var relationReportRenderings = new WeakMap();
     var recoverySelection = 0;
     var leafRequests = new WeakMap();
     // B (browse functions) resolved lazily — script may load before taxonomy-browse.js
@@ -1826,7 +1827,19 @@
         var panel = document.getElementById('relationSearchReportPanel');
         if (!panel) return;
         panel.hidden = !report;
-        panel.innerHTML = report ? renderRelationSearchReport(report) : '';
+        if (!report) {
+            panel.innerHTML = '';
+            relationReportRenderings.delete(panel);
+            return;
+        }
+        var json = JSON.stringify(report);
+        var html = renderRelationSearchReport(report);
+        var previous = relationReportRenderings.get(panel);
+        // A passive observation must not close the reader's details or detach focus.
+        // Compare generated markup, since opening native details changes innerHTML.
+        if (previous && previous.json === json && previous.html === html) return;
+        panel.innerHTML = html;
+        relationReportRenderings.set(panel, { json: json, html: html });
     }
 
     function acceptRelationSearchReport(evidence, workingView) {

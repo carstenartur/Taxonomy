@@ -48,14 +48,14 @@ function harness(language='en') {
   }
   pending(realScoring ? {ok:true,json:async()=>r} : r);
  }
- function loadScoring(){
+ function loadScoring({translate=key=>key}={}){
   realScoring=true;
   for(const id of ['architectureViewPanel','architectureViewContent','architecturePlaceholder','includeArchitectureView','relationSearchReportPanel'])fields[id]=element();
   fields.includeArchitectureView.checked=true;
   document.createTextNode=text=>element('#text',text);document.documentElement={lang:language};document.querySelectorAll=()=>[];
   window.TaxonomyBrowse={showStatus(){},clearStatus(){},renderView(){},refreshAnalysisDuration(){},switchView(){}};
   window.TaxonomyAnalysisProgress={start:()=>({acceptsResult:()=>runtime.workspaceId==='work',finish(){}})};
-  context.TaxonomyI18n=window.TaxonomyI18n={t:key=>key,getLocale:()=>language};
+  context.TaxonomyI18n=window.TaxonomyI18n={t:translate,getLocale:()=>language};
   context.TaxonomyUtils=window.TaxonomyUtils={escapeHtml:value=>String(value??'')};
   context.fetch=async(url,options)=>{writes.push(JSON.parse(options.body));return new Promise(resolve=>{pending=resolve;});};
   const scoring=readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js',import.meta.url),'utf8');
@@ -70,6 +70,24 @@ function harness(language='en') {
   emit:(name,detail)=>(listeners.get(name)||[]).forEach(fn=>fn({detail})),recovery:window.TaxonomyAnalysisRecovery};
 }
 const question=(key,error='INVALID_RELATION_RESPONSE: invalid JSON')=>({key,nodes:['BP-1'],error,attempts:1,skipped:false,outcomeUncertain:false});
+function observeReportPanel(h,panel=h.fields.relationSearchReportPanel){
+ let markup='',details=null,replacements=0;
+ Object.defineProperty(panel,'innerHTML',{configurable:true,
+  get(){return details?.open ? markup.replace('<details','<details open=""') : markup;},
+  set(value){
+   replacements++;
+   if(details?.children.includes(h.document.activeElement))h.document.activeElement=null;
+   markup=String(value);details=markup ? Object.assign(element('details'),{open:false}) : null;
+   if(details){
+    const summary=element('summary');
+    summary.focus=()=>{h.document.activeElement=summary;};
+    details.append(summary);
+   }
+   panel.children=details ? [details] : [];
+  }});
+ panel.querySelector=selector=>selector==='details.relation-search-report' ? details : null;
+ return{panel,details:()=>details,replacements:()=>replacements};
+}
 for(const lang of ['de','en']) {
  test(`${lang}: ordinary relation errors finish without a modal or unsafe global conclusions`,async()=>{
   const h=harness(lang);h.recovery.startCopilot();h.complete(h.result());await settle();
@@ -192,6 +210,67 @@ test('a fresh actual scoring request without an architecture never revives a pre
  const h=harness();h.loadScoring();h.S.currentArchView={includedElements:[{nodeCode:'OLD'}]};h.S.lastAnalyzedText='Old requirement';
  h.recovery.startCopilot();h.complete(h.result('STOPPED',[question('a')],false));await settle();
  assert.equal(h.fields.architectureViewPanel.style.display,'none');assert.equal(h.S.currentArchView,null);
+});
+
+test('identical recovery observations preserve the open report, focused child and reading position',async()=>{
+ const h=harness();h.loadScoring();const observed=observeReportPanel(h);
+ h.recovery.startCopilot();const result=h.result();h.complete(result);await settle();
+ const details=observed.details(),closedMarkup=observed.panel.innerHTML;
+ details.open=true;details.children[0].focus();observed.panel.scrollTop=87;
+ assert.notEqual(observed.panel.innerHTML,closedMarkup,'Opening native details changes serialized HTML');
+ const replacements=observed.replacements(),next=JSON.parse(JSON.stringify(result));
+ assert.notEqual(next.relationSearchReport,h.S.currentRelationSearchReport,'A status response has fresh JSON objects');
+ h.snapshot(next);await h.recovery.refresh();
+ assert.equal(h.S.currentRelationSearchReport,next.relationSearchReport,'Accept the newly observed evidence object');
+ assert.equal(observed.details(),details,'Do not replace the report DOM for the same evidence and rendering');
+ assert.equal(details.open,true);assert.equal(h.document.activeElement,details.children[0]);
+ assert.equal(observed.panel.scrollTop,87);assert.equal(observed.replacements(),replacements);
+ assert.equal(h.writes.length,1,'Reading a retained result must not start another analysis');
+ assert.equal(h.reads.length,1,'The update came through the real recovery GET path');
+});
+
+test('a changed report identity is rendered even when its visible text is unchanged',()=>{
+ const h=harness();h.loadScoring();const observed=observeReportPanel(h);
+ const report={originalSha256:'original',progress:{verifiedRelations:17}};
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:report});
+ const details=observed.details(),markup=observed.panel.innerHTML;details.open=true;
+ const replacement={...report,originalSha256:'other'};
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:replacement});
+ assert.equal(h.S.currentRelationSearchReport,replacement);
+ assert.notEqual(observed.details(),details,'Identical markup cannot preserve a different source report');
+ assert.equal(observed.panel.innerHTML,markup);assert.equal(observed.details().open,false);
+});
+
+test('a new localization renders the same report in the selected language',()=>{
+ let locale='en';const h=harness();h.loadScoring({translate:key=>locale+':'+key});
+ const observed=observeReportPanel(h),report={progress:{verifiedRelations:17}};
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:report});
+ const details=observed.details();details.open=true;
+ assert.match(observed.panel.innerHTML,/en:relation\.search\.title/);
+ locale='de';h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:report});
+ assert.notEqual(observed.details(),details);assert.match(observed.panel.innerHTML,/de:relation\.search\.title/);
+ assert.doesNotMatch(observed.panel.innerHTML,/en:relation\.search\.title/);
+});
+
+test('explicit null clears an open report and invalidates its rendered identity',()=>{
+ const h=harness();h.loadScoring();const observed=observeReportPanel(h),report={progress:{verifiedRelations:17}};
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:report});
+ const details=observed.details();details.open=true;
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:null,architectureView:{relationSearchReport:report}});
+ assert.equal(h.S.currentRelationSearchReport,null);assert.equal(observed.panel.hidden,true);
+ assert.equal(observed.panel.innerHTML,'');assert.equal(observed.details(),null);
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:report});
+ assert.equal(observed.panel.hidden,false);assert.notEqual(observed.details(),details);
+ assert.equal(observed.details().open,false,'Reaccepted evidence is rendered after clearing');
+});
+
+test('an independently mounted report panel renders even if another panel already displayed the same report',()=>{
+ const h=harness();h.loadScoring();const first=observeReportPanel(h),report={progress:{verifiedRelations:17}};
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:report});first.details().open=true;
+ h.fields.relationSearchReportPanel=element();const second=observeReportPanel(h);
+ h.window.TaxonomyScoring.acceptRelationSearchReport({relationSearchReport:report});
+ assert.ok(second.details());assert.equal(second.details().open,false);
+ assert.notEqual(second.details(),first.details());assert.equal(second.replacements(),1);
 });
 
 for(const path of ['retry','refresh']){

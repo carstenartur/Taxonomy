@@ -497,7 +497,11 @@
         var recovery = window.TaxonomyAnalysisRecovery;
         var managed = recovery?.isManaged?.() === true;
         var admissionRejected = managed && recovery.isAdmissionRejected?.() === true;
-        var unconfirmed = managed && !admissionRejected && recovery.isStatusKnown?.() === false;
+        // A passive status read does not invalidate an already confirmed result.
+        // Keep its read-only review route stable while mutation guards remain strict.
+        var confirmedObservation = typeof recovery?.hasConfirmedObservation === 'function'
+            ? recovery.hasConfirmedObservation() : recovery?.isStatusKnown?.();
+        var unconfirmed = managed && !admissionRejected && confirmedObservation === false;
         var unavailable = analyzeButton.disabled || session?.ready === false;
         var error = admissionRejected || ['ERROR', 'FAILED'].includes(window.TaxonomyState?.lastAnalysisStatus)
             || Boolean(document.getElementById('copilotContent')?.querySelector('[data-operation-status="FAILED"]'));
