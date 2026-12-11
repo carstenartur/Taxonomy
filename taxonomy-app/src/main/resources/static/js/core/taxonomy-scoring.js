@@ -658,16 +658,22 @@
 
         const matchedCount = Object.values(result.scores).filter(v => v > 0).length;
         const failureExplanation = explainDiagnostic(result.errorMessage) || result.errorMessage;
+        const candidateReview = window.TaxonomyCandidateEvidence?.isCandidate(result) === true;
+        const reviewedSources = relationSearchReportFrom(result)?.sources?.length || 0;
 
         if (result.status === 'SUCCESS') {
-            if (matchedCount === 0) {
+            if (candidateReview) {
+                B().showStatus('success', t('analyze.candidate.complete', reviewedSources));
+            } else if (matchedCount === 0) {
                 B().showStatus('warning', t('analyze.zero.matches'));
             } else {
                 B().showStatus('success', t('analyze.complete', matchedCount));
             }
         } else if (result.status === 'PARTIAL') {
             B().showStatus('warning',
-                t('analyze.partial', (failureExplanation || t('analyze.incomplete')), matchedCount));
+                candidateReview
+                    ? t('analyze.candidate.partial', reviewedSources, failureExplanation || t('analyze.incomplete'))
+                    : t('analyze.partial', (failureExplanation || t('analyze.incomplete')), matchedCount));
         } else if (result.status === 'CANCELLED') {
             B().showStatus('warning', failureExplanation || t('analysis.failure.cancelled'));
         } else if (result.status === 'ERROR') {

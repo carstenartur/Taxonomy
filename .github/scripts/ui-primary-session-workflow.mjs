@@ -22,7 +22,7 @@ function requestPath(request) {
   }
 }
 
-async function assertControlsUnobscured(page, selectors, label, assert) {
+export async function assertControlsUnobscured(page, selectors, label, assert) {
   const result = await page.evaluate(selectorsToCheck => {
     function visible(element) {
       if (!element || element.hidden || !element.isConnected) return false;
@@ -339,7 +339,7 @@ export async function runAnalysisSessionWorkflow({ page, evidence }) {
       .map(element => element.id).filter(Boolean)
   }));
   assert(initialControls.interactive === false,
-    'Ordinary analysis should default to complete scoring before Copilot starts');
+    'Ordinary analysis should default to automatic assessment before Copilot starts');
   assert(initialControls.architecture === false,
     'Architecture expansion should remain opt-in before Copilot starts');
   assert(initialControls.cancelVisible === false,
@@ -384,6 +384,9 @@ export async function runAnalysisSessionWorkflow({ page, evidence }) {
   }, { times: 1 });
 
   await page.locator('#businessText').fill(firstRequirement);
+  // This scenario covers the score-dependent Copilot reports and their persistence.
+  // The ordinary targeted default is exercised by the role-state workflow.
+  await page.locator('#analysisExecutionMode').selectOption('EXHAUSTIVE');
   // Preserve coverage that Copilot completes the analysis even after an explicit
   // interactive preference, independently of the ordinary complete default.
   await page.locator('#interactiveMode').check();

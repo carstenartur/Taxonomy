@@ -244,17 +244,7 @@
                                         th:text="#{analyze.intake.version}">Review as a new version</button>
                             </div>
                         </section>
-                        <div class="mb-3" data-taxonomy-feature="analysis architecture">
-                            <label for="analysisExecutionMode" class="form-label" th:text="#{analysis.execution.label}">Analysis approach</label>
-                            <select id="analysisExecutionMode" class="form-select form-select-sm"
-                                    aria-describedby="analysisExecutionHint">
-                                <option value="TARGETED" th:text="#{analysis.execution.targeted}">Targeted candidate review (recommended)</option>
-                                <option value="EXHAUSTIVE" th:text="#{analysis.execution.exhaustive}">Full catalogue descent</option>
-                            </select>
-                            <p id="analysisExecutionHint" class="form-text mb-0" aria-live="polite"
-                               th:text="#{analysis.execution.targetedHint}">Show local matches first, then ask the LLM to review their contributions and relationships. Other entries remain unassessed.</p>
-                        </div>
-                        <div class="d-flex gap-2 align-items-center flex-wrap">
+                        <div class="d-flex gap-2 align-items-center flex-wrap" aria-describedby="analysisExecutionHint">
                             <select id="providerSelect" class="form-select form-select-sm"
                                     style="width: auto; min-width: 160px;"
                                     th:title="#{analyze.provider.title}" title="Choose AI provider for this analysis">
@@ -273,6 +263,16 @@
                                     th:title="#{analyze.btn.cancel.title}" title="Cancel the running analysis and keep the requirement text and results received so far">
                                 <span th:text="#{analyze.btn.cancel.text}">Cancel</span>
                             </button>
+                        </div>
+                        <div class="my-2" data-taxonomy-feature="analysis architecture">
+                            <label for="analysisExecutionMode" class="form-label" th:text="#{analysis.execution.label}">Analysis approach</label>
+                            <select id="analysisExecutionMode" class="form-select form-select-sm"
+                                    aria-describedby="analysisExecutionHint">
+                                <option value="TARGETED" th:text="#{analysis.execution.targeted}">Targeted candidate review (recommended)</option>
+                                <option value="EXHAUSTIVE" th:text="#{analysis.execution.exhaustive}">Full catalogue descent</option>
+                            </select>
+                            <p id="analysisExecutionHint" class="form-text mb-0" aria-live="polite"
+                               th:text="#{analysis.execution.targetedHint}">Show local matches first, then ask the LLM to review their contributions and relationships. Other entries remain unassessed.</p>
                         </div>
                         <div id="aiUnavailableWarning" class="mt-2 d-none" th:utext="#{analyze.ai.unavailable}">
                             ⚠️ <strong>AI is not available.</strong> No LLM API key is configured.

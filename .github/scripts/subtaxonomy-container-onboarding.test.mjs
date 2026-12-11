@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const sourceRoot = '../../taxonomy-app/src/main/resources/static/js/';
 const utilsSource = readFileSync(new URL(sourceRoot + 'shared/taxonomy-utils.js', import.meta.url), 'utf8');
 const onboardingSource = readFileSync(new URL(sourceRoot + 'shared/taxonomy-onboarding.js', import.meta.url), 'utf8');
+const candidateEvidenceSource = readFileSync(new URL(sourceRoot + 'portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
 
 function freeze(value) {
     if (value && typeof value === 'object') {
@@ -61,7 +62,8 @@ function harness({ data = catalogue(), scores = {}, legacyRolePending = false } 
     }
     const elements = {};
     for (const id of ['businessText', 'analyzeBtn', 'analyzeSpinner', 'statusArea', 'taskNextAction',
-        'taskGuidance', 'taskStageDescribe', 'taskStageAnalyze', 'taskStageReview', 'taskStageContinue']) {
+        'taskGuidance', 'taskStageDescribe', 'taskStageAnalyze', 'taskStageReview', 'taskStageContinue',
+        'exportDecisionReportDocx', 'relationSearchReportPanel']) {
         elements[id] = element(id === 'taskNextAction' ? 'button' : 'div');
     }
     elements.businessText.value = 'A deterministic requirement';
@@ -83,6 +85,7 @@ function harness({ data = catalogue(), scores = {}, legacyRolePending = false } 
     const context = vm.createContext({ window, document, TaxonomyI18n: i18n,
         CSS: { escape: value => value } });
     vm.runInContext(utilsSource, context, { filename: 'taxonomy-utils.js' });
+    vm.runInContext(candidateEvidenceSource, context, { filename: 'candidate-review-evidence.js' });
 
     function treeWidget() {
         const tree = element();
@@ -278,4 +281,69 @@ test('a disabled analysis command during workspace startup is distinct from an a
     h.sync();
     assert.equal(h.elements.taskNextAction.disabled, false);
     assert.equal(h.elements.taskNextAction.textContent, 'analysis.task.next.run');
+});
+
+function candidateReview(h) {
+    h.state.currentCandidateCohortSize = 2;
+    h.state.lastAnalysisStatus = 'SUCCESS';
+    h.state.currentRelationSearchReport = {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+        {node:{id:'BP-1000',name:'Business Processes'},contributions:[],question:'Which record must be archived?'}
+    ]};
+    h.elements.relationSearchReportPanel.hidden = false;
+    h.elements.relationSearchReportPanel.textContent = 'BP-1000: Which record must be archived?';
+}
+
+for (const status of ['SUCCESS', 'PARTIAL']) {
+    test(`${status} qualitative candidate evidence advances to review without scores and opens its recorded assessment`, () => {
+        const h = harness(); candidateReview(h); h.state.lastAnalysisStatus = status;
+        const before = JSON.stringify(h.state);
+        h.sync();
+        assert.equal(h.elements.taskStageReview.dataset.state,'current');
+        assert.equal(h.elements.taskNextAction.dataset.action,'review-results');
+        assert.equal(h.elements.taskNextAction.textContent,'analysis.task.next.assessments');
+        assert.equal(h.elements.exportDecisionReportDocx.classList.contains('d-none'),false);
+        h.review();
+        assert.equal(h.document.activeElement,h.elements.relationSearchReportPanel);
+        assert.equal(h.elements.relationSearchReportPanel.scrolled,true);
+        assert.equal(h.elements.taskNextAction.dataset.action,'open-architecture');
+        assert.deepEqual(h.expanded,[],'A qualitative assessment does not invent a scored catalogue destination');
+        assert.equal(JSON.stringify(h.state),before,'Review navigation preserves the exact source evidence');
+    });
+}
+
+test('candidate admission alone is not a reviewed result and a missing report cannot be acknowledged',()=>{
+    const h=harness(); candidateReview(h);
+    h.state.currentRelationSearchReport.sources=[];
+    h.sync();
+    assert.equal(h.elements.taskNextAction.dataset.action,'analyze');
+    assert.equal(h.elements.exportDecisionReportDocx.classList.contains('d-none'),true);
+    candidateReview(h);
+    h.elements.relationSearchReportPanel.hidden=true;
+    h.review();
+    assert.equal(h.elements.taskNextAction.dataset.action,'review-results');
+    assert.equal(h.elements.taskGuidance.textContent,'analysis.task.review.unavailable');
+    assert.equal(h.document.activeElement,null);
+});
+
+test('a cleared canonical candidate report cannot revive assessments from an older architecture view',()=>{
+    const h=harness(); candidateReview(h);
+    h.state.currentArchView={candidateReview:true,relationSearchReport:h.state.currentRelationSearchReport};
+    h.state.currentRelationSearchReport=null;
+    h.sync();
+    assert.equal(h.elements.taskNextAction.dataset.action,'analyze');
+    assert.equal(h.elements.exportDecisionReportDocx.classList.contains('d-none'),true);
+    delete h.state.currentRelationSearchReport;
+    h.sync();
+    assert.equal(h.elements.taskNextAction.dataset.action,'review-results','Only legacy records without the canonical field may fall back');
+});
+
+for(const blocked of ['stale','running','failed'])test(`retained candidate evidence does not bypass a ${blocked} task state`,()=>{
+    const h=harness(); candidateReview(h);
+    if(blocked==='stale')h.elements.businessText.className='stale-results';
+    if(blocked==='running')h.elements.analyzeSpinner.className='';
+    if(blocked==='failed')h.state.lastAnalysisStatus='ERROR';
+    h.sync();
+    assert.equal(h.elements.taskStageAnalyze.dataset.state,blocked==='failed'?'error':'current');
+    assert.notEqual(h.elements.taskNextAction.dataset.action,'review-results');
+    assert.equal(h.elements.exportDecisionReportDocx.classList.contains('d-none'),true);
 });

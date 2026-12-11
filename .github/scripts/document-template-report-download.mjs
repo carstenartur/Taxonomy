@@ -325,6 +325,8 @@ async function evaluateHospitalRequirement(target) {
 
   const interactive = target.locator('#interactiveMode');
   if (await interactive.isChecked()) await interactive.uncheck();
+  // The download fixtures deliberately require a fully scored taxonomy and architecture.
+  await target.locator('#analysisExecutionMode').selectOption('EXHAUSTIVE');
   const architectureView = target.locator('#includeArchitectureView');
   if (!(await architectureView.isChecked())) await architectureView.check();
   await target.locator('#viewDecision').click();

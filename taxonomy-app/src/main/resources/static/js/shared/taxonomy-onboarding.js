@@ -464,6 +464,18 @@
         });
     }
 
+    function hasReviewedCandidates() {
+        var state = window.TaxonomyState;
+        if (!state) return false;
+        // An explicitly cleared report cannot be replaced by an older projection.
+        var report = Object.prototype.hasOwnProperty.call(state, 'currentRelationSearchReport')
+            ? state.currentRelationSearchReport : state.currentArchView?.relationSearchReport;
+        var review = {candidateCohortSize: state.currentCandidateCohortSize,
+            architectureView: state.currentArchView, relationSearchReport: report};
+        return window.TaxonomyCandidateEvidence?.isCandidate(review) === true
+            && Array.isArray(report?.sources) && report.sources.some(source => source?.node?.id);
+    }
+
     function syncTaskProgress() {
         var input = document.getElementById('businessText');
         var analyzeButton = document.getElementById('analyzeBtn');
@@ -477,13 +489,15 @@
         var text = input.value.trim();
         var scores = window.TaxonomyState && window.TaxonomyState.currentScores;
         var hasScores = scores && Object.keys(scores).length > 0;
+        var hasCandidates = hasReviewedCandidates();
+        var hasResults = hasScores || hasCandidates;
         var stale = input.classList.contains('stale-results');
         var running = spinner && !spinner.classList.contains('d-none');
         var session = window.TaxonomyAnalysisSession?.state?.();
         var unavailable = analyzeButton.disabled || session?.ready === false;
         var error = ['ERROR', 'FAILED'].includes(window.TaxonomyState?.lastAnalysisStatus)
             || Boolean(document.getElementById('copilotContent')?.querySelector('[data-operation-status="FAILED"]'));
-        var reportReady = Boolean(hasScores && !stale && !running && !error);
+        var reportReady = Boolean(hasResults && !stale && !running && !error);
 
         if (reportAction) {
             reportAction.classList.toggle('d-none', !reportReady);
@@ -505,7 +519,7 @@
             nextAction.textContent = t('analysis.task.next.running');
             nextAction.disabled = true;
             nextAction.dataset.action = 'running';
-        } else if (unavailable && (!hasScores || stale || error)) {
+        } else if (unavailable && (!hasResults || stale || error)) {
             reviewAcknowledged = false;
             setTaskState(1, 'current');
             nextAction.textContent = t('analysis.task.next.unavailable');
@@ -522,11 +536,11 @@
             setTaskState(1, 'current');
             nextAction.textContent = t('analysis.task.next.update');
             nextAction.dataset.action = 'analyze';
-        } else if (hasScores && reviewAcknowledged) {
+        } else if (hasResults && reviewAcknowledged) {
             setTaskState(3, 'current');
             nextAction.textContent = t('analysis.task.next.continue');
             nextAction.dataset.action = 'open-architecture';
-        } else if (hasScores) {
+        } else if (hasResults) {
             setTaskState(2, 'current');
             var strongest = strongestKnownMatch(scores);
             nextAction.textContent = t(strongest && strongest.score > 0
@@ -577,6 +591,21 @@
             document.getElementById('analyzeBtn')?.click();
         } else if (action === 'review-results') {
             var state = window.TaxonomyState;
+            if (hasReviewedCandidates()) {
+                // Candidate assessments can contain questions or a justified rejection
+                // without numeric relevance. Review their retained evidence directly.
+                var report = document.getElementById('relationSearchReportPanel');
+                if (!report || report.hidden || !report.textContent.trim()) {
+                    showReviewUnavailable();
+                    return;
+                }
+                report.tabIndex = -1;
+                report.scrollIntoView({block: 'center'});
+                report.focus({preventScroll: true});
+                reviewAcknowledged = true;
+                syncTaskProgress();
+                return;
+            }
             var match = strongestKnownMatch(state && state.currentScores);
             // Area-only analysis has an existing assessment to review, but no
             // catalogue match. Keep that distinction in selection and focus.

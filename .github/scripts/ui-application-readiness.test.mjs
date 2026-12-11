@@ -271,10 +271,11 @@ test('full acceptance blocks the actual first analysis keypress until public sou
   const start=source.indexOf("if (mode === 'full') {")+"if (mode === 'full') {".length;
   const end=source.indexOf("await page.locator('#statusArea')",start);
   assert.ok(start>0&&end>start);
-  let ready=false, waits=0, submitted=0;
+  let ready=false, waits=0, submitted=0, executionMode;
   const window={TaxonomyAnalysisSession:{state:()=>({ready})}};
   const page={
-    locator:()=>({isChecked:async()=>true,uncheck:async()=>{},check:async()=>{},fill:async()=>{},focus:async()=>{}}),
+    locator:selector=>({isChecked:async()=>true,uncheck:async()=>{},check:async()=>{},fill:async()=>{},focus:async()=>{},
+      selectOption:async value=>{assert.equal(selector,'#analysisExecutionMode');executionMode=value;}}),
     keyboard:{press:async key=>{assert.equal(key,'Enter');assert.equal(ready,true,'Analysis keypress preceded full source readiness');submitted++;}},
     waitForFunction:async(predicate,arg,options)=>{
       waits++;assert.equal(predicate(),false,'Draft-only readiness must not admit the first analysis');
@@ -283,7 +284,7 @@ test('full acceptance blocks the actual first analysis keypress until public sou
   };
   const {default:vm}=await import('node:vm');
   await vm.runInNewContext(`(async()=>{${source.slice(start,end)}})()`,{page,window});
-  assert.equal(waits,1);assert.equal(submitted,1);
+  assert.equal(waits,1);assert.equal(submitted,1);assert.equal(executionMode,'EXHAUSTIVE');
 });
 
 async function specialModeStartupHarness(observations, { sourceReady = true } = {}) {

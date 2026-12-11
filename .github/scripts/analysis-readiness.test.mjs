@@ -7,6 +7,7 @@ import { webcrypto } from 'node:crypto';
 
 const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js', import.meta.url), 'utf8');
 const recoverySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
+const candidateEvidenceSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
 function fixture(options = {}) {
     const statuses = [], calls = [], observations = [], renders = [], order = [], progressActions = [];
     const recoveryUi = { opened: false, openCount: 0, message: '',
@@ -41,6 +42,7 @@ function fixture(options = {}) {
     if (options.invalidScope) window.TaxonomyAnalysisScope = {read: () => { throw new Error('Select a taxonomy'); }};
     sandbox.setTimeout = () => 1; sandbox.clearTimeout = () => {};
     canonicalFixture.install(sandbox, ['api/analysis-api.js']);
+    vm.runInNewContext(candidateEvidenceSource, sandbox);
     vm.runInNewContext(source, sandbox);
     function progress() { window.TaxonomyAnalysisProgress = { start: (...args) => {
         observations.push(args); order.push('monitor');
@@ -914,6 +916,36 @@ function readyFixture() {
 }
 const flushResults = () => new Promise(resolve => setImmediate(resolve));
 const completedResult = (scores = {}) => ({ status: 'SUCCESS', scores, reasons: {}, warnings: [] });
+
+for (const status of ['SUCCESS', 'PARTIAL']) {
+    test(`a ${status} candidate review reports retained source assessments without claiming missing numeric scores`, async () => {
+        const f = readyFixture();
+        f.window.TaxonomyScoring.runAnalysis();
+        const report = {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+            {node:{id:'CP-1',name:'Network access'},contributions:[],question:'Which network must be supported?'},
+            {node:{id:'CP-2',name:'Unrelated capability'},contributions:[],rationale:'No contribution to this requirement.'}
+        ]};
+        f.requests[0].resolve(Response.json({...completedResult(),status,candidateCohortSize:3,
+            relationSearchReport:report,errorMessage:status === 'PARTIAL' ? 'One source remains unassessed.' : null}));
+        await flushResults();
+        assert.equal(f.state.lastAnalysisStatus,status);
+        assert.deepEqual(JSON.parse(JSON.stringify(f.state.currentRelationSearchReport)),report);
+        assert.equal(Object.keys(f.state.currentScores).length,0,'Qualitative evidence must not fabricate numerical relevance');
+        const expected = status === 'SUCCESS' ? 'analyze.candidate.complete: 2' : 'analyze.candidate.partial: 2';
+        assert.ok(f.statuses.some(([kind,message]) => kind === (status === 'SUCCESS' ? 'success' : 'warning')
+            && message.startsWith(expected)),JSON.stringify(f.statuses));
+        assert.ok(!f.statuses.some(([,message]) => message.includes('analyze.zero.matches')));
+        if (status === 'PARTIAL') assert.ok(f.statuses.some(([,message]) => message.includes('One source remains unassessed.')));
+    });
+}
+
+test('a scored traversal with no matches keeps its distinct empty-score diagnostic',async()=>{
+    const f=readyFixture();
+    f.window.TaxonomyScoring.runAnalysis();
+    f.requests[0].resolve(Response.json(completedResult()));
+    await flushResults();
+    assert.ok(f.statuses.some(([kind,message])=>kind==='warning'&&message==='analyze.zero.matches'));
+});
 
 test('live analysis exposes whole reasons and refreshes a reason-only update before completion', () => {
     const f = readyFixture();
