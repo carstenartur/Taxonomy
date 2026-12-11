@@ -136,6 +136,9 @@ window.AnalysisApi = (function () {
         preview: function (payload, signal) {
             return client.sendJson('/api/analysis/preview', payload, 'POST', {signal:signal, selectedRepository:true, retries:0});
         },
+        justifyPreview: function (payload, signal) {
+            return client.sendJson('/api/analysis/preview/justify', payload, 'POST', {signal:signal, selectedRepository:true, retries:0});
+        },
         analyzeNode: analyzeNode,
         justifyLeaf: function (payload, options) { return rawJson('/api/justify-leaf', payload, Object.assign({}, options, {observationSurface:'leaf', observeAdmission: window.AnalysisAdapterApi?.admission, observeResponse: observeChild, operationError: describeChild})); },
         importScores: function (jsonText, options) {

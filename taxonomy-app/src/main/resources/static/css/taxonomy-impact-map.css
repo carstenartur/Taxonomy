@@ -451,6 +451,19 @@
     overflow-wrap: anywhere;
 }
 
+.impact-map-workbench.is-preview .impact-map-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.15rem;
+}
+
+.impact-map-workbench.is-preview .impact-map-detail-grid dt {
+    overflow-wrap: anywhere;
+}
+
+.impact-map-workbench.is-preview .impact-map-detail-grid dd + dt {
+    margin-top: 0.45rem;
+}
+
 .impact-map-detail-actions {
     display: flex;
     flex-wrap: wrap;

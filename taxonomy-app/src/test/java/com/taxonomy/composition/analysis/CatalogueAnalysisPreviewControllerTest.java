@@ -51,7 +51,7 @@ class CatalogueAnalysisPreviewControllerTest {
     private final CatalogueAnalysisPreviewController controller =
             new CatalogueAnalysisPreviewController(new PreviewRequirementUseCase(models, workspaces,
                     (key, defaultValue) -> 240, new RetainedCataloguePreview(archives, semantic),
-                    new CataloguePreviewRelationIndex(archives)));
+                    new CataloguePreviewRelationIndex(archives)), mock(com.taxonomy.analysis.usecase.JustifyPreviewNodeUseCase.class));
 
     @Test
     void editedTextUsesTheAuthorizedPinnedCatalogueAndContextAncestorsHaveNoScore() {
@@ -244,6 +244,7 @@ class CatalogueAnalysisPreviewControllerTest {
     @Test
     void inputScopeAndAnalysisPermissionAreRequiredBeforeAnyScoring() {
         assertThat(ApiAccessPolicy.resolve("POST", "/api/analysis/preview").permission()).isEqualTo(ApiPermission.ANALYSIS_RUN);
+        assertThat(ApiAccessPolicy.resolve("POST", "/api/analysis/preview/justify").permission()).isEqualTo(ApiPermission.ANALYSIS_RUN);
         for (String invalid : List.of("  ", "x".repeat(241))) {
             var error = assertThrows(ResponseStatusException.class, () -> controller.preview(request(invalid, Set.of())));
             assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

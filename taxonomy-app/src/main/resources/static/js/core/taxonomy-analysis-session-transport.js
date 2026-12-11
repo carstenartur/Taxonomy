@@ -470,11 +470,12 @@
         var provider = document.getElementById('providerSelect');
         var interactive = document.getElementById('interactiveMode');
         var architecture = document.getElementById('includeArchitectureView');
+        var execution = document.getElementById('analysisExecutionMode');
         return Object.assign({
             provider: provider ? provider.value : '',
             interactiveMode: interactive ? interactive.checked : false,
             includeArchitectureView: architecture ? architecture.checked : false
-        }, window.TaxonomyAnalysisScope?.options() || {});
+        }, execution ? {executionMode:execution.value} : {}, window.TaxonomyAnalysisScope?.options() || {});
     }
 
     function installPayloadOptions() {
@@ -505,6 +506,10 @@
         }
         if (architecture && typeof options.includeArchitectureView === 'boolean') {
             architecture.checked = options.includeArchitectureView;
+        }
+        var execution = document.getElementById('analysisExecutionMode');
+        if (execution && ['TARGETED', 'EXHAUSTIVE'].includes(options.executionMode)) {
+            execution.value = options.executionMode;
         }
         window.TaxonomyAnalysisScope?.restoreOptions(options);
 
@@ -570,7 +575,7 @@
         restoreOptions(runtime.restoredPayload, 0);
     });
     document.addEventListener('change', function (event) {
-        if (!event.target || (['providerSelect', 'interactiveMode', 'includeArchitectureView', 'analysisMode', 'analysisArchitectureFragments']
+        if (!event.target || (['providerSelect', 'interactiveMode', 'includeArchitectureView', 'analysisMode', 'analysisArchitectureFragments', 'analysisExecutionMode']
                 .indexOf(event.target.id) < 0 && !event.target.dataset?.taxonomyRoot)) return;
         if (typeof C.queueSave === 'function') C.queueSave();
     });

@@ -62,6 +62,7 @@ test('an editable open profile opens its exact semantic revision in the existing
     f.pending[0].resolve(f.response()); await drain();
     const panel = f.element('analysisProfileChoice'), link = f.element('analysisProfileEditor');
     assert.equal(panel.hidden, false);
+    assert.equal(f.element('analysisProfileConsequence').textContent, 'analysis.profile.guidance.OPEN');
     assert.equal(link.textContent, 'analysis.profile.edit');
     assert.equal(new URL(link.href).searchParams.get('revision'), '4');
     assert.equal(new URL(link.href).searchParams.get('architecturePanel'), 'brief');
@@ -69,6 +70,15 @@ test('an editable open profile opens its exact semantic revision in the existing
     assert.equal(f.opened[0].kind, 'working');
     assert.deepEqual(f.opened[0].source, {...scope, kind:'working', workspaceId:scope.workspaceScopeKey, revision:'4'});
     assert.equal(f.element('editorBriefTitle').focused, true);
+});
+
+test('a missing optional profile explains the effect without starting an edit or blocking analysis', async () => {
+    const f = fixture(); await drain();
+    f.pending[0].resolve(f.response({decision:'UNASSIGNED'})); await drain();
+    assert.equal(f.element('analysisProfileChoice').hidden, false);
+    assert.equal(f.element('analysisProfileConsequence').textContent, 'analysis.profile.guidance.UNASSIGNED');
+    assert.equal(f.opened.length, 0);
+    assert.equal(f.element('analyzeBtn').disabled, undefined);
 });
 
 test('profile editor link keeps the private workspace with the shared display key', async () => {

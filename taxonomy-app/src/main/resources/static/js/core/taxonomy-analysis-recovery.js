@@ -714,6 +714,8 @@
             if (semanticClarification(q)) return q.error.replace(/^(ROOT|RELATION)_UNRESOLVED:/, '').trim();
             if (q.outcomeUncertain) return text('Der Ausgang dieser Anfrage ist unklar. Eine Wiederholung benötigt Ihre Entscheidung.',
                 'The outcome of this request is uncertain. Repeating it requires your decision.');
+            var diagnostic = window.TaxonomyScoring?.explainDiagnostic?.(q.error);
+            if (diagnostic) return diagnostic;
             return text('Diese Bewertung konnte nicht abgeschlossen werden. Andere verwertbare Ergebnisse bleiben erhalten.',
                 'This assessment could not be completed. Other usable results are retained.');
         }
@@ -892,7 +894,9 @@
             updateSelection(); updateSelected(); body.append(assessmentState, clarification, attempts, uncertain);
             var details = el('details'); details.append(el('summary', text('Prompt und Antwort anzeigen', 'Show prompt and response')),
                 el('p', text('Die Auswahl bezeichnet eine interne LLM-Anfrage und ihre betroffenen Knoten. Prompt und Antwort enthalten die Bewertungsdetails.',
-                    'The selection identifies an internal LLM request and its affected nodes. The prompt and response contain the assessment details.')));
+                    'The selection identifies an internal LLM request and its affected nodes. The prompt and response contain the assessment details.')),
+                el('p', text('Technische Originaldaten bleiben unverändert und können in einer anderen Sprache vorliegen. Neue Begründungen verwenden die ausgewählte KI-Antwortsprache.',
+                    'Original technical evidence is preserved and may use a different language. New explanations use the selected AI answer language.')));
             var technical = el('p', selected.error || '');
             var detailBody = el('div'); details.append(technical, detailBody); body.append(details); var loadedKey = null;
             details.addEventListener('toggle', async function () {
@@ -1124,11 +1128,36 @@
             .some(key => Object.keys(S[key] || {}).length > 0)
             || S.currentRelationSearchReport?.sources?.length > 0;
     }
+    function changesCandidateCohort(plan) {
+        if (!current()?.request.candidateReview || !['EXTEND','RELATIONS'].includes(plan.kind)) return false;
+        var accepted = S.lastAnalysisScope || current().acceptedAnalysisScope || current().request.analysisScope;
+        return JSON.stringify((accepted?.taxonomyRoots || []).slice().sort())
+            !== JSON.stringify((plan.request?.analysisScope?.taxonomyRoots || []).slice().sort());
+    }
+    function confirmNewAnalysis(manual, plan, message) {
+        var evidence = currentNodeEvidence(), source = current(), version = S.analysisRecovery?.version;
+        var workspace = C.runtime.workspaceId, sourceGeneration = C.runtime.analysisGeneration;
+        var requested = JSON.stringify(plan.request), execution = document.getElementById('analysisExecutionMode')?.value;
+        ui.open(text('Neue Analyse', 'New analysis'), message, function () {}, [{id:'analysisRecoveryStartNew',
+            label:text('Neue Analyse starten (ersetzt sichtbare Ergebnisse)', 'Start a new analysis (replaces visible results)'),
+            handler:function () {
+                if (current() !== source || S.analysisRecovery?.version !== version || currentNodeEvidence() !== evidence
+                        || C.runtime.workspaceId !== workspace || C.runtime.analysisGeneration !== sourceGeneration
+                        || document.getElementById('analysisExecutionMode')?.value !== execution) return;
+                try {
+                    if (JSON.stringify(currentRequest(manual !== false, plan.request.candidateReview === true)) !== requested) return;
+                } catch (_) { return; }
+                return startAnalysis(manual, true);
+            }}]);
+    }
     function startAnalysis(manual, forceNew, refinement) {
-        var plan = startPlan(manual, forceNew, refinement?.pins?.candidateReview === true);
+        var execution = document.getElementById('analysisExecutionMode');
+        var targeted = !refinement
+            && execution?.value === 'TARGETED' && !execution.closest?.('[hidden]');
+        var plan = startPlan(manual, forceNew, targeted || refinement?.pins?.candidateReview === true);
         if (refinement) {
             if (!refinement.current() || !['NEW', 'EXTEND', 'RELATIONS'].includes(plan.kind)
-                    || plan.kind === 'NEW' && hasDisplayedEvidence() && !canReplaceGeneratedCandidate()) return;
+                    || plan.kind === 'NEW' && !forceNew && hasDisplayedEvidence() && !canReplaceGeneratedCandidate()) return;
             Object.assign(plan.request, refinement.pins);
         }
         if (['OBSERVE','REUSE','REVIEW','CONFLICT'].includes(plan.kind)) {
@@ -1139,11 +1168,13 @@
             if (plan.kind !== 'REUSE' || manual !== true) open();
             return;
         }
-        if (plan.kind === 'UNBOUND') {
-            var evidence = currentNodeEvidence(), requirement = input();
-            ui.open(text('Neue Analyse', 'New analysis'), plan.message, function () {}, [{id:'analysisRecoveryStartNew',
-                label:text('Neue Analyse starten (ersetzt sichtbare Ergebnisse)', 'Start a new analysis (replaces visible results)'),
-                handler:function () { if (input() === requirement && currentNodeEvidence() === evidence) return startAnalysis(manual, true); }}]);
+        var replaceTargeted = targeted && !forceNew && (changesCandidateCohort(plan)
+            || plan.kind === 'NEW' && hasDisplayedEvidence() && !canReplaceGeneratedCandidate());
+        if (plan.kind === 'UNBOUND' || replaceTargeted) {
+            confirmNewAnalysis(manual, plan, replaceTargeted
+                ? text('Die gezielte Kandidatenprüfung benötigt für diese Auswahl einen neuen Lauf. Er ersetzt die sichtbaren Ergebnisse; gespeicherte Analysen bleiben erhalten.',
+                    'Targeted candidate review needs a new run for this selection. It replaces the displayed results; saved analyses are retained.')
+                : plan.message);
             return;
         }
         if (plan.kind === 'INVALID') {
@@ -1154,6 +1185,18 @@
         var ready = window.TaxonomyAnalysisSession?.state?.();
         if (!ready?.ready || !ready.workspaceId) {
             window.TaxonomyBrowse?.showStatus('warning', text('Analyse ist noch nicht bereit.', 'Analysis is not ready.')); return;
+        }
+        if (targeted) {
+            var preview = window.TaxonomyAnalysisPreview;
+            var unavailable = TaxonomyI18n.t('analysis.execution.unavailable');
+            var failed = function (error) {
+                window.TaxonomyBrowse?.showStatus('warning', error?.message || unavailable);
+            };
+            if (!preview?.prepareAndRefine) { failed(); return; }
+            window.TaxonomyBrowse?.showStatus('info', TaxonomyI18n.t('analysis.execution.preparing'));
+            try {
+                return Promise.resolve(preview.prepareAndRefine({forceNew:forceNew === true,manual:manual !== false})).catch(failed);
+            } catch (error) { failed(error); return; }
         }
         var id;
         try { id = newContinuationId(); }
@@ -1176,7 +1219,7 @@
         return run('START', null, true);
     }
     function startCopilot() { return startAnalysis(false); }
-    function startManagedAnalysis(refinement) { return startAnalysis(true, false, refinement); }
+    function startManagedAnalysis(refinement) { return startAnalysis(refinement?.manual !== false, refinement?.forceNew === true, refinement); }
     function extendRelations() {
         var source = current(), recovery = S.analysisRecovery;
         if (inScope(source) && (!statusKnown() || reading?.context === source)) { open(); return; }

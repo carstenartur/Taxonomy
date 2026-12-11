@@ -139,6 +139,38 @@ class SelectedArchitectureAdmissionModelTest {
                 "rule", ArchitectureBrief.RULE, "relation", "DEPENDS_ON"));
     }
 
+    @Test void previewCapturesDirectCapturedAndLegacyElementResponsibilitiesIncludingUnmodeledChildren() throws Exception {
+        retain(A, CatalogueDefinition.standard());
+        doReturn(List.of(catalogueNode("BP", "BP", null), catalogueNode("BP-1000", "BP", "BP"),
+                catalogueNode("PROCESS.1", "BP", "BP-1000"), catalogueNode("IP-2000", "IP", "IP")))
+                .when(definitions).analysisNodes(A.toString());
+        var variants = Map.of(
+                "x-responsible-organization-id: \"operations\";", new Assignment("operations", "Operations", "BP-1000"),
+                "x-captured-responsibility-unit: \"captured-unit\"; x-captured-responsibility-name: \"Recorded unit\"; "
+                        + "x-captured-responsibility-source: \"BP-legacy\";", new Assignment("captured-unit", "Recorded unit", "BP-legacy"),
+                "x-responsible-organization: \"Legacy operations\";", new Assignment("legacy:Legacy operations", "Legacy operations", "BP-1000"));
+        for (var variant : variants.entrySet()) {
+            String dsl = ProjectCatalogue.initial("administration", A) + """
+                    organization operations { title: "Operations"; }
+                    element BP-1000 type BusinessProcess {
+                      title: "Retain records";
+                      taxonomy: "BP";
+                    """ + variant.getKey() + "\n}\n";
+            when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, dsl));
+            var scope = new AnalysisScope(Set.of("BP"), AnalysisMode.FULL);
+            var binding = admission.capturePreview(WORKSPACE, FIRST, null, scope).binding();
+            assertEquals(variant.getValue(), binding.responsibilities().get("BP-1000"));
+            assertEquals(variant.getValue(), binding.responsibilities().get("PROCESS.1"));
+            assertEquals(Set.of("BP-1000", "PROCESS.1"), binding.responsibilities().keySet());
+            assertEquals(A.toString(), binding.analysisCatalogueRevision());
+            assertEquals("standard-v1", binding.catalogueDefinitionVersion());
+            assertEquals(FIRST, binding.commit());
+            assertEquals(StableIdentityHash.sha256(dsl), binding.modelSha256());
+        }
+        verify(editor, never()).readSource(PROJECT, null, null);
+        verify(sources, never()).current();
+    }
+
     private static CatalogueSourceJournal.Snapshot generation(UUID id, CatalogueSourceJournal.Use use) {
         var workbook = new CatalogueSourceJournal.InputReference(use,
                 use == CatalogueSourceJournal.Use.APPLIED ? "c".repeat(64) : null, 128);

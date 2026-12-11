@@ -484,9 +484,10 @@
                 } else if (slots) {
                     var local = localCaption(node), assessment = assessmentCaption(node);
                     appearance.score = node.localMatchScore === null ? '—' : localScore(node) + '/100';
+                    // The shared renderer already gives the organizational unit its own caption.
                     appearance.meta = node.assessmentLabel || assessment;
-                    appearance.ariaLabel = [node.id, node.title, node.sheetLabel, local, assessment].join(', ');
-                    appearance.tooltip = [node.id + ' — ' + node.title, node.sheetLabel, local, assessment].join('\n');
+                    appearance.ariaLabel = [node.id, node.title, node.sheetLabel, local, assessment].join(', ') + responsibility;
+                    appearance.tooltip = [node.id + ' — ' + node.title + responsibility, node.sheetLabel, local, assessment].join('\n');
                 } else {
                     var score = analysisPercent(node.relevance);
                     var distance = node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop);
@@ -848,6 +849,15 @@
             primary.appendChild(list);
 
             var actions = createElement('div', 'impact-map-detail-actions');
+            if (preview && typeof options.onExplain === 'function') {
+                const progress = createElement('p', 'small mb-1');
+                progress.setAttribute('role','status');
+                const explanation = detailsButton('analysis.preview.reason.generate', function () {
+                    options.onExplain(node.id,explanation,progress);
+                });
+                actions.appendChild(explanation);
+                actions.appendChild(progress);
+            }
             if (explorer && !node.isOrigin && typeof options.onUseAsOrigin === 'function') {
                 actions.appendChild(detailsButton('impactmap.explorer.useOrigin', function () { options.onUseAsOrigin(node.id); }));
             }

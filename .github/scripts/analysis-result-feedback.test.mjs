@@ -30,7 +30,8 @@ function fixture() {
     const context = {window, document, TaxonomyUtils: {escapeHtml: String},
         TaxonomyI18n: {t: (key, ...args) => (dictionary[key] || key).replace(/\{(\d+)\}/g, (_, n) => String(args[n] ?? ''))}};
     vm.runInNewContext(scoring, context);
-    return {area, document, descendants, render: result => window.TaxonomyScoring.renderAnalysisFeedback?.(result)};
+    return {area, document, descendants, render: result => window.TaxonomyScoring.renderAnalysisFeedback?.(result),
+        explain: message => window.TaxonomyScoring.explainDiagnostic?.(message)};
 }
 const warning = (code, cause = 'The extracted duty must occur in the assessment quotation') =>
     `Incomplete analysis for ${code}: Failed to parse LLM response: ${cause}`;
@@ -55,7 +56,8 @@ test('only the known quotation failures are grouped while their original text an
     const grouped = [warning('BP'), warning('BR'), warning('BP'),
         warning('CI', 'Assessment quotation does not enclose the selected duty occurrence'),
         warning('CP', 'Assessment quotation has multiple source occurrences around the selected duty'),
-        warning('CR', 'Requirement quote must occur verbatim in the original analysed text')];
+        warning('CR', 'Requirement quote must occur verbatim in the original analysed text'),
+        warning('CP', 'Duty fields must identify the original requirement')];
     const unrelated = ['RELATION_SEARCH_PARTIAL: Für die Beziehungsprüfung fehlt ein konkreter Beitrag.',
         warning('IP', 'Assessment quotation has another unsupported problem')];
     f.render({warnings: [...grouped, ...unrelated]});
@@ -70,4 +72,19 @@ test('only the known quotation failures are grouped while their original text an
     const visibleWarnings = f.document.getElementById('analysisOtherWarnings');
     assert.deepEqual(f.descendants(visibleWarnings).filter(element => element.tag === 'li').map(element => element.textContent),
         unrelated);
+});
+
+test('recorded duty and response failures have actionable German explanations without changing the original error', () => {
+    const f = fixture();
+    const original = 'Failed to parse LLM response: Duty fields must identify the original requirement';
+    assert.match(f.explain(original) || '', /Belegstelle.*Anforderungstext/);
+    assert.doesNotMatch(f.explain(original) || '', /Duty fields|Failed to parse/);
+    assert.match(f.explain('Failed to parse LLM response: Unexpected token at line 1') || '', /Antwortformat/);
+    assert.match(f.explain('LLM request timed out after 120s') || '', /Zeitlimit/);
+    assert.equal(f.explain('A new server failure that has not been classified'), null,
+        'An unknown technical diagnosis must never be guessed');
+    f.render({errorMessage: original});
+    const raw = f.document.getElementById('analysisRunDiagnostic');
+    assert.equal(raw.open, false);
+    assert.ok(raw.textContent.includes(original), 'The retained diagnosis remains accessible verbatim');
 });

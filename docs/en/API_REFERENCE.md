@@ -136,7 +136,25 @@ GET /api/analyze-stream?businessText=voice+communications
 
 Returns real-time progress events as SSE. Each event contains partial scores.
 
-### Leaf justification
+### Live preview and explanation
+
+`POST /api/analysis/preview` reads the selected retained catalogue and returns local candidates with their ancestor paths,
+recorded relationships and effective organizational assignments (`nodes[].responsibility`). The assignment includes
+`unitId`, `name` and `sourceId`; an inherited assignment names the ancestor where it was recorded. Local retrieval scores
+are not LLM assessments. `POST /api/analysis/preview/prepare` warms the same source without a requirement.
+
+`POST /api/analysis/preview/justify` requests one LLM explanation for a displayed element without running the complete
+catalogue descent. It requires the analysis permission and the selected repository/workspace/branch context, just like
+the preview request. The JSON body contains `preview` (the original preview request with `businessText`, `taxonomyRoots`,
+`expectedCommit` and/or `expectedSemanticRevision`), `nodeCode`, `expectedCatalogueRevision`, optional `provider`, and
+`analysisLanguage` (`de` or `en`). The server reads the complete ancestor path from that exact generation and checks the
+model again after generation. It returns `nodeCode` and `justification` with `Cache-Control: no-store`; an invalid source
+or node returns 400, a changed source returns 409, a failed provider call returns 502 and an unavailable archive returns 503. It neither assigns a numeric
+relevance nor persists a confirmed architecture decision. The UI cancels or discards the explanation when text or source
+changes. Branch percentages in the live/review tree are derived shares of local match weights or recorded contributions,
+explicitly labelled separately from relevance.
+
+### Recorded leaf justification
 
 ```
 POST /api/justify-leaf

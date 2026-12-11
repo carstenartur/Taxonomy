@@ -3697,7 +3697,7 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
     const entries = node('Tree').querySelectorAll('li');
     assert.equal(entries.length,3);
     assert.equal(entries[0].children[0].textContent,'Abläufe (BP)');
-    assert.equal(entries[0].children[2].tagName,'ul');
+    assert.ok(entries[0].children.some(child => child.tagName === 'ul'));
     assert.match(entries[1].children[1].textContent,/localScore 90/);
     assert.match(node('Associations').querySelector('li').textContent,/Bücher ausleihen.*Book record/);
     assert.equal(node('Associations').querySelectorAll('li').length,1);
@@ -3976,4 +3976,167 @@ test('automatic refinement waits for stable opt-in input and a configured provid
     window.TaxonomyState.currentNodeAssessments = {'BP-1':[{disposition:'required'}]};
     await type('Tenth version'); await flush(300); await flush(1500);
     assert.equal(action.disabled,true,'an empty source report cannot authorize discarding a manual node assessment');
+});
+
+test('live preview carries the admitted organizational unit through tree, layers and graph without a full analysis', async () => {
+    const f = livePreviewFixture(true);
+    const assignment = {unitId:'finance',name:'Finanzverwaltung',sourceId:'BP'};
+    f.data.nodes[1].responsibility = assignment;
+    await f.enable('Initial'); await f.resolve(f.requests[0]);
+    for (const region of [f.el('Tree'),f.el('Components')]) {
+        assert.match(f.textOf(region), /views.diagram.responsibleUnit Finanzverwaltung/);
+    }
+    assert.deepEqual(JSON.parse(JSON.stringify(f.graphs[0].nodes[0].responsibility)),assignment);
+    assert.equal(f.jobs.length,0);
+    assert.deepEqual(f.window.TaxonomyState.currentScores,{saved:75});
+});
+
+test('one live element requests a pinned LLM explanation in the selected language and rejects a late response after editing', async () => {
+    const f = livePreviewFixture(true), explanations = [];
+    f.window.TaxonomyContentLanguage = {analysis:() => 'de',uiLanguage:() => 'de'};
+    f.window.AnalysisApi.justifyPreview = (payload,signal) => {
+        const request = {payload,signal,...deferred()}; explanations.push(request); return request.promise;
+    };
+    await f.enable('Initial'); await f.resolve(f.requests[0]);
+    const row = () => f.el('Components').querySelectorAll('li').find(n => n.dataset.code === 'BP-1');
+    const disclosure = row().querySelector('details');
+    disclosure.open = true; await disclosure.fire('toggle');
+    const button = disclosure.querySelector('button');
+    const firstExplanation = button.click();
+    await tick();
+    assert.equal(explanations.length,1);
+    assert.deepEqual(JSON.parse(JSON.stringify(explanations[0].payload)),{
+        preview:{businessText:'Initial',taxonomyRoots:['BP'],expectedSemanticRevision:4,architectureFragments:false},
+        nodeCode:'BP-1',expectedCatalogueRevision:'catalogue',provider:'CUSTOM_OPENAI',analysisLanguage:'de'
+    });
+    assert.equal(f.jobs.length,0,'A single explanation does not start a full catalogue run');
+    explanations[0].resolve({nodeCode:'BP-1',justification:'Der Katalogpfad unterstützt die beschriebene Archivierung.'});
+    await firstExplanation;
+    assert.match(f.textOf(disclosure), /Der Katalogpfad unterstützt/);
+    assert.match(f.textOf(disclosure), /reason.generated/);
+    assert.equal(f.graphs[0].nodes[0].llmExplanation,'Der Katalogpfad unterstützt die beschriebene Archivierung.');
+    assert.deepEqual(f.window.TaxonomyState.currentScores,{saved:75});
+    const lateExplanation = button.click();
+    await tick();
+    assert.equal(explanations.length,2);
+    await f.type('Edited');
+    assert.ok(explanations[1].signal.aborted);
+    explanations[1].resolve({nodeCode:'BP-1',justification:'Obsolete explanation'}); await lateExplanation;
+    assert.doesNotMatch(f.textOf(f.el('Components')), /Obsolete explanation|Der Katalogpfad unterstützt/);
+    assert.equal(f.graphs[0].nodes[0].llmExplanation,null);
+});
+
+test('the main candidate action waits for a current preview and retains the existing replacement guard', async () => {
+    const f = livePreviewFixture();
+    f.window.TaxonomyState = {};
+    f.input.value = 'Initial';
+    const started = f.window.TaxonomyAnalysisPreview.prepareAndRefine();
+    assert.equal(f.window.TaxonomyAnalysisPreview.prepareAndRefine(),started);
+    await f.clock.advance();
+    assert.equal(f.jobs.length,0);
+    await f.resolve(f.requests[0]);
+    assert.deepEqual(JSON.parse(JSON.stringify(await started)),{started:true});
+    assert.equal(f.jobs.length,1);
+    assert.equal(f.jobs[0].owner.pins.expectedCatalogueRevision,'catalogue');
+    assert.equal(f.jobs[0].owner.pins.expectedSemanticRevision,4);
+    assert.equal(f.jobs[0].owner.pins.candidateReview,true);
+    assert.equal(f.jobs[0].owner.manual,true);
+
+    const retained = livePreviewFixture();
+    retained.input.value = 'Initial';
+    retained.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'NEW',request:{analysisScope:{taxonomyRoots:['BP']}}});
+    const refused = retained.window.TaxonomyAnalysisPreview.prepareAndRefine();
+    const rejected = assert.rejects(refused,/retained/);
+    await retained.clock.advance(); await retained.resolve(retained.requests[0]); await rejected;
+    assert.equal(retained.jobs.length,0);
+    const confirmedReplacement = retained.window.TaxonomyAnalysisPreview.prepareAndRefine({forceNew:true});
+    await retained.clock.advance(150); await retained.resolve(retained.requests[1]);
+    await confirmedReplacement;
+    assert.equal(retained.jobs.length,1);
+    assert.equal(retained.jobs[0].owner.forceNew,true);
+    assert.equal(retained.jobs[0].owner.pins.candidateReview,true);
+    assert.equal(retained.jobs[0].owner.pins.expectedCatalogueRevision,'catalogue');
+    assert.equal(retained.jobs[0].owner.pins.expectedSemanticRevision,4);
+});
+
+for (const interactive of [false,true]) test(`the targeted Copilot action remains automatic with interactive=${interactive}`, async () => {
+    const f = livePreviewFixture();
+    f.window.TaxonomyState = {};
+    f.element('input','interactiveMode').checked = interactive;
+    f.input.value = 'Initial';
+    const started = f.window.TaxonomyAnalysisPreview.prepareAndRefine({manual:false});
+    await f.clock.advance();
+    await f.resolve(f.requests[0]);
+    await started;
+    assert.equal(f.jobs.length,1);
+    assert.equal(f.jobs[0].owner.manual,false);
+    assert.equal(f.jobs[0].owner.pins.candidateReview,true);
+});
+
+test('the main action can continue the same accepted candidate cohort after a partial live result', async () => {
+    const f = livePreviewFixture();
+    f.window.TaxonomyState = {};
+    f.input.value = 'Initial';
+    const first = f.window.TaxonomyAnalysisPreview.prepareAndRefine();
+    await f.clock.advance(); await f.resolve(f.requests[0]); await first;
+    const report = {policy:'candidate-review-v1',sources:[{node:{id:'BP-1'},contributions:[]}]};
+    f.window.TaxonomyState.currentRelationSearchReport = report;
+    f.window.TaxonomyState.lastAnalysisScope = f.selected.scope;
+    f.jobs[0].owner.present('run-1',{status:'PARTIAL',relationSearchReport:report});
+    f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'EXTEND',request:{analysisScope:f.selected.scope}});
+    f.window.TaxonomyAnalysisRecovery.canReplaceGeneratedCandidate = () => true;
+    const next = f.window.TaxonomyAnalysisPreview.prepareAndRefine();
+    next.catch(() => {});
+    await f.clock.advance(150);
+    assert.equal(f.requests.length,2,'a terminal preview owner must release a permitted same-cohort continuation');
+    await f.resolve(f.requests[1]); await next;
+    assert.equal(f.jobs.length,2);
+    assert.equal(f.jobs[1].owner.forceNew,false);
+    assert.equal(f.jobs[1].owner.pins.candidateReview,true);
+    assert.equal(f.jobs[0].cancelled,0,'accepted prior results remain retained rather than cancelled');
+});
+
+test('interactive analysis makes the automatic approach inactive while preserving its next-run choice', async () => {
+    const f = dom(), interactive = f.element('input','interactiveMode');
+    const execution = f.element('select','analysisExecutionMode'); execution.value = 'TARGETED';
+    const hint = f.element('p','analysisExecutionHint');
+    const browse = source('core/taxonomy-browse.js');
+    const start = browse.indexOf('// Sync interactive mode checkbox state');
+    const end = browse.indexOf("document.getElementById('expandAll')",start);
+    assert.ok(start >= 0 && end > start);
+    vm.runInNewContext(`(function () {${browse.slice(start,end)}})();`,{document:f.document,S:{},t:key => key});
+    assert.equal(execution.disabled,false);
+    assert.match(hint.textContent,/targetedHint/);
+    interactive.checked = true; await interactive.fire('change');
+    assert.equal(execution.disabled,true);
+    assert.match(hint.textContent,/interactiveHint/);
+    execution.value = 'EXHAUSTIVE'; await f.document.fire('taxonomy:analysis-draft-restored');
+    assert.equal(execution.disabled,true);
+    assert.match(hint.textContent,/interactiveHint/);
+    interactive.checked = false; await interactive.fire('change');
+    assert.equal(execution.disabled,false);
+    assert.equal(execution.value,'EXHAUSTIVE');
+    assert.match(hint.textContent,/exhaustiveHint/);
+});
+
+test('contribution percentages follow the complete parent path and remain stable across review filters', () => {
+    const window = {TaxonomyI18n:{t:(key,...args) => [key,...args].join(' '),getLocale:() => 'en'}};
+    vm.runInNewContext(source('core/decision-review-tree.js'),{window});
+    const tree = [{code:'BP',children:[{code:'BP-1',children:[]},{code:'BP-2',children:[{code:'BP-3',children:[]}]},
+        {code:'BP-4',children:[]}]}];
+    const analysis = {candidateCohortSize:3,relationSearchReport:{sources:[
+        {node:{id:'BP-1'},contributions:[{text:'One',quote:'Requirement'}]},
+        {node:{id:'BP-3'},contributions:[{text:'Two'},{text:'Three'},{text:'Four'}]}
+    ]},scores:{}};
+    const full = window.TaxonomyDecisionReviewTree.project(tree,analysis,'all');
+    const filtered = window.TaxonomyDecisionReviewTree.project(tree,analysis,'contributions');
+    const shares = result => [result.nodes[0].decisionReview.contributionShare,
+        result.nodes[0].children[0].decisionReview.contributionShare,
+        result.nodes[0].children[1].decisionReview.contributionShare,
+        result.nodes[0].children[1].children[0].decisionReview.contributionShare];
+    assert.deepEqual(shares(full),[100,25,75,100]);
+    assert.deepEqual(shares(filtered),shares(full));
+    assert.match(full.shareExplanation,/shareExplanation/);
+    assert.deepEqual(analysis.scores,{});
+    assert.equal(tree[0].decisionReview,undefined,'The retained catalogue is not mutated');
 });
