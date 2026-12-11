@@ -146,12 +146,17 @@ class SelectedArchitectureAdmissionModelTest {
                 .when(definitions).analysisNodes(A.toString());
         var variants = Map.of(
                 "x-responsible-organization-id: \"operations\";", new Assignment("operations", "Operations", "BP-1000"),
-                "x-captured-responsibility-unit: \"captured-unit\"; x-captured-responsibility-name: \"Recorded unit\"; "
-                        + "x-captured-responsibility-source: \"BP-legacy\";", new Assignment("captured-unit", "Recorded unit", "BP-legacy"),
+                """
+                x-captured-responsibility-unit: "captured-unit";
+                x-captured-responsibility-name: "Recorded unit";
+                x-captured-responsibility-source: "BP-legacy";
+                """, new Assignment("captured-unit", "Recorded unit", "BP-legacy"),
                 "x-responsible-organization: \"Legacy operations\";", new Assignment("legacy:Legacy operations", "Legacy operations", "BP-1000"));
         for (var variant : variants.entrySet()) {
             String dsl = ProjectCatalogue.initial("administration", A) + """
-                    organization operations { title: "Operations"; }
+                    organization operations {
+                      title: "Operations";
+                    }
                     element BP-1000 type BusinessProcess {
                       title: "Retain records";
                       taxonomy: "BP";
