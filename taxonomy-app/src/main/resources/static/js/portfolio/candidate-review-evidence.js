@@ -6,11 +6,14 @@
     }
 
     function isCandidate(analysis) {
+        let policy = reportOf(analysis)?.policy;
+        const completeRoutes = '/complete-prepared-routes-v1';
+        if (typeof policy === 'string' && policy.endsWith(completeRoutes)) policy = policy.slice(0, -completeRoutes.length);
         return analysis?.architectureView?.candidateReview === true || Number.isInteger(analysis?.candidateCohortSize)
             || ['candidate-review-v1', 'candidate-review-v2/source-passages-v1', 'candidate-review-v3/source-duties-v2', 'candidate-review-v4/source-duties-v3',
             'candidate-review-v5/source-ranked-targets-v1', 'candidate-review-v6/bounded-single-target-v1',
             'candidate-review-v7/adjacent-source-targets-v1', 'candidate-review-v8/operational-design-v1',
-            'candidate-review-v9/decision-polarity-v1'].includes(reportOf(analysis)?.policy);
+            'candidate-review-v9/decision-polarity-v1'].includes(policy);
     }
 
     // Keep availability on the exact working view that is rendered, saved as a draft or downloaded.

@@ -45,10 +45,10 @@ class ArchitectureRelationDirectionTest {
                 Necessity.REQUIRED, "", "", "Evidence", "");
         var wrong = new Edge(contribution, capability, "REALIZES", Direction.OUTGOING, decision);
         var legal = new Edge(contribution, capability, "REALIZES", Direction.INCOMING, decision);
-        var report = EvidenceRelationProjectionContract.report(List.of(wrong, legal));
+        var report = EvidenceRelationProjectionContract.report(List.of(wrong, legal), "Provide the service");
         try (var profile = AdmittedRelationRules.open(binding()); var catalogue = catalogue()) {
             var view = new ArchitectureViewPipeline(null, new ArchitecturePipelineInvariantValidator())
-                    .projectEvidence(report, Map.of(), 2);
+                    .projectEvidence(report, Map.of(), 2, "Provide the service");
             assertThat(view.getIncludedRelationships()).singleElement().satisfies(edge -> {
                 assertThat(edge.getSourceCode()).isEqualTo(CAPABILITY);
                 assertThat(edge.getTargetCode()).isEqualTo(SERVICE);

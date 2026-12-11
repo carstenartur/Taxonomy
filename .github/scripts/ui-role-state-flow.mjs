@@ -6,6 +6,7 @@ import {
   waitForSharedNavigationToClose
 } from './ui-role-fixtures.mjs';
 import { createRejectedAnalysisFixture } from './ui-rejected-analysis-fixture.mjs';
+import { assertControlsUnobscured } from './ui-primary-session-workflow.mjs';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -420,6 +421,14 @@ export async function runRoleStateFlow({
 
   const interactive = page.locator('#interactiveMode');
   if (await interactive.isChecked()) await interactive.uncheck();
+  const executionMode = page.locator('#analysisExecutionMode');
+  const defaultExecutionMode = await executionMode.evaluate(select =>
+    [...select.options].find(option => option.defaultSelected)?.value || select.options[0]?.value);
+  assert(defaultExecutionMode === 'TARGETED',
+    'The ordinary requirement workflow must exercise the targeted default');
+  // Independent scenarios share a server account. An empty draft can still retain
+  // an earlier workflow's explicit method, so restore the declared form default.
+  await executionMode.selectOption(defaultExecutionMode);
   await page.locator('#businessText').fill(
     'Provide resilient hospital communications with traceable architecture decisions.');
   await page.waitForFunction(() =>
@@ -450,22 +459,84 @@ export async function runRoleStateFlow({
     });
     window.__taxonomyQaAnalysisStatusObserver = observer;
   });
+  // Keep the real targeted request pending long enough to inspect its start
+  // layout. Compact, zoomed and forced-colors profiles have separate reflow checks.
+  const inspectTargetedStart = zoom === 1 && !forcedColors
+    && await page.evaluate(() => innerWidth >= 1200 && innerHeight >= 768);
+  const targetedRequest = inspectTargetedStart ? page.waitForRequest(request =>
+    new URL(request.url()).pathname.endsWith('/api/analyze')
+      && request.method() === 'POST', {timeout: 30_000}) : null;
+  if (inspectTargetedStart) {
+    await page.route(url => url.pathname.endsWith('/api/analyze'), async route => {
+      await new Promise(resolve => setTimeout(resolve, 3_000));
+      await route.continue();
+    }, {times: 1});
+  }
+  const analysisResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname.endsWith('/api/analyze')
+      && response.request().method() === 'POST', {timeout: 120_000});
+  const previewResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname.endsWith('/api/analysis/preview')
+      && response.request().method() === 'POST', {timeout: 30_000});
   await page.locator('#analyzeBtn').focus();
   await page.keyboard.press('Enter');
-  // Treat the analysis as complete only when model state, rendered scores and
-  // the task hierarchy agree. A separate short follow-up wait raced Firefox on
-  // the large taxonomy DOM and could fail even though the captured page had
-  // already reached the correct Review state.
-  await page.waitForFunction(() => {
-    const scores = window.TaxonomyState?.currentScores;
+  if (inspectTargetedStart) {
+    assert((await targetedRequest).postDataJSON().candidateReview === true,
+      'The running-layout check must observe an actual targeted analysis request');
+    await page.waitForFunction(() => {
+      const spinner = document.getElementById('analyzeSpinner');
+      const cancel = document.getElementById('cancelAnalysisBtn');
+      return document.getElementById('analyzeBtn')?.disabled
+        && spinner && !spinner.classList.contains('d-none')
+        && cancel?.getClientRects().length > 0;
+    }, null, {timeout: 10_000});
+    await page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    // Do not repair scroll or focus here: losing these controls during startup is a regression.
+    await assertControlsUnobscured(page,
+      ['#providerSelect', '#copilotBtn', '#analyzeBtn', '#cancelAnalysisBtn'],
+      'running targeted desktop analysis', assert);
+    await saveState('analysis-targeted-running');
+    passed('targeted startup retains visible, unobscured desktop controls');
+  }
+  const [response, preview] = await Promise.all([analysisResponse, previewResponse]);
+  assert(response.ok(), `Targeted analysis failed with HTTP ${response.status()}`);
+  assert(preview.ok(), `Targeted preview failed with HTTP ${preview.status()}`);
+  const previewSource = await preview.json();
+  const request = response.request().postDataJSON();
+  assert(request.candidateReview === true && typeof request.expectedCatalogueRevision === 'string'
+    && request.expectedCatalogueRevision.length > 0
+    && request.expectedCatalogueRevision === previewSource.catalogueRevision
+    && (request.expectedCommit ?? null) === (previewSource.commit ?? null)
+    && (request.expectedSemanticRevision ?? null) === (previewSource.semanticRevision ?? null),
+  `Targeted analysis lost its preview source binding: ${JSON.stringify(request)}`);
+  const result = await response.json();
+  const report = result.relationSearchReport || result.architectureView?.relationSearchReport;
+  assert(result.status === 'SUCCESS' && Number.isInteger(result.candidateCohortSize)
+    && result.candidateCohortSize > 0 && report?.sources?.length > 0
+    && typeof report.originalSha256 === 'string' && report.originalSha256.length > 0
+    && report.sources.length <= result.candidateCohortSize,
+  'Targeted analysis did not complete with retained source assessments');
+  assert(Object.keys(result.scores || {}).length === 0,
+    'Candidate review must preserve qualitative evidence without manufacturing relevance scores');
+  // Completion requires the accepted source report, its visible evidence and the
+  // task hierarchy to agree. Numerical score badges belong to the exhaustive workflow.
+  await page.waitForFunction(({sourceHash, reviewed}) => {
+    const state = window.TaxonomyState;
+    const evidence = state?.currentRelationSearchReport;
+    const reportPanel = document.getElementById('relationSearchReportPanel');
     const reviewStage = document.querySelector('#taskStageReview[data-state="current"]');
     const nextAction = document.getElementById('taskNextAction');
-    return scores && Object.keys(scores).length > 0
-      && document.querySelectorAll('.tax-pct').length > 0
+    return state?.lastAnalysisStatus === 'SUCCESS'
+      && evidence?.originalSha256 === sourceHash && evidence?.sources?.length === reviewed
+      && reportPanel && !reportPanel.hidden && reportPanel.textContent.trim()
       && reviewStage
-      && nextAction
+      && nextAction?.dataset.action === 'review-results'
       && !nextAction.disabled;
-  }, null, { timeout: 120_000 });
+  }, {sourceHash: report.originalSha256, reviewed: report.sources.length}, { timeout: 120_000 });
+  const acceptedStatus = await page.locator('#statusArea').innerText();
+  assert(/candidate review complete/i.test(acceptedStatus) && !/API key|0 matches/i.test(acceptedStatus),
+    `Successful candidate evidence was misreported: ${acceptedStatus}`);
   const statusEvents = await page.evaluate(() => {
     window.__taxonomyQaAnalysisStatusObserver?.disconnect();
     return window.__taxonomyQaAnalysisStatusEvents || [];
@@ -604,6 +675,8 @@ export async function runRoleStateFlow({
     const nextAction = document.getElementById('taskNextAction');
     return document.querySelector('#taskStageContinue[data-state="current"]')
       && nextAction?.dataset.action === 'open-architecture'
+      && document.activeElement?.id === 'relationSearchReportPanel'
+      && document.querySelector('#relationSearchReportPanel details.relation-search-report')?.open === true
       && !nextAction.disabled;
   });
   passed('review action advances explicit continuation stage');
@@ -619,6 +692,13 @@ export async function runRoleStateFlow({
   await sunburst.click();
   await page.waitForFunction(() => window.TaxonomyState.currentView === 'sunburst');
   const rejectedAnalysis = createRejectedAnalysisFixture();
+  const failedStarts = [];
+  const recordFailedStart = request => {
+    if (new URL(request.url()).pathname.endsWith('/api/analyze') && request.method() === 'POST') {
+      failedStarts.push(request.postDataJSON());
+    }
+  };
+  page.on('request', recordFailedStart);
   await page.route(url => url.pathname.endsWith('/api/analyze'),
     route => rejectedAnalysis.rejectStart(route), { times: 1 });
   await page.locator('#analyzeBtn').click();
@@ -627,17 +707,37 @@ export async function runRoleStateFlow({
     return text.includes('error') || text.includes('failed') || text.includes('503')
       || text.includes('unavailable');
   }, null, { timeout: 30_000 });
-  await page.waitForFunction(() =>
-    document.querySelector('#taskStageAnalyze[data-state="error"]')
-      && !document.getElementById('taskNextAction')?.disabled);
-  await page.waitForFunction(() => {
-    const panel = document.getElementById('analysisLiveProgress');
-    return panel?.querySelector('button')?.disabled
-      && /Analysis finished|Analyse beendet/.test(panel.textContent || '');
-  });
-  passed('rejected analysis finalizes live progress and disables cancellation');
-  passed('analysis provider error retains hierarchy and retry action');
   await rejectedAnalysis.waitForObservation(page);
+  assert(failedStarts.length === 1 && failedStarts[0].candidateReview === true,
+    'The unavailable-provider case must retain one actual targeted START');
+  const failedContinuation = failedStarts[0].continuationId;
+  await page.waitForFunction(() =>
+    document.querySelector('#taskStageAnalyze[data-state="current"]')
+      && document.getElementById('taskNextAction')?.dataset.action === 'check-analysis-status'
+      && !document.getElementById('taskNextAction')?.disabled);
+  await page.locator('#taskNextAction').click();
+  await page.locator('#analysisRecoveryRefresh').waitFor({state: 'visible'});
+  const [rechecked] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'GET'
+      && new URL(response.url()).pathname.endsWith('/api/analysis-continuations/' + failedContinuation)),
+    page.locator('#analysisRecoveryRefresh').click()
+  ]);
+  assert(rechecked.status() === 404,
+    `The explicit status check returned ${rechecked.status()} instead of the same missing receipt`);
+  await rejectedAnalysis.waitForObservation(page);
+  await page.waitForFunction(id => {
+    const recovery = window.TaxonomyState?.recoveryContext;
+    return recovery?.id === id && recovery.syncState === 'UNAVAILABLE'
+      && window.TaxonomyAnalysisRecovery?.isStatusKnown() === false
+      && !document.getElementById('analysisRecoveryRefresh')?.disabled
+      && document.getElementById('taskNextAction')?.dataset.action === 'check-analysis-status';
+  }, failedContinuation);
+  assert(failedStarts.length === 1,
+    'Rechecking an unconfirmed targeted run must not submit another analysis POST');
+  page.off('request', recordFailedStart);
+  await page.locator('#analysisRecoveryClose').click();
+  passed('unconfirmed targeted admission exposes status review instead of a new start');
+  passed('explicit recovery rechecks the same continuation by GET without another POST');
   await runAxe('analysis-error');
   await saveState('analysis-error');
 

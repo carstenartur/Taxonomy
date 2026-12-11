@@ -116,6 +116,8 @@ async function auditApplication() {
     null, { timeout: 20_000 });
     const interactive = page.locator('#interactiveMode');
     if (await interactive.isChecked()) await interactive.uncheck();
+    // This workflow validates scored tree accessibility and scored architecture output.
+    await page.locator('#analysisExecutionMode').selectOption('EXHAUSTIVE');
     const architectureView = page.locator('#includeArchitectureView');
     if (!(await architectureView.isChecked())) await architectureView.check();
     await page.locator('#businessText').fill(

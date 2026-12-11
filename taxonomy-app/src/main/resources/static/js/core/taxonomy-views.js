@@ -55,6 +55,7 @@
         var data = node.data;
         var label = data.code + (data.name ? ' – ' + data.name : '');
         if (hasScoreLabel(data.code, scores)) { label += ' · ' + scoreText(data.code, scores[data.code]); }
+        if (data.decisionReview?.label) { label += ' · ' + data.decisionReview.label; }
         if (node.unit) { label += ' · ' + responsibilityLabel(node.unit); }
         if (!zoomable) {
             label += ' · ' + t(node.children ? 'views.diagram.expanded'
@@ -2019,6 +2020,12 @@
                 '<span class="decision-stats-item">&#127968; ' + esc(t('views.ui.roots', affectedRootsSet.size)) + '</span>';
         }
         container.appendChild(statsDiv);
+        if (review?.shareExplanation) {
+            const shares = document.createElement('p');
+            shares.className = 'small text-body-secondary';
+            shares.textContent = review.shareExplanation;
+            container.appendChild(shares);
+        }
 
         // Use the shared relevance projection for both the screen and print hierarchy.
         var visibleAreas = data;

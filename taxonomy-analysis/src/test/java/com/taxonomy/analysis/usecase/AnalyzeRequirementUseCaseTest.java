@@ -427,13 +427,13 @@ class AnalyzeRequirementUseCaseTest {
         when(repositoryStateService.getViewContext("alice", "draft", command.workspaceContext()))
                 .thenReturn(new ViewContext("commit", "draft", null, false, false, false));
         if (path.equals("evidence")) {
-            var report = new com.taxonomy.dto.RelationSearchReport(1, "digest", "fixture", List.of(),
+            var report = new com.taxonomy.dto.RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(source), "fixture", List.of(),
                     new com.taxonomy.dto.RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 1),
                     0, 2, 1, List.of(), "");
             when(requirementRelationSearchService.isEnabled()).thenReturn(true);
             when(requirementRelationSearchService.search(source, assessment.getScores())).thenReturn(report);
             when(architectureViewService.buildFromEvidence(eq(assessment.getScores()), eq(assessment.getScoreDetails()),
-                    eq(20), eq(report), anySet()))
+                    eq(20), eq(report), anySet(), eq(source)))
                     .thenReturn(new RequirementArchitectureView());
         }
         if (path.equals("rendering-fallback")) when(preferencesService.resolve()).thenThrow(new IllegalStateException("fixture metadata unavailable"));
@@ -445,6 +445,8 @@ class AnalyzeRequirementUseCaseTest {
         assertThat(result.getArchitectureView().getOriginalRequirementText()).isEqualTo(source);
         assertThat(result.getRawScores()).containsExactlyEntriesOf(Map.of("BP-1017", 20d));
         if (!path.equals("evidence")) verifyNoInteractions(architectureViewService);
+        else verify(architectureViewService).buildFromEvidence(eq(assessment.getScores()), eq(assessment.getScoreDetails()),
+                eq(20), eq(assessment.getRelationSearchReport()), anySet(), eq(source));
         verify(llmService).analyzeWithBudget(source, scope);
         verify(llmService, never()).analyzeWithBudget(any());
     }

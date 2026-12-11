@@ -1,4 +1,4 @@
-/* Project the recorded review onto its catalogue paths without assigning scores. */
+/* Project recorded reviews and derived contribution shares without assigning relevance scores. */
 (function () {
     'use strict';
 
@@ -104,6 +104,17 @@
         for (const [code, claims] of Object.entries(analysis.nodeAssessments || {})) {
             if (Array.isArray(claims) && claims.length) entry(code).labels.add('nodeAssessment');
         }
+        // Compute before filtering so a display filter cannot turn a small branch into a misleading 100%.
+        const totals = new Map(), parents = new Map();
+        function contributionTotal(node, parent) {
+            parents.set(node.code,parent);
+            const total = (entries.get(node.code)?.contributions || 0)
+                + (node.children || []).reduce((sum,child) => sum + contributionTotal(child,node.code),0);
+            totals.set(node.code,total);
+            return total;
+        }
+        const overall = tree.reduce((sum,node) => sum + contributionTotal(node,null),0);
+        const decimal = new Intl.NumberFormat(window.TaxonomyI18n.getLocale?.() || 'en',{maximumFractionDigits:1});
         const counted = [];
         function visit(node) {
             const row = entries.get(node.code);
@@ -114,6 +125,12 @@
             if (!included && !children.length) return null;
             const decisionReview = included ? {label:[...row.labels].map(key => t(key)).join(' · '),
                 reason:row.notes.join('\n\n'), finding:true} : {label:t('context'), finding:false};
+            const total = totals.get(node.code), parent = parents.get(node.code);
+            const denominator = parent == null ? overall : totals.get(parent);
+            if (total > 0 && denominator > 0) {
+                decisionReview.contributionShare = 100 * total / denominator;
+                decisionReview.label += ' · ' + t('branchShare',decimal.format(decisionReview.contributionShare));
+            }
             return {...node, children, decisionReview};
         }
         const nodes = tree.map(visit).filter(Boolean);
@@ -128,7 +145,7 @@
             : t('summaryUnknown', reviewed, withContribution, contributions);
         const hasRelationQuestions = (report?.result?.unfinished || []).some(item => item.reason === 'UNRESOLVED'
             && catalogue.has(item.sourceId) && text(item.question));
-        return {nodes, summary, hasRelationQuestions};
+        return {nodes, summary, shareExplanation:overall > 0 ? t('shareExplanation') : null, hasRelationQuestions};
     }
 
     window.TaxonomyDecisionReviewTree = Object.freeze({current, project});

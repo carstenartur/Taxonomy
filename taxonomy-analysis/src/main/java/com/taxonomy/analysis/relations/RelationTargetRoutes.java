@@ -24,6 +24,12 @@ final class RelationTargetRoutes {
 
     RelationTargetRoutes(List<Node> sources, List<Node> roots, RelationCompatibilityMatrix rules,
                          boolean concrete, Focus focus, Set<RejectedRelation> rejected, Set<CatalogueDefinition.Direction> admittedDirections) {
+        this(sources, roots, rules, concrete, focus, rejected, admittedDirections, false);
+    }
+
+    RelationTargetRoutes(List<Node> sources, List<Node> roots, RelationCompatibilityMatrix rules,
+                         boolean concrete, Focus focus, Set<RejectedRelation> rejected,
+                         Set<CatalogueDefinition.Direction> admittedDirections, boolean completePreparedRoutes) {
         this.concrete = concrete;
         rootOrder = roots.stream().map(Node::root).distinct().toList();
         var byRoot = new HashMap<String, List<Node>>();
@@ -43,7 +49,7 @@ final class RelationTargetRoutes {
                     if (!rules.isCompatible(from, to, type) || admittedDirections != null
                             && !admittedDirections.contains(new CatalogueDefinition.Direction(from, type.name(), to))) continue;
                     var route = resolve(source, root, type.name(), direction, byRoot.getOrDefault(root.root(), List.of()),
-                            concrete, focus, rejected);
+                            concrete, focus, rejected, completePreparedRoutes);
                     if (!route.targets().isEmpty()) available.add(route);
                 }
             }
@@ -55,6 +61,11 @@ final class RelationTargetRoutes {
 
     static Route resolve(Node source, Node root, String type, Direction direction, List<Node> candidates,
                          boolean concrete, Focus focus, Set<RejectedRelation> rejected) {
+        return resolve(source, root, type, direction, candidates, concrete, focus, rejected, false);
+    }
+
+    static Route resolve(Node source, Node root, String type, Direction direction, List<Node> candidates,
+                         boolean concrete, Focus focus, Set<RejectedRelation> rejected, boolean completePreparedRoutes) {
         if (!concrete) return new Route(type, direction, root.root(), List.of(root), false, List.of());
         var direct = candidates.stream().filter(n -> root.root().equals(n.root()) && !source.id().equals(n.id()))
                 .filter(n -> rejected.isEmpty() || !rejected.contains(direction == Direction.OUTGOING
@@ -67,6 +78,10 @@ final class RelationTargetRoutes {
                 if (direction == Direction.INCOMING && source.id().equals(h.targetCode())) ids.add(h.sourceCode());
             }
             var targets = direct.stream().filter(node -> ids.contains(node.id())).toList();
+            // New admissions queue every admitted counterpart. Hints affect priority, not coverage.
+            // Historical plans retain their explicitly reported subset and original request identities.
+            if (!targets.isEmpty() && completePreparedRoutes)
+                return new Route(type, direction, root.root(), direct, true, List.of());
             if (!targets.isEmpty()) return new Route(type, direction, root.root(), targets, true,
                     direct.stream().map(Node::id).filter(id -> !ids.contains(id)).toList());
         }

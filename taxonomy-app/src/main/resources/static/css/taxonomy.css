@@ -2236,6 +2236,18 @@ body.analysis-live-workspace:has(#analysisPreviewResults:not([hidden]), #analysi
     border: 1px solid var(--bs-border-color);
     border-radius: var(--bs-border-radius);
 }
+.analysis-preview-content { min-width: 0; }
+/* At strong reflow the open preview must leave a reachable route to the
+   analysis controls and results. Its labelled region scrolls with the keyboard. */
+@media (max-width: 480px) and (max-height: 320px) {
+    .analysis-preview-content {
+        max-height: min(28rem, 160dvh);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+        scroll-padding-block: .5rem;
+    }
+}
 /* Requirement evidence remains readable in a narrow detail pane and in dark mode. */
 .requirement-evidence { min-width: 0; overflow-wrap: anywhere; }
 .requirement-evidence summary { cursor: pointer; overflow-wrap: anywhere; }

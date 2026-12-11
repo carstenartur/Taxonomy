@@ -456,7 +456,11 @@ class LlmServiceBranchCoverageTest {
         assertThat(invalid.getScores()).isEmpty();
         assertThat(invalid.getNodeAssessments()).isEmpty();
         assertThat(invalid.getError()).isNotBlank();
-        verify(gateway, org.mockito.Mockito.times(5)).sendHttpRequest(anyString(), eq("test-key"));
+        var prompts = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(gateway, org.mockito.Mockito.times(6)).sendHttpRequest(prompts.capture(), eq("test-key"));
+        assertThat(prompts.getAllValues()).filteredOn(prompt -> prompt.contains("Source evidence correction"))
+                .singleElement().asString().startsWith("rendered prompt")
+                .doesNotContain("Response partition:").contains("previousResponse", "invented wording");
     }
 
     @Test
@@ -837,6 +841,182 @@ class LlmServiceBranchCoverageTest {
                 .isEqualTo("Error generating justification. Please try again.");
         assertThatThrownBy(() -> service.requireLeafJustification("x", "A", List.of(leaf), scores, reasons))
                 .hasMessage("Error generating justification. Please try again.");
+    }
+
+    @Test
+    void liveJustificationKeepsUnassessedPathNodesDistinctFromAnExplicitZero() {
+        var root = node("CP", null, "CP");
+        var leaf = node("CP-1", "CP", "CP");
+        when(gateway.sendHttpRequest("leaf prompt", "test-key")).thenReturn("body");
+        when(gateway.extractResponseText("body")).thenReturn("A critical, source-bound explanation.");
+
+        assertThat(service.requireLeafJustification("Original requirement", "CP-1", List.of(root, leaf),
+                Map.of("CP", 0d), Map.of())).isEqualTo("A critical, source-bound explanation.");
+
+        verify(promptTemplateService).renderLeafJustificationPrompt(eq("Original requirement"), eq("CP-1"),
+                argThat(path -> path.contains("CP: CP [0.0%]")
+                        && path.contains("CP-1: CP-1 [not assessed]") && !path.contains("CP-1 [0.0%]")
+                        && path.contains("Catalogue description: Description for CP-1")), anyString());
+    }
+
+    @Test
+    void malformedDutyEvidenceReceivesOneBoundedSourceCorrection() {
+        String source = "Das Amt muss die Akte speichern.";
+        String valid = dutyAssessment("CP-1", source, "Das Amt");
+        String invalid = dutyAssessment("CP-1", source, "The authority");
+        when(gateway.sendHttpRequest(anyString(), eq("test-key"))).thenReturn("first", "corrected");
+        when(gateway.extractResponseText("first")).thenReturn(invalid);
+        when(gateway.extractResponseText("corrected")).thenReturn(valid);
+
+        var result = service.analyzeSingleBatchDetailed(source, List.of(node("CP-1", "CP", "CP")), 100);
+
+        assertThat(result.getError()).isNull();
+        assertThat(result.getScores()).containsEntry("CP-1", 100d);
+        assertThat(result.getNodeAssessments().get("CP-1").getFirst().duty().actor()).isEqualTo("Das Amt");
+        assertThat(result.getRawResponse()).contains(invalid, valid);
+        assertThat(result.getPrompt()).contains("Source evidence correction", "never invent");
+        verify(gateway, org.mockito.Mockito.times(2)).sendHttpRequest(anyString(), eq("test-key"));
+    }
+
+    @Test
+    void invalidDutyCorrectionStaysUnknownAndDoesNotRetryAgain() {
+        String source = "Das Amt muss die Akte speichern.";
+        String invalid = dutyAssessment("CP-1", source, "The authority");
+        when(gateway.sendHttpRequest(anyString(), eq("test-key"))).thenReturn("body");
+        when(gateway.extractResponseText("body")).thenReturn(invalid);
+
+        var result = service.analyzeSingleBatchDetailed(source, List.of(node("CP-1", "CP", "CP")), 100);
+
+        assertThat(result.getError()).contains("Duty fields must identify the original requirement");
+        assertThat(result.getScores()).isEmpty();
+        assertThat(result.getNodeAssessments()).isEmpty();
+        verify(gateway, org.mockito.Mockito.times(2)).sendHttpRequest(anyString(), eq("test-key"));
+    }
+
+    @Test
+    void sourceCorrectionUsesTheSameConfiguredStructuredOutputBudget() {
+        String source = "Das Amt muss die Akte speichern.";
+        when(providerConfig.getActiveProviderId()).thenReturn(LlmProvider.CUSTOM_OPENAI.id());
+        when(providerConfig.getApiKey(LlmProvider.CUSTOM_OPENAI.id())).thenReturn("custom-key");
+        when(providerConfig.isCustomLlmStructuredOutputEnabled()).thenReturn(true);
+        when(providerConfig.getCustomLlmMaxOutputTokens()).thenReturn(512);
+        when(gatewayRegistry.getGatewayById(LlmProvider.CUSTOM_OPENAI.id())).thenReturn(gateway);
+        when(gateway.sendHttpRequest(anyString(), eq("custom-key"), any(LlmCompletionOptions.class)))
+                .thenReturn("first", "corrected");
+        when(gateway.extractResponseText("first")).thenReturn(dutyAssessment("CP-1", source, "The authority"));
+        when(gateway.extractResponseText("corrected")).thenReturn(dutyAssessment("CP-1", source, "Das Amt"));
+
+        var result = service.analyzeSingleBatchDetailed(source, List.of(node("CP-1", "CP", "CP")), 100);
+
+        assertThat(result.getError()).isNull();
+        var options = org.mockito.ArgumentCaptor.forClass(LlmCompletionOptions.class);
+        verify(gateway, org.mockito.Mockito.times(2)).sendHttpRequest(anyString(), eq("custom-key"), options.capture());
+        assertThat(options.getAllValues()).allSatisfy(value -> {
+            assertThat(value.maxOutputTokens()).isEqualTo(512);
+            assertThat(value.schemaName()).isEqualTo(AssessmentCompletion.CHILD_SCHEMA);
+        });
+        assertThat(options.getAllValues().getFirst()).isEqualTo(options.getAllValues().getLast());
+    }
+
+    @Test
+    void cancellationAfterInvalidReplyPreventsTheCorrectionRequest() {
+        String source = "Das Amt muss die Akte speichern.";
+        var registry = new AnalysisProgressRegistry(new org.springframework.core.env.StandardEnvironment());
+        var scope = new com.taxonomy.workspace.service.WorkspaceContext("alice", "work-a", "draft", "repo-a");
+        when(gateway.sendHttpRequest("rendered prompt", "test-key")).thenReturn("first");
+        try (var run = registry.open(null, "alice", scope, null)) {
+            when(gateway.extractResponseText("first")).thenAnswer(invocation -> {
+                registry.cancel(run.id(), "alice", scope);
+                return dutyAssessment("CP-1", source, "The authority");
+            });
+            assertThatThrownBy(() -> service.analyzeSingleBatchDetailed(source,
+                    List.of(node("CP-1", "CP", "CP")), 100)).isInstanceOf(AnalysisStoppedException.class);
+            verify(gateway, org.mockito.Mockito.times(1)).sendHttpRequest(anyString(), eq("test-key"));
+        }
+    }
+
+    @Test
+    void correctionCannotEraseFailedEvidenceOrItsRequiredDuty() {
+        String source = "Das Amt muss die Akte speichern.";
+        var json = new ObjectMapper();
+        for (String repair : List.of("{\"CP-1\":100}",
+                "{\"CP-1\":{\"score\":100,\"assessments\":[]}}",
+                dutyAssessment("CP-1", source, "Das Amt"))) {
+            var response = (tools.jackson.databind.node.ObjectNode) json.readTree(repair);
+            var node = response.get("CP-1");
+            if (node.isObject() && node.has("assessments") && !node.get("assessments").isEmpty())
+                ((tools.jackson.databind.node.ObjectNode) node.get("assessments").get(0)).putNull("duty");
+            when(gateway.sendHttpRequest(anyString(), eq("test-key"))).thenReturn("first", "corrected");
+            when(gateway.extractResponseText("first")).thenReturn(dutyAssessment("CP-1", source, "The authority"));
+            when(gateway.extractResponseText("corrected")).thenReturn(json.writeValueAsString(response));
+
+            var result = service.analyzeSingleBatchDetailed(source, List.of(node("CP-1", "CP", "CP")), 100);
+
+            assertThat(result.getScores()).isEmpty();
+            assertThat(result.getNodeAssessments()).isEmpty();
+            assertThat(result.getError()).contains("Source-evidence correction");
+        }
+        verify(gateway, org.mockito.Mockito.times(6)).sendHttpRequest(anyString(), eq("test-key"));
+    }
+
+    @Test
+    void correctionKeepsValidSourceClaimsAndExplicitlyRepairsTheRejectedClaim() {
+        String source = "Das Amt muss die Akte speichern.";
+        var json = new ObjectMapper();
+        var initial = (tools.jackson.databind.node.ObjectNode) json.readTree(dutyAssessment("CP-1", source, "Das Amt"));
+        var claims = (tools.jackson.databind.node.ArrayNode) initial.get("CP-1").get("assessments");
+        var invalid = json.readTree(dutyAssessment("CP-1", source, "The authority")
+                .replace("Verify durable record storage.", "Verify independent record retrieval."));
+        claims.add(invalid.get("CP-1").get("assessments").get(0));
+        when(gateway.sendHttpRequest(anyString(), eq("test-key"))).thenReturn("first", "corrected");
+        when(gateway.extractResponseText("first")).thenReturn(json.writeValueAsString(initial));
+        when(gateway.extractResponseText("corrected")).thenReturn(dutyAssessment("CP-1", source, "Das Amt")
+                .replace("Verify durable record storage.", "Verify independent record retrieval."));
+
+        var missing = service.analyzeSingleBatchDetailed(source, List.of(node("CP-1", "CP", "CP")), 100);
+        assertThat(missing.getScores()).isEmpty();
+        assertThat(missing.getError()).contains("removed or changed a validated assessment");
+
+        when(gateway.sendHttpRequest(anyString(), eq("test-key"))).thenReturn("first", "corrected");
+        when(gateway.extractResponseText("corrected")).thenReturn(json.writeValueAsString(initial).replace("The authority", "Das Amt"));
+        var retained = service.analyzeSingleBatchDetailed(source, List.of(node("CP-1", "CP", "CP")), 100);
+        assertThat(retained.getError()).isNull();
+        assertThat(retained.getNodeAssessments().get("CP-1")).hasSize(2);
+    }
+
+    @Test
+    void correctionMayRetainAnExplicitUnresolvedQuestionInsteadOfAHallucinatedDuty() {
+        String source = "Das Amt muss die Akte speichern.";
+        var json = new ObjectMapper();
+        var correction = (tools.jackson.databind.node.ObjectNode) json.readTree(dutyAssessment("CP-1", source, "Das Amt"));
+        var claim = (tools.jackson.databind.node.ObjectNode) correction.get("CP-1").get("assessments").get(0);
+        claim.putNull("duty");
+        claim.put("evidenceStatus", "UNRESOLVED");
+        claim.put("question", "Which component owns durable storage?");
+        claim.put("questionOwner", "ARCHITECTURE");
+        claim.put("rationale", "The source requires storage; the technical responsibility remains open.");
+        when(gateway.sendHttpRequest(anyString(), eq("test-key"))).thenReturn("first", "corrected");
+        when(gateway.extractResponseText("first")).thenReturn(dutyAssessment("CP-1", source, "The authority"));
+        when(gateway.extractResponseText("corrected")).thenReturn(json.writeValueAsString(correction));
+
+        var result = service.analyzeSingleBatchDetailed(source, List.of(node("CP-1", "CP", "CP")), 100);
+
+        assertThat(result.getError()).isNull();
+        var retained = result.getNodeAssessments().get("CP-1").getFirst();
+        assertThat(retained.evidenceStatus()).isEqualTo(com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus.UNRESOLVED);
+        assertThat(retained.question()).isEqualTo("Which component owns durable storage?");
+        assertThat(retained.duty()).isNull();
+    }
+
+    private static String dutyAssessment(String code, String source, String actor) {
+        return """
+                {"%s":{"score":100,"reason":"Supported function","assessments":[{
+                "requirementQuote":"%s","subjectKinds":["PROCESS"],"requirementKinds":["FUNCTIONAL"],
+                "contributionType":"DIRECT_SUBJECT","evidenceStatus":"SUPPORTED","evidenceBasis":"EXPLICIT",
+                "necessity":"REQUIRED","scope":"DELIVERY","condition":"","rationale":"The source requires storage.","question":"",
+                "duty":{"quote":"%s","kind":"FUNCTION","actor":"%s","object":"die Akte","condition":"",
+                "requiredEvidence":"Verify durable record storage."}}]}}
+                """.formatted(code, source, source, actor);
     }
 
     @Test

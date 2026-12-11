@@ -217,6 +217,8 @@ async function testPartialAnalysis() {
     await waitForTaxonomyReady();
     const interactive = page.locator('#interactiveMode');
     if (await interactive.isChecked()) await interactive.uncheck();
+    // SUCCESS/PARTIAL assertions below compare a retained numeric score snapshot.
+    await page.locator('#analysisExecutionMode').selectOption('EXHAUSTIVE');
 
     // List and tabs intentionally use SSE. This scenario validates the synchronous
     // POST response and then replaces exactly one POST with a PARTIAL response, so

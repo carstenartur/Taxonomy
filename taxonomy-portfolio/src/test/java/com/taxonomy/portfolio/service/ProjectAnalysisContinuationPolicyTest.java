@@ -138,6 +138,117 @@ class ProjectAnalysisContinuationPolicyTest {
     }
 
     @Test
+    void recordedRunTimeLimitMayResumeIndependentWorkWithoutResolvingAcceptedQuestions() {
+        var analysis = timedPartial();
+        var recovery = analysis.getRecovery();
+        var report = analysis.getRelationSearchReport();
+        var warnings = analysis.getWarnings();
+
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNull();
+        assertThat(analysis.getStatus()).isEqualTo("PARTIAL");
+        assertThat(analysis.getRecovery()).isSameAs(recovery);
+        assertThat(analysis.getRecovery().openQuestions()).hasSize(1);
+        assertThat(analysis.getRelationSearchReport()).isSameAs(report);
+        assertThat(report.result().unfinished()).extracting(Unfinished::reason)
+                .containsExactly("UNRESOLVED", "INTERRUPTED");
+        assertThat(analysis.getWarnings()).isSameAs(warnings);
+
+        var exhausted = new com.taxonomy.dto.RelationSearchBudget(24, 90, 90, 90, false, 1, 128, 4096, 128);
+        analysis.setRelationSearchReport(report.withBudget(exhausted));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).startsWith("TOTAL_CALL_BUDGET: 90/90");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RELATION_SEARCH_STOPPED: HttpTimeoutException", "CANCELLED: user request",
+            "MEMORY_PRESSURE: memory guard", "AWAITING_DECISION: provider outcome"})
+    void anotherFailureCannotBorrowTheRecordedRunTimeLimit(String failure) {
+        var analysis = timedPartial();
+        analysis.setErrorMessage(failure);
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNotNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ARCHITECTURE_VIEW_INCOMPLETE: retained evidence", "RELATION_EVALUATION_FAILED: provider timeout",
+            "CANCELLED: user request", "MEMORY_PRESSURE: memory guard"})
+    void timeBudgetCannotBypassAnotherRecordedFailure(String warning) {
+        var analysis = timedPartial();
+        analysis.setWarnings(List.of(warning));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNotNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"OUTCOME_UNCERTAIN: timed out", "RELATION_FAILURE: HttpTimeoutException", "RELATION_UNRESOLVED:"})
+    void timeBudgetCannotRetryAnUnacceptedProviderQuestion(String failure) {
+        var analysis = timedPartial();
+        analysis.setRecovery(new AnalysisRecoveryView("run", 12, "STOPPED", 8, 9, null,
+                List.of(new AnalysisRecoveryView.OpenQuestion("Rquestion", List.of("IP-1"), failure, 1,
+                        false, failure.startsWith("OUTCOME_UNCERTAIN:")))));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNotNull();
+    }
+
+    @Test
+    void timeLimitWithNoDeferredWorkOrWithAnInterruptedQuestionGrantsNoFurtherCycle() {
+        for (String question : List.of("", "Did the provider finish this request?")) {
+            var analysis = timedPartial();
+            var report = analysis.getRelationSearchReport();
+            var unfinished = question.isEmpty() ? List.<Unfinished>of() : List.of(new Unfinished(
+                    "BP-1", "CONSUMES", Direction.OUTGOING, List.of("IP-1"), "INTERRUPTED", question));
+            analysis.setRelationSearchReport(new RelationSearchReport(report.schemaVersion(), report.originalSha256(),
+                    report.policy(), report.sources(), new Result(List.of(), unfinished, List.of(), 3, 0, 0),
+                    report.totalCalls(), report.maxCalls(), report.durationMillis(), report.warnings(), report.stopReason()));
+            assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNotNull();
+        }
+    }
+
+    @Test
+    void preparedScopeGapDoesNotPreventIndependentBudgetWorkOrEraseAcceptedQuestions() {
+        var analysis = partial("CALL_BUDGET");
+        var question = new AnalysisRecoveryView.OpenQuestion("Rquestion", List.of("CR-1066"),
+                "RELATION_UNRESOLVED: CR-1066: Which storage architecture?", 1, false, false);
+        var recovery = new AnalysisRecoveryView("run", 12, "STOPPED", 8, 9, null, List.of(question));
+        analysis.setRecovery(recovery);
+        var source = new Node("CR-1004", "CR", "Archiving", "Archiving service", false);
+        var openSource = new Node("CR-1066", "CR", "Object storage", "Storage service", false);
+        var subset = "PREPARED_ROUTE_SUBSET CR-1004 OUTGOING SUPPORTS BR: unassessed candidates [BR-1276, BR-1071]";
+        var warnings = List.of("CALL_BUDGET: independent work remains unassessed", subset,
+                "SOURCE_UNRESOLVED CR-1066: Which storage architecture?");
+        var report = new RelationSearchReport(1, "0".repeat(64), "reference",
+                List.of(new SourceAssessment(source, List.of(), "Retained source", ""),
+                        new SourceAssessment(openSource, List.of(), "Storage choice is open", "Which storage architecture?")),
+                analysis.getRelationSearchReport().result(), 3, 24, 0, warnings, "");
+        analysis.setRelationSearchReport(report);
+
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNull();
+        assertThat(analysis.getStatus()).isEqualTo("PARTIAL");
+        assertThat(analysis.getRecovery()).isSameAs(recovery);
+        assertThat(analysis.getRelationSearchReport()).isSameAs(report);
+        assertThat(analysis.getRelationSearchReport().warnings()).containsExactlyElementsOf(warnings);
+
+        // A historical omitted scope remains open; it grants no calls after real budget work ends.
+        analysis.setRelationSearchReport(new RelationSearchReport(1, "0".repeat(64), "reference", report.sources(),
+                report.result(), 3, 24, 0, warnings.subList(1, warnings.size()), ""));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).contains("No resumable execution budget");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "PREPARED_ROUTE_SUBSET UNKNOWN OUTGOING SUPPORTS BR: unassessed candidates [BR-1276]",
+            "PREPARED_ROUTE_SUBSET CR-1004 OUTGOING SUPPORTS BR: provider response invalid",
+            "PREPARED_ROUTE_SUBSET CR-1004 SIDEWAYS SUPPORTS BR: unassessed candidates [BR-1276]",
+            "PREPARED_ROUTE_SUBSET CR-1004 OUTGOING SUPPORTS BR: unassessed candidates []",
+            "INVALID_SOURCE_RESPONSE [CR-1004]: unsupported duty"
+    })
+    void onlyRecordedPreparedScopeDiagnosticsCanCoexistWithABudgetDecision(String warning) {
+        var analysis = partial("CALL_BUDGET");
+        var source = new Node("CR-1004", "CR", "Archiving", "Archiving service", false);
+        var report = analysis.getRelationSearchReport();
+        analysis.setRelationSearchReport(new RelationSearchReport(1, "0".repeat(64), "reference",
+                List.of(new SourceAssessment(source, List.of(), "", "")), report.result(), 3, 24, 0,
+                List.of(report.warnings().getFirst(), warning), ""));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).contains("unaccepted evidence");
+    }
+
+    @Test
     void anUnjournaledSourceQuestionCannotBeHiddenByAnotherPendingSource() {
         var analysis = partial("SOURCE_LIMIT");
         var source = new Node("BP-1", "BP", "Process", "Existing evidence read", false);
@@ -170,6 +281,23 @@ class ProjectAnalysisContinuationPolicyTest {
         analysis.setRelationSearchReport(new RelationSearchReport(1, "0".repeat(64), "reference", List.of(),
                 new Result(List.of(), List.of(), List.of(), 3, 0, 0), 3, 24, 0,
                 List.of(limit + ": independent work remains unassessed"), ""));
+        return analysis;
+    }
+
+    private AnalysisResult timedPartial() {
+        String stop = "TIME_LIMIT: completed evidence retained; no further model evaluations.";
+        var analysis = partial("CALL_BUDGET");
+        analysis.setErrorMessage(stop);
+        analysis.setWarnings(List.of("RELATION_SEARCH_PARTIAL: 90/4096 evaluation attempts. " + stop, stop));
+        var question = new AnalysisRecoveryView.OpenQuestion("Rquestion", List.of("IP-1"),
+                "RELATION_UNRESOLVED: IP-1: Which retention policy?", 1, false, false);
+        analysis.setRecovery(new AnalysisRecoveryView("run", 12, "STOPPED", 8, 9, null, List.of(question)));
+        analysis.setRelationSearchReport(new RelationSearchReport(2,
+                com.taxonomy.identity.StableIdentityHash.sha256("Read evidence."), "reference", List.of(),
+                new Result(List.of(), List.of(
+                        new Unfinished("BP-1", "CONSUMES", Direction.OUTGOING, List.of("IP-1"), "UNRESOLVED", "Which retention policy?"),
+                        new Unfinished("BP-2", "CONSUMES", Direction.OUTGOING, List.of("IP-2"), "INTERRUPTED", "")),
+                        List.of(), 90, 0, 0), 90, 4096, 0, List.of(), stop));
         return analysis;
     }
 }

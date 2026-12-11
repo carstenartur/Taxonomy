@@ -244,7 +244,7 @@
                                         th:text="#{analyze.intake.version}">Review as a new version</button>
                             </div>
                         </section>
-                        <div class="d-flex gap-2 align-items-center flex-wrap">
+                        <div class="d-flex gap-2 align-items-center flex-wrap" aria-describedby="analysisExecutionHint">
                             <select id="providerSelect" class="form-select form-select-sm"
                                     style="width: auto; min-width: 160px;"
                                     th:title="#{analyze.provider.title}" title="Choose AI provider for this analysis">
@@ -264,14 +264,38 @@
                                 <span th:text="#{analyze.btn.cancel.text}">Cancel</span>
                             </button>
                         </div>
+                        <div class="my-2" data-taxonomy-feature="analysis architecture">
+                            <label for="analysisExecutionMode" class="form-label" th:text="#{analysis.execution.label}">Analysis approach</label>
+                            <select id="analysisExecutionMode" class="form-select form-select-sm"
+                                    aria-describedby="analysisExecutionHint">
+                                <option value="TARGETED" th:text="#{analysis.execution.targeted}">Targeted candidate review (recommended)</option>
+                                <option value="EXHAUSTIVE" th:text="#{analysis.execution.exhaustive}">Full catalogue descent</option>
+                            </select>
+                            <p id="analysisExecutionHint" class="form-text mb-0" aria-live="polite"
+                               th:text="#{analysis.execution.targetedHint}">Show local matches first, then ask the LLM to review their contributions and relationships. Other entries remain unassessed.</p>
+                        </div>
                         <div id="aiUnavailableWarning" class="mt-2 d-none" th:utext="#{analyze.ai.unavailable}">
                             ⚠️ <strong>AI is not available.</strong> No LLM API key is configured.
                             Set one of the supported API keys, such as <code>GEMINI_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>DEEPSEEK_API_KEY</code>, <code>DASHSCOPE_API_KEY</code>, <code>LLAMA_API_KEY</code>, or <code>MISTRAL_API_KEY</code>,
                             or use <code>LLM_PROVIDER=LOCAL_ONNX</code> for offline analysis.
                         </div>
                         <div id="aiConnectionWarning" class="alert alert-warning mt-2" role="status" hidden></div>
+                        <details id="analysisPreparationHint" class="small my-2">
+                            <summary class="fw-semibold" th:text="#{analysis.preparation.title}">What needs preparing? The standard catalogue is ready to use.</summary>
+                            <dl class="mt-2 mb-1">
+                                <dt th:text="#{analysis.preparation.automatic.title}">Automatic</dt>
+                                <dd th:text="#{analysis.preparation.automatic}">The standard catalogue already includes elements, source references and reviewed relationship proposals. Search data for the live preview is prepared as needed when the preview opens.</dd>
+                                <dt th:text="#{analysis.preparation.required.title}">For model assessment</dt>
+                                <dd th:text="#{analysis.preparation.required}">Enter the requirement, select the analysis workspace and choose an available generative model. The live preview uses local catalogue matching; detailed assessment also checks the requirement with the model.</dd>
+                                <dt th:text="#{analysis.preparation.optional.title}">When your project needs it</dt>
+                                <dd th:text="#{analysis.preparation.optional}">Assign an organization to show responsibilities. Specify references, editions and scope in the architecture brief when the architecture must satisfy binding rules. A missing reference profile does not prevent initial taxonomy classification.</dd>
+                                <dt th:text="#{analysis.preparation.additional.title}">Additional catalogue preparation</dt>
+                                <dd class="mb-0" th:text="#{analysis.preparation.additional}">Administrators can assess additional catalogue relationships in Preferences. This is optional and is not required before each analysis; already prepared evidence is reused.</dd>
+                            </dl>
+                        </details>
                         <details id="analysisPreview" class="mb-3" data-taxonomy-feature="analysis architecture" hidden>
-                            <summary class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
+                            <summary id="analysisPreviewHeading" class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
+                            <div class="analysis-preview-content" tabindex="0" role="region" aria-labelledby="analysisPreviewHeading">
                             <p id="analysisPreviewStatus" tabindex="-1" class="small mb-2" role="status" aria-live="polite"></p>
                             <div id="analysisPreviewEmptyActions" class="mb-2" hidden>
                                 <button id="analysisPreviewChooseSources" type="button" class="btn btn-sm btn-outline-secondary"
@@ -349,6 +373,7 @@
                                 <p class="form-text mb-1" th:text="#{analysis.preview.hint}">As you type, the preview ranks entries in the selected taxonomies. Scores are provisional and stay outside the saved analysis. Even explicitly excluded topics can score highly.</p>
                                 <p class="form-text mb-0" th:text="#{analysis.preview.componentHint}">Local matches rank the components. At its start, detailed analysis selects candidates for this text and reviews their contributions and relationships.</p>
                             </details>
+                            </div><!-- /analysis-preview-content -->
                         </details><!-- /analysisPreview -->
                         <details id="analysisAdvancedControls" class="mt-2" open>
                             <summary class="fw-semibold" th:text="#{analysis.preview.analysisOptions}">Analysis options, taxonomies, administrative sources and C3 fragments</summary>
@@ -456,6 +481,7 @@
 
                 <p id="analysisProfileChoice" class="small mb-3" hidden>
                     <span id="analysisProfileReason"></span>
+                    <span id="analysisProfileConsequence"></span>
                     <a id="analysisProfileEditor" href="#architecture"></a>
                 </p>
 

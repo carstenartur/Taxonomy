@@ -156,9 +156,10 @@ public final class PartialArchitectureChecks {
         };
         var architecture = new RequirementArchitectureViewService(new ArchitectureViewPipeline(null, new ArchitecturePipelineInvariantValidator())) {
             @Override public RequirementArchitectureView buildFromEvidence(Map<String,Double> scores,
-                    Map<String,AnalysisScoreDetail> details, int limit, RelationSearchReport report, Set<String> navigationContext) {
+                    Map<String,AnalysisScoreDetail> details, int limit, RelationSearchReport report, Set<String> navigationContext,
+                    String originalRequirement) {
                 if (renderingFailure != null) throw renderingFailure;
-                return super.buildFromEvidence(scores, details, limit, report, navigationContext);
+                return super.buildFromEvidence(scores, details, limit, report, navigationContext, originalRequirement);
             }
         };
         WorkspaceViewContextReadPort views = new WorkspaceViewContextReadPort() {

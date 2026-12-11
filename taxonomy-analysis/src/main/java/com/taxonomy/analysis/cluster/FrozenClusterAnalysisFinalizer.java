@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 
 /** Completes the durable rendering stage before the operation becomes terminal. */
 public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOperationContext> {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FrozenClusterAnalysisFinalizer.class);
     private static final int MAX_SNAPSHOT_NODES = 100_000;
     private static final int MAX_PATH_DEPTH = 256;
     private final ClusterAnalysisStore store;
@@ -74,7 +75,8 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             view = result.getRelationSearchReport() != null
                     ? PartialArchitectureProjection.completeEvidence(result,
                             navigationContext -> architecture.buildFromEvidence(result.getScores(),
-                                    result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext),
+                                    result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext,
+                                    command.businessText()),
                             maxNodes)
                     : PartialArchitectureProjection.complete(result, scoredView(command, result), maxNodes);
             metadata.applyTo(view);
@@ -85,6 +87,7 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             throw databaseFailure;
         } catch (RuntimeException renderingFailure) {
             com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(renderingFailure);
+            log.warn("Frozen architecture projection could not complete for analysis {}", context.operationId(), renderingFailure);
             result.setStatus("PARTIAL");
             String warning = "ARCHITECTURE_VIEW_INCOMPLETE: Frozen architecture rendering could not be completed.";
             var warnings = new ArrayList<>(result.getWarnings());

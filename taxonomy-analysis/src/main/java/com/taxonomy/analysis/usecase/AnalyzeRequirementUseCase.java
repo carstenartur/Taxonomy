@@ -42,6 +42,7 @@ import java.util.function.Supplier;
 
 @Service
 public class AnalyzeRequirementUseCase {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AnalyzeRequirementUseCase.class);
     @org.springframework.beans.factory.annotation.Autowired
     private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
 
@@ -445,7 +446,8 @@ public class AnalyzeRequirementUseCase {
             if (result.getRelationSearchReport() != null) {
                 archView = PartialArchitectureProjection.completeEvidence(result,
                         navigationContext -> architectureViewService.buildFromEvidence(result.getScores(),
-                                result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext),
+                                result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext,
+                                command.businessText()),
                         maxNodes);
             } else {
                 if ("SUCCESS".equals(result.getStatus()) && command.analysisScope().includesRelations()
@@ -461,6 +463,7 @@ public class AnalyzeRequirementUseCase {
             archView.setContainmentEnabled(meta.containmentEnabled()); archView.setActiveRules(meta.activeRules());
         } catch (RuntimeException renderingFailure) {
             com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(renderingFailure);
+            log.warn("Architecture view projection could not complete for analysis {}", result.getAnalysisOperationId(), renderingFailure);
             if (!"ERROR".equals(result.getStatus()) && !"CANCELLED".equals(result.getStatus())) result.setStatus("PARTIAL");
             var warnings = new java.util.ArrayList<>(result.getWarnings() == null ? java.util.List.<String>of() : result.getWarnings());
             String warning = "ARCHITECTURE_VIEW_INCOMPLETE: using retained assessments; " + renderingFailure.getClass().getSimpleName();

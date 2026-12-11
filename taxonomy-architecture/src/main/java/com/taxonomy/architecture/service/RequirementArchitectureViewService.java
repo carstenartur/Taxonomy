@@ -29,22 +29,24 @@ public class RequirementArchitectureViewService {
 
     /** Projects only requirement-scoped evidence; does not read or mutate catalogue relations. */
     public RequirementArchitectureView buildFromEvidence(Map<String,Double> scores, int maxNodes,
-                                                         com.taxonomy.dto.RelationSearchReport report) {
-        return buildFromEvidence(scores, Map.of(), maxNodes, report);
+                                                         com.taxonomy.dto.RelationSearchReport report,
+                                                         String originalRequirement) {
+        return buildFromEvidence(scores, Map.of(), maxNodes, report, originalRequirement);
     }
 
     /** Keeps original assessment provenance separate from comparable effective relevance. */
     public RequirementArchitectureView buildFromEvidence(Map<String,Double> effectiveScores,
             Map<String,com.taxonomy.dto.AnalysisScoreDetail> scoreDetails, int maxNodes,
-            com.taxonomy.dto.RelationSearchReport report) {
-        return pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes);
+            com.taxonomy.dto.RelationSearchReport report, String originalRequirement) {
+        return pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes, originalRequirement);
     }
 
     /** Applies known navigation-only identities from the retained catalogue before selecting concrete evidence. */
     public RequirementArchitectureView buildFromEvidence(Map<String,Double> effectiveScores,
             Map<String,com.taxonomy.dto.AnalysisScoreDetail> scoreDetails, int maxNodes,
-            com.taxonomy.dto.RelationSearchReport report, java.util.Set<String> navigationContext) {
-        return pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes, navigationContext);
+            com.taxonomy.dto.RelationSearchReport report, java.util.Set<String> navigationContext,
+            String originalRequirement) {
+        return pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes, navigationContext, originalRequirement);
     }
 
     /**

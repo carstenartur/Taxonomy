@@ -163,3 +163,23 @@ test('the fragment view admits suggested C3 roles and only their recorded direct
     assert.equal(view.preparedFocus.hypotheses.length,0);
     assert.equal(view.associations.length,0);
 });
+
+test('branch shares sum direct candidate weight once and switch to recorded contributions without inventing relevance', () => {
+    const {api,data,options}=fixture();
+    data.nodes.push({code:'UA-2',parentCode:'UA',taxonomyRoot:'UA',nameEn:'Other records',architectureCandidate:true,score:27});
+    const model=api.create(data,options),local=api.previewShares(model);
+    assert.equal(local.kind,'local');
+    assert.equal(local.shares.get('UA'),100);
+    assert.equal(local.shares.get('UA-1'),75);
+    assert.equal(local.shares.get('UA-2'),25);
+    assert.equal(local.shares.get('CR-1'),0);
+    const reviewed=api.withAssessments(model,{'UA-1':{state:'SUPPORTED',contributions:[{text:'One'}]},
+        'UA-2':{state:'SUPPORTED',contributions:[{text:'Two'},{text:'Three'},{text:'Four'}]}});
+    const shares=api.previewShares(reviewed);
+    assert.equal(shares.kind,'contributions');
+    assert.equal(shares.shares.get('UA-1'),25);
+    assert.equal(shares.shares.get('UA-2'),75);
+    assert.ok(reviewed.includedElements.every(node=>node.assessedRelevance===null));
+    assert.equal(reviewed.includedElements.find(node=>node.nodeCode==='UA-1').localMatchScore,81);
+    assert.equal(api.previewShares(api.withAssessments(reviewed,{})).kind,'local');
+});

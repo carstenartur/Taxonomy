@@ -19,6 +19,7 @@
             changedJournalRevision: 'Das Fragenjournal wurde inzwischen geändert. Prüfen Sie die aktuelle Revision, bevor Sie entscheiden.',
             changedRequirementVersion: 'Die Anforderung wurde geändert. Starten Sie für die aktuelle Version eine neue Analyse.',
             savedSnapshot: 'Für diesen Analyseschritt gibt es bereits ein gespeichertes Ergebnis. Prüfen Sie dort die angebotene Fortsetzung.',
+            noNewerBudgetCycle: 'Das gespeicherte Fragenjournal enthält zu diesem Teilstand keinen neueren unterbrochenen Fortsetzungslauf.',
             cancelledJob: 'Der Analysejob wurde abgebrochen.',
             cancelledJournal: 'Der ursprüngliche Analysestand wurde abgebrochen.',
             recoveryDecisionQueued: 'Die geprüfte Wiederherstellung ist vorgemerkt und wurde noch nicht gestartet.',
@@ -48,6 +49,7 @@
                 'The retained worker claim has not expired; observe it and check recovery again after ordinary claim expiry': 'retainedClaimActive',
                 'This attempt has no retained local question journal; ordinary retry remains available': 'noRetainedJournal',
                 'This item has a saved snapshot; use its snapshot continuation decision': 'savedSnapshot',
+                'The retained journal has no newer interrupted budget cycle for this snapshot': 'noNewerBudgetCycle',
                 'The analysis job was cancelled': 'cancelledJob',
                 'The memory-stopped snapshot and the retained journal no longer share the same revision': 'changedMemoryRevision',
                 'The requirement version changed; start a new analysis for the current version': 'changedRequirementVersion',
@@ -85,8 +87,9 @@
         function update(operation) {
             current = operation;
             const next = (['CANCELLED', 'CANCELLING'].includes(operation?.status) ? [] : operation?.jobs || []).flatMap((job, index) => (job.items || [])
-                .filter(item => item.requirementId === options.requirementId && (item.snapshotId
-                    ? item.status === 'PARTIAL' : ['RUNNING', 'PENDING', 'FAILED'].includes(item.status)))
+                // A later attempt can stop while still retaining the previous cycle's snapshot.
+                .filter(item => item.requirementId === options.requirementId
+                    && (['RUNNING', 'PENDING', 'FAILED'].includes(item.status) || item.status === 'PARTIAL' && item.snapshotId))
                 .map(item => ({job, item, pass: index + 1})));
             const key = JSON.stringify([operation?.operationId, next.map(c =>
                 [c.job.id, c.item.id, c.item.attempt, c.item.requirementVersionId, c.item.status, c.item.snapshotId])]);

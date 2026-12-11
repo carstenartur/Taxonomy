@@ -7,11 +7,12 @@ import { webcrypto } from 'node:crypto';
 
 const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js', import.meta.url), 'utf8');
 const recoverySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
+const candidateEvidenceSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
 function fixture(options = {}) {
     const statuses = [], calls = [], observations = [], renders = [], order = [], progressActions = [];
     const recoveryUi = { opened: false, openCount: 0, message: '',
         update(message) { this.message = message; }, close() { this.opened = false; },
-        open() { this.opened = true; this.openCount++; }, isOpen() { return this.opened; },
+        open(...args) { this.opened = true; this.openCount++; this.dialogActions = args[3]; }, isOpen() { return this.opened; },
         error(message) { statuses.push(['error', message]); }, isDismissed: () => false };
     let rejectRequest, activeMonitor;
     const requests = [];
@@ -21,13 +22,16 @@ function fixture(options = {}) {
         storedBusinessText: 'old requirement', lastAnalyzedText: 'old requirement',
         pendingProposalNodeCode: 'CP', lastAnalysisProvider: 'old provider', currentReasons: { CP: 'retained reason' }, currentRawScores: { CP: 80 },
         lastAnalysisStatus: 'SUCCESS', taxonomyData: [], currentScoreDetails: {}, currentScores: { CP: 80 } };
+    if (options.emptyEvidence) Object.assign(state,{currentScores:{},currentRawScores:{},currentReasons:{}});
     const window = { _currentProvisionalRelations: ['old relation'], TaxonomyState: state, TaxonomyBrowse: {
         showStatus: (...args) => statuses.push(args), clearStatus() {}, ensureNodeRendered() {},
         renderView: (tree, scores) => { renders.push({ tree, scores: { ...scores } }); order.push('render'); }
     } };
     const textField = { value: 'communications', classList: { remove() {} } };
     const document = { documentElement: { lang: 'en' }, querySelector: () => null, querySelectorAll: () => [], getElementById: id => id === 'businessText' ? textField
-        : id === 'includeArchitectureView' ? { checked: options.includeArchitecture !== false } : null };
+        : id === 'includeArchitectureView' ? { checked: options.includeArchitecture !== false }
+        : id === 'analysisExecutionMode' && options.executionMode
+            ? { value: options.executionMode, closest: () => options.executionHidden ? {hidden:true} : null } : null };
     const sandbox = { window, document, CSS: { escape: value => value }, console: { log() {}, error() {} },
         TaxonomyI18n: { t: (key, ...values) => [key, ...values].join(': ') }, TaxonomyUtils: { escapeHtml: text => text },
         crypto: { randomUUID: () => 'cb2a3d71-e849-4a50-9855-1f9cb8f81402' },
@@ -38,6 +42,7 @@ function fixture(options = {}) {
     if (options.invalidScope) window.TaxonomyAnalysisScope = {read: () => { throw new Error('Select a taxonomy'); }};
     sandbox.setTimeout = () => 1; sandbox.clearTimeout = () => {};
     canonicalFixture.install(sandbox, ['api/analysis-api.js']);
+    vm.runInNewContext(candidateEvidenceSource, sandbox);
     vm.runInNewContext(source, sandbox);
     function progress() { window.TaxonomyAnalysisProgress = { start: (...args) => {
         observations.push(args); order.push('monitor');
@@ -65,6 +70,179 @@ function fixture(options = {}) {
             ? requests.at(-1).resolve(Response.json({detail: error.message}, {status: error.httpStatus}))
             : rejectRequest(error) };
 }
+
+for (const action of ['analyze', 'copilot']) {
+    test(`targeted ${action} prepares the bound candidate review without starting a full traversal`, async () => {
+        const f = fixture({ executionMode: 'TARGETED', emptyEvidence: true }); f.progress();
+        f.window.TaxonomyAnalysisSession = { state: () => f.sessionState };
+        const recovery = f.loadRecovery();
+        const preparations = [];
+        f.window.TaxonomyAnalysisPreview = { prepareAndRefine(options) { preparations.push(options); return Promise.resolve(); } };
+        const pending = action === 'copilot' ? recovery.startCopilot() : f.window.TaxonomyScoring.runAnalysis();
+        assert.equal(preparations.length, 1);
+        assert.equal(preparations[0].manual, action !== 'copilot', 'the targeted admission retains Copilot follow-ups');
+        assert.equal(f.calls.length, 0, 'candidate admission owns the subsequent source-bound request');
+        assert.deepEqual(f.state.currentScores, {}, 'preparing a preview cannot manufacture accepted evidence');
+        await pending;
+    });
+}
+
+for (const manual of [true, false]) {
+    test(`a managed candidate review preserves manual=${manual} for follow-up processing`, () => {
+        const f = fixture({ executionMode: 'TARGETED' }); f.progress();
+        f.window.TaxonomyAnalysisSession = { state: () => f.sessionState };
+        const recovery = f.loadRecovery();
+        recovery.startManagedAnalysis({manual,forceNew:true,current:() => true,bind:() => true,signal:new AbortController().signal,
+            pins:{candidateReview:true,expectedCatalogueRevision:'catalogue'}});
+        assert.equal(f.calls.length, 1);
+        assert.equal(f.state.recoveryContext.noFollowups, manual);
+        assert.equal(JSON.parse(f.calls[0][1].body).candidateReview, true);
+    });
+}
+
+test('a rejected targeted start explains the problem and never silently falls back to full traversal', async () => {
+    const f = fixture({ executionMode: 'TARGETED', emptyEvidence: true }); f.progress();
+    f.window.TaxonomyAnalysisSession = { state: () => f.sessionState }; f.loadRecovery();
+    f.window.TaxonomyAnalysisPreview = { prepareAndRefine() {
+        return Promise.reject(new Error('The selected source changed. Refresh the preview.'));
+    } };
+    const pending = f.window.TaxonomyScoring.runAnalysis();
+    assert.equal(f.calls.length, 0);
+    await pending;
+    assert.ok(f.statuses.some(([kind, message]) => kind === 'warning' && message.includes('source changed')));
+    assert.deepEqual(f.state.currentScores, {});
+});
+
+test('explicit exhaustive analysis keeps the existing full traversal and continuation contract', () => {
+    const f = fixture({ executionMode: 'EXHAUSTIVE' }); f.progress();
+    f.window.TaxonomyAnalysisSession = { state: () => f.sessionState }; f.loadRecovery();
+    f.window.TaxonomyAnalysisPreview = { prepareAndRefine() { throw new Error('Wrong analysis strategy'); } };
+    f.window.TaxonomyScoring.runAnalysis();
+    assert.equal(f.calls.length, 1);
+    const request = JSON.parse(f.calls[0][1].body);
+    assert.equal(request.continuationAction, 'START');
+    assert.equal(request.candidateReview, undefined);
+});
+
+test('confirming replacement keeps the chosen targeted approach instead of starting full traversal', () => {
+    const f = fixture({ executionMode: 'TARGETED' }); f.progress();
+    f.window.TaxonomyAnalysisSession = { state: () => f.sessionState }; f.loadRecovery();
+    f.state.lastAnalyzedText = 'communications';
+    const starts = [];
+    f.window.TaxonomyAnalysisPreview = { prepareAndRefine(options) { starts.push(options); return Promise.resolve(); } };
+    f.window.TaxonomyScoring.runAnalysis();
+    assert.equal(starts.length, 0, 'replacement must wait for the displayed confirmation');
+    const confirm = f.recoveryUi.dialogActions.find(action => action.id === 'analysisRecoveryStartNew');
+    confirm.handler();
+    assert.equal(starts.length, 1);
+    assert.equal(starts[0].forceNew, true);
+    assert.equal(f.calls.length, 0, 'confirming replacement must not change the selected approach');
+});
+
+async function retainedTargetedFixture({candidate = false, partial = false} = {}) {
+    const options = {executionMode:'EXHAUSTIVE', crypto:webcrypto,
+        analysisScope:{taxonomyRoots:['BP'],mode:'FULL'}};
+    const f = fixture(options); f.progress();
+    f.window.TaxonomyAnalysisSession = {state:() => f.sessionState};
+    f.state.taxonomyData = [{code:'BP'},{code:'CP'}];
+    const recovery = f.loadRecovery();
+    const owner = settings => ({...settings,signal:new AbortController().signal,current:() => true,bind:() => true,
+        pins:{candidateReview:true,expectedCatalogueRevision:'catalogue',expectedSemanticRevision:4}});
+    const first = candidate ? recovery.startManagedAnalysis(owner({forceNew:true})) : f.window.TaxonomyScoring.runAnalysis();
+    const request = JSON.parse(f.calls[0][1].body);
+    f.requests[0].resolve(Response.json({status:partial ? 'PARTIAL' : 'SUCCESS',rawScores:{BP:80},scores:{BP:80},
+        reasons:{BP:'Retained explanation'},analysisScope:options.analysisScope,
+        ...(candidate ? {relationSearchReport:{policy:'candidate-review-v1',sources:[{node:{id:'BP'},contributions:[]}]}} : {}),
+        recovery:{id:request.continuationId,version:7,state:partial ? 'COMPLETED_WITH_GAPS' : 'COMPLETED',openQuestions:[]}}));
+    await first;
+    options.executionMode = 'TARGETED';
+    const preparations = [];
+    f.window.TaxonomyAnalysisPreview = {prepareAndRefine(settings) {
+        preparations.push(settings);
+        return recovery.startManagedAnalysis(owner(settings));
+    }};
+    return {...f,options,recovery,preparations};
+}
+
+for (const manual of [true,false]) {
+    test(`a completed full result offers explicit targeted replacement while preserving manual=${manual}`, async () => {
+        const f = await retainedTargetedFixture();
+        const retained = f.state.recoveryContext;
+        if (manual) f.window.TaxonomyScoring.runAnalysis(); else f.recovery.startCopilot();
+        assert.equal(f.preparations.length,0,'the ordinary main action must offer the required replacement confirmation');
+        assert.equal(f.calls.length,1);
+        assert.equal(f.state.recoveryContext,retained);
+        assert.equal(f.state.currentReasons.BP,'Retained explanation');
+        const confirm = f.recoveryUi.dialogActions?.find(action => action.id === 'analysisRecoveryStartNew');
+        assert.ok(confirm,'completed results need an actionable confirmation, not a link back to the same main action');
+        confirm.handler();
+        assert.equal(f.preparations.length,1);
+        assert.equal(f.preparations[0].forceNew,true);
+        assert.equal(f.preparations[0].manual,manual);
+        const request = JSON.parse(f.calls[1][1].body);
+        assert.equal(request.candidateReview,true);
+        assert.equal(request.expectedCatalogueRevision,'catalogue');
+        assert.equal(request.taxonomySourceContinuationId,undefined);
+        assert.equal(f.state.recoveryContext.noFollowups,manual);
+    });
+}
+
+for (const roots of [['BP','CP'],['CP'],[]]) {
+    test(`a changed candidate scope ${JSON.stringify(roots)} offers a new targeted run instead of a blocked extension`, async () => {
+        const f = await retainedTargetedFixture({candidate:true,partial:true});
+        const retained = f.state.recoveryContext;
+        f.options.analysisScope = {taxonomyRoots:roots,mode:'FULL'};
+        f.window.TaxonomyScoring.runAnalysis();
+        assert.equal(f.preparations.length,0,'scope replacement needs an explicit choice');
+        assert.equal(f.state.recoveryContext,retained);
+        const confirm = f.recoveryUi.dialogActions?.find(action => action.id === 'analysisRecoveryStartNew');
+        assert.ok(confirm);
+        confirm.handler();
+        const request = JSON.parse(f.calls[1][1].body);
+        assert.equal(request.candidateReview,true);
+        assert.deepEqual(request.analysisScope.taxonomyRoots,roots);
+        assert.equal(request.taxonomySourceContinuationId,undefined,'different candidate cohorts cannot share a continuation');
+        assert.equal(f.preparations[0].forceNew,true);
+    });
+}
+
+test('an unfinished candidate cohort with unchanged scope continues its accepted source', async () => {
+    const f = await retainedTargetedFixture({candidate:true,partial:true});
+    const retained = f.state.recoveryContext;
+    f.window.TaxonomyScoring.runAnalysis();
+    assert.equal(f.preparations.length,1);
+    assert.equal(f.preparations[0].forceNew,false);
+    const request = JSON.parse(f.calls[1][1].body);
+    assert.equal(request.candidateReview,true);
+    assert.equal(request.taxonomySourceContinuationId,retained.id);
+    assert.equal(request.taxonomySourceVersion,7);
+    assert.equal(f.state.currentReasons.BP,'Retained explanation');
+    assert.equal(f.recoveryUi.dialogActions?.some(action => action.id === 'analysisRecoveryStartNew') || false,false);
+});
+
+for (const change of ['scope','approach','revision']) {
+    test(`a targeted replacement confirmation expires when its ${change} changes`, async () => {
+        const f = await retainedTargetedFixture();
+        f.window.TaxonomyScoring.runAnalysis();
+        const confirm = f.recoveryUi.dialogActions.find(action => action.id === 'analysisRecoveryStartNew');
+        if (change === 'scope') f.options.analysisScope = {taxonomyRoots:['CP'],mode:'FULL'};
+        if (change === 'approach') f.options.executionMode = 'EXHAUSTIVE';
+        if (change === 'revision') f.state.analysisRecovery.version++;
+        confirm.handler();
+        assert.equal(f.preparations.length,0);
+        assert.equal(f.calls.length,1);
+        assert.equal(f.state.currentReasons.BP,'Retained explanation');
+    });
+}
+
+test('a deployment without the preview feature keeps its available analysis entry point', () => {
+    const f = fixture({ executionMode: 'TARGETED', executionHidden: true }); f.progress();
+    f.window.TaxonomyAnalysisSession = { state: () => f.sessionState }; f.loadRecovery();
+    f.window.TaxonomyAnalysisPreview = { prepareAndRefine() { throw new Error('Preview feature is not installed'); } };
+    f.window.TaxonomyScoring.runAnalysis();
+    assert.equal(f.calls.length, 1);
+    assert.equal(JSON.parse(f.calls[0][1].body).candidateReview, undefined);
+});
 
 for (const [action, failure, observation, opens] of [
     ['analyze', 503, 404, false],
@@ -738,6 +916,36 @@ function readyFixture() {
 }
 const flushResults = () => new Promise(resolve => setImmediate(resolve));
 const completedResult = (scores = {}) => ({ status: 'SUCCESS', scores, reasons: {}, warnings: [] });
+
+for (const status of ['SUCCESS', 'PARTIAL']) {
+    test(`a ${status} candidate review reports retained source assessments without claiming missing numeric scores`, async () => {
+        const f = readyFixture();
+        f.window.TaxonomyScoring.runAnalysis();
+        const report = {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+            {node:{id:'CP-1',name:'Network access'},contributions:[],question:'Which network must be supported?'},
+            {node:{id:'CP-2',name:'Unrelated capability'},contributions:[],rationale:'No contribution to this requirement.'}
+        ]};
+        f.requests[0].resolve(Response.json({...completedResult(),status,candidateCohortSize:3,
+            relationSearchReport:report,errorMessage:status === 'PARTIAL' ? 'One source remains unassessed.' : null}));
+        await flushResults();
+        assert.equal(f.state.lastAnalysisStatus,status);
+        assert.deepEqual(JSON.parse(JSON.stringify(f.state.currentRelationSearchReport)),report);
+        assert.equal(Object.keys(f.state.currentScores).length,0,'Qualitative evidence must not fabricate numerical relevance');
+        const expected = status === 'SUCCESS' ? 'analyze.candidate.complete: 2' : 'analyze.candidate.partial: 2';
+        assert.ok(f.statuses.some(([kind,message]) => kind === (status === 'SUCCESS' ? 'success' : 'warning')
+            && message.startsWith(expected)),JSON.stringify(f.statuses));
+        assert.ok(!f.statuses.some(([,message]) => message.includes('analyze.zero.matches')));
+        if (status === 'PARTIAL') assert.ok(f.statuses.some(([,message]) => message.includes('One source remains unassessed.')));
+    });
+}
+
+test('a scored traversal with no matches keeps its distinct empty-score diagnostic',async()=>{
+    const f=readyFixture();
+    f.window.TaxonomyScoring.runAnalysis();
+    f.requests[0].resolve(Response.json(completedResult()));
+    await flushResults();
+    assert.ok(f.statuses.some(([kind,message])=>kind==='warning'&&message==='analyze.zero.matches'));
+});
 
 test('live analysis exposes whole reasons and refreshes a reason-only update before completion', () => {
     const f = readyFixture();

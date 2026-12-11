@@ -59,7 +59,7 @@ final class AltscherbitzArchitectureStudy {
             JsonNode historicalScores = recorded.required("historicalEffectiveScores");
             historicalScores.properties().forEach(entry -> scores.put(entry.getKey(), entry.getValue().asDouble()));
             var report = search.search(text, scores, options);
-            var view = projector.buildFromEvidence(scores, 30, report);
+            var view = projector.buildFromEvidence(scores, 30, report, text);
             var observation = JSON.createObjectNode().put("evidenceKind", evidenceKind);
             observation.put("inputCatalogueSha256", inputs.required("catalogueSha256").asString());
             String status = report.isSearchExhausted() ? "SUCCESS" : "PARTIAL";

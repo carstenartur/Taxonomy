@@ -7,6 +7,7 @@
     var S = window.TaxonomyState;
     // An independent result (including an explicit null) belongs only to the view supplied with it.
     var relationReportsByView = new WeakMap();
+    var relationReportRenderings = new WeakMap();
     var recoverySelection = 0;
     var leafRequests = new WeakMap();
     // B (browse functions) resolved lazily — script may load before taxonomy-browse.js
@@ -118,6 +119,23 @@
             ? window.TaxonomyI18n.getLocale()
             : document.documentElement.lang;
         return String(locale || '').toLowerCase().startsWith('de');
+    }
+
+    // Historical runs retain the original server diagnostic. Explain only known
+    // contracts in the interface language; never rewrite or guess at the evidence.
+    var quotationFailures = new Set([
+        'The extracted duty must occur in the assessment quotation',
+        'Assessment quotation does not enclose the selected duty occurrence',
+        'Assessment quotation has multiple source occurrences around the selected duty',
+        'Requirement quote must occur verbatim in the original analysed text',
+        'Duty fields must identify the original requirement'
+    ]);
+    function explainDiagnostic(message) {
+        if (typeof message !== 'string') return null;
+        var parse = message.match(/^(?:Incomplete analysis for [A-Za-z0-9_-]+: )?Failed to parse LLM response: ([^.;]+)(?:$|[.;])/);
+        if (parse) return t(quotationFailures.has(parse[1]) ? 'analysis.failure.quotation' : 'analysis.failure.format');
+        if (/\btimed out after \d+s\b/i.test(message)) return t('analysis.failure.timeout');
+        return null;
     }
 
     function displayArchitectureElements(elements) {
@@ -328,22 +346,25 @@
                     ? S.currentRawScores[k] : v;
                 return escapeHtml(k) + ': ' + escapeHtml(scoreLabel(k, v, raw, detail));
             }).join(', ')
-            : '(none)';
+            : t('analysis.log.none');
         const warnHtml = info.warnings.length > 0
-            ? '<div class="text-warning mt-1"><strong>Warnings:</strong><ul class="mb-0 ps-3">' +
+            ? '<div class="text-warning mt-1"><strong>' + escapeHtml(t('analysis.log.warnings')) + ':</strong><ul class="mb-0 ps-3">' +
               info.warnings.map(w => '<li>' + escapeHtml(w) + '</li>').join('') + '</ul></div>'
             : '';
+        const statusKey = 'analysis.log.state.' + (info.status || 'UNKNOWN');
+        const statusText = t(statusKey);
 
         logContent.innerHTML =
-            '<div><strong>Time:</strong> ' + timeStr + '</div>' +
-            '<div><strong>Nodes evaluated:</strong> ' + info.totalNodes + '</div>' +
-            '<div><strong>Status:</strong> ' + escapeHtml(info.status || 'unknown') + '</div>' +
+            '<div><strong>' + escapeHtml(t('analysis.log.time')) + ':</strong> ' + timeStr + '</div>' +
+            '<div><strong>' + escapeHtml(t('analysis.log.nodes')) + ':</strong> ' + info.totalNodes + '</div>' +
+            '<div><strong>' + escapeHtml(t('analysis.log.status')) + ':</strong> '
+                + escapeHtml(statusText !== statusKey ? statusText : info.status || t('analysis.log.unknown')) + '</div>' +
             '<div><strong>' + (isGermanLocale() ? 'Analysedauer:' : 'Analysis duration:') + '</strong> '
                 + (Number.isSafeInteger(S.lastAnalysisDurationMillis) && S.lastAnalysisDurationMillis >= 0
                     ? Math.floor(S.lastAnalysisDurationMillis / 60000) + ' min '
                         + String(Math.floor(S.lastAnalysisDurationMillis / 1000) % 60).padStart(2, '0') + ' s'
                     : (isGermanLocale() ? 'Nicht aufgezeichnet' : 'Not recorded')) + '</div>' +
-            '<div><strong>Matched codes (' + info.matchedEntries.length + '):</strong> ' + matchedList + '</div>' +
+            '<div><strong>' + escapeHtml(t('analysis.log.matches', info.matchedEntries.length)) + ':</strong> ' + matchedList + '</div>' +
             warnHtml;
         logEl.style.display = '';
     }
@@ -394,7 +415,7 @@
         const timeStr = now.toLocaleTimeString();
         const nodeCount = scores ? Object.keys(scores).length : 0;
         const matchCount = scores ? Object.values(scores).filter(v => v > 0).length : 0;
-        const provider = (detail && detail.provider) ? detail.provider.toUpperCase() : 'UNKNOWN';
+        const provider = (detail && detail.provider) ? detail.provider.toUpperCase() : t('analysis.log.unknown');
         const durationSec = (detail && detail.durationMs) ? (detail.durationMs / 1000).toFixed(1) : '?';
         const prompt = (detail && detail.prompt) ? detail.prompt : '';
         const rawResponse = (detail && detail.rawResponse) ? detail.rawResponse : '';
@@ -409,12 +430,12 @@
         summary.style.cursor = 'pointer';
         const statusBadge = rootClarification
             ? '<span>' + escapeHtml(t('browse.container.area.clarification')) + '</span>' : errorMsg
-            ? '<span class="llm-log-error-badge">&#10060; ERROR</span>'
-            : '<span class="text-success">&#10003; ' + matchCount + ' match' + (matchCount !== 1 ? 'es' : '') + '</span>';
+            ? '<span class="llm-log-error-badge">&#10060; ' + escapeHtml(t('analysis.log.error')) + '</span>'
+            : '<span class="text-success">&#10003; ' + escapeHtml(t('analysis.log.matches', matchCount)) + '</span>';
         summary.innerHTML =
             '&#128100; <strong>' + escapeHtml(timeStr) + '</strong> — ' +
             '<code>' + escapeHtml(parentCode) + '</code> ' +
-            '(' + nodeCount + ' nodes) via <strong>' + escapeHtml(provider) + '</strong> ' +
+            '(' + escapeHtml(t('analysis.log.nodeCount', nodeCount)) + ') · <strong>' + escapeHtml(provider) + '</strong> ' +
             '[' + durationSec + 's] ' +
             statusBadge;
         entry.appendChild(summary);
@@ -425,7 +446,8 @@
         const errorHtml = rootClarification
             ? '<div class="mt-1"><strong>' + escapeHtml(t('browse.container.area.clarification')) + ':</strong> '
                 + escapeHtml(errorMsg.substring('ROOT_UNRESOLVED:'.length).trim()) + '</div>' : errorMsg
-            ? '<div class="mt-1 llm-log-error-detail"><strong>&#9888; ERROR:</strong> ' + escapeHtml(errorMsg) + '</div>'
+            ? '<div class="mt-1 llm-log-error-detail"><strong>&#9888; ' + escapeHtml(t('analysis.log.error')) + ':</strong> '
+                + escapeHtml(explainDiagnostic(errorMsg) || errorMsg) + '</div>'
             : '';
 
         // Build reasons HTML if any reasons were returned
@@ -448,13 +470,20 @@
                     + '(' + escapeHtml(label) + '): '
                     + escapeHtml(reason) + '</div>';
             }).join('');
-            reasonsHtml = '<div class="mt-1"><strong>&#128172; REASONS:</strong>'
+            reasonsHtml = '<div class="mt-1"><strong>&#128172; ' + escapeHtml(t('analysis.log.reasons')) + ':</strong>'
                 + '<div class="llm-log-reasons">' + reasonLines + '</div></div>';
         }
 
         body.innerHTML = errorHtml;
+        if (errorMsg && explainDiagnostic(errorMsg)) {
+            const diagnostic = document.createElement('details');
+            const diagnosticTitle = document.createElement('summary');
+            diagnosticTitle.textContent = t('analysis.evidence.originalErrors');
+            const original = document.createElement('p'); original.textContent = errorMsg;
+            diagnostic.append(diagnosticTitle, original); body.append(diagnostic);
+        }
         body.appendChild(window.TaxonomyPromptDisplay.render(prompt, { originalLength: detail?.promptLength }));
-        body.appendChild(llmLogDiagnosticField('\u{1F4E5} RESPONSE:', rawResponse, 'llm-log-response'));
+        body.appendChild(llmLogDiagnosticField('\u{1F4E5} ' + t('analysis.log.response') + ':', rawResponse, 'llm-log-response'));
         if (reasonsHtml) {
             const reasonsContainer = document.createElement('div');
             reasonsContainer.innerHTML = reasonsHtml;
@@ -533,18 +562,24 @@
             recorded(result.analysisProviderId) || recorded(result.provider) || t('analysis.run.notRecorded'),
             recorded(result.analysisModelName) || t('analysis.run.notRecorded'));
         feedback.append(identity);
+        if (explainDiagnostic(result.errorMessage)) {
+            var diagnostic = document.createElement('details');
+            diagnostic.id = 'analysisRunDiagnostic';
+            diagnostic.className = 'mb-2';
+            var diagnosticTitle = document.createElement('summary');
+            diagnosticTitle.textContent = t('analysis.evidence.originalErrors');
+            var diagnosticBody = document.createElement('p');
+            diagnosticBody.className = 'small text-break';
+            diagnosticBody.textContent = result.errorMessage;
+            diagnostic.append(diagnosticTitle, diagnosticBody);
+            feedback.append(diagnostic);
+        }
 
         var evidenceWarnings = [], otherWarnings = [], affected = new Set();
-        var knownEvidenceFailures = new Set([
-            'The extracted duty must occur in the assessment quotation',
-            'Assessment quotation does not enclose the selected duty occurrence',
-            'Assessment quotation has multiple source occurrences around the selected duty',
-            'Requirement quote must occur verbatim in the original analysed text'
-        ]);
         (Array.isArray(result.warnings) ? result.warnings : []).forEach(function (warning) {
             var message = String(warning);
             var match = message.match(/^Incomplete analysis for ([A-Za-z0-9_-]+): Failed to parse LLM response: ([^.;]+)(?:$|[.;])/);
-            if (match && knownEvidenceFailures.has(match[2])) {
+            if (match && quotationFailures.has(match[2])) {
                 affected.add(match[1]);
                 evidenceWarnings.push(message);
             } else otherWarnings.push(message);
@@ -623,21 +658,28 @@
         console.log('[Taxonomy] Matched nodes:', matchedEntries);
 
         const matchedCount = Object.values(result.scores).filter(v => v > 0).length;
+        const failureExplanation = explainDiagnostic(result.errorMessage) || result.errorMessage;
+        const candidateReview = window.TaxonomyCandidateEvidence?.isCandidate(result) === true;
+        const reviewedSources = relationSearchReportFrom(result)?.sources?.length || 0;
 
         if (result.status === 'SUCCESS') {
-            if (matchedCount === 0) {
+            if (candidateReview) {
+                B().showStatus('success', t('analyze.candidate.complete', reviewedSources));
+            } else if (matchedCount === 0) {
                 B().showStatus('warning', t('analyze.zero.matches'));
             } else {
                 B().showStatus('success', t('analyze.complete', matchedCount));
             }
         } else if (result.status === 'PARTIAL') {
             B().showStatus('warning',
-                t('analyze.partial', (result.errorMessage || t('analyze.incomplete')), matchedCount));
+                candidateReview
+                    ? t('analyze.candidate.partial', reviewedSources, failureExplanation || t('analyze.incomplete'))
+                    : t('analyze.partial', (failureExplanation || t('analyze.incomplete')), matchedCount));
         } else if (result.status === 'CANCELLED') {
-            B().showStatus('warning', result.errorMessage || 'Analysis cancelled; valid partial results retained.');
+            B().showStatus('warning', failureExplanation || t('analysis.failure.cancelled'));
         } else if (result.status === 'ERROR') {
             B().showStatus('danger',
-                '❌ ' + t('scoring.analysis.failed', result.errorMessage || 'Unknown error.'));
+                t('scoring.analysis.failed', failureExplanation || t('analysis.failure.unknown')));
         } else {
             if (matchedCount === 0) {
                 B().showStatus('warning', t('analyze.zero.matches'));
@@ -1785,7 +1827,19 @@
         var panel = document.getElementById('relationSearchReportPanel');
         if (!panel) return;
         panel.hidden = !report;
-        panel.innerHTML = report ? renderRelationSearchReport(report) : '';
+        if (!report) {
+            panel.innerHTML = '';
+            relationReportRenderings.delete(panel);
+            return;
+        }
+        var json = JSON.stringify(report);
+        var html = renderRelationSearchReport(report);
+        var previous = relationReportRenderings.get(panel);
+        // A passive observation must not close the reader's details or detach focus.
+        // Compare generated markup, since opening native details changes innerHTML.
+        if (previous && previous.json === json && previous.html === html) return;
+        panel.innerHTML = html;
+        relationReportRenderings.set(panel, { json: json, html: html });
     }
 
     function acceptRelationSearchReport(evidence, workingView) {
@@ -2754,6 +2808,7 @@
         renderRelationSearchReport: renderRelationSearchReport,
         renderArchitectureView: renderArchitectureView,
         renderAnalysisFeedback: renderAnalysisFeedback,
+        explainDiagnostic: explainDiagnostic,
         relationSearchReportFrom: relationSearchReportFrom,
         acceptRelationSearchReport: acceptRelationSearchReport,
         acceptAnalysisReasonLength: acceptAnalysisReasonLength,

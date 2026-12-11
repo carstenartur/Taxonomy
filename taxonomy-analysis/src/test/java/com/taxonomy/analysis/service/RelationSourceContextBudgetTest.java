@@ -181,6 +181,8 @@ class RelationSourceContextBudgetTest {
     void ownedScenarioNavigationRetainsAllEvidenceWithinTheOriginalLimit(AnalysisLanguage requestedLanguage) {
         // The current scenario reached this singleton after source extraction and
         // stopped before sending it: the owned prompt plus schema needed 16,517 bytes.
+        // The mandatory source-language exemption adds 219 bytes to the historical full prompt;
+        // the original 16,000-byte admission limit and every source/schema byte still apply.
         // Earlier budget cases used the historical templates without question ownership.
         var contribution = new Contribution(scalar("IP-1116"),
                 "Represent the understandable environmental situation using already published water observations "
@@ -201,8 +203,14 @@ class RelationSourceContextBudgetTest {
             historical = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class,
                     "decisionPrompt", query, Map.of(), new RelationSearchProtocol.Templates(null, null, null, true, true), null, false);
         }
+        assertThat(prompt).contains("Mandatory analysis output language (" + AnalysisLanguageContext.POLICY
+                        + "): " + requestedLanguage.value() + ".",
+                "Generate all prose in " + requestedLanguage.displayName(),
+                "Keep original text/quotes, identifiers, JSON keys/enums/schema and numbers unchanged");
+        assertThat(historical).contains(AnalysisLanguageContext.promptContract(requestedLanguage));
         if (requestedLanguage == AnalysisLanguage.ENGLISH)
-            assertThat(RelationSearchProtocol.requestCharacters(historical)).as("Captured full-instruction request").isEqualTo(16_517);
+            assertThat(RelationSearchProtocol.requestCharacters(historical))
+                    .as("Captured full-instruction request including the source-language exemption").isEqualTo(16_736);
         assertThat(input(prompt)).isEqualTo(input(historical));
         assertThat(RelationSearchProtocol.completionOptions(prompt, 1))
                 .isEqualTo(RelationSearchProtocol.completionOptions(historical, 1));

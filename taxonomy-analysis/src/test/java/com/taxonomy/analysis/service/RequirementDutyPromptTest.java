@@ -49,4 +49,26 @@ class RequirementDutyPromptTest {
         String longSource = "Ein umfangreicher Originaltext. ".repeat(250);
         assertThat(templates.renderRootPrompt("BP", longSource, "BP")).contains(longSource).doesNotContain("Possible actions (token ranges");
     }
+
+    @Test void outputLanguagePreservesSourceBoundDutyFieldsIncludingConditions() {
+        String source = "Das Amt muss bei Bedarf die Akte freigeben.";
+        var templates = new PromptTemplateService();
+        templates.loadDefaults();
+        try (var language = AnalysisLanguageContext.open(com.taxonomy.dto.AnalysisLanguage.ENGLISH)) {
+            assertThat(templates.renderPrompt("BP", source, "BP-1: Release records", 100, "BP-1"))
+                    .contains("duty.quote, duty.actor, duty.object and duty.condition", "must never be translated", source);
+        }
+    }
+
+    @Test void candidateJustificationRemainsCriticalWithDefaultFallbackAndOldOverrides() {
+        for (boolean defaults : new boolean[]{true, false}) {
+            var templates = new PromptTemplateService();
+            if (defaults) templates.loadDefaults();
+            assertThat(templates.renderLeafJustificationPrompt("Original", "CP-1", "CP-1 [not assessed]", "none"))
+                    .contains("candidate, not an accepted decision", "Do not invent a score or treat it as zero");
+            templates.setTemplate("justify-leaf", "Explain why {{LEAF_CODE}} was chosen. {{PATH_DESCRIPTION}}");
+            assertThat(templates.renderLeafJustificationPrompt("Original", "CP-1", "CP-1 [not assessed]", "none"))
+                    .contains("Do not assert that a candidate was selected", "supported contributions, exclusions and missing facts");
+        }
+    }
 }

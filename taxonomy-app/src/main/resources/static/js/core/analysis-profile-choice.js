@@ -54,6 +54,8 @@
             link.href = editor.href;
             var t = window.TaxonomyI18n.t;
             reason.textContent = t('analysis.profile.' + result.decision);
+            var consequence = document.getElementById('analysisProfileConsequence');
+            if (consequence) consequence.textContent = t('analysis.profile.guidance.' + result.decision);
             link.textContent = t('analysis.profile.' + (result.editable ? 'edit' : 'view'));
             current = source;
             panel.hidden = false;

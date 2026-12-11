@@ -48,6 +48,7 @@
             assessmentState: 'UNREVIEWED', retrievalMethod: snapshot.method,
             matchedTerms: [...(sharedTerms.get(node.code) || [])], fragmentSources: fragmentSources.get(node.code) || [], ...(node.catalogueOrigin ? {catalogueOrigin: node.catalogueOrigin} : {}),
             ...(node.catalogueTerm ? {catalogueTerm: node.catalogueTerm} : {}),
+            ...(node.responsibility ? {responsibility:node.responsibility} : {}),
             retrievalProvenance: node.retrievalProvenance || 'DIRECT', sourceOrder: node.sourceOrder
         }));
         const candidates = new Set(includedElements.map(node => node.nodeCode));
@@ -84,6 +85,40 @@
         })});
     }
 
+    function withExplanation(model, code, explanation) {
+        return freeze({...model, includedElements:model.includedElements.map(node => code == null || node.nodeCode === code
+            ? {...node, llmExplanation:explanation} : node)});
+    }
+
+    /** Derived display shares, never a relevance assessment. Each direct candidate contributes once to its path. */
+    function branchShares(nodes, weights) {
+        const byCode = new Map(nodes.map(node => [node.code,node])), totals = new Map();
+        let overall = 0;
+        for (const [code, weight] of weights) {
+            if (!byCode.has(code) || !Number.isFinite(weight) || weight <= 0) continue;
+            overall += weight;
+            let current = code;
+            const visited = new Set();
+            while (byCode.has(current) && !visited.has(current)) {
+                visited.add(current);
+                totals.set(current, (totals.get(current) || 0) + weight);
+                current = byCode.get(current).parentCode;
+            }
+        }
+        return new Map(nodes.map(node => {
+            const denominator = byCode.has(node.parentCode) ? totals.get(node.parentCode) : overall;
+            return [node.code, denominator > 0 ? 100 * (totals.get(node.code) || 0) / denominator : null];
+        }));
+    }
+
+    function previewShares(model) {
+        // Positive reviews are the stronger basis once present. Otherwise display only local retrieval share.
+        const reviewed = model.includedElements.filter(node => node.reviewContributions?.length > 0);
+        const weights = new Map((reviewed.length ? reviewed : model.includedElements).map(node =>
+            [node.nodeCode, reviewed.length ? node.reviewContributions.length : node.localMatchScore]));
+        return {kind:reviewed.length ? 'contributions' : 'local', shares:branchShares(model.nodes, weights)};
+    }
+
     // Labels identify the provenance of each original statement, even for a scoreless or negative review.
     function reasonRows(node, translate) {
         const method = {CATALOGUE_LEXICAL:'lexical', CATALOGUE_ONNX:'semantic', CATALOGUE_HYBRID:'hybrid'}[node.retrievalMethod];
@@ -107,6 +142,7 @@
         add('reason.question', node.reviewQuestion);
         if (rows.length === retrievalRows) rows.push([translate('reason.assessment'), translate(node.assessmentState === 'UNREVIEWED'
             ? 'reason.unreviewed' : 'reason.noRecordedText')]);
+        add('reason.generated', node.llmExplanation);
         return rows;
     }
 
@@ -166,5 +202,6 @@
         return bundled && hypothesis.modelFingerprint === bundled
             ? 'analysis.preview.bundledSource' : 'analysis.preview.localSource';
     }
-    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, perspective, formatLocalScore, reasonRows, preparedSourceKey});
+    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, withExplanation, branchShares, previewShares,
+        perspective, formatLocalScore, reasonRows, preparedSourceKey});
 }());

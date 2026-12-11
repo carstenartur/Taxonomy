@@ -131,7 +131,7 @@ class EvidenceProjectionContinuationTest {
         scored.setScoreSemanticsContext(Map.of("reader", new AnalysisScoreSemantics.NodeContext("family", "PRODUCT"),
                 "family", new AnalysisScoreSemantics.NodeContext(null, "CATEGORY"), "record", new AnalysisScoreSemantics.NodeContext("IP", "CATEGORY")));
         scored.setStatus("SUCCESS");
-        var report = new RelationSearchReport(1, "a".repeat(64), "test", List.of(),
+        var report = new RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256(ORIGINAL), "test", List.of(),
                 new Result(edges, List.of(), List.of(), 3, 3, 0), 4, 10, 0, List.of(), "");
         var llm = mock(LlmService.class);
         when(llm.analyzeWithBudget(ORIGINAL)).thenReturn(scored);
@@ -145,7 +145,10 @@ class EvidenceProjectionContinuationTest {
                 null, contexts, () -> DiagramViewMetadata.fromConfig(DiagramSelectionConfig.trace(), "trace"));
         var field = AnalyzeRequirementUseCase.class.getDeclaredField("requirementRelationSearch");
         field.setAccessible(true); field.set(useCase, search);
-        return useCase.analyze(new AnalyzeRequirementCommand(ORIGINAL, true, limit, null, "tester",
+        var result = useCase.analyze(new AnalyzeRequirementCommand(ORIGINAL, true, limit, null, "tester",
                 new WorkspaceContext("tester", "test-workspace", "draft"))).analysisResult();
+        assertTrue(result.getWarnings().stream().noneMatch(warning -> warning.startsWith("ARCHITECTURE_VIEW_INCOMPLETE:")),
+                "These source-bound fixtures must exercise successful projection, not its retained-evidence fallback");
+        return result;
     }
 }

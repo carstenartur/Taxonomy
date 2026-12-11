@@ -1,0 +1,684 @@
+{
+  "provenance": "Extracted unchanged source and relationship evidence from native run3 (2026-12-11); only two participating source assessments and six verified edges retained; identical catalogue nodes stored once. No model replies are replayed. The direct catalogue descriptions are retained verbatim; appended ancestor context is omitted because this fixture tests projection, not candidate retrieval.",
+  "originalRequirement": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder. Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original. Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.\n",
+  "binding": {
+    "state": "BRIEF_UNASSIGNED",
+    "repositoryId": "e7467407-0e4a-4749-9a8e-4d22c7aa43d0",
+    "workspaceScopeKey": "49a85313-dfae-4d45-8130-64b7028f5604",
+    "branch": "draft",
+    "commit": "6d76da2432f50d3b5d17d4c32e323692d8940bbc",
+    "semanticRevision": 0,
+    "modelSource": "WORKSPACE_REVISION",
+    "modelSha256": "6a9662f8aff83cf2d3a6abbec1260f1e14b0450df646eaf6ca7d81e305035b42",
+    "catalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d",
+    "catalogueDefinitionVersion": "standard-v1",
+    "rootCodes": [
+      "BR",
+      "CR"
+    ],
+    "scope": {
+      "taxonomyRoots": [
+        "BR",
+        "CR"
+      ],
+      "mode": "FULL",
+      "architectureFragments": true
+    },
+    "briefVersion": null,
+    "briefFields": {},
+    "references": [],
+    "excludedRelationTypes": [],
+    "profileProblem": null,
+    "executionCatalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d"
+  },
+  "nodes": {
+    "CR-1004": {
+      "id": "CR-1004",
+      "root": "CR",
+      "name": "Archiving Services",
+      "description": "The Archiving Services provide functions to archive an organization's electronic data and to manage archives. In general, archives of any individual or organization consist of records which have been especially selected for permanent or long-term preservation, due to their enduring value. Archival records are normally unpublished and almost always unique, unlike books or magazines, in which many identical copies exist.",
+      "container": false,
+      "assessedSourceDescription": "The Archiving Services provide functions to archive an organization's electronic data and to manage archives. In general, archives of any individual or organization consist of records which have been especially selected for permanent or long-term preservation, due to their enduring value. Archival records are normally unpublished and almost always unique, unlike books or magazines, in which many identical copies exist.\nAssessed source hierarchy (relation-source-context-v1; ancestor IDs and names are context, not additional candidates):\n  CR: Core Services\n  CR-1000: Core Services\n  CR-1011: Business Support Services\n  CR-1038: Information Management Services\n"
+    },
+    "BR-1292": {
+      "id": "BR-1292",
+      "root": "BR",
+      "name": "Archive Management Roles",
+      "description": "The Archive Management Roles describe duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference and compliance purposes. These roles involve establishing archival standards, ensuring data integrity, and facilitating access to archived information for investigations, audits, or knowledge reuse.",
+      "container": false,
+      "assessedSourceDescription": "The Archive Management Roles describe duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference and compliance purposes. These roles involve establishing archival standards, ensuring data integrity, and facilitating access to archived information for investigations, audits, or knowledge reuse.\nAssessed source hierarchy (relation-source-context-v1; ancestor IDs and names are context, not additional candidates):\n  BR: Business Roles\n  BR-1000: Business Roles\n  BR-1154: Coordinating Military Roles\n  BR-1160: Information Coordination Roles\n"
+    }
+  },
+  "report": {
+    "schemaVersion": 2,
+    "originalSha256": "f2f2d32b613b152e7825e34102fdc690e33eeda59a6a1382619f42acf2fb5065",
+    "policy": "candidate-review-v7/adjacent-source-targets-v1",
+    "totalCalls": 32,
+    "maxCalls": 32,
+    "durationMillis": 818203,
+    "warnings": [
+      "SOURCE_UNRESOLVED CR-1066: Welche Speicherarchitektur wird für das Archivpaket vorgesehen, und erfordert diese Wahl die Verwaltung als Objekte oder Blobs gemäß CR-1066?",
+      "PREPARED_ROUTE_SUBSET CR-1004 OUTGOING SUPPORTS BR: unassessed candidates [BR-1276, BR-1071, BR-1081, BR-1258, BR-1122, BR-1174, BR-1025, BR-1243, BR-1051, BR-1052, BR-1059, BR-1065, BR-1090, BR-1120, BR-1123]",
+      "PREPARED_ROUTE_SUBSET BR-1292 INCOMING SUPPORTS CR: unassessed candidates [CR-1125, CR-1027, CR-1150, CR-1071, CR-1066, CR-1085, CR-1069, CR-1086, CR-1087, CR-1098, CR-1100, CR-1137, CR-1104, CR-1149, CR-1056]"
+    ],
+    "stopReason": "",
+    "budget": {
+      "callsPerSlice": 32,
+      "maxTotalCalls": 64,
+      "newCalls": 32,
+      "spentCalls": 32,
+      "automatic": false,
+      "slices": 1,
+      "sourcesPerSlice": 128,
+      "workItemsPerSlice": 4096,
+      "sourceCohortSize": 128
+    },
+    "sources": [
+      {
+        "node": "CR-1004",
+        "contributions": [
+          {
+            "source": "CR-1004",
+            "text": "Bei fehlendem Aktenzeichen das Übergabepaket zurückweisen; das Original verbleibt bei der abgebenden Registratur.",
+            "quote": "Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original.",
+            "condition": "Fehlt das Aktenzeichen",
+            "handoff": {
+              "goalQuote": "weist sie das Paket zurück",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin zur Prüfung vor; das Aktenzeichen fehlt. Das Original befindet sich bei der Registratur.",
+              "outputState": "Dasselbe Übergabepaket ist zurückgewiesen. Die Registratur behält das Original; eine Annahme oder Bildung eines Archivpakets ist durch diesen Zweig nicht erfolgt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Fehlt das Aktenzeichen",
+                "holds": true,
+                "conditionQuote": "Fehlt das Aktenzeichen"
+              }
+            }
+          },
+          {
+            "source": "CR-1004",
+            "text": "Bei vollständigen Metadaten die Annahme bestätigen und aus den übergebenen Bauakten und Metadaten ein Archivpaket bilden. Das Speicherformat bleibt offen.",
+            "quote": "Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+            "condition": "Bei vollständigen Metadaten",
+            "handoff": {
+              "goalQuote": "bestätigt die Archivarin die Annahme und bildet ein Archivpaket",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin vor; die Metadaten sind vollständig.",
+              "outputState": "Die Annahme desselben Übergabepakets ist bestätigt und ein Archivpaket mit den übergebenen Bauakten und Metadaten ist gebildet. Das Speicherformat ist weiterhin nicht festgelegt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Bei vollständigen Metadaten",
+                "holds": true,
+                "conditionQuote": "Bei vollständigen Metadaten"
+              }
+            }
+          },
+          {
+            "source": "CR-1004",
+            "text": "Das Übergabepaket mit abgeschlossenen Bauakten und zugehörigen Metadaten entgegennehmen und die Pflichtfelder durch die Archivarin prüfen lassen.",
+            "quote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder.",
+            "condition": ""
+          }
+        ],
+        "rationale": "Die Übernahme abgeschlossener Bauakten, ihre archivische Eingangsprüfung und die Bildung eines Archivpakets sind ausdrücklich verlangte Archivierungsfunktionen. Die Annahme ist an vollständige Metadaten gebunden; bei fehlendem Aktenzeichen bleibt das Original bei der Registratur. Ein bestimmtes Speicherformat oder ein Speicherprodukt wird nicht festgelegt.",
+        "question": "",
+        "flowPeersOffered": true
+      },
+      {
+        "node": "BR-1292",
+        "contributions": [
+          {
+            "source": "BR-1292",
+            "text": "Die Archivarin bestätigt bei vollständigen Metadaten die Annahme des Übergabepakets und bildet ein Archivpaket.",
+            "quote": "Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket.",
+            "condition": "Bei vollständigen Metadaten",
+            "handoff": {
+              "goalQuote": "bestätigt die Archivarin die Annahme und bildet ein Archivpaket",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin vor; die Metadaten sind vollständig.",
+              "outputState": "Die Annahme desselben Übergabepakets ist bestätigt und ein Archivpaket mit den übergebenen Bauakten und Metadaten ist gebildet. Das Speicherformat ist weiterhin nicht festgelegt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Bei vollständigen Metadaten",
+                "holds": true,
+                "conditionQuote": "Bei vollständigen Metadaten"
+              }
+            }
+          },
+          {
+            "source": "BR-1292",
+            "text": "Die Archivarin prüft die Pflichtfelder des von der Registratur übergebenen Pakets mit abgeschlossenen Bauakten und zugehörigen Metadaten.",
+            "quote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder.",
+            "condition": ""
+          },
+          {
+            "source": "BR-1292",
+            "text": "Die Archivarin weist das Übergabepaket zurück, wenn das Aktenzeichen fehlt; die Registratur behält das Original.",
+            "quote": "Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original.",
+            "condition": "Fehlt das Aktenzeichen",
+            "handoff": {
+              "goalQuote": "weist sie das Paket zurück",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin zur Prüfung vor; das Aktenzeichen fehlt. Das Original befindet sich bei der Registratur.",
+              "outputState": "Dasselbe Übergabepaket ist zurückgewiesen. Die Registratur behält das Original; eine Annahme oder Bildung eines Archivpakets ist durch diesen Zweig nicht erfolgt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Fehlt das Aktenzeichen",
+                "holds": true,
+                "conditionQuote": "Fehlt das Aktenzeichen"
+              }
+            }
+          }
+        ],
+        "rationale": "Der vollständige Originaltext weist der Archivarin konkrete Aufgaben bei der archivischen Übernahme zu: Pflichtfelder prüfen, bei fehlendem Aktenzeichen zurückweisen und bei vollständigen Metadaten die Annahme bestätigen sowie ein Archivpaket bilden. Diese Aufgaben entsprechen einer Archivverwaltungsrolle. Zusätzliche Aufgaben wie Recherche, Audit oder Festlegung des Speicherformats sind ihr hier nicht zugewiesen.",
+        "question": "",
+        "flowPeersOffered": true
+      }
+    ],
+    "result": {
+      "edges": [
+        {
+          "contribution": {
+            "source": "CR-1004",
+            "text": "Bei fehlendem Aktenzeichen das Übergabepaket zurückweisen; das Original verbleibt bei der abgebenden Registratur.",
+            "quote": "Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original.",
+            "condition": "Fehlt das Aktenzeichen",
+            "handoff": {
+              "goalQuote": "weist sie das Paket zurück",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin zur Prüfung vor; das Aktenzeichen fehlt. Das Original befindet sich bei der Registratur.",
+              "outputState": "Dasselbe Übergabepaket ist zurückgewiesen. Die Registratur behält das Original; eine Annahme oder Bildung eines Archivpakets ist durch diesen Zweig nicht erfolgt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Fehlt das Aktenzeichen",
+                "holds": true,
+                "conditionQuote": "Fehlt das Aktenzeichen"
+              }
+            }
+          },
+          "target": "BR-1292",
+          "type": "SUPPORTS",
+          "direction": "OUTGOING",
+          "evidence": {
+            "targetId": "BR-1292",
+            "outcome": "VERIFIED",
+            "contribution": "Bei fehlendem Aktenzeichen unterstützt die Archivierungsfunktion die Archivarin in ihrer Archivverwaltungsrolle bei der Zurückweisung des Übergabepakets; das Original verbleibt bei der Registratur.",
+            "quote": "Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original.",
+            "necessity": "OPTIONAL",
+            "condition": "Fehlt das Aktenzeichen",
+            "alternativeGroup": "",
+            "rationale": "Der unveränderte Vorschlag ordnet die Zurückweisung bei fehlendem Aktenzeichen zutreffend der Unterstützung der Archivarin durch die archivische Eingangssteuerung zu. CR-1004 liefert die Archivverwaltungsfunktion; BR-1292 umfasst die entsprechende Rollenverantwortung. Die Richtung und der ausdrücklich erhaltene Fehlerfall stimmen mit dem Original überein. OPTIONAL bezeichnet hier den bedingten Beitrag; innerhalb dieses Fehlerfalls ist die Zurückweisung verlangt. Das Original bleibt bei der Registratur.",
+            "question": "",
+            "preparedEvidence": [
+              {
+                "hypothesis": {
+                  "id": "8427d2f26e55dafc74dcfcfc40d34326c3b800c82c157df9e155de2d7ee0a3cf",
+                  "sourceCode": "CR-1004",
+                  "sourceUuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+                  "targetCode": "BR-1292",
+                  "targetUuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+                  "relationType": "SUPPORTS",
+                  "evidence": [
+                    {
+                      "code": "CR-1004",
+                      "field": "descriptionEn",
+                      "quote": "functions to archive an organization's electronic data and to manage archives"
+                    },
+                    {
+                      "code": "BR-1292",
+                      "field": "descriptionEn",
+                      "quote": "duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference"
+                    }
+                  ],
+                  "conditions": [
+                    "Eine Archivrolle benötigt Unterstützung bei der langfristigen Aufbewahrung elektronischer Unterlagen."
+                  ],
+                  "rationale": "Der Dienst archiviert elektronische Daten und verwaltet Archive. Diese Funktionen unterstützen die Rolle beim langfristigen Erhalt ihrer Unterlagen.",
+                  "preparationId": "225b0091-581e-3980-979e-b70ac20493d6",
+                  "catalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d",
+                  "modelFingerprint": "bundled-editorial-v1",
+                  "policyFingerprint": "828c367edcbf5e1f899b898d71f4bb8b219301170f37a5ff84a4015731b92f82",
+                  "english": {
+                    "rationale": "The service archives electronic data and manages archives. These functions support the role in preserving its records over the long term.",
+                    "conditions": [
+                      "An archive management role needs support for the long-term preservation of electronic records."
+                    ]
+                  }
+                },
+                "applicability": [
+                  {
+                    "conditionIndex": 0,
+                    "disposition": "SATISFIED",
+                    "requirementQuote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder. Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original. Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+                    "rationale": "Das Original beschreibt die archivische Übernahme von Bauakten mit Metadaten durch Stadtarchiv und Archivarin bis zur Archivpaketbildung; das Speicherformat bleibt offen. Damit ist die Archivrolle im Aufbewahrungsprozess belegt. Ihre Eingangsprüfung umfasst den genannten Zurückweisungsfall, ohne dass für das zurückgewiesene Paket bereits eine Aufbewahrung im Stadtarchiv behauptet wird."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "contribution": {
+            "source": "BR-1292",
+            "text": "Die Archivarin bestätigt bei vollständigen Metadaten die Annahme des Übergabepakets und bildet ein Archivpaket.",
+            "quote": "Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket.",
+            "condition": "Bei vollständigen Metadaten",
+            "handoff": {
+              "goalQuote": "bestätigt die Archivarin die Annahme und bildet ein Archivpaket",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin vor; die Metadaten sind vollständig.",
+              "outputState": "Die Annahme desselben Übergabepakets ist bestätigt und ein Archivpaket mit den übergebenen Bauakten und Metadaten ist gebildet. Das Speicherformat ist weiterhin nicht festgelegt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Bei vollständigen Metadaten",
+                "holds": true,
+                "conditionQuote": "Bei vollständigen Metadaten"
+              }
+            }
+          },
+          "target": "CR-1004",
+          "type": "SUPPORTS",
+          "direction": "INCOMING",
+          "evidence": {
+            "targetId": "CR-1004",
+            "outcome": "VERIFIED",
+            "contribution": "Bei vollständigen Metadaten unterstützt die Archivierungsfunktion die Archivarin bei der Bestätigung der Annahme des Übergabepakets und bei der Bildung eines Archivpakets.",
+            "quote": "Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket.",
+            "necessity": "OPTIONAL",
+            "condition": "Bei vollständigen Metadaten",
+            "alternativeGroup": "",
+            "rationale": "Der Vorschlag bleibt unverändert tragfähig: Die Archivarin muss bei vollständigen Metadaten die Annahme bestätigen und ein Archivpaket bilden. Diese konkrete Archivierungsfunktion unterstützt ihre Archivverwaltungsrolle. INCOMING zur Rolle entspricht korrekt der kanonischen Richtung CR-1004 SUPPORTS BR-1292. Die Vollständigkeitsbedingung ist erhalten; OPTIONAL ist hier die vorgegebene Kennzeichnung des bedingten Beitrags. Speicherformat und technische Umsetzung werden nicht vorweggenommen.",
+            "question": "",
+            "preparedEvidence": [
+              {
+                "hypothesis": {
+                  "id": "8427d2f26e55dafc74dcfcfc40d34326c3b800c82c157df9e155de2d7ee0a3cf",
+                  "sourceCode": "CR-1004",
+                  "sourceUuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+                  "targetCode": "BR-1292",
+                  "targetUuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+                  "relationType": "SUPPORTS",
+                  "evidence": [
+                    {
+                      "code": "CR-1004",
+                      "field": "descriptionEn",
+                      "quote": "functions to archive an organization's electronic data and to manage archives"
+                    },
+                    {
+                      "code": "BR-1292",
+                      "field": "descriptionEn",
+                      "quote": "duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference"
+                    }
+                  ],
+                  "conditions": [
+                    "Eine Archivrolle benötigt Unterstützung bei der langfristigen Aufbewahrung elektronischer Unterlagen."
+                  ],
+                  "rationale": "Der Dienst archiviert elektronische Daten und verwaltet Archive. Diese Funktionen unterstützen die Rolle beim langfristigen Erhalt ihrer Unterlagen.",
+                  "preparationId": "225b0091-581e-3980-979e-b70ac20493d6",
+                  "catalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d",
+                  "modelFingerprint": "bundled-editorial-v1",
+                  "policyFingerprint": "828c367edcbf5e1f899b898d71f4bb8b219301170f37a5ff84a4015731b92f82",
+                  "english": {
+                    "rationale": "The service archives electronic data and manages archives. These functions support the role in preserving its records over the long term.",
+                    "conditions": [
+                      "An archive management role needs support for the long-term preservation of electronic records."
+                    ]
+                  }
+                },
+                "applicability": [
+                  {
+                    "conditionIndex": 0,
+                    "disposition": "SATISFIED",
+                    "requirementQuote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder. Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original. Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+                    "rationale": "Die Rolle und ihr Archivierungsauftrag sind durch die Übergabe abgeschlossener Bauakten samt Metadaten und die geforderte Archivpaketbildung belegt. Der Hinweis auf das noch offene Speicherformat lässt die Ausgestaltung offen. Die Unterstützung wird ausschließlich für die ausdrücklich bedingte Annahme und Paketbildung festgestellt, ohne bereits erfolgreiche technische Speicherung zu behaupten."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "contribution": {
+            "source": "CR-1004",
+            "text": "Bei vollständigen Metadaten die Annahme bestätigen und aus den übergebenen Bauakten und Metadaten ein Archivpaket bilden. Das Speicherformat bleibt offen.",
+            "quote": "Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+            "condition": "Bei vollständigen Metadaten",
+            "handoff": {
+              "goalQuote": "bestätigt die Archivarin die Annahme und bildet ein Archivpaket",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin vor; die Metadaten sind vollständig.",
+              "outputState": "Die Annahme desselben Übergabepakets ist bestätigt und ein Archivpaket mit den übergebenen Bauakten und Metadaten ist gebildet. Das Speicherformat ist weiterhin nicht festgelegt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Bei vollständigen Metadaten",
+                "holds": true,
+                "conditionQuote": "Bei vollständigen Metadaten"
+              }
+            }
+          },
+          "target": "BR-1292",
+          "type": "SUPPORTS",
+          "direction": "OUTGOING",
+          "evidence": {
+            "targetId": "BR-1292",
+            "outcome": "VERIFIED",
+            "contribution": "Die Archivierungsfunktion unterstützt die Archivarin bei vollständigen Metadaten dabei, die Annahme zu bestätigen und aus den übergebenen Bauakten und Metadaten ein Archivpaket zu bilden. Das Speicherformat bleibt offen.",
+            "quote": "Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+            "necessity": "OPTIONAL",
+            "condition": "Bei vollständigen Metadaten",
+            "alternativeGroup": "",
+            "rationale": "Die unveränderte Aussage wahrt Funktion, Richtung und Bedingung: CR-1004 liefert die Archivierungsfunktion zur Unterstützung der Archivarin in BR-1292. Annahme und Archivpaketbildung werden nur bei vollständigen Metadaten verlangt. Die Quelle lässt das Speicherformat ausdrücklich offen; der Vorschlag erhält diese Offenheit. OPTIONAL ist die im Protokoll vorgesehene Kennzeichnung dieses bedingten Beitrags, keine freie Wahl nach Eintritt der Bedingung.",
+            "question": "",
+            "preparedEvidence": [
+              {
+                "hypothesis": {
+                  "id": "8427d2f26e55dafc74dcfcfc40d34326c3b800c82c157df9e155de2d7ee0a3cf",
+                  "sourceCode": "CR-1004",
+                  "sourceUuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+                  "targetCode": "BR-1292",
+                  "targetUuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+                  "relationType": "SUPPORTS",
+                  "evidence": [
+                    {
+                      "code": "CR-1004",
+                      "field": "descriptionEn",
+                      "quote": "functions to archive an organization's electronic data and to manage archives"
+                    },
+                    {
+                      "code": "BR-1292",
+                      "field": "descriptionEn",
+                      "quote": "duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference"
+                    }
+                  ],
+                  "conditions": [
+                    "Eine Archivrolle benötigt Unterstützung bei der langfristigen Aufbewahrung elektronischer Unterlagen."
+                  ],
+                  "rationale": "Der Dienst archiviert elektronische Daten und verwaltet Archive. Diese Funktionen unterstützen die Rolle beim langfristigen Erhalt ihrer Unterlagen.",
+                  "preparationId": "225b0091-581e-3980-979e-b70ac20493d6",
+                  "catalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d",
+                  "modelFingerprint": "bundled-editorial-v1",
+                  "policyFingerprint": "828c367edcbf5e1f899b898d71f4bb8b219301170f37a5ff84a4015731b92f82",
+                  "english": {
+                    "rationale": "The service archives electronic data and manages archives. These functions support the role in preserving its records over the long term.",
+                    "conditions": [
+                      "An archive management role needs support for the long-term preservation of electronic records."
+                    ]
+                  }
+                },
+                "applicability": [
+                  {
+                    "conditionIndex": 0,
+                    "disposition": "SATISFIED",
+                    "requirementQuote": "Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+                    "rationale": "Der Originalsatz verpflichtet die Archivarin zur Annahme und Bildung eines Archivpakets unter vollständigen Metadaten. Die anschließende offene Formatentscheidung betrifft die Umsetzung dieser Archivierung. Damit ist der Bedarf an der archivischen Funktion für die Rolle belegt, ohne eine konkrete Speicherlösung oder tatsächliche Laufzeiterfüllung vorauszusetzen."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "contribution": {
+            "source": "BR-1292",
+            "text": "Die Archivarin prüft die Pflichtfelder des von der Registratur übergebenen Pakets mit abgeschlossenen Bauakten und zugehörigen Metadaten.",
+            "quote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder.",
+            "condition": ""
+          },
+          "target": "CR-1004",
+          "type": "SUPPORTS",
+          "direction": "INCOMING",
+          "evidence": {
+            "targetId": "CR-1004",
+            "outcome": "VERIFIED",
+            "contribution": "Die archivische Eingangsprüfung unterstützt die Archivarin dabei, die Pflichtfelder des von der Registratur übergebenen Pakets mit Bauakten und Metadaten zu prüfen.",
+            "quote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder.",
+            "necessity": "REQUIRED",
+            "condition": "",
+            "alternativeGroup": "",
+            "rationale": "Die Pflichtfeldprüfung des erhaltenen Übergabepakets ist im Original unbedingt vorgeschrieben und bleibt erforderlich, unabhängig vom anschließenden Prüfungsergebnis. Sie ist eine konkrete Funktion der archivischen Eingangsverwaltung und unterstützt die genannte Archivarin. Die eingehende Betrachtung an BR-1292 entspricht zutreffend CR-1004 SUPPORTS BR-1292. Der Vorschlag erweitert die Pflicht nicht auf automatische Prüfung, Metadatenbearbeitung oder eine bestimmte technische Dienstinstanz.",
+            "question": "",
+            "preparedEvidence": [
+              {
+                "hypothesis": {
+                  "id": "8427d2f26e55dafc74dcfcfc40d34326c3b800c82c157df9e155de2d7ee0a3cf",
+                  "sourceCode": "CR-1004",
+                  "sourceUuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+                  "targetCode": "BR-1292",
+                  "targetUuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+                  "relationType": "SUPPORTS",
+                  "evidence": [
+                    {
+                      "code": "CR-1004",
+                      "field": "descriptionEn",
+                      "quote": "functions to archive an organization's electronic data and to manage archives"
+                    },
+                    {
+                      "code": "BR-1292",
+                      "field": "descriptionEn",
+                      "quote": "duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference"
+                    }
+                  ],
+                  "conditions": [
+                    "Eine Archivrolle benötigt Unterstützung bei der langfristigen Aufbewahrung elektronischer Unterlagen."
+                  ],
+                  "rationale": "Der Dienst archiviert elektronische Daten und verwaltet Archive. Diese Funktionen unterstützen die Rolle beim langfristigen Erhalt ihrer Unterlagen.",
+                  "preparationId": "225b0091-581e-3980-979e-b70ac20493d6",
+                  "catalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d",
+                  "modelFingerprint": "bundled-editorial-v1",
+                  "policyFingerprint": "828c367edcbf5e1f899b898d71f4bb8b219301170f37a5ff84a4015731b92f82",
+                  "english": {
+                    "rationale": "The service archives electronic data and manages archives. These functions support the role in preserving its records over the long term.",
+                    "conditions": [
+                      "An archive management role needs support for the long-term preservation of electronic records."
+                    ]
+                  }
+                },
+                "applicability": [
+                  {
+                    "conditionIndex": 0,
+                    "disposition": "SATISFIED",
+                    "requirementQuote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder. Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original. Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+                    "rationale": "Die Archivrolle ist an der Übernahme abgeschlossener Bauakten samt Metadaten beteiligt und bildet bei Vollständigkeit ein Archivpaket. Das offene Speicherformat belässt die technische Umsetzung offen. Die Eingangsprüfung dient dieser Archivierungsaufgabe und ist in beiden beschriebenen Ergebnissituationen erforderlich; tatsächliche Speicherung oder eine zusätzliche Archivnutzung wird nicht vorausgesetzt."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "contribution": {
+            "source": "CR-1004",
+            "text": "Das Übergabepaket mit abgeschlossenen Bauakten und zugehörigen Metadaten entgegennehmen und die Pflichtfelder durch die Archivarin prüfen lassen.",
+            "quote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder.",
+            "condition": ""
+          },
+          "target": "BR-1292",
+          "type": "SUPPORTS",
+          "direction": "OUTGOING",
+          "evidence": {
+            "targetId": "BR-1292",
+            "outcome": "VERIFIED",
+            "contribution": "Die archivische Entgegennahme des Übergabepakets und die Eingangsprüfung seiner Pflichtfelder unterstützen die Archivarin bei der Verwaltung der von der Registratur übergebenen Bauakten und Metadaten.",
+            "quote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder.",
+            "necessity": "REQUIRED",
+            "condition": "",
+            "alternativeGroup": "",
+            "rationale": "Der Vorschlag beschreibt die erforderliche Funktion zur Entgegennahme und Prüfung eines archivischen Übergabepakets und deren Unterstützung der Archivarin. Die Quelle weist den Empfang dem Stadtarchiv und die Pflichtfeldprüfung der Archivarin zu; der Vorschlag erhält diese fachliche Rollenverteilung. Die Richtung CR-1004 zu BR-1292 ist korrekt. REQUIRED gilt für diesen Eingangsschritt, nicht für eine voraussetzungslose Annahme aller Pakete.",
+            "question": "",
+            "preparedEvidence": [
+              {
+                "hypothesis": {
+                  "id": "8427d2f26e55dafc74dcfcfc40d34326c3b800c82c157df9e155de2d7ee0a3cf",
+                  "sourceCode": "CR-1004",
+                  "sourceUuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+                  "targetCode": "BR-1292",
+                  "targetUuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+                  "relationType": "SUPPORTS",
+                  "evidence": [
+                    {
+                      "code": "CR-1004",
+                      "field": "descriptionEn",
+                      "quote": "functions to archive an organization's electronic data and to manage archives"
+                    },
+                    {
+                      "code": "BR-1292",
+                      "field": "descriptionEn",
+                      "quote": "duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference"
+                    }
+                  ],
+                  "conditions": [
+                    "Eine Archivrolle benötigt Unterstützung bei der langfristigen Aufbewahrung elektronischer Unterlagen."
+                  ],
+                  "rationale": "Der Dienst archiviert elektronische Daten und verwaltet Archive. Diese Funktionen unterstützen die Rolle beim langfristigen Erhalt ihrer Unterlagen.",
+                  "preparationId": "225b0091-581e-3980-979e-b70ac20493d6",
+                  "catalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d",
+                  "modelFingerprint": "bundled-editorial-v1",
+                  "policyFingerprint": "828c367edcbf5e1f899b898d71f4bb8b219301170f37a5ff84a4015731b92f82",
+                  "english": {
+                    "rationale": "The service archives electronic data and manages archives. These functions support the role in preserving its records over the long term.",
+                    "conditions": [
+                      "An archive management role needs support for the long-term preservation of electronic records."
+                    ]
+                  }
+                },
+                "applicability": [
+                  {
+                    "conditionIndex": 0,
+                    "disposition": "SATISFIED",
+                    "requirementQuote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder. Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original. Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+                    "rationale": "Der Originaltext verbindet Stadtarchiv und Archivarin mit dem Archivierungsauftrag für abgeschlossene Bauakten einschließlich Metadaten. Die Pflichtfeldprüfung steuert die bedingte Archivpaketbildung. Dadurch ist die Unterstützung der Archivrolle im Aufbewahrungsprozess begründet; die spätere Formatwahl und der mögliche Zurückweisungsfall bleiben erhalten."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "contribution": {
+            "source": "BR-1292",
+            "text": "Die Archivarin weist das Übergabepaket zurück, wenn das Aktenzeichen fehlt; die Registratur behält das Original.",
+            "quote": "Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original.",
+            "condition": "Fehlt das Aktenzeichen",
+            "handoff": {
+              "goalQuote": "weist sie das Paket zurück",
+              "actorQuote": "Die Archivarin",
+              "objectQuote": "ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten",
+              "inputState": "Dasselbe Übergabepaket mit den abgeschlossenen Bauakten und zugehörigen Metadaten liegt der Archivarin zur Prüfung vor; das Aktenzeichen fehlt. Das Original befindet sich bei der Registratur.",
+              "outputState": "Dasselbe Übergabepaket ist zurückgewiesen. Die Registratur behält das Original; eine Annahme oder Bildung eines Archivpakets ist durch diesen Zweig nicht erfolgt.",
+              "peerId": "",
+              "type": "",
+              "direction": null,
+              "transfer": null,
+              "position": "END",
+              "branch": {
+                "propositionQuote": "Fehlt das Aktenzeichen",
+                "holds": true,
+                "conditionQuote": "Fehlt das Aktenzeichen"
+              }
+            }
+          },
+          "target": "CR-1004",
+          "type": "SUPPORTS",
+          "direction": "INCOMING",
+          "evidence": {
+            "targetId": "CR-1004",
+            "outcome": "VERIFIED",
+            "contribution": "Bei fehlendem Aktenzeichen unterstützt die archivische Eingangssteuerung die Archivarin bei der Zurückweisung des Übergabepakets; die Registratur behält das Original.",
+            "quote": "Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original.",
+            "necessity": "OPTIONAL",
+            "condition": "Fehlt das Aktenzeichen",
+            "alternativeGroup": "",
+            "rationale": "Der unveränderte Vorschlag wahrt die verlangte Zurückweisung bei fehlendem Aktenzeichen und den Verbleib des Originals bei der Registratur. Die archivische Eingangssteuerung unterstützt damit die Archivarin bei ihrer zugewiesenen Rollenaufgabe. INCOMING zur Rolle ist korrekt als CR-1004 SUPPORTS BR-1292 zu lesen. OPTIONAL kennzeichnet den ausdrücklich bedingten Beitrag; innerhalb dieses Fehlerfalls ist die Zurückweisung verbindlich. Eine Annahme oder Speicherung im Stadtarchiv wird nicht unterstellt.",
+            "question": "",
+            "preparedEvidence": [
+              {
+                "hypothesis": {
+                  "id": "8427d2f26e55dafc74dcfcfc40d34326c3b800c82c157df9e155de2d7ee0a3cf",
+                  "sourceCode": "CR-1004",
+                  "sourceUuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+                  "targetCode": "BR-1292",
+                  "targetUuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+                  "relationType": "SUPPORTS",
+                  "evidence": [
+                    {
+                      "code": "CR-1004",
+                      "field": "descriptionEn",
+                      "quote": "functions to archive an organization's electronic data and to manage archives"
+                    },
+                    {
+                      "code": "BR-1292",
+                      "field": "descriptionEn",
+                      "quote": "duties to systematically store, preserve, and retrieve historical data, records, and documents for long-term reference"
+                    }
+                  ],
+                  "conditions": [
+                    "Eine Archivrolle benötigt Unterstützung bei der langfristigen Aufbewahrung elektronischer Unterlagen."
+                  ],
+                  "rationale": "Der Dienst archiviert elektronische Daten und verwaltet Archive. Diese Funktionen unterstützen die Rolle beim langfristigen Erhalt ihrer Unterlagen.",
+                  "preparationId": "225b0091-581e-3980-979e-b70ac20493d6",
+                  "catalogueRevision": "2fc2454c-ed56-4540-9e09-65efe8caf03d",
+                  "modelFingerprint": "bundled-editorial-v1",
+                  "policyFingerprint": "828c367edcbf5e1f899b898d71f4bb8b219301170f37a5ff84a4015731b92f82",
+                  "english": {
+                    "rationale": "The service archives electronic data and manages archives. These functions support the role in preserving its records over the long term.",
+                    "conditions": [
+                      "An archive management role needs support for the long-term preservation of electronic records."
+                    ]
+                  }
+                },
+                "applicability": [
+                  {
+                    "conditionIndex": 0,
+                    "disposition": "SATISFIED",
+                    "requirementQuote": "Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. Die Archivarin prüft die Pflichtfelder. Fehlt das Aktenzeichen, weist sie das Paket zurück und die Registratur behält das Original. Bei vollständigen Metadaten bestätigt die Archivarin die Annahme und bildet ein Archivpaket. Das Speicherformat wird später festgelegt.",
+                    "rationale": "Die Quelle weist der Archivarin die Eingangsprüfung und die bedingte Archivpaketbildung für abgeschlossene Bauakten mit Metadaten zu. Diese Archivierungsaufgabe begründet die Unterstützung der Rolle durch Archivverwaltung. Der geprüfte Fehlerzweig bleibt eine Zurückweisung innerhalb dieses Prozesses; die Bedingung behauptet keine bereits erfolgte Aufbewahrung des abgelehnten Pakets."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "unfinished": [],
+      "trace": [],
+      "calls": 19,
+      "visitedBatches": 18,
+      "durationMillis": 446277
+    }
+  }
+}

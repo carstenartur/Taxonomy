@@ -681,12 +681,19 @@
         const missing = Object.keys(analysis?.scores || {}).filter(code => !array(map[code]).length && (!options.nodeCode || code === options.nodeCode)).length;
         const trace = options.nodeCode ? '' : outcomeEvidence(analysis, t);
         const search = options.nodeCode ? '' : workflowEvidence(analysis, t);
-        let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
+        const compact = options.compact && !options.nodeCode;
+        const coverage = analysis?.requirementEvidence?.overview ? textPassageCoverage(analysis.requirementEvidence) : null;
+        const overview = coverage ? coverage.withEvidence + ' ' + t.of + ' ' + coverage.passages + ' ' + t.withEvidence : t.unrecorded;
+        const close = compact ? '</div></details>' : '</section>';
+        let result = '<' + (compact ? 'details data-evidence-overview' : 'section')
+            + ' class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
+            + (compact ? '<summary class="fw-semibold" data-evidence-overview-summary>' + escape(t.title)
+                + '<span class="d-block small fw-normal">' + escape(overview) + '</span></summary><div class="mt-3">' : '')
             + (options.nodeCode ? '' : sourceProcess(analysis, t) + operationalDesign(analysis, t) + trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
                 + externalHandoffs(analysis, t) + dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live')
                 + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';
-        if (!entries.length) return result + '<p class="mb-0">' + badge('NOT_ASSESSED', t.NOT_ASSESSED) + '</p></section>';
+        if (!entries.length) return result + '<p class="mb-0">' + badge('NOT_ASSESSED', t.NOT_ASSESSED) + '</p>' + close;
         result += '<p class="small mb-2">' + escape(t.classified) + ': ' + entries.length + ' · ' + escape(t.missing) + ': ' + missing + '</p>';
         if (kinds.size) result += '<p class="small">' + escape(t.kinds) + ': ' + escape(Array.from(kinds).map(k => t[k] || k).join(' · ')) + '</p>';
         result += '<details class="requirement-evidence-list"><summary>' + escape(t.details) + '</summary>';
@@ -717,7 +724,7 @@
             });
             result += '</details>';
         });
-        return result + '</details></section>';
+        return result + '</details>' + close;
     }
     function refresh() {
         if (typeof document === 'undefined' || !window.TaxonomyState) return;
@@ -731,7 +738,8 @@
         host.hidden = !visible;
         if (!visible) views.delete("live");
         const next = visible ? html({analysisScope:state.lastAnalysisScope, requirementEvidence:state.currentRequirementEvidence,
-            relationSearchReport:state.currentRelationSearchReport, nodeAssessments:state.currentNodeAssessments || {}, scores:state.currentScores || {}, tree:state.taxonomyData}) : '';
+            relationSearchReport:state.currentRelationSearchReport, nodeAssessments:state.currentNodeAssessments || {}, scores:state.currentScores || {}, tree:state.taxonomyData},
+            {compact:compactViewport?.matches === true}) : '';
         const openInventories = Array.from(host.querySelectorAll?.('[data-source-passages][open]') || []);
         if (host.__evidenceHtml === next) {
             openInventories.forEach(details => showPage(details, Number(details.dataset.page || 0)));
@@ -739,7 +747,13 @@
         }
         const opened = Array.from(host.querySelectorAll?.('details[open][data-evidence-node]') || []).map(node => node.dataset.evidenceNode);
         const listOpen = host.querySelector?.('.requirement-evidence-list')?.open;
+        const overviewOpen = host.querySelector?.('[data-evidence-overview]')?.open;
+        const overviewFocused = document.activeElement?.matches?.('[data-evidence-overview-summary]');
+        if (typeof overviewOpen === 'boolean') host.__evidenceOverviewOpen = overviewOpen;
         host.innerHTML = next; host.__evidenceHtml = next;
+        const overview = host.querySelector?.('[data-evidence-overview]');
+        if (overview) overview.open = host.__evidenceOverviewOpen === true;
+        if (overviewFocused) host.querySelector?.('[data-evidence-overview-summary]')?.focus?.({preventScroll:true});
         for (const details of host.querySelectorAll?.('[data-source-passages]') || []) {
             const previous = openInventories.find(old => old.dataset.sourceRevision === details.dataset.sourceRevision
                 && old.dataset.inventory === details.dataset.inventory);
@@ -752,6 +766,7 @@
         host.querySelectorAll?.('[data-evidence-node]').forEach(node => { node.open = opened.includes(node.dataset.evidenceNode); });
     }
     let scheduled = false;
+    const compactViewport = window.matchMedia?.('(max-width: 480px) and (max-height: 320px)');
     function schedule() {
         if (scheduled) return;
         scheduled = true;
@@ -759,6 +774,7 @@
     }
     window.TaxonomyRequirementEvidence = {html, status, assessmentText, questions, hasAuthorQuestions, refresh:schedule};
     if (typeof document !== 'undefined' && document.addEventListener) {
+        compactViewport?.addEventListener?.('change', schedule);
         document.addEventListener('toggle', event => {
             if (event.target?.open && event.target.matches?.('[data-source-passages]')) showPage(event.target, Number(event.target.dataset.page || 0));
         }, true);

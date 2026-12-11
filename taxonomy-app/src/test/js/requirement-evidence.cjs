@@ -149,6 +149,60 @@ test('source coverage ignores whitespace while preserving original indices in ar
     }
 });
 
+test('compact evidence keeps honest source coverage visible and preserves all details in both languages', () => {
+    const api = renderer();
+    const register = {sourceSha256:'revision', passages:[{span:{exactText:'A'}}, {span:{exactText:'\t'}}, {span:{exactText:'B'}}],
+        witnesses:[{location:{passage:0}, kind:'NODE_ASSESSMENT', nodeCode:'BP', state:'UNRESOLVED', question:'Who reviews <A>?'}],
+        overview:{withEvidence:1,passages:3,unvisited:2,unattributable:0,modelVerifiedWitnesses:0,priorities:[0],omittedIssues:0}};
+    const data = {requirementEvidence:register, nodeAssessments:{BP:[claim({evidenceStatus:'UNRESOLVED'})]}};
+    for (const locale of ['en', 'de']) {
+        const compact = api.html(data, {locale,compact:true});
+        assert.match(compact, /^<details data-evidence-overview/);
+        assert.doesNotMatch(compact.split('<summary')[0], /\bopen\b/);
+        const summary = compact.match(/<summary[^>]*>(.*?)<\/summary>/s)[1];
+        assert.match(summary, locale === 'de' ? /1 von 2 Passagen mit Belegen/ : /1 of 2 passages with evidence in scope/);
+        assert.match(compact, /Who reviews &lt;A&gt;\?/);
+        assert.match(compact, /data-source-passages="live"/);
+        assert.match(compact, /data-evidence-node="BP"/);
+        assert.match(compact, locale === 'de' ? /fachliche Abnahme wurden hier nicht bewertet/ : /acceptance were not assessed here/);
+        assert.match(api.html(data, {locale,surface:'portfolio'}), /^<section/,
+            'The default saved/export view remains expanded');
+    }
+    assert.match(api.html({}, {locale:'en',compact:true}), /Passage overview was not recorded/);
+    assert.doesNotMatch(api.html({}, {locale:'en',compact:true}), /0 of 0/);
+});
+
+test('live compact evidence preserves an explicit open choice through data and viewport changes', () => {
+    let markup = '', overview, summary, viewportChange;
+    const viewport = {matches:true,addEventListener:(event,listener) => {if (event === 'change') viewportChange = listener;}};
+    const host = {querySelectorAll:() => [],querySelector:selector => selector === '[data-evidence-overview]' ? overview
+            : selector === '[data-evidence-overview-summary]' ? summary : null,
+        get innerHTML() {return markup;},
+        set innerHTML(value) {
+            markup = value; overview = value.includes('data-evidence-overview') ? {open:false} : null;
+            summary = overview ? {matches:selector => selector === '[data-evidence-overview-summary]',
+                focus(options) {document.activeElement = this; this.lastFocusOptions = options;}} : null;
+        }};
+    const document = {documentElement:{lang:'en'},addEventListener:() => {},getElementById:id => id === 'statusArea' ? {} : host};
+    const register = {sourceSha256:'first',passages:[{span:{exactText:'A'}}],witnesses:[],
+        overview:{withEvidence:0,passages:1,unvisited:1,unattributable:0,modelVerifiedWitnesses:0,priorities:[],omittedIssues:0}};
+    const window = {matchMedia:() => viewport,TaxonomyState:{currentScores:{},currentRequirementEvidence:register}};
+    vm.runInNewContext(readFileSync(source, 'utf8'), {window,document,queueMicrotask:fn => fn()});
+    assert.equal(overview.open, false);
+    overview.open = true;
+    summary.focus();
+    register.sourceSha256 = 'second';
+    window.TaxonomyRequirementEvidence.refresh();
+    assert.equal(overview.open, true);
+    assert.equal(document.activeElement, summary, 'Updated evidence keeps focus on its native disclosure');
+    assert.equal(summary.lastFocusOptions.preventScroll, true);
+    assert.match(markup, /second/);
+    viewport.matches = false; viewportChange();
+    assert.match(markup, /^<section/);
+    viewport.matches = true; viewportChange();
+    assert.equal(overview.open, true, 'Returning to reflow retains the reader’s explicit choice');
+});
+
 test('an open evidence page refreshes its witnesses when counts and original stay the same', () => {
     const listeners = {}, list = {};
     const details = {open:true, matches:() => true, dataset:{sourcePassages:'live',sourceRevision:'revision',page:'0'},

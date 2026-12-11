@@ -130,7 +130,26 @@ GET /api/analyze-stream?businessText=voice+communications
 
 Gibt Echtzeit-Fortschrittsereignisse als SSE zurück. Jedes Ereignis enthält Teilbewertungen.
 
-### Blatt-Begründung
+### Echtzeit-Vorschau und Erläuterung
+
+`POST /api/analysis/preview` liest den ausgewählten gespeicherten Katalog und liefert lokale Kandidaten mit ihren
+Vorfahrenpfaden, aufgezeichneten Beziehungen und wirksamen Organisationszuordnungen (`nodes[].responsibility`). Die
+Zuordnung enthält `unitId`, `name` und `sourceId`; bei einer geerbten Zuordnung bezeichnet `sourceId` den zuweisenden
+Vorfahren. Lokale Trefferwerte sind keine LLM-Bewertungen. `POST /api/analysis/preview/prepare` bereitet dieselbe Quelle
+ohne Anforderungstext vor.
+
+`POST /api/analysis/preview/justify` fordert eine LLM-Erläuterung für ein angezeigtes Element an, ohne den ganzen Katalog
+zu durchlaufen. Wie die Vorschau erfordert der Aufruf das Analyserecht und den ausgewählten Repository-, Workspace- und
+Branch-Kontext. Der JSON-Body enthält `preview` (die ursprüngliche Vorschauanfrage mit `businessText`, `taxonomyRoots`,
+`expectedCommit` und/oder `expectedSemanticRevision`), `nodeCode`, `expectedCatalogueRevision`, optional `provider` und
+`analysisLanguage` (`de` oder `en`). Der Server liest den vollständigen Vorfahrenpfad aus genau dieser Generation und
+prüft den Modellstand nach der Erzeugung erneut. Die Antwort enthält `nodeCode` und `justification` sowie
+`Cache-Control: no-store`; eine ungültige Quelle oder Knotenkennung ergibt 400, ein geänderter Stand 409 und ein
+fehlgeschlagener Modellaufruf 502; ein nicht verfügbarer Katalogstand ergibt 503. Die Erläuterung vergibt keine numerische Relevanz und speichert keine bestätigte
+Architekturentscheidung. Bei einer Text- oder Quellenänderung verwirft die Oberfläche die Erläuterung. Prozentzahlen im
+Echtzeit- und Prüfbaum bezeichnen ausdrücklich berechnete Anteile lokaler Treffergewichte oder dokumentierter Beiträge.
+
+### Begründung eines bereits bewerteten Blatts
 
 ```
 POST /api/justify-leaf

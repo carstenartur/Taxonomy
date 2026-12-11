@@ -14,14 +14,25 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
         @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> scopeNotes,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ArchitectureFragmentMatch> architectureFragments,
         @JsonInclude(JsonInclude.Include.NON_NULL) String publicAdministrationRevision,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<AdministrativeSourceMatch> administrativeSources) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<AdministrativeSourceMatch> administrativeSources,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String preparedRoutePolicy) {
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List<String> wholeSourceCodes,
+            List<Query> queries, Map<String,String> scopeNotes, List<ArchitectureFragmentMatch> architectureFragments,
+            String publicAdministrationRevision, List<AdministrativeSourceMatch> administrativeSources) {
+        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, architectureFragments,
+                publicAdministrationRevision, administrativeSources, null);
+    }
     public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List<String> wholeSourceCodes,
             List<Query> queries, Map<String,String> scopeNotes, List<ArchitectureFragmentMatch> architectureFragments) {
         this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, architectureFragments, null, List.of());
     }
     public CandidateRetrievalPlan withAdministrativeSources(String revision,List<AdministrativeSourceMatch> matches) {
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
-                architectureFragments, revision, matches);
+                architectureFragments, revision, matches, preparedRoutePolicy);
+    }
+    public CandidateRetrievalPlan withCompletePreparedRoutes() {
+        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
+                architectureFragments, publicAdministrationRevision, administrativeSources, COMPLETE_PREPARED_ROUTES);
     }
     public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
             List<String> wholeSourceCodes, List<Query> queries, Map<String,String> scopeNotes) {
@@ -40,6 +51,8 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public static final String WORKFLOW_REVIEW_POLICY = "source-duty-candidates-v7";
     public static final String OPERATIONAL_REVIEW_POLICY = "source-duty-candidates-v8";
     public static final String DECISION_POLARITY_POLICY = "source-duty-candidates-v9";
+    public static final String COMPLETE_PREPARED_ROUTES = "complete-prepared-routes-v1";
+    public boolean completesPreparedRoutes() { return COMPLETE_PREPARED_ROUTES.equals(preparedRoutePolicy); }
     public boolean reviewsDecisionPolarity() { return DECISION_POLARITY_POLICY.equals(policy); }
     public boolean reviewsOperationalDesign() { return OPERATIONAL_REVIEW_POLICY.equals(policy) || reviewsDecisionPolarity(); }
     public boolean prioritizesWorkflowReview() { return WORKFLOW_REVIEW_POLICY.equals(policy) || reviewsOperationalDesign(); }
@@ -63,6 +76,8 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     }
 
     public CandidateRetrievalPlan {
+        if (preparedRoutePolicy != null && (!COMPLETE_PREPARED_ROUTES.equals(preparedRoutePolicy) || !reviewsDuties(policy)))
+            throw new IllegalArgumentException("Unknown prepared relation route policy");
         AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);
         administrativeSources = administrativeSources == null ? List.of() : List.copyOf(administrativeSources);
         if (administrativeSources.size() > 12 || (publicAdministrationRevision == null && !administrativeSources.isEmpty()))

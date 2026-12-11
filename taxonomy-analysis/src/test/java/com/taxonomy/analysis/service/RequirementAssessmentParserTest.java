@@ -344,7 +344,7 @@ class RequirementAssessmentParserTest {
                 .replace("\"S3\"", "\"S11\"").replace("[5,6]", "[21,22]").replace("[10,11]", "[26,27]");
         assertEquals(sentence, parse(response(extended), longer).nodeAssessments().get("BP").getFirst().duty().quote());
         var schema = JSON.valueToTree(AssessmentCompletion.forRoot("BP", longer, 1000).schema());
-        assertEquals("S11", schema.at("/$defs/duty/anyOf/1/properties/quote/enum/10").asString());
+        assertEquals("S11", schema.at("/$defs/duty/anyOf/1/properties/quote/anyOf/0/enum/10").asString());
         assertTrue(schema.at("/$defs/sourceRange/anyOf").valueStream().anyMatch(x -> x.path("type").asString().equals("string")));
     }
 
@@ -480,6 +480,37 @@ class RequirementAssessmentParserTest {
         duty.putNull("condition");
         duty.put("requiredEvidence", "Speicherung prüfen.");
         return JSON.writeValueAsString(claim);
+    }
+
+    @Test
+    void selectedAtomicClauseUsesOriginalOffsetsWithoutEchoingTheDutyText() throws Exception {
+        String source = "Das Amt muss die Akte speichern und bei Bedarf die Akte freigeben.";
+        String selected = selectedClaim(source, source, "[8,13]");
+        var wire = (tools.jackson.databind.node.ObjectNode) JSON.readTree(selected);
+        var duty = (tools.jackson.databind.node.ObjectNode) wire.get("duty");
+        duty.put("object", "[10,11]");
+        duty.put("condition", "[8,9]");
+        String reply = response(JSON.writeValueAsString(wire));
+
+        var parsed = parse(reply, source);
+        var claim = parsed.nodeAssessments().get("BP").getFirst().duty();
+        assertEquals("bei Bedarf die Akte freigeben.", claim.quote());
+        assertEquals("die Akte", claim.object());
+        assertEquals("bei Bedarf", claim.condition());
+        assertEquals(source.indexOf("bei Bedarf"), claim.selection().quoteStart());
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parsed.nodeAssessments(), null, "");
+        register.requireSource(source);
+        assertEquals(claim.quote(), register.duties().stream()
+                .filter(item -> item.origin() == com.taxonomy.dto.RequirementDuty.Origin.MODEL)
+                .findFirst().orElseThrow().span().exactText());
+
+        for (String invalid : List.of(reply.replace("[8,13]", "[13,8]"),
+                reply.replace("[8,13]", "[8,14]"), reply.replace("[10,11]", "[4,5]"),
+                reply.replace("[8,9]", "[7,9]")))
+            assertThrows(IllegalArgumentException.class, () -> parse(invalid, source));
+        String crossed = "Das Amt muss die Akte speichern. Bei Bedarf die Akte freigeben.";
+        assertThrows(IllegalArgumentException.class,
+                () -> parse(response(selectedClaim(crossed, crossed, "[6,9]")), crossed));
     }
 
     private static String response(String claims) {

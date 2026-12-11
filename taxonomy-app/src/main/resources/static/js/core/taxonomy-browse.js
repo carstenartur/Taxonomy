@@ -56,8 +56,23 @@
         if (interactiveCb) {
             interactiveCb.addEventListener('change', function () {
                 S.interactiveMode = interactiveCb.checked;
+                explainExecutionMode();
             });
         }
+
+        const executionMode = document.getElementById('analysisExecutionMode');
+        function explainExecutionMode() {
+            const hint = document.getElementById('analysisExecutionHint');
+            if (executionMode) executionMode.disabled = interactiveCb?.checked === true;
+            if (hint && executionMode) hint.textContent = t(interactiveCb?.checked ? 'analysis.execution.interactiveHint'
+                : executionMode.value === 'EXHAUSTIVE' ? 'analysis.execution.exhaustiveHint' : 'analysis.execution.targetedHint');
+        }
+        executionMode?.addEventListener('change', explainExecutionMode);
+        document.addEventListener('taxonomy:analysis-draft-restored', function () {
+            // The dynamically loaded transport restores these controls in a later listener.
+            Promise.resolve().then(explainExecutionMode);
+        });
+        explainExecutionMode();
 
         document.getElementById('expandAll').addEventListener('click', expandAll);
         document.getElementById('collapseAll').addEventListener('click', collapseAll);

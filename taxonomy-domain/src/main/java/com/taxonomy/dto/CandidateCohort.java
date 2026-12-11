@@ -49,6 +49,10 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
         return reviewPolicy(retrievalPlan);
     }
     public static String reviewPolicy(CandidateRetrievalPlan plan) {
+        String base = baseReviewPolicy(plan);
+        return plan.completesPreparedRoutes() ? base + "/" + CandidateRetrievalPlan.COMPLETE_PREPARED_ROUTES : base;
+    }
+    private static String baseReviewPolicy(CandidateRetrievalPlan plan) {
         if (plan.reviewsDecisionPolarity()) return DECISION_POLARITY_POLICY;
         if (plan.reviewsOperationalDesign()) return OPERATIONAL_REVIEW_POLICY;
         if (plan.ranksAdjacentPassages()) return ADJACENT_TARGET_REVIEW_POLICY;
@@ -58,6 +62,8 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
         return plan.reviewsDuties() ? DUTY_REVIEW_POLICY : PASSAGE_REVIEW_POLICY;
     }
     public static boolean isReviewPolicy(String policy) {
+        String suffix = "/" + CandidateRetrievalPlan.COMPLETE_PREPARED_ROUTES;
+        if (policy != null && policy.endsWith(suffix)) policy = policy.substring(0, policy.length() - suffix.length());
         return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy)
                 || DUTY_REVIEW_POLICY.equals(policy) || SHARED_CONTEXT_REVIEW_POLICY.equals(policy)
                 || RANKED_TARGET_REVIEW_POLICY.equals(policy) || COMPACT_TARGET_REVIEW_POLICY.equals(policy)

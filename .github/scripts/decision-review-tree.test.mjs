@@ -30,6 +30,13 @@ test('qualitative mode is explicit and a recorded empty cohort remains a review'
     assert.ok(current(null,report));
     assert.equal(projection.project(nodes,current(0,null)).summary,'views.review.summary 0 0 0 0');
 });
+test('complete prepared-route reports retain qualitative review in archived records without a cohort field', () => {
+    const complete = {...report, policy:policy + '/complete-prepared-routes-v1'};
+    assert.ok(current(null,complete));
+    assert.equal(current(null,{...report,policy:policy + '/unrecognized-routing'}),null);
+    assert.equal(current(null,{...report,policy:'foreign/complete-prepared-routes-v1'}),null);
+    assert.equal(projection.project(nodes,current(null,complete)).summary,'views.review.summaryUnknown 2 1 1');
+});
 test('project reviewed sources, both relation endpoints and navigation ancestors, retaining quotes and questions', () => {
     const projected=projection.project(nodes,review,'findings');
     const byCode = new Map(flatten(projected.nodes).map(node => [node.code,node.decisionReview]));

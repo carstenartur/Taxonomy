@@ -119,7 +119,7 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
                 : brief.present() && profile != ProfilePreview.Decision.ASSIGNED ? "REFERENCE_PROFILE_" + profile.name() : null;
         boolean validRules = brief.problem() == null && profile != ProfilePreview.Decision.CONFLICTING_EDITIONS;
         Map<String, Assignment> responsibilities = Map.of();
-        if (definition != null && !model.getCatalogueResponsibilities().isEmpty()) {
+        if (definition != null && hasResponsibilities(model)) {
             var nodes = definitions.analysisNodes(execution.orElseThrow().revision());
             var assigned = ArchitectureResponsibility.forAnalysis(model,
                     com.taxonomy.dsl.model.CatalogueDefinitionResolver.parentLinks(nodes));

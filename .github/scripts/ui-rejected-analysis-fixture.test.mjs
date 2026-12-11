@@ -32,6 +32,7 @@ async function audit(failures, { role = 'USER', method = 'POST', mount = '', bod
 } } = {}) {
   let routeHandler;
   let fulfilled = false;
+  const requestObservers = new Set();
   const request = { method: () => method, url: () => 'http://127.0.0.1:8080' + mount + '/api/analyze',
     postDataJSON: () => body, headers: () => ({ 'x-request-id': 'start-request' }) };
   const route = { request: () => request, fulfill: async response => {
@@ -40,6 +41,12 @@ async function audit(failures, { role = 'USER', method = 'POST', mount = '', bod
     fulfilled = true;
   } };
   const page = {
+    on: (event, listener) => {
+      assert.equal(event, 'request');
+      assert.equal(typeof listener, 'function');
+      requestObservers.add(listener);
+      return page;
+    },
     route: async (matches, handler, options) => {
       assert.equal(matches(new URL(request.url())), true);
       assert.equal(matches(new URL('http://127.0.0.1:8080/api/analysis-continuations/other')), false);
@@ -47,11 +54,16 @@ async function audit(failures, { role = 'USER', method = 'POST', mount = '', bod
       routeHandler = handler;
     },
     locator: selector => ({ scrollIntoViewIfNeeded: async () => {},
-      click: async () => { if (selector === '#analyzeBtn') await routeHandler(route); } }),
+      click: async () => {
+        if (selector !== '#analyzeBtn') return;
+        for (const listener of requestObservers) listener(request);
+        await routeHandler(route);
+      } }),
     waitForFunction: async () => {}
   };
   await runFixtureAndAudit(page, failures, role,
     (condition, message) => assert.ok(condition, message), () => {}, ...Object.values(fixtureImports));
+  assert.equal(requestObservers.size, 1);
   assert.equal(fulfilled, true);
 }
 
@@ -140,16 +152,20 @@ for (const [label, body] of [
   });
 }
 
-test('rejected-analysis evidence waits for the observation before invoking blocking Axe', async () => {
-  const start = flow.indexOf("  passed('rejected analysis finalizes live progress and disables cancellation');");
+test('unconfirmed-analysis evidence waits for the final observation before invoking blocking Axe', async () => {
+  const axe = flow.indexOf("  await runAxe('analysis-error');");
+  const start = flow.lastIndexOf('  await rejectedAnalysis.waitForObservation(page);', axe);
   const endMarker = "  await saveState('analysis-error');";
   const end = flow.indexOf(endMarker, start) + endMarker.length;
-  assert.ok(start >= 0 && end > start);
-  const run = new AsyncFunction('rejectedAnalysis', 'page', 'passed', 'runAxe', 'saveState', flow.slice(start, end));
+  assert.ok(start >= 0 && axe > start && end > axe);
+  const run = new AsyncFunction('rejectedAnalysis', 'page', 'passed', 'runAxe', 'saveState',
+    'assert', 'failedStarts', 'failedContinuation', 'recordFailedStart', flow.slice(start, end));
   let release, observed = false;
   const pending = new Promise(resolve => { release = resolve; });
-  const work = run({ waitForObservation: async () => { await pending; observed = true; } }, {}, () => {},
-    async () => assert.equal(observed, true, 'Axe must not overtake the final recovery observation'), async () => {});
+  const page = {waitForFunction: async () => {}, off: () => {}, locator: () => ({click: async () => {}})};
+  const work = run({ waitForObservation: async () => { await pending; observed = true; } }, page, () => {},
+    async () => assert.equal(observed, true, 'Axe must not overtake the final recovery observation'), async () => {},
+    assert.ok, [{}], continuationId, () => {});
   release();
   await work;
 });
