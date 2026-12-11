@@ -91,6 +91,15 @@ eindeutigen Namen, eine vorhandene Organisations-ID oder einen Pfad wie
 meldet Fehler mit der Zeilennummer. Mit der Bestätigung werden alle Änderungen gemeinsam
 übernommen. Leere Organisationszellen überspringt der Import.
 
+Fehlen IDs im ausgewählten Katalog, können Sie **Unbekannte Taxonomie-IDs überspringen**
+einschalten und die Vorschau erneut prüfen. Die Vorschau nennt die Anzahl und die
+Excel-Zeilennummern aller ausgelassenen Zuordnungen. Nur die gültigen Zuordnungen
+werden übernommen; für ausgelassene Zeilen werden keine Organisationselemente angelegt.
+Der Import leitet aus unbekannten IDs weder einen Elternknoten noch eine Ersatzzuständigkeit
+ab. Mehrdeutige IDs oder Organisationsnamen und widersprüchliche Zuordnungen müssen
+weiterhin geklärt werden. Enthält die Datei danach keine Änderungen, bleibt die Übernahme
+deaktiviert. Bei jeder neu ausgewählten Datei ist die Option zunächst ausgeschaltet.
+
 **Übernahme dieses Snapshots prüfen** startet die ausdrückliche Übernahme einer
 eingefrorenen Analyse. Erstellen Sie bei Bedarf eine private Arbeitskopie und wählen
 Sie **Snapshot-Übernahme prüfen**. Die Vorschau zeigt Quelle, Zielrevision sowie

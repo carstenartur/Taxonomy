@@ -40,6 +40,69 @@ class CatalogueResponsibilityMappingTest {
         assertThat(plan.issues()).extracting(CatalogueResponsibilityMapping.Issue::rowNumber)
                 .containsExactly(6, 7, 8, 9, 10, 15, 16);
         assertThat(plan.newOrganizations()).isEmpty();
+        assertThat(plan.skipped()).isEmpty();
+    }
+
+    @Test
+    void explicitSkipKeepsKnownAssignmentsAndDoesNotCreateOrganizationsForUnknownRows() {
+        var directory = directory(List.of(unit("agency", "Agency", null)),
+                List.of(new CatalogueResponsibility("BP-1017", "agency")), "BP", "BP-1016", "BP-1017");
+        var rows = List.of(
+                new SelectedRow(2, "BP-1001 ACC Friendly and Enemy Situation Assessment", "Unused / New team"),
+                new SelectedRow(3, " bp-1016 Existing catalogue process", "Agency / Planning"),
+                new SelectedRow(4, "BP-1002 ACC Information Requirements and OA Plan Development", "Unused / New team"),
+                new SelectedRow(5, "BP-1017", "agency"));
+
+        var strict = CatalogueResponsibilityMapping.plan(directory, rows);
+        assertThat(strict.issues()).extracting(CatalogueResponsibilityMapping.Issue::rowNumber).containsExactly(2, 4);
+        assertThat(strict.skipped()).isEmpty();
+        assertThat(CatalogueResponsibilityMapping.plan(directory, rows, false)).isEqualTo(strict);
+
+        var plan = CatalogueResponsibilityMapping.plan(directory, rows, true);
+        assertThat(plan.issues()).isEmpty();
+        assertThat(plan.skipped()).containsExactlyElementsOf(strict.issues());
+        assertThat(plan.assignments()).extracting(SetCatalogueResponsibility::code).containsExactly("BP-1016");
+        assertThat(plan.unchanged()).isEqualTo(1);
+        assertThat(plan.newOrganizations()).extracting(ArchitectureOrganization::title).containsExactly("Planning");
+        assertThat(plan.newOrganizations().getFirst().parentId()).isEqualTo("agency");
+        assertThat(plan.changes()).extracting(CatalogueResponsibilityMapping.Change::organization)
+                .containsExactly("Agency / Planning");
+    }
+
+    @Test
+    void onlyUnknownRowsDoNotCreateAssignmentsOrganizationsOrFallbackToTheRoot() {
+        var directory = directory(List.of(), List.of(), "BP", "BP-1000");
+        var plan = CatalogueResponsibilityMapping.plan(directory, List.of(
+                new SelectedRow(8, "BP-1002 ACC Information Requirements and OA Plan Development", "Unused / Child"),
+                new SelectedRow(2, "BP-1001 ACC Friendly and Enemy Situation Assessment", "Unused / Child")), true);
+
+        assertThat(plan.skipped()).extracting(CatalogueResponsibilityMapping.Issue::rowNumber).containsExactly(2, 8);
+        assertThat(plan.skipped()).extracting(CatalogueResponsibilityMapping.Issue::code)
+                .containsOnly("UNKNOWN_TAXONOMY_ID");
+        assertThat(plan.issues()).isEmpty();
+        assertThat(plan.assignments()).isEmpty();
+        assertThat(plan.newOrganizations()).isEmpty();
+        assertThat(plan.changes()).isEmpty();
+        assertThat(plan.unchanged()).isZero();
+    }
+
+    @Test
+    void skipOptionDoesNotSuppressAmbiguousTaxonomyOrganizationsOrConflictingAssignments() {
+        var directory = directory(List.of(unit("ops", "Operations", null),
+                unit("west", "Team", null), unit("east", "Team", null)), List.of(),
+                "BP-1000", "bp-1000", "IP-1000", "CR-1000");
+        var plan = CatalogueResponsibilityMapping.plan(directory, List.of(
+                new SelectedRow(2, "Bp-1000 Mixed case is ambiguous", "Operations"),
+                new SelectedRow(3, "IP-1000", "Team"),
+                new SelectedRow(4, "CR-1000", "Operations"),
+                new SelectedRow(5, "CR-1000", "west"),
+                new SelectedRow(6, "BP-1001 ACC Friendly and Enemy Situation Assessment", "Unused / Child")), true);
+
+        assertThat(plan.issues()).extracting(CatalogueResponsibilityMapping.Issue::code)
+                .containsExactly("AMBIGUOUS_TAXONOMY_ID", "AMBIGUOUS_ORGANIZATION", "CONFLICTING_ASSIGNMENTS");
+        assertThat(plan.skipped()).containsExactly(new CatalogueResponsibilityMapping.Issue(6,
+                "UNKNOWN_TAXONOMY_ID", "BP-1001 ACC Friendly and Enemy Situation Assessment"));
+        assertThat(plan.newOrganizations()).isEmpty();
     }
 
     @Test

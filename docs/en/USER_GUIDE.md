@@ -104,6 +104,14 @@ an existing organization ID, or a path such as `Administration / Personnel`. Rev
 proposed new units and any row errors before applying all changes together. Empty organization
 cells are skipped.
 
+If some IDs are absent from the selected catalogue, enable **Skip unknown taxonomy IDs**
+and preview the assignments again. The preview lists the count and original Excel row
+numbers of all skipped assignments. Only valid assignments are applied; skipped rows
+do not create organizational units. The import does not infer a parent node or a replacement
+responsibility from an unknown ID. Ambiguous IDs or organization names and conflicting
+assignments still require correction. If no changes remain, applying the import stays
+disabled. The option starts unchecked whenever you select a new file.
+
 <a id="analysis-requirement-promotion"></a>
 ## Save an analysis as a project requirement
 

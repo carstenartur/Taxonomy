@@ -29,6 +29,12 @@
                 <input type="checkbox" id="catalogueWorkbookHeader" class="form-check-input" checked/>
                 <label class="form-check-label" for="catalogueWorkbookHeader" th:text="#{responsibility.xlsx.header}">First data row contains column headings</label>
             </div>
+            <div class="form-check mb-2">
+                <input type="checkbox" id="catalogueWorkbookSkipUnknown" class="form-check-input"
+                       aria-describedby="catalogueWorkbookSkipUnknownHelp"/>
+                <label class="form-check-label" for="catalogueWorkbookSkipUnknown" th:text="#{responsibility.xlsx.skipUnknown}">Skip unknown taxonomy IDs</label>
+                <p id="catalogueWorkbookSkipUnknownHelp" class="form-text mb-0" th:text="#{responsibility.xlsx.skipUnknownHelp}">Import assignments with known IDs. Skipped rows stay visible in the preview and are not imported.</p>
+            </div>
             <button id="catalogueWorkbookReview" type="button" class="btn btn-outline-primary btn-sm"
                     th:text="#{responsibility.xlsx.preview}">Preview assignments</button>
         </div>
@@ -37,8 +43,13 @@
             <ul id="catalogueWorkbookUnits" class="small"></ul>
             <p id="catalogueWorkbookChangeSample" class="small mb-1"></p>
             <ul id="catalogueWorkbookChanges" class="small"></ul>
-            <p id="catalogueWorkbookFix" class="small mb-1" th:text="#{responsibility.xlsx.fix}" hidden>Correct the listed rows in Excel and select the file again.</p>
+            <details id="catalogueWorkbookSkippedDetails" class="small mb-2" hidden>
+                <summary id="catalogueWorkbookSkippedSummary" class="fw-semibold"></summary>
+                <ul id="catalogueWorkbookSkipped" class="mt-1 mb-0"></ul>
+            </details>
+            <p id="catalogueWorkbookFix" class="small mb-1" hidden></p>
             <ul id="catalogueWorkbookIssues" class="small text-danger"></ul>
+            <p id="catalogueWorkbookNoChanges" class="small mb-1" th:text="#{responsibility.xlsx.noChanges}" hidden>There are no changes to apply from the remaining rows.</p>
             <button id="catalogueWorkbookApply" type="button" class="btn btn-primary btn-sm"
                     th:text="#{responsibility.xlsx.apply}" disabled>Apply import</button>
         </div>

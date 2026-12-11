@@ -6,11 +6,12 @@
         const el = name => root.querySelector('#catalogueWorkbook' + name);
         const text = (key, ...args) => t('responsibility.xlsx.' + key, ...args);
         const file = el('File'), id = el('Id'), unit = el('Unit'), header = el('Header');
+        const skipUnknown = el('SkipUnknown');
         const review = el('Review'), apply = el('Apply'), status = el('Status');
         let directory, sheet, request, command, applying = false;
 
         function updateControls() {
-            file.disabled = id.disabled = unit.disabled = header.disabled = applying;
+            file.disabled = id.disabled = unit.disabled = header.disabled = skipUnknown.disabled = applying;
             review.disabled = applying || Boolean(request) || !sheet || !unit.value || id.value === unit.value;
             apply.disabled = applying || !command;
         }
@@ -29,6 +30,7 @@
             root.hidden = el('Import').hidden = el('Mapping').hidden = true;
             el('Download').removeAttribute('href');
             file.value = '';
+            skipUnknown.checked = false;
             discardReview();
         }
 
@@ -112,10 +114,22 @@
             sample.textContent = text('changes', result.changes.length, result.changed);
             sample.hidden = !result.changes.length;
             list('Changes', result.changes.map(row => row.code + ' → ' + row.organization));
+            const skipped = result.skipped || [];
+            el('SkippedDetails').hidden = !skipped.length;
+            el('SkippedDetails').open = false;
+            el('SkippedSummary').textContent = text('skippedSummary', skipped.length);
+            list('Skipped', skipped.map(row => text('rowIssue', row.rowNumber,
+                text('issue.' + row.code), row.value || '')));
+            const unknownIssues = result.issues.filter(issue => issue.code === 'UNKNOWN_TAXONOMY_ID');
+            const guidance = [];
+            if (unknownIssues.length) guidance.push(text('fixUnknown'));
+            if (result.issues.length > unknownIssues.length) guidance.push(text('fix'));
+            el('Fix').textContent = guidance.join(' ');
             el('Fix').hidden = !result.issues.length;
             list('Issues', result.issues.map(issue => text('rowIssue', issue.rowNumber,
                 text('issue.' + issue.code), issue.value || '')));
-            command = result.command;
+            command = result.issues.length ? null : result.command;
+            el('NoChanges').hidden = Boolean(command) || Boolean(result.issues.length) || !skipped.length;
             el('Result').hidden = false;
         }
 
@@ -143,20 +157,24 @@
         file.addEventListener('change', () => {
             if (!directory?.editable || applying) return;
             sheet = null;
+            skipUnknown.checked = false;
             el('Mapping').hidden = true;
             discardReview();
             if (file.files[0]) return read(signal => api.inspectCatalogueWorkbook(directory.context, file.files[0], signal),
                 'reading', showSheet);
         });
-        for (const field of [id, unit, header]) field.addEventListener('change', () => {
+        for (const field of [id, unit, header, skipUnknown]) field.addEventListener('change', () => {
+            if (applying) return;
             discardReview();
             if (sheet) showRows();
             if (id.value === unit.value) status.textContent = text('distinct');
+            else if (field === skipUnknown) status.textContent = text('reviewAgain');
         });
         review.addEventListener('click', () => {
             if (review.disabled || !directory?.editable) return;
             discardReview();
-            const selection = {idColumn: Number(id.value), organizationColumn: Number(unit.value), header: header.checked};
+            const selection = {idColumn: Number(id.value), organizationColumn: Number(unit.value), header: header.checked,
+                skipUnknownTaxonomyIds: skipUnknown.checked};
             return read(signal => api.previewCatalogueWorkbook(directory.context, file.files[0], selection, signal),
                 'checking', showReview);
         });

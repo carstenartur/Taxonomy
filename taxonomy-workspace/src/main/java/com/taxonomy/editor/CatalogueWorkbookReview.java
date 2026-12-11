@@ -16,7 +16,8 @@ import java.util.UUID;
 /** Review counts cover the entire worksheet. Only a valid, nonempty review can be accepted. */
 public record CatalogueWorkbookReview(ReviewedCommand command, int changed, int unchanged,
                                       List<String> newOrganizations, List<CatalogueResponsibilityMapping.Issue> issues,
-                                      List<CatalogueResponsibilityMapping.Change> changes) {
+                                      List<CatalogueResponsibilityMapping.Change> changes,
+                                      List<CatalogueResponsibilityMapping.Issue> skipped) {
     public record ReviewedCommand(Context context, Metadata metadata, String kind,
                                   ImportCatalogueResponsibilities catalogueImport) {}
 
@@ -33,6 +34,7 @@ public record CatalogueWorkbookReview(ReviewedCommand command, int changed, int 
                     new ImportCatalogueResponsibilities(mapping.newOrganizations(), mapping.assignments(), generation));
         }
         return new CatalogueWorkbookReview(reviewed, mapping.assignments().size(), mapping.unchanged(),
-                mapping.newOrganizations().stream().map(ArchitectureOrganization::title).toList(), mapping.issues(), mapping.changes());
+                mapping.newOrganizations().stream().map(ArchitectureOrganization::title).toList(), mapping.issues(),
+                mapping.changes(), mapping.skipped());
     }
 }
