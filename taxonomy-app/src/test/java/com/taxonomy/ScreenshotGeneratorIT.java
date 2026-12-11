@@ -21,6 +21,7 @@ import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
@@ -709,10 +710,18 @@ class ScreenshotGeneratorIT {
                         """)));
     }
 
-    /** Runs a standard (non-interactive) analysis and waits up to 120 s for completion. */
+    /** Runs the full catalogue analysis needed by numeric-score screenshots. */
     private void runAnalysis() {
         navigateToTab("analyze");
         waitForAnalysisSource();
+        forceNonInteractiveMode();
+        WebElement executionMode = wait(5).until(
+                ExpectedConditions.elementToBeClickable(By.id("analysisExecutionMode")));
+        js("arguments[0].scrollIntoView({behavior:'instant', block:'center'});", executionMode);
+        Select approach = new Select(executionMode);
+        approach.selectByValue("EXHAUSTIVE");
+        Assertions.assertEquals("EXHAUSTIVE", approach.getFirstSelectedOption().getAttribute("value"),
+                "Numeric-score screenshots require the explicit full catalogue analysis");
         WebElement textarea = driver.findElement(By.id("businessText"));
         js("arguments[0].scrollIntoView({behavior:'instant', block:'center'});", textarea);
         js("arguments[0].value = ''; arguments[0].dispatchEvent(new Event('input'));", textarea);
