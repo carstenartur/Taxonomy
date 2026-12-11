@@ -1,0 +1,441 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>WorkflowPathEvidence.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">WorkflowPathEvidence.java</span></div><h1>WorkflowPathEvidence.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.dto.ArchitectureFragmentMatch.Role;
+import com.taxonomy.dto.RequirementEvidenceRegister.Witness;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/** Joins a source step to a verified transfer by participant, object and final business state. */
+final class WorkflowPathEvidence {
+    private WorkflowPathEvidence() {}
+
+    private static final String AUTHORITY = &quot;(?:director|manager|authority|management|leitung|amtsleitung|vergabestelle|direktion)&quot;;
+    private static final String PANEL = &quot;(?:(?:evaluation |review |assessment )?(?:panel|committee|board)|&quot;
+            + &quot;(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission))&quot;;
+    private static final String REPORT = &quot;(?:(?:evaluation |assessment )?report|(?:bewertungs|wertungs|prüf)?bericht)&quot;;
+    private static final String SIGNABLE_DECISION = &quot;(?:(?:contract )?award decision|(?:zuschlags|vergabe)?entscheidung)&quot;;
+    private static final String DECISION = &quot;(?:&quot; + SIGNABLE_DECISION + &quot;|zuschlag)&quot;;
+    private static final String JOB_ID = &quot;(?:(?:job|request) (?:identifier|id)|auftragskennung|vorgangsnummer)&quot;;
+    private static final String ARTICLE = &quot;(?:(?:the|a|an|an die|der|die|dem|den|das|ein|eine) )?&quot;;
+    private static final String APPROVER = ARTICLE + &quot;(?:(?:responsible|authorized|authorised|procurement|zuständigen?|befugten?) )?&quot; + AUTHORITY;
+    private static final String COMMITTEE = ARTICLE + PANEL;
+<span class="fc" id="L25">    private record Criterion(Pattern actor, Pattern object, Pattern result) {</span>
+        Criterion(String actor, String object, String result) {
+<span class="fc" id="L27">            this(pattern(actor), pattern(ARTICLE + &quot;(?:unique |eindeutige )?&quot; + object), pattern(result));</span>
+<span class="fc" id="L28">        }</span>
+    }
+<span class="fc" id="L30">    private static Pattern pattern(String wording) { return Pattern.compile(&quot;(?iuU)(?:&quot; + wording + &quot;)&quot;); }</span>
+<span class="fc" id="L31">    private static final Criterion SUBMISSION = new Criterion(COMMITTEE, REPORT,</span>
+            ARTICLE + REPORT + &quot; (?:submitted|forwarded|delivered|sent) to &quot; + APPROVER
+            + &quot;|&quot; + ARTICLE + REPORT + &quot; (?:an )?&quot; + APPROVER + &quot; (?:vorgelegt|zugestellt|übermittelt|weitergeleitet)&quot;);
+<span class="fc" id="L34">    private static final Pattern REPORT_RECEIVED = pattern(SUBMISSION.result().pattern()</span>
+            + &quot;|&quot; + APPROVER + &quot; liegt (?:genau )?(?:derselbe|dieser|der) &quot; + REPORT
+            + &quot;(?: mit der (?:begründeten )?(?:zuschlags)?empfehlung)?(?: zur entscheidung)? vor&quot;
+            + &quot;(?:\\. (?:ein|der) zuschlag steht (?:noch )?aus)?&quot;
+            + &quot;|&quot; + APPROVER + &quot; has received (?:the|that|this) &quot; + REPORT);
+<span class="fc" id="L39">    private static final Criterion RETURN = new Criterion(APPROVER, REPORT,</span>
+            ARTICLE + REPORT + &quot; returned to &quot; + COMMITTEE + &quot; for (?:revision|reassessment)&quot;
+            + &quot;|&quot; + ARTICLE + REPORT + &quot; zur (?:überarbeitung|nachbearbeitung|neubewertung) an &quot; + COMMITTEE + &quot; zurückgegeben&quot;);
+<span class="fc" id="L42">    private static final Criterion RECEIPT = new Criterion(ARTICLE + &quot;(?:user|caller|client|benutzer|benutzerin|antragsteller)&quot;, JOB_ID,</span>
+            ARTICLE + JOB_ID + &quot; (?:received by|delivered to) (?:the )?(?:user|caller|client)&quot;
+            + &quot;|(?:der |die )?(?:benutzer|benutzerin|antragsteller) hat (?:die )?&quot; + JOB_ID + &quot; erhalten&quot;);
+<span class="fc" id="L45">    private static final Pattern AUTHORITY_NAME = pattern(&quot;\\b&quot; + AUTHORITY + &quot;\\b&quot;);</span>
+<span class="fc" id="L46">    private static final Pattern REPORT_NAME = pattern(&quot;\\b&quot; + REPORT + &quot;\\b&quot;);</span>
+<span class="fc" id="L47">    private static final Pattern EXPLICIT_RETURN_SENDER = pattern(&quot;,\\s*(?&lt;sender&gt;&quot; + APPROVER + &quot;) returns\\b&quot;);</span>
+<span class="fc" id="L48">    private static final Pattern PANEL_NAME = pattern(&quot;\\b&quot; + PANEL + &quot;\\b&quot;);</span>
+<span class="fc" id="L49">    private static final Pattern USER_NAME = pattern(&quot;\\b(?:user|caller|client|benutzer|benutzerin|antragsteller)\\b&quot;);</span>
+<span class="fc" id="L50">    private static final Pattern SIGNATURE_REQUIRED = pattern(&quot;\\b(?:signs|signed|unterzeichnet(?:e[nrms]?)?)\\b&quot;);</span>
+<span class="fc" id="L51">    private static final Pattern SIGNED_DECISION = pattern(ARTICLE + SIGNABLE_DECISION + &quot; (?:is |ist )?(?:signed|unterzeichnet)&quot;</span>
+            + &quot;|&quot; + ARTICLE + &quot;(?:signed|unterzeichnet(?:e[nrms]?)?) &quot; + SIGNABLE_DECISION);
+    private static final String RECORD = &quot;(?:documented|recorded|written|dokumentiert|schriftlich)&quot;;
+<span class="fc" id="L54">    private static final Pattern RECORD_REQUIRED = pattern(&quot;\\b(?:documents?|records?|written|documented|recorded|(?:schriftlich|dokumentiert)(?:e[nrms]?)?)\\b&quot;);</span>
+<span class="fc" id="L55">    private static final Pattern RECORDED_DECISION = pattern(ARTICLE + SIGNABLE_DECISION + &quot; (?:is |ist )?&quot; + RECORD</span>
+            + &quot;|&quot; + ARTICLE + &quot;(?:recorded|documented|written|(?:schriftlich|dokumentiert)(?:e[nrms]?)?) &quot; + SIGNABLE_DECISION);
+<span class="fc" id="L57">    private static final Pattern RECORDED_AND_SIGNED = pattern(ARTICLE + SIGNABLE_DECISION</span>
+            + &quot; (?:is |ist )?(?:&quot; + RECORD + &quot; (?:and signed|und unterzeichnet)|(?:signed and|unterzeichnet und) &quot; + RECORD + &quot;)&quot;);
+<span class="fc" id="L59">    private static final Pattern GRANT_REQUIRED = pattern(&quot;\\b(?:(?:erteilt|bewirkt)\\s+den\\s+zuschlag|awards? (?:the |a )?contract|contract (?:is )?awarded)\\b&quot;);</span>
+<span class="fc" id="L60">    private static final Pattern CONFIRM_REQUIRED = pattern(&quot;\\bbestätigt\\s+den\\s+zuschlag\\b&quot;);</span>
+<span class="fc" id="L61">    private static final Pattern GRANTED = pattern(&quot;(?:der )?zuschlag (?:ist )?erteilt|(?:the )?contract (?:is )?awarded&quot;);</span>
+<span class="fc" id="L62">    private static final Pattern CONFIRMED = pattern(&quot;(?:der )?zuschlag (?:ist )?bestätigt&quot;);</span>
+<span class="fc" id="L63">    private static final Criterion AWARD = new Criterion(APPROVER, DECISION, SIGNED_DECISION.pattern() + &quot;|&quot;</span>
+<span class="fc" id="L64">            + RECORDED_DECISION.pattern() + &quot;|&quot; + RECORDED_AND_SIGNED.pattern() + &quot;|&quot; + GRANTED.pattern() + &quot;|&quot; + CONFIRMED.pattern());</span>
+<span class="fc" id="L65">    private static final Pattern REJECTION = pattern(&quot;\\b(?:rejects|rejected|rejection|ablehnung|lehnt\\b.+\\bab)\\b&quot;);</span>
+<span class="fc" id="L66">    private static final Pattern NEGATED_GUARD = pattern(&quot;\\b(?:not|never|without|nicht|kein(?:e[nmrs]?)?|ohne)\\b&quot;);</span>
+
+    record Match(RequirementDuty.State state, List&lt;Integer&gt; witnessIndices, List&lt;Integer&gt; prerequisites) {
+<span class="fc" id="L69">        Match(RequirementDuty.State state, List&lt;Integer&gt; witnesses) { this(state, witnesses, List.of()); }</span>
+<span class="fc" id="L70">        Match { witnessIndices = List.copyOf(witnessIndices); prerequisites = List.copyOf(prerequisites); }</span>
+    }
+
+    static Match find(ArchitectureFragmentMatch fragment, Role role, List&lt;RequirementDuty&gt; duties, List&lt;Witness&gt; witnesses, int version) {
+<span class="pc bpc" id="L74" title="1 of 5 branches missed.">        Criterion criterion = switch (role.id()) {</span>
+<span class="fc" id="L75">            case &quot;reportSubmission&quot; -&gt; SUBMISSION;</span>
+<span class="fc" id="L76">            case &quot;documentedAward&quot; -&gt; AWARD;</span>
+<span class="fc" id="L77">            case &quot;returnForRevision&quot; -&gt; RETURN;</span>
+<span class="nc" id="L78">            case &quot;jobReceipt&quot; -&gt; RECEIPT;</span>
+            // Availability, access restrictions and recovery guarantees require evidence beyond a transfer path.
+<span class="fc" id="L80">            default -&gt; null;</span>
+        };
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (criterion == null) return null;</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        var scoped = duties.stream().filter(duty -&gt; duty.origin() == RequirementDuty.Origin.MODEL</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                &amp;&amp; sameClause(role.evidence(), duty.span())</span>
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">                &amp;&amp; role.evidence().exactText().contains(duty.actor()) &amp;&amp; criterion.actor().matcher(duty.actor()).matches()</span>
+<span class="pc bpc" id="L86" title="1 of 4 branches missed.">                &amp;&amp; role.evidence().exactText().contains(duty.object()) &amp;&amp; criterion.object().matcher(duty.object()).matches()).toList();</span>
+        // A contradiction is source evidence in its own right; a successful transfer is not required to retain it.
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        var conflicts = scoped.stream().filter(duty -&gt; duty.state() == RequirementDuty.State.CONFLICT).toList();</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (!conflicts.isEmpty()) return new Match(RequirementDuty.State.CONFLICT,</span>
+<span class="fc" id="L90">                conflicts.stream().flatMap(duty -&gt; duty.witnessIndices().stream()).distinct().sorted().toList());</span>
+        // A bound procurement fragment identifies both processes and the actual report. Free-text
+        // duties alone cannot discharge a submission to a different process or for a different product.
+<span class="fc bfc" id="L93" title="All 4 branches covered.">        if (criterion == SUBMISSION &amp;&amp; fragment.roles().stream().anyMatch(r -&gt; r.id().equals(&quot;evaluation&quot;))) {</span>
+<span class="fc" id="L94">            return checkedSubmission(fragment, role, witnesses, duties);</span>
+        }
+<span class="fc" id="L96">        var matches = scoped.stream().filter(duty -&gt;</span>
+<span class="fc bfc" id="L97" title="All 4 branches covered.">                (duty.state() == RequirementDuty.State.DESIGN_SUPPORTED || duty.state() == RequirementDuty.State.CONDITIONAL)</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">                &amp;&amp; DutyInventory.provesPath(duty, duty.witnessIndices(), witnesses, version))</span>
+<span class="fc" id="L99">                .filter(duty -&gt; {</span>
+<span class="fc" id="L100">                    var end = witnesses.get(duty.witnessIndices().getLast()).confirmedHandoff();</span>
+<span class="fc" id="L101">                    String source = role.evidence().exactText();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                    if (!criterion.result().matcher(end.outputState()).matches()) return false;</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">                    if (criterion == AWARD) return provesDecisionEffect(source, duty, witnesses, fragment.roles().stream()</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">                            .anyMatch(r -&gt; r.id().equals(&quot;returnForRevision&quot;) &amp;&amp; r.reviewRole() != null));</span>
+<span class="pc bpc" id="L105" title="1 of 4 branches missed.">                    var receiver = (criterion == SUBMISSION ? AUTHORITY_NAME : criterion == RECEIPT ? USER_NAME : PANEL_NAME)</span>
+<span class="fc" id="L106">                            .matcher(end.outputState());</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">                    if (!receiver.find() || !source.toLowerCase(java.util.Locale.ROOT)</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                            .contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) return false;</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                    if (criterion != RETURN) return true;</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">                    if (!returnSenderMatches(source, duty.actor())) return false;</span>
+<span class="fc" id="L111">                    var branch = end.branch();</span>
+                    // A report that already exists cannot be returned by producing it again.
+                    // For CONSUMES, information travels from the product to the consuming process.
+<span class="fc" id="L114">                    if (duty.witnessIndices().stream().map(i -&gt; witnesses.get(i).confirmedHandoff())</span>
+<span class="fc bfc" id="L115" title="All 4 branches covered.">                            .anyMatch(h -&gt; &quot;PRODUCES&quot;.equals(h.type())</span>
+<span class="fc bfc" id="L116" title="All 4 branches covered.">                                    || &quot;CONSUMES&quot;.equals(h.type()) &amp;&amp; h.transfer() == h.direction())) return false;</span>
+<span class="pc bpc" id="L117" title="2 of 6 branches missed.">                    return branch != null &amp;&amp; branch.holds() &amp;&amp; source.contains(branch.conditionQuote())</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                            &amp;&amp; branch.conditionQuote().contains(branch.propositionQuote())</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">                            &amp;&amp; AUTHORITY_NAME.matcher(branch.conditionQuote()).find()</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">                            &amp;&amp; !NEGATED_GUARD.matcher(branch.conditionQuote()).find()</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">                            &amp;&amp; REJECTION.matcher(branch.propositionQuote()).find()</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">                            &amp;&amp; returnsSubmittedReport(fragment, duty, witnesses, duties);</span>
+<span class="fc" id="L123">                }).toList();</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        return matches.size() == 1 ? new Match(matches.getFirst().state(), matches.getFirst().witnessIndices()) : null;</span>
+    }
+
+    // Verifiers at opposite ends of one catalogue edge may report the very same operational transition.
+<span class="fc" id="L128">    private record SubmissionTransfer(String actor, String object, FunctionalFlowReview.Step step) {}</span>
+
+    private static Match checkedSubmission(ArchitectureFragmentMatch fragment, Role role, List&lt;Witness&gt; witnesses,
+                                           List&lt;RequirementDuty&gt; duties) {
+<span class="fc" id="L132">        String panel = binding(fragment, &quot;evaluation&quot;), report = binding(fragment, &quot;report&quot;), authority = binding(fragment, &quot;award&quot;);</span>
+<span class="pc bpc" id="L133" title="2 of 8 branches missed.">        if (panel == null || report == null || authority == null || panel.equals(authority)) return null;</span>
+<span class="pc bpc" id="L134" title="4 of 6 branches missed.">        if (duties.stream().anyMatch(d -&gt; sameClause(role.evidence(), d.span()) &amp;&amp; d.state() == RequirementDuty.State.CONFLICT))</span>
+<span class="nc" id="L135">            return null;</span>
+<span class="fc" id="L136">        var span = role.evidence();</span>
+<span class="fc" id="L137">        String source = span.exactText();</span>
+<span class="fc" id="L138">        var starts = new LinkedHashMap&lt;SubmissionTransfer, Integer&gt;();</span>
+<span class="fc" id="L139">        var ends = new LinkedHashMap&lt;SubmissionTransfer, Integer&gt;();</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        for (int i = 0; i &lt; witnesses.size(); i++) {</span>
+<span class="fc" id="L141">            var witness = witnesses.get(i);</span>
+<span class="fc" id="L142">            var location = witness.location();</span>
+<span class="pc bpc" id="L143" title="2 of 4 branches missed.">            if (location.start() == null || location.end() == null</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">                    || !sameClause(span, location.start(), location.end(), witness.quote())) continue;</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">            if (witness.state() == RequirementEvidenceRegister.State.CONFLICT) return null;</span>
+<span class="fc" id="L146">            var h = witness.confirmedHandoff();</span>
+<span class="pc bpc" id="L147" title="1 of 4 branches missed.">            if (h == null || witness.state() != RequirementEvidenceRegister.State.SUPPORTED</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">                    || !sameClauseText(source, h.goalQuote())</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">                    || !source.contains(h.objectQuote())</span>
+<span class="pc bpc" id="L150" title="2 of 4 branches missed.">                    || !SUBMISSION.object().matcher(h.objectQuote()).matches() || !SUBMISSION.actor().matcher(h.actorQuote()).matches()</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">                    || !panelActor(fragment, role, h.actorQuote())) continue;</span>
+<span class="fc" id="L152">            var step = FunctionalFlowReview.step(witness.nodeCode(), h, FunctionalFlowReview.State.CHECKED, &quot;&quot;);</span>
+<span class="fc" id="L153">            var transfer = new SubmissionTransfer(h.actorQuote(), h.objectQuote(), step);</span>
+<span class="pc bpc" id="L154" title="1 of 4 branches missed.">            if (h.position() == RelationSearchModel.Handoff.Position.START &amp;&amp; &quot;PRODUCES&quot;.equals(h.type())</span>
+<span class="pc bpc" id="L155" title="2 of 4 branches missed.">                    &amp;&amp; panel.equals(step.catalogueSourceId()) &amp;&amp; report.equals(step.catalogueTargetId())</span>
+<span class="pc bpc" id="L156" title="2 of 4 branches missed.">                    &amp;&amp; panel.equals(step.sourceId()) &amp;&amp; report.equals(step.targetId())) starts.putIfAbsent(transfer, i);</span>
+<span class="pc bpc" id="L157" title="1 of 4 branches missed.">            if (h.position() == RelationSearchModel.Handoff.Position.END &amp;&amp; &quot;CONSUMES&quot;.equals(h.type())</span>
+<span class="pc bpc" id="L158" title="1 of 4 branches missed.">                    &amp;&amp; authority.equals(step.catalogueSourceId()) &amp;&amp; report.equals(step.catalogueTargetId())</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">                    &amp;&amp; report.equals(step.sourceId()) &amp;&amp; authority.equals(step.targetId())) ends.putIfAbsent(transfer, i);</span>
+        }
+<span class="fc bfc" id="L161" title="All 4 branches covered.">        if (starts.size() != 1 || ends.size() != 1) return null;</span>
+<span class="fc" id="L162">        var start = starts.firstEntry();</span>
+<span class="fc" id="L163">        var end = ends.firstEntry();</span>
+<span class="fc" id="L164">        String delivered = end.getKey().step().outputState();</span>
+<span class="fc" id="L165">        var receiver = AUTHORITY_NAME.matcher(delivered);</span>
+<span class="pc bpc" id="L166" title="1 of 4 branches missed.">        if (!REPORT_RECEIVED.matcher(delivered.strip().replaceFirst(&quot;\\.$&quot;, &quot;&quot;)).matches() || !receiver.find()</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                || !consistentReportNames(List.of(source, start.getKey().object(), start.getKey().step().outputState(), delivered))</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                || !source.toLowerCase(java.util.Locale.ROOT).contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) return null;</span>
+<span class="pc bpc" id="L169" title="2 of 4 branches missed.">        if (!start.getKey().actor().equals(end.getKey().actor()) || !start.getKey().object().equals(end.getKey().object())</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">                || !start.getKey().step().outputState().equals(end.getKey().step().inputState())) return null;</span>
+<span class="fc" id="L171">        return new Match(RequirementDuty.State.DESIGN_SUPPORTED, List.of(start.getValue(), end.getValue()));</span>
+    }
+
+    /** Two substantive operational transitions can occur inside one catalogue function or hand off an existing item.
+     * Keep the confirmed submission as prerequisite evidence and the separately reviewed proposal as the design evidence. */
+    static Match operational(ProcurementWorkflowDesign design, ArchitectureFragmentMatch fragment, Role role,
+                             List&lt;RequirementDuty&gt; duties, List&lt;Witness&gt; witnesses) {
+<span class="pc bpc" id="L178" title="1 of 4 branches missed.">        if (design == null || !design.context().equals(ProcurementWorkflowDesign.scope(design.context().sourceSha256(), fragment)))</span>
+<span class="fc" id="L179">            return null;</span>
+<span class="fc" id="L180">        boolean award = &quot;documentedAward&quot;.equals(role.id());</span>
+<span class="fc bfc" id="L181" title="All 4 branches covered.">        if (!award &amp;&amp; !&quot;returnForRevision&quot;.equals(role.id())) return null;</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        var finding = award ? design.review().decision() : design.review().revision();</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        if (finding.verdict() == ProcurementWorkflowDesign.Verdict.OPEN) return null;</span>
+        // Never let a design proposal override contrary requirements evidence or an optional execution of this same return.
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        for (int i = 0; i &lt; witnesses.size(); i++) {</span>
+<span class="fc" id="L186">            var w = witnesses.get(i);</span>
+<span class="pc bpc" id="L187" title="2 of 4 branches missed.">            if (w.location().start() == null || w.location().end() == null</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">                    || !sameClause(role.evidence(), w.location().start(), w.location().end(), w.quote())) continue;</span>
+<span class="pc bpc" id="L189" title="1 of 4 branches missed.">            boolean optionalReturn = !award &amp;&amp; w.kind() == RequirementEvidenceRegister.Kind.VERIFIED_RELATION</span>
+<span class="pc bpc" id="L190" title="1 of 4 branches missed.">                    &amp;&amp; &quot;CONSUMES&quot;.equals(w.relationType()) &amp;&amp; &quot;OPTIONAL&quot;.equals(w.necessity())</span>
+<span class="pc bpc" id="L191" title="2 of 4 branches missed.">                    &amp;&amp; !w.condition().isEmpty() &amp;&amp; w.condition().equals(design.proposal().revision().conditionQuote())</span>
+<span class="pc bpc" id="L192" title="2 of 4 branches missed.">                    &amp;&amp; ((w.nodeCode().equals(design.context().panel()) &amp;&amp; w.counterparts().contains(design.context().report()))</span>
+<span class="pc bnc" id="L193" title="All 4 branches missed.">                    || (w.nodeCode().equals(design.context().report()) &amp;&amp; w.counterparts().contains(design.context().panel())));</span>
+<span class="pc bpc" id="L194" title="1 of 4 branches missed.">            if (w.state() == RequirementEvidenceRegister.State.CONFLICT || optionalReturn)</span>
+<span class="fc" id="L195">                return new Match(RequirementDuty.State.CONFLICT, List.of(i));</span>
+        }
+<span class="pc bpc" id="L197" title="1 of 2 branches missed.">        if (finding.verdict() == ProcurementWorkflowDesign.Verdict.CONFLICT)</span>
+<span class="nc" id="L198">            return new Match(RequirementDuty.State.CONFLICT, List.of());</span>
+<span class="fc" id="L199">        var submission = fragment.roles().stream().filter(r -&gt; r.id().equals(&quot;reportSubmission&quot;)).findFirst().orElseThrow();</span>
+<span class="fc" id="L200">        var evidence = checkedSubmission(fragment, submission, witnesses, duties);</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">        if (evidence == null) return null;</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        var path = award ? design.proposal().decision() : design.proposal().revision();</span>
+<span class="fc" id="L203">        String source = role.evidence().exactText();</span>
+<span class="pc bpc" id="L204" title="1 of 6 branches missed.">        if (!path.mandatoryWhenApplicable() || path.steps().size() != 2 || !literal(source, path.actorQuote())</span>
+<span class="pc bpc" id="L205" title="2 of 4 branches missed.">                || !APPROVER_PATTERN.matcher(path.actorQuote()).matches() || !literal(source, path.objectQuote())) return null;</span>
+<span class="fc" id="L206">        var first = path.steps().getFirst();</span>
+<span class="fc" id="L207">        var second = path.steps().getLast();</span>
+<span class="fc" id="L208">        var c = design.context();</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (award) {</span>
+<span class="pc bpc" id="L210" title="1 of 4 branches missed.">            if (!path.recipientQuote().isEmpty() || !awardGuard(path, c.revision().exactText())</span>
+<span class="pc bpc" id="L211" title="2 of 4 branches missed.">                    || !first.fromCode().equals(c.authority()) || !first.toCode().equals(c.authority())</span>
+<span class="pc bpc" id="L212" title="1 of 4 branches missed.">                    || !second.fromCode().equals(c.authority()) || !second.toCode().equals(c.authority())</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">                    || first.input() != ProcurementWorkflowDesign.State.SUBMITTED_REPORT_AT_AUTHORITY</span>
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">                    || first.output() != second.input()) return null;</span>
+<span class="fc" id="L215">            var sentence = match(DECISION_EFFECT, source);</span>
+<span class="pc bpc" id="L216" title="2 of 4 branches missed.">            if (sentence == null || !literal(sentence.group(&quot;authority&quot;), path.actorQuote())</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">                    || !literal(sentence.group(&quot;decision&quot;), path.objectQuote())</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">                    || !literal(path.objectQuote(), sentence.group(&quot;decisionHead&quot;))</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">                    || !(path.objectQuote().endsWith(sentence.group(&quot;decisionHead&quot;))</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">                            || sentence.group(&quot;decision&quot;).endsWith(path.objectQuote()))) return null;</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">            var form = SIGNATURE_REQUIRED.matcher(sentence.group(&quot;form&quot;)).find()</span>
+<span class="fc" id="L222">                    ? ProcurementWorkflowDesign.State.DECISION_TO_AWARD_SIGNED : ProcurementWorkflowDesign.State.DECISION_TO_AWARD_RECORDED;</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">            var effect = CONFIRM_REQUIRED.matcher(sentence.group(&quot;effect&quot;)).find()</span>
+<span class="fc" id="L224">                    ? ProcurementWorkflowDesign.State.AWARD_CONFIRMED : ProcurementWorkflowDesign.State.AWARD_GRANTED;</span>
+<span class="fc bfc" id="L225" title="All 4 branches covered.">            return first.output() == form &amp;&amp; second.output() == effect</span>
+<span class="fc" id="L226">                    ? new Match(RequirementDuty.State.DESIGN_SUPPORTED, List.of(), evidence.witnessIndices()) : null;</span>
+        }
+<span class="fc" id="L228">        var clause = match(RETURN_EFFECT, source);</span>
+<span class="pc bpc" id="L229" title="2 of 4 branches missed.">        if (clause == null || !RETURN.object().matcher(path.objectQuote()).matches()</span>
+<span class="pc bpc" id="L230" title="2 of 4 branches missed.">                || !literal(clause.group(&quot;object&quot;), path.objectQuote()) || !literal(clause.group(&quot;guard&quot;), path.actorQuote())</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">                || !returnSenderMatches(source, path.actorQuote())</span>
+<span class="pc bpc" id="L232" title="1 of 4 branches missed.">                || !literal(clause.group(&quot;recipient&quot;), path.recipientQuote()) || !PANEL_NAME.matcher(path.recipientQuote()).find()</span>
+<span class="pc bpc" id="L233" title="1 of 4 branches missed.">                || !Boolean.TRUE.equals(path.conditionHolds()) || !clause.group(&quot;guard&quot;).equals(path.conditionQuote())) return null;</span>
+        // Dispatch can be modelled through the report or directly to the panel with receipt inside that function.
+<span class="fc" id="L235">        String dispatchedTo = first.toCode();</span>
+<span class="pc bpc" id="L236" title="2 of 4 branches missed.">        if (!first.fromCode().equals(c.authority()) || !second.toCode().equals(c.panel())</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">                || !dispatchedTo.equals(second.fromCode())</span>
+<span class="pc bpc" id="L238" title="1 of 4 branches missed.">                || !(dispatchedTo.equals(c.report()) || dispatchedTo.equals(c.panel()))</span>
+<span class="pc bpc" id="L239" title="1 of 2 branches missed.">                || first.input() != ProcurementWorkflowDesign.State.REJECTED_REPORT_AT_AUTHORITY</span>
+<span class="pc bpc" id="L240" title="2 of 4 branches missed.">                || first.output() != ProcurementWorkflowDesign.State.RETURN_DISPATCHED || first.output() != second.input()</span>
+<span class="pc bpc" id="L241" title="1 of 2 branches missed.">                || second.output() != ProcurementWorkflowDesign.State.SAME_REPORT_AT_PANEL_FOR_REVISION) return null;</span>
+<span class="fc" id="L242">        var receipt = checkedReturnReceipt(c, path, evidence, witnesses);</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        return receipt == null ? null : new Match(RequirementDuty.State.CONDITIONAL, List.of(receipt), evidence.witnessIndices());</span>
+    }
+
+    /** The proposed dispatch needs separate evidence that this panel can actually receive the returned report. */
+    private static Integer checkedReturnReceipt(ProcurementWorkflowDesign.Context context, ProcurementWorkflowDesign.Path path,
+                                               Match submission, List&lt;Witness&gt; witnesses) {
+<span class="fc" id="L249">        var receipts = new LinkedHashMap&lt;SubmissionTransfer, Integer&gt;();</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">        for (int i = 0; i &lt; witnesses.size(); i++) {</span>
+<span class="fc" id="L251">            var w = witnesses.get(i);</span>
+<span class="fc" id="L252">            var h = w.confirmedHandoff();</span>
+<span class="pc bpc" id="L253" title="1 of 6 branches missed.">            if (h == null || w.state() != RequirementEvidenceRegister.State.CONDITIONAL || !&quot;REQUIRED&quot;.equals(w.necessity())</span>
+<span class="pc bpc" id="L254" title="2 of 4 branches missed.">                    || w.location().start() == null || w.location().end() == null</span>
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">                    || !sameClause(context.revision(), w.location().start(), w.location().end(), w.quote())</span>
+<span class="pc bpc" id="L256" title="2 of 4 branches missed.">                    || !sameClauseText(context.revision().exactText(), h.goalQuote()) || !&quot;CONSUMES&quot;.equals(h.type())</span>
+<span class="pc bpc" id="L257" title="3 of 6 branches missed.">                    || h.position() != RelationSearchModel.Handoff.Position.END || h.branch() == null || !h.branch().holds()</span>
+<span class="pc bpc" id="L258" title="2 of 4 branches missed.">                    || !path.conditionQuote().equals(h.branch().conditionQuote()) || !w.condition().equals(path.conditionQuote())</span>
+<span class="pc bpc" id="L259" title="1 of 2 branches missed.">                    || !h.branch().conditionQuote().contains(h.branch().propositionQuote())</span>
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">                    || !REJECTION.matcher(h.branch().propositionQuote()).find()) continue;</span>
+<span class="fc" id="L261">            var step = FunctionalFlowReview.step(w.nodeCode(), h, FunctionalFlowReview.State.CONDITIONAL, w.condition());</span>
+<span class="pc bpc" id="L262" title="2 of 4 branches missed.">            if (!context.panel().equals(step.catalogueSourceId()) || !context.report().equals(step.catalogueTargetId())</span>
+<span class="pc bpc" id="L263" title="2 of 4 branches missed.">                    || !context.report().equals(step.sourceId()) || !context.panel().equals(step.targetId())) continue;</span>
+<span class="fc" id="L264">            var actor = AUTHORITY_NAME.matcher(h.actorQuote());</span>
+<span class="fc" id="L265">            var object = RETURN.object().matcher(h.objectQuote());</span>
+<span class="fc" id="L266">            var recipient = PANEL_NAME.matcher(h.outputState());</span>
+<span class="pc bpc" id="L267" title="3 of 6 branches missed.">            if (!actor.find() || !literal(path.actorQuote(), actor.group()) || !object.matches()</span>
+<span class="fc bfc" id="L268" title="All 2 branches covered.">                    || !sameSubmittedReport(submission, witnesses, List.of(context.revision().exactText(),</span>
+<span class="fc" id="L269">                            path.objectQuote(), h.objectQuote(), h.inputState(), h.outputState()))</span>
+<span class="pc bpc" id="L270" title="2 of 4 branches missed.">                    || !literal(context.revision().exactText(), h.objectQuote()) || !RETURN.result().matcher(h.outputState()).matches()</span>
+<span class="pc bpc" id="L271" title="1 of 2 branches missed.">                    || !recipient.find() || !path.recipientQuote().toLowerCase(java.util.Locale.ROOT)</span>
+<span class="pc bpc" id="L272" title="1 of 2 branches missed.">                    .contains(recipient.group().toLowerCase(java.util.Locale.ROOT))) return null;</span>
+<span class="fc" id="L273">            receipts.putIfAbsent(new SubmissionTransfer(h.actorQuote(), h.objectQuote(), step), i);</span>
+        }
+<span class="fc bfc" id="L275" title="All 2 branches covered.">        return receipts.size() == 1 ? receipts.firstEntry().getValue() : null;</span>
+    }
+
+    private static boolean awardGuard(ProcurementWorkflowDesign.Path path, String rejection) {
+<span class="fc bfc" id="L279" title="All 4 branches covered.">        if (path.conditionQuote().isEmpty()) return path.conditionHolds() == null;</span>
+<span class="fc" id="L280">        var clause = match(RETURN_EFFECT, rejection);</span>
+<span class="pc bpc" id="L281" title="1 of 6 branches missed.">        if (clause == null || !Boolean.FALSE.equals(path.conditionHolds()) || !clause.group(&quot;guard&quot;).equals(path.conditionQuote())) return false;</span>
+<span class="fc" id="L282">        var decidingAuthority = AUTHORITY_NAME.matcher(path.actorQuote());</span>
+<span class="fc" id="L283">        var rejectingAuthority = AUTHORITY_NAME.matcher(clause.group(&quot;guard&quot;));</span>
+<span class="pc bpc" id="L284" title="2 of 6 branches missed.">        return decidingAuthority.find() &amp;&amp; rejectingAuthority.find() &amp;&amp; decidingAuthority.group().equalsIgnoreCase(rejectingAuthority.group());</span>
+    }
+
+<span class="fc" id="L287">    private static final Pattern APPROVER_PATTERN = pattern(APPROVER);</span>
+<span class="fc" id="L288">    private static final List&lt;Pattern&gt; DECISION_EFFECT = List.of(pattern(&quot;(?:erst |nur )?(?&lt;decision&gt;(?:die )?(?&lt;form&gt;dokumentierte|schriftliche|unterzeichnete) &quot;</span>
+            + &quot;(?&lt;decisionHead&gt;entscheidung) (?&lt;authority&gt;(?:der |die |dem )?(?:(?:zuständigen?|befugten?) )?&quot; + AUTHORITY
+            + &quot;)) (?&lt;effect&gt;(?:erteilt|bewirkt|bestätigt) den zuschlag)[.!]?&quot;),
+<span class="fc" id="L291">            pattern(&quot;(?&lt;authority&gt;&quot; + APPROVER + &quot;) (?&lt;form&gt;records|documents|signs) (?&lt;decision&gt;&quot; + ARTICLE</span>
+                    + &quot;(?:contract )?(?&lt;decisionHead&gt;award decision)) and (?&lt;effect&gt;awards (?:the |a )?contract)[.!]?&quot;));
+<span class="fc" id="L293">    private static final List&lt;Pattern&gt; RETURN_EFFECT = List.of(pattern(&quot;(?&lt;guard&gt;lehnt (?:der |die |dem )?(?:(?:zuständigen?|befugten?) )?&quot; + AUTHORITY</span>
+            + &quot; (?:den bericht|die empfehlung) ab),? geht (?&lt;object&gt;(?:der |dieser )&quot; + REPORT
+            + &quot;) zur (?:überarbeitung|nachbearbeitung|neubewertung) (?:zurück )?an (?&lt;recipient&gt;&quot; + COMMITTEE + &quot;)(?: zurück)?[.!]?&quot;),
+<span class="fc" id="L296">            pattern(&quot;(?&lt;guard&gt;(?:if|when) &quot; + APPROVER + &quot; rejects (?:the |its )?(?:recommendation|report)), &quot;</span>
+                    + &quot;(?:it|&quot; + APPROVER + &quot;) returns (?&lt;object&gt;&quot; + ARTICLE + REPORT + &quot;) to (?&lt;recipient&gt;&quot; + COMMITTEE + &quot;) for revision[.!]?&quot;));
+    private static java.util.regex.Matcher match(List&lt;Pattern&gt; patterns, String source) {
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">        for (var pattern : patterns) {</span>
+<span class="fc" id="L300">            var candidate = pattern.matcher(source);</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">            if (candidate.matches()) return candidate;</span>
+<span class="fc" id="L302">        }</span>
+<span class="nc" id="L303">        return null;</span>
+    }
+    private static boolean literal(String text, String quote) {
+<span class="pc bpc" id="L306" title="1 of 2 branches missed.">        if (quote.isBlank()) return false;</span>
+<span class="pc bfc" id="L307" title="All 2 branches covered.">        for (int start = text.indexOf(quote); start &gt;= 0; start = text.indexOf(quote, start + 1)) {</span>
+<span class="fc" id="L308">            int end = start + quote.length();</span>
+<span class="pc bpc" id="L309" title="1 of 4 branches missed.">            if ((start == 0 || !letterOrNumber(text.codePointBefore(start)))</span>
+<span class="pc bpc" id="L310" title="1 of 4 branches missed.">                    &amp;&amp; (end == text.length() || !letterOrNumber(text.codePointAt(end)))) return true;</span>
+        }
+<span class="fc" id="L312">        return false;</span>
+    }
+
+    private static boolean letterOrNumber(int codePoint) {
+<span class="fc" id="L316">        int type = Character.getType(codePoint);</span>
+<span class="pc bpc" id="L317" title="3 of 6 branches missed.">        return Character.isLetterOrDigit(codePoint) || type == Character.LETTER_NUMBER || type == Character.OTHER_NUMBER;</span>
+    }
+
+    private static boolean returnSenderMatches(String source, String actorQuote) {
+<span class="fc" id="L321">        var sender = EXPLICIT_RETURN_SENDER.matcher(source);</span>
+<span class="fc bfc" id="L322" title="All 2 branches covered.">        if (!sender.find()) return true;</span>
+<span class="fc" id="L323">        var namedSender = AUTHORITY_NAME.matcher(sender.group(&quot;sender&quot;));</span>
+<span class="fc" id="L324">        var actor = AUTHORITY_NAME.matcher(actorQuote);</span>
+<span class="pc bpc" id="L325" title="2 of 6 branches missed.">        return namedSender.find() &amp;&amp; actor.find() &amp;&amp; namedSender.group().equalsIgnoreCase(actor.group());</span>
+    }
+
+    /** A generic report reference may refer back to the submitted item. Distinct explicit names require other identity evidence. */
+    private static boolean consistentReportNames(List&lt;String&gt; references) {
+<span class="fc" id="L330">        String specific = null;</span>
+<span class="fc bfc" id="L331" title="All 2 branches covered.">        for (var reference : references) {</span>
+<span class="fc" id="L332">            var names = REPORT_NAME.matcher(reference);</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">            while (names.find()) {</span>
+<span class="fc" id="L334">                String name = names.group();</span>
+<span class="fc bfc" id="L335" title="All 4 branches covered.">                if (name.equalsIgnoreCase(&quot;report&quot;) || name.equalsIgnoreCase(&quot;Bericht&quot;)) continue;</span>
+<span class="fc bfc" id="L336" title="All 4 branches covered.">                if (specific != null &amp;&amp; !specific.equalsIgnoreCase(name)) return false;</span>
+<span class="fc" id="L337">                specific = name;</span>
+<span class="fc" id="L338">            }</span>
+<span class="fc" id="L339">        }</span>
+<span class="fc" id="L340">        return true;</span>
+    }
+
+    private static boolean sameSubmittedReport(Match submission, List&lt;Witness&gt; witnesses, List&lt;String&gt; returned) {
+<span class="fc" id="L344">        var references = new ArrayList&lt;&gt;(returned);</span>
+<span class="fc bfc" id="L345" title="All 2 branches covered.">        for (int index : submission.witnessIndices()) {</span>
+<span class="fc" id="L346">            var transfer = witnesses.get(index).confirmedHandoff();</span>
+<span class="fc" id="L347">            references.add(transfer.goalQuote());</span>
+<span class="fc" id="L348">            references.add(transfer.objectQuote());</span>
+<span class="fc" id="L349">            references.add(transfer.outputState());</span>
+<span class="fc" id="L350">        }</span>
+<span class="fc" id="L351">        return consistentReportNames(references);</span>
+    }
+
+    private static boolean returnsSubmittedReport(ArchitectureFragmentMatch fragment, RequirementDuty duty,
+                                                  List&lt;Witness&gt; witnesses, List&lt;RequirementDuty&gt; duties) {
+<span class="pc bpc" id="L356" title="1 of 4 branches missed.">        var submission = fragment.roles().stream().filter(r -&gt; r.id().equals(&quot;reportSubmission&quot;) &amp;&amp; r.reviewRole() != null)</span>
+<span class="fc" id="L357">                .findFirst().orElse(null);</span>
+<span class="fc bfc" id="L358" title="All 2 branches covered.">        if (submission == null) return true; // No earlier submission is specified in this fragment.</span>
+<span class="fc" id="L359">        var submitted = checkedSubmission(fragment, submission, witnesses, duties);</span>
+<span class="pc bpc" id="L360" title="1 of 2 branches missed.">        if (submitted == null) return false;</span>
+<span class="fc" id="L361">        String authority = binding(fragment, &quot;award&quot;), report = binding(fragment, &quot;report&quot;), panel = binding(fragment, &quot;evaluation&quot;);</span>
+<span class="fc" id="L362">        var steps = duty.witnessIndices().stream().map(witnesses::get)</span>
+<span class="fc" id="L363">                .map(w -&gt; FunctionalFlowReview.step(w.nodeCode(), w.confirmedHandoff(), FunctionalFlowReview.State.CONDITIONAL, w.condition()))</span>
+<span class="fc" id="L364">                .toList();</span>
+<span class="fc" id="L365">        var returned = new ArrayList&lt;&gt;(List.of(duty.span().exactText(), duty.object()));</span>
+<span class="fc bfc" id="L366" title="All 2 branches covered.">        for (var step : steps) {</span>
+<span class="fc" id="L367">            returned.add(step.inputState());</span>
+<span class="fc" id="L368">            returned.add(step.outputState());</span>
+<span class="fc" id="L369">        }</span>
+<span class="fc bfc" id="L370" title="All 2 branches covered.">        return sameSubmittedReport(submitted, witnesses, returned)</span>
+<span class="pc bpc" id="L371" title="2 of 4 branches missed.">                &amp;&amp; authority.equals(steps.getFirst().sourceId()) &amp;&amp; panel.equals(steps.getLast().targetId())</span>
+<span class="pc bpc" id="L372" title="1 of 6 branches missed.">                &amp;&amp; steps.stream().anyMatch(step -&gt; report.equals(step.targetId()) || report.equals(step.sourceId()));</span>
+    }
+
+    private static String binding(ArchitectureFragmentMatch fragment, String role) {
+<span class="fc" id="L376">        var codes = fragment.candidates().stream().filter(b -&gt; b.role().equals(role))</span>
+<span class="fc" id="L377">                .map(ArchitectureFragmentMatch.Binding::code).distinct().toList();</span>
+<span class="fc bfc" id="L378" title="All 2 branches covered.">        return codes.size() == 1 ? codes.getFirst() : null;</span>
+    }
+
+    private static boolean panelActor(ArchitectureFragmentMatch fragment, Role submission, String actor) {
+<span class="fc bfc" id="L382" title="All 2 branches covered.">        if (submission.evidence().exactText().contains(actor)) return true;</span>
+<span class="pc bpc" id="L383" title="1 of 2 branches missed.">        if (!submission.evidence().exactText().matches(&quot;(?isu)^(?:es|it)\\s+.*&quot;)) return false;</span>
+<span class="pc bpc" id="L384" title="1 of 2 branches missed.">        return fragment.roles().stream().filter(r -&gt; r.id().equals(&quot;evaluation&quot;)</span>
+<span class="pc bpc" id="L385" title="1 of 2 branches missed.">                &amp;&amp; r.finding() == ArchitectureFragmentMatch.Finding.PRESENT).map(Role::evidence)</span>
+<span class="pc bpc" id="L386" title="2 of 4 branches missed.">                .anyMatch(span -&gt; span.end() &lt;= submission.evidence().start() &amp;&amp; submission.evidence().start() - span.end() &lt;= 1</span>
+<span class="pc bpc" id="L387" title="1 of 2 branches missed.">                        &amp;&amp; span.exactText().contains(actor));</span>
+    }
+
+    private static final String POSITIVE_DECISION = ARTICLE + &quot;(?:positive (?:zuschlags|vergabe)?entscheidung|&quot;
+            + &quot;entscheidung (?:für den zuschlag|zur zuschlagserteilung)|(?:affirmative|positive|favo(?:u)?rable) (?:contract )?award decision|decision to award(?: the contract)?)&quot;;
+<span class="fc" id="L392">    private static final Pattern POSITIVE_RECORD = pattern(POSITIVE_DECISION + &quot; (?:is |ist )?&quot; + RECORD);</span>
+<span class="fc" id="L393">    private static final Pattern POSITIVE_SIGNATURE = pattern(POSITIVE_DECISION + &quot; (?:is |ist )?(?:signed|unterzeichnet)&quot;);</span>
+<span class="fc" id="L394">    private static final Pattern POSITIVE_BOTH = pattern(POSITIVE_DECISION + &quot; (?:is |ist )?(?:&quot; + RECORD</span>
+            + &quot; (?:and signed|und unterzeichnet)|(?:signed and|unterzeichnet und) &quot; + RECORD + &quot;)&quot;);
+
+    private static boolean provesDecisionEffect(String source, RequirementDuty duty, List&lt;Witness&gt; witnesses, boolean rejectionAlternative) {
+<span class="fc" id="L398">        boolean needsSignature = SIGNATURE_REQUIRED.matcher(source).find();</span>
+<span class="fc" id="L399">        boolean needsRecord = RECORD_REQUIRED.matcher(source).find();</span>
+<span class="fc bfc" id="L400" title="All 4 branches covered.">        if (!needsRecord &amp;&amp; !needsSignature) return false;</span>
+<span class="fc" id="L401">        boolean grant = GRANT_REQUIRED.matcher(source).find(), confirm = CONFIRM_REQUIRED.matcher(source).find();</span>
+<span class="pc bpc" id="L402" title="1 of 4 branches missed.">        if (grant &amp;&amp; confirm) return false;</span>
+<span class="fc" id="L403">        String previous = &quot;&quot;;</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">        for (int index : duty.witnessIndices()) {</span>
+<span class="fc" id="L405">            var handoff = witnesses.get(index).confirmedHandoff();</span>
+<span class="pc bpc" id="L406" title="3 of 6 branches missed.">            if (rejectionAlternative &amp;&amp; handoff.branch() != null &amp;&amp; handoff.branch().holds()</span>
+<span class="nc bnc" id="L407" title="All 2 branches missed.">                    &amp;&amp; REJECTION.matcher(handoff.branch().propositionQuote()).find()) return false;</span>
+<span class="fc" id="L408">            String state = handoff.outputState();</span>
+<span class="fc bfc" id="L409" title="All 4 branches covered.">            if ((GRANTED.matcher(state).matches() || CONFIRMED.matcher(state).matches())</span>
+<span class="fc bfc" id="L410" title="All 2 branches covered.">                    &amp;&amp; !decisionState(previous, needsSignature, needsRecord, rejectionAlternative)) return false;</span>
+<span class="fc" id="L411">            previous = state;</span>
+<span class="fc" id="L412">        }</span>
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        if (grant) return GRANTED.matcher(previous).matches();</span>
+<span class="fc bfc" id="L414" title="All 2 branches covered.">        if (confirm) return CONFIRMED.matcher(previous).matches();</span>
+<span class="fc" id="L415">        return decisionState(previous, needsSignature, needsRecord, false);</span>
+    }
+
+    private static boolean decisionState(String state, boolean needsSignature, boolean needsRecord, boolean positiveRequired) {
+<span class="pc bpc" id="L419" title="1 of 2 branches missed.">        if (POSITIVE_BOTH.matcher(state).matches()) return true;</span>
+<span class="pc bpc" id="L420" title="1 of 4 branches missed.">        if (!positiveRequired &amp;&amp; RECORDED_AND_SIGNED.matcher(state).matches()) return true;</span>
+<span class="pc bpc" id="L421" title="1 of 4 branches missed.">        if (needsSignature &amp;&amp; needsRecord) return false;</span>
+<span class="pc bpc" id="L422" title="1 of 6 branches missed.">        boolean positive = needsSignature ? POSITIVE_SIGNATURE.matcher(state).matches() : needsRecord &amp;&amp; POSITIVE_RECORD.matcher(state).matches();</span>
+<span class="pc bpc" id="L423" title="1 of 4 branches missed.">        if (positiveRequired || positive) return positive;</span>
+<span class="fc bfc" id="L424" title="All 2 branches covered.">        return needsSignature ? SIGNED_DECISION.matcher(state).matches()</span>
+<span class="pc bpc" id="L425" title="1 of 4 branches missed.">                : needsRecord &amp;&amp; RECORDED_DECISION.matcher(state).matches();</span>
+    }
+
+    private static boolean sameClause(SourceSpan source, SourceSpan duty) {
+<span class="fc" id="L429">        return sameClause(source, duty.start(), duty.end(), duty.exactText());</span>
+    }
+
+    private static boolean sameClause(SourceSpan source, int start, int end, String text) {
+<span class="pc bpc" id="L433" title="1 of 6 branches missed.">        return source.start() == start &amp;&amp; end - start == text.length() &amp;&amp; sameClauseText(source.exactText(), text);</span>
+    }
+
+    private static boolean sameClauseText(String source, String quote) {
+<span class="fc bfc" id="L437" title="All 4 branches covered.">        return source.equals(quote) || source.length() == quote.length() + 1</span>
+<span class="pc bpc" id="L438" title="2 of 4 branches missed.">                &amp;&amp; &quot;.!;&quot;.indexOf(source.charAt(source.length() - 1)) &gt;= 0 &amp;&amp; source.startsWith(quote);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

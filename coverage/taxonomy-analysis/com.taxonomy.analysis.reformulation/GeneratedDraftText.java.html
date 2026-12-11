@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GeneratedDraftText.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">GeneratedDraftText.java</span></div><h1>GeneratedDraftText.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.taxonomy.reformulation.DecisionAnswer;
+import com.taxonomy.reformulation.DecisionQuestion;
+import com.taxonomy.reformulation.ReformulationBaseline;
+import com.taxonomy.reformulation.Statement;
+import com.taxonomy.reformulation.ValidationReport;
+
+import java.text.BreakIterator;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Editable generated text. Sections and source references carry the separate synthesis evidence. */
+final class GeneratedDraftText {
+<span class="fc" id="L23">    private static final Set&lt;String&gt; ABBREVIATED_TITLES = Set.of(&quot;dr&quot;, &quot;prof&quot;, &quot;dipl&quot;, &quot;priv&quot;, &quot;mr&quot;, &quot;mrs&quot;, &quot;ms&quot;, &quot;jr&quot;, &quot;sr&quot;, &quot;lieut&quot;, &quot;capt&quot;);</span>
+
+    private GeneratedDraftText() {}
+
+    static String render(ReformulationBaseline baseline, Collection&lt;Statement&gt; statements, Collection&lt;DecisionQuestion&gt; questions,
+                         List&lt;DecisionAnswer&gt; answers, List&lt;ValidationReport.Finding&gt; findings) {
+<span class="fc" id="L29">        String original = baseline.originalText();</span>
+<span class="fc" id="L30">        boolean sourceRejected = originalRejected(original, statements);</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        var provenance = baseline.frozenContext().containsKey(&quot;adoptedLineage&quot;)</span>
+<span class="fc" id="L32">                ? Statement.Provenance.ADOPTED_SOURCE : Statement.Provenance.ORIGINAL;</span>
+<span class="fc" id="L33">        boolean german = baseline.language().equals(&quot;de&quot;);</span>
+<span class="fc" id="L34">        var decisions = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc" id="L35">        var ambiguousReferences = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L36">        questions.forEach(q -&gt; q.referenceIds().forEach(id -&gt; {</span>
+<span class="fc" id="L37">            var prior = decisions.put(id, q);</span>
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">            if (prior != null &amp;&amp; !prior.id().equals(q.id())) ambiguousReferences.add(id);</span>
+<span class="fc" id="L39">        }));</span>
+<span class="fc" id="L40">        var additions = new LinkedHashMap&lt;ModelAddition, SharedParagraph&gt;();</span>
+<span class="fc" id="L41">        var parts = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L42" title="1 of 4 branches missed.">        if (!sourceRejected &amp;&amp; !original.isEmpty()) parts.add(paragraphs(baseline));</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        for (var statement : statements) {</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            if (rejected(statement)) continue;</span>
+<span class="fc bfc" id="L45" title="All 4 branches covered.">            boolean automatic = statement.editingOrigin() != Statement.EditingOrigin.HUMAN &amp;&amp; unqualified(statement);</span>
+<span class="pc bpc" id="L46" title="2 of 6 branches missed.">            if (sourceRejected &amp;&amp; automatic &amp;&amp; statement.wording().equals(original)) continue;</span>
+<span class="pc bpc" id="L47" title="1 of 6 branches missed.">            if (!sourceRejected &amp;&amp; automatic &amp;&amp; statement.provenance() == provenance</span>
+<span class="pc bpc" id="L48" title="1 of 4 branches missed.">                    &amp;&amp; (&quot;UNREVIEWED&quot;.equals(statement.reviewState()) || statement.wording().equals(original))</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">                    &amp;&amp; exactQuote(statement, original)) continue;</span>
+<span class="fc" id="L50">            var text = new StringBuilder(&quot;[&quot;).append(statement.provenance()).append(&quot;] &quot;).append(statement.wording());</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            if (statement.conditionalValidity() != null)</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">                text.append(german ? &quot;\nBedingung: &quot; : &quot;\nCondition: &quot;).append(statement.conditionalValidity());</span>
+<span class="fc" id="L53">            var addition = ModelAddition.from(statement, decisions, ambiguousReferences);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            var writtenDependencies = addition == null ? null : new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            for (String id : statement.questionDependencies()) {</span>
+<span class="fc" id="L56">                var question = decisions.get(id);</span>
+<span class="fc bfc" id="L57" title="All 4 branches covered.">                if (writtenDependencies != null &amp;&amp; !writtenDependencies.add(question.id())) continue;</span>
+<span class="pc bpc" id="L58" title="1 of 4 branches missed.">                text.append(german ? &quot;\nAbhängig von: &quot; : &quot;\nDepends on: &quot;).append(question == null ? id : question.wording());</span>
+<span class="fc" id="L59">            }</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            if (addition != null) {</span>
+<span class="fc" id="L61">                var paragraph = additions.get(addition);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                if (paragraph != null) {</span>
+<span class="fc" id="L63">                    paragraph.links.addAll(statement.architectureLinks());</span>
+<span class="fc" id="L64">                    paragraph.repeated = true;</span>
+<span class="fc" id="L65">                    continue;</span>
+                }
+<span class="fc" id="L67">                additions.put(addition, new SharedParagraph(parts.size(), statement.architectureLinks()));</span>
+            }
+<span class="fc" id="L69">            parts.add(text.toString());</span>
+<span class="fc" id="L70">        }</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        for (var paragraph : additions.values()) {</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            if (paragraph.repeated) {</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                String scopes = (german ? &quot;\nArchitekturbezug: &quot; : &quot;\nArchitecture scope: &quot;) + String.join(&quot;, &quot;, paragraph.links);</span>
+<span class="fc" id="L74">                parts.set(paragraph.index, parts.get(paragraph.index) + scopes);</span>
+            }
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        var activeAnswers = DecisionAnswer.active(answers);</span>
+<span class="fc" id="L78">        var positionsByReference = new HashMap&lt;String, List&lt;Integer&gt;&gt;();</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        for (int position = 0; position &lt; activeAnswers.size(); position++) {</span>
+<span class="fc" id="L80">            var answer = activeAnswers.get(position);</span>
+<span class="fc bfc" id="L81" title="All 4 branches covered.">            if (!answer.values().isEmpty() || answer.otherText() != null)</span>
+<span class="fc" id="L82">                positionsByReference.computeIfAbsent(answer.questionId(), id -&gt; new ArrayList&lt;&gt;()).add(position);</span>
+        }
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        for (var question : questions) {</span>
+<span class="fc" id="L85">            var text = new StringBuilder(&quot;[&quot;).append(question.state()).append(&quot;] &quot;).append(question.wording());</span>
+<span class="fc bfc" id="L86" title="All 4 branches covered.">            if (question.state() == DecisionQuestion.State.OPEN &amp;&amp; !question.answerSchema().options().isEmpty())</span>
+<span class="fc" id="L87">                text.append(&quot; — &quot;).append(String.join(&quot; / &quot;, question.answerSchema().options()));</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            for (var resolution : question.sourceResolutions())</span>
+<span class="fc" id="L89">                text.append(&quot; — Original: &quot;).append(String.join(&quot;, &quot;, resolution.values())).append(&quot; (&quot;).append(resolution.rationale()).append(&quot;)&quot;);</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            for (int position : answerPositions(question, positionsByReference)) {</span>
+<span class="fc" id="L91">                var answer = activeAnswers.get(position);</span>
+<span class="fc" id="L92">                text.append(&quot; — Human decision: &quot;).append(String.join(&quot;, &quot;, answer.values()));</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">                if (answer.otherText() != null) text.append(&quot; — &quot;).append(answer.otherText());</span>
+<span class="fc" id="L94">            }</span>
+<span class="fc" id="L95">            parts.add(text.toString());</span>
+<span class="fc" id="L96">        }</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        findings.stream().filter(f -&gt; f.kind() == ValidationReport.Kind.CONFLICT).distinct()</span>
+<span class="fc" id="L98">                .forEach(f -&gt; parts.add(&quot;[CONFLICT] &quot; + f.message()));</span>
+<span class="fc" id="L99">        return String.join(&quot;\n\n&quot;, parts);</span>
+    }
+
+    private static List&lt;Integer&gt; answerPositions(DecisionQuestion question, Map&lt;String, List&lt;Integer&gt;&gt; positionsByReference) {
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (positionsByReference.isEmpty()) return List.of();</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (question.aliases().isEmpty()) return positionsByReference.getOrDefault(question.id(), List.of());</span>
+<span class="fc" id="L105">        var positions = new ArrayList&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        for (String reference : question.referenceIds()) {</span>
+<span class="fc" id="L107">            var matching = positionsByReference.get(reference);</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">            if (matching != null) positions.addAll(matching);</span>
+<span class="fc" id="L109">        }</span>
+        // Answers to different historical aliases still appear in the original human history order.
+<span class="fc" id="L111">        positions.sort(null);</span>
+<span class="fc" id="L112">        return positions;</span>
+    }
+
+    static boolean originalRejected(String original, Collection&lt;Statement&gt; statements) {
+<span class="fc bfc" id="L116" title="All 4 branches covered.">        return statements.stream().anyMatch(s -&gt; s.provenance().isSource() &amp;&amp; unqualified(s)</span>
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">                &amp;&amp; rejected(s) &amp;&amp; original.equals(s.wording()));</span>
+    }
+
+    static boolean hasParagraphSource(ReformulationBaseline baseline, String body, Collection&lt;Statement&gt; statements) {
+<span class="fc" id="L121">        String projection = paragraphs(baseline);</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">        return !projection.equals(baseline.originalText()) &amp;&amp; !originalRejected(baseline.originalText(), statements)</span>
+<span class="fc bfc" id="L123" title="All 4 branches covered.">                &amp;&amp; (body.equals(projection) || body.startsWith(projection + &quot;\n\n&quot;));</span>
+    }
+
+    // Group only unreviewed machine suggestions with identical evidence and the same resolved decisions.
+    // Independent decisions can have identical wording. Their IDs keep those paragraphs separate.
+<span class="fc" id="L128">    private record ModelAddition(String wording, String condition, List&lt;Statement.SourceSpan&gt; spans, List&lt;String&gt; decisions) {</span>
+        static ModelAddition from(Statement s, Map&lt;String, DecisionQuestion&gt; questions, Set&lt;String&gt; ambiguousReferences) {
+<span class="fc bfc" id="L130" title="All 4 branches covered.">            if (s.provenance() != Statement.Provenance.MODEL_ADDITION || s.editingOrigin() != Statement.EditingOrigin.MODEL</span>
+<span class="pc bpc" id="L131" title="1 of 4 branches missed.">                    || !&quot;UNREVIEWED&quot;.equals(s.reviewState()) || s.architectureLinks().isEmpty()</span>
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">                    || !questions.keySet().containsAll(s.questionDependencies())</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">                    || s.questionDependencies().stream().anyMatch(ambiguousReferences::contains)) return null;</span>
+<span class="fc" id="L134">            return new ModelAddition(s.wording(), s.conditionalValidity(), s.sourceSpans(),</span>
+<span class="fc" id="L135">                    s.questionDependencies().stream().map(id -&gt; questions.get(id).id()).distinct().sorted().toList());</span>
+        }
+    }
+
+    private static final class SharedParagraph {
+        final int index;
+        final LinkedHashSet&lt;String&gt; links;
+        boolean repeated;
+<span class="fc" id="L143">        SharedParagraph(int index, List&lt;String&gt; links) {</span>
+<span class="fc" id="L144">            this.index = index;</span>
+<span class="fc" id="L145">            this.links = new LinkedHashSet&lt;&gt;(links);</span>
+<span class="fc" id="L146">        }</span>
+    }
+
+<span class="fc" id="L149">    private static boolean rejected(Statement statement) { return &quot;REJECTED&quot;.equals(statement.reviewState()); }</span>
+
+    private static boolean unqualified(Statement statement) {
+<span class="fc bfc" id="L152" title="All 4 branches covered.">        return statement.conditionalValidity() == null &amp;&amp; statement.questionDependencies().isEmpty();</span>
+    }
+
+    private static boolean exactQuote(Statement statement, String source) {
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (statement.sourceSpans().isEmpty()) return false;</span>
+<span class="fc" id="L157">        int start = statement.sourceSpans().getFirst().start();</span>
+<span class="fc" id="L158">        int end = start;</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        for (var span : statement.sourceSpans()) {</span>
+<span class="pc bpc" id="L160" title="2 of 4 branches missed.">            if (span.start() != end || !span.matches(source)) return false;</span>
+<span class="fc" id="L161">            end = span.end();</span>
+<span class="fc" id="L162">        }</span>
+<span class="fc" id="L163">        return statement.wording().equals(source.substring(start, end));</span>
+    }
+
+    /** Only exchange one plain inline space at a complete sentence boundary for a paragraph break. */
+    private static String paragraphs(ReformulationBaseline baseline) {
+<span class="fc" id="L168">        String source = baseline.originalText();</span>
+        // An adopted requirement is already authored version evidence, including its layout.
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        if (baseline.frozenContext().containsKey(&quot;adoptedLineage&quot;)) return source;</span>
+<span class="pc bpc" id="L171" title="1 of 6 branches missed.">        if (source.isEmpty() || !Character.isLetter(source.codePointAt(0)) || source.chars().anyMatch(c -&gt;</span>
+<span class="pc bpc" id="L172" title="3 of 8 branches missed.">                c == '\n' || c == '\r' || c == '\t' || &quot;|`&lt;&gt;=[]{}&quot;.indexOf(c) &gt;= 0)) return source;</span>
+<span class="fc" id="L173">        var boundaries = BreakIterator.getSentenceInstance(Locale.forLanguageTag(baseline.language()));</span>
+<span class="fc" id="L174">        boundaries.setText(source);</span>
+<span class="fc" id="L175">        var text = new StringBuilder();</span>
+<span class="fc" id="L176">        int start = 0;</span>
+<span class="pc bpc" id="L177" title="1 of 4 branches missed.">        for (int end = boundaries.next(); end != BreakIterator.DONE &amp;&amp; end &lt; source.length(); end = boundaries.next()) {</span>
+<span class="pc bpc" id="L178" title="3 of 6 branches missed.">            if (end &gt;= 2 &amp;&amp; source.charAt(end - 1) == ' ' &amp;&amp; &quot;.!?&quot;.indexOf(source.charAt(end - 2)) &gt;= 0</span>
+<span class="pc bpc" id="L179" title="1 of 4 branches missed.">                    &amp;&amp; Character.isUpperCase(source.codePointAt(end)) &amp;&amp; !abbreviatedTitleOrInitial(source, end - 2)) {</span>
+<span class="fc" id="L180">                text.append(source, start, end - 1).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L181">                start = end;</span>
+            }
+        }
+<span class="fc" id="L184">        return text.append(source, start, source.length()).toString();</span>
+    }
+
+    private static boolean abbreviatedTitleOrInitial(String source, int punctuation) {
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">        if (source.charAt(punctuation) != '.') return false;</span>
+<span class="fc" id="L189">        int start = punctuation;</span>
+<span class="fc bfc" id="L190" title="All 4 branches covered.">        while (start &gt; 0 &amp;&amp; Character.isLetter(source.charAt(start - 1))) start--;</span>
+<span class="pc bpc" id="L191" title="1 of 2 branches missed.">        if (start == punctuation) return false;</span>
+        // Sentence segmentation can treat Dr., Mrs. or an initial as a sentence end.
+<span class="fc bfc" id="L193" title="All 4 branches covered.">        return punctuation - start &lt;= 3 &amp;&amp; Character.isUpperCase(source.codePointAt(start))</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                || ABBREVIATED_TITLES.contains(source.substring(start, punctuation).toLowerCase(Locale.ROOT));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,373 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ProjectAnalysisJournalRecoveryService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">ProjectAnalysisJournalRecoveryService.java</span></div><h1>ProjectAnalysisJournalRecoveryService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.analysis.recovery.AnalysisContinuationService;
+import com.taxonomy.analysis.recovery.AnalysisContinuationStore;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisRequest;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.portfolio.dto.PortfolioDtos.*;
+import com.taxonomy.portfolio.model.PortfolioAnalysisRecoveryReceipt;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.RequirementAnalysisJobItem;
+import com.taxonomy.portfolio.repository.*;
+import com.taxonomy.workspace.service.WorkspaceActorAccess.AnalysisOwner;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.*;
+
+/** Explicit portfolio handoff to accepted questions from an interrupted, exact-source journal. */
+@Service
+public class ProjectAnalysisJournalRecoveryService {
+<span class="fc" id="L31">    public record Claimed(PortfolioAnalysisWorkQueue.WorkItem work, AnalysisContinuationService.Execution execution) { }</span>
+
+    private static final String SNAPSHOT_DECISION = &quot;This item has a saved snapshot; use its snapshot continuation decision&quot;;
+    private final ProjectPortfolioService projects;
+    private final PortfolioAnalysisPersistenceService persistence;
+    private final RequirementAnalysisJobRepository jobs;
+    private final RequirementAnalysisJobItemRepository items;
+    private final PortfolioAnalysisRecoveryReceiptRepository receipts;
+    private final ProjectAnalysisContinuationService portfolio;
+    private final AnalysisContinuationService continuations;
+    private final AnalysisContinuationStore journals;
+    private final PortfolioJsonCodec json;
+    private final String transport;
+    private final TransactionTemplate rollbackCleanup;
+    private final TransactionTemplate journalObservation;
+
+    public ProjectAnalysisJournalRecoveryService(ProjectPortfolioService projects, PortfolioAnalysisPersistenceService persistence,
+            RequirementAnalysisJobRepository jobs, RequirementAnalysisJobItemRepository items,
+            PortfolioAnalysisRecoveryReceiptRepository receipts, ProjectAnalysisContinuationService portfolio,
+            AnalysisContinuationService continuations, AnalysisContinuationStore journals, PortfolioJsonCodec json,
+            PlatformTransactionManager transactions,
+<span class="fc" id="L52">            @Value(&quot;${taxonomy.analysis.transport.mode:local}&quot;) String transport) {</span>
+<span class="fc" id="L53">        this.projects = projects; this.persistence = persistence; this.jobs = jobs; this.items = items;</span>
+<span class="fc" id="L54">        this.receipts = receipts; this.portfolio = portfolio; this.continuations = continuations;</span>
+<span class="fc" id="L55">        this.journals = journals; this.json = json; this.transport = transport;</span>
+<span class="fc" id="L56">        rollbackCleanup = new TransactionTemplate(transactions);</span>
+<span class="fc" id="L57">        rollbackCleanup.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);</span>
+<span class="fc" id="L58">        journalObservation = new TransactionTemplate(transactions);</span>
+<span class="fc" id="L59">        journalObservation.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);</span>
+<span class="fc" id="L60">    }</span>
+
+    @Transactional
+    public AnalysisJournalRecoveryView read(String jobId, Long projectId, Long itemId,
+            String username, WorkspaceContext context, AnalysisOwner owner) {
+<span class="fc" id="L65">        projects.requireProject(projectId, username, context);</span>
+<span class="fc" id="L66">        var item = item(jobId, projectId, itemId, PortfolioScope.key(username, context), false);</span>
+<span class="fc" id="L67">        String limitation = ownerProblem(username, context, owner);</span>
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">        if (limitation != null) return unavailable(item, limitation);</span>
+<span class="fc" id="L69">        var saved = snapshotInputs(item);</span>
+<span class="fc bfc" id="L70" title="All 4 branches covered.">        if (item.getSnapshotId() != null &amp;&amp; !recoverableSnapshot(item, saved))</span>
+<span class="fc" id="L71">            return unavailable(item, SNAPSHOT_DECISION);</span>
+        AnalysisContinuationStore.Snapshot source;
+        // A worker may have been interrupted before creating its journal. The
+        // store's expected 404 must not mark this enclosing observation rollback-only.
+        // Keep admission/claim lookups in their existing joined transactions.
+<span class="fc" id="L76">        try { source = journalObservation.execute(status -&gt; source(item, context, saved)); }</span>
+<span class="fc" id="L77">        catch (ResponseStatusException absent) {</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">            if (absent.getStatusCode().value() != 404) throw absent;</span>
+<span class="fc" id="L79">            return unavailable(item, &quot;This attempt has no retained local question journal; ordinary retry remains available&quot;);</span>
+<span class="fc" id="L80">        }</span>
+<span class="fc" id="L81">        String problem = problem(item, saved, source, username, context, owner);</span>
+<span class="fc" id="L82">        var next = receipt(item, Math.addExact(item.getAttempt(), 1));</span>
+<span class="fc bfc" id="L83" title="All 4 branches covered.">        boolean queued = next != null &amp;&amp; &quot;QUEUED&quot;.equals(next.getState());</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        var actions = problem == null ? actions(source) : List.&lt;String&gt;of();</span>
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">        if (problem == null &amp;&amp; actions.isEmpty()) problem = &quot;This journal has no supported recovery decision&quot;;</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (queued) problem = &quot;A reviewed recovery decision is queued; no replacement worker has been admitted yet&quot;;</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        String reason = problem == null</span>
+<span class="fc" id="L88">                ? &quot;Recover the original requirement using retained answers; uncertain provider attempts require an explicit question decision&quot;</span>
+<span class="fc" id="L89">                : problem;</span>
+<span class="pc bpc" id="L90" title="1 of 6 branches missed.">        if (!queued &amp;&amp; next != null &amp;&amp; &quot;REJECTED&quot;.equals(next.getState()))</span>
+<span class="fc" id="L91">            reason = &quot;The last recovery admission was rejected: &quot; + next.getErrorMessage() + &quot;. &quot; + reason;</span>
+<span class="fc" id="L92">        return new AnalysisJournalRecoveryView(item.getId(), item.getAttempt(), item.getRequirementVersionId(),</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">                source.recovery().id(), source.recovery().version(), source.recovery().state(), problem == null,</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">                queued, reason, queued ? List.of() : actions, source.recovery().openQuestions());</span>
+    }
+
+    /** Only records intent. The worker atomically acquires both generations before any provider call. */
+    @Transactional
+    public void prepare(String jobId, Long projectId, Long itemId, RecoverAnalysisRequest request,
+            String username, WorkspaceContext context, AnalysisOwner owner) {
+<span class="fc" id="L101">        projects.requireProject(projectId, username, context);</span>
+<span class="fc" id="L102">        requireOwner(username, context, owner);</span>
+<span class="fc" id="L103">        String scope = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L104">        lockJob(jobId, projectId, scope);</span>
+<span class="fc" id="L105">        var item = item(jobId, projectId, itemId, scope, true);</span>
+<span class="fc" id="L106">        var saved = snapshotInputs(item);</span>
+<span class="fc" id="L107">        var source = source(item, context, saved);</span>
+<span class="fc" id="L108">        requireIdentity(item, source, request);</span>
+<span class="fc" id="L109">        String problem = problem(item, saved, source, username, context, owner);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (problem != null) throw PortfolioException.conflict(problem);</span>
+<span class="fc" id="L111">        validateDecision(source, request);</span>
+<span class="fc" id="L112">        requireProvider(item, username, context);</span>
+<span class="fc" id="L113">        String decision = json.write(request);</span>
+<span class="fc" id="L114">        var receipt = receipt(item, Math.addExact(item.getAttempt(), 1));</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        if (receipt == null) receipts.save(new PortfolioAnalysisRecoveryReceipt(item, source.recovery().id(), decision));</span>
+<span class="pc bpc" id="L116" title="2 of 4 branches missed.">        else if (&quot;QUEUED&quot;.equals(receipt.getState()) &amp;&amp; decision.equals(receipt.getDecisionJson())) { /* lost-response replay */ }</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">        else if (&quot;REJECTED&quot;.equals(receipt.getState())) receipt.queue(decision);</span>
+<span class="nc" id="L118">        else throw PortfolioException.conflict(&quot;A different recovery decision is already queued; observe its result before deciding again&quot;);</span>
+<span class="fc" id="L119">        item.getJob().markPending();</span>
+<span class="fc" id="L120">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;String&gt; pending(String jobId, Long projectId, String scope) {
+<span class="fc" id="L124">        return receipts.findByJobIdAndProjectIdAndScopeKeyAndStateOrderByCreatedAtAsc(jobId, projectId, scope, &quot;QUEUED&quot;)</span>
+<span class="fc" id="L125">                .stream().map(PortfolioAnalysisRecoveryReceipt::getId).toList();</span>
+    }
+
+    /** Runs on the worker thread: journal session, portfolio attempt and receipt commit as one handoff. */
+    @Transactional
+    public Claimed claim(String receiptId, AnalysisJobView job, String username, WorkspaceContext context,
+            AnalysisModelBinding model, AnalysisOwner owner) {
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        if (!TransactionSynchronizationManager.isActualTransactionActive()</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">                || !TransactionSynchronizationManager.isSynchronizationActive())</span>
+<span class="nc" id="L134">            throw new IllegalStateException(&quot;A journal handoff requires an active synchronized transaction&quot;);</span>
+<span class="fc" id="L135">        requireOwner(username, context, owner);</span>
+<span class="fc" id="L136">        String scope = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L137">        lockJob(job.id(), job.projectId(), scope);</span>
+<span class="fc" id="L138">        var receipt = receipts.findByIdAndJobIdAndProjectIdAndScopeKey(receiptId, job.id(), job.projectId(), scope)</span>
+<span class="pc" id="L139">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Recovery decision not found&quot;));</span>
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">        if (!&quot;QUEUED&quot;.equals(receipt.getState())) return null;</span>
+<span class="fc" id="L141">        var item = item(job.id(), job.projectId(), receipt.getItemId(), scope, true);</span>
+<span class="fc" id="L142">        requireReceiptSource(receipt, item);</span>
+<span class="fc" id="L143">        var saved = snapshotInputs(item);</span>
+<span class="fc" id="L144">        var source = source(item, context, saved);</span>
+<span class="fc" id="L145">        var decision = json.read(receipt.getDecisionJson(), RecoverAnalysisRequest.class);</span>
+<span class="fc" id="L146">        requireIdentity(item, source, decision);</span>
+<span class="fc" id="L147">        String problem = problem(item, saved, source, username, context, owner);</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">        if (problem != null) throw PortfolioException.conflict(problem);</span>
+<span class="fc" id="L149">        validateDecision(source, decision);</span>
+<span class="fc" id="L150">        requireProvider(item, username, context);</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">        if (!Objects.equals(source.request().getModelBinding(), model))</span>
+<span class="nc" id="L152">            throw PortfolioException.conflict(&quot;The retained model differs from the admitted job model&quot;);</span>
+
+        // The same immutable version is deliberate, even if the requirement's current pointer advanced.
+        // A failed beginPortfolio rolls this increment back together with the journal transaction.
+<span class="fc" id="L156">        item.prepareRetry(item.getRequirementVersion());</span>
+<span class="fc" id="L157">        item.markRunning(Instant.now());</span>
+<span class="pc bpc" id="L158" title="1 of 2 branches missed.">        if (item.getJob().getStatus() != AnalysisStatus.RUNNING) item.getJob().markRunning(Instant.now());</span>
+<span class="fc" id="L159">        var work = new PortfolioAnalysisWorkQueue.WorkItem(item.getId(), item.getJobId(), item.getProjectId(), scope,</span>
+<span class="fc" id="L160">                item.getRequirementId(), item.getRequirement().getRequirementKey(), item.getRequirementVersionId(),</span>
+<span class="fc" id="L161">                item.getRequirementVersion().getVersionNumber(), item.getRequirementVersion().getText(), item.getAttempt(),</span>
+<span class="fc" id="L162">                null, json.readCandidateCohort(item.getCandidateCohortJson()));</span>
+<span class="fc" id="L163">        var request = new AnalysisRequest();</span>
+<span class="fc" id="L164">        request.setBusinessText(work.requirementText());</span>
+<span class="fc" id="L165">        request.setIncludeArchitectureView(true); request.setMaxArchitectureNodes(job.maxArchitectureNodes());</span>
+<span class="fc" id="L166">        request.setProvider(job.provider()); request.setAnalysisLanguage(job.analysisLanguage());</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">        request.setAnalysisReasonLength(job.analysisReasonLength() == null</span>
+<span class="pc" id="L168">                ? com.taxonomy.dto.AnalysisReasonLength.STANDARD : job.analysisReasonLength());</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">        request.setAnalysisScope(model == null ? AnalysisScope.full() : model.scope());</span>
+<span class="fc" id="L170">        request.setResumable(true); request.setContinuationId(decision.continuationId());</span>
+<span class="fc" id="L171">        request.setContinuationVersion(decision.continuationVersion()); request.setContinuationAction(decision.action());</span>
+<span class="fc" id="L172">        request.setContinuationQuestions(decision.questions());</span>
+<span class="fc" id="L173">        var execution = continuations.beginPortfolio(request, username, context, job.maxArchitectureNodes(), model, owner,</span>
+<span class="fc" id="L174">                new AnalysisContinuationService.PortfolioAdmission(work.candidateCohort(), job.provider(), job.providerBinding()));</span>
+        // The caller receives Claimed only after the transaction proxy commits. A failure
+        // during flush/commit would otherwise strand this thread-local journal without a
+        // caller-owned guard. A completed JPA transaction remains bound during afterCompletion,
+        // so settlement must use a fresh transaction. The rolled-back token cannot change the
+        // retained journal; Execution.close also clears the local session before settlement.
+<span class="fc" id="L180">        TransactionSynchronizationManager.registerSynchronization(</span>
+<span class="fc" id="L181">                new TransactionSynchronization() {</span>
+                    @Override public void afterCompletion(int status) {
+<span class="fc bfc" id="L183" title="All 2 branches covered.">                        if (status == STATUS_COMMITTED) return;</span>
+<span class="fc" id="L184">                        boolean[] closed = {false};</span>
+                        try {
+<span class="fc" id="L186">                            rollbackCleanup.executeWithoutResult(ignored -&gt; {</span>
+<span class="fc" id="L187">                                closed[0] = true;</span>
+<span class="fc" id="L188">                                execution.close();</span>
+<span class="fc" id="L189">                            });</span>
+                        } finally {
+                            // Even a failure to open the cleanup transaction must release the
+                            // worker-local session; durable settlement still uses its own token fence.
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">                            if (!closed[0]) execution.close();</span>
+                        }
+<span class="fc" id="L195">                    }</span>
+                });
+<span class="fc" id="L197">        receipt.claimed();</span>
+<span class="fc" id="L198">        return new Claimed(work, execution);</span>
+    }
+
+    @Transactional
+    public void rejected(String receiptId, String jobId, Long projectId, String scope, String reason) {
+<span class="fc" id="L203">        lockJob(jobId, projectId, scope);</span>
+<span class="fc" id="L204">        receipts.findByIdAndJobIdAndProjectIdAndScopeKey(receiptId, jobId, projectId, scope)</span>
+<span class="fc" id="L205">                .ifPresent(receipt -&gt; receipt.reject(reason));</span>
+<span class="fc" id="L206">    }</span>
+
+    private ContinuationPolicyInputs snapshotInputs(RequirementAnalysisJobItem item) {
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        return item.getSnapshotId() == null ? null : portfolio.requireContinuationInputs(item, item.getSnapshotId());</span>
+    }
+
+    private AnalysisContinuationStore.Snapshot source(RequirementAnalysisJobItem item, WorkspaceContext context,
+            ContinuationPolicyInputs saved) {
+        // A budget continuation increments the portfolio attempt while retaining the original journal.
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        if (item.getSnapshotId() != null) {</span>
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">            if (!recoverableSnapshot(item, saved)) throw PortfolioException.conflict(SNAPSHOT_DECISION);</span>
+<span class="fc" id="L217">            return journals.read(saved.recovery().id(), context);</span>
+        }
+<span class="fc" id="L219">        var previous = receipt(item, item.getAttempt());</span>
+        String id;
+<span class="pc bpc" id="L221" title="1 of 4 branches missed.">        if (previous != null &amp;&amp; &quot;CLAIMED&quot;.equals(previous.getState())) {</span>
+<span class="pc bpc" id="L222" title="1 of 2 branches missed.">            if (!Objects.equals(previous.getRequirementId(), item.getRequirementId())</span>
+<span class="pc bpc" id="L223" title="1 of 2 branches missed.">                    || !Objects.equals(previous.getRequirementVersionId(), item.getRequirementVersionId())</span>
+<span class="pc bpc" id="L224" title="1 of 2 branches missed.">                    || previous.getTargetAttempt() != item.getAttempt())</span>
+<span class="nc" id="L225">                throw PortfolioException.conflict(&quot;The retained recovery source identity changed&quot;);</span>
+<span class="fc" id="L226">            id = previous.getContinuationId();</span>
+<span class="fc" id="L227">        } else id = ProjectAnalysisContinuationService.journalId(item.getScopeKey(), item.getJobId(), item.getId(),</span>
+<span class="fc" id="L228">                item.getRequirementVersionId(), item.getAttempt());</span>
+        // Ownership was admitted and rechecked above. This existing public store method also
+        // validates exact repository/workspace/branch/username and expires only elapsed claims.
+<span class="fc" id="L231">        return journals.read(id, context);</span>
+    }
+
+    private String problem(RequirementAnalysisJobItem item, ContinuationPolicyInputs snapshot,
+            AnalysisContinuationStore.Snapshot source, String username, WorkspaceContext context, AnalysisOwner owner) {
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        if (snapshot != null) {</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">            if (interruptedBudgetCycle(item, snapshot)) {</span>
+                // The old snapshot is only the accepted instruction for this later attempt.
+                // Read and decide the current journal revision, including normal uncertain-outcome bookkeeping.
+<span class="fc bfc" id="L240" title="All 2 branches covered.">                if (source.recovery().version() &lt;= snapshot.recovery().version())</span>
+<span class="fc" id="L241">                    return &quot;The retained journal has no newer interrupted budget cycle for this snapshot&quot;;</span>
+<span class="pc bpc" id="L242" title="1 of 2 branches missed.">            } else if (item.getStatus() != AnalysisStatus.PARTIAL</span>
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">                    || snapshot.recovery().version() != source.recovery().version()</span>
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">                    || !ProjectAnalysisContinuationService.memoryStopped(ContinuationPolicyInputs.from(source.result())))</span>
+<span class="nc" id="L245">                return &quot;The memory-stopped snapshot and the retained journal no longer share the same revision&quot;;</span>
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">            if (!ProjectAnalysisContinuationService.canResumeVersion(snapshot, item.getRequirementVersionId(),</span>
+<span class="fc" id="L247">                    item.getRequirement().getCurrentVersionId()))</span>
+<span class="nc" id="L248">                return &quot;The requirement version changed; start a new analysis for the current version&quot;;</span>
+<span class="pc bpc" id="L249" title="1 of 2 branches missed.">            if (snapshot.relation() != null) {</span>
+<span class="fc" id="L250">                var funding = continuations.portfolioRelationFundingProblem(source.recovery().id(), username, context, owner,</span>
+<span class="fc" id="L251">                        snapshot.relation().budget());</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">                if (funding != null) return funding;</span>
+<span class="fc" id="L253">            }</span>
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">        } else if (!Set.of(AnalysisStatus.RUNNING, AnalysisStatus.FAILED).contains(item.getStatus()))</span>
+<span class="nc" id="L255">            return &quot;Only an interrupted running or failed item without a saved snapshot can recover its journal&quot;;</span>
+<span class="pc bpc" id="L256" title="1 of 2 branches missed.">        if (item.getJob().getStatus() == AnalysisStatus.CANCELLED) return &quot;The analysis job was cancelled&quot;;</span>
+<span class="fc" id="L257">        try { portfolio.rejectCancelledOperation(item); }</span>
+<span class="pc" id="L258">        catch (PortfolioException cancelled) { return cancelled.getMessage(); }</span>
+<span class="pc bpc" id="L259" title="1 of 2 branches missed.">        if (source.clusterOperationId() != null) return &quot;Distributed journal recovery is not supported on this portfolio path&quot;;</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">        if (&quot;RUNNING&quot;.equals(source.recovery().state()))</span>
+<span class="fc" id="L261">            return &quot;The retained worker claim has not expired; observe it and check recovery again after ordinary claim expiry&quot;;</span>
+<span class="pc bpc" id="L262" title="1 of 2 branches missed.">        if (&quot;CANCELLED&quot;.equals(source.recovery().state())) return &quot;The original journal was cancelled&quot;;</span>
+<span class="pc bpc" id="L263" title="1 of 2 branches missed.">        if (!Set.of(&quot;STOPPED&quot;, &quot;PAUSED&quot;, &quot;COMPLETED_WITH_GAPS&quot;).contains(source.recovery().state()))</span>
+<span class="nc" id="L264">            return &quot;The journal is already complete or is not awaiting recovery; completed-result publication requires its own supported handoff&quot;;</span>
+<span class="fc" id="L265">        var saved = source.request();</span>
+<span class="fc" id="L266">        var job = item.getJob();</span>
+<span class="fc" id="L267">        var model = persistence.admittedModel(item.getJobId(), item.getProjectId(), username, context);</span>
+<span class="pc bpc" id="L268" title="1 of 4 branches missed.">        if (saved == null || !Objects.equals(saved.getBusinessText(), item.getRequirementVersion().getText())</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">                || !Objects.equals(saved.getCandidateCohort(), json.readCandidateCohort(item.getCandidateCohortJson()))</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                || !Objects.equals(saved.getModelBinding(), model)</span>
+<span class="pc bpc" id="L271" title="2 of 4 branches missed.">                || !Objects.equals(saved.getAnalysisScope(), model == null ? AnalysisScope.full() : model.scope())</span>
+<span class="pc bpc" id="L272" title="2 of 4 branches missed.">                || !saved.isIncludeArchitectureView() || !Objects.equals(saved.getMaxArchitectureNodes(), job.getMaxArchitectureNodes())</span>
+<span class="pc bpc" id="L273" title="2 of 4 branches missed.">                || job.getProvider() != null &amp;&amp; !Objects.equals(saved.getProvider(), job.getProvider())</span>
+<span class="pc bpc" id="L274" title="2 of 4 branches missed.">                || job.getAnalysisLanguage() != null &amp;&amp; saved.getAnalysisLanguage() != job.getAnalysisLanguage()</span>
+<span class="pc bpc" id="L275" title="1 of 2 branches missed.">                || saved.getAnalysisReasonLength() != (job.getAnalysisReasonLength() == null</span>
+<span class="pc bpc" id="L276" title="1 of 2 branches missed.">                    ? com.taxonomy.dto.AnalysisReasonLength.STANDARD : job.getAnalysisReasonLength()))</span>
+<span class="fc" id="L277">            return &quot;The retained journal differs from the original requirement, model or analysis options&quot;;</span>
+        try {
+<span class="fc" id="L279">            persistence.checkRetainedProviderBindingForRead(item.getProjectId(), item.getJobId(), job.getProvider(),</span>
+<span class="fc" id="L280">                    List.of(new ProjectProviderBinding.Target(item.getRequirementId(), item.getRequirementVersionId())), username, context);</span>
+<span class="pc" id="L281">        } catch (PortfolioException changed) { return changed.getMessage(); }</span>
+<span class="fc" id="L282">        return null;</span>
+    }
+
+    private static boolean recoverableSnapshot(RequirementAnalysisJobItem item, ContinuationPolicyInputs saved) {
+<span class="fc bfc" id="L286" title="All 4 branches covered.">        return ProjectAnalysisContinuationService.memoryStopped(saved) || interruptedBudgetCycle(item, saved);</span>
+    }
+
+    private static boolean interruptedBudgetCycle(RequirementAnalysisJobItem item, ContinuationPolicyInputs saved) {
+        // Ordinary retries clear snapshotId. Only an admitted budget continuation retains its prior
+        // exact-item snapshot while a later attempt runs; stopped snapshots keep their normal decision path.
+<span class="pc bpc" id="L292" title="1 of 4 branches missed.">        return item.getSnapshotId() != null &amp;&amp; item.getAttempt() &gt; 1</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">                &amp;&amp; Set.of(AnalysisStatus.RUNNING, AnalysisStatus.FAILED).contains(item.getStatus())</span>
+<span class="pc bpc" id="L294" title="1 of 2 branches missed.">                &amp;&amp; ProjectAnalysisContinuationService.executionBudgetStopped(saved);</span>
+    }
+
+    private static List&lt;String&gt; actions(AnalysisContinuationStore.Snapshot source) {
+<span class="fc" id="L298">        var actions = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">        if (&quot;STOPPED&quot;.equals(source.recovery().state())</span>
+<span class="pc bpc" id="L300" title="1 of 2 branches missed.">                &amp;&amp; source.recovery().openQuestions().stream().noneMatch(q -&gt; q.outcomeUncertain())) actions.add(&quot;CONTINUE&quot;);</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">        if (!source.recovery().openQuestions().isEmpty()) actions.add(&quot;RETRY&quot;);</span>
+<span class="pc bpc" id="L302" title="1 of 4 branches missed.">        if (source.recovery().openQuestions().stream().anyMatch(q -&gt; !q.skipped())) actions.add(&quot;SKIP&quot;);</span>
+<span class="fc" id="L303">        return List.copyOf(actions);</span>
+    }
+
+    private static void validateDecision(AnalysisContinuationStore.Snapshot source, RecoverAnalysisRequest decision) {
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        if (!actions(source).contains(decision.action()))</span>
+<span class="fc" id="L308">            throw PortfolioException.conflict(&quot;An explicit supported recovery decision is required for this journal state&quot;);</span>
+<span class="fc" id="L309">        var keys = decision.questions();</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">        if (&quot;CONTINUE&quot;.equals(decision.action())) {</span>
+<span class="pc bpc" id="L311" title="1 of 2 branches missed.">            if (!keys.isEmpty()) throw PortfolioException.validation(&quot;CONTINUE cannot replace an explicit question decision&quot;);</span>
+<span class="fc" id="L312">            return;</span>
+        }
+<span class="pc bpc" id="L314" title="2 of 6 branches missed.">        if (keys.isEmpty() || keys.size() &gt; 4096 || new HashSet&lt;&gt;(keys).size() != keys.size()</span>
+<span class="pc bpc" id="L315" title="3 of 6 branches missed.">                || keys.stream().anyMatch(key -&gt; key == null || key.isBlank()))</span>
+<span class="fc" id="L316">            throw PortfolioException.validation(&quot;Select unique open question identities for this recovery decision&quot;);</span>
+<span class="fc" id="L317">        var open = source.recovery().openQuestions().stream().collect(java.util.stream.Collectors.toMap(q -&gt; q.key(), q -&gt; q));</span>
+<span class="pc bpc" id="L318" title="3 of 8 branches missed.">        if (keys.stream().anyMatch(key -&gt; !open.containsKey(key) || &quot;SKIP&quot;.equals(decision.action()) &amp;&amp; open.get(key).skipped()))</span>
+<span class="nc" id="L319">            throw PortfolioException.conflict(&quot;A selected question is not open for this decision&quot;);</span>
+<span class="fc" id="L320">    }</span>
+
+    private static void requireIdentity(RequirementAnalysisJobItem item, AnalysisContinuationStore.Snapshot source,
+            RecoverAnalysisRequest decision) {
+<span class="pc bpc" id="L324" title="2 of 4 branches missed.">        if (decision == null || decision.attempt() != item.getAttempt()</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">                || !Objects.equals(decision.snapshotId(), item.getSnapshotId())</span>
+<span class="fc bfc" id="L326" title="All 2 branches covered.">                || !Objects.equals(decision.requirementVersionId(), item.getRequirementVersionId())</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">                || !Objects.equals(decision.continuationId(), source.recovery().id()))</span>
+<span class="fc" id="L328">            throw PortfolioException.conflict(&quot;The recovery source identity changed; refresh the original item before deciding&quot;);</span>
+<span class="fc bfc" id="L329" title="All 2 branches covered.">        if (!Objects.equals(decision.continuationVersion(), source.recovery().version()))</span>
+<span class="fc" id="L330">            throw PortfolioException.conflict(&quot;A newer journal revision exists; refresh before deciding&quot;);</span>
+<span class="fc" id="L331">    }</span>
+
+    private static void requireReceiptSource(PortfolioAnalysisRecoveryReceipt receipt, RequirementAnalysisJobItem item) {
+<span class="pc bpc" id="L334" title="2 of 4 branches missed.">        if (receipt.getSourceAttempt() != item.getAttempt() || receipt.getTargetAttempt() != Math.addExact(item.getAttempt(), 1)</span>
+<span class="pc bpc" id="L335" title="1 of 2 branches missed.">                || !Objects.equals(receipt.getRequirementId(), item.getRequirementId())</span>
+<span class="pc bpc" id="L336" title="1 of 2 branches missed.">                || !Objects.equals(receipt.getRequirementVersionId(), item.getRequirementVersionId()))</span>
+<span class="nc" id="L337">            throw PortfolioException.conflict(&quot;The queued recovery item or attempt was superseded&quot;);</span>
+<span class="fc" id="L338">    }</span>
+
+    private void requireProvider(RequirementAnalysisJobItem item, String username, WorkspaceContext context) {
+<span class="fc" id="L341">        persistence.requireRetainedProviderBinding(item.getProjectId(), item.getJobId(), item.getJob().getProvider(),</span>
+<span class="fc" id="L342">                List.of(new ProjectProviderBinding.Target(item.getRequirementId(), item.getRequirementVersionId())), username, context);</span>
+<span class="fc" id="L343">    }</span>
+    private PortfolioAnalysisRecoveryReceipt receipt(RequirementAnalysisJobItem item, int attempt) {
+<span class="fc" id="L345">        return receipts.findByIdAndJobIdAndProjectIdAndScopeKey(PortfolioAnalysisRecoveryReceipt.id(item.getId(), attempt),</span>
+<span class="fc" id="L346">                item.getJobId(), item.getProjectId(), item.getScopeKey()).orElse(null);</span>
+    }
+    private void lockJob(String jobId, Long projectId, String scope) {
+<span class="fc" id="L349">        jobs.findByIdAndProjectIdAndScopeKeyForUpdate(jobId, projectId, scope)</span>
+<span class="pc" id="L350">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis job not found&quot;));</span>
+<span class="fc" id="L351">    }</span>
+    private RequirementAnalysisJobItem item(String jobId, Long projectId, Long itemId, String scope, boolean lock) {
+<span class="fc bfc" id="L353" title="All 2 branches covered.">        return (lock ? items.findClaimForUpdate(itemId, jobId, projectId, scope)</span>
+<span class="fc" id="L354">                : items.findByIdAndJobIdAndProjectIdAndScopeKey(itemId, jobId, projectId, scope))</span>
+<span class="pc" id="L355">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis item not found&quot;));</span>
+    }
+    private String ownerProblem(String username, WorkspaceContext context, AnalysisOwner owner) {
+<span class="pc bpc" id="L358" title="1 of 2 branches missed.">        if (!&quot;local&quot;.equalsIgnoreCase(transport)) return &quot;Journal recovery is available only for local portfolio execution&quot;;</span>
+<span class="pc bpc" id="L359" title="3 of 6 branches missed.">        if (owner == null || context == null || !Objects.equals(username, context.username()))</span>
+<span class="nc" id="L360">            return &quot;Journal recovery requires the original owned, active workspace&quot;;</span>
+<span class="fc" id="L361">        portfolio.checkOwner(owner, username, context);</span>
+<span class="fc" id="L362">        return null;</span>
+    }
+    private void requireOwner(String username, WorkspaceContext context, AnalysisOwner owner) {
+<span class="fc" id="L365">        String problem = ownerProblem(username, context, owner);</span>
+<span class="pc bpc" id="L366" title="1 of 2 branches missed.">        if (problem != null) throw PortfolioException.conflict(problem);</span>
+<span class="fc" id="L367">    }</span>
+    private static AnalysisJournalRecoveryView unavailable(RequirementAnalysisJobItem item, String reason) {
+<span class="fc" id="L369">        return new AnalysisJournalRecoveryView(item.getId(), item.getAttempt(), item.getRequirementVersionId(),</span>
+<span class="fc" id="L370">                null, null, null, false, false, reason, List.of(), List.of());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

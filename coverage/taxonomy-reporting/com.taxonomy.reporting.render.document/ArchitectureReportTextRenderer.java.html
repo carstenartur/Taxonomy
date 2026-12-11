@@ -1,0 +1,820 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureReportTextRenderer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ArchitectureReportTextRenderer.java</span></div><h1>ArchitectureReportTextRenderer.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.*;
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+import org.springframework.stereotype.Component;
+import com.taxonomy.export.DiagramProjectionService;
+import com.taxonomy.export.ExportThemeProvider;
+import com.taxonomy.export.LayeredDiagramLayoutService;
+import com.taxonomy.export.PersistedDiagramProjection;
+import com.taxonomy.export.SvgDiagramRenderer;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+/** Format-only rendering of an already captured architecture report. */
+@Component
+public final class ArchitectureReportTextRenderer {
+    private final ExportThemeProvider themes;
+
+<span class="fc" id="L23">    public ArchitectureReportTextRenderer() { this(ExportThemeProvider.defaults()); }</span>
+
+<span class="fc" id="L25">    public ArchitectureReportTextRenderer(ExportThemeProvider themes) {</span>
+<span class="fc" id="L26">        this.themes = Objects.requireNonNull(themes, &quot;themes&quot;);</span>
+<span class="fc" id="L27">    }</span>
+
+    @Autowired
+    ArchitectureReportTextRenderer(ObjectProvider&lt;ExportThemeProvider&gt; themes) {
+<span class="fc" id="L31">        this(themes.getIfAvailable(ExportThemeProvider::defaults));</span>
+<span class="fc" id="L32">    }</span>
+    /**
+     * Renders an {@link ArchitectureReport} as Markdown text.
+     */
+    public String renderMarkdown(ArchitectureReport report) {
+<span class="fc" id="L37">        return renderMarkdown(report, report.getLanguageTag());</span>
+    }
+
+    public String renderMarkdown(ArchitectureReport report, String language) {
+<span class="fc" id="L41">        return renderMarkdown(report, language, report.getNodeReasons());</span>
+    }
+
+    public String renderMarkdown(ArchitectureReport report, String language, Map&lt;String, String&gt; nodeReasons) {
+<span class="fc" id="L45">        return renderMarkdown(report, language, nodeReasons, List.of());</span>
+    }
+
+    String renderMarkdown(ArchitectureReport report, String language, Map&lt;String, String&gt; nodeReasons,
+            List&lt;String&gt; reviewNotes) {
+<span class="fc" id="L50">        var labels = new DecisionReportLabels(language);</span>
+<span class="fc" id="L51">        StringBuilder markdown = reportOpening(report, labels);</span>
+<span class="fc" id="L52">        fragmentMarkdown(markdown, report, labels);</span>
+<span class="fc" id="L53">        var glossary = ReportGlossary.from(report, labels);</span>
+<span class="fc" id="L54">        glossary.selectPassages(report.getRequirementEvidence(), report.getBusinessText());</span>
+<span class="fc" id="L55">        reportBody(markdown, report, nodeReasons, labels, glossary, null);</span>
+<span class="fc" id="L56">        glossary.writeMarkdown(markdown, report.getRequirementEvidence());</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (!reviewNotes.isEmpty())</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">            table(markdown, reviewNotes.stream().map(List::of).toList(), labels.german() ? &quot;Prüfhinweis&quot; : &quot;Review note&quot;);</span>
+<span class="fc" id="L59">        return finishMarkdown(markdown, report, labels);</span>
+    }
+
+    private static String finishMarkdown(StringBuilder markdown, ArchitectureReport report, DecisionReportLabels labels) {
+<span class="pc bpc" id="L63" title="1 of 4 branches missed.">        if (report.getMermaidDiagram() != null &amp;&amp; !report.getMermaidDiagram().isBlank()) {</span>
+<span class="fc" id="L64">            markdown.append(diagramHeading(report, labels)).append(&quot;```mermaid\n&quot;).append(report.getMermaidDiagram());</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">            if (!report.getMermaidDiagram().endsWith(&quot;\n&quot;)) markdown.append('\n');</span>
+<span class="fc" id="L66">            markdown.append(&quot;```\n\n&quot;);</span>
+        }
+<span class="fc" id="L68">        return markdown.append(footer(labels)).toString();</span>
+    }
+
+    static boolean copilotSkipped(ArchitectureReport report) {
+<span class="fc bfc" id="L72" title="All 4 branches covered.">        return report.getCopilot() != null &amp;&amp; (&quot;SKIPPED_PARTIAL&quot;.equals(report.getCopilot().state())</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                || &quot;SKIPPED_SCOPE&quot;.equals(report.getCopilot().state()));</span>
+    }
+
+    static boolean showArchitectureCounts(RequirementArchitectureView view, boolean skipped) {
+<span class="pc bpc" id="L77" title="1 of 8 branches missed.">        return view != null &amp;&amp; (!skipped || view.getTotalElements() &gt; 0 || view.getTotalRelationships() &gt; 0</span>
+<span class="pc bpc" id="L78" title="2 of 6 branches missed.">                || view.getTotalAnchors() &gt; 0 || !view.getAnchors().isEmpty() || !view.getIncludedElements().isEmpty()</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                || !view.getIncludedRelationships().isEmpty());</span>
+    }
+
+    static List&lt;String&gt; copilotNotes(ArchitectureReport report, DecisionReportLabels labels) {
+<span class="fc" id="L83">        var notes = new LinkedHashSet&lt;&gt;(report.getCopilot().notes());</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (copilotSkipped(report)) {</span>
+            // Skipped reports store the same notice in several sections. Preserve distinct archived qualifications.
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            if (report.getGapAnalysis() != null) notes.addAll(report.getGapAnalysis().getNotes());</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (report.getPatternDetection() != null) notes.addAll(report.getPatternDetection().getNotes());</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            if (report.getRecommendation() != null) {</span>
+<span class="fc" id="L89">                notes.addAll(report.getRecommendation().getNotes());</span>
+<span class="fc" id="L90">                notes.addAll(report.getRecommendation().getReasoning());</span>
+            }
+        }
+<span class="pc bpc" id="L93" title="1 of 6 branches missed.">        if (copilotSkipped(report) &amp;&amp; (report.getScores() == null || report.getScores().isEmpty())) {</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            notes.add(labels.german()</span>
+<span class="fc" id="L95">                    ? &quot;Für diesen Stand sind keine Knotenbewertungen gespeichert. Die fachliche Abdeckung der Anforderung bleibt offen.&quot;</span>
+<span class="fc" id="L96">                    : &quot;No taxonomy node scores were recorded. Coverage of the requirement remains undetermined.&quot;);</span>
+        }
+<span class="pc bpc" id="L98" title="1 of 6 branches missed.">        if (report.getAnalysisNotes().isEmpty() &amp;&amp; copilotSkipped(report) &amp;&amp; !showArchitectureCounts(report.getArchitectureView(), true)) {</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">            notes.add(labels.german() ? &quot;Für diesen Analysestand ist kein Architekturdiagramm gespeichert.&quot;</span>
+<span class="fc" id="L100">                    : &quot;No architecture diagram was recorded for this analysis.&quot;);</span>
+        }
+<span class="fc" id="L102">        return notes.stream().map(note -&gt; com.taxonomy.export.GeneratedDiagnosticText.display(note, labels.german())).toList();</span>
+    }
+
+    private StringBuilder reportOpening(ArchitectureReport report, DecisionReportLabels labels) {
+<span class="fc" id="L106">        StringBuilder md = new StringBuilder();</span>
+
+<span class="fc" id="L108">        md.append(&quot;# &quot;).append(labels.architectureAnalysisTitle()).append(&quot;\n\n&quot;);</span>
+
+        // Metadata
+<span class="fc" id="L111">        md.append(&quot;**&quot;).append(labels.generatedAt()).append(&quot;:** &quot;).append(formatTimestamp(report.getGeneratedAt())).append(&quot;  \n&quot;);</span>
+<span class="fc" id="L112">        md.append(&quot;**&quot;).append(labels.requirement()).append(&quot;:** &quot;).append(</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                report.getBusinessText() != null ? report.getBusinessText() : labels.unknown()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L114">        table(md, java.util.stream.Stream.concat(OutcomeEvidenceSection.lines(report.getRequirementEvidence(), labels.german()),</span>
+<span class="fc" id="L115">                        RequirementEvidenceSection.overview(report.getRequirementEvidence(), labels.german()).stream())</span>
+<span class="fc" id="L116">                        .map(line -&gt; List.of(tableCode(line))).toList(),</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                labels.german() ? &quot;Belege nach Quellpassage&quot; : &quot;Evidence by source passage&quot;);</span>
+<span class="fc" id="L118">        return md;</span>
+    }
+
+    private static void fragmentMarkdown(StringBuilder md, ArchitectureReport report, DecisionReportLabels labels) {
+<span class="fc" id="L122">        var fragments = FragmentEvidenceSection.project(report.getRequirementEvidence(), labels.german());</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (!fragments.isEmpty())</span>
+<span class="fc" id="L124">            md.append(&quot;## &quot;).append(FragmentEvidenceSection.title(labels.german())).append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        for (var fragment : fragments) {</span>
+<span class="fc" id="L126">            md.append(&quot;### &quot;).append(fragment.heading()).append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">            for (var group : fragment.groups()) {</span>
+<span class="fc" id="L128">                table(md, group.entries().stream().map(entry -&gt; List.of(tableCode(entry.text())</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">                        + (entry.citation().isEmpty() ? &quot;&quot; : &quot; · [&quot; + tableCode(entry.citation()) + &quot;](&quot; + entry.url() + &quot;)&quot;)))</span>
+<span class="fc" id="L130">                        .toList(), group.label());</span>
+<span class="fc" id="L131">            }</span>
+<span class="fc" id="L132">        }</span>
+<span class="fc" id="L133">    }</span>
+
+    private void reportBody(StringBuilder md, ArchitectureReport report, Map&lt;String, String&gt; nodeReasons, DecisionReportLabels labels,
+                            ReportGlossary glossary, Map&lt;Integer, Map&lt;Integer, String&gt;&gt; htmlCells) {
+<span class="fc" id="L137">        var duties = RequirementEvidenceSection.dutyInventory(report.getRequirementEvidence(), labels.german());</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        if (!duties.isEmpty())</span>
+<span class="nc" id="L139">            table(md, duties.stream().map(line -&gt; List.of(tableCode(line))).toList(),</span>
+<span class="nc bnc" id="L140" title="All 2 branches missed.">                    labels.german() ? &quot;Pflichten und Entwurfsbelege&quot; : &quot;Duties and design evidence&quot;);</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">        if (!report.getAnalysisNotes().isEmpty())</span>
+<span class="nc" id="L142">            table(md, report.getAnalysisNotes().stream().map(List::of).toList(),</span>
+<span class="nc bnc" id="L143" title="All 2 branches missed.">                    labels.german() ? &quot;Hinweise zum Teilstand&quot; : &quot;Partial analysis notes&quot;);</span>
+<span class="fc" id="L144">        boolean skipped = copilotSkipped(report);</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (report.getCopilot() != null) {</span>
+<span class="fc" id="L146">            md.append(&quot;**Copilot:** &quot;).append(labels.retainedCopilotStatus(report.getCopilot().state())).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L147">            copilotNotes(report, labels).forEach(note -&gt; md.append(note).append(&quot;\n\n&quot;));</span>
+        }
+
+<span class="fc" id="L150">        var provenance = new ArrayList&lt;&gt;(AnalysisModelEvidence.rows(report, labels));</span>
+<span class="fc" id="L151">        provenance.addAll(graphProvenance(report.getViewContext(), labels));</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        if (!provenance.isEmpty()) {</span>
+<span class="fc" id="L153">            md.append(&quot;## &quot;).append(labels.provenance()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L154">            table(md, provenance, labels.titleLabel(), labels.value());</span>
+        }
+
+        // Architecture Summary
+<span class="fc" id="L158">        RequirementArchitectureView view = report.getArchitectureView();</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (showArchitectureCounts(view, skipped)) {</span>
+<span class="fc" id="L160">            md.append(&quot;## 1. &quot;).append(labels.architectureSummary()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L161">            table(md, architectureCounts(view, labels), labels.metric(), labels.value());</span>
+
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            if (!view.getAnchors().isEmpty()) {</span>
+<span class="fc" id="L164">                md.append(&quot;### &quot;).append(labels.anchorNodes()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L165">                tableHeader(md, labels.node(), labels.directScore(), labels.rationale());</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">                for (RequirementAnchor anchor : view.getAnchors()) {</span>
+<span class="fc" id="L167">                    md.append(&quot;| &quot;).append(tableCode(anchor.getNodeCode())).append(&quot; | &quot;);</span>
+<span class="fc" id="L168">                    md.append(anchor.getDirectScore()).append(&quot;% | &quot;);</span>
+<span class="fc" id="L169">                    md.append(tableText(anchor.getReason())).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L170">                }</span>
+<span class="fc" id="L171">                md.append(&quot;\n&quot;);</span>
+            }
+        }
+
+<span class="fc bfc" id="L175" title="All 4 branches covered.">        if (report.getScores() != null &amp;&amp; !report.getScores().isEmpty()) {</span>
+<span class="fc" id="L176">            md.append(&quot;### &quot;).append(labels.score()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L177">            table(md, report.getScores().entrySet().stream().sorted(Map.Entry.comparingByKey())</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">                    .map(entry -&gt; List.of(entry.getKey(), entry.getValue() == null ? labels.notEvaluated() : entry.getValue() + &quot;%&quot;))</span>
+<span class="fc" id="L179">                    .toList(), labels.node(), labels.score());</span>
+        }
+
+<span class="fc bfc" id="L182" title="All 4 branches covered.">        if (view != null &amp;&amp; !view.getIncludedElements().isEmpty()) {</span>
+<span class="fc" id="L183">            md.append(&quot;### &quot;).append(labels.elements()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L184">            tableHeader(md, labels.node(), labels.titleLabel(), labels.score(), labels.rationale());</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">            for (var element : view.getIncludedElements()) {</span>
+<span class="fc" id="L186">                Double relevance = element.recordedRelevance();</span>
+<span class="fc" id="L187">                String code = element.getNodeCode();</span>
+<span class="fc" id="L188">                String linkedCode = glossaryCell(glossary, htmlCells, md.length(), 0, code,</span>
+<span class="fc" id="L189">                        glossary.elementCaption(), tableCode(code));</span>
+<span class="fc" id="L190">                md.append(&quot;| &quot;).append(linkedCode).append(&quot; | &quot;)</span>
+<span class="fc" id="L191">                        .append(tableText(element.displayTitle(labels.german()))).append(&quot; | &quot;)</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">                        .append(relevance == null ? labels.notEvaluated() : com.taxonomy.export.DiagramPresentation.percent(relevance)).append(&quot; | &quot;)</span>
+<span class="fc" id="L193">                        .append(tableText(element.getIncludedBecause())).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L194">            }</span>
+<span class="fc" id="L195">            md.append(&quot;\n&quot;);</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">            var sources = view.getIncludedElements().stream().filter(element -&gt; element.getCatalogueOrigin() != null)</span>
+<span class="fc" id="L197">                    .map(element -&gt; ElementCatalogueSources.row(element.getNodeCode(), element.getCatalogueOrigin())).toList();</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">            if (!sources.isEmpty()) {</span>
+<span class="fc" id="L199">                md.append(&quot;### &quot;).append(labels.catalogueAttribution()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L200">                table(md, sources, ElementCatalogueSources.headings(labels).toArray(String[]::new));</span>
+            }
+<span class="fc bfc" id="L202" title="All 2 branches covered.">            var responsibilities = view.getIncludedElements().stream().filter(element -&gt; element.getResponsibility() != null)</span>
+<span class="fc" id="L203">                    .map(element -&gt; {</span>
+<span class="fc" id="L204">                        var owner = element.getResponsibility();</span>
+<span class="fc" id="L205">                        return List.of(element.getNodeCode(), owner.name(), owner.unitId(), owner.sourceId());</span>
+<span class="fc" id="L206">                    }).toList();</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">            if (!responsibilities.isEmpty()) {</span>
+<span class="fc" id="L208">                md.append(&quot;### &quot;).append(labels.organizationalResponsibilities()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L209">                table(md, responsibilities, labels.node(), labels.responsibility(), labels.responsibilityUnitId(), labels.responsibilitySource());</span>
+            }
+        }
+<span class="fc bfc" id="L212" title="All 4 branches covered.">        if (nodeReasons != null &amp;&amp; !nodeReasons.isEmpty()) {</span>
+<span class="fc" id="L213">            md.append(&quot;### &quot;).append(labels.recordedNodeReasons()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L214">            nodeReasons.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -&gt;</span>
+<span class="fc" id="L215">                    md.append(&quot;#### &quot;).append(tableCode(entry.getKey())).append(&quot;\n\n&quot;)</span>
+<span class="fc" id="L216">                            .append(entry.getValue()).append(&quot;\n\n&quot;));</span>
+        }
+
+<span class="fc bfc" id="L219" title="All 4 branches covered.">        if (view != null &amp;&amp; !view.getIncludedRelationships().isEmpty()) {</span>
+<span class="fc" id="L220">            md.append(&quot;### &quot;).append(labels.includedRelationships()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L221">            tableHeader(md, labels.identifier(), labels.source(), labels.target(), labels.type(), labels.category(), labels.rationale());</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            for (RequirementRelationshipView relation : view.getIncludedRelationships()) {</span>
+<span class="fc" id="L223">                String caption = glossary.relationCaption(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType());</span>
+<span class="fc" id="L224">                String source = glossaryCell(glossary, htmlCells, md.length(), 1, relation.getSourceCode(), caption, tableText(relation.getSourceCode()));</span>
+<span class="fc" id="L225">                String target = glossaryCell(glossary, htmlCells, md.length(), 2, relation.getTargetCode(), caption, tableText(relation.getTargetCode()));</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">                md.append(&quot;| &quot;).append(relation.getRelationId() == null ? &quot;—&quot; : relation.getRelationId())</span>
+<span class="fc" id="L227">                        .append(&quot; | &quot;).append(source)</span>
+<span class="fc" id="L228">                        .append(&quot; | &quot;).append(target)</span>
+<span class="fc" id="L229">                        .append(&quot; | &quot;).append(tableText(relation.getRelationType()))</span>
+<span class="fc" id="L230">                        .append(&quot; | &quot;).append(tableText(relation.getRelationCategory()))</span>
+<span class="fc" id="L231">                        .append(&quot; | &quot;).append(tableText(relationshipReasons(relation, labels))).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L232">            }</span>
+<span class="fc" id="L233">            md.append(&quot;\n&quot;);</span>
+        }
+
+        // Gap Analysis
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        if (!skipped) md.append(&quot;## 2. &quot;).append(labels.gapAnalysis()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L238">        GapAnalysisView gaps = report.getGapAnalysis();</span>
+<span class="fc bfc" id="L239" title="All 4 branches covered.">        if (!skipped &amp;&amp; gaps != null) {</span>
+<span class="fc" id="L240">            gaps.getNotes().forEach(note -&gt; md.append(note).append(&quot;\n\n&quot;));</span>
+<span class="fc" id="L241">            md.append(&quot;**&quot;).append(labels.totalGaps()).append(&quot;:** &quot;).append(gaps.getTotalGaps()).append(&quot;\n\n&quot;);</span>
+
+<span class="fc" id="L243">            md.append(&quot;Profile: &quot;).append(tableText(gaps.getProfileId())).append(&quot; @ &quot;).append(tableText(gaps.getProfileVersion())).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L244">            md.append(&quot;Evidence: &quot;).append(tableText(gaps.getEvidenceAuthority())).append(&quot; / &quot;).append(gaps.getEvidenceCompleteness())</span>
+<span class="fc" id="L245">                    .append(&quot;; revision &quot;).append(tableText(gaps.getCommitId())).append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L246" title="All 2 branches covered.">            if (!gaps.getJudgments().isEmpty()) {</span>
+<span class="fc" id="L247">                tableHeader(md, labels.gapRule(), labels.source(), &quot;Status&quot;, labels.gapCardinality(), labels.description());</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">                for (var judgment : gaps.getJudgments()) {</span>
+<span class="fc" id="L249">                    md.append(&quot;| &quot;).append(tableText(judgment.ruleId())).append(&quot; | &quot;).append(tableCode(judgment.sourceNodeCode()))</span>
+<span class="fc" id="L250">                            .append(&quot; | &quot;).append(judgment.status()).append(&quot; | &quot;).append(cardinality(judgment))</span>
+<span class="fc" id="L251">                            .append(&quot; | &quot;).append(tableText(judgment.description())).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L252">                }</span>
+<span class="fc" id="L253">                md.append(&quot;\n&quot;);</span>
+            }
+        }
+
+        // Pattern Detection
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        if (!skipped) md.append(&quot;## 3. &quot;).append(labels.detectedPatterns()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L259">        PatternDetectionView patterns = report.getPatternDetection();</span>
+<span class="fc bfc" id="L260" title="All 4 branches covered.">        if (!skipped &amp;&amp; patterns != null) {</span>
+<span class="fc" id="L261">            patterns.getNotes().forEach(note -&gt; md.append(note).append(&quot;\n\n&quot;));</span>
+<span class="fc" id="L262">            md.append(&quot;**&quot;).append(labels.patternCoverage()).append(&quot;:** &quot;).append(</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">                    patterns.getPatternCoverage() == null ? labels.notAssessed() : formatBoundedPercentage(patterns.getPatternCoverage(), 1)).append(&quot;\n\n&quot;);</span>
+
+<span class="fc bfc" id="L265" title="All 2 branches covered.">            if (!patterns.getMatchedPatterns().isEmpty()) {</span>
+<span class="fc" id="L266">                md.append(&quot;### &quot;).append(labels.matchedPatterns()).append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L267" title="All 2 branches covered.">                for (DetectedPattern dp : patterns.getMatchedPatterns()) {</span>
+<span class="fc" id="L268">                    md.append(&quot;- **&quot;).append(dp.getPatternName()).append(&quot;** — &quot;);</span>
+<span class="fc" id="L269">                    md.append(formatBoundedPercentage(dp.getCompleteness(), 0)).append(&quot; &quot;).append(labels.complete());</span>
+<span class="fc" id="L270">                    md.append(&quot;\n&quot;);</span>
+<span class="fc" id="L271">                    appendPatternEvidence(md, dp, labels);</span>
+<span class="fc" id="L272">                }</span>
+<span class="fc" id="L273">                md.append(&quot;\n&quot;);</span>
+            }
+
+<span class="fc bfc" id="L276" title="All 2 branches covered.">            if (!patterns.getIncompletePatterns().isEmpty()) {</span>
+<span class="fc" id="L277">                md.append(&quot;### &quot;).append(labels.incompletePatterns()).append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">                for (DetectedPattern dp : patterns.getIncompletePatterns()) {</span>
+<span class="fc" id="L279">                    md.append(&quot;- **&quot;).append(dp.getPatternName()).append(&quot;** — &quot;);</span>
+<span class="fc" id="L280">                    md.append(formatBoundedPercentage(dp.getCompleteness(), 0)).append(&quot; &quot;).append(labels.completeMissing());</span>
+<span class="fc" id="L281">                    md.append(String.join(&quot;, &quot;, dp.getMissingSteps()));</span>
+<span class="fc" id="L282">                    md.append(&quot;\n&quot;);</span>
+<span class="fc" id="L283">                    appendPatternEvidence(md, dp, labels);</span>
+<span class="fc" id="L284">                }</span>
+<span class="fc" id="L285">                md.append(&quot;\n&quot;);</span>
+            }
+        }
+
+        // Recommendations
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        if (!skipped) md.append(&quot;## 4. &quot;).append(labels.recommendation()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L291">        ArchitectureRecommendation rec = report.getRecommendation();</span>
+<span class="fc bfc" id="L292" title="All 4 branches covered.">        if (!skipped &amp;&amp; rec != null) {</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">            md.append(&quot;**&quot;).append(labels.meanRelevance()).append(&quot;:** &quot;).append((rec.getMeanRelevance() == null ? labels.unknown() : String.format(Locale.ROOT, &quot;%.1f%%&quot;, rec.getMeanRelevance()))).append(&quot;\n\n&quot;);</span>
+
+<span class="fc" id="L295">            rec.getReasoning().forEach(reason -&gt; md.append(reason).append(&quot;\n\n&quot;));</span>
+<span class="fc" id="L296">            rec.getNotes().forEach(note -&gt; md.append(note).append(&quot;\n\n&quot;));</span>
+
+<span class="pc bpc" id="L298" title="1 of 2 branches missed.">            if (!rec.getAcceptedElements().isEmpty()) {</span>
+<span class="nc" id="L299">                md.append(&quot;### &quot;).append(labels.acceptedModelElements()).append(&quot;\n\n&quot;);</span>
+<span class="nc" id="L300">                tableHeader(md, labels.node(), labels.titleLabel(), labels.taxonomyRoot(), labels.rationale());</span>
+<span class="nc bnc" id="L301" title="All 2 branches missed.">                for (var element : rec.getAcceptedElements()) md.append(&quot;| &quot;).append(tableCode(element.getNodeCode()))</span>
+<span class="nc" id="L302">                        .append(&quot; | &quot;).append(tableText(element.getTitle())).append(&quot; | &quot;).append(tableText(element.getTaxonomyRoot()))</span>
+<span class="nc" id="L303">                        .append(&quot; | &quot;).append(tableText(element.getReasoning())).append(&quot; |\n&quot;);</span>
+<span class="nc" id="L304">                md.append(&quot;\n&quot;);</span>
+            }
+<span class="fc bfc" id="L306" title="All 2 branches covered.">            if (!rec.getMatchedElements().isEmpty()) {</span>
+<span class="fc" id="L307">                md.append(&quot;### &quot;).append(labels.matchedElements()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L308">                md.append(labels.matchedElementNotice()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L309">                tableHeader(md, labels.node(), labels.titleLabel(), labels.taxonomyRoot(), labels.score(), labels.rationale());</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                for (RecommendedElement el : rec.getMatchedElements()) {</span>
+<span class="fc" id="L311">                    md.append(&quot;| &quot;).append(tableCode(el.getNodeCode())).append(&quot; | &quot;);</span>
+<span class="fc" id="L312">                    md.append(tableText(el.getTitle())).append(&quot; | &quot;);</span>
+<span class="fc" id="L313">                    md.append(tableText(el.getTaxonomyRoot())).append(&quot; | &quot;);</span>
+<span class="fc" id="L314">                    md.append(el.getScore()).append(&quot;% | &quot;);</span>
+<span class="fc" id="L315">                    md.append(tableText(el.getReasoning())).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L316">                }</span>
+<span class="fc" id="L317">                md.append(&quot;\n&quot;);</span>
+            }
+
+<span class="fc bfc" id="L320" title="All 2 branches covered.">            if (!rec.getProposedElements().isEmpty()) {</span>
+<span class="fc" id="L321">                md.append(&quot;### &quot;).append(labels.proposedElements()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L322">                tableHeader(md, labels.node(), labels.titleLabel(), labels.taxonomyRoot(), labels.score(), labels.rationale());</span>
+<span class="fc bfc" id="L323" title="All 2 branches covered.">                for (RecommendedElement el : rec.getProposedElements()) {</span>
+<span class="fc" id="L324">                    md.append(&quot;| &quot;).append(tableCode(el.getNodeCode())).append(&quot; | &quot;);</span>
+<span class="fc" id="L325">                    md.append(tableText(el.getTitle())).append(&quot; | &quot;);</span>
+<span class="fc" id="L326">                    md.append(tableText(el.getTaxonomyRoot())).append(&quot; | &quot;);</span>
+<span class="fc" id="L327">                    md.append(el.getScore()).append(&quot;% | &quot;);</span>
+<span class="fc" id="L328">                    md.append(tableText(el.getReasoning())).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L329">                }</span>
+<span class="fc" id="L330">                md.append(&quot;\n&quot;);</span>
+            }
+
+<span class="fc bfc" id="L333" title="All 2 branches covered.">            if (!rec.getSuggestedRelations().isEmpty()) {</span>
+<span class="fc" id="L334">                md.append(&quot;### &quot;).append(labels.suggestedRelations()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L335">                tableHeader(md, labels.source(), &quot;→&quot;, labels.target(), labels.type(), labels.rationale());</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">                for (SuggestedRelation sr : rec.getSuggestedRelations()) {</span>
+<span class="fc" id="L337">                    md.append(&quot;| &quot;).append(tableCode(sr.getSourceCode())).append(&quot; | → | &quot;);</span>
+<span class="fc" id="L338">                    md.append(tableCode(sr.getTargetCode())).append(&quot; | &quot;);</span>
+<span class="fc" id="L339">                    md.append(tableText(sr.getRelationType())).append(&quot; | &quot;);</span>
+<span class="fc" id="L340">                    md.append(tableText(sr.getReasoning())).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L341">                }</span>
+<span class="fc" id="L342">                md.append(&quot;\n&quot;);</span>
+            }
+        }
+
+        // Pending Proposals
+<span class="fc bfc" id="L347" title="All 2 branches covered.">        if (!report.getPendingProposals().isEmpty()) {</span>
+<span class="fc" id="L348">            md.append(&quot;## 5. &quot;).append(labels.pendingRelationProposals()).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L349">            tableHeader(md, labels.identifier(), labels.source(), labels.target(), labels.type(), labels.confidence(), labels.status(), labels.rationale());</span>
+<span class="fc bfc" id="L350" title="All 2 branches covered.">            for (RelationProposalDto p : report.getPendingProposals()) {</span>
+<span class="pc bpc" id="L351" title="1 of 2 branches missed.">                md.append(&quot;| &quot;).append(p.getId() == null ? &quot;—&quot; : p.getId()).append(&quot; | &quot;);</span>
+<span class="fc" id="L352">                md.append(tableCode(p.getSourceCode())).append(&quot; | &quot;);</span>
+<span class="fc" id="L353">                md.append(tableCode(p.getTargetCode())).append(&quot; | &quot;);</span>
+<span class="fc" id="L354">                md.append(tableText(p.getRelationType())).append(&quot; | &quot;);</span>
+<span class="fc" id="L355">                md.append(AnalysisPercentages.display(p.getConfidence() * 100)).append(&quot; | &quot;);</span>
+<span class="fc" id="L356">                md.append(tableText(p.getStatus())).append(&quot; | &quot;);</span>
+<span class="fc" id="L357">                md.append(tableText(proposalReasons(p, labels))).append(&quot; |\n&quot;);</span>
+<span class="fc" id="L358">            }</span>
+<span class="fc" id="L359">            md.append(&quot;\n&quot;);</span>
+        }
+
+<span class="fc" id="L362">    }</span>
+
+    /**
+     * Renders an {@link ArchitectureReport} as a self-contained HTML document.
+     */
+    public String renderHtml(ArchitectureReport report) {
+<span class="fc" id="L368">        return renderHtml(report, report.getLanguageTag());</span>
+    }
+
+    public String renderHtml(ArchitectureReport report, String language) {
+<span class="fc" id="L372">        return renderHtml(report, language, report.getNodeReasons());</span>
+    }
+
+    public String renderHtml(ArchitectureReport report, String language, Map&lt;String, String&gt; nodeReasons) {
+<span class="fc" id="L376">        var labels = new DecisionReportLabels(language);</span>
+<span class="fc" id="L377">        StringBuilder html = new StringBuilder();</span>
+
+<span class="fc bfc" id="L379" title="All 2 branches covered.">        html.append(&quot;&lt;!DOCTYPE html&gt;\n&lt;html lang=\&quot;&quot;).append(labels.german() ? &quot;de&quot; : &quot;en&quot;).append(&quot;\&quot;&gt;\n&lt;head&gt;\n&quot;);</span>
+<span class="fc" id="L380">        html.append(&quot;  &lt;meta charset=\&quot;UTF-8\&quot;&gt;\n&quot;);</span>
+<span class="fc" id="L381">        html.append(&quot;  &lt;meta name=\&quot;viewport\&quot; content=\&quot;width=device-width, initial-scale=1.0\&quot;&gt;\n&quot;);</span>
+<span class="fc" id="L382">        html.append(&quot;  &lt;title&gt;&quot;).append(labels.architectureAnalysisTitle()).append(&quot;&lt;/title&gt;\n&quot;);</span>
+<span class="fc" id="L383">        html.append(&quot;  &lt;style&gt;\n&quot;);</span>
+<span class="fc" id="L384">        html.append(&quot;    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; &quot;);</span>
+<span class="fc" id="L385">        html.append(&quot;max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #333; }\n&quot;);</span>
+<span class="fc" id="L386">        html.append(&quot;    h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 0.5rem; }\n&quot;);</span>
+<span class="fc" id="L387">        html.append(&quot;    h2 { color: #34495e; margin-top: 2rem; }\n&quot;);</span>
+<span class="fc" id="L388">        html.append(&quot;    h3 { color: #7f8c8d; }\n&quot;);</span>
+<span class="fc" id="L389">        html.append(&quot;    table { border-collapse: collapse; width: 100%; margin: 1rem 0; }\n&quot;);</span>
+<span class="fc" id="L390">        html.append(&quot;    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }\n&quot;);</span>
+<span class="fc" id="L391">        html.append(&quot;    th { background-color: #f8f9fa; font-weight: 600; }\n&quot;);</span>
+<span class="fc" id="L392">        html.append(&quot;    tr:nth-child(even) { background-color: #f2f2f2; }\n&quot;);</span>
+<span class="fc" id="L393">        html.append(&quot;    code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }\n&quot;);</span>
+<span class="fc" id="L394">        html.append(&quot;    pre { background: #f8f9fa; padding: 1rem; border-radius: 4px; overflow-x: auto; }\n&quot;);</span>
+<span class="fc" id="L395">        html.append(&quot;    .mermaid { background: #fff; padding: 1rem; border: 1px solid #eee; border-radius: 4px; }\n&quot;);</span>
+<span class="fc" id="L396">        html.append(&quot;    .architecture-figure { margin: 1rem 0; overflow: auto; } .architecture-figure svg { display: block; }\n&quot;);</span>
+<span class="fc" id="L397">        html.append(&quot;    @media print { .architecture-figure { overflow: visible; } .architecture-figure svg { max-width: 100%; height: auto; } }\n&quot;);</span>
+<span class="fc" id="L398">        html.append(&quot;    hr { border: none; border-top: 1px solid #eee; margin: 2rem 0; }\n&quot;);</span>
+<span class="fc" id="L399">        html.append(&quot;    strong { color: #2c3e50; }\n&quot;);</span>
+<span class="fc" id="L400">        html.append(&quot;    .fragment-evidence {overflow-wrap:anywhere}.fragment-evidence li {margin:.4rem 0}.fragment-evidence ul {padding-inline-start:1.5rem}\n&quot;);</span>
+<span class="fc" id="L401">        html.append(&quot;    p,td,th { overflow-wrap: anywhere; } h2,h3,h4 { break-after: avoid; }\n&quot;);</span>
+<span class="fc" id="L402">        html.append(&quot;  &lt;/style&gt;\n&quot;);</span>
+<span class="fc" id="L403">        html.append(RequirementEvidenceSection.sourceProcessStyles(report.getRequirementEvidence()));</span>
+<span class="fc" id="L404">        html.append(themes.current().htmlReportStyles());</span>
+<span class="fc" id="L405">        html.append(&quot;&lt;/head&gt;\n&lt;body&gt;\n&quot;);</span>
+
+<span class="fc" id="L407">        var body = reportOpening(report, labels);</span>
+<span class="fc" id="L408">        var register = report.getRequirementEvidence();</span>
+<span class="fc bfc" id="L409" title="All 4 branches covered.">        if (register != null &amp;&amp; !register.architectureFragments().isEmpty()) {</span>
+<span class="fc" id="L410">            html.append(markdownToHtml(body.toString()));</span>
+<span class="fc" id="L411">            FragmentEvidenceSection.html(html, register, labels.german());</span>
+<span class="fc" id="L412">            body.setLength(0);</span>
+        }
+<span class="fc" id="L414">        var glossary = ReportGlossary.from(report, labels);</span>
+<span class="fc" id="L415">        glossary.selectPassages(register, report.getBusinessText());</span>
+<span class="fc" id="L416">        var htmlCells = new HashMap&lt;Integer, Map&lt;Integer, String&gt;&gt;();</span>
+<span class="fc" id="L417">        reportBody(body, report, nodeReasons, labels, glossary, htmlCells);</span>
+<span class="fc" id="L418">        var view = report.getArchitectureView();</span>
+<span class="fc bfc" id="L419" title="All 4 branches covered.">        if (view == null || view.getIncludedElements().isEmpty()) {</span>
+<span class="fc" id="L420">            html.append(markdownToHtml(finishMarkdown(body, report, labels), htmlCells));</span>
+        } else {
+<span class="fc" id="L422">            html.append(markdownToHtml(body.append(diagramHeading(report, labels)).toString(), htmlCells));</span>
+<span class="fc" id="L423">            var graph = PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german(), report.isCandidateReview());</span>
+<span class="fc" id="L424">            var scene = new LayeredDiagramLayoutService().layout(graph);</span>
+            // The projected scene already carries the relationship evidence recorded in the view.
+<span class="fc bfc" id="L426" title="All 2 branches covered.">            String svg = new SvgDiagramRenderer(themes).render(scene, nodeReasons, Map.of(), labels.german() ? Locale.GERMAN : Locale.ENGLISH);</span>
+<span class="fc" id="L427">            html.append(&quot;&lt;figure class=\&quot;architecture-figure\&quot;&gt;&quot;).append(svg, svg.indexOf(&quot;&lt;svg&quot;), svg.length()).append(&quot;&lt;/figure&gt;&quot;);</span>
+<span class="fc" id="L428">            html.append(markdownToHtml(footer(labels)));</span>
+        }
+
+<span class="fc" id="L431">        RequirementEvidenceSection.appendHtml(html, report.getNodeAssessments(),</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">                report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);</span>
+<span class="fc" id="L433">        RequirementEvidenceSection.inventoryHtml(html, report.getRequirementEvidence(), labels.german(), glossary);</span>
+<span class="fc" id="L434">        glossary.writeHtml(html);</span>
+<span class="fc" id="L435">        html.append(&quot;\n&lt;/body&gt;\n&lt;/html&gt;\n&quot;);</span>
+
+<span class="fc" id="L437">        return html.toString();</span>
+    }
+
+    /**
+     * Renders an {@link ArchitectureReport} as a DOCX byte array.
+     * Uses Apache POI which is already a project dependency.
+     */
+    public byte[] renderDocx(ArchitectureReport report) {
+<span class="fc" id="L445">        return new com.taxonomy.reporting.render.document.ArchitectureReportDocxRenderer().render(report);</span>
+    }
+
+    private static void tableHeader(StringBuilder markdown, String... headers) {
+<span class="fc" id="L449">        markdown.append(&quot;| &quot;).append(String.join(&quot; | &quot;, headers)).append(&quot; |\n|&quot;)</span>
+<span class="fc" id="L450">                .append(&quot;---|&quot;.repeat(headers.length)).append(&quot;\n&quot;);</span>
+<span class="fc" id="L451">    }</span>
+
+    private static void table(StringBuilder markdown, List&lt;List&lt;String&gt;&gt; rows, String... headers) {
+<span class="fc" id="L454">        tableHeader(markdown, headers);</span>
+<span class="fc bfc" id="L455" title="All 2 branches covered.">        for (var row : rows) {</span>
+<span class="fc" id="L456">            markdown.append(&quot;| &quot;).append(String.join(&quot; | &quot;, row.stream().map(ArchitectureReportTextRenderer::tableText).toList()))</span>
+<span class="fc" id="L457">                    .append(&quot; |\n&quot;);</span>
+<span class="fc" id="L458">        }</span>
+<span class="fc" id="L459">        markdown.append('\n');</span>
+<span class="fc" id="L460">    }</span>
+
+    static List&lt;List&lt;String&gt;&gt; architectureCounts(RequirementArchitectureView view, DecisionReportLabels labels) {
+<span class="fc" id="L463">        return List.of(List.of(labels.anchors(), String.valueOf(view.getTotalAnchors())),</span>
+<span class="fc" id="L464">                List.of(labels.elementCount(), String.valueOf(view.getTotalElements())),</span>
+<span class="fc" id="L465">                List.of(labels.relationshipCount(), String.valueOf(view.getTotalRelationships())),</span>
+<span class="fc" id="L466">                List.of(labels.maxHopDistance(), String.valueOf(view.getMaxHopDistance())));</span>
+    }
+
+    static List&lt;List&lt;String&gt;&gt; graphProvenance(ViewContext view, DecisionReportLabels labels) {
+<span class="fc bfc" id="L470" title="All 2 branches covered.">        if (view == null) return List.of();</span>
+<span class="fc bfc" id="L471" title="All 2 branches covered.">        return List.of(List.of(labels.german() ? &quot;Zweig des Architekturgraphen&quot; : &quot;Architecture graph branch&quot;,</span>
+<span class="fc" id="L472">                        Objects.toString(view.basedOnBranch(), labels.unknown())),</span>
+<span class="fc bfc" id="L473" title="All 2 branches covered.">                List.of(labels.german() ? &quot;Commit des Architekturgraphen&quot; : &quot;Architecture graph commit&quot;,</span>
+<span class="fc" id="L474">                        Objects.toString(view.basedOnCommit(), labels.unknown())));</span>
+    }
+
+    static String cardinality(ObligationJudgment judgment) {
+<span class="pc bpc" id="L478" title="1 of 2 branches missed.">        return judgment.observedCount() + &quot; / &quot; + judgment.minCount() + &quot;..&quot; + (judgment.maxCount() == null ? &quot;*&quot; : judgment.maxCount());</span>
+    }
+
+    private static String diagramHeading(ArchitectureReport report, DecisionReportLabels labels) {
+<span class="pc bpc" id="L482" title="1 of 2 branches missed.">        return &quot;## &quot; + (report.getPendingProposals().isEmpty() ? 5 : 6) + &quot;. &quot; + labels.architectureDiagram() + &quot;\n\n&quot;;</span>
+    }
+
+    private static String footer(DecisionReportLabels labels) {
+<span class="fc" id="L486">        return &quot;---\n*&quot; + labels.generatedNotice() + &quot;*\n&quot;;</span>
+    }
+
+    // ── Internal helpers ──────────────────────────────────────────────────────
+
+    private static String formatBoundedPercentage(double value, int fractionDigits) {
+<span class="fc bfc" id="L492" title="All 2 branches covered.">        double bounded = Double.isFinite(value)</span>
+<span class="fc" id="L493">                ? Math.max(0.0, Math.min(100.0, value))</span>
+<span class="fc" id="L494">                : 0.0;</span>
+<span class="pc bpc" id="L495" title="1 of 3 branches missed.">        return switch (fractionDigits) {</span>
+<span class="fc" id="L496">            case 0 -&gt; String.format(Locale.ROOT, &quot;%.0f%%&quot;, bounded);</span>
+<span class="fc" id="L497">            case 1 -&gt; String.format(Locale.ROOT, &quot;%.1f%%&quot;, bounded);</span>
+<span class="nc" id="L498">            default -&gt; throw new IllegalArgumentException(</span>
+                    &quot;Unsupported percentage precision: &quot; + fractionDigits);
+        };
+    }
+
+    private String formatTimestamp(Instant instant) {
+<span class="pc bpc" id="L504" title="1 of 2 branches missed.">        if (instant == null) return &quot;N/A&quot;;</span>
+<span class="fc" id="L505">        return DateTimeFormatter.ofPattern(&quot;yyyy-MM-dd HH:mm:ss 'UTC'&quot;)</span>
+<span class="fc" id="L506">                .withZone(ZoneOffset.UTC)</span>
+<span class="fc" id="L507">                .format(instant);</span>
+    }
+
+    /**
+     * Simple markdown-to-HTML converter for report rendering.
+     * Handles headings, tables, bold text, code, and lists.
+     */
+    String markdownToHtml(String markdown) {
+<span class="fc" id="L515">        return markdownToHtml(markdown, Map.of());</span>
+    }
+
+    // Typed table cells supply links independently of user-authored Markdown and HTML.
+    private static String glossaryCell(ReportGlossary glossary, Map&lt;Integer, Map&lt;Integer, String&gt;&gt; htmlCells,
+                                       int offset, int column, String code, String caption, String formattedCode) {
+<span class="fc bfc" id="L521" title="All 2 branches covered.">        if (!glossary.contains(code)) return formattedCode;</span>
+<span class="fc bfc" id="L522" title="All 2 branches covered.">        if (htmlCells == null) return glossary.markdownUse(code, caption, formattedCode);</span>
+<span class="fc" id="L523">        htmlCells.computeIfAbsent(offset, key -&gt; new HashMap&lt;&gt;()).put(column, glossary.htmlUse(code, caption));</span>
+<span class="fc" id="L524">        return formattedCode;</span>
+    }
+
+    private String markdownToHtml(String markdown, Map&lt;Integer, Map&lt;Integer, String&gt;&gt; htmlCells) {
+<span class="fc" id="L528">        StringBuilder html = new StringBuilder();</span>
+<span class="fc" id="L529">        boolean inTable = false;</span>
+<span class="fc" id="L530">        boolean inCodeBlock = false;</span>
+
+<span class="fc" id="L532">        int offset = 0;</span>
+<span class="fc bfc" id="L533" title="All 2 branches covered.">        for (String line : markdown.split(&quot;\n&quot;)) {</span>
+<span class="fc" id="L534">            var links = htmlCells.get(offset);</span>
+<span class="fc" id="L535">            offset += line.length() + 1;</span>
+<span class="fc bfc" id="L536" title="All 2 branches covered.">            if (line.startsWith(&quot;```&quot;)) {</span>
+<span class="fc bfc" id="L537" title="All 2 branches covered.">                if (inCodeBlock) {</span>
+<span class="fc" id="L538">                    html.append(&quot;&lt;/pre&gt;\n&quot;);</span>
+<span class="fc" id="L539">                    inCodeBlock = false;</span>
+                } else {
+<span class="pc bpc" id="L541" title="1 of 2 branches missed.">                    String lang = line.length() &gt; 3 ? line.substring(3) : &quot;&quot;;</span>
+<span class="fc" id="L542">                    html.append(&quot;&lt;pre class=\&quot;&quot;).append(escapeHtml(lang)).append(&quot;\&quot;&gt;\n&quot;);</span>
+<span class="fc" id="L543">                    inCodeBlock = true;</span>
+                }
+<span class="fc" id="L545">                continue;</span>
+            }
+<span class="fc bfc" id="L547" title="All 2 branches covered.">            if (inCodeBlock) {</span>
+<span class="fc" id="L548">                html.append(escapeHtml(line)).append(&quot;\n&quot;);</span>
+<span class="fc" id="L549">                continue;</span>
+            }
+
+            // Close table if no longer in table row
+<span class="fc bfc" id="L553" title="All 4 branches covered.">            if (inTable &amp;&amp; !line.startsWith(&quot;|&quot;)) {</span>
+<span class="fc" id="L554">                html.append(&quot;&lt;/tbody&gt;&lt;/table&gt;\n&quot;);</span>
+<span class="fc" id="L555">                inTable = false;</span>
+            }
+
+<span class="fc bfc" id="L558" title="All 2 branches covered.">            if (line.startsWith(&quot;# &quot;)) {</span>
+<span class="fc" id="L559">                html.append(&quot;&lt;h1&gt;&quot;).append(inlineFormat(line.substring(2))).append(&quot;&lt;/h1&gt;\n&quot;);</span>
+<span class="fc bfc" id="L560" title="All 2 branches covered.">            } else if (line.startsWith(&quot;## &quot;)) {</span>
+<span class="fc" id="L561">                html.append(&quot;&lt;h2&gt;&quot;).append(inlineFormat(line.substring(3))).append(&quot;&lt;/h2&gt;\n&quot;);</span>
+<span class="fc bfc" id="L562" title="All 2 branches covered.">            } else if (line.startsWith(&quot;### &quot;)) {</span>
+<span class="fc" id="L563">                html.append(&quot;&lt;h3&gt;&quot;).append(inlineFormat(line.substring(4))).append(&quot;&lt;/h3&gt;\n&quot;);</span>
+<span class="fc bfc" id="L564" title="All 2 branches covered.">            } else if (line.startsWith(&quot;#### &quot;)) {</span>
+<span class="fc" id="L565">                html.append(&quot;&lt;h4&gt;&quot;).append(inlineFormat(line.substring(5))).append(&quot;&lt;/h4&gt;\n&quot;);</span>
+<span class="pc bpc" id="L566" title="1 of 4 branches missed.">            } else if (line.startsWith(&quot;|---&quot;) || line.startsWith(&quot;| ---&quot;)) {</span>
+                // Skip separator row
+<span class="fc bfc" id="L568" title="All 2 branches covered.">            } else if (line.startsWith(&quot;| &quot;)) {</span>
+<span class="fc" id="L569">                List&lt;String&gt; cells = tableCells(line);</span>
+<span class="fc bfc" id="L570" title="All 2 branches covered.">                if (!inTable) {</span>
+<span class="fc" id="L571">                    html.append(&quot;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&quot;);</span>
+<span class="fc bfc" id="L572" title="All 2 branches covered.">                    for (String cell : cells) {</span>
+<span class="fc" id="L573">                        html.append(&quot;&lt;th&gt;&quot;).append(inlineFormat(cell.trim())).append(&quot;&lt;/th&gt;&quot;);</span>
+<span class="fc" id="L574">                    }</span>
+<span class="fc" id="L575">                    html.append(&quot;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;\n&quot;);</span>
+<span class="fc" id="L576">                    inTable = true;</span>
+                } else {
+<span class="fc" id="L578">                    html.append(&quot;&lt;tr&gt;&quot;);</span>
+<span class="fc bfc" id="L579" title="All 2 branches covered.">                    for (int column = 0; column &lt; cells.size(); column++) {</span>
+<span class="fc bfc" id="L580" title="All 2 branches covered.">                        String link = links == null ? null : links.get(column);</span>
+<span class="fc bfc" id="L581" title="All 2 branches covered.">                        html.append(&quot;&lt;td&gt;&quot;).append(link != null ? link : inlineFormat(cells.get(column).trim())).append(&quot;&lt;/td&gt;&quot;);</span>
+                    }
+<span class="fc" id="L583">                    html.append(&quot;&lt;/tr&gt;\n&quot;);</span>
+                }
+<span class="fc bfc" id="L585" title="All 2 branches covered.">            } else if (line.startsWith(&quot;- &quot;)) {</span>
+<span class="fc" id="L586">                html.append(&quot;&lt;li&gt;&quot;).append(inlineFormat(line.substring(2))).append(&quot;&lt;/li&gt;\n&quot;);</span>
+<span class="fc bfc" id="L587" title="All 2 branches covered.">            } else if (line.startsWith(&quot;---&quot;)) {</span>
+<span class="fc" id="L588">                html.append(&quot;&lt;hr&gt;\n&quot;);</span>
+<span class="pc bpc" id="L589" title="1 of 6 branches missed.">            } else if (line.startsWith(&quot;*&quot;) &amp;&amp; !line.startsWith(&quot;**&quot;) &amp;&amp; line.endsWith(&quot;*&quot;)) {</span>
+<span class="fc" id="L590">                html.append(&quot;&lt;p&gt;&lt;em&gt;&quot;).append(inlineFormat(line.substring(1, line.length() - 1)))</span>
+<span class="fc" id="L591">                    .append(&quot;&lt;/em&gt;&lt;/p&gt;\n&quot;);</span>
+<span class="fc bfc" id="L592" title="All 2 branches covered.">            } else if (!line.isBlank()) {</span>
+<span class="fc" id="L593">                html.append(&quot;&lt;p&gt;&quot;).append(inlineFormat(line)).append(&quot;&lt;/p&gt;\n&quot;);</span>
+            }
+        }
+
+<span class="fc bfc" id="L597" title="All 2 branches covered.">        if (inTable) {</span>
+<span class="fc" id="L598">            html.append(&quot;&lt;/tbody&gt;&lt;/table&gt;\n&quot;);</span>
+        }
+<span class="pc bpc" id="L600" title="1 of 2 branches missed.">        if (inCodeBlock) {</span>
+<span class="nc" id="L601">            html.append(&quot;&lt;/pre&gt;\n&quot;);</span>
+        }
+
+<span class="fc" id="L604">        return html.toString();</span>
+    }
+
+    private String inlineFormat(String text) {
+<span class="fc" id="L608">        return inlineFormat(text, true, true);</span>
+    }
+
+    /** Render only authored Markdown tokens; all content is escaped at its output boundary. */
+    private String inlineFormat(String text, boolean bold, boolean links) {
+<span class="fc" id="L613">        StringBuilder html = new StringBuilder();</span>
+<span class="fc bfc" id="L614" title="All 2 branches covered.">        for (int i = 0; i &lt; text.length();) {</span>
+<span class="fc" id="L615">            char c = text.charAt(i);</span>
+<span class="pc bpc" id="L616" title="1 of 4 branches missed.">            if (c == '\\' &amp;&amp; i + 1 &lt; text.length()</span>
+<span class="pc bpc" id="L617" title="1 of 2 branches missed.">                    &amp;&amp; &quot;\\`*[]()|&quot;.indexOf(text.charAt(i + 1)) &gt;= 0) {</span>
+<span class="fc" id="L618">                html.append(escapeHtml(text.substring(i + 1, i + 2)));</span>
+<span class="fc" id="L619">                i += 2;</span>
+<span class="fc" id="L620">                continue;</span>
+            }
+<span class="fc bfc" id="L622" title="All 2 branches covered.">            if (c == '`') {</span>
+<span class="fc" id="L623">                int length = 1;</span>
+<span class="pc bpc" id="L624" title="1 of 4 branches missed.">                while (i + length &lt; text.length() &amp;&amp; text.charAt(i + length) == '`') length++;</span>
+<span class="fc" id="L625">                int end = codeSpanEnd(text, i, length);</span>
+<span class="pc bpc" id="L626" title="1 of 2 branches missed.">                if (end &gt;= 0) {</span>
+<span class="fc" id="L627">                    html.append(&quot;&lt;code&gt;&quot;).append(escapeHtml(codeText(text.substring(i + length, end))))</span>
+<span class="fc" id="L628">                            .append(&quot;&lt;/code&gt;&quot;);</span>
+<span class="fc" id="L629">                    i = end + length;</span>
+<span class="fc" id="L630">                    continue;</span>
+                }
+<span class="nc" id="L632">                html.append(escapeHtml(text.substring(i, i + length)));</span>
+<span class="nc" id="L633">                i += length;</span>
+<span class="nc" id="L634">                continue;</span>
+            }
+<span class="fc bfc" id="L636" title="All 4 branches covered.">            if (bold &amp;&amp; text.startsWith(&quot;**&quot;, i)) {</span>
+<span class="fc" id="L637">                int end = text.indexOf(&quot;**&quot;, i + 2);</span>
+<span class="pc bpc" id="L638" title="1 of 2 branches missed.">                if (end &gt; i + 2) {</span>
+<span class="fc" id="L639">                    html.append(&quot;&lt;strong&gt;&quot;).append(inlineFormat(text.substring(i + 2, end), false, links))</span>
+<span class="fc" id="L640">                            .append(&quot;&lt;/strong&gt;&quot;);</span>
+<span class="fc" id="L641">                    i = end + 2;</span>
+<span class="fc" id="L642">                    continue;</span>
+                }
+            }
+<span class="fc bfc" id="L645" title="All 4 branches covered.">            if (links &amp;&amp; c == '[') {</span>
+<span class="fc" id="L646">                int labelEnd = text.indexOf(&quot;](&quot;, i + 1);</span>
+<span class="fc bfc" id="L647" title="All 2 branches covered.">                int end = labelEnd &lt; 0 ? -1 : linkEnd(text, labelEnd + 2);</span>
+<span class="fc bfc" id="L648" title="All 2 branches covered.">                if (end &gt;= 0) {</span>
+<span class="fc" id="L649">                    String destination = text.substring(labelEnd + 2, end);</span>
+<span class="fc bfc" id="L650" title="All 2 branches covered.">                    if (safeLink(destination)) {</span>
+<span class="fc" id="L651">                        html.append(&quot;&lt;a href=\&quot;&quot;).append(escapeHtml(destination)).append(&quot;\&quot;&gt;&quot;)</span>
+<span class="fc" id="L652">                                .append(inlineFormat(text.substring(i + 1, labelEnd), bold, false))</span>
+<span class="fc" id="L653">                                .append(&quot;&lt;/a&gt;&quot;);</span>
+                    } else {
+<span class="fc" id="L655">                        html.append(escapeHtml(text.substring(i, end + 1)));</span>
+                    }
+<span class="fc" id="L657">                    i = end + 1;</span>
+<span class="fc" id="L658">                    continue;</span>
+                }
+                // No later complete link is possible; avoid rescanning long literal bracket runs.
+<span class="fc" id="L661">                links = false;</span>
+            }
+<span class="fc" id="L663">            html.append(escapeHtml(String.valueOf(c)));</span>
+<span class="fc" id="L664">            i++;</span>
+<span class="fc" id="L665">        }</span>
+<span class="fc" id="L666">        return html.toString();</span>
+    }
+
+    private boolean safeLink(String destination) {
+        try {
+<span class="fc" id="L671">            var uri = new java.net.URI(destination);</span>
+<span class="fc" id="L672">            String scheme = uri.getScheme();</span>
+<span class="fc bfc" id="L673" title="All 2 branches covered.">            return scheme != null &amp;&amp; Set.of(&quot;https&quot;, &quot;http&quot;, &quot;mailto&quot;)</span>
+<span class="fc bfc" id="L674" title="All 2 branches covered.">                    .contains(scheme.toLowerCase(Locale.ROOT));</span>
+<span class="nc" id="L675">        } catch (java.net.URISyntaxException exception) {</span>
+<span class="nc" id="L676">            return false;</span>
+        }
+    }
+
+    private int linkEnd(String text, int start) {
+<span class="fc" id="L681">        int depth = 1;</span>
+<span class="pc bpc" id="L682" title="1 of 2 branches missed.">        for (int i = start; i &lt; text.length(); i++) {</span>
+<span class="fc bfc" id="L683" title="All 2 branches covered.">            if (text.charAt(i) == '(') depth++;</span>
+<span class="fc bfc" id="L684" title="All 4 branches covered.">            else if (text.charAt(i) == ')' &amp;&amp; --depth == 0) return i;</span>
+        }
+<span class="nc" id="L686">        return -1;</span>
+    }
+
+    /** Pipes escaped by table authors or inside code spans are content, not separators. */
+    private List&lt;String&gt; tableCells(String line) {
+<span class="fc" id="L691">        List&lt;String&gt; cells = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L692">        StringBuilder cell = new StringBuilder();</span>
+<span class="fc bfc" id="L693" title="All 2 branches covered.">        for (int i = 1; i &lt; line.length(); i++) {</span>
+<span class="fc" id="L694">            char c = line.charAt(i);</span>
+<span class="pc bpc" id="L695" title="1 of 4 branches missed.">            if (c == '\\' &amp;&amp; i + 1 &lt; line.length()) {</span>
+<span class="fc" id="L696">                cell.append(c).append(line.charAt(++i));</span>
+<span class="fc bfc" id="L697" title="All 2 branches covered.">            } else if (c == '`') {</span>
+<span class="fc" id="L698">                int length = 1;</span>
+<span class="pc bpc" id="L699" title="1 of 4 branches missed.">                while (i + length &lt; line.length() &amp;&amp; line.charAt(i + length) == '`') length++;</span>
+<span class="fc" id="L700">                int end = codeSpanEnd(line, i, length);</span>
+<span class="pc bpc" id="L701" title="1 of 2 branches missed.">                if (end &gt;= 0) {</span>
+                    // Table escaping is separate from literal code content, including backslashes.
+<span class="fc" id="L703">                    cell.append(line, i, i + length)</span>
+<span class="fc" id="L704">                            .append(line.substring(i + length, end).replace(&quot;\\|&quot;, &quot;|&quot;))</span>
+<span class="fc" id="L705">                            .append(line, end, end + length);</span>
+<span class="fc" id="L706">                    i = end + length - 1;</span>
+                } else {
+<span class="nc" id="L708">                    cell.append(&quot;`&quot;.repeat(length));</span>
+<span class="nc" id="L709">                    i += length - 1;</span>
+                }
+<span class="fc bfc" id="L711" title="All 2 branches covered.">            } else if (c == '|') {</span>
+<span class="fc" id="L712">                cells.add(cell.toString());</span>
+<span class="fc" id="L713">                cell.setLength(0);</span>
+            } else {
+<span class="fc" id="L715">                cell.append(c);</span>
+            }
+        }
+<span class="pc bpc" id="L718" title="1 of 2 branches missed.">        if (!cell.toString().isBlank()) cells.add(cell.toString());</span>
+<span class="fc" id="L719">        return cells;</span>
+    }
+
+    static String relationshipReasons(RequirementRelationshipView relation) {
+<span class="nc" id="L723">        return relationshipReasons(relation, new DecisionReportLabels(&quot;en&quot;));</span>
+    }
+
+    static String relationshipReasons(RequirementRelationshipView relation, DecisionReportLabels labels) {
+<span class="fc" id="L727">        var metadata = new com.taxonomy.diagram.DiagramRelationMetadata(relation.getRelationId(),</span>
+<span class="fc" id="L728">                relation.getOrigin(), relation.getRecordedConfidence(), relation.getIncludedBecause(),</span>
+<span class="fc" id="L729">                relation.getDerivationReason(), relation.getPresenceReason(), relation.getSeedType(),</span>
+<span class="fc" id="L730">                relation.getRequirementEvidence());</span>
+<span class="fc" id="L731">        return String.join(&quot;; &quot;, com.taxonomy.export.DiagramPresentation.relationshipDetails(metadata, labels.german()));</span>
+    }
+
+    static String proposalReasons(RelationProposalDto proposal) {
+<span class="nc" id="L735">        return proposalReasons(proposal, new DecisionReportLabels(&quot;en&quot;));</span>
+    }
+
+    static String proposalReasons(RelationProposalDto proposal, DecisionReportLabels labels) {
+<span class="fc" id="L739">        List&lt;String&gt; reasons = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L740" title="2 of 4 branches missed.">        if (proposal.getRationale() != null) reasons.add((labels.german() ? &quot;Begründung: &quot; : &quot;Rationale: &quot;) + proposal.getRationale());</span>
+<span class="pc bpc" id="L741" title="2 of 4 branches missed.">        if (proposal.getProvenance() != null) reasons.add((labels.german() ? &quot;Herkunft: &quot; : &quot;Provenance: &quot;) + proposal.getProvenance());</span>
+<span class="pc bpc" id="L742" title="1 of 2 branches missed.">        if (proposal.getExplanationBasis() != null) reasons.add(labels.explanation() + &quot;: &quot; + proposal.getExplanationBasis());</span>
+<span class="fc" id="L743">        return String.join(&quot;; &quot;, reasons);</span>
+    }
+
+    private static String tableCode(String value) {
+<span class="fc" id="L747">        String text = normalizedTableText(value).replace(&quot;|&quot;, &quot;\\|&quot;);</span>
+<span class="fc" id="L748">        int maximum = 0;</span>
+<span class="fc" id="L749">        int run = 0;</span>
+<span class="fc bfc" id="L750" title="All 2 branches covered.">        for (int i = 0; i &lt; text.length(); i++) {</span>
+<span class="fc bfc" id="L751" title="All 2 branches covered.">            run = text.charAt(i) == '`' ? run + 1 : 0;</span>
+<span class="fc" id="L752">            maximum = Math.max(maximum, run);</span>
+        }
+<span class="fc" id="L754">        String delimiter = &quot;`&quot;.repeat(maximum + 1);</span>
+<span class="pc bpc" id="L755" title="2 of 4 branches missed.">        return delimiter + (text.startsWith(&quot;`&quot;) || text.endsWith(&quot;`&quot;) ? &quot; &quot; + text + &quot; &quot; : text) + delimiter;</span>
+    }
+
+    private static String codeText(String text) {
+        // Padding permits literal backticks at either end of a Markdown code span.
+<span class="pc bpc" id="L760" title="5 of 6 branches missed.">        if (text.startsWith(&quot; &quot;) &amp;&amp; text.endsWith(&quot; &quot;) &amp;&amp; !text.isBlank())</span>
+<span class="nc" id="L761">            return text.substring(1, text.length() - 1);</span>
+<span class="fc" id="L762">        return text;</span>
+    }
+
+    private static String tableText(String value) {
+<span class="fc" id="L766">        String text = normalizedTableText(value);</span>
+<span class="fc" id="L767">        StringBuilder escaped = new StringBuilder();</span>
+<span class="fc bfc" id="L768" title="All 2 branches covered.">        for (int i = 0; i &lt; text.length(); i++) {</span>
+<span class="fc" id="L769">            char c = text.charAt(i);</span>
+<span class="fc bfc" id="L770" title="All 2 branches covered.">            if (c == '`') {</span>
+<span class="fc" id="L771">                int length = 1;</span>
+<span class="pc bpc" id="L772" title="2 of 4 branches missed.">                while (i + length &lt; text.length() &amp;&amp; text.charAt(i + length) == '`') length++;</span>
+<span class="fc" id="L773">                int end = codeSpanEnd(text, i, length);</span>
+<span class="fc bfc" id="L774" title="All 2 branches covered.">                if (end &gt;= 0) {</span>
+<span class="fc" id="L775">                    escaped.append(text.substring(i, end + length).replace(&quot;|&quot;, &quot;\\|&quot;));</span>
+<span class="fc" id="L776">                    i = end + length - 1;</span>
+<span class="fc" id="L777">                    continue;</span>
+                }
+<span class="fc" id="L779">                escaped.append(&quot;\\`&quot;.repeat(length));</span>
+<span class="fc" id="L780">                i += length - 1;</span>
+<span class="fc" id="L781">                continue;</span>
+            }
+<span class="pc bpc" id="L783" title="1 of 6 branches missed.">            if (c == '\\' || c == '|' || c == '`') escaped.append('\\');</span>
+<span class="fc" id="L784">            escaped.append(c);</span>
+        }
+<span class="fc" id="L786">        return escaped.toString();</span>
+    }
+
+    private static String normalizedTableText(String value) {
+<span class="fc bfc" id="L790" title="All 2 branches covered.">        return value == null ? &quot;—&quot; : value.replace('\n', ' ').replace('\r', ' ');</span>
+    }
+
+    /** Code delimiters match an entire backtick run, never part of a longer one. */
+    private static int codeSpanEnd(String text, int start, int length) {
+<span class="fc bfc" id="L795" title="All 2 branches covered.">        for (int i = start + length; i &lt; text.length(); i++) {</span>
+<span class="fc bfc" id="L796" title="All 2 branches covered.">            if (text.charAt(i) != '`') continue;</span>
+<span class="fc" id="L797">            int run = 1;</span>
+<span class="fc bfc" id="L798" title="All 4 branches covered.">            while (i + run &lt; text.length() &amp;&amp; text.charAt(i + run) == '`') run++;</span>
+<span class="fc bfc" id="L799" title="All 2 branches covered.">            if (run == length) return i;</span>
+<span class="fc" id="L800">            i += run - 1;</span>
+        }
+<span class="fc" id="L802">        return -1;</span>
+    }
+
+    private static void appendPatternEvidence(StringBuilder md, DetectedPattern pattern, DecisionReportLabels labels) {
+<span class="pc bpc" id="L806" title="1 of 2 branches missed.">        if (!pattern.getExpectedSteps().isEmpty()) md.append(&quot;\n&quot;).append(labels.expectedSteps()).append(&quot;: &quot;)</span>
+<span class="fc" id="L807">                .append(String.join(&quot;, &quot;, pattern.getExpectedSteps())).append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L808" title="All 2 branches covered.">        if (!pattern.getPresentSteps().isEmpty()) md.append(&quot;\n&quot;).append(labels.retainedSteps()).append(&quot;: &quot;)</span>
+<span class="fc" id="L809">                .append(String.join(&quot;, &quot;, pattern.getPresentSteps())).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L810">    }</span>
+
+    private String escapeHtml(String text) {
+<span class="pc bpc" id="L813" title="1 of 2 branches missed.">        if (text == null) return &quot;&quot;;</span>
+<span class="fc" id="L814">        return text.replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;)</span>
+<span class="fc" id="L815">                   .replace(&quot;&lt;&quot;, &quot;&amp;lt;&quot;)</span>
+<span class="fc" id="L816">                   .replace(&quot;&gt;&quot;, &quot;&amp;gt;&quot;)</span>
+<span class="fc" id="L817">                   .replace(&quot;\&quot;&quot;, &quot;&amp;quot;&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

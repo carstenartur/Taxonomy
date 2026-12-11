@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FrozenReformulationArchitectureAssembler.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.reformulation</a> &gt; <span class="el_source">FrozenReformulationArchitectureAssembler.java</span></div><h1>FrozenReformulationArchitectureAssembler.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.reformulation;
+
+import com.taxonomy.diagram.*;
+import com.taxonomy.dto.*;
+import com.taxonomy.export.reformulation.FrozenReformulationArchitecture;
+import com.taxonomy.portfolio.dto.PortfolioDtos.*;
+import com.taxonomy.portfolio.service.PortfolioJsonCodec;
+import com.taxonomy.reformulation.ReformulationBaseline;
+import org.springframework.stereotype.Component;
+
+import java.util.*;
+
+/** Decode and validate ONLY the baseline's captured bytes, never a live catalogue or snapshot. */
+@Component
+final class FrozenReformulationArchitectureAssembler {
+    private final PortfolioJsonCodec json;
+<span class="fc" id="L17">    FrozenReformulationArchitectureAssembler(PortfolioJsonCodec json) { this.json = json; }</span>
+
+    FrozenReformulationArchitecture assemble(ReformulationBaseline baseline) {
+<span class="fc" id="L20">        var frozen = baseline.frozenContext();</span>
+<span class="fc" id="L21">        SnapshotDetail detail = required(frozen, &quot;snapshotDetail&quot;, SnapshotDetail.class);</span>
+<span class="fc" id="L22">        AnalysisResult payload = json.read(baseline.snapshotPayload(), AnalysisResult.class);</span>
+<span class="fc" id="L23">        TaxonomyNodeDto[] catalogue = required(frozen, &quot;catalogue&quot;, TaxonomyNodeDto[].class);</span>
+<span class="fc" id="L24">        ElementMappingView[] elements = required(frozen, &quot;elementMappings&quot;, ElementMappingView[].class);</span>
+<span class="fc" id="L25">        RelationMappingView[] relations = required(frozen, &quot;relationMappings&quot;, RelationMappingView[].class);</span>
+<span class="fc" id="L26">        RequirementVersionView version = required(frozen, &quot;sourceVersion&quot;, RequirementVersionView.class);</span>
+<span class="fc" id="L27">        ProjectView project = required(frozen, &quot;project&quot;, ProjectView.class);</span>
+<span class="fc" id="L28">        var summary = detail.summary();</span>
+<span class="fc" id="L29">        var scope = baseline.scope();</span>
+<span class="fc" id="L30">        check(matchesSnapshotSource(baseline, summary), &quot;Snapshot source identity disagrees with the baseline&quot;);</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">        check(Objects.equals(version.id(), baseline.sourceVersionId())</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">                &amp;&amp; summary.requirementVersionNumber() == version.versionNumber()</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">                &amp;&amp; Objects.equals(version.text(), baseline.originalText())</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">                &amp;&amp; Objects.equals(version.contentHash(), baseline.originalTextHash())</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                &amp;&amp; Objects.equals(project.id(), scope.projectId())</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">                &amp;&amp; Objects.equals(project.workspaceId(), scope.workspaceId()), &quot;Frozen source/project disagrees with the baseline&quot;);</span>
+<span class="pc bpc" id="L37" title="3 of 6 branches missed.">        check(payload != null &amp;&amp; detail.analysis() != null &amp;&amp; Objects.equals(json.write(payload), json.write(detail.analysis())),</span>
+                &quot;Snapshot payload disagrees with frozen snapshot detail&quot;);
+<span class="fc" id="L39">        check(Objects.equals(summary.workspaceId(), scope.workspaceId()),</span>
+                &quot;Frozen snapshot workspace disagrees with the baseline&quot;);
+<span class="fc" id="L41">        var viewContext = payload.getViewContext();</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (viewContext != null) {</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            check(Objects.equals(summary.branchName(), viewContext.basedOnBranch())</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">                    &amp;&amp; Objects.equals(summary.commitSha(), viewContext.basedOnCommit()),</span>
+                    &quot;Frozen analysis branch/commit disagrees with the snapshot summary&quot;);
+        }
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        check(Objects.equals(json.write(elements), json.write(detail.elementMappings()))</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                &amp;&amp; Objects.equals(json.write(relations), json.write(detail.relationMappings()))</span>
+<span class="pc bpc" id="L49" title="2 of 4 branches missed.">                &amp;&amp; Objects.equals(json.write(catalogue), json.write(detail.analysis().getTree() == null ? List.of() : detail.analysis().getTree())),</span>
+                &quot;Frozen catalogue or mappings disagree with snapshot detail&quot;);
+
+<span class="fc" id="L52">        var retainedRows = CatalogueSourceUuids.retainedRows(Arrays.asList(catalogue));</span>
+<span class="fc" id="L53">        var sourceUuids = new HashMap&lt;&gt;(retainedRows.uuids());</span>
+<span class="fc" id="L54">        var declaredUuids = new HashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L55">        var names = new HashMap&lt;String, TaxonomyNodeDto&gt;();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        for (var root : catalogue) index(root, names);</span>
+<span class="fc" id="L57">        var view = payload.getArchitectureView();</span>
+<span class="pc bpc" id="L58" title="1 of 6 branches missed.">        boolean candidate = payload.hasCandidateReview() || view != null &amp;&amp; view.hasCandidateReview();</span>
+<span class="fc" id="L59">        var unscoredElements = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L60">        var assignments = new HashMap&lt;String, TaxonomyResponsibilityLookup.Assignment&gt;();</span>
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">        if (view != null &amp;&amp; view.getIncludedElements() != null) {</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            for (var element : view.getIncludedElements()) {</span>
+<span class="pc bpc" id="L63" title="1 of 4 branches missed.">                if (element.getScoreDetail() == null &amp;&amp; (element.getOrigin() == com.taxonomy.dto.NodeOrigin.RELATION_EVIDENCE</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">                        || element.getOrigin() == com.taxonomy.dto.NodeOrigin.REQUIREMENT_EVIDENCE))</span>
+<span class="nc" id="L65">                    unscoredElements.add(element.getNodeCode());</span>
+<span class="fc" id="L66">                String explicit = element.claimedCatalogueUuid();</span>
+<span class="fc" id="L67">                declaredUuids.put(element.getNodeCode(), explicit);</span>
+<span class="fc bfc" id="L68" title="All 4 branches covered.">                if (explicit != null &amp;&amp; !explicit.equals(sourceUuids.get(element.getNodeCode()))) sourceUuids.remove(element.getNodeCode());</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                if (element.getResponsibility() != null) assignments.putIfAbsent(element.getNodeCode(), element.getResponsibility());</span>
+<span class="fc" id="L70">            }</span>
+        }
+<span class="fc" id="L72">        var nodes = new ArrayList&lt;DiagramNode&gt;();</span>
+<span class="fc" id="L73">        var nodeIds = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L74">        var elementDetails = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        for (var element : elements) {</span>
+<span class="pc bpc" id="L76" title="3 of 6 branches missed.">            check(element.id() != null &amp;&amp; element.id() &gt; 0 &amp;&amp; baseline.snapshotId().equals(element.snapshotId())</span>
+<span class="pc bpc" id="L77" title="3 of 6 branches missed.">                    &amp;&amp; present(element.nodeCode()) &amp;&amp; nodeIds.add(element.nodeCode()) &amp;&amp; names.containsKey(element.nodeCode()),</span>
+                    &quot;Invalid frozen element mapping&quot;);
+<span class="fc" id="L79">            var node = names.get(element.nodeCode());</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            var label = baseline.language().equals(&quot;de&quot;) ? node.getNameDe() : node.getNameEn();</span>
+<span class="pc bpc" id="L81" title="3 of 4 branches missed.">            if (!present(label)) label = present(element.nodeTitle()) ? element.nodeTitle() : element.nodeCode();</span>
+<span class="fc" id="L82">            String parent = node.getParentCode();</span>
+<span class="fc" id="L83">            nodes.add(new DiagramNode(element.nodeCode(), label,</span>
+<span class="fc" id="L84">                    Objects.toString(element.taxonomyRoot(), &quot;Unknown&quot;), element.relevance(),</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                    element.directScore() &gt; 0, 0, node.getLevel(), element.selectedForImpact(),</span>
+<span class="fc" id="L86">                    parent, false, assignments.get(element.nodeCode()),</span>
+<span class="pc bpc" id="L87" title="1 of 4 branches missed.">                    candidate || unscoredElements.contains(element.nodeCode()) ? new DiagramNode.MissingMeasurements(true, false) : null,</span>
+<span class="fc" id="L88">                    sourceUuids.get(element.nodeCode()),</span>
+<span class="fc" id="L89">                    retainedRows.origin(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode()),</span>
+<span class="fc" id="L90">                            com.taxonomy.dto.CatalogueElementOrigin.revision(payload.getModelBinding())),</span>
+<span class="fc" id="L91">                    CatalogueTerm.from(retainedRows.row(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode())))));</span>
+<span class="fc" id="L92">            elementDetails.add(element.nodeCode() + &quot; — &quot; + label + &quot; · &quot; + Objects.toString(element.presenceReason(), &quot;&quot;)</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">                    + &quot; · &quot; + Objects.toString(baseline.language().equals(&quot;de&quot;) ? node.getDescriptionDe() : node.getDescriptionEn(), &quot;&quot;)</span>
+<span class="fc" id="L94">                    + &quot; · &quot; + element.reviewStatus());</span>
+        }
+        // The saved analysis view can contain directed relations even when no mapping row was indexed.
+        // Its identity remains distinct; every occurrence is retained, including parallel edges.
+<span class="fc" id="L98">        var edges = new ArrayList&lt;DiagramEdge&gt;();</span>
+<span class="fc" id="L99">        var edgeIds = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L100">        var relationDetails = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        for (var relation : relations) {</span>
+<span class="pc bpc" id="L102" title="3 of 6 branches missed.">            check(relation.id() != null &amp;&amp; relation.id() &gt; 0 &amp;&amp; baseline.snapshotId().equals(relation.snapshotId()),</span>
+                    &quot;Invalid frozen relation mapping identity&quot;);
+<span class="fc" id="L104">            addEdge(edges, edgeIds, nodeIds, &quot;edge-&quot; + relation.id(), relation.sourceCode(), relation.targetCode(),</span>
+<span class="fc" id="L105">                    relation.relationType(), relation.relevance(), relation.relationCategory(), candidate);</span>
+<span class="fc" id="L106">            relationDetails.add(&quot;edge-&quot; + relation.id() + &quot; · &quot; + relation.sourceCode() + &quot; → &quot; + relation.targetCode()</span>
+<span class="fc" id="L107">                    + &quot; · &quot; + relation.relationType() + &quot; · &quot; + Objects.toString(relation.presenceReason(), &quot;&quot;)</span>
+<span class="fc" id="L108">                    + &quot; · &quot; + relation.reviewStatus());</span>
+        }
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">        if (view != null &amp;&amp; view.getIncludedRelationships() != null) {</span>
+<span class="fc" id="L111">            record Direction(String source, String target, String type) {}</span>
+<span class="fc" id="L112">            var represented = new HashMap&lt;Direction, Integer&gt;();</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">            for (var relation : relations) represented.merge(new Direction(relation.sourceCode(),</span>
+<span class="fc" id="L114">                    relation.targetCode(), relation.relationType()), 1, Integer::sum);</span>
+<span class="fc" id="L115">            int ordinal = 0;</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            for (var relation : view.getIncludedRelationships()) {</span>
+<span class="fc" id="L117">                String id = &quot;view-&quot; + (++ordinal);</span>
+<span class="fc" id="L118">                var direction = new Direction(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType());</span>
+<span class="fc" id="L119">                int matchingMappings = represented.getOrDefault(direction, 0);</span>
+                // One projection occurrence accounts for one physical mapping occurrence. Do not
+                // erase parallel relations or conflate reverse directions; retain unmatched views.
+<span class="fc bfc" id="L122" title="All 2 branches covered.">                if (matchingMappings &gt; 0) {</span>
+<span class="fc" id="L123">                    represented.put(direction, matchingMappings - 1);</span>
+<span class="fc" id="L124">                    relationDetails.add(id + &quot; · matching saved mapping projection · &quot;</span>
+<span class="fc" id="L125">                            + Objects.toString(relation.getPresenceReason(), &quot;&quot;));</span>
+<span class="fc" id="L126">                    continue;</span>
+                }
+<span class="fc" id="L128">                addEdge(edges, edgeIds, nodeIds, id, relation.getSourceCode(), relation.getTargetCode(),</span>
+<span class="fc" id="L129">                        relation.getRelationType(), relation.getPropagatedRelevance(), relation.getRelationCategory(), candidate);</span>
+<span class="fc" id="L130">                relationDetails.add(id + &quot; · &quot; + relation.getSourceCode() + &quot; → &quot; + relation.getTargetCode()</span>
+<span class="fc" id="L131">                        + &quot; · &quot; + relation.getRelationType() + &quot; · &quot; + Objects.toString(relation.getPresenceReason(), &quot;&quot;));</span>
+<span class="fc" id="L132">            }</span>
+        }
+<span class="fc" id="L134">        var gaps = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        if (detail.gapAnalysis() != null) {</span>
+<span class="fc" id="L136">            var gap = detail.gapAnalysis();</span>
+<span class="pc" id="L137">            gap.getJudgments().forEach(g -&gt; gaps.add(&quot;Obligation: &quot; + g.ruleId() + &quot; · &quot; + g.sourceNodeCode()</span>
+<span class="nc" id="L138">                    + &quot; · &quot; + g.status() + &quot; · &quot; + g.description()));</span>
+<span class="fc" id="L139">            gaps.addAll(gap.getNotes());</span>
+        }
+<span class="fc" id="L141">        var warnings = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L142">        warnings.addAll(payload.getWarnings());</span>
+<span class="fc" id="L143">        warnings.addAll(payload.getScoreSemanticsWarnings());</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">        if (payload.getErrorMessage() != null) warnings.add(payload.getErrorMessage());</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">        if (summary.errorMessage() != null) warnings.add(summary.errorMessage());</span>
+<span class="fc" id="L146">        var identity = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L147">        identity.put(&quot;Snapshot&quot;, baseline.snapshotId());</span>
+<span class="fc" id="L148">        identity.put(&quot;Repository&quot;, scope.repositoryId());</span>
+<span class="fc" id="L149">        identity.put(&quot;Workspace&quot;, Objects.toString(scope.workspaceId(), &quot;—&quot;));</span>
+<span class="fc" id="L150">        identity.put(&quot;Offer workspace branch&quot;, scope.branch());</span>
+<span class="fc" id="L151">        identity.put(&quot;Snapshot branch&quot;, Objects.toString(summary.branchName(), &quot;—&quot;));</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        identity.put(&quot;Analysis based-on branch&quot;, payload.getViewContext() == null ? &quot;—&quot; : Objects.toString(payload.getViewContext().basedOnBranch(), &quot;—&quot;));</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        identity.put(&quot;Analysis based-on commit&quot;, payload.getViewContext() == null ? &quot;—&quot; : Objects.toString(payload.getViewContext().basedOnCommit(), &quot;—&quot;));</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        identity.put(&quot;Includes provisional relations&quot;, viewContext == null ? &quot;Unknown&quot; : Boolean.toString(viewContext.includesProvisionalRelations()));</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        identity.put(&quot;Projection stale&quot;, viewContext == null ? &quot;Unknown&quot; : Boolean.toString(viewContext.projectionStale()));</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        identity.put(&quot;Index stale&quot;, viewContext == null ? &quot;Unknown&quot; : Boolean.toString(viewContext.indexStale()));</span>
+<span class="fc" id="L157">        identity.put(&quot;Provider / model&quot;, Objects.toString(summary.provider(), &quot;—&quot;) + &quot; / &quot; + Objects.toString(summary.modelName(), &quot;—&quot;));</span>
+<span class="fc" id="L158">        identity.put(&quot;Status&quot;, Objects.toString(summary.status(), &quot;—&quot;));</span>
+<span class="fc" id="L159">        return new FrozenReformulationArchitecture(new DiagramModel(&quot;Frozen architecture · &quot; + baseline.snapshotId(),</span>
+                nodes, edges, new DiagramLayout(&quot;LR&quot;, true)), identity, gaps, warnings,
+<span class="fc bfc" id="L161" title="All 2 branches covered.">                detail.gapAnalysis() != null, elementDetails, relationDetails,</span>
+<span class="fc" id="L162">                new FrozenReformulationArchitecture.SourceIdentity(scope.projectId(), scope.requirementId(),</span>
+<span class="fc" id="L163">                        version.id(), version.versionNumber(), summary.taxonomyFingerprint(),</span>
+<span class="fc" id="L164">                        summary.provider(), summary.modelName()));</span>
+    }
+
+    static boolean matchesSnapshotSource(ReformulationBaseline baseline, SnapshotSummary summary) {
+<span class="fc" id="L168">        var scope = baseline.scope();</span>
+<span class="pc bpc" id="L169" title="2 of 4 branches missed.">        return summary != null &amp;&amp; Objects.equals(summary.id(), baseline.snapshotId())</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">                &amp;&amp; Objects.equals(summary.projectId(), scope.projectId())</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">                &amp;&amp; Objects.equals(summary.requirementId(), scope.requirementId())</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                &amp;&amp; Objects.equals(summary.requirementVersionId(), baseline.sourceVersionId());</span>
+    }
+
+    private &lt;T&gt; T required(Map&lt;String, String&gt; frozen, String key, Class&lt;T&gt; type) {
+<span class="fc" id="L176">        check(present(frozen.get(key)), &quot;Missing frozen &quot; + key);</span>
+<span class="fc" id="L177">        T value = json.read(frozen.get(key), type);</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">        check(value != null, &quot;Missing frozen &quot; + key);</span>
+<span class="fc" id="L179">        return value;</span>
+    }
+    private static void index(TaxonomyNodeDto node, Map&lt;String, TaxonomyNodeDto&gt; names) {
+<span class="pc bpc" id="L182" title="3 of 6 branches missed.">        check(node != null &amp;&amp; present(node.getCode()) &amp;&amp; names.putIfAbsent(node.getCode(), node) == null,</span>
+                &quot;Duplicate or invalid frozen catalogue node&quot;);
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        if (node.getChildren() != null) node.getChildren().forEach(child -&gt; index(child, names));</span>
+<span class="fc" id="L185">    }</span>
+    private static void addEdge(List&lt;DiagramEdge&gt; edges, Set&lt;String&gt; ids, Set&lt;String&gt; nodes, String id,
+            String source, String target, String type, double relevance, String category, boolean unscored) {
+<span class="pc bpc" id="L188" title="4 of 10 branches missed.">        check(ids.add(id) &amp;&amp; present(source) &amp;&amp; present(target) &amp;&amp; nodes.contains(source) &amp;&amp; nodes.contains(target)</span>
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">                &amp;&amp; present(type), &quot;Invalid directed frozen relation &quot; + id);</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        edges.add(new DiagramEdge(id, source, target, type, relevance, category, unscored ? com.taxonomy.diagram.DiagramRelationMetadata.unscored() : null));</span>
+<span class="fc" id="L191">    }</span>
+<span class="pc bpc" id="L192" title="2 of 4 branches missed.">    private static boolean present(String value) { return value != null &amp;&amp; !value.isBlank(); }</span>
+    private static void check(boolean valid, String message) {
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (!valid) throw new IllegalArgumentException(message);</span>
+<span class="fc" id="L195">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>EvidenceRelationProjection.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.pipeline</a> &gt; <span class="el_source">EvidenceRelationProjection.java</span></div><h1>EvidenceRelationProjection.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.pipeline;
+
+import com.taxonomy.dto.*;
+import java.util.*;
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/** Projects verified evidence into the existing view DTOs, without relation propagation. */
+public final class EvidenceRelationProjection {
+    private EvidenceRelationProjection() { }
+
+    /** Effective scores without provenance do not establish an original model score. */
+    public static void apply(ArchitectureViewContext context, RelationSearchReport report) {
+<span class="fc" id="L13">        apply(context, report, Map.of());</span>
+<span class="fc" id="L14">    }</span>
+
+    public static void apply(ArchitectureViewContext context, RelationSearchReport report,
+                             Map&lt;String, AnalysisScoreDetail&gt; scoreDetails) {
+<span class="fc" id="L18">        apply(context, report, scoreDetails, Set.of());</span>
+<span class="fc" id="L19">    }</span>
+
+    public static void apply(ArchitectureViewContext context, RelationSearchReport report,
+                             Map&lt;String, AnalysisScoreDetail&gt; scoreDetails, Set&lt;String&gt; navigationContext) {
+<span class="fc" id="L23">        Objects.requireNonNull(context); Objects.requireNonNull(report);</span>
+<span class="fc" id="L24">        Map&lt;String, AnalysisScoreDetail&gt; details = Map.copyOf(scoreDetails);</span>
+<span class="fc" id="L25">        Map&lt;String, RequirementElementView&gt; elements = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L26">        Map&lt;String, Node&gt; identities = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L27">        List&lt;RequirementRelationshipView&gt; relationships = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L28">        Map&lt;EdgeSignature, Set&lt;Edge&gt;&gt; grouped = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L29">        List&lt;String&gt; notes = context.getView().getNotes();</span>
+<span class="fc" id="L30">        int omitted = 0, choices = 0, genericContext = 0;</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        for (Edge edge : report.result().edges()) {</span>
+<span class="fc" id="L32">            Node source = edge.contribution().source(), target = edge.target();</span>
+<span class="pc bpc" id="L33" title="2 of 6 branches missed.">            if (edge.evidence().outcome() != Outcome.VERIFIED || source.container() || target.container()</span>
+<span class="pc bpc" id="L34" title="2 of 4 branches missed.">                    || source.id().equals(target.id()) || !target.id().equals(edge.evidence().targetId())) {</span>
+<span class="fc" id="L35">                throw new IllegalArgumentException(&quot;Only verified, concrete, distinct endpoints can be projected&quot;);</span>
+            }
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            if (!edge.evidence().preparedConditionsSupportedBy(context.getBusinessText()))</span>
+<span class="fc" id="L38">                throw new IllegalArgumentException(&quot;Verified catalogue conditions lack support in the original requirement&quot;);</span>
+<span class="pc bpc" id="L39" title="1 of 4 branches missed.">            if (navigationContext.contains(source.id()) || navigationContext.contains(target.id())) {</span>
+<span class="fc" id="L40">                genericContext++;</span>
+<span class="fc" id="L41">                continue;</span>
+            }
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            for (Node node : List.of(source, target)) {</span>
+<span class="fc" id="L44">                Node prior = identities.putIfAbsent(node.id(), node);</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">                if (prior != null &amp;&amp; !prior.equals(node)) throw new IllegalArgumentException(&quot;Conflicting catalogue endpoint identity&quot;);</span>
+<span class="fc" id="L46">            }</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            if (edge.evidence().necessity() != Necessity.REQUIRED) choices++;</span>
+<span class="fc" id="L48">            EdgeSignature signature = new EdgeSignature(edge.sourceId(), edge.targetId(), edge.type());</span>
+<span class="fc" id="L49">            grouped.computeIfAbsent(signature, unused -&gt; new LinkedHashSet&lt;&gt;()).add(edge);</span>
+<span class="fc" id="L50">        }</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        for (Set&lt;Edge&gt; evidence : grouped.values()) {</span>
+            // Group before filtering: options on an already-required signature remain
+            // inspectable, but options alone never create required nodes or relationships.
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            Edge edge = evidence.stream().filter(e -&gt; e.evidence().necessity() == Necessity.REQUIRED)</span>
+<span class="fc" id="L55">                    .findFirst().orElse(null);</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">            if (edge == null) continue;</span>
+<span class="fc" id="L57">            Node source = edge.contribution().source(), target = edge.target();</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            if (!context.admitsRelation(edge.sourceId(), identities.get(edge.sourceId()).root(), edge.type(),</span>
+<span class="fc" id="L59">                    edge.targetId(), identities.get(edge.targetId()).root())) continue;</span>
+<span class="fc bfc" id="L60" title="All 4 branches covered.">            int needed = (elements.containsKey(source.id()) ? 0 : 1) + (elements.containsKey(target.id()) ? 0 : 1);</span>
+<span class="fc bfc" id="L61" title="All 4 branches covered.">            if (context.getMaxArchitectureNodes() &gt; 0 &amp;&amp; elements.size() + needed &gt; context.getMaxArchitectureNodes()) {</span>
+<span class="fc" id="L62">                omitted++; continue;</span>
+            }
+<span class="fc" id="L64">            elements.computeIfAbsent(source.id(), id -&gt; element(source, context.getScores(), details, edge.contribution().text()));</span>
+<span class="fc" id="L65">            elements.computeIfAbsent(target.id(), id -&gt; element(target, context.getScores(), details, edge.evidence().contribution()));</span>
+<span class="fc" id="L66">            RequirementRelationshipView relation = new RequirementRelationshipView();</span>
+<span class="fc" id="L67">            relation.setSourceCode(edge.sourceId()); relation.setTargetCode(edge.targetId()); relation.setRelationType(edge.type());</span>
+<span class="fc" id="L68">            relation.setOrigin(RelationOrigin.LLM_SUPPORTED);</span>
+<span class="fc" id="L69">            relation.setRequirementEvidence(List.copyOf(evidence));</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            String reason = RequirementRelationshipView.projectedEvidenceSummary(edge, evidence.size() &gt; 1);</span>
+<span class="fc" id="L71">            relation.setPresenceReason(reason); relation.setDerivationReason(reason); relation.setIncludedBecause(reason);</span>
+            // Numeric confidence remains its legacy layout/index default, not measured evidence.
+<span class="fc" id="L73">            relationships.add(relation);</span>
+<span class="fc" id="L74">        }</span>
+        // Source evidence and relation evidence are different claims. Keep a
+        // concrete unconditional contribution visible even when its edges remain
+        // open. Verified edges take priority under a view-only node cap.
+<span class="fc" id="L78">        int sourceOnly = 0, omittedSources = 0;</span>
+<span class="fc" id="L79">        Set&lt;String&gt; seenSources = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        for (SourceAssessment assessment : report.sources()) {</span>
+<span class="fc" id="L81">            Node node = assessment.node();</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (!seenSources.add(node.id())) throw new IllegalArgumentException(&quot;Duplicate source assessment&quot;);</span>
+<span class="fc" id="L83">            Node prior = identities.putIfAbsent(node.id(), node);</span>
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">            if (prior != null &amp;&amp; !prior.equals(node)) throw new IllegalArgumentException(&quot;Conflicting source identity&quot;);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            for (Contribution contribution : assessment.contributions()) {</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">                if (!node.equals(contribution.source())) {</span>
+<span class="fc" id="L87">                    throw new IllegalArgumentException(&quot;Contribution belongs to another source&quot;);</span>
+                }
+<span class="fc" id="L89">            }</span>
+<span class="pc bpc" id="L90" title="1 of 6 branches missed.">            if (node.container() || navigationContext.contains(node.id()) || !assessment.question().isBlank()) continue;</span>
+<span class="fc" id="L91">            RequirementElementView existing = elements.get(node.id());</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            if (existing != null) {</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">                if (!assessment.contributions().isEmpty()) {</span>
+<span class="fc" id="L94">                    existing.setPresenceReason(RequirementElementView.projectedContributionSummary(assessment.contributions(), false));</span>
+<span class="fc" id="L95">                    existing.setIncludedBecause(existing.getPresenceReason());</span>
+                }
+                continue;
+            }
+<span class="fc" id="L99">            List&lt;Contribution&gt; unconditional = assessment.contributions().stream()</span>
+<span class="fc" id="L100">                    .filter(c -&gt; c.condition().isBlank()).toList();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">            if (unconditional.isEmpty()) continue;</span>
+<span class="pc bpc" id="L102" title="1 of 4 branches missed.">            if (context.getMaxArchitectureNodes() &gt; 0 &amp;&amp; elements.size() &gt;= context.getMaxArchitectureNodes()) {</span>
+<span class="fc" id="L103">                omittedSources++; continue;</span>
+            }
+<span class="fc" id="L105">            String explanation = RequirementElementView.projectedContributionSummary(unconditional, true);</span>
+<span class="fc" id="L106">            RequirementElementView source = element(node, context.getScores(), details, explanation);</span>
+<span class="fc" id="L107">            source.setOrigin(NodeOrigin.REQUIREMENT_EVIDENCE);</span>
+<span class="fc" id="L108">            source.setSelectedForImpact(false);</span>
+<span class="fc" id="L109">            source.setPresenceReason(explanation);</span>
+<span class="fc" id="L110">            source.setIncludedBecause(source.getPresenceReason());</span>
+<span class="fc" id="L111">            elements.put(node.id(), source);</span>
+<span class="fc" id="L112">            sourceOnly++;</span>
+<span class="fc" id="L113">        }</span>
+<span class="fc" id="L114">        context.setAnchors(new ArrayList&lt;&gt;());</span>
+<span class="fc" id="L115">        context.getElements().clear(); context.getElements().addAll(elements.values());</span>
+<span class="fc" id="L116">        context.getRelationships().clear(); context.getRelationships().addAll(relationships);</span>
+<span class="fc" id="L117">        RequirementArchitectureView view = context.getView();</span>
+<span class="fc" id="L118">        view.setRelationSearchReport(report);</span>
+<span class="fc" id="L119">        view.setAnchors(context.getAnchors()); view.setIncludedElements(context.getElements()); view.setIncludedRelationships(context.getRelationships());</span>
+<span class="fc" id="L120">        view.setTotalAnchors(0); view.setTotalElements(elements.size()); view.setTotalRelationships(relationships.size()); view.setMaxHopDistance(0);</span>
+<span class="fc" id="L121">        notes.add(&quot;Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.&quot;);</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (genericContext &gt; 0) notes.add(&quot;GENERIC_RELATION_CONTEXT: &quot; + genericContext</span>
+                + &quot; automatic relationships used a taxonomy container. See retained analysis evidence for context.&quot;);
+<span class="fc bfc" id="L124" title="All 4 branches covered.">        if (relationships.isEmpty() &amp;&amp; !context.hasOmittedProfileRelation()) {</span>
+<span class="fc" id="L125">            notes.add(&quot;No verified required relationships available; no score-product or catalogue-seed fallback was used.&quot;);</span>
+        }
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (choices &gt; 0) notes.add(&quot;DECISIONS_PENDING: &quot; + choices + &quot; optional/alternative contexts remain unaccepted in structured evidence; no optional-only edge is included in the required view.&quot;);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        if (omitted &gt; 0) notes.add(&quot;NODE_LIMIT: &quot; + omitted + &quot; relations omitted from this view; complete evidence is unchanged in the analysis report.&quot;);</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (sourceOnly &gt; 0) notes.add(&quot;SOURCE_ONLY: &quot; + sourceOnly</span>
+                + &quot; quoted contribution proposals retained without verified required relationships; review their open dependencies.&quot;);
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (omittedSources &gt; 0) notes.add(&quot;NODE_LIMIT: &quot; + omittedSources</span>
+                + &quot; source contribution proposals omitted from this view; full source evidence is retained in the report.&quot;);
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        if (!report.isSearchExhausted()) notes.add(&quot;RELATION_SEARCH_PARTIAL: see the analysis report for unassessed work, questions and budget limits.&quot;);</span>
+<span class="fc" id="L134">    }</span>
+
+<span class="fc" id="L136">    private record EdgeSignature(String source, String target, String type) { }</span>
+
+    /** Queryable snapshot columns are bounded; complete quotes/scopes stay in the immutable report. */
+    private static RequirementElementView element(Node node, Map&lt;String,Double&gt; effectiveScores,
+            Map&lt;String, AnalysisScoreDetail&gt; details, String contribution) {
+<span class="fc" id="L141">        RequirementElementView element = new RequirementElementView();</span>
+<span class="fc" id="L142">        element.setNodeCode(node.id()); element.setTitle(node.name()); element.setTaxonomySheet(node.root());</span>
+<span class="fc" id="L143">        AnalysisScoreDetail detail = details.get(node.id());</span>
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">        if (detail != null &amp;&amp; !node.id().equals(detail.nodeCode())) {</span>
+<span class="nc" id="L145">            throw new IllegalArgumentException(&quot;Assessment belongs to another catalogue endpoint&quot;);</span>
+        }
+<span class="fc" id="L147">        element.setScoreDetail(detail);</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        element.setDirectLlmScore(detail == null ? 0 : detail.rawScore());</span>
+<span class="fc" id="L149">        Double effective = effectiveScores.get(node.id());</span>
+        // A numeric layout fallback is not an assessment; scoreDetail remains explicitly null.
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        element.setRelevance((detail != null ? detail.effectiveRelevance()</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">                : effective == null ? 0 : Math.max(0, Math.min(100, effective))) / 100.0);</span>
+<span class="fc" id="L153">        element.setOrigin(NodeOrigin.RELATION_EVIDENCE); element.setSelectedForImpact(true);</span>
+<span class="fc" id="L154">        element.setIncludedBecause(RequirementElementView.boundedReason(contribution)); element.setPresenceReason(RequirementElementView.boundedReason(&quot;Requirement-scoped contribution: &quot; + contribution));</span>
+<span class="fc" id="L155">        return element;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

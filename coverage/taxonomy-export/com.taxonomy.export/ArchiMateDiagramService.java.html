@@ -1,0 +1,393 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchiMateDiagramService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">ArchiMateDiagramService.java</span></div><h1>ArchiMateDiagramService.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.archimate.exchange.ArchiMateExchangeProfile;
+import com.taxonomy.archimate.exchange.ArchiMateIds;
+import com.taxonomy.archimate.exchange.ArchiMateSchema;
+
+import com.taxonomy.archimate.ArchiMateElement;
+import com.taxonomy.archimate.ArchiMateProperty;
+import com.taxonomy.archimate.ArchiMateLoss;
+import com.taxonomy.archimate.ArchiMateModel;
+import com.taxonomy.archimate.ArchiMateRelationship;
+import com.taxonomy.archimate.ArchiMateView;
+import com.taxonomy.archimate.ArchiMateViewConnection;
+import com.taxonomy.archimate.ArchiMateViewNode;
+import com.taxonomy.diagram.DiagramEdge;
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.diagram.DiagramSceneNode;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * Converts a neutral {@link DiagramModel} into an {@link ArchiMateModel} by mapping
+ * taxonomy types to ArchiMate element types, relationship types to ArchiMate relationship
+ * types, and computing pixel-based layout positions for the diagram view.
+ */
+<span class="fc" id="L39">public class ArchiMateDiagramService {</span>
+
+    private static final int MIN_NODE_WIDTH = 220;
+    private static final int MAX_NODE_WIDTH = 340;
+    private static final int MIN_NODE_HEIGHT = 52;
+    private static final int LABEL_HORIZONTAL_INSET = 54;
+    private static final int LABEL_VERTICAL_INSET = 22;
+    private static final int LABEL_CHARACTER_WIDTH = 9;
+    private static final int LABEL_LINE_HEIGHT = 17;
+    private static final int LAYER_GAP = 144;
+    private static final int ROW_GAP = 48;
+    private static final int NATIVE_LABEL_TRACK_SPACING = 24;
+    private static final int MARGIN = 40;
+    private static final int MAX_ROUTING_NODE_EDGE_PAIRS = 20_000;
+<span class="fc" id="L53">    private static final Pattern LABEL_WORD = Pattern.compile(&quot;\\S+&quot;);</span>
+
+    /**
+     * Converts a {@link DiagramModel} to an {@link ArchiMateModel}.
+     */
+    public ArchiMateModel convert(DiagramModel model) {
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">        if (model.nodes().size() &gt; ArchiMateSchema.MAX_ELEMENTS || model.edges().size() &gt; ArchiMateSchema.MAX_RELATIONSHIPS) {</span>
+<span class="fc" id="L60">            throw new IllegalArgumentException(&quot;Model exceeds bounded exchange profile&quot;);</span>
+        }
+<span class="fc" id="L62">        Set&lt;String&gt; allIds = model.nodes().stream().map(DiagramNode::id).collect(Collectors.toSet());</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (DiagramEdge edge : model.edges()) {</span>
+<span class="pc bpc" id="L64" title="2 of 4 branches missed.">            if (!allIds.contains(edge.sourceId()) || !allIds.contains(edge.targetId())) {</span>
+<span class="nc" id="L65">                throw new IllegalArgumentException(&quot;Unresolved relationship endpoint: &quot; + edge.id());</span>
+            }
+<span class="fc" id="L67">        }</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        for (DiagramNode node : model.nodes()) {</span>
+<span class="pc bpc" id="L69" title="2 of 6 branches missed.">            if (node.parentId() != null &amp;&amp; (!allIds.contains(node.parentId()) || node.id().equals(node.parentId()))) {</span>
+<span class="nc" id="L70">                throw new IllegalArgumentException(&quot;Invalid node parent: &quot; + node.id());</span>
+            }
+<span class="fc" id="L72">        }</span>
+<span class="fc" id="L73">        List&lt;ArchiMateLoss&gt; losses = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L74">        List&lt;ArchiMateElement&gt; elements = buildElements(model.nodes(), losses);</span>
+<span class="fc" id="L75">        Map&lt;String, ArchiMateExchangeProfile.Mapping&gt; elementMappings = elements.stream().collect(Collectors.toMap(</span>
+<span class="fc" id="L76">                ArchiMateElement::id, e -&gt; ArchiMateExchangeProfile.element(e.properties().get(&quot;taxonomy.type&quot;).value())));</span>
+<span class="fc" id="L77">        Set&lt;String&gt; elementIds = elementMappings.keySet();</span>
+<span class="fc" id="L78">        List&lt;ArchiMateRelationship&gt; relationships = buildRelationships(model.edges(), elementMappings, losses);</span>
+<span class="fc" id="L79">        Map&lt;String, List&lt;String&gt;&gt; organizations = buildOrganizations(model.nodes());</span>
+<span class="fc" id="L80">        Set&lt;String&gt; reversed = relationships.stream().filter(r -&gt; ArchiMateExchangeProfile.reversedEndpoints(ArchiMateExchangeProfile.VERSION, r))</span>
+<span class="fc" id="L81">                .map(ArchiMateRelationship::id).collect(Collectors.toSet());</span>
+<span class="fc" id="L82">        ArchiMateView view = buildView(model, elementIds, reversed, losses);</span>
+<span class="fc" id="L83">        Map&lt;String, ArchiMateProperty&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L84">        properties.put(&quot;taxonomy.mappingProfile&quot;, ArchiMateProperty.text(ArchiMateExchangeProfile.VERSION));</span>
+<span class="fc" id="L85">        properties.put(&quot;taxonomy.exporterVersion&quot;, ArchiMateProperty.text(&quot;archimate-writer-v4&quot;));</span>
+<span class="fc" id="L86">        properties.put(&quot;taxonomy.idProfile&quot;, ArchiMateProperty.text(&quot;length-prefixed-utf8-hex-v1&quot;));</span>
+<span class="fc" id="L87">        properties.put(&quot;taxonomy.scoreSemantics&quot;, ArchiMateProperty.text(&quot;relevance in [0,1]; anchor and impact are separate selection flags&quot;));</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (model.layout() != null) {</span>
+<span class="fc" id="L89">            properties.put(&quot;taxonomy.layoutDirection&quot;, ArchiMateProperty.text(model.layout().direction()));</span>
+<span class="fc" id="L90">            properties.put(&quot;taxonomy.groupByLayer&quot;, ArchiMateProperty.flag(model.layout().groupByLayer()));</span>
+        }
+<span class="fc" id="L92">        List&lt;ArchiMateView&gt; views = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L93">        views.add(view);</span>
+<span class="fc bfc" id="L94" title="All 4 branches covered.">        Set&lt;String&gt; impact = model.nodes().stream().filter(n -&gt; n.anchor() || n.selectedForImpact())</span>
+<span class="fc" id="L95">                .map(DiagramNode::id).filter(elementIds::contains).collect(Collectors.toSet());</span>
+<span class="fc bfc" id="L96" title="All 4 branches covered.">        if (!impact.isEmpty() &amp;&amp; impact.size() &lt; elementIds.size()) {</span>
+<span class="fc" id="L97">            views.add(new ArchiMateView(&quot;impact&quot;, &quot;Anchor and impact selection&quot;,</span>
+<span class="fc" id="L98">                    view.nodes().stream().filter(n -&gt; impact.contains(n.elementId())).toList(),</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                    view.connections().stream().filter(c -&gt; impact.contains(c.sourceNodeId())</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                            &amp;&amp; impact.contains(c.targetNodeId())).toList()));</span>
+        }
+        // Unbound model identity describes typed membership and relationship topology,
+        // independent of display text, scores, ordering and generated layout.
+        String identity;
+        try {
+<span class="fc" id="L106">            var digest = java.security.MessageDigest.getInstance(&quot;SHA-256&quot;);</span>
+<span class="fc" id="L107">            elements.stream().sorted(Comparator.comparing(ArchiMateElement::id)).forEach(element -&gt; digest.update(</span>
+<span class="fc" id="L108">                    ArchiMateIds.id(&quot;element&quot;, element.id(), element.properties().get(&quot;taxonomy.type&quot;).value())</span>
+<span class="fc" id="L109">                            .getBytes(java.nio.charset.StandardCharsets.UTF_8)));</span>
+<span class="fc" id="L110">            relationships.stream().sorted(Comparator.comparing(ArchiMateRelationship::id)).forEach(relation -&gt; digest.update(</span>
+<span class="fc" id="L111">                    ArchiMateIds.id(&quot;relationship&quot;, relation.id(), relation.sourceId(), relation.targetId(),</span>
+<span class="fc" id="L112">                            relation.properties().get(&quot;taxonomy.type&quot;).value()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));</span>
+<span class="fc" id="L113">            identity = &quot;graph-&quot; + java.util.HexFormat.of().formatHex(digest.digest());</span>
+<span class="nc" id="L114">        } catch (java.security.NoSuchAlgorithmException exception) {</span>
+<span class="nc" id="L115">            throw new IllegalStateException(exception);</span>
+<span class="fc" id="L116">        }</span>
+<span class="fc" id="L117">        return new ArchiMateModel(identity,</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                model.title() != null ? model.title() : &quot;Architecture View&quot;, elements,</span>
+                relationships, organizations, views, properties, losses);
+    }
+
+    private List&lt;ArchiMateElement&gt; buildElements(List&lt;DiagramNode&gt; nodes, List&lt;ArchiMateLoss&gt; losses) {
+<span class="fc" id="L123">        List&lt;ArchiMateElement&gt; elements = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L124">        Set&lt;String&gt; identities = new java.util.HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        for (DiagramNode node : nodes) {</span>
+<span class="fc" id="L126">            ArchiMateIds.requireIdentity(node.id());</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">            if (!identities.add(node.id())) throw new IllegalArgumentException(&quot;Duplicate node identity: &quot; + node.id());</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">            if (node.container()) {</span>
+<span class="fc" id="L129">                losses.add(new ArchiMateLoss(&quot;element&quot;, node.id(), &quot;container&quot;, &quot;OMITTED&quot;,</span>
+                        &quot;Visual-only container is not an architecture element; grouping geometry is omitted.&quot;));
+<span class="fc" id="L131">                continue;</span>
+            }
+<span class="fc" id="L133">            var mapping = ArchiMateExchangeProfile.element(node.type());</span>
+<span class="fc" id="L134">            Map&lt;String, ArchiMateProperty&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L135">            properties.put(&quot;taxonomy.type&quot;, ArchiMateProperty.text(node.type()));</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">            if (node.catalogueUuid() != null) properties.put(&quot;taxonomy.catalogueUuid&quot;, ArchiMateProperty.text(node.catalogueUuid()));</span>
+<span class="fc" id="L137">            CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) -&gt;</span>
+<span class="fc" id="L138">                    properties.put(key, ArchiMateProperty.text(value)));</span>
+<span class="fc" id="L139">            CatalogueGlossaryProperties.forArchiMate(node.catalogueTerm()).forEach((key, value) -&gt;</span>
+<span class="fc" id="L140">                    properties.put(key, ArchiMateProperty.text(value)));</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            if (node.responsibility() != null) {</span>
+<span class="fc" id="L142">                var owner = node.responsibility();</span>
+<span class="fc" id="L143">                properties.put(&quot;taxonomy.responsibilityUnitId&quot;, ArchiMateProperty.text(owner.unitId()));</span>
+<span class="fc" id="L144">                properties.put(&quot;taxonomy.responsibilityName&quot;, ArchiMateProperty.text(owner.name()));</span>
+<span class="fc" id="L145">                properties.put(&quot;taxonomy.responsibilitySourceId&quot;, ArchiMateProperty.text(owner.sourceId()));</span>
+            }
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            if (node.relevanceRecorded()) properties.put(&quot;taxonomy.relevance&quot;, score(node.relevance()));</span>
+<span class="fc" id="L148">            else properties.put(&quot;taxonomy.relevanceUnrecorded&quot;, ArchiMateProperty.flag(true));</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">            if (!node.depthRecorded()) properties.put(&quot;taxonomy.depthUnrecorded&quot;, ArchiMateProperty.flag(true));</span>
+<span class="fc" id="L150">            properties.put(&quot;taxonomy.anchor&quot;, ArchiMateProperty.flag(node.anchor()));</span>
+<span class="fc" id="L151">            properties.put(&quot;taxonomy.selectedForImpact&quot;, ArchiMateProperty.flag(node.selectedForImpact()));</span>
+<span class="fc" id="L152">            properties.put(&quot;taxonomy.layer&quot;, ArchiMateProperty.number(node.layer()));</span>
+<span class="fc" id="L153">            properties.put(&quot;taxonomy.depth&quot;, ArchiMateProperty.number(node.depth()));</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            if (node.parentId() != null) properties.put(&quot;taxonomy.parentId&quot;, ArchiMateProperty.text(node.parentId()));</span>
+<span class="fc" id="L155">            losses.add(new ArchiMateLoss(&quot;element&quot;, node.id(), &quot;type&quot;, mapping.kind(), mapping.rationale()));</span>
+<span class="fc" id="L156">            var documentation = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L157">            documentation.addAll(CatalogueGlossaryProperties.lines(node.catalogueTerm(), DiagramLanguage.ENGLISH));</span>
+<span class="fc" id="L158">            documentation.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), DiagramLanguage.ENGLISH));</span>
+<span class="fc" id="L159">            elements.add(new ArchiMateElement(node.id(), node.label(), mapping.targetType(),</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">                    documentation.isEmpty() ? null : node.id() + &quot;\n&quot; + String.join(&quot;\n&quot;, documentation), properties));</span>
+<span class="fc" id="L161">        }</span>
+<span class="fc" id="L162">        return elements;</span>
+    }
+
+    private List&lt;ArchiMateRelationship&gt; buildRelationships(List&lt;DiagramEdge&gt; edges,
+                                                           Map&lt;String, ArchiMateExchangeProfile.Mapping&gt; elements,
+                                                           List&lt;ArchiMateLoss&gt; losses) {
+<span class="fc" id="L168">        List&lt;ArchiMateRelationship&gt; relationships = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L169">        Set&lt;String&gt; identities = new java.util.HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        for (DiagramEdge edge : edges) {</span>
+<span class="fc" id="L171">            ArchiMateIds.requireIdentity(edge.id());</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">            if (!identities.add(edge.id())) throw new IllegalArgumentException(&quot;Duplicate relationship identity: &quot; + edge.id());</span>
+<span class="fc" id="L173">            var source = elements.get(edge.sourceId());</span>
+<span class="fc" id="L174">            var target = elements.get(edge.targetId());</span>
+<span class="pc bpc" id="L175" title="1 of 4 branches missed.">            if (source == null || target == null) {</span>
+<span class="fc" id="L176">                losses.add(new ArchiMateLoss(&quot;relationship&quot;, edge.id(), &quot;endpoints&quot;, &quot;OMITTED&quot;,</span>
+                        &quot;Relationship touches an omitted visual container.&quot;));
+<span class="fc" id="L178">                continue;</span>
+            }
+<span class="fc" id="L180">            var mapping = ArchiMateExchangeProfile.relationship(ArchiMateExchangeProfile.VERSION, edge.relationType(), source, target);</span>
+<span class="fc" id="L181">            Map&lt;String, ArchiMateProperty&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L182">            properties.put(&quot;taxonomy.type&quot;, ArchiMateProperty.text(edge.relationType()));</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">            if (edge.relevanceRecorded()) properties.put(&quot;taxonomy.relevance&quot;, score(edge.relevance()));</span>
+<span class="fc" id="L184">            else properties.put(&quot;taxonomy.relevanceUnrecorded&quot;, ArchiMateProperty.flag(true));</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">            if (edge.relationCategory() != null) properties.put(&quot;taxonomy.relationCategory&quot;, ArchiMateProperty.text(edge.relationCategory()));</span>
+<span class="fc" id="L186">            properties.putAll(com.taxonomy.archimate.exchange.ArchiMateRelationProvenance.write(edge.metadata()));</span>
+<span class="fc" id="L187">            losses.add(new ArchiMateLoss(&quot;relationship&quot;, edge.id(), &quot;type&quot;, mapping.kind(), mapping.rationale()));</span>
+<span class="fc" id="L188">            relationships.add(new ArchiMateRelationship(edge.id(), edge.sourceId(), edge.targetId(),</span>
+<span class="fc" id="L189">                    mapping.targetType(), mapping.accessType(), edge.relationType(), properties));</span>
+<span class="fc" id="L190">        }</span>
+<span class="fc" id="L191">        return relationships;</span>
+    }
+
+    private static ArchiMateProperty score(double value) {
+<span class="pc bpc" id="L195" title="3 of 6 branches missed.">        if (!Double.isFinite(value) || value &lt; 0 || value &gt; 1) throw new IllegalArgumentException(&quot;Relevance must be in [0,1]&quot;);</span>
+<span class="fc" id="L196">        return ArchiMateProperty.number(value);</span>
+    }
+
+    private Map&lt;String, List&lt;String&gt;&gt; buildOrganizations(List&lt;DiagramNode&gt; nodes) {
+<span class="fc" id="L200">        Map&lt;String, List&lt;String&gt;&gt; organizations = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">        for (DiagramNode node : nodes) {</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">            if (node.container()) continue; // grouping-only nodes are not architecture elements</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">            String type = node.type() != null ? node.type() : &quot;Unknown&quot;;</span>
+<span class="fc" id="L204">            organizations.computeIfAbsent(type, k -&gt; new ArrayList&lt;&gt;()).add(node.id());</span>
+<span class="fc" id="L205">        }</span>
+<span class="fc" id="L206">        return organizations;</span>
+    }
+
+    private ArchiMateView buildView(DiagramModel model, Set&lt;String&gt; elementIds, Set&lt;String&gt; reversed,
+                                    List&lt;ArchiMateLoss&gt; losses) {
+<span class="fc" id="L211">        Map&lt;Integer, List&lt;DiagramNode&gt;&gt; layerGroups = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        for (DiagramNode node : model.nodes()) {</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">            if (node.container()) continue;</span>
+<span class="fc" id="L214">            layerGroups.computeIfAbsent(node.layer(), k -&gt; new ArrayList&lt;&gt;()).add(node);</span>
+<span class="fc" id="L215">        }</span>
+
+<span class="fc" id="L217">        List&lt;ArchiMateViewNode&gt; viewNodes = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L218">        Map&lt;String, Integer&gt; nodeOrder = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L219">        int x = MARGIN;</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        for (List&lt;DiagramNode&gt; layerNodes : layerGroups.values()) {</span>
+<span class="fc" id="L221">            int y = MARGIN;</span>
+            // One outside corridor per column. A narrow card's port must not route
+            // vertically through a wider neighbour in the same native column.
+<span class="fc" id="L224">            int layerWidth = layerNodes.stream().mapToInt(node -&gt;</span>
+<span class="fc" id="L225">                    nodeWidth(Objects.requireNonNullElse(node.label(), node.id()))).max().orElse(MIN_NODE_WIDTH);</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">            for (DiagramNode node : layerNodes) {</span>
+<span class="fc" id="L227">                String sizingLabel = Objects.requireNonNullElse(node.label(), node.id());</span>
+<span class="fc" id="L228">                int width = layerWidth;</span>
+<span class="fc" id="L229">                int height = nodeHeight(sizingLabel, width);</span>
+<span class="fc" id="L230">                int[] color = toColor(node.type());</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">                int lineWidth = node.anchor() ? 3 : 1;</span>
+<span class="fc" id="L232">                nodeOrder.put(node.id(), viewNodes.size());</span>
+<span class="fc" id="L233">                viewNodes.add(new ArchiMateViewNode(</span>
+<span class="fc" id="L234">                        node.id(),</span>
+<span class="fc" id="L235">                        node.id(),</span>
+                        x, y,
+                        width, height,
+<span class="fc" id="L238">                        node.label(),</span>
+                        color[0], color[1], color[2],
+                        lineWidth));
+<span class="fc" id="L241">                y += height + ROW_GAP;</span>
+<span class="fc" id="L242">            }</span>
+<span class="fc" id="L243">            x += layerWidth + LAYER_GAP;</span>
+<span class="fc" id="L244">        }</span>
+
+<span class="fc" id="L246">        List&lt;ArchiMateViewConnection&gt; viewConnections = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (DiagramEdge edge : model.edges()) {</span>
+<span class="pc bpc" id="L248" title="1 of 4 branches missed.">            if (elementIds.contains(edge.sourceId()) &amp;&amp; elementIds.contains(edge.targetId())) {</span>
+<span class="fc" id="L249">                viewConnections.add(new ArchiMateViewConnection(</span>
+<span class="fc" id="L250">                        edge.id(),</span>
+<span class="fc" id="L251">                        edge.id(),</span>
+<span class="fc" id="L252">                        edge.sourceId(),</span>
+<span class="fc" id="L253">                        edge.targetId()));</span>
+            }
+<span class="fc" id="L255">        }</span>
+        // Archi serializes outgoing connections in view-node order. Match that
+        // order while retaining the sequence of connections from each source.
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        viewConnections.sort(Comparator.comparingInt(connection -&gt; nodeOrder.get(reversed.contains(connection.relationshipId())</span>
+<span class="fc" id="L259">                ? connection.targetNodeId() : connection.sourceNodeId())));</span>
+
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        String viewName = model.title() != null ? model.title() : &quot;Architecture View&quot;;</span>
+<span class="fc" id="L262">        var labels = new HashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L263">        model.edges().forEach(edge -&gt; labels.put(edge.id(), edge.relationType()));</span>
+<span class="fc" id="L264">        var routed = routeConnections(viewNodes, viewConnections, labels);</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">        if (!routed.crowdedIds().isEmpty()) {</span>
+            // A reserved caption consumes corridor space as well as a route track.
+            // Retry once with that extra width only when the original layout did
+            // not fit. Ordinary small models retain their original coordinates.
+<span class="fc" id="L269">            int extraGap = (int) Math.ceil(Math.min(MAX_NODE_WIDTH, labels.values().stream()</span>
+<span class="fc" id="L270">                    .mapToDouble(DiagramEdgeRouting::nativeCaptionWidth).max().orElse(0)));</span>
+<span class="pc bpc" id="L271" title="1 of 2 branches missed.">            if (extraGap &gt; 0) {</span>
+<span class="fc" id="L272">                var columns = new TreeMap&lt;Integer, Integer&gt;();</span>
+<span class="fc" id="L273">                viewNodes.forEach(node -&gt; columns.computeIfAbsent(node.x(), ignored -&gt; columns.size()));</span>
+<span class="fc" id="L274">                viewNodes = viewNodes.stream().map(node -&gt; new ArchiMateViewNode(node.id(), node.elementId(),</span>
+<span class="fc" id="L275">                        node.x() + columns.get(node.x()) * extraGap, node.y(), node.w(), node.h(), node.label(),</span>
+<span class="fc" id="L276">                        node.r(), node.g(), node.b(), node.lineWidth())).toList();</span>
+<span class="fc" id="L277">                routed = routeConnections(viewNodes, viewConnections, labels);</span>
+            }
+        }
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        for (String id : routed.crowdedIds()) {</span>
+<span class="fc" id="L281">            losses.add(new ArchiMateLoss(&quot;relationship&quot;, id, &quot;layout&quot;, &quot;APPROXIMATED&quot;,</span>
+                    &quot;Bounded native routing could not satisfy every label and track clearance constraint; &quot;
+                            + &quot;inspect this connector in the consuming tool.&quot;));
+<span class="fc" id="L284">        }</span>
+<span class="fc" id="L285">        return new ArchiMateView(&quot;layered&quot;, viewName, viewNodes, routed.connections());</span>
+    }
+
+<span class="fc" id="L288">    private record RoutedConnections(List&lt;ArchiMateViewConnection&gt; connections, List&lt;String&gt; crowdedIds) { }</span>
+
+    private static RoutedConnections routeConnections(List&lt;ArchiMateViewNode&gt; viewNodes,
+                                                                  List&lt;ArchiMateViewConnection&gt; connections,
+                                                                  Map&lt;String, String&gt; labels) {
+        // Testing candidate paths against every card is useful on ordinary views.
+        // Keep conversion bounded for the largest permitted exchange graphs.
+<span class="fc bfc" id="L295" title="All 4 branches covered.">        if (connections.isEmpty() || (long) viewNodes.size() * connections.size() &gt; MAX_ROUTING_NODE_EDGE_PAIRS) {</span>
+<span class="fc" id="L296">            return new RoutedConnections(connections, List.of());</span>
+        }
+<span class="fc" id="L298">        var cards = viewNodes.stream().map(node -&gt; new DiagramSceneNode(node.id(), node.label(), null, 0,</span>
+<span class="fc" id="L299">                false, 0, 0, false, null, false, node.x(), node.y(), node.w(), node.h())).toList();</span>
+<span class="fc" id="L300">        var byId = cards.stream().collect(Collectors.toMap(DiagramSceneNode::id, node -&gt; node));</span>
+<span class="fc" id="L301">        var edges = connections.stream().map(connection -&gt; {</span>
+<span class="fc" id="L302">            var source = byId.get(connection.sourceNodeId());</span>
+<span class="fc" id="L303">            var target = byId.get(connection.targetNodeId());</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">            var sourceX = source.x() &lt;= target.x() ? source.x() + source.width() : source.x();</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">            var targetX = source.x() &gt;= target.x() ? target.x() + target.width() : target.x();</span>
+<span class="fc" id="L306">            return new DiagramSceneEdge(connection.id(), source.id(), target.id(), labels.get(connection.relationshipId()), 0, null,</span>
+<span class="fc" id="L307">                    sourceX, source.y() + source.height() / 2, targetX, target.y() + target.height() / 2);</span>
+<span class="fc" id="L308">        }).toList();</span>
+<span class="fc" id="L309">        double width = cards.stream().mapToDouble(card -&gt; card.x() + card.width()).max().orElseThrow() + MARGIN;</span>
+<span class="fc" id="L310">        double height = cards.stream().mapToDouble(card -&gt; card.y() + card.height()).max().orElseThrow() + MARGIN;</span>
+        // Native consumers place full relationship names on these paths. Keep their
+        // label tracks and unrelated vertical legs distinct; other renderers use the
+        // shared router's original compact policy.
+<span class="fc" id="L314">        var routing = new DiagramEdgeRouting(new DiagramScene(null, width, height, &quot;LR&quot;, cards, edges),</span>
+                NATIVE_LABEL_TRACK_SPACING, true, true);
+<span class="fc" id="L316">        var result = new ArrayList&lt;ArchiMateViewConnection&gt;(connections.size());</span>
+<span class="fc bfc" id="L317" title="All 2 branches covered.">        for (int i = 0; i &lt; connections.size(); i++) {</span>
+<span class="fc" id="L318">            var connection = connections.get(i);</span>
+<span class="fc" id="L319">            var detour = routing.detourForLine(edges.get(i));</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">            if (detour == null) {</span>
+<span class="fc" id="L321">                result.add(connection);</span>
+<span class="fc" id="L322">                continue;</span>
+            }
+<span class="fc" id="L324">            var points = detour.points();</span>
+<span class="fc" id="L325">            var bends = points.subList(1, points.size() - 1).stream()</span>
+<span class="fc" id="L326">                    .map(point -&gt; new ArchiMateViewConnection.Bendpoint(</span>
+<span class="fc" id="L327">                            Math.toIntExact(Math.round(point.x())), Math.toIntExact(Math.round(point.y())))).toList();</span>
+<span class="fc" id="L328">            result.add(new ArchiMateViewConnection(connection.id(), connection.relationshipId(), connection.sourceNodeId(),</span>
+<span class="fc" id="L329">                    connection.targetNodeId(), bends));</span>
+        }
+<span class="fc" id="L331">        return new RoutedConnections(result, routing.crowdedRouteIds());</span>
+    }
+
+    private static int nodeWidth(String label) {
+<span class="fc" id="L335">        int maximumCharacters = (MAX_NODE_WIDTH - LABEL_HORIZONTAL_INSET) / LABEL_CHARACTER_WIDTH + 1;</span>
+<span class="fc" id="L336">        return Math.clamp(LABEL_HORIZONTAL_INSET + Math.min(label.length(), maximumCharacters) * LABEL_CHARACTER_WIDTH,</span>
+                MIN_NODE_WIDTH, MAX_NODE_WIDTH);
+    }
+
+    private static int nodeHeight(String label, int width) {
+        // Allow for the native ArchiMate symbol and conservatively budget glyph widths
+        // so geometry is the same on exporter hosts with different system fonts.
+<span class="fc" id="L343">        int columns = (width - LABEL_HORIZONTAL_INSET) / LABEL_CHARACTER_WIDTH;</span>
+<span class="fc" id="L344">        int lines = 1;</span>
+<span class="fc" id="L345">        int usedColumns = 0;</span>
+<span class="fc" id="L346">        var words = LABEL_WORD.matcher(label);</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">        while (words.find()) {</span>
+<span class="fc" id="L348">            int wordLength = words.end() - words.start();</span>
+<span class="fc bfc" id="L349" title="All 4 branches covered.">            if (usedColumns &gt; 0 &amp;&amp; usedColumns + 1 + wordLength &gt; columns) {</span>
+<span class="fc" id="L350">                lines++;</span>
+<span class="fc" id="L351">                usedColumns = 0;</span>
+            }
+<span class="fc bfc" id="L353" title="All 2 branches covered.">            if (usedColumns == 0) {</span>
+<span class="fc" id="L354">                lines += (wordLength - 1) / columns;</span>
+<span class="fc" id="L355">                usedColumns = (wordLength - 1) % columns + 1;</span>
+            } else {
+<span class="fc" id="L357">                usedColumns += 1 + wordLength;</span>
+            }
+<span class="fc" id="L359">        }</span>
+<span class="fc" id="L360">        return Math.max(MIN_NODE_HEIGHT, LABEL_VERTICAL_INSET + lines * LABEL_LINE_HEIGHT);</span>
+    }
+
+    // ── Type mappings ─────────────────────────────────────────────────────────
+
+    public static String toArchiMateType(String taxonomyType) {
+<span class="fc" id="L366">        return ArchiMateExchangeProfile.element(taxonomyType).targetType();</span>
+    }
+
+    public static String toArchiMateRelType(String relationType) {
+<span class="fc" id="L370">        return ArchiMateExchangeProfile.relationship(relationType).targetType();</span>
+    }
+
+    public static String toAccessType(String relationType) {
+<span class="fc" id="L374">        return ArchiMateExchangeProfile.relationship(relationType).accessType();</span>
+    }
+
+    public static int[] toColor(String taxonomyType) {
+<span class="fc" id="L378">        String family = DiagramPresentation.layer(taxonomyType);</span>
+<span class="fc bfc" id="L379" title="All 6 branches covered.">        if (!family.equals(&quot;default&quot;) &amp;&amp; !family.equals(&quot;system&quot;) &amp;&amp; !family.equals(&quot;component&quot;)) {</span>
+<span class="fc" id="L380">            java.awt.Color color = java.awt.Color.decode(DiagramPresentation.fill(taxonomyType));</span>
+<span class="fc" id="L381">            return new int[]{color.getRed(), color.getGreen(), color.getBlue()};</span>
+        }
+<span class="pc bpc" id="L383" title="1 of 2 branches missed.">        if (taxonomyType == null) return new int[]{224, 224, 224};</span>
+<span class="fc bfc" id="L384" title="All 5 branches covered.">        return switch (taxonomyType) {</span>
+<span class="fc" id="L385">            case &quot;Systems&quot;                -&gt; new int[]{181, 204, 255};</span>
+<span class="fc" id="L386">            case &quot;Components&quot;             -&gt; new int[]{204, 181, 255};</span>
+<span class="fc" id="L387">            case &quot;System&quot;                 -&gt; new int[]{204, 204, 255};</span>
+<span class="fc" id="L388">            case &quot;Component&quot;              -&gt; new int[]{224, 204, 255};</span>
+<span class="fc" id="L389">            default                       -&gt; new int[]{224, 224, 224};</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

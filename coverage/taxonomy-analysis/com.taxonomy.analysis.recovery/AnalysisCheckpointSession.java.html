@@ -1,0 +1,422 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisCheckpointSession.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.recovery</a> &gt; <span class="el_source">AnalysisCheckpointSession.java</span></div><h1>AnalysisCheckpointSession.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.recovery;
+
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
+import com.taxonomy.analysis.service.AnalysisStoppedException;
+import com.taxonomy.analysis.service.RootAssessmentEvidence;
+import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.RootAssessment;
+import java.util.*;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/** Request-local adapter around the existing evaluator, not a second traversal implementation. */
+public final class AnalysisCheckpointSession implements AutoCloseable {
+    public record Question(String key, String inputHash, String provider, List&lt;String&gt; nodes, String prompt) {
+<span class="fc" id="L17">        public Question { nodes = List.copyOf(nodes); }</span>
+    }
+<span class="fc" id="L19">    public record Checkpoint(Question question, String state, LlmCallDetail detail, boolean chargeReplay) {</span>
+        /** Existing journals retain their original admission behavior for cached answers. */
+        public Checkpoint(Question question, String state, LlmCallDetail detail) {
+<span class="fc" id="L22">            this(question, state, detail, true);</span>
+<span class="fc" id="L23">        }</span>
+    }
+    public interface Store {
+        Checkpoint prepare(Question question);
+        void finish(Question question, String state, LlmCallDetail detail);
+        /** Release only a reservation from this live, provably unsent attempt. */
+        default void releaseUnsent(Question question, LlmCallDetail detail, boolean debited) {
+<span class="nc" id="L30">            finish(question, &quot;READY&quot;, detail);</span>
+<span class="nc" id="L31">        }</span>
+        void checkActive();
+<span class="fc" id="L33">        default void supersedeEvidence(String kind, String provider, java.util.function.Predicate&lt;Question&gt; covered) { }</span>
+        /** Older journal adapters still apply their original full-input predicate. */
+        default void supersedeEvidence(String kind, String provider, Set&lt;String&gt; singletonCodes,
+                java.util.function.Predicate&lt;Question&gt; covered) {
+<span class="fc" id="L37">            supersedeEvidence(kind, provider, covered);</span>
+<span class="fc" id="L38">        }</span>
+<span class="fc" id="L39">        default com.taxonomy.dto.RelationSearchReport previousRelations() { return null; }</span>
+<span class="fc" id="L40">        default int sourceCohortSize() { return 0; }</span>
+<span class="fc" id="L41">        default com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return null; }</span>
+        /** Cumulative admitted relation calls; accepted answer replay does not spend again. */
+<span class="fc" id="L43">        default int relationCallsSpent() { return 0; }</span>
+        /** Called only inside a new relation completion, after its local/grant allowance succeeds. */
+<span class="fc" id="L45">        default void beforeRelationCall(int maximum) { }</span>
+<span class="nc" id="L46">        default boolean supportsDerivedRelationEvidence() { return false; }</span>
+<span class="nc" id="L47">        default boolean hasRelationEvidence(Question question) { return false; }</span>
+<span class="nc" id="L48">        default boolean adoptRelationEvidence(Question parent, Question child, String parentDigest, LlmCallDetail detail) { return false; }</span>
+    }
+<span class="fc" id="L50">    private static final ThreadLocal&lt;AnalysisCheckpointSession&gt; CURRENT = new ThreadLocal&lt;&gt;();</span>
+    private final AnalysisCheckpointSession previous;
+    private final Store store;
+    private final RelationSearchProtocol.Templates relationTemplates;
+    private boolean closed;
+    public AnalysisCheckpointSession(Store store) {
+<span class="fc" id="L56">        this(store, null);</span>
+<span class="fc" id="L57">    }</span>
+<span class="fc" id="L58">    AnalysisCheckpointSession(Store store, RelationSearchProtocol.Templates relationTemplates) {</span>
+<span class="fc" id="L59">        this.store = Objects.requireNonNull(store); previous = CURRENT.get(); CURRENT.set(this);</span>
+<span class="fc" id="L60">        this.relationTemplates = relationTemplates;</span>
+<span class="fc" id="L61">    }</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">    public static boolean active() { return CURRENT.get() != null; }</span>
+    public static com.taxonomy.dto.RelationSearchReport previousRelations() {
+<span class="fc" id="L64">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        return current == null ? null : current.store.previousRelations();</span>
+    }
+    public static int relationCallsSpent() {
+<span class="fc" id="L68">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        return current == null ? 0 : current.store.relationCallsSpent();</span>
+    }
+    public static int sourceCohortSize() {
+<span class="fc" id="L72">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        return current == null ? 0 : current.store.sourceCohortSize();</span>
+    }
+    public static com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() {
+<span class="fc" id="L76">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        return current == null ? null : current.store.relationBudget();</span>
+    }
+    public static RelationSearchProtocol.Templates relationTemplates() {
+<span class="fc" id="L80">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        return current == null ? null : current.relationTemplates;</span>
+    }
+    public static void beforeRelationCall(int maximum) {
+<span class="fc" id="L84">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (current != null) RelationCallDispatch.debit(() -&gt; current.store.beforeRelationCall(maximum));</span>
+<span class="fc" id="L86">    }</span>
+
+    /** Advances a slice's retained report while every journal and ownership callback stays authoritative. */
+    public static AnalysisCheckpointSession withPreviousRelations(
+            Supplier&lt;com.taxonomy.dto.RelationSearchReport&gt; previousRelations) {
+<span class="fc" id="L91">        Objects.requireNonNull(previousRelations, &quot;previousRelations&quot;);</span>
+<span class="fc" id="L92">        var owner = CURRENT.get();</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (owner == null) throw new IllegalStateException(&quot;A retained relation scope requires an active checkpoint session&quot;);</span>
+<span class="fc" id="L94">        Store delegate = owner.store;</span>
+<span class="fc" id="L95">        return new AnalysisCheckpointSession(new Store() {</span>
+<span class="fc" id="L96">            public Checkpoint prepare(Question question) { return delegate.prepare(question); }</span>
+<span class="fc" id="L97">            public void finish(Question question, String state, LlmCallDetail detail) { delegate.finish(question, state, detail); }</span>
+            public void releaseUnsent(Question question, LlmCallDetail detail, boolean debited) {
+<span class="nc" id="L99">                delegate.releaseUnsent(question, detail, debited);</span>
+<span class="nc" id="L100">            }</span>
+<span class="fc" id="L101">            public void checkActive() { delegate.checkActive(); }</span>
+            public void supersedeEvidence(String kind, String provider, java.util.function.Predicate&lt;Question&gt; covered) {
+<span class="fc" id="L103">                delegate.supersedeEvidence(kind, provider, covered);</span>
+<span class="fc" id="L104">            }</span>
+            public void supersedeEvidence(String kind, String provider, Set&lt;String&gt; singletonCodes,
+                    java.util.function.Predicate&lt;Question&gt; covered) {
+<span class="fc" id="L107">                delegate.supersedeEvidence(kind, provider, singletonCodes, covered);</span>
+<span class="fc" id="L108">            }</span>
+<span class="fc" id="L109">            public com.taxonomy.dto.RelationSearchReport previousRelations() { return previousRelations.get(); }</span>
+<span class="fc" id="L110">            public int sourceCohortSize() { return delegate.sourceCohortSize(); }</span>
+<span class="fc" id="L111">            public com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return delegate.relationBudget(); }</span>
+<span class="fc" id="L112">            public int relationCallsSpent() { return delegate.relationCallsSpent(); }</span>
+<span class="fc" id="L113">            public void beforeRelationCall(int maximum) { delegate.beforeRelationCall(maximum); }</span>
+<span class="fc" id="L114">            public boolean supportsDerivedRelationEvidence() { return delegate.supportsDerivedRelationEvidence(); }</span>
+<span class="fc" id="L115">            public boolean hasRelationEvidence(Question question) { return delegate.hasRelationEvidence(question); }</span>
+            public boolean adoptRelationEvidence(Question parent, Question child, String parentDigest, LlmCallDetail detail) {
+<span class="fc" id="L117">                return delegate.adoptRelationEvidence(parent, child, parentDigest, detail);</span>
+            }
+        }, owner.relationTemplates);
+    }
+    /** No provider request was made; the existing question remains ready for explicit continuation. */
+    public static final class DeferredException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+<span class="fc" id="L124">        public DeferredException(String reason) { super(reason); }</span>
+    }
+<span class="pc bpc" id="L126" title="1 of 4 branches missed.">    public static boolean isRelationQuestion(String key) { return key != null &amp;&amp; key.startsWith(&quot;R&quot;); }</span>
+
+    public static void supersedeEvidence(String kind, String provider, java.util.function.Predicate&lt;Question&gt; covered) {
+<span class="fc" id="L129">        var current = CURRENT.get();</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">        if (current != null) current.store.supersedeEvidence(kind, provider, covered);</span>
+<span class="fc" id="L131">    }</span>
+
+    public static void supersedeEvidence(String kind, String provider, Set&lt;String&gt; singletonCodes,
+            java.util.function.Predicate&lt;Question&gt; covered) {
+<span class="fc" id="L135">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (current != null) current.store.supersedeEvidence(kind, provider, Set.copyOf(singletonCodes), covered);</span>
+<span class="fc" id="L137">    }</span>
+
+    public static Question evidenceQuestion(String kind, String provider, List&lt;String&gt; nodes, String input) {
+        // 252-bit namespace-separated identity fits the existing 64-character schema.
+<span class="fc" id="L141">        String key = &quot;R&quot; + digest(kind, provider, String.join(&quot;\n&quot;, nodes), input).substring(1);</span>
+<span class="fc" id="L142">        return new Question(key, digest(provider, input), provider, nodes, input);</span>
+    }
+
+    public static boolean supportsDerivedRelationEvidence() {
+<span class="fc" id="L146">        var current = CURRENT.get();</span>
+<span class="pc bpc" id="L147" title="1 of 4 branches missed.">        return current == null || current.store.supportsDerivedRelationEvidence();</span>
+    }
+
+    public static boolean hasRelationEvidence(Question question) {
+<span class="fc" id="L151">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L152" title="All 4 branches covered.">        return current != null &amp;&amp; current.store.hasRelationEvidence(question);</span>
+    }
+
+    public static boolean adoptRelationEvidence(Question parent, Question child, String parentDigest, LlmCallDetail detail) {
+<span class="fc" id="L156">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L157" title="All 4 branches covered.">        return current == null || current.store.adoptRelationEvidence(parent, child, parentDigest, detail);</span>
+    }
+
+    /** Relation evidence uses the same scoped journal without fabricating node scores. */
+    public static LlmCallDetail evaluateEvidence(String kind, String provider, List&lt;String&gt; nodes,
+                                                String input, Supplier&lt;LlmCallDetail&gt; operation) {
+<span class="fc" id="L163">        return evaluateEvidence(kind, provider, nodes, input, operation, () -&gt; { });</span>
+    }
+
+    /** Prior-operation evidence is free; same-delivery replay retains its original grant debit. */
+    public static LlmCallDetail evaluateEvidence(String kind, String provider, List&lt;String&gt; nodes,
+                                                String input, Supplier&lt;LlmCallDetail&gt; operation, Runnable admission) {
+<span class="fc" id="L169">        Objects.requireNonNull(operation, &quot;operation&quot;);</span>
+<span class="fc" id="L170">        Objects.requireNonNull(admission, &quot;admission&quot;);</span>
+        // Check ownership and resources before preparing a new attempt or debiting its budget.
+<span class="fc" id="L172">        com.taxonomy.analysis.service.AnalysisRunControl.checkpoint();</span>
+<span class="fc" id="L173">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        if (current == null) {</span>
+<span class="fc" id="L175">            try (var dispatch = new RelationCallDispatch()) { return dispatch.evaluate(admission, operation); }</span>
+        }
+<span class="fc" id="L177">        Question question = evidenceQuestion(kind, provider, nodes, input);</span>
+<span class="fc" id="L178">        Checkpoint saved = current.store.prepare(question);</span>
+<span class="fc" id="L179">        question = saved.question();</span>
+<span class="fc bfc" id="L180" title="All 4 branches covered.">        if (saved.chargeReplay() &amp;&amp; Set.of(&quot;SUCCESS&quot;, &quot;CLARIFICATION&quot;, &quot;DECOMPOSED&quot;, &quot;UNASSESSED&quot;, &quot;SKIPPED&quot;).contains(saved.state()))</span>
+<span class="fc" id="L181">            admission.run();</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        if (Set.of(&quot;SUCCESS&quot;, &quot;CLARIFICATION&quot;, &quot;DECOMPOSED&quot;).contains(saved.state())) return copy(saved.detail());</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        if (&quot;UNASSESSED&quot;.equals(saved.state())) return unassessed(saved.detail());</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (&quot;SKIPPED&quot;.equals(saved.state())) {</span>
+<span class="fc" id="L185">            var skipped = new LlmCallDetail(); skipped.setScores(Map.of()); skipped.setProvider(provider);</span>
+<span class="fc" id="L186">            skipped.setError(&quot;RELATION_LEFT_OPEN&quot;); return skipped;</span>
+        }
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        if (!&quot;ATTEMPT&quot;.equals(saved.state())) throw paused();</span>
+        LlmCallDetail result;
+<span class="fc" id="L190">        var dispatch = new RelationCallDispatch();</span>
+<span class="fc" id="L191">        try (dispatch) { result = Objects.requireNonNull(dispatch.evaluate(admission, operation)); }</span>
+<span class="fc" id="L192">        catch (DeferredException deferred) {</span>
+<span class="fc" id="L193">            var ready = new LlmCallDetail(); ready.setProvider(provider); ready.setScores(Map.of());</span>
+<span class="fc" id="L194">            ready.setError(deferred.getMessage()); current.store.finish(question, &quot;READY&quot;, ready);</span>
+<span class="fc" id="L195">            throw deferred;</span>
+<span class="fc" id="L196">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc bfc" id="L197" title="All 4 branches covered.">            if (dispatch.definitelyUnsent() &amp;&amp; (stopped.reason() == AnalysisStoppedException.Reason.MEMORY_PRESSURE</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">                    || stopped.reason() == AnalysisStoppedException.Reason.TIME_LIMIT)) {</span>
+<span class="fc" id="L199">                var ready = new LlmCallDetail(); ready.setProvider(provider); ready.setScores(Map.of());</span>
+<span class="fc" id="L200">                ready.setError(stopped.reason().name()); current.store.releaseUnsent(question, ready, dispatch.debited());</span>
+            }
+<span class="fc" id="L202">            throw stopped;</span>
+<span class="fc" id="L203">        } catch (RuntimeException failed) {</span>
+<span class="fc" id="L204">            com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(failed);</span>
+<span class="fc" id="L205">            result = new LlmCallDetail(); result.setProvider(provider); result.setPrompt(input);</span>
+<span class="fc" id="L206">            result.setScores(Map.of()); result.setError(&quot;RELATION_FAILURE: &quot; + failed.getClass().getSimpleName());</span>
+<span class="fc" id="L207">        }</span>
+<span class="pc bpc" id="L208" title="1 of 4 branches missed.">        if (result.getError() != null &amp;&amp; !result.getError().isBlank()</span>
+<span class="pc bpc" id="L209" title="2 of 4 branches missed.">                || result.getRawResponse() == null || result.getRawResponse().isBlank()) {</span>
+            // A valid answer with a question may contain useful sibling decisions.
+            // Preserve it for strict protocol replay, without marking it a success.
+<span class="pc bpc" id="L212" title="1 of 4 branches missed.">            boolean clarification = result.getError() != null &amp;&amp; result.getError().startsWith(&quot;RELATION_UNRESOLVED:&quot;)</span>
+<span class="pc bpc" id="L213" title="2 of 4 branches missed.">                    &amp;&amp; result.getRawResponse() != null &amp;&amp; !result.getRawResponse().isBlank();</span>
+            // A decomposed response is retained verbatim. Independently keyed corrective
+            // questions own the failed entries; replay reconstructs the same validated siblings.
+<span class="pc bpc" id="L216" title="1 of 4 branches missed.">            boolean decomposed = result.getError() != null &amp;&amp; result.getError().startsWith(&quot;RELATION_DECOMPOSED:&quot;);</span>
+<span class="fc bfc" id="L217" title="All 4 branches covered.">            current.store.finish(question, decomposed ? &quot;DECOMPOSED&quot; : clarification ? &quot;CLARIFICATION&quot; : &quot;UNASSESSED&quot;, copy(result));</span>
+<span class="fc" id="L218">            current.store.checkActive(); // Storage/ownership failures remain blocking.</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">            return clarification ? copy(result) : unassessed(result);</span>
+        }
+<span class="fc" id="L221">        current.store.finish(question, &quot;SUCCESS&quot;, copy(result));</span>
+<span class="fc" id="L222">        current.store.checkActive();</span>
+<span class="fc" id="L223">        return copy(result);</span>
+    }
+    public static void checkpoint() {
+<span class="fc" id="L226">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (current != null) current.store.checkActive();</span>
+<span class="fc" id="L228">    }</span>
+    /** An initial, validated exclusion can be retained without completing a root or opening a second recovery question. */
+    public static final class RootReviewCheckpoint {
+        private static final String PENDING = &quot;ROOT_REVIEW_PENDING&quot;;
+        private final String root;
+        private final Consumer&lt;LlmCallDetail&gt; persist;
+        private LlmCallDetail initial;
+
+<span class="fc" id="L236">        private RootReviewCheckpoint(String root, LlmCallDetail prior, Consumer&lt;LlmCallDetail&gt; persist) {</span>
+<span class="fc" id="L237">            this.root = root;</span>
+<span class="fc" id="L238">            this.persist = persist;</span>
+<span class="pc bpc" id="L239" title="1 of 4 branches missed.">            if (prior != null &amp;&amp; PENDING.equals(prior.getError())) {</span>
+<span class="pc bpc" id="L240" title="2 of 4 branches missed.">                if (prior.getScores() == null || !prior.getScores().isEmpty()) {</span>
+<span class="nc" id="L241">                    throw new IllegalStateException(&quot;A pending root review must not contain an accepted score&quot;);</span>
+                }
+<span class="fc" id="L243">                var restored = copy(prior);</span>
+<span class="fc" id="L244">                restored.setError(null);</span>
+<span class="fc" id="L245">                restored.setScores(Map.of(root, 0d));</span>
+<span class="fc" id="L246">                requireInitialExclusion(restored);</span>
+<span class="fc" id="L247">                initial = restored;</span>
+            }
+<span class="fc" id="L249">        }</span>
+
+<span class="fc bfc" id="L251" title="All 2 branches covered.">        public LlmCallDetail initialResponse() { return initial == null ? null : copy(initial); }</span>
+
+        public void retainInitial(LlmCallDetail detail) {
+<span class="fc bfc" id="L254" title="All 2 branches covered.">            if (initial != null) throw new IllegalStateException(&quot;The initial root response is already retained&quot;);</span>
+<span class="fc" id="L255">            requireInitialExclusion(detail);</span>
+<span class="fc" id="L256">            var pending = copy(detail);</span>
+<span class="fc" id="L257">            pending.setScores(Map.of());</span>
+<span class="fc" id="L258">            pending.setError(PENDING);</span>
+<span class="fc" id="L259">            persist.accept(pending);</span>
+<span class="fc" id="L260">            initial = copy(detail);</span>
+<span class="fc" id="L261">        }</span>
+
+        private void requireInitialExclusion(LlmCallDetail detail) {
+<span class="pc bpc" id="L264" title="1 of 2 branches missed.">            var decision = detail == null ? null : detail.getRootAssessments().get(root);</span>
+<span class="pc bpc" id="L265" title="2 of 4 branches missed.">            if (decision == null || detail.getRootAssessments().size() != 1</span>
+<span class="pc bpc" id="L266" title="1 of 2 branches missed.">                    || decision.status() != RootAssessment.Status.IRRELEVANT</span>
+<span class="pc bpc" id="L267" title="4 of 6 branches missed.">                    || !Map.of(root, 0d).equals(detail.getScores()) || detail.getError() != null &amp;&amp; !detail.getError().isBlank()</span>
+<span class="pc bpc" id="L268" title="2 of 4 branches missed.">                    || detail.getRawResponse() == null || detail.getRawResponse().isBlank()) {</span>
+<span class="nc" id="L269">                throw new IllegalArgumentException(&quot;Only a parsed initial exclusion of the offered root can be reviewed&quot;);</span>
+            }
+<span class="fc" id="L271">        }</span>
+    }
+
+    public static LlmCallDetail evaluateRoot(String provider, List&lt;String&gt; nodes, String input,
+            Function&lt;RootReviewCheckpoint, LlmCallDetail&gt; operation) {
+<span class="fc" id="L276">        Objects.requireNonNull(operation, &quot;operation&quot;);</span>
+<span class="pc bpc" id="L277" title="1 of 2 branches missed.">        if (nodes.size() != 1) throw new IllegalArgumentException(&quot;A root assessment requires one offered node&quot;);</span>
+<span class="fc" id="L278">        return evaluate(&quot;ROOT_RELEVANCE&quot;, provider, nodes, input, (prior, persist) -&gt; {</span>
+<span class="fc" id="L279">            var review = new RootReviewCheckpoint(nodes.getFirst(), prior, persist);</span>
+            try {
+<span class="fc" id="L281">                return operation.apply(review);</span>
+<span class="fc" id="L282">            } catch (AnalysisStoppedException stopped) {</span>
+<span class="pc bpc" id="L283" title="1 of 4 branches missed.">                if (review.initial == null || stopped.completedCallEvidence() == null) throw stopped;</span>
+                // Stop evidence from either physical call belongs to an unfinished pair.
+                // The outer assessment may publish only the decision actually returned by this operation.
+<span class="fc" id="L286">                var unfinished = new AnalysisStoppedException(stopped.reason());</span>
+<span class="fc" id="L287">                unfinished.initCause(stopped);</span>
+<span class="fc" id="L288">                throw unfinished;</span>
+            }
+        });
+    }
+
+    public static LlmCallDetail evaluate(String kind, String provider, List&lt;String&gt; nodes,
+                                        String input, Supplier&lt;LlmCallDetail&gt; operation) {
+<span class="fc" id="L295">        Objects.requireNonNull(operation, &quot;operation&quot;);</span>
+<span class="fc" id="L296">        return evaluate(kind, provider, nodes, input, (prior, persist) -&gt; operation.get());</span>
+    }
+
+    private static LlmCallDetail evaluate(String kind, String provider, List&lt;String&gt; nodes, String input,
+            BiFunction&lt;LlmCallDetail, Consumer&lt;LlmCallDetail&gt;, LlmCallDetail&gt; operation) {
+<span class="fc" id="L301">        var current = CURRENT.get();</span>
+<span class="fc bfc" id="L302" title="All 2 branches covered.">        if (current == null) return operation.apply(null, ignored -&gt; {});</span>
+<span class="fc" id="L303">        current.store.checkActive();</span>
+<span class="fc" id="L304">        List&lt;String&gt; offered = List.copyOf(nodes);</span>
+<span class="pc bpc" id="L305" title="2 of 4 branches missed.">        if (offered.isEmpty() || new HashSet&lt;&gt;(offered).size() != offered.size()</span>
+<span class="pc bpc" id="L306" title="3 of 6 branches missed.">                || offered.stream().anyMatch(node -&gt; node == null || node.isBlank())) {</span>
+<span class="nc" id="L307">            throw new IllegalArgumentException(&quot;A recovery question requires unique catalogue node identities&quot;);</span>
+        }
+<span class="fc" id="L309">        Question question = new Question(digest(com.taxonomy.dto.AnalysisPercentages.POLICY, kind, String.join(&quot;\n&quot;, offered)),</span>
+<span class="fc" id="L310">                digest(com.taxonomy.dto.AnalysisPercentages.POLICY, provider, input), provider, offered, input);</span>
+<span class="fc" id="L311">        Checkpoint checkpoint = current.store.prepare(question);</span>
+<span class="fc" id="L312">        question = checkpoint.question();</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">        if (&quot;SUCCESS&quot;.equals(checkpoint.state())) return copy(checkpoint.detail());</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">        if (&quot;CLARIFICATION&quot;.equals(checkpoint.state())) {</span>
+<span class="fc bfc" id="L315" title="All 2 branches covered.">            return rootClarification(kind, offered, checkpoint.detail())</span>
+<span class="fc" id="L316">                    ? copy(checkpoint.detail()) : unassessed(checkpoint.detail());</span>
+        }
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        if (&quot;UNASSESSED&quot;.equals(checkpoint.state())) return unassessed(checkpoint.detail());</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        if (&quot;SKIPPED&quot;.equals(checkpoint.state())) {</span>
+<span class="fc" id="L320">            var unknown = new LlmCallDetail();</span>
+<span class="fc" id="L321">            unknown.setScores(Map.of()); unknown.setReasons(Map.of());</span>
+<span class="fc" id="L322">            unknown.setProvider(provider);</span>
+<span class="fc" id="L323">            unknown.setError(&quot;UNASSESSED: &quot; + String.join(&quot;, &quot;, offered));</span>
+<span class="fc" id="L324">            return unknown;</span>
+        }
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        if (!&quot;ATTEMPT&quot;.equals(checkpoint.state())) throw paused();</span>
+        LlmCallDetail result;
+        try {
+<span class="fc" id="L329">            var ownedQuestion = question;</span>
+<span class="fc" id="L330">            result = Objects.requireNonNull(operation.apply(checkpoint.detail(), pending -&gt; {</span>
+<span class="fc" id="L331">                current.store.checkActive();</span>
+<span class="fc" id="L332">                current.store.finish(ownedQuestion, &quot;ATTEMPT&quot;, pending);</span>
+<span class="fc" id="L333">                current.store.checkActive();</span>
+<span class="fc" id="L334">            }), &quot;assessment result&quot;);</span>
+<span class="fc" id="L335">        } catch (AnalysisStoppedException stopped) {</span>
+            // A response may have completed just before cancellation. Retain it exactly once,
+            // but never turn an erroneous response's fallback zeros into completed evidence.
+<span class="fc" id="L338">            var completed = stopped.completedCallEvidence();</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">            if (rootClarification(kind, offered, completed)) {</span>
+<span class="fc" id="L340">                current.store.finish(question, &quot;CLARIFICATION&quot;, copy(completed));</span>
+<span class="pc bpc" id="L341" title="5 of 6 branches missed.">            } else if (completed != null &amp;&amp; (completed.getError() == null || completed.getError().isBlank())</span>
+<span class="nc bnc" id="L342" title="All 2 branches missed.">                    &amp;&amp; completed.getScores() != null</span>
+<span class="nc bnc" id="L343" title="All 2 branches missed.">                    &amp;&amp; completed.getScores().keySet().equals(new HashSet&lt;&gt;(offered))) {</span>
+<span class="nc" id="L344">                current.store.finish(question, &quot;SUCCESS&quot;, copy(completed));</span>
+            }
+<span class="fc" id="L346">            throw stopped;</span>
+<span class="fc" id="L347">        } catch (RuntimeException failure) {</span>
+<span class="nc" id="L348">            com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(failure);</span>
+<span class="nc" id="L349">            result = new LlmCallDetail();</span>
+<span class="nc" id="L350">            result.setProvider(provider); result.setPrompt(input); result.setScores(Map.of());</span>
+<span class="nc" id="L351">            result.setError(failure.getClass().getSimpleName() + &quot;: &quot;</span>
+<span class="nc" id="L352">                    + Objects.toString(failure.getMessage(), &quot;Provider call failed&quot;));</span>
+<span class="fc" id="L353">        }</span>
+<span class="fc bfc" id="L354" title="All 2 branches covered.">        if (rootClarification(kind, offered, result)) {</span>
+<span class="fc" id="L355">            current.store.finish(question, &quot;CLARIFICATION&quot;, copy(result));</span>
+<span class="fc" id="L356">            try { current.store.checkActive(); }</span>
+<span class="pc" id="L357">            catch (AnalysisStoppedException stopped) { throw stopped.withCompletedCall(result); }</span>
+<span class="fc" id="L358">            return copy(result);</span>
+        }
+<span class="fc" id="L360">        String problem = result.getError();</span>
+<span class="fc" id="L361">        Map&lt;String, Double&gt; scores = result.getScores();</span>
+<span class="pc bpc" id="L362" title="1 of 4 branches missed.">        if (problem == null || problem.isBlank()) {</span>
+<span class="pc bpc" id="L363" title="1 of 4 branches missed.">            if (scores == null || !scores.keySet().equals(new HashSet&lt;&gt;(offered))</span>
+<span class="pc bpc" id="L364" title="2 of 4 branches missed.">                    || scores.values().stream().anyMatch(value -&gt; !com.taxonomy.dto.AnalysisPercentages.valid(value))) {</span>
+<span class="fc" id="L365">                problem = &quot;INCOMPLETE_ASSESSMENT: response must cover the complete question with valid scores&quot;;</span>
+            }
+        }
+<span class="pc bpc" id="L368" title="1 of 4 branches missed.">        if (problem != null &amp;&amp; !problem.isBlank()) {</span>
+<span class="fc" id="L369">            var evidence = copy(result); evidence.setError(problem);</span>
+            // Retain failed raw evidence for inspection, but never return its error zeros to traversal.
+<span class="fc" id="L371">            current.store.finish(question, &quot;UNASSESSED&quot;, evidence);</span>
+<span class="fc" id="L372">            current.store.checkActive();</span>
+<span class="fc" id="L373">            return unassessed(evidence);</span>
+        }
+<span class="fc" id="L375">        current.store.finish(question, &quot;SUCCESS&quot;, copy(result));</span>
+<span class="fc" id="L376">        try { current.store.checkActive(); }</span>
+<span class="fc" id="L377">        catch (AnalysisStoppedException stopped) { throw stopped.withPartial(result); }</span>
+<span class="fc" id="L378">        return copy(result);</span>
+    }
+
+    private static boolean rootClarification(String kind, List&lt;String&gt; offered, LlmCallDetail detail) {
+<span class="fc bfc" id="L382" title="All 4 branches covered.">        return &quot;ROOT_RELEVANCE&quot;.equals(kind) &amp;&amp; RootAssessmentEvidence.isClarificationFor(detail, offered)</span>
+<span class="pc bpc" id="L383" title="2 of 4 branches missed.">                &amp;&amp; detail.getRawResponse() != null &amp;&amp; !detail.getRawResponse().isBlank();</span>
+    }
+
+    /** Keep raw diagnostics, but never expose error fallback scores to traversal. */
+    private static LlmCallDetail unassessed(LlmCallDetail detail) {
+<span class="pc bpc" id="L388" title="1 of 2 branches missed.">        var result = detail == null ? new LlmCallDetail() : copy(detail);</span>
+<span class="fc" id="L389">        result.setScores(Map.of()); result.setReasons(Map.of()); result.setDiscrepancy(null);</span>
+<span class="fc" id="L390">        result.setRootAssessments(Map.of());</span>
+<span class="fc" id="L391">        result.setNodeAssessments(Map.of());</span>
+<span class="fc" id="L392">        result.setSiblingAssessmentReviews(List.of());</span>
+<span class="pc bpc" id="L393" title="2 of 4 branches missed.">        if (result.getError() == null || result.getError().isBlank()) result.setError(&quot;UNASSESSED: no accepted assessment&quot;);</span>
+<span class="fc" id="L394">        return result;</span>
+    }
+
+    private static AnalysisStoppedException paused() {
+<span class="fc" id="L398">        return new AnalysisStoppedException(AnalysisStoppedException.Reason.AWAITING_DECISION);</span>
+    }
+    public static String digest(String... values) {
+<span class="fc" id="L401">        return AnalysisEvidenceFingerprint.digest(values);</span>
+    }
+    public static LlmCallDetail copy(LlmCallDetail value) {
+<span class="fc" id="L404">        var copy = new LlmCallDetail();</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">        copy.setScores(value.getScores() == null ? new LinkedHashMap&lt;&gt;() : new LinkedHashMap&lt;&gt;(value.getScores()));</span>
+<span class="fc bfc" id="L406" title="All 2 branches covered.">        copy.setReasons(value.getReasons() == null ? new LinkedHashMap&lt;&gt;() : new LinkedHashMap&lt;&gt;(value.getReasons()));</span>
+<span class="fc" id="L407">        copy.setRootAssessments(value.getRootAssessments());</span>
+<span class="fc" id="L408">        copy.setNodeAssessments(value.getNodeAssessments());</span>
+<span class="fc" id="L409">        copy.setSiblingAssessmentReviews(value.getSiblingAssessmentReviews());</span>
+<span class="fc" id="L410">        copy.setAssessedProductScores(value.getAssessedProductScores());</span>
+<span class="fc" id="L411">        copy.setDerivedRelationEvidence(value.getDerivedRelationEvidence());</span>
+<span class="fc" id="L412">        copy.setProvider(value.getProvider()); copy.setPrompt(value.getPrompt()); copy.setRawResponse(value.getRawResponse());</span>
+<span class="fc" id="L413">        copy.setError(value.getError()); copy.setDurationMs(value.getDurationMs()); copy.setDiscrepancy(value.getDiscrepancy());</span>
+<span class="fc" id="L414">        return copy;</span>
+    }
+    @Override public void close() {
+<span class="pc bpc" id="L417" title="1 of 2 branches missed.">        if (closed) return;</span>
+<span class="fc" id="L418">        closed = true;</span>
+<span class="fc bfc" id="L419" title="All 2 branches covered.">        if (previous == null) CURRENT.remove(); else CURRENT.set(previous);</span>
+<span class="fc" id="L420">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

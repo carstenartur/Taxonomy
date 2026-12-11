@@ -1,0 +1,1124 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioAnalysisPersistenceService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioAnalysisPersistenceService.java</span></div><h1>PortfolioAnalysisPersistenceService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.analysis.usecase.CandidateAnalysisAdmission;
+import com.taxonomy.portfolio.model.PortfolioTenantIdentity;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.AnalysisReasonLength;
+import com.taxonomy.dto.ArchitectureRecommendation;
+import com.taxonomy.dto.GapAnalysisView;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.PatternDetectionView;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.dto.RequirementElementView;
+import com.taxonomy.dto.ViewContext;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobItemView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ElementMappingView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RelationMappingView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ReviewElementMappingRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ReviewRelationMappingRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ScoreChange;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDetail;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDiff;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotSummary;
+import com.taxonomy.portfolio.dto.SnapshotSelection;
+import com.taxonomy.portfolio.model.ArchitectureProject;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.MappingOrigin;
+import com.taxonomy.portfolio.model.ProjectRequirement;
+import com.taxonomy.portfolio.model.ProjectRequirementVersion;
+import com.taxonomy.portfolio.model.RequirementAnalysisJob;
+import com.taxonomy.portfolio.model.RequirementAnalysisJobItem;
+import com.taxonomy.portfolio.model.RequirementAnalysisSnapshot;
+import com.taxonomy.portfolio.model.RequirementElementMapping;
+import com.taxonomy.portfolio.model.RequirementRelationMapping;
+import com.taxonomy.portfolio.payload.PortfolioAnalysisPayloads;
+import com.taxonomy.portfolio.repository.ArchitectureProjectRepository;
+import com.taxonomy.portfolio.repository.AnalysisJobReadRow;
+import com.taxonomy.portfolio.repository.ProjectRequirementRepository;
+import com.taxonomy.portfolio.repository.ProjectRequirementVersionRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisJobItemRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisJobRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisSnapshotRepository;
+import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
+import com.taxonomy.portfolio.repository.RequirementRelationMappingRepository;
+import com.taxonomy.relations.service.AnalysisHypothesisLinkPort;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** Transactional exact-tenant persistence boundary for long-running project analysis. */
+@Service
+public class PortfolioAnalysisPersistenceService {
+
+<span class="fc" id="L70">    private static final Logger log = LoggerFactory.getLogger(PortfolioAnalysisPersistenceService.class);</span>
+    private static final String AUTOMATIC_IDEMPOTENCY_PREFIX = &quot;auto:&quot;;
+    private static final int MAX_OPERATION_JOB_IDS_PER_READ = 256;
+
+    @Value(&quot;${taxonomy.portfolio.snapshot.packed-writes:false}&quot;)
+    private boolean packedWrites;
+
+    private com.taxonomy.analysis.service.LlmProviderConfig providerConfiguration;
+    @org.springframework.beans.factory.annotation.Autowired
+<span class="fc" id="L79">    void providerConfiguration(com.taxonomy.analysis.service.LlmProviderConfig configuration) { this.providerConfiguration=configuration; }</span>
+
+    private com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort admissionModels;
+    @org.springframework.beans.factory.annotation.Autowired
+<span class="fc" id="L83">    void admissionModels(com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort port) { admissionModels = port; }</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private CandidateAnalysisAdmission candidateAdmission;
+
+    private com.taxonomy.analysis.service.AnalysisRuntimeSettings analysisSettings;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+<span class="fc" id="L90">    void analysisSettings(com.taxonomy.analysis.service.AnalysisRuntimeSettings settings) { this.analysisSettings = settings; }</span>
+
+    private final ArchitectureProjectRepository projectRepository;
+    private final ProjectRequirementRepository requirementRepository;
+    private final ProjectRequirementVersionRepository versionRepository;
+    private final RequirementAnalysisJobRepository jobRepository;
+    private final RequirementAnalysisJobItemRepository itemRepository;
+    private final RequirementAnalysisSnapshotRepository snapshotRepository;
+    private final RequirementElementMappingRepository elementRepository;
+    private final RequirementRelationMappingRepository relationRepository;
+    private final AnalysisHypothesisLinkPort hypothesisLinks;
+    private final PortfolioJsonCodec jsonCodec;
+    private final PortfolioSnapshotSelectionReader snapshotSelectionReader;
+    private final PortfolioSnapshotEvidenceReader snapshotEvidenceReader;
+    private final ProjectProviderBinding providerBinding;
+
+    public PortfolioAnalysisPersistenceService(ArchitectureProjectRepository projectRepository,
+                                               ProjectRequirementRepository requirementRepository,
+                                               ProjectRequirementVersionRepository versionRepository,
+                                               RequirementAnalysisJobRepository jobRepository,
+                                               RequirementAnalysisJobItemRepository itemRepository,
+                                               RequirementAnalysisSnapshotRepository snapshotRepository,
+                                               RequirementElementMappingRepository elementRepository,
+                                               RequirementRelationMappingRepository relationRepository,
+                                               AnalysisHypothesisLinkPort hypothesisLinks,
+                                               PortfolioJsonCodec jsonCodec,
+                                               PortfolioSnapshotSelectionReader snapshotSelectionReader,
+                                               PortfolioSnapshotEvidenceReader snapshotEvidenceReader,
+<span class="fc" id="L118">                                               org.springframework.beans.factory.ObjectProvider&lt;ProjectProviderBinding&gt; providerBindings) {</span>
+<span class="fc" id="L119">        this.projectRepository = projectRepository;</span>
+<span class="fc" id="L120">        this.requirementRepository = requirementRepository;</span>
+<span class="fc" id="L121">        this.versionRepository = versionRepository;</span>
+<span class="fc" id="L122">        this.jobRepository = jobRepository;</span>
+<span class="fc" id="L123">        this.itemRepository = itemRepository;</span>
+<span class="fc" id="L124">        this.snapshotRepository = snapshotRepository;</span>
+<span class="fc" id="L125">        this.elementRepository = elementRepository;</span>
+<span class="fc" id="L126">        this.relationRepository = relationRepository;</span>
+<span class="fc" id="L127">        this.hypothesisLinks = hypothesisLinks;</span>
+<span class="fc" id="L128">        this.jsonCodec = jsonCodec;</span>
+<span class="fc" id="L129">        this.snapshotSelectionReader = snapshotSelectionReader;</span>
+<span class="fc" id="L130">        this.snapshotEvidenceReader = snapshotEvidenceReader;</span>
+<span class="fc" id="L131">        this.providerBinding = providerBindings.getIfAvailable(() -&gt; ProjectProviderBinding.NONE);</span>
+<span class="fc" id="L132">    }</span>
+
+    @Transactional
+    public AnalysisJobView createOrReuseJob(Long projectId,
+                                            List&lt;Long&gt; requirementIds,
+                                            String provider,
+                                            int maxArchitectureNodes,
+                                            String idempotencyKey,
+                                            String username,
+                                            WorkspaceContext context) {
+<span class="fc" id="L142">        return createOrReuseJob(projectId, requirementIds, provider, maxArchitectureNodes, idempotencyKey,</span>
+<span class="fc" id="L143">                username, context, com.taxonomy.analysis.service.AnalysisLanguageContext.resolveCurrentRequest(null));</span>
+    }
+
+    @Transactional
+    public AnalysisJobView createOrReuseJob(Long projectId, List&lt;Long&gt; requirementIds, String provider,
+                                            int maxArchitectureNodes, String idempotencyKey, String username,
+                                            WorkspaceContext context, com.taxonomy.dto.AnalysisLanguage requestedLanguage) {
+<span class="fc" id="L150">        return createOrReuseJob(projectId, requirementIds, provider, maxArchitectureNodes, idempotencyKey,</span>
+                username, context, requestedLanguage, null);
+    }
+
+    @Transactional
+    public AnalysisJobView createOrReuseJob(Long projectId, List&lt;Long&gt; requirementIds, String provider,
+                                            int maxArchitectureNodes, String idempotencyKey, String username,
+                                            WorkspaceContext context, com.taxonomy.dto.AnalysisLanguage requestedLanguage,
+                                            Long requestedVersionId) {
+<span class="fc" id="L159">        return createOrReuseJob(projectId, requirementIds, provider, maxArchitectureNodes, idempotencyKey,</span>
+                username, context, requestedLanguage, requestedVersionId, null);
+    }
+
+    @Transactional
+    public AnalysisJobView createOrReuseJob(Long projectId, List&lt;Long&gt; requirementIds, String provider,
+                                            int maxArchitectureNodes, String idempotencyKey, String username,
+                                            WorkspaceContext context, com.taxonomy.dto.AnalysisLanguage requestedLanguage,
+                                            Long requestedVersionId, com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisModelSelection selection) {
+<span class="fc" id="L168">        return createOrReuseJob(projectId, requirementIds, provider, maxArchitectureNodes, idempotencyKey,</span>
+                username, context, requestedLanguage, requestedVersionId, selection, false);
+    }
+
+    @Transactional
+    public AnalysisJobView createOrReuseJob(Long projectId, List&lt;Long&gt; requirementIds, String provider,
+                                            int maxArchitectureNodes, String idempotencyKey, String username,
+                                            WorkspaceContext context, com.taxonomy.dto.AnalysisLanguage requestedLanguage,
+                                            Long requestedVersionId, com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisModelSelection selection,
+                                            boolean candidateReview) {
+<span class="pc bpc" id="L178" title="2 of 6 branches missed.">        if (requestedVersionId != null &amp;&amp; (requirementIds == null || requirementIds.size() != 1</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">                || requirementIds.getFirst() == null)) {</span>
+<span class="nc" id="L180">            throw PortfolioException.validation(&quot;A specific version requires exactly one requirement&quot;);</span>
+        }
+<span class="fc" id="L182">        String scopeKey = PortfolioScope.key(username, context);</span>
+        // A key has no row to lock on its first use. Take the project lock before checking the job.
+<span class="pc bpc" id="L184" title="1 of 4 branches missed.">        var projectLookup = idempotencyKey == null || idempotencyKey.isBlank()</span>
+<span class="fc" id="L185">                ? projectRepository.findByIdAndScopeKey(projectId, scopeKey)</span>
+<span class="fc" id="L186">                : projectRepository.lockForAnalysisAdmission(projectId, scopeKey);</span>
+<span class="fc" id="L187">        ArchitectureProject project = projectLookup</span>
+<span class="fc" id="L188">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Project not found: &quot; + projectId));</span>
+
+<span class="fc bfc" id="L190" title="All 4 branches covered.">        boolean expectsModel = selection != null &amp;&amp; (selection.expectedCommit() != null</span>
+<span class="fc bfc" id="L191" title="All 4 branches covered.">                || selection.expectedSemanticRevision() != null || selection.scope() != null);</span>
+<span class="fc" id="L192">        String normalizedIdempotency = normalizeIdempotencyKey(idempotencyKey);</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        if (normalizedIdempotency != null) {</span>
+<span class="fc" id="L194">            RequirementAnalysisJob existing = jobRepository</span>
+<span class="fc" id="L195">                    .findByProjectIdAndScopeKeyAndIdempotencyKey(</span>
+                            projectId, scopeKey, normalizedIdempotency)
+<span class="fc" id="L197">                    .orElse(null);</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">            if (existing != null) {</span>
+<span class="fc" id="L199">                var admitted = toJobView(existing);</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">                if (admitted.candidateReview() != candidateReview)</span>
+<span class="fc" id="L201">                    throw PortfolioException.conflict(&quot;This idempotency key already identifies a different analysis strategy&quot;);</span>
+<span class="pc bpc" id="L202" title="1 of 4 branches missed.">                if (candidateReview &amp;&amp; (requirementIds == null || !admitted.items().stream()</span>
+<span class="fc" id="L203">                        .map(AnalysisJobItemView::requirementId).collect(Collectors.toSet())</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                        .equals(requirementIds.stream().filter(Objects::nonNull).collect(Collectors.toSet()))))</span>
+<span class="fc" id="L205">                    throw PortfolioException.conflict(&quot;This idempotency key already identifies different requirements&quot;);</span>
+<span class="pc bpc" id="L206" title="1 of 4 branches missed.">                if (requestedVersionId != null &amp;&amp; (admitted.items().size() != 1</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">                        || !requestedVersionId.equals(admitted.items().getFirst().requirementVersionId())</span>
+<span class="pc bpc" id="L208" title="1 of 2 branches missed.">                        || !requirementIds.getFirst().equals(admitted.items().getFirst().requirementId()))) {</span>
+<span class="fc" id="L209">                    throw PortfolioException.conflict(&quot;This idempotency key already identifies a different analysis source&quot;);</span>
+                }
+<span class="fc bfc" id="L211" title="All 2 branches covered.">                if (expectsModel) {</span>
+<span class="fc" id="L212">                    var saved = jsonCodec.read(existing.getAdmittedModelJson(), com.taxonomy.dto.AnalysisModelBinding.class);</span>
+<span class="pc bpc" id="L213" title="2 of 6 branches missed.">                    if (saved == null || selection.expectedCommit() != null &amp;&amp; !selection.expectedCommit().equals(saved.commit())</span>
+<span class="pc bpc" id="L214" title="1 of 4 branches missed.">                            || selection.expectedSemanticRevision() != null &amp;&amp; !selection.expectedSemanticRevision().equals(saved.semanticRevision())</span>
+<span class="pc bpc" id="L215" title="1 of 4 branches missed.">                            || selection.scope() != null &amp;&amp; !selection.scope().equals(saved.scope())) {</span>
+<span class="fc" id="L216">                        throw PortfolioException.conflict(&quot;This idempotency key already identifies a different analysis model&quot;);</span>
+                    }
+                }
+<span class="fc" id="L219">                return admitted;</span>
+            }
+        }
+
+<span class="pc bpc" id="L223" title="2 of 4 branches missed.">        if (requirementIds == null || requirementIds.isEmpty()) {</span>
+<span class="nc" id="L224">            throw PortfolioException.validation(&quot;At least one requirement is required for analysis&quot;);</span>
+        }
+
+<span class="fc" id="L227">        List&lt;ProjectRequirement&gt; requirements = requirementIds.stream()</span>
+<span class="fc" id="L228">                .filter(Objects::nonNull)</span>
+<span class="fc" id="L229">                .distinct()</span>
+<span class="fc" id="L230">                .map(id -&gt; requirementRepository</span>
+<span class="fc" id="L231">                        .findByIdAndProjectIdAndScopeKey(id, projectId, scopeKey)</span>
+<span class="pc" id="L232">                        .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                                &quot;Requirement &quot; + id + &quot; was not found in project &quot; + projectId)))
+<span class="fc" id="L234">                .sorted(Comparator.comparing(ProjectRequirement::getRequirementKey))</span>
+<span class="fc" id="L235">                .toList();</span>
+<span class="pc bpc" id="L236" title="1 of 2 branches missed.">        if (requirements.isEmpty()) {</span>
+<span class="nc" id="L237">            throw PortfolioException.validation(&quot;At least one valid requirement is required for analysis&quot;);</span>
+        }
+
+<span class="fc" id="L240">        Instant now = Instant.now();</span>
+<span class="fc" id="L241">        RequirementAnalysisJob job = new RequirementAnalysisJob(</span>
+<span class="fc" id="L242">                UUID.randomUUID().toString(),</span>
+                project,
+                normalizedIdempotency,
+<span class="pc bpc" id="L245" title="1 of 4 branches missed.">                provider != null &amp;&amp; !provider.isBlank() ? provider.strip() : null,</span>
+                maxArchitectureNodes,
+<span class="fc" id="L247">                PortfolioScope.username(username, context),</span>
+<span class="fc" id="L248">                PortfolioScope.workspaceId(context),</span>
+<span class="fc" id="L249">                requirements.size(),</span>
+                now);
+<span class="fc" id="L251">        var language = com.taxonomy.analysis.service.AnalysisLanguageContext.resolveCurrentRequest(requestedLanguage);</span>
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">        if (language != null) job.recordAnalysisLanguage(language);</span>
+<span class="fc" id="L253">        job.recordAnalysisReasonLength(currentReasonLength());</span>
+<span class="fc" id="L254">        var items = requirements.stream().map(requirement -&gt; new RequirementAnalysisJobItem(</span>
+<span class="fc" id="L255">                job, requirement, resolveVersion(requirement, requestedVersionId))).toList();</span>
+<span class="fc" id="L256">        var targets = items.stream().map(item -&gt; new ProjectProviderBinding.Target(</span>
+<span class="fc" id="L257">                item.getRequirementId(), item.getRequirementVersionId())).toList();</span>
+<span class="fc" id="L258">        var invocation = currentProvider(projectId, targets, provider, username, context);</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        if (invocation != null) job.bindProvider(invocation.id(), invocation.binding());</span>
+<span class="fc" id="L260">        var model = com.taxonomy.analysis.usecase.AnalysisRequestModelAdmission.capture(admissionModels, context,</span>
+<span class="fc bfc" id="L261" title="All 4 branches covered.">                selection == null ? null : selection.expectedCommit(), selection == null ? null : selection.expectedSemanticRevision(),</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">                com.taxonomy.dto.AnalysisScope.orDefault(selection == null ? null : selection.scope()));</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        if (model != null) {</span>
+<span class="fc" id="L264">            job.recordAdmittedModel(jsonCodec.write(model));</span>
+<span class="pc bpc" id="L265" title="1 of 4 branches missed.">        } else if (expectsModel || candidateReview) {</span>
+<span class="fc" id="L266">            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,</span>
+                    &quot;The requested analysis scope requires a recorded model&quot;);
+        }
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        if (candidateReview) {</span>
+<span class="fc" id="L270">            long started = System.nanoTime();</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">            for (var item : items) {</span>
+<span class="fc" id="L272">                var cohort = candidateAdmission.capturePortfolio(item.getRequirementVersion().getText(), model, context,</span>
+<span class="fc" id="L273">                        model.scope(), job.getRequestedBy(), projectId, item.getRequirementId());</span>
+<span class="fc" id="L274">                item.recordCandidateCohort(jsonCodec.write(Objects.requireNonNull(cohort)));</span>
+<span class="fc" id="L275">            }</span>
+<span class="fc" id="L276">            log.debug(&quot;Admitted candidate cohorts for {} items in {} ms&quot;,</span>
+<span class="fc" id="L277">                    items.size(), java.time.Duration.ofNanos(System.nanoTime() - started).toMillis());</span>
+        }
+<span class="fc" id="L279">        jobRepository.save(job);</span>
+<span class="fc" id="L280">        itemRepository.saveAll(items);</span>
+<span class="fc" id="L281">        return toJobView(job);</span>
+    }
+
+<span class="fc" id="L284">    record Invocation(String id, com.taxonomy.extension.api.plugin.PluginInvocation binding) {}</span>
+
+    Invocation currentProvider(Long projectId, List&lt;ProjectProviderBinding.Target&gt; targets, String provider,
+            String username, WorkspaceContext context) {
+<span class="fc" id="L288">        var bound = providerBinding.admittedProvider(projectId, targets, provider, username, context);</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        if (bound.isPresent()) return new Invocation(bound.get(), null);</span>
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        if (providerConfiguration == null) return null;</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">        if (providerConfiguration.isScenarioReplay(provider))</span>
+<span class="fc" id="L292">            throw new PortfolioException(PortfolioException.Kind.VALIDATION, &quot;PROVIDER_REQUIRES_PROJECT_BINDING&quot;,</span>
+<span class="fc" id="L293">                    &quot;Provider &quot; + provider.strip() + &quot; is available only to a project bound to it&quot;, null);</span>
+<span class="pc bpc" id="L294" title="1 of 6 branches missed.">        String admitted = providerConfiguration.isMockMode() ? &quot;MOCK&quot; : provider == null || provider.isBlank()</span>
+<span class="fc" id="L295">                ? providerConfiguration.getActiveProviderId().value() : provider.strip().toUpperCase(java.util.Locale.ROOT);</span>
+<span class="fc" id="L296">        return new Invocation(admitted, providerConfiguration.captureProviderBinding(admitted));</span>
+    }
+
+    AnalysisReasonLength currentReasonLength() {
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        return analysisSettings == null ? AnalysisReasonLength.STANDARD</span>
+<span class="fc" id="L301">                : AnalysisReasonLength.fromValue(analysisSettings.getString(&quot;analysis.reason-length&quot;, &quot;standard&quot;));</span>
+    }
+
+    /** Verification runs on a coordinator thread. Its authority is the persisted first pass. */
+    @Transactional
+    public AnalysisJobView createOrReuseVerificationPass(Long projectId, Long requirementId, CopilotOperationKey key,
+                                                         String username, WorkspaceContext context) {
+<span class="pc bpc" id="L308" title="1 of 2 branches missed.">        if (key.pass() == 1) throw new IllegalArgumentException(&quot;A verification pass must follow the first pass&quot;);</span>
+<span class="fc" id="L309">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L310">        var project = projectRepository.lockForAnalysisAdmission(projectId, scopeKey)</span>
+<span class="fc" id="L311">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Project not found: &quot; + projectId));</span>
+<span class="fc" id="L312">        var first = jobRepository.findByProjectIdAndScopeKeyAndIdempotencyKey(projectId, scopeKey, key.forPass(1).value())</span>
+<span class="pc" id="L313">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;First Copilot pass not found&quot;));</span>
+<span class="fc" id="L314">        var source = itemRepository.findByJobIdAndProjectIdAndScopeKeyAndRequirementId(</span>
+<span class="fc" id="L315">                        first.getId(), projectId, scopeKey, requirementId)</span>
+<span class="fc" id="L316">                .orElseThrow(() -&gt; PortfolioException.conflict(&quot;First Copilot pass does not admit this requirement&quot;));</span>
+<span class="fc" id="L317">        var existing = jobRepository.findByProjectIdAndScopeKeyAndIdempotencyKey(projectId, scopeKey, key.value());</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        if (existing.isPresent()) return toJobView(existing.get());</span>
+
+<span class="fc" id="L320">        requireRetainedProviderBinding(projectId, first.getId(), first.getProvider(),</span>
+<span class="fc" id="L321">                List.of(new ProjectProviderBinding.Target(requirementId, source.getRequirementVersionId())), username, context);</span>
+<span class="fc" id="L322">        var job = new RequirementAnalysisJob(UUID.randomUUID().toString(), project, key.value(), first.getProvider(),</span>
+<span class="fc" id="L323">                first.getMaxArchitectureNodes(), first.getRequestedBy(), first.getWorkspaceId(), 1, Instant.now());</span>
+<span class="fc" id="L324">        job.bindProvider(first.getProvider(), first.getProviderBinding());</span>
+<span class="pc bpc" id="L325" title="1 of 2 branches missed.">        if (first.getAnalysisLanguage() != null) job.recordAnalysisLanguage(first.getAnalysisLanguage());</span>
+<span class="pc bpc" id="L326" title="1 of 2 branches missed.">        if (first.getAnalysisReasonLength() != null) job.recordAnalysisReasonLength(first.getAnalysisReasonLength());</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">        if (first.getAdmittedModelJson() != null) job.recordAdmittedModel(first.getAdmittedModelJson());</span>
+<span class="fc" id="L328">        jobRepository.save(job);</span>
+<span class="fc" id="L329">        var verification = new RequirementAnalysisJobItem(job, source.getRequirement(), source.getRequirementVersion());</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        if (source.getCandidateCohortJson() != null) verification.recordCandidateCohort(source.getCandidateCohortJson());</span>
+<span class="fc" id="L331">        itemRepository.save(verification);</span>
+<span class="fc" id="L332">        return toJobView(job);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public com.taxonomy.dto.AnalysisModelBinding admittedModel(String jobId, Long projectId, String username,
+                                                               WorkspaceContext context) {
+<span class="fc" id="L338">        var job = requireJob(jobId, projectId, PortfolioScope.key(username, context));</span>
+<span class="fc" id="L339">        return jsonCodec.read(job.getAdmittedModelJson(), com.taxonomy.dto.AnalysisModelBinding.class);</span>
+    }
+
+    @Transactional
+    public void markJobRunning(String jobId, Long projectId, String scopeKey) {
+<span class="fc" id="L344">        var job = requireJobForUpdate(jobId, projectId, scopeKey);</span>
+<span class="fc bfc" id="L345" title="All 2 branches covered.">        if (job.getStatus() != AnalysisStatus.CANCELLED) {</span>
+<span class="fc" id="L346">            job.markRunning(Instant.now());</span>
+        }
+<span class="fc" id="L348">    }</span>
+
+    @Transactional
+    public RequirementAnalysisJobItem markItemRunning(Long itemId,
+                                                      String jobId,
+                                                      Long projectId,
+                                                      String scopeKey) {
+<span class="fc" id="L355">        RequirementAnalysisJobItem item = requireItem(itemId, jobId, projectId, scopeKey);</span>
+<span class="fc" id="L356">        item.markRunning(Instant.now());</span>
+<span class="fc" id="L357">        return item;</span>
+    }
+
+    @Transactional
+    public SnapshotSummary persistSnapshot(Long itemId,
+                                           String jobId,
+                                           Long projectId,
+                                           String scopeKey,
+                                           String snapshotId,
+                                           String analysisSessionId,
+                                           AnalysisResult analysis,
+                                           GapAnalysisView gaps,
+                                           PatternDetectionView patterns,
+                                           ArchitectureRecommendation recommendation,
+                                           String provider,
+                                           String modelName,
+                                           String promptFingerprint,
+                                           String taxonomyFingerprint,
+                                           String username,
+                                           WorkspaceContext context,
+                                           long durationMs) {
+<span class="fc" id="L378">        String exactScope = requireRequestScope(scopeKey, username, context);</span>
+<span class="fc" id="L379">        RequirementAnalysisJobItem item = requireItem(</span>
+                itemId, jobId, projectId, exactScope);
+<span class="fc" id="L381">        RequirementAnalysisJob job = item.getJob();</span>
+<span class="fc" id="L382">        ProjectRequirement requirement = requirementRepository.findByIdAndProjectIdAndScopeKeyForUpdate(</span>
+<span class="fc" id="L383">                        item.getRequirementId(), projectId, exactScope)</span>
+<span class="pc" id="L384">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Requirement not found: &quot; + item.getRequirementId()));</span>
+<span class="fc" id="L385">        AnalysisStatus status = analysisStatus(analysis);</span>
+<span class="pc bpc" id="L386" title="1 of 4 branches missed.">        if (status != AnalysisStatus.SUCCESS &amp;&amp; status != AnalysisStatus.PARTIAL) {</span>
+<span class="nc" id="L387">            throw PortfolioException.validation(&quot;Only successful or partial analyses can create snapshots&quot;);</span>
+        }
+
+<span class="fc" id="L390">        ViewContext viewContext = analysis.getViewContext();</span>
+<span class="fc" id="L391">        RequirementAnalysisSnapshot snapshot = new RequirementAnalysisSnapshot(</span>
+                snapshotId,
+<span class="fc" id="L393">                job.getProject(),</span>
+                requirement,
+<span class="fc" id="L395">                item.getRequirementVersion(),</span>
+                job,
+                status,
+                analysisSessionId,
+                provider,
+                modelName,
+                promptFingerprint,
+                taxonomyFingerprint,
+<span class="fc" id="L403">                PortfolioScope.workspaceId(context),</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">                viewContext != null ? viewContext.basedOnBranch() : PortfolioScope.branch(context),</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">                viewContext != null ? viewContext.basedOnCommit() : null,</span>
+<span class="fc" id="L406">                PortfolioScope.username(username, context),</span>
+<span class="fc" id="L407">                Instant.now(),</span>
+                durationMs,
+<span class="pc bpc" id="L409" title="1 of 2 branches missed.">                analysis.getWarnings() != null ? analysis.getWarnings().size() : 0,</span>
+<span class="fc" id="L410">                diagnosticPreview(analysis.getErrorMessage()),</span>
+<span class="fc" id="L411">                PortfolioAnalysisPayloads.store(jsonCodec.write(analysis), packedWrites),</span>
+<span class="fc" id="L412">                jsonCodec.write(gaps),</span>
+<span class="fc" id="L413">                jsonCodec.write(patterns),</span>
+<span class="fc" id="L414">                jsonCodec.write(recommendation));</span>
+        // Assigned snapshot IDs make save merge the entity. Mapping inserts must reference
+        // the managed return, avoiding a transient FK check that rereads all four CLOBs.
+<span class="fc" id="L417">        snapshot = snapshotRepository.save(snapshot);</span>
+<span class="fc" id="L418">        persistElementMappings(snapshot, analysis);</span>
+<span class="fc" id="L419">        persistRelationMappings(snapshot, analysis);</span>
+<span class="fc" id="L420">        linkHypotheses(</span>
+                analysisSessionId,
+<span class="fc" id="L422">                job.getProjectId(),</span>
+<span class="fc" id="L423">                requirement.getId(),</span>
+                snapshotId,
+                context);
+
+        // A historical result is archived even if another version became current during analysis.
+<span class="fc bfc" id="L428" title="All 2 branches covered.">        if (Objects.equals(item.getRequirementVersionId(), requirement.getCurrentVersionId())) {</span>
+<span class="fc" id="L429">            requirement.pointToAnalysis(snapshotId, Instant.now());</span>
+<span class="fc" id="L430">            requirementRepository.save(requirement);</span>
+        }
+<span class="fc" id="L432">        item.complete(status, snapshotId, Instant.now(),</span>
+<span class="fc bfc" id="L433" title="All 2 branches covered.">                status == AnalysisStatus.PARTIAL ? partialDiagnostic(analysis) : null);</span>
+<span class="fc" id="L434">        return toSnapshotSummary(snapshot);</span>
+    }
+
+    @Transactional
+    public void failItem(Long itemId,
+                         String jobId,
+                         Long projectId,
+                         String scopeKey,
+                         Throwable failure) {
+<span class="fc" id="L443">        RequirementAnalysisJobItem item = requireItem(</span>
+                itemId, jobId, projectId, scopeKey);
+<span class="fc" id="L445">        item.fail(safeFailureMessage(failure), Instant.now());</span>
+<span class="fc" id="L446">    }</span>
+
+    @Transactional
+    public AnalysisJobView completeJob(String jobId,
+                                       Long projectId,
+                                       String scopeKey) {
+<span class="fc" id="L452">        String exactScope = requireScope(scopeKey);</span>
+<span class="fc" id="L453">        RequirementAnalysisJob job = requireJobForUpdate(jobId, projectId, exactScope);</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">        if (job.getStatus() == AnalysisStatus.CANCELLED) {</span>
+<span class="fc" id="L455">            return toJobView(job);</span>
+        }
+<span class="fc" id="L457">        List&lt;RequirementAnalysisJobItem&gt; items = itemRepository</span>
+<span class="fc" id="L458">                .findByJobIdAndProjectIdAndScopeKeyOrderByRequirementRequirementKeyAsc(</span>
+                        jobId, projectId, exactScope);
+<span class="fc" id="L460">        int successful = (int) items.stream()</span>
+<span class="fc bfc" id="L461" title="All 2 branches covered.">                .filter(item -&gt; item.getStatus() == AnalysisStatus.SUCCESS)</span>
+<span class="fc" id="L462">                .count();</span>
+<span class="fc" id="L463">        int partial = (int) items.stream()</span>
+<span class="fc bfc" id="L464" title="All 2 branches covered.">                .filter(item -&gt; item.getStatus() == AnalysisStatus.PARTIAL)</span>
+<span class="fc" id="L465">                .count();</span>
+<span class="fc" id="L466">        int failed = (int) items.stream()</span>
+<span class="fc bfc" id="L467" title="All 2 branches covered.">                .filter(item -&gt; item.getStatus() == AnalysisStatus.FAILED)</span>
+<span class="fc" id="L468">                .count();</span>
+<span class="fc" id="L469">        String errors = items.stream()</span>
+<span class="pc bpc" id="L470" title="1 of 4 branches missed.">                .filter(item -&gt; item.getErrorMessage() != null &amp;&amp; !item.getErrorMessage().isBlank())</span>
+<span class="fc" id="L471">                .map(item -&gt; item.getRequirement().getRequirementKey() + &quot;: &quot; + item.getErrorMessage())</span>
+<span class="fc" id="L472">                .collect(Collectors.joining(&quot; | &quot;));</span>
+<span class="fc" id="L473">        job.complete(successful, partial, failed,</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">                errors.isBlank() ? null : diagnosticPreview(errors), Instant.now());</span>
+<span class="fc" id="L475">        return toJobView(job);</span>
+    }
+
+    @Transactional
+    public AnalysisJobView prepareFailedItemsForRetry(String jobId,
+                                                      Long projectId,
+                                                      String username,
+                                                      WorkspaceContext context) {
+<span class="fc" id="L483">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L484">        RequirementAnalysisJob job = requireScopedJob(</span>
+                jobId, projectId, username, context);
+<span class="fc" id="L486">        List&lt;RequirementAnalysisJobItem&gt; failedItems = itemRepository</span>
+<span class="fc" id="L487">                .findByJobIdAndProjectIdAndScopeKeyAndStatusOrderByRequirementRequirementKeyAsc(</span>
+                        jobId, projectId, scopeKey, AnalysisStatus.FAILED);
+<span class="fc bfc" id="L489" title="All 2 branches covered.">        if (failedItems.isEmpty()) {</span>
+<span class="fc" id="L490">            throw PortfolioException.conflict(&quot;Analysis job has no failed items to retry: &quot; + jobId);</span>
+        }
+<span class="fc" id="L492">        requireRetryProviderBinding(job, failedItems, username, context);</span>
+<span class="fc bfc" id="L493" title="All 2 branches covered.">        for (RequirementAnalysisJobItem item : failedItems) {</span>
+<span class="fc" id="L494">            item.prepareRetry(item.getRequirementVersion());</span>
+<span class="fc" id="L495">        }</span>
+<span class="fc" id="L496">        job.markRunning(Instant.now());</span>
+<span class="fc" id="L497">        return toJobView(job);</span>
+    }
+
+    /** A retry keeps its admitted inputs and must still be allowed by the project's current provider binding. */
+    void requireRetryProviderBinding(RequirementAnalysisJob job, List&lt;RequirementAnalysisJobItem&gt; items,
+                                     String username, WorkspaceContext context) {
+<span class="fc" id="L503">        var admittedTargets = items.stream().map(item -&gt; new ProjectProviderBinding.Target(</span>
+<span class="fc" id="L504">                item.getRequirementId(), item.getRequirementVersionId())).toList();</span>
+<span class="fc" id="L505">        requireRetainedProviderBinding(job.getProjectId(), job.getId(), job.getProvider(), admittedTargets, username, context);</span>
+<span class="fc" id="L506">        var currentTargets = items.stream().map(item -&gt; new ProjectProviderBinding.Target(</span>
+<span class="fc" id="L507">                item.getRequirementId(), item.getRequirement().getCurrentVersionId())).toList();</span>
+<span class="fc bfc" id="L508" title="All 2 branches covered.">        if (!currentTargets.equals(admittedTargets)) {</span>
+<span class="fc" id="L509">            requireRetainedProviderBinding(job.getProjectId(), job.getId(), job.getProvider(), currentTargets, username, context);</span>
+        }
+<span class="fc" id="L511">    }</span>
+
+    /**
+     * Re-admit exact requirement versions without selecting or changing the saved
+     * provider. Binding implementations retain their admission lock until the
+     * caller's write transaction ends.
+     */
+    @Transactional
+    public void requireRetainedProviderBinding(Long projectId, String jobId, String recordedProvider,
+            List&lt;ProjectProviderBinding.Target&gt; targets, String username, WorkspaceContext context) {
+<span class="fc" id="L521">        var bound = providerBinding.admittedProvider(projectId, targets, null, username, context);</span>
+<span class="fc bfc" id="L522" title="All 6 branches covered.">        if (bound.isEmpty() &amp;&amp; providerConfiguration != null &amp;&amp; providerConfiguration.isScenarioReplay(recordedProvider)) {</span>
+<span class="fc" id="L523">            throw new PortfolioException(PortfolioException.Kind.CONFLICT, &quot;PROVIDER_REQUIRES_PROJECT_BINDING&quot;,</span>
+                    &quot;Replay job &quot; + jobId + &quot; can continue only while its project binding is present&quot;, null);
+        }
+<span class="fc bfc" id="L526" title="All 4 branches covered.">        if (bound.isPresent() &amp;&amp; !bound.get().equalsIgnoreCase(recordedProvider)) {</span>
+<span class="fc" id="L527">            throw new PortfolioException(PortfolioException.Kind.CONFLICT, &quot;PROVIDER_BINDING_CHANGED&quot;,</span>
+                    &quot;Provider binding changed: job &quot; + jobId + &quot; records &quot; + recordedProvider
+<span class="fc" id="L529">                            + &quot; but the project now admits &quot; + bound.get()</span>
+                            + &quot;; start a new analysis&quot;, null);
+        }
+<span class="fc" id="L532">    }</span>
+
+    /** A rejected read check must not mark its enclosing snapshot-read transaction rollback-only. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void checkRetainedProviderBindingForRead(Long projectId, String jobId, String recordedProvider,
+            List&lt;ProjectProviderBinding.Target&gt; targets, String username, WorkspaceContext context) {
+<span class="fc" id="L538">        requireRetainedProviderBinding(projectId, jobId, recordedProvider, targets, username, context);</span>
+<span class="fc" id="L539">    }</span>
+
+    @Transactional(readOnly = true)
+    public AnalysisJobView getJob(String jobId,
+                                  Long projectId,
+                                  String username,
+                                  WorkspaceContext context) {
+<span class="fc" id="L546">        requireScopedProject(projectId, username, context);</span>
+<span class="fc" id="L547">        return requireJobView(jobId, projectId, PortfolioScope.key(username, context));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;AnalysisJobView&gt; listJobs(Long projectId,
+                                         String username,
+                                         WorkspaceContext context) {
+<span class="fc" id="L554">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L555">        requireScopedProject(projectId, username, context);</span>
+<span class="fc" id="L556">        return toJobViews(jobRepository.findReadRowsByProjectIdAndScopeKey(projectId, scopeKey), scopeKey);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;AnalysisJobView&gt; listJobsForOperation(Long projectId, String operationId,
+                                                      String username, WorkspaceContext context) {
+<span class="fc" id="L562">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L563">        requireScopedProject(projectId, username, context);</span>
+<span class="fc" id="L564">        List&lt;String&gt; keys = CopilotOperationKey.candidatesForOperation(operationId);</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">        if (keys.isEmpty()) return List.of();</span>
+
+<span class="fc" id="L567">        var canonical = jobRepository.findCanonicalOperationKeyCandidates(projectId, scopeKey, keys);</span>
+        // Directly imported keys may have leading or trailing whitespace recognized by Java's strip().
+<span class="fc" id="L569">        var legacy = jobRepository.findLiteralOperationKeyCandidates(projectId, scopeKey, operationId);</span>
+        // Database collation can broaden either lookup. Verify the persisted key before reading any items.
+<span class="fc" id="L571">        var ids = Stream.concat(canonical.stream(), legacy.stream())</span>
+<span class="fc" id="L572">                .filter(candidate -&gt; CopilotOperationKey.parse(candidate.idempotencyKey())</span>
+<span class="fc" id="L573">                        .filter(key -&gt; key.operationId().equals(operationId)).isPresent())</span>
+<span class="fc" id="L574">                .map(RequirementAnalysisJobRepository.OperationKeyCandidate::id)</span>
+<span class="fc" id="L575">                .distinct()</span>
+<span class="fc" id="L576">                .toList();</span>
+<span class="pc bpc" id="L577" title="1 of 2 branches missed.">        if (ids.isEmpty()) return List.of();</span>
+<span class="fc bfc" id="L578" title="All 2 branches covered.">        if (ids.size() &lt;= MAX_OPERATION_JOB_IDS_PER_READ) {</span>
+<span class="fc" id="L579">            return toJobViews(jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(ids, projectId, scopeKey), scopeKey);</span>
+        }
+
+        // A direct import can contain many distinct keys that strip to the same pass.
+        // Partition their reads to stay under database statement bind limits.
+<span class="fc" id="L584">        List&lt;AnalysisJobReadRow&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L585" title="All 2 branches covered.">        for (int start = 0; start &lt; ids.size(); start += MAX_OPERATION_JOB_IDS_PER_READ) {</span>
+<span class="fc" id="L586">            int end = Math.min(start + MAX_OPERATION_JOB_IDS_PER_READ, ids.size());</span>
+<span class="fc" id="L587">            rows.addAll(jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(ids.subList(start, end), projectId, scopeKey));</span>
+        }
+        // The stable sort restores newest-job ordering and preserves SQL item ordering within each job.
+<span class="fc" id="L590">        rows.sort(Comparator.comparing(AnalysisJobReadRow::createdAt).reversed());</span>
+<span class="fc" id="L591">        return toJobViews(rows, scopeKey);</span>
+    }
+
+    private List&lt;AnalysisJobView&gt; toJobViews(List&lt;AnalysisJobReadRow&gt; rows, String scopeKey) {
+<span class="fc" id="L595">        var tenant = PortfolioTenantIdentity.parse(scopeKey);</span>
+<span class="fc" id="L596">        return rows.stream()</span>
+<span class="fc" id="L597">                .collect(Collectors.groupingBy(AnalysisJobReadRow::id, LinkedHashMap::new, Collectors.toList()))</span>
+<span class="fc" id="L598">                .values().stream().map(jobRows -&gt; toJobView(jobRows, tenant)).toList();</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;SnapshotSummary&gt; listRequirementSnapshots(Long projectId,
+                                                         Long requirementId,
+                                                         String username,
+                                                         WorkspaceContext context) {
+<span class="fc" id="L606">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L607">        requireScopedProject(projectId, username, context);</span>
+<span class="fc bfc" id="L608" title="All 2 branches covered.">        if (!requirementRepository.existsByIdAndProjectIdAndScopeKey(requirementId, projectId, scopeKey)) {</span>
+<span class="fc" id="L609">            throw PortfolioException.notFound(</span>
+                    &quot;Requirement &quot; + requirementId + &quot; was not found in project &quot; + projectId);
+        }
+<span class="fc" id="L612">        return List.copyOf(snapshotRepository</span>
+<span class="fc" id="L613">                .findSummariesByRequirementIdAndProjectIdAndScopeKey(requirementId, projectId, scopeKey));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public SnapshotDetail getSnapshot(Long projectId,
+                                      String snapshotId,
+                                      String username,
+                                      WorkspaceContext context) {
+<span class="fc" id="L621">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L622">        requireScopedProject(projectId, username, context);</span>
+<span class="fc" id="L623">        SnapshotSummary snapshot = snapshotRepository</span>
+<span class="fc" id="L624">                .findSummaryByIdAndProjectIdAndScopeKey(snapshotId, projectId, scopeKey)</span>
+<span class="fc" id="L625">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Analysis snapshot not found: &quot; + snapshotId));
+<span class="fc" id="L627">        var evidence = snapshotEvidenceReader.read(projectId, snapshotId, scopeKey)</span>
+<span class="pc" id="L628">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis snapshot not found: &quot; + snapshotId));</span>
+<span class="fc" id="L629">        return new SnapshotDetail(snapshot, evidence.analysis(), evidence.gapAnalysis(), evidence.patternDetection(),</span>
+<span class="fc" id="L630">                evidence.recommendation(),</span>
+<span class="fc" id="L631">                List.copyOf(elementRepository.findViewsBySnapshotIdAndScopeKey(snapshot.id(), scopeKey)),</span>
+<span class="fc" id="L632">                List.copyOf(relationRepository.findViewsBySnapshotIdAndScopeKey(snapshot.id(), scopeKey)));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public SnapshotSelection getSnapshotSelection(Long projectId, String snapshotId,
+                                                   String username, WorkspaceContext context) {
+<span class="fc" id="L638">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L639">        requireScopedProject(projectId, username, context);</span>
+<span class="fc" id="L640">        return snapshotSelectionReader.read(projectId, snapshotId, scopeKey)</span>
+<span class="fc" id="L641">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis snapshot not found: &quot; + snapshotId));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public SnapshotDiff diffSnapshots(Long projectId,
+                                      String olderSnapshotId,
+                                      String newerSnapshotId,
+                                      String username,
+                                      WorkspaceContext context) {
+<span class="fc" id="L650">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L651">        requireScopedProject(projectId, username, context);</span>
+<span class="fc" id="L652">        RequirementAnalysisSnapshot older = snapshotRepository</span>
+<span class="fc" id="L653">                .findByIdAndProjectIdAndScopeKey(olderSnapshotId, projectId, scopeKey)</span>
+<span class="pc" id="L654">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Analysis snapshot not found: &quot; + olderSnapshotId));
+<span class="fc" id="L656">        RequirementAnalysisSnapshot newer = snapshotRepository</span>
+<span class="fc" id="L657">                .findByIdAndProjectIdAndScopeKey(newerSnapshotId, projectId, scopeKey)</span>
+<span class="pc" id="L658">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Analysis snapshot not found: &quot; + newerSnapshotId));
+<span class="fc bfc" id="L660" title="All 2 branches covered.">        if (!Objects.equals(older.getRequirementId(), newer.getRequirementId())) {</span>
+<span class="fc" id="L661">            throw PortfolioException.validation(&quot;Analysis snapshots must belong to the same requirement&quot;);</span>
+        }
+<span class="fc" id="L663">        AnalysisResult olderAnalysis = jsonCodec.read(</span>
+<span class="fc" id="L664">                older.getAnalysisPayload(), AnalysisResult.class);</span>
+<span class="fc" id="L665">        AnalysisResult newerAnalysis = jsonCodec.read(</span>
+<span class="fc" id="L666">                newer.getAnalysisPayload(), AnalysisResult.class);</span>
+
+<span class="fc" id="L668">        Map&lt;String, ScoreChange&gt; scoreChanges =</span>
+<span class="fc" id="L669">                AnalysisScoreDiff.between(olderAnalysis, newerAnalysis);</span>
+
+<span class="fc" id="L671">        Set&lt;String&gt; oldElements = elementRepository</span>
+<span class="fc" id="L672">                .findBySnapshotIdAndScopeKeyOrderByTaxonomyRootAscNodeCodeAsc(</span>
+                        olderSnapshotId, scopeKey)
+<span class="fc" id="L674">                .stream()</span>
+<span class="fc" id="L675">                .map(RequirementElementMapping::getNodeCode)</span>
+<span class="fc" id="L676">                .collect(Collectors.toCollection(TreeSet::new));</span>
+<span class="fc" id="L677">        Set&lt;String&gt; newElements = elementRepository</span>
+<span class="fc" id="L678">                .findBySnapshotIdAndScopeKeyOrderByTaxonomyRootAscNodeCodeAsc(</span>
+                        newerSnapshotId, scopeKey)
+<span class="fc" id="L680">                .stream()</span>
+<span class="fc" id="L681">                .map(RequirementElementMapping::getNodeCode)</span>
+<span class="fc" id="L682">                .collect(Collectors.toCollection(TreeSet::new));</span>
+<span class="fc" id="L683">        Set&lt;String&gt; oldRelations = relationSignatures(olderSnapshotId, scopeKey);</span>
+<span class="fc" id="L684">        Set&lt;String&gt; newRelations = relationSignatures(newerSnapshotId, scopeKey);</span>
+
+<span class="fc" id="L686">        return new SnapshotDiff(</span>
+                olderSnapshotId,
+                newerSnapshotId,
+                scoreChanges,
+<span class="fc" id="L690">                difference(newElements, oldElements),</span>
+<span class="fc" id="L691">                difference(oldElements, newElements),</span>
+<span class="fc" id="L692">                difference(newRelations, oldRelations),</span>
+<span class="fc" id="L693">                difference(oldRelations, newRelations),</span>
+<span class="fc bfc" id="L694" title="All 2 branches covered.">                !Objects.equals(older.getTaxonomyFingerprint(), newer.getTaxonomyFingerprint()),</span>
+<span class="fc bfc" id="L695" title="All 2 branches covered.">                !Objects.equals(older.getPromptFingerprint(), newer.getPromptFingerprint()),</span>
+<span class="fc bfc" id="L696" title="All 2 branches covered.">                !Objects.equals(older.getProvider(), newer.getProvider()));</span>
+    }
+
+    @Transactional
+    public ElementMappingView reviewElementMapping(Long projectId,
+                                                   Long mappingId,
+                                                   ReviewElementMappingRequest request,
+                                                   String username,
+                                                   WorkspaceContext context) {
+<span class="fc" id="L705">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L706">        projectRepository.findByIdAndScopeKeyForUpdate(projectId, scopeKey)</span>
+<span class="pc" id="L707">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Project not found: &quot; + projectId));</span>
+<span class="fc bfc" id="L708" title="All 2 branches covered.">        if (request == null) {</span>
+<span class="fc" id="L709">            throw PortfolioException.validation(&quot;mapping review is required&quot;);</span>
+        }
+<span class="fc" id="L711">        RequirementElementMapping mapping = elementRepository</span>
+<span class="fc" id="L712">                .findByIdAndScopeKeyAndSnapshotProjectId(mappingId, scopeKey, projectId)</span>
+<span class="pc" id="L713">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Element mapping not found: &quot; + mappingId));
+<span class="fc" id="L715">        mapping.review(</span>
+<span class="fc" id="L716">                request.reviewStatus(),</span>
+<span class="fc" id="L717">                request.actionStatus(),</span>
+<span class="fc" id="L718">                truncate(request.actionEvidence(), 2000),</span>
+<span class="fc" id="L719">                PortfolioScope.username(username, context),</span>
+<span class="fc" id="L720">                truncate(request.comment(), 2000),</span>
+<span class="fc" id="L721">                Instant.now());</span>
+<span class="fc" id="L722">        return toElementView(mapping);</span>
+    }
+
+    @Transactional
+    public RelationMappingView reviewRelationMapping(Long projectId,
+                                                     Long mappingId,
+                                                     ReviewRelationMappingRequest request,
+                                                     String username,
+                                                     WorkspaceContext context) {
+<span class="fc" id="L731">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L732">        projectRepository.findByIdAndScopeKeyForUpdate(projectId, scopeKey)</span>
+<span class="pc" id="L733">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Project not found: &quot; + projectId));</span>
+<span class="fc bfc" id="L734" title="All 2 branches covered.">        if (request == null) {</span>
+<span class="fc" id="L735">            throw PortfolioException.validation(&quot;mapping review is required&quot;);</span>
+        }
+<span class="fc" id="L737">        RequirementRelationMapping mapping = relationRepository</span>
+<span class="fc" id="L738">                .findByIdAndScopeKeyAndSnapshotProjectId(mappingId, scopeKey, projectId)</span>
+<span class="pc" id="L739">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Relation mapping not found: &quot; + mappingId));
+<span class="fc" id="L741">        mapping.review(</span>
+<span class="fc" id="L742">                request.reviewStatus(),</span>
+<span class="fc" id="L743">                PortfolioScope.username(username, context),</span>
+<span class="fc" id="L744">                truncate(request.comment(), 2000),</span>
+<span class="fc" id="L745">                Instant.now());</span>
+<span class="fc" id="L746">        return toRelationView(mapping);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;RequirementAnalysisJobItem&gt; pendingItems(String jobId,
+                                                         Long projectId,
+                                                         String scopeKey) {
+<span class="fc" id="L753">        String exactScope = requireScope(scopeKey);</span>
+<span class="fc" id="L754">        requireJob(jobId, projectId, exactScope);</span>
+<span class="fc" id="L755">        return itemRepository</span>
+<span class="fc" id="L756">                .findByJobIdAndProjectIdAndScopeKeyAndStatusOrderByRequirementRequirementKeyAsc(</span>
+                        jobId, projectId, exactScope, AnalysisStatus.PENDING);
+    }
+
+    private void persistElementMappings(RequirementAnalysisSnapshot snapshot,
+                                        AnalysisResult analysis) {
+<span class="fc" id="L762">        RequirementArchitectureView architecture = analysis.getArchitectureView();</span>
+<span class="pc bpc" id="L763" title="1 of 4 branches missed.">        if (architecture == null || architecture.getIncludedElements() == null) {</span>
+<span class="fc" id="L764">            return;</span>
+        }
+<span class="fc" id="L766">        List&lt;RequirementElementMapping&gt; mappings = architecture.getIncludedElements().stream()</span>
+<span class="fc" id="L767">                .map(element -&gt; new RequirementElementMapping(</span>
+                        snapshot,
+<span class="fc" id="L769">                        element.getNodeCode(),</span>
+<span class="fc" id="L770">                        element.getTitle(),</span>
+<span class="fc" id="L771">                        taxonomyRoot(element),</span>
+<span class="fc" id="L772">                        element.getDirectLlmScore(),</span>
+<span class="fc" id="L773">                        element.getRelevance(),</span>
+<span class="fc" id="L774">                        confidence(element),</span>
+<span class="fc" id="L775">                        mappingOrigin(element.getOrigin()),</span>
+<span class="fc" id="L776">                        element.getHierarchyPath(),</span>
+<span class="fc bfc" id="L777" title="All 2 branches covered.">                        element.getPresenceReason() != null</span>
+<span class="fc" id="L778">                                ? element.getPresenceReason() : element.getIncludedBecause(),</span>
+<span class="fc" id="L779">                        element.isSelectedForImpact()))</span>
+<span class="fc" id="L780">                .toList();</span>
+<span class="fc" id="L781">        elementRepository.saveAll(mappings);</span>
+<span class="fc" id="L782">    }</span>
+
+    private void persistRelationMappings(RequirementAnalysisSnapshot snapshot,
+                                         AnalysisResult analysis) {
+<span class="fc" id="L786">        RequirementArchitectureView architecture = analysis.getArchitectureView();</span>
+<span class="pc bpc" id="L787" title="1 of 4 branches missed.">        if (architecture == null || architecture.getIncludedRelationships() == null) {</span>
+<span class="fc" id="L788">            return;</span>
+        }
+<span class="fc" id="L790">        List&lt;RequirementRelationMapping&gt; mappings = architecture.getIncludedRelationships().stream()</span>
+<span class="fc" id="L791">                .map(relation -&gt; new RequirementRelationMapping(</span>
+                        snapshot,
+<span class="fc" id="L793">                        relation.getSourceCode(),</span>
+<span class="fc" id="L794">                        relation.getTargetCode(),</span>
+<span class="fc" id="L795">                        relation.getRelationType(),</span>
+<span class="fc bfc" id="L796" title="All 2 branches covered.">                        relation.getOrigin() != null</span>
+<span class="fc" id="L797">                                ? relation.getOrigin().name() : &quot;UNKNOWN&quot;,</span>
+<span class="fc" id="L798">                        relation.getRelationCategory(),</span>
+<span class="fc" id="L799">                        relation.getPropagatedRelevance(),</span>
+<span class="fc" id="L800">                        relation.getConfidence(),</span>
+<span class="fc bfc" id="L801" title="All 2 branches covered.">                        relation.getPresenceReason() != null</span>
+<span class="fc" id="L802">                                ? relation.getPresenceReason()</span>
+<span class="fc" id="L803">                                : relation.getDerivationReason()))</span>
+<span class="fc" id="L804">                .toList();</span>
+<span class="fc" id="L805">        relationRepository.saveAll(mappings);</span>
+<span class="fc" id="L806">    }</span>
+
+    private void linkHypotheses(String analysisSessionId,
+                                Long projectId,
+                                Long requirementId,
+                                String snapshotId,
+                                WorkspaceContext context) {
+<span class="fc" id="L813">        hypothesisLinks.linkSnapshot(</span>
+<span class="fc" id="L814">                PortfolioScope.repositoryId(context), PortfolioScope.workspaceId(context),</span>
+<span class="fc" id="L815">                PortfolioScope.branch(context), analysisSessionId, projectId, requirementId, snapshotId);</span>
+<span class="fc" id="L816">    }</span>
+
+    private RequirementAnalysisJob requireJobForUpdate(String jobId, Long projectId, String scopeKey) {
+<span class="fc" id="L819">        return jobRepository.findByIdAndProjectIdAndScopeKeyForUpdate(jobId, projectId, requireScope(scopeKey))</span>
+<span class="pc" id="L820">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis job not found: &quot; + jobId));</span>
+    }
+
+    private RequirementAnalysisJob requireJob(String jobId,
+                                              Long projectId,
+                                              String scopeKey) {
+<span class="fc" id="L826">        String exactScope = requireScope(scopeKey);</span>
+<span class="fc" id="L827">        return jobRepository.findByIdAndProjectIdAndScopeKey(</span>
+                        jobId, projectId, exactScope)
+<span class="pc" id="L829">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Analysis job not found: &quot; + jobId));
+    }
+
+    private RequirementAnalysisJobItem requireItem(Long itemId,
+                                                   String jobId,
+                                                   Long projectId,
+                                                   String scopeKey) {
+<span class="fc" id="L837">        String exactScope = requireScope(scopeKey);</span>
+<span class="fc" id="L838">        return itemRepository.findByIdAndJobIdAndProjectIdAndScopeKey(</span>
+                        itemId, jobId, projectId, exactScope)
+<span class="fc" id="L840">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Analysis job item not found: &quot; + itemId));
+    }
+
+    private RequirementAnalysisJob requireScopedJob(String jobId,
+                                                    Long projectId,
+                                                    String username,
+                                                    WorkspaceContext context) {
+<span class="fc" id="L848">        requireScopedProject(projectId, username, context);</span>
+<span class="fc" id="L849">        return requireJob(jobId, projectId, PortfolioScope.key(username, context));</span>
+    }
+
+    private ArchitectureProject requireScopedProject(Long projectId,
+                                                     String username,
+                                                     WorkspaceContext context) {
+<span class="fc" id="L855">        return projectRepository</span>
+<span class="fc" id="L856">                .findByIdAndScopeKey(projectId, PortfolioScope.key(username, context))</span>
+<span class="fc" id="L857">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Project not found: &quot; + projectId));
+    }
+
+    private ProjectRequirement requireScopedRequirement(Long projectId,
+                                                        Long requirementId,
+                                                        String username,
+                                                        WorkspaceContext context) {
+<span class="nc" id="L865">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="nc" id="L866">        requireScopedProject(projectId, username, context);</span>
+<span class="nc" id="L867">        return requirementRepository</span>
+<span class="nc" id="L868">                .findByIdAndProjectIdAndScopeKey(requirementId, projectId, scopeKey)</span>
+<span class="nc" id="L869">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Requirement &quot; + requirementId
+                                + &quot; was not found in project &quot; + projectId));
+    }
+
+    private ProjectRequirementVersion resolveVersion(ProjectRequirement requirement, Long requestedVersionId) {
+<span class="fc bfc" id="L875" title="All 2 branches covered.">        Long versionId = requestedVersionId == null ? requirement.getCurrentVersionId() : requestedVersionId;</span>
+<span class="pc bpc" id="L876" title="1 of 2 branches missed.">        if (versionId == null) {</span>
+<span class="nc" id="L877">            throw PortfolioException.conflict(</span>
+                    &quot;Requirement has no current text version: &quot;
+<span class="nc" id="L879">                            + requirement.getRequirementKey());</span>
+        }
+<span class="fc" id="L881">        return versionRepository.findByIdAndRequirementIdAndScopeKey(</span>
+                        versionId,
+<span class="fc" id="L883">                        requirement.getId(),</span>
+<span class="fc" id="L884">                        requirement.getScopeKey())</span>
+<span class="fc" id="L885">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Requirement version not found: &quot; + versionId));
+    }
+
+    private AnalysisJobView toJobView(RequirementAnalysisJob job) {
+        // The query also flushes pending job/item mutations in this transaction. Do not mix
+        // a previously loaded job header with items read after a concurrent continuation.
+<span class="fc" id="L892">        return requireJobView(job.getId(), job.getProjectId(), job.getScopeKey());</span>
+    }
+
+    private AnalysisJobView requireJobView(String jobId, Long projectId, String scopeKey) {
+<span class="fc" id="L896">        List&lt;AnalysisJobReadRow&gt; rows = jobRepository.findReadRowsByIdAndProjectIdAndScopeKey(</span>
+<span class="fc" id="L897">                jobId, projectId, requireScope(scopeKey));</span>
+<span class="fc bfc" id="L898" title="All 2 branches covered.">        if (rows.isEmpty()) {</span>
+<span class="fc" id="L899">            throw PortfolioException.notFound(&quot;Analysis job not found: &quot; + jobId);</span>
+        }
+<span class="fc" id="L901">        return toJobView(rows, PortfolioTenantIdentity.parse(scopeKey));</span>
+    }
+
+    private AnalysisJobView toJobView(List&lt;AnalysisJobReadRow&gt; rows, PortfolioTenantIdentity tenant) {
+<span class="fc" id="L905">        AnalysisJobReadRow job = rows.getFirst();</span>
+<span class="fc bfc" id="L906" title="All 2 branches covered.">        List&lt;AnalysisJobItemView&gt; items = rows.stream().filter(row -&gt; row.itemId() != null)</span>
+<span class="fc" id="L907">                .map(row -&gt; new AnalysisJobItemView(row.itemId(), row.requirementId(), row.requirementKey(),</span>
+<span class="fc" id="L908">                        row.requirementVersionId(), row.requirementVersionNumber(), row.itemStatus(),</span>
+<span class="fc" id="L909">                        row.snapshotId(), row.attempt(), row.itemStartedAt(), row.itemCompletedAt(), row.itemErrorMessage()))</span>
+<span class="fc" id="L910">                .toList();</span>
+<span class="fc" id="L911">        return new AnalysisJobView(</span>
+<span class="fc" id="L912">                job.id(), job.projectId(), job.status(), visibleIdempotencyKey(job.id(), job.idempotencyKey()),</span>
+<span class="fc" id="L913">                job.provider(), job.maxArchitectureNodes(), job.requestedBy(), workspaceId(tenant),</span>
+<span class="fc" id="L914">                job.createdAt(), job.startedAt(), job.completedAt(), job.totalItems(), job.successfulItems(),</span>
+<span class="fc" id="L915">                job.partialItems(), job.failedItems(), job.errorSummary(), items,</span>
+<span class="fc" id="L916">                providerBinding(job), job.analysisReasonLength(), job.analysisLanguage(), tenant.repositoryId(), tenant.branch(), job.candidateReview());</span>
+    }
+
+    /** Derive routing from the same tenant key as the row lookup, including records with older display provenance. */
+    private static String workspaceId(PortfolioTenantIdentity tenant) {
+<span class="fc bfc" id="L921" title="All 2 branches covered.">        return PortfolioTenantIdentity.CENTRAL_SCOPE.equals(tenant.workspaceScope()) ? null</span>
+<span class="fc" id="L922">                : tenant.workspaceScope().substring(PortfolioTenantIdentity.WORKSPACE_SCOPE_PREFIX.length());</span>
+    }
+
+    private static com.taxonomy.extension.api.plugin.PluginInvocation providerBinding(AnalysisJobReadRow job) {
+<span class="pc bpc" id="L926" title="1 of 4 branches missed.">        if (job.providerPluginId() == null &amp;&amp; job.providerPluginVersion() == null</span>
+<span class="pc bpc" id="L927" title="2 of 4 branches missed.">                &amp;&amp; job.providerPluginSha256() == null &amp;&amp; job.providerConfigRevision() == null) return null;</span>
+<span class="fc" id="L928">        return new com.taxonomy.extension.api.plugin.PluginInvocation(</span>
+<span class="fc" id="L929">                new com.taxonomy.extension.api.plugin.PluginIdentity(job.providerPluginId(),</span>
+<span class="fc" id="L930">                        job.providerPluginVersion(), job.providerPluginSha256()), job.providerConfigRevision());</span>
+    }
+
+    private SnapshotSummary toSnapshotSummary(RequirementAnalysisSnapshot snapshot) {
+<span class="fc" id="L934">        return new SnapshotSummary(</span>
+<span class="fc" id="L935">                snapshot.getId(),</span>
+<span class="fc" id="L936">                snapshot.getProjectId(),</span>
+<span class="fc" id="L937">                snapshot.getRequirementId(),</span>
+<span class="fc" id="L938">                snapshot.getRequirement().getRequirementKey(),</span>
+<span class="fc" id="L939">                snapshot.getRequirementVersionId(),</span>
+<span class="fc" id="L940">                snapshot.getRequirementVersion().getVersionNumber(),</span>
+<span class="fc" id="L941">                snapshot.getJobId(),</span>
+<span class="fc" id="L942">                snapshot.getStatus(),</span>
+<span class="fc" id="L943">                snapshot.getProvider(),</span>
+<span class="fc" id="L944">                snapshot.getModelName(),</span>
+<span class="fc" id="L945">                snapshot.getTaxonomyFingerprint(),</span>
+<span class="fc" id="L946">                snapshot.getPromptFingerprint(),</span>
+<span class="fc" id="L947">                snapshot.getWorkspaceId(),</span>
+<span class="fc" id="L948">                snapshot.getBranchName(),</span>
+<span class="fc" id="L949">                snapshot.getCommitSha(),</span>
+<span class="fc" id="L950">                snapshot.getCreatedAt(),</span>
+<span class="fc" id="L951">                snapshot.getDurationMs(),</span>
+<span class="fc" id="L952">                snapshot.getWarningCount(),</span>
+<span class="fc" id="L953">                snapshot.getErrorMessage(), snapshot.getCreatedBy());</span>
+    }
+
+    private ElementMappingView toElementView(RequirementElementMapping mapping) {
+<span class="fc" id="L957">        return new ElementMappingView(</span>
+<span class="fc" id="L958">                mapping.getId(),</span>
+<span class="fc" id="L959">                mapping.getSnapshotId(),</span>
+<span class="fc" id="L960">                mapping.getNodeCode(),</span>
+<span class="fc" id="L961">                mapping.getNodeTitle(),</span>
+<span class="fc" id="L962">                mapping.getTaxonomyRoot(),</span>
+<span class="fc" id="L963">                mapping.getDirectScore(),</span>
+<span class="fc" id="L964">                mapping.getRelevance(),</span>
+<span class="fc" id="L965">                mapping.getConfidence(),</span>
+<span class="fc" id="L966">                mapping.getMappingOrigin(),</span>
+<span class="fc" id="L967">                mapping.getHierarchyPath(),</span>
+<span class="fc" id="L968">                mapping.getPresenceReason(),</span>
+<span class="fc" id="L969">                mapping.isSelectedForImpact(),</span>
+<span class="fc" id="L970">                mapping.getReviewStatus(),</span>
+<span class="fc" id="L971">                mapping.getActionStatus(),</span>
+<span class="fc" id="L972">                mapping.getActionEvidence(),</span>
+<span class="fc" id="L973">                mapping.getDecisionBy(),</span>
+<span class="fc" id="L974">                mapping.getDecisionAt(),</span>
+<span class="fc" id="L975">                mapping.getDecisionComment());</span>
+    }
+
+    private RelationMappingView toRelationView(RequirementRelationMapping mapping) {
+<span class="fc" id="L979">        return new RelationMappingView(</span>
+<span class="fc" id="L980">                mapping.getId(),</span>
+<span class="fc" id="L981">                mapping.getSnapshotId(),</span>
+<span class="fc" id="L982">                mapping.getSourceCode(),</span>
+<span class="fc" id="L983">                mapping.getTargetCode(),</span>
+<span class="fc" id="L984">                mapping.getRelationType(),</span>
+<span class="fc" id="L985">                mapping.getRelationOrigin(),</span>
+<span class="fc" id="L986">                mapping.getRelationCategory(),</span>
+<span class="fc" id="L987">                mapping.getRelevance(),</span>
+<span class="fc" id="L988">                mapping.getConfidence(),</span>
+<span class="fc" id="L989">                mapping.getPresenceReason(),</span>
+<span class="fc" id="L990">                mapping.getReviewStatus(),</span>
+<span class="fc" id="L991">                mapping.getDecisionBy(),</span>
+<span class="fc" id="L992">                mapping.getDecisionAt(),</span>
+<span class="fc" id="L993">                mapping.getDecisionComment());</span>
+    }
+
+    private Set&lt;String&gt; relationSignatures(String snapshotId, String scopeKey) {
+<span class="fc" id="L997">        return relationRepository</span>
+<span class="fc" id="L998">                .findBySnapshotIdAndScopeKeyOrderBySourceCodeAscTargetCodeAsc(</span>
+<span class="fc" id="L999">                        snapshotId, requireScope(scopeKey))</span>
+<span class="fc" id="L1000">                .stream()</span>
+<span class="fc" id="L1001">                .map(mapping -&gt; mapping.getSourceCode() + &quot;|&quot; + mapping.getRelationType()</span>
+<span class="fc" id="L1002">                        + &quot;|&quot; + mapping.getTargetCode() + &quot;|&quot;</span>
+<span class="fc" id="L1003">                        + mapping.getRelationOrigin())</span>
+<span class="fc" id="L1004">                .collect(Collectors.toCollection(TreeSet::new));</span>
+    }
+
+    private static List&lt;String&gt; difference(Set&lt;String&gt; left, Set&lt;String&gt; right) {
+<span class="fc" id="L1008">        Set&lt;String&gt; result = new TreeSet&lt;&gt;(left);</span>
+<span class="fc" id="L1009">        result.removeAll(right);</span>
+<span class="fc" id="L1010">        return List.copyOf(result);</span>
+    }
+
+    private static String partialDiagnostic(AnalysisResult analysis) {
+<span class="fc" id="L1014">        String error = analysis.getErrorMessage();</span>
+<span class="pc bpc" id="L1015" title="1 of 4 branches missed.">        if (error != null &amp;&amp; !error.isBlank()) return diagnosticPreview(error);</span>
+<span class="pc bpc" id="L1016" title="1 of 2 branches missed.">        if (analysis.getWarnings() == null) return null;</span>
+<span class="fc" id="L1017">        return analysis.getWarnings().stream()</span>
+<span class="fc bfc" id="L1018" title="All 4 branches covered.">                .filter(warning -&gt; warning != null &amp;&amp; !warning.isBlank())</span>
+<span class="fc" id="L1019">                .findFirst().map(PortfolioAnalysisPersistenceService::diagnosticPreview)</span>
+<span class="fc" id="L1020">                .orElse(null);</span>
+    }
+
+    /** Both summary columns are VARCHAR(2000); never shorten the full analysis payload. */
+    private static String diagnosticPreview(String message) {
+<span class="fc bfc" id="L1025" title="All 4 branches covered.">        if (message == null || message.length() &lt;= 2000) return message;</span>
+<span class="fc" id="L1026">        String marker = &quot;\n[truncated]&quot;;</span>
+<span class="fc" id="L1027">        int end = 2000 - marker.length();</span>
+<span class="fc bfc" id="L1028" title="All 2 branches covered.">        if (Character.isHighSurrogate(message.charAt(end - 1))</span>
+<span class="pc bpc" id="L1029" title="1 of 2 branches missed.">                &amp;&amp; Character.isLowSurrogate(message.charAt(end))) end--;</span>
+<span class="fc" id="L1030">        return message.substring(0, end) + marker;</span>
+    }
+
+    private static AnalysisStatus analysisStatus(AnalysisResult analysis) {
+<span class="pc bpc" id="L1034" title="1 of 2 branches missed.">        if (analysis == null) return AnalysisStatus.FAILED;</span>
+<span class="fc" id="L1035">        String status = analysis.getStatus();</span>
+<span class="fc bfc" id="L1036" title="All 2 branches covered.">        if (&quot;SUCCESS&quot;.equalsIgnoreCase(status)) return AnalysisStatus.SUCCESS;</span>
+<span class="pc bpc" id="L1037" title="1 of 2 branches missed.">        if (&quot;PARTIAL&quot;.equalsIgnoreCase(status)) return AnalysisStatus.PARTIAL;</span>
+<span class="nc" id="L1038">        return AnalysisStatus.FAILED;</span>
+    }
+
+    private static MappingOrigin mappingOrigin(NodeOrigin origin) {
+<span class="fc bfc" id="L1042" title="All 2 branches covered.">        if (origin == null) return MappingOrigin.PROPAGATED;</span>
+<span class="fc bfc" id="L1043" title="All 3 branches covered.">        return switch (origin) {</span>
+<span class="fc" id="L1044">            case DIRECT_SCORED -&gt; MappingOrigin.DIRECT;</span>
+<span class="fc" id="L1045">            case ENRICHED_LEAF -&gt; MappingOrigin.ENRICHED;</span>
+            // The legacy query index has a coarse propagated category; exact
+            // RELATION_EVIDENCE provenance remains in the immutable analysis JSON.
+            case TRACE_INTERMEDIATE, PROPAGATED, SEED_CONTEXT, IMPACT_PROMOTED, RELATION_EVIDENCE, REQUIREMENT_EVIDENCE -&gt;
+<span class="fc" id="L1049">                    MappingOrigin.PROPAGATED;</span>
+        };
+    }
+
+    private static String taxonomyRoot(RequirementElementView element) {
+<span class="fc bfc" id="L1054" title="All 2 branches covered.">        if (element.getTaxonomySheet() != null</span>
+<span class="pc bpc" id="L1055" title="1 of 2 branches missed.">                &amp;&amp; !element.getTaxonomySheet().isBlank()) {</span>
+<span class="fc" id="L1056">            return element.getTaxonomySheet();</span>
+        }
+<span class="fc" id="L1058">        String code = element.getNodeCode();</span>
+<span class="pc bpc" id="L1059" title="1 of 2 branches missed.">        int separator = code != null ? code.indexOf('-') : -1;</span>
+<span class="pc bpc" id="L1060" title="1 of 2 branches missed.">        return separator &gt; 0 ? code.substring(0, separator) : code;</span>
+    }
+
+    private static double confidence(RequirementElementView element) {
+<span class="fc bfc" id="L1064" title="All 2 branches covered.">        if (element.getOrigin() == NodeOrigin.RELATION_EVIDENCE</span>
+<span class="fc bfc" id="L1065" title="All 2 branches covered.">                || element.getOrigin() == NodeOrigin.REQUIREMENT_EVIDENCE) return 0.0;</span>
+<span class="fc bfc" id="L1066" title="All 2 branches covered.">        if (element.getDirectLlmScore() &gt; 0) {</span>
+<span class="fc" id="L1067">            return Math.min(1.0,</span>
+<span class="fc" id="L1068">                    Math.max(0.0, element.getDirectLlmScore() / 100.0));</span>
+        }
+<span class="fc" id="L1070">        return Math.min(1.0, Math.max(0.0, element.getRelevance()));</span>
+    }
+
+    private static String normalizeIdempotencyKey(String value) {
+<span class="pc bpc" id="L1074" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) return null;</span>
+<span class="fc" id="L1075">        String normalized = value.strip();</span>
+<span class="pc bpc" id="L1076" title="1 of 2 branches missed.">        if (normalized.length() &gt; 160) {</span>
+<span class="nc" id="L1077">            throw PortfolioException.validation(</span>
+                    &quot;idempotencyKey exceeds 160 characters&quot;);
+        }
+<span class="fc" id="L1080">        return normalized;</span>
+    }
+
+    private static String visibleIdempotencyKey(String jobId, String value) {
+<span class="fc" id="L1084">        return value != null</span>
+<span class="pc bpc" id="L1085" title="1 of 4 branches missed.">                &amp;&amp; value.equals(AUTOMATIC_IDEMPOTENCY_PREFIX + jobId)</span>
+<span class="fc" id="L1086">                ? null : value;</span>
+    }
+
+    private static String requireScope(String scopeKey) {
+<span class="pc bpc" id="L1090" title="2 of 4 branches missed.">        if (scopeKey == null || scopeKey.isBlank()) {</span>
+<span class="nc" id="L1091">            throw PortfolioException.validation(</span>
+                    &quot;Exact analysis tenant scope is required&quot;);
+        }
+<span class="fc" id="L1094">        return scopeKey.strip();</span>
+    }
+
+    private static String requireRequestScope(String scopeKey,
+                                              String username,
+                                              WorkspaceContext context) {
+<span class="fc" id="L1100">        String supplied = requireScope(scopeKey);</span>
+<span class="fc" id="L1101">        String requested = PortfolioScope.key(username, context);</span>
+<span class="pc bpc" id="L1102" title="1 of 2 branches missed.">        if (!requested.equals(supplied)) {</span>
+<span class="nc" id="L1103">            throw PortfolioException.validation(</span>
+                    &quot;Analysis tenant scope does not match the request context&quot;);
+        }
+<span class="fc" id="L1106">        return requested;</span>
+    }
+
+    private static String safeFailureMessage(Throwable failure) {
+<span class="pc bpc" id="L1110" title="1 of 2 branches missed.">        if (failure == null) return &quot;Unknown analysis failure&quot;;</span>
+<span class="fc" id="L1111">        String type = failure.getClass().getSimpleName();</span>
+<span class="fc" id="L1112">        String message = failure.getMessage();</span>
+<span class="fc" id="L1113">        return truncate(type</span>
+<span class="pc bpc" id="L1114" title="2 of 4 branches missed.">                + (message != null &amp;&amp; !message.isBlank() ? &quot;: &quot; + message : &quot;&quot;),</span>
+                2000);
+    }
+
+    private static String truncate(String value, int maximumLength) {
+<span class="pc bpc" id="L1119" title="1 of 2 branches missed.">        if (value == null) return null;</span>
+<span class="pc bpc" id="L1120" title="1 of 2 branches missed.">        return value.length() &lt;= maximumLength</span>
+<span class="pc" id="L1121">                ? value : value.substring(0, maximumLength);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

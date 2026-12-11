@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureReportDocument.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting-api</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.api.document</a> &gt; <span class="el_source">ArchitectureReportDocument.java</span></div><h1>ArchitectureReportDocument.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.api.document;
+
+import com.taxonomy.diagram.*;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.dto.CatalogueElementOrigin;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+
+/**
+ * Immutable evidence shared by both frozen Word artifacts. The graph content digest includes saved
+ * node labels as frozen evidence; report, diagram and scene presentation titles are excluded.
+ * This is a content digest, not a name-insensitive identity digest.
+ */
+public record ArchitectureReportDocument(
+        String title,
+        String languageTag,
+        String requirement,
+        String scope,
+        String recommendation,
+        List&lt;String&gt; unresolvedGaps,
+        DiagramModel diagram,
+        DiagramScene scene,
+        List&lt;ElementRow&gt; elements,
+        List&lt;RelationRow&gt; relations,
+        List&lt;LegendEntry&gt; legend,
+        DecisionTreeOverview decisionTree,
+        SnapshotEvidence evidence,
+        Map&lt;String, String&gt; nodeReasons,
+        Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons,
+        Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        AnalysisCoverage analysisCoverage,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List&lt;SiblingAssessmentReview&gt; siblingAssessmentReviews,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+    /** Joinable IDs for clients that navigate the archived diagram and the original text passages. */
+<span class="fc" id="L44">    public record GlossaryReferences(List&lt;String&gt; relationshipIds, List&lt;String&gt; passageIds) {}</span>
+
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map&lt;String,GlossaryReferences&gt; getCatalogueGlossary() {
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if (diagram == null) return Map.of();</span>
+<span class="fc" id="L50">        var usage = new LinkedHashMap&lt;String,List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        for (var node : diagram.nodes()) {</span>
+<span class="pc bpc" id="L52" title="1 of 4 branches missed.">            if (!node.container() &amp;&amp; node.catalogueTerm() != null) usage.put(node.id(), new ArrayList&lt;&gt;());</span>
+<span class="fc" id="L53">        }</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (usage.isEmpty()) return Map.of();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        for (var edge : diagram.edges()) {</span>
+<span class="fc" id="L56">            var source = usage.get(edge.sourceId());</span>
+<span class="fc" id="L57">            var target = usage.get(edge.targetId());</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">            if (source != null) source.add(edge.id());</span>
+<span class="pc bpc" id="L59" title="2 of 4 branches missed.">            if (target != null &amp;&amp; target != source) target.add(edge.id());</span>
+<span class="fc" id="L60">        }</span>
+<span class="fc" id="L61">        var mapped = com.taxonomy.dto.GlossaryPassages.forText(requirementEvidence, requirement);</span>
+<span class="fc" id="L62">        var refs = new LinkedHashMap&lt;String,GlossaryReferences&gt;();</span>
+<span class="fc" id="L63">        usage.forEach((code, edges) -&gt; refs.put(code, new GlossaryReferences(List.copyOf(edges),</span>
+<span class="fc" id="L64">                mapped.getOrDefault(code, List.of()).stream().map(i -&gt; requirementEvidence.passages().get(i).id()).toList())));</span>
+<span class="fc" id="L65">        return Collections.unmodifiableMap(refs);</span>
+    }
+
+    public ArchitectureReportDocument(
+            String title,
+            String languageTag,
+            String requirement,
+            String scope,
+            String recommendation,
+            List&lt;String&gt; unresolvedGaps,
+            DiagramModel diagram,
+            DiagramScene scene,
+            List&lt;ElementRow&gt; elements,
+            List&lt;RelationRow&gt; relations,
+            List&lt;LegendEntry&gt; legend,
+            DecisionTreeOverview decisionTree,
+            SnapshotEvidence evidence,
+            Map&lt;String, String&gt; nodeReasons,
+            Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons,
+            Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments,
+            AnalysisCoverage analysisCoverage,
+            List&lt;SiblingAssessmentReview&gt; siblingAssessmentReviews) {
+<span class="fc" id="L87">        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene, elements,</span>
+                relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
+                analysisCoverage, siblingAssessmentReviews, null);
+<span class="fc" id="L90">    }</span>
+
+    public ArchitectureReportDocument withRequirementEvidence(com.taxonomy.dto.RequirementEvidenceRegister value) {
+<span class="fc" id="L93">        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene, elements,</span>
+                relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
+                analysisCoverage, siblingAssessmentReviews, value);
+    }
+
+
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List&lt;String&gt; unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List&lt;ElementRow&gt; elements, List&lt;RelationRow&gt; relations, List&lt;LegendEntry&gt; legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence, Map&lt;String, String&gt; nodeReasons,
+            Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments,
+            AnalysisCoverage analysisCoverage) {
+<span class="fc" id="L105">        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene,</span>
+                elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
+<span class="fc" id="L107">                analysisCoverage, List.of());</span>
+<span class="fc" id="L108">    }</span>
+
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List&lt;String&gt; unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List&lt;ElementRow&gt; elements, List&lt;RelationRow&gt; relations, List&lt;LegendEntry&gt; legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence, Map&lt;String, String&gt; nodeReasons,
+            Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments) {
+<span class="fc" id="L115">        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene,</span>
+                elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments, null);
+<span class="fc" id="L117">    }</span>
+
+    /** Older callers retain their captured graph without inventing missing explanation evidence. */
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List&lt;String&gt; unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List&lt;ElementRow&gt; elements, List&lt;RelationRow&gt; relations, List&lt;LegendEntry&gt; legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence) {
+<span class="fc" id="L124">        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene,</span>
+<span class="fc" id="L125">                elements, relations, legend, decisionTree, evidence, Map.of(), Map.of());</span>
+<span class="fc" id="L126">    }</span>
+
+    /** Source-compatible constructor for reports created before separate relation mapping evidence. */
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List&lt;String&gt; unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List&lt;ElementRow&gt; elements, List&lt;RelationRow&gt; relations, List&lt;LegendEntry&gt; legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence, Map&lt;String, String&gt; nodeReasons) {
+<span class="nc" id="L133">        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene,</span>
+<span class="nc" id="L134">                elements, relations, legend, decisionTree, evidence, nodeReasons, Map.of());</span>
+<span class="nc" id="L135">    }</span>
+
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List&lt;String&gt; unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List&lt;ElementRow&gt; elements, List&lt;RelationRow&gt; relations, List&lt;LegendEntry&gt; legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence, Map&lt;String, String&gt; nodeReasons,
+            Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons) {
+<span class="fc" id="L142">        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene,</span>
+<span class="fc" id="L143">                elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons, Map.of());</span>
+<span class="fc" id="L144">    }</span>
+
+    public ArchitectureReportDocument withSiblingAssessmentReviews(List&lt;SiblingAssessmentReview&gt; reviews) {
+<span class="fc" id="L147">        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,</span>
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
+                nodeReasons, relationReasons, nodeAssessments, analysisCoverage, reviews, requirementEvidence);
+    }
+
+    public ArchitectureReportDocument withAnalysisCoverage(AnalysisCoverage value) {
+<span class="fc" id="L153">        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,</span>
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
+                nodeReasons, relationReasons, nodeAssessments, value, siblingAssessmentReviews, requirementEvidence);
+    }
+
+    public ArchitectureReportDocument withNodeAssessments(Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments) {
+<span class="fc" id="L159">        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,</span>
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
+                nodeReasons, relationReasons, assessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
+    }
+
+    public ArchitectureReportDocument withNodeReasons(Map&lt;String, String&gt; reasons) {
+<span class="fc" id="L165">        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,</span>
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, reasons, relationReasons,
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
+    }
+
+    public ArchitectureReportDocument withRelationReasons(Map&lt;String, Map&lt;String, String&gt;&gt; reasons) {
+<span class="fc" id="L171">        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,</span>
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, nodeReasons, reasons,
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
+    }
+<span class="fc" id="L175">    public record ElementRow(</span>
+            String id,
+            String title,
+            String type,
+            Double relevance,
+            boolean anchor,
+            String parentId,
+            boolean container,
+            Integer depth,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String catalogueUuid,
+            @JsonInclude(JsonInclude.Include.NON_NULL) CatalogueElementOrigin catalogueOrigin) {
+        public ElementRow(String id, String title, String type, Double relevance, boolean anchor,
+                          String parentId, boolean container, Integer depth) {
+<span class="nc" id="L188">            this(id, title, type, relevance, anchor, parentId, container, depth, null, null);</span>
+<span class="nc" id="L189">        }</span>
+        public ElementRow(String id, String title, String type, double relevance, boolean anchor,
+                          String parentId, boolean container) {
+<span class="nc" id="L192">            this(id, title, type, relevance, anchor, parentId, container, null);</span>
+<span class="nc" id="L193">        }</span>
+    }
+
+    public record RelationRow(
+            String id,
+            String sourceId,
+            String targetId,
+            String type,
+            String category,
+            double relevance,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Boolean relevanceUnrecorded) {
+<span class="fc" id="L205">        public RelationRow {</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">            relevanceUnrecorded = Boolean.TRUE.equals(relevanceUnrecorded) ? Boolean.TRUE : null;</span>
+<span class="fc" id="L207">        }</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        public boolean relevanceRecorded() { return relevanceUnrecorded == null; }</span>
+        public RelationRow(String id, String sourceId, String targetId, String type, String category, double relevance) {
+<span class="nc" id="L210">            this(id, sourceId, targetId, type, category, relevance, false);</span>
+<span class="nc" id="L211">        }</span>
+    }
+
+<span class="fc" id="L214">    public record LegendEntry(String symbol, String meaning) {}</span>
+
+<span class="fc" id="L216">    public record SnapshotEvidence(</span>
+            Long projectId,
+            Long requirementId,
+            Long requirementVersionId,
+            Integer requirementVersionNumber,
+            String snapshotId,
+            String repositoryId,
+            String workspaceId,
+            String branch,
+            String commit,
+            String provider,
+            String model,
+            String taxonomyFingerprint,
+            String graphSha256) {}
+
+<span class="fc" id="L231">    public ArchitectureReportDocument {</span>
+<span class="fc" id="L232">        ArchitectureEvidence.validateEvidence(diagram, scene);</span>
+<span class="fc" id="L233">        diagram =</span>
+                new DiagramModel(
+<span class="fc" id="L235">                        diagram.title(),</span>
+<span class="fc" id="L236">                        List.copyOf(diagram.nodes()),</span>
+<span class="fc" id="L237">                        List.copyOf(diagram.edges()),</span>
+<span class="fc" id="L238">                        diagram.layout());</span>
+<span class="fc" id="L239">        unresolvedGaps = List.copyOf(unresolvedGaps);</span>
+<span class="fc" id="L240">        elements = List.copyOf(elements);</span>
+<span class="fc" id="L241">        relations = List.copyOf(relations);</span>
+<span class="fc" id="L242">        legend = List.copyOf(legend);</span>
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">        nodeReasons = nodeReasons == null ? Map.of() : Map.copyOf(nodeReasons);</span>
+<span class="fc" id="L244">        var selectedReasons = new LinkedHashMap&lt;String, Map&lt;String, String&gt;&gt;();</span>
+<span class="pc bpc" id="L245" title="1 of 2 branches missed.">        if (relationReasons != null) {</span>
+<span class="fc bfc" id="L246" title="All 2 branches covered.">            for (var edge : diagram.edges()) {</span>
+<span class="fc" id="L247">                var fields = relationReasons.get(edge.id());</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">                if (fields == null) continue;</span>
+<span class="fc" id="L249">                var copied = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">                for (String field : List.of(&quot;presenceReason&quot;, &quot;decisionComment&quot;)) {</span>
+<span class="fc" id="L251">                    String value = fields.get(field);</span>
+<span class="pc bpc" id="L252" title="1 of 4 branches missed.">                    if (value != null &amp;&amp; !value.isBlank()) copied.put(field, value);</span>
+<span class="fc" id="L253">                }</span>
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">                if (!copied.isEmpty()) selectedReasons.put(edge.id(), Map.copyOf(copied));</span>
+<span class="fc" id="L255">            }</span>
+        }
+<span class="fc" id="L257">        relationReasons = Map.copyOf(selectedReasons);</span>
+<span class="fc" id="L258">        nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        siblingAssessmentReviews = siblingAssessmentReviews == null ? List.of() : List.copyOf(siblingAssessmentReviews);</span>
+<span class="pc bpc" id="L260" title="1 of 4 branches missed.">        if (evidence == null || !graphSha256(diagram).equals(evidence.graphSha256()))</span>
+<span class="fc" id="L261">            throw new IllegalArgumentException(</span>
+                    &quot;Frozen graph digest disagrees with source evidence&quot;);
+<span class="fc" id="L263">    }</span>
+
+    public static String graphSha256(DiagramModel graph) {
+        try {
+<span class="fc" id="L267">            var bytes = new ByteArrayOutputStream();</span>
+<span class="fc" id="L268">            var out = new DataOutputStream(bytes);</span>
+<span class="fc" id="L269">            field(out, &quot;taxonomy-frozen-graph-v1&quot;);</span>
+            for (var n :
+<span class="fc bfc" id="L271" title="All 2 branches covered.">                    graph.nodes().stream().sorted(Comparator.comparing(DiagramNode::id)).toList()) {</span>
+<span class="fc" id="L272">                field(out, &quot;node&quot;);</span>
+<span class="fc" id="L273">                field(out, n.id());</span>
+<span class="fc" id="L274">                field(out, n.label());</span>
+<span class="fc" id="L275">                field(out, n.type());</span>
+<span class="fc" id="L276">                out.writeDouble(n.relevance());</span>
+<span class="fc" id="L277">                out.writeBoolean(n.anchor());</span>
+<span class="fc" id="L278">                out.writeInt(n.layer());</span>
+<span class="fc" id="L279">                out.writeInt(n.depth());</span>
+<span class="fc" id="L280">                out.writeBoolean(n.selectedForImpact());</span>
+<span class="fc" id="L281">                field(out, n.parentId());</span>
+<span class="fc" id="L282">                out.writeBoolean(n.container());</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">                if (n.catalogueUuid() != null) {</span>
+<span class="fc" id="L284">                    field(out, &quot;catalogue-uuid-v1&quot;);</span>
+<span class="fc" id="L285">                    field(out, n.catalogueUuid());</span>
+                }
+<span class="fc bfc" id="L287" title="All 2 branches covered.">                if (n.catalogueOrigin() != null) {</span>
+<span class="fc" id="L288">                    field(out, &quot;catalogue-origin-v1&quot;);</span>
+<span class="fc" id="L289">                    field(out, n.catalogueOrigin().source());</span>
+<span class="fc" id="L290">                    field(out, n.catalogueOrigin().reference());</span>
+<span class="fc" id="L291">                    field(out, n.catalogueOrigin().edition());</span>
+                }
+<span class="fc bfc" id="L293" title="All 2 branches covered.">                if (n.catalogueTerm() != null) {</span>
+<span class="fc" id="L294">                    field(out, &quot;catalogue-term-v1&quot;);</span>
+<span class="fc" id="L295">                    var term = n.catalogueTerm();</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">                    for (boolean german : List.of(false, true)) {</span>
+<span class="fc" id="L297">                        field(out, term.name(german));</span>
+<span class="fc" id="L298">                        field(out, term.description(german));</span>
+<span class="fc" id="L299">                        out.writeInt(term.aliases(german).size());</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">                        for (String alias : term.aliases(german)) field(out, alias);</span>
+<span class="fc" id="L301">                    }</span>
+                }
+<span class="fc" id="L303">                var assignment = n.responsibility();</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">                if (assignment != null) {</span>
+<span class="fc" id="L305">                    field(out, &quot;organizational-responsibility-v1&quot;);</span>
+<span class="fc" id="L306">                    field(out, assignment.unitId());</span>
+<span class="fc" id="L307">                    field(out, assignment.name());</span>
+<span class="fc" id="L308">                    field(out, assignment.sourceId());</span>
+                }
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                if (n.missingMeasurements() != null) {</span>
+<span class="fc" id="L311">                    field(out, &quot;missing-measurements-v1&quot;);</span>
+<span class="fc" id="L312">                    out.writeBoolean(n.missingMeasurements().relevance());</span>
+<span class="fc" id="L313">                    out.writeBoolean(n.missingMeasurements().depth());</span>
+                }
+<span class="fc" id="L315">            }</span>
+            for (var e :
+<span class="fc bfc" id="L317" title="All 2 branches covered.">                    graph.edges().stream().sorted(Comparator.comparing(DiagramEdge::id)).toList()) {</span>
+<span class="fc" id="L318">                field(out, &quot;edge&quot;);</span>
+<span class="fc" id="L319">                field(out, e.id());</span>
+<span class="fc" id="L320">                field(out, e.sourceId());</span>
+<span class="fc" id="L321">                field(out, e.targetId());</span>
+<span class="fc" id="L322">                field(out, e.relationType());</span>
+<span class="fc" id="L323">                out.writeDouble(e.relevance());</span>
+<span class="fc" id="L324">                field(out, e.relationCategory());</span>
+                // Preserve historical digests when provenance was absent; newly recorded evidence participates fully.
+<span class="fc bfc" id="L326" title="All 2 branches covered.">                if (e.metadata() != null) {</span>
+<span class="fc" id="L327">                    field(out, &quot;relationship-provenance-v1&quot;);</span>
+<span class="fc" id="L328">                    provenance(out, e.metadata());</span>
+<span class="fc bfc" id="L329" title="All 2 branches covered.">                    if (!e.relevanceRecorded()) field(out, &quot;unrecorded-relationship-relevance-v1&quot;);</span>
+                }
+<span class="fc" id="L331">            }</span>
+<span class="fc" id="L332">            return HexFormat.of()</span>
+<span class="fc" id="L333">                    .formatHex(MessageDigest.getInstance(&quot;SHA-256&quot;).digest(bytes.toByteArray()));</span>
+<span class="nc" id="L334">        } catch (Exception exception) {</span>
+<span class="nc" id="L335">            throw new IllegalStateException(&quot;Could not fingerprint architecture graph&quot;, exception);</span>
+        }
+    }
+
+    private static void provenance(DataOutputStream out, DiagramRelationMetadata m) throws IOException {
+<span class="fc bfc" id="L340" title="All 2 branches covered.">        field(out, m.relationId() == null ? null : m.relationId().toString());</span>
+<span class="fc bfc" id="L341" title="All 2 branches covered.">        field(out, m.origin() == null ? null : m.origin().name());</span>
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        out.writeBoolean(m.confidence() != null);</span>
+<span class="fc bfc" id="L343" title="All 2 branches covered.">        if (m.confidence() != null) out.writeDouble(m.confidence());</span>
+<span class="fc" id="L344">        field(out, m.includedBecause()); field(out, m.derivationReason()); field(out, m.presenceReason());</span>
+<span class="pc bpc" id="L345" title="1 of 2 branches missed.">        field(out, m.seedType() == null ? null : m.seedType().name());</span>
+        // Evidence collection order is presentation only; fingerprint every field in canonical byte order.
+<span class="fc" id="L347">        var evidence = new ArrayList&lt;byte[]&gt;();</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">        for (var item : m.requirementEvidence()) {</span>
+<span class="fc" id="L349">            var bytes = new ByteArrayOutputStream();</span>
+<span class="fc" id="L350">            evidence(new DataOutputStream(bytes), item);</span>
+<span class="fc" id="L351">            evidence.add(bytes.toByteArray());</span>
+<span class="fc" id="L352">        }</span>
+<span class="fc" id="L353">        evidence.sort(Arrays::compareUnsigned);</span>
+<span class="fc" id="L354">        out.writeInt(evidence.size());</span>
+<span class="fc bfc" id="L355" title="All 2 branches covered.">        for (byte[] item : evidence) { out.writeInt(item.length); out.write(item); }</span>
+<span class="fc" id="L356">    }</span>
+
+    private static void evidence(DataOutputStream out, com.taxonomy.dto.RelationSearchModel.Edge edge) throws IOException {
+<span class="fc" id="L359">        var c = edge.contribution();</span>
+<span class="fc" id="L360">        evidenceNode(out, c.source()); field(out, c.text()); field(out, c.quote()); field(out, c.condition());</span>
+<span class="fc" id="L361">        evidenceNode(out, edge.target()); field(out, edge.type()); field(out, edge.direction().name());</span>
+<span class="fc" id="L362">        var d = edge.evidence();</span>
+<span class="fc bfc" id="L363" title="All 2 branches covered.">        out.writeBoolean(d != null);</span>
+<span class="fc bfc" id="L364" title="All 2 branches covered.">        if (d != null) {</span>
+<span class="pc bpc" id="L365" title="1 of 2 branches missed.">            field(out, d.targetId()); field(out, d.outcome() == null ? null : d.outcome().name());</span>
+<span class="pc bpc" id="L366" title="1 of 2 branches missed.">            field(out, d.contribution()); field(out, d.quote()); field(out, d.necessity() == null ? null : d.necessity().name());</span>
+<span class="fc" id="L367">            field(out, d.condition()); field(out, d.alternativeGroup()); field(out, d.rationale()); field(out, d.question());</span>
+        }
+<span class="fc" id="L369">    }</span>
+
+    private static void evidenceNode(DataOutputStream out, com.taxonomy.dto.RelationSearchModel.Node node) throws IOException {
+<span class="fc" id="L372">        field(out, node.id()); field(out, node.root()); field(out, node.name()); field(out, node.description());</span>
+<span class="fc" id="L373">        out.writeBoolean(node.container());</span>
+<span class="fc" id="L374">    }</span>
+
+    private static void field(DataOutputStream out, String value) throws IOException {
+<span class="fc bfc" id="L377" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L378">            out.writeInt(-1);</span>
+<span class="fc" id="L379">            return;</span>
+        }
+<span class="fc" id="L381">        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);</span>
+<span class="fc" id="L382">        out.writeInt(bytes.length);</span>
+<span class="fc" id="L383">        out.write(bytes);</span>
+<span class="fc" id="L384">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

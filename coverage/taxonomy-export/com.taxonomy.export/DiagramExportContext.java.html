@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DiagramExportContext.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">DiagramExportContext.java</span></div><h1>DiagramExportContext.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramCanonicalEvidence;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
+/** Immutable display-only source context shared by standalone SVG and PDF exports. */
+public record DiagramExportContext(List&lt;String&gt; header, List&lt;String&gt; warnings) {
+<span class="fc" id="L12">    public DiagramExportContext {</span>
+<span class="fc" id="L13">        header = List.copyOf(header);</span>
+<span class="fc" id="L14">        warnings = List.copyOf(warnings);</span>
+<span class="fc" id="L15">    }</span>
+
+    public static DiagramExportContext snapshot(ArchitecturePdfRenderer.SnapshotMetadata source, Locale locale) {
+<span class="fc" id="L18">        Objects.requireNonNull(source, &quot;snapshot metadata&quot;);</span>
+<span class="fc" id="L19">        var language = DiagramLanguage.from(locale);</span>
+<span class="fc" id="L20">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L21">        addRequirement(lines, source.requirementText(), language);</span>
+<span class="fc" id="L22">        lines.add(language.text(&quot;Project &quot;, &quot;Projekt &quot;) + safe(source.projectKey())</span>
+<span class="fc" id="L23">                + language.text(&quot; · Requirement &quot;, &quot; · Anforderung &quot;) + safe(source.requirementKey())</span>
+<span class="fc" id="L24">                + &quot; · Snapshot &quot; + safe(source.snapshotId()));</span>
+<span class="fc" id="L25">        lines.add(language.text(&quot;Provider &quot;, &quot;Anbieter &quot;) + safe(source.provider())</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">                + (source.modelName() == null ? &quot;&quot; : language.text(&quot; · Model &quot;, &quot; · Modell &quot;) + source.modelName())</span>
+<span class="fc" id="L27">                + &quot; · Branch &quot; + safe(source.branchName()) + &quot; · Commit &quot; + safe(source.commitSha()));</span>
+<span class="pc bpc" id="L28" title="2 of 4 branches missed.">        if (source.analysisStatus() != null &amp;&amp; !source.analysisStatus().isBlank())</span>
+<span class="fc" id="L29">            lines.add(language.text(&quot;Recorded analysis status: &quot;, &quot;Gespeicherter Analysestatus: &quot;)</span>
+<span class="fc" id="L30">                    + source.analysisStatus());</span>
+<span class="fc" id="L31">        return new DiagramExportContext(lines, source.warnings().stream()</span>
+<span class="fc" id="L32">                .map(value -&gt; GeneratedDiagnosticText.display(value, language.german())).toList());</span>
+    }
+
+    public static DiagramExportContext working(String title, String requirement, String status, Locale locale) {
+<span class="nc" id="L36">        var language = DiagramLanguage.from(locale);</span>
+<span class="nc" id="L37">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="nc" id="L38">        addRequirement(lines, requirement, language);</span>
+<span class="nc bnc" id="L39" title="All 4 branches missed.">        if (status != null &amp;&amp; !status.isBlank())</span>
+<span class="nc" id="L40">            lines.add(language.text(&quot;Analysis status: &quot;, &quot;Analysestatus: &quot;) + status);</span>
+<span class="nc" id="L41">        lines.add(language.text(&quot;Client-provided working view; source authority has not been verified.&quot;,</span>
+                &quot;Vom Client übermittelte Arbeitsansicht. Die Herkunft ist ungeprüft.&quot;));
+<span class="nc bnc" id="L43" title="All 4 branches missed.">        if (title != null &amp;&amp; !title.isBlank()) lines.add(title);</span>
+<span class="nc" id="L44">        return new DiagramExportContext(lines, List.of());</span>
+    }
+
+    public static DiagramExportContext analysis(AnalysisDiagramSource source, String requirement, Locale locale) {
+<span class="fc" id="L48">        var language = DiagramLanguage.from(locale);</span>
+<span class="fc" id="L49">        var header = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L50">        addRequirement(header, requirement, language);</span>
+<span class="fc" id="L51">        header.add(language.text(&quot;Analysis status: &quot;, &quot;Analysestatus: &quot;) + safe(source.status()));</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (source.provider() != null) header.add(language.text(&quot;Provider: &quot;, &quot;Anbieter: &quot;) + source.provider());</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        if (source.branch() != null) header.add(&quot;Branch: &quot; + source.branch() + &quot; · Commit: &quot; + safe(source.commit()));</span>
+<span class="fc" id="L54">        return new DiagramExportContext(header, List.of());</span>
+    }
+
+    private static void addRequirement(List&lt;String&gt; lines, String requirement, DiagramLanguage language) {
+<span class="pc bpc" id="L58" title="2 of 4 branches missed.">        if (requirement != null &amp;&amp; !requirement.isBlank())</span>
+<span class="fc" id="L59">            lines.add(language.text(&quot;Source requirement: &quot;, &quot;Ausgangsanforderung: &quot;) + requirement.strip());</span>
+<span class="fc" id="L60">    }</span>
+
+    public static DiagramExportContext canonical(String provenance, DiagramCanonicalEvidence evidence, Locale locale) {
+<span class="fc" id="L63">        Objects.requireNonNull(evidence, &quot;canonical evidence&quot;);</span>
+<span class="fc" id="L64">        var language = DiagramLanguage.from(locale);</span>
+<span class="fc" id="L65">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L66" title="All 4 branches covered.">        if (provenance != null &amp;&amp; !provenance.isBlank()) lines.addAll(provenance.lines().toList());</span>
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        String scope = evidence.viewId() == null || evidence.viewId().isBlank()</span>
+<span class="fc" id="L68">                ? language.text(&quot;Scope: canonical workspace&quot;, &quot;Umfang: kanonischer Arbeitsbereich&quot;)</span>
+<span class="fc" id="L69">                : language.text(&quot;Scope: canonical view &quot;, &quot;Umfang: kanonische Sicht &quot;) + evidence.viewId();</span>
+<span class="fc" id="L70">        long partial = evidence.analysisSources().stream().filter(source -&gt; &quot;PARTIAL&quot;.equals(source.status())).count();</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (partial != 0) scope += language.text(&quot; · PARTIAL analysis sources: &quot;, &quot; · Analysequellen mit Status PARTIAL: &quot;) + partial;</span>
+<span class="fc" id="L72">        lines.add(scope);</span>
+<span class="fc" id="L73">        return new DiagramExportContext(lines, List.of());</span>
+    }
+
+    /** Resolve exact generated aliases only; authored titles and unknown keys remain verbatim. */
+    public static String title(String title, Locale locale) {
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (title == null) return null;</span>
+<span class="fc" id="L79">        var language = DiagramLanguage.from(locale);</span>
+<span class="fc bfc" id="L80" title="All 5 branches covered.">        return switch (title) {</span>
+<span class="fc" id="L81">            case &quot;archview.policy.title.defaultImpact&quot; -&gt; language.text(&quot;Architecture Impact View&quot;, &quot;Architektur-Wirkungsansicht&quot;);</span>
+<span class="fc" id="L82">            case &quot;archview.policy.title.leafOnly&quot; -&gt; language.text(&quot;Leaf-Only Showcase View&quot;, &quot;Nur-Blatt-Präsentationsansicht&quot;);</span>
+<span class="fc" id="L83">            case &quot;archview.policy.title.clustering&quot; -&gt; language.text(&quot;Clustered Impact View&quot;, &quot;Gruppierte Wirkungsansicht&quot;);</span>
+<span class="fc" id="L84">            case &quot;archview.policy.title.trace&quot; -&gt; language.text(&quot;Scoring Trace&quot;, &quot;Scoring-Nachverfolgung&quot;);</span>
+<span class="fc" id="L85">            default -&gt; title;</span>
+        };
+    }
+
+    private static String safe(String value) {
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">        return value == null || value.isBlank() ? &quot;n/a&quot; : value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

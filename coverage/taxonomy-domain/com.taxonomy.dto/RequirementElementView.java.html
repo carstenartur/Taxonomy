@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementElementView.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RequirementElementView.java</span></div><h1>RequirementElementView.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSetter;
+
+public class RequirementElementView {
+
+    /** The bounded legacy display value that accompanies the retained contributions. */
+    public static String projectedContributionSummary(java.util.List&lt;RelationSearchModel.Contribution&gt; contributions,
+                                                       boolean sourceOnly) {
+<span class="fc bfc" id="L13" title="All 2 branches covered.">        String heading = sourceOnly ? &quot;SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. &quot;</span>
+<span class="fc" id="L14">                : &quot;Requirement-scoped contribution proposals: &quot;;</span>
+<span class="fc bfc" id="L15" title="All 2 branches covered.">        return boundedReason(heading + contributions.stream().map(c -&gt; (c.condition().isBlank() ? &quot;&quot; : &quot;Condition: &quot; + c.condition() + &quot; | &quot;)</span>
+<span class="fc" id="L16">                + c.text() + &quot; | Original: &quot; + c.quote()).collect(java.util.stream.Collectors.joining(&quot; | &quot;)));</span>
+    }
+
+    public static String boundedReason(String text) {
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        if (text.length() &lt;= 1800) return text;</span>
+<span class="fc" id="L21">        int end = 1760;</span>
+<span class="pc bpc" id="L22" title="1 of 4 branches missed.">        if (Character.isHighSurrogate(text.charAt(end - 1)) &amp;&amp; Character.isLowSurrogate(text.charAt(end))) end--;</span>
+<span class="fc" id="L23">        return text.substring(0, end) + &quot; [full evidence in analysis report]&quot;;</span>
+    }
+
+    private String nodeCode;
+    private String catalogueUuid;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L30">    public String getCatalogueUuid() { return catalogueUuid; }</span>
+<span class="fc" id="L31">    public void setCatalogueUuid(String value) { catalogueUuid = CatalogueSourceUuids.normalize(value); }</span>
+
+    private String unresolvedCatalogueUuid;
+
+    /** Keep a conflicting original claim so reopening cannot turn it into a code-only historical row. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L37">    public String getUnresolvedCatalogueUuid() { return unresolvedCatalogueUuid; }</span>
+<span class="fc" id="L38">    public void setUnresolvedCatalogueUuid(String value) { unresolvedCatalogueUuid = CatalogueSourceUuids.normalize(value); }</span>
+
+    public String claimedCatalogueUuid() {
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        return unresolvedCatalogueUuid != null ? unresolvedCatalogueUuid : catalogueUuid;</span>
+    }
+
+    public void reconcileCatalogueUuid(String recorded) {
+<span class="fc" id="L45">        String claimed = claimedCatalogueUuid();</span>
+<span class="fc bfc" id="L46" title="All 4 branches covered.">        unresolvedCatalogueUuid = claimed != null &amp;&amp; !claimed.equals(recorded) ? claimed : null;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        catalogueUuid = unresolvedCatalogueUuid == null ? recorded : null;</span>
+<span class="fc" id="L48">    }</span>
+
+    private CatalogueElementOrigin catalogueOrigin;
+    private CatalogueTerm catalogueTerm;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L54">    public CatalogueTerm getCatalogueTerm() { return catalogueTerm; }</span>
+<span class="fc" id="L55">    public void setCatalogueTerm(CatalogueTerm term) { catalogueTerm = term; }</span>
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L58">    public CatalogueElementOrigin getCatalogueOrigin() { return catalogueOrigin; }</span>
+<span class="fc" id="L59">    public void setCatalogueOrigin(CatalogueElementOrigin origin) { catalogueOrigin = origin; }</span>
+
+    private String title;
+    private CatalogueTitles catalogueTitles;
+
+    /** Source titles captured with the node. User-edited titles remain authoritative. */
+<span class="fc" id="L65">    public record CatalogueTitles(String en, String de) {}</span>
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L68">    public CatalogueTitles getCatalogueTitles() { return catalogueTitles; }</span>
+<span class="fc" id="L69">    public void setCatalogueTitles(CatalogueTitles titles) { this.catalogueTitles = titles; }</span>
+
+    public void retainCatalogueTitles(String english, String german) {
+<span class="pc bpc" id="L72" title="2 of 8 branches missed.">        catalogueTitles = english == null || english.isBlank() || german == null || german.isBlank()</span>
+<span class="fc" id="L73">                ? null : new CatalogueTitles(english, german);</span>
+<span class="fc" id="L74">    }</span>
+
+    public String displayTitle(boolean german) {
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        return german &amp;&amp; catalogueTitles != null &amp;&amp; title != null &amp;&amp; title.equals(catalogueTitles.en())</span>
+<span class="pc bpc" id="L78" title="3 of 10 branches missed.">                &amp;&amp; catalogueTitles.de() != null &amp;&amp; !catalogueTitles.de().isBlank() ? catalogueTitles.de() : title;</span>
+    }
+    private String taxonomySheet;
+    private Double relevance;
+    private int hopDistance;
+    private boolean anchor;
+    private String includedBecause;
+    /** Full hierarchy path from root to this node (e.g. &quot;CP &amp;gt; CP-1000 &amp;gt; CP-1023&quot;). */
+    private String hierarchyPath;
+
+    // ── Phase 1.3 fields ────────────────────────────────────────────────────
+
+    /** Structured origin classification replacing free-text {@link #includedBecause}. */
+    private NodeOrigin origin;
+
+    /** Depth (level) of this node in the taxonomy tree (0 = root). */
+    private int taxonomyDepth;
+
+    /** Computed specificity value; higher means more concrete. */
+    private double specificityScore;
+
+    /** Human-readable scoring path, e.g. &quot;CP(92%) &gt; CP-1000(90%) &gt; CP-1023(85%)&quot;. */
+    private String scoringPath;
+
+    /** Original LLM score (0–100); 0 when the node was only reached by propagation. */
+    private double directLlmScore;
+
+    /**
+     * Original typed assessment for requirement-scoped projections. Null means no
+     * assessment was supplied, not a score of zero. Legacy numeric fields remain
+     * compatible with existing indexes and diagram layout; this detail is authoritative.
+     */
+    private AnalysisScoreDetail scoreDetail;
+
+<span class="fc" id="L112">    public AnalysisScoreDetail getScoreDetail() { return scoreDetail; }</span>
+<span class="fc" id="L113">    public void setScoreDetail(AnalysisScoreDetail scoreDetail) { this.scoreDetail = scoreDetail; }</span>
+
+    /** A retained numeric relevance takes precedence over the typed assessment fallback. */
+    public Double recordedRelevance() {
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (scoreDetail != null) return getRelevance();</span>
+<span class="fc bfc" id="L118" title="All 4 branches covered.">        if (origin == NodeOrigin.RELATION_EVIDENCE || origin == NodeOrigin.REQUIREMENT_EVIDENCE) return null;</span>
+<span class="fc" id="L119">        return relevance;</span>
+    }
+
+    /** The saved root-to-node path can establish a depth when the numeric field was omitted. */
+    public Integer recordedTaxonomyDepth() {
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (taxonomyDepth &gt; 0) return taxonomyDepth;</span>
+<span class="pc bpc" id="L125" title="1 of 4 branches missed.">        if (hierarchyPath == null || nodeCode == null) return null;</span>
+<span class="fc" id="L126">        String[] path = hierarchyPath.split(&quot;&gt;&quot;, -1);</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">        if (!nodeCode.equals(path[path.length - 1].strip())) return null;</span>
+<span class="pc bpc" id="L128" title="1 of 4 branches missed.">        for (String component : path) if (component.isBlank()) return null;</span>
+<span class="fc" id="L129">        return path.length - 1;</span>
+    }
+
+    /** Effective assignment captured from the analysis model, when available. */
+    private TaxonomyResponsibilityLookup.Assignment responsibility;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L136">    public TaxonomyResponsibilityLookup.Assignment getResponsibility() { return responsibility; }</span>
+<span class="fc" id="L137">    public void setResponsibility(TaxonomyResponsibilityLookup.Assignment responsibility) { this.responsibility = responsibility; }</span>
+
+    /** Whether this node was selected for the final impact presentation. */
+    private boolean selectedForImpact;
+
+    /**
+     * Nearest ancestor node code present in the same view (e.g. &quot;CP-1000&quot; for &quot;CP-1023&quot;).
+     * {@code null} for top-level nodes without a parent in the view.
+     * Used by the display layer for containment/cluster rendering.
+     */
+    private String parentNodeCode;
+
+    /**
+     * Short human-readable sentence explaining why this node is present.
+     * Combines origin, score, and taxonomy context into a single inspectable string.
+     */
+    private String presenceReason;
+
+<span class="fc" id="L155">    public RequirementElementView() {}</span>
+
+<span class="fc" id="L157">    public String getNodeCode() { return nodeCode; }</span>
+<span class="fc" id="L158">    public void setNodeCode(String nodeCode) { this.nodeCode = nodeCode; }</span>
+
+<span class="fc" id="L160">    public String getTitle() { return title; }</span>
+<span class="fc" id="L161">    public void setTitle(String title) { this.title = title; }</span>
+
+<span class="fc" id="L163">    public String getTaxonomySheet() { return taxonomySheet; }</span>
+<span class="fc" id="L164">    public void setTaxonomySheet(String taxonomySheet) { this.taxonomySheet = taxonomySheet; }</span>
+
+    @JsonIgnore
+    public double getRelevance() {
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (relevance != null) return relevance;</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        return scoreDetail == null ? 0 : scoreDetail.effectiveRelevance() / 100.0;</span>
+    }
+    @JsonIgnore
+<span class="fc" id="L172">    public void setRelevance(double relevance) { this.relevance = relevance; }</span>
+
+    /** Persist the stored value so the layout fallback cannot become recorded evidence on replay. */
+    @JsonGetter(&quot;relevance&quot;)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L177">    private Double serializeRelevance() { return relevance; }</span>
+
+    @JsonSetter(&quot;relevance&quot;)
+<span class="fc" id="L180">    private void deserializeRelevance(Double relevance) { this.relevance = relevance; }</span>
+
+<span class="fc" id="L182">    public int getHopDistance() { return hopDistance; }</span>
+<span class="fc" id="L183">    public void setHopDistance(int hopDistance) { this.hopDistance = hopDistance; }</span>
+
+<span class="fc" id="L185">    public boolean isAnchor() { return anchor; }</span>
+<span class="fc" id="L186">    public void setAnchor(boolean anchor) { this.anchor = anchor; }</span>
+
+<span class="fc" id="L188">    public String getIncludedBecause() { return includedBecause; }</span>
+<span class="fc" id="L189">    public void setIncludedBecause(String includedBecause) { this.includedBecause = includedBecause; }</span>
+
+<span class="fc" id="L191">    public String getHierarchyPath() { return hierarchyPath; }</span>
+<span class="fc" id="L192">    public void setHierarchyPath(String hierarchyPath) { this.hierarchyPath = hierarchyPath; }</span>
+
+    // ── Phase 1.3 accessors ─────────────────────────────────────────────────
+
+<span class="fc" id="L196">    public NodeOrigin getOrigin() { return origin; }</span>
+<span class="fc" id="L197">    public void setOrigin(NodeOrigin origin) { this.origin = origin; }</span>
+
+<span class="fc" id="L199">    public int getTaxonomyDepth() { return taxonomyDepth; }</span>
+<span class="fc" id="L200">    public void setTaxonomyDepth(int taxonomyDepth) { this.taxonomyDepth = taxonomyDepth; }</span>
+
+<span class="fc" id="L202">    public double getSpecificityScore() { return specificityScore; }</span>
+<span class="fc" id="L203">    public void setSpecificityScore(double specificityScore) { this.specificityScore = specificityScore; }</span>
+
+<span class="fc" id="L205">    public String getScoringPath() { return scoringPath; }</span>
+<span class="fc" id="L206">    public void setScoringPath(String scoringPath) { this.scoringPath = scoringPath; }</span>
+
+<span class="fc" id="L208">    public double getDirectLlmScore() { return directLlmScore; }</span>
+<span class="fc" id="L209">    public void setDirectLlmScore(double directLlmScore) { this.directLlmScore = directLlmScore; }</span>
+
+<span class="fc" id="L211">    public boolean isSelectedForImpact() { return selectedForImpact; }</span>
+<span class="fc" id="L212">    public void setSelectedForImpact(boolean selectedForImpact) { this.selectedForImpact = selectedForImpact; }</span>
+
+<span class="fc" id="L214">    public String getParentNodeCode() { return parentNodeCode; }</span>
+<span class="fc" id="L215">    public void setParentNodeCode(String parentNodeCode) { this.parentNodeCode = parentNodeCode; }</span>
+
+<span class="fc" id="L217">    public String getPresenceReason() { return presenceReason; }</span>
+<span class="fc" id="L218">    public void setPresenceReason(String presenceReason) { this.presenceReason = presenceReason; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

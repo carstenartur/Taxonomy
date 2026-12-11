@@ -1,0 +1,353 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureWorkbenchController.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.workbench</a> &gt; <span class="el_source">ArchitectureWorkbenchController.java</span></div><h1>ArchitectureWorkbenchController.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.workbench;
+
+import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementView;
+import com.taxonomy.dto.DocumentLanguage;
+import com.taxonomy.editor.ArchitectureWorkspaceRedirect;
+import com.taxonomy.model.WorkspaceOverlayScope;
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.portfolio.service.ProjectPortfolioService;
+import com.taxonomy.portfolio.workbench.ArchitectureSnapshotExportService.Artifact;
+import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import com.taxonomy.workspace.service.WorkspaceResolver;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.beans.factory.annotation.Qualifier;
+import com.taxonomy.extension.api.report.ReportRenderContext;
+import com.taxonomy.extension.api.report.ReportRendererExtension;
+import com.taxonomy.reporting.api.document.ArchitectureInventory;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.util.MultiValueMap;
+import org.springframework.util.LinkedMultiValueMap;
+
+import java.nio.charset.StandardCharsets;
+
+/** Page and API adapter for the read-only architecture workbench. */
+@Controller
+@Tag(name = &quot;Architecture Workbench&quot;)
+public class ArchitectureWorkbenchController {
+
+<span class="fc" id="L40">    private static final MediaType SVG =</span>
+<span class="fc" id="L41">            MediaType.parseMediaType(&quot;image/svg+xml&quot;);</span>
+    private static final String SNAPSHOT_HEADER =
+            &quot;X-Taxonomy-Snapshot-Id&quot;;
+    private static final String SNAPSHOT_STATUS_HEADER =
+            &quot;X-Taxonomy-Snapshot-Status&quot;;
+    private static final String WORKSPACE_HEADER =
+            &quot;X-Taxonomy-Workspace-Id&quot;;
+    private static final String BRANCH_HEADER =
+            &quot;X-Taxonomy-Branch&quot;;
+    private static final String COMMIT_HEADER =
+            &quot;X-Taxonomy-Commit-Sha&quot;;
+    private static final String EXPORT_PROFILE_HEADER =
+            &quot;X-Taxonomy-Exporter-Profile&quot;;
+    private static final String CANONICAL_GRAPH_HEADER =
+            &quot;X-Taxonomy-Canonical-Graph-Sha256&quot;;
+    private static final String ARTIFACT_HEADER =
+            &quot;X-Taxonomy-Artifact-Sha256&quot;;
+
+    private final ArchitectureWorkbenchService service;
+    private final ArchitectureSnapshotExportService snapshotExportService;
+    private final ProjectPortfolioService projectService;
+    private final WorkspaceResolver workspaceResolver;
+    private final ReportRendererExtension csvRenderer;
+    private final ReportRendererExtension excelRenderer;
+
+    public ArchitectureWorkbenchController(
+            ArchitectureWorkbenchService service,
+            ArchitectureSnapshotExportService snapshotExportService,
+            ProjectPortfolioService projectService,
+            WorkspaceResolver workspaceResolver,
+            @Qualifier(&quot;architectureCsv&quot;) ReportRendererExtension csvRenderer,
+<span class="fc" id="L72">            @Qualifier(&quot;architectureExcel&quot;) ReportRendererExtension excelRenderer) {</span>
+<span class="fc" id="L73">        this.service = service;</span>
+<span class="fc" id="L74">        this.snapshotExportService = snapshotExportService;</span>
+<span class="fc" id="L75">        this.projectService = projectService;</span>
+<span class="fc" id="L76">        this.workspaceResolver = workspaceResolver;</span>
+<span class="fc" id="L77">        this.csvRenderer = csvRenderer;</span>
+<span class="fc" id="L78">        this.excelRenderer = excelRenderer;</span>
+<span class="fc" id="L79">    }</span>
+
+    @GetMapping(&quot;/architecture/workbench&quot;)
+    public String workbenchPage(@RequestParam MultiValueMap&lt;String,String&gt; coordinates) {
+<span class="fc" id="L83">        return ArchitectureWorkspaceRedirect.snapshot(coordinates);</span>
+    }
+
+    public String workbenchPage(Long projectId, String snapshotId, Model model) {
+<span class="fc" id="L87">        var coordinates = new LinkedMultiValueMap&lt;String,String&gt;();</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">        if (projectId != null) coordinates.set(&quot;projectId&quot;,projectId.toString());</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (snapshotId != null) coordinates.set(&quot;snapshotId&quot;,snapshotId);</span>
+<span class="fc" id="L90">        return workbenchPage(coordinates);</span>
+    }
+
+    @GetMapping(&quot;/projects/{projectId}/requirements/{requirementId}/architecture&quot;)
+    public String currentRequirementArchitecture(
+            @PathVariable Long projectId,
+            @PathVariable Long requirementId,
+            @RequestParam MultiValueMap&lt;String,String&gt; requestedCoordinates) {
+<span class="fc" id="L98">        RequestScope scope = scope();</span>
+<span class="fc" id="L99">        RequirementView requirement = projectService.getRequirement(</span>
+                projectId,
+                requirementId,
+<span class="fc" id="L102">                scope.username(),</span>
+<span class="fc" id="L103">                scope.context());</span>
+<span class="fc" id="L104">        String snapshotId = requirement.currentAnalysisSnapshotId();</span>
+<span class="pc bpc" id="L105" title="1 of 4 branches missed.">        if (snapshotId == null || snapshotId.isBlank()) {</span>
+<span class="fc" id="L106">            throw PortfolioException.conflict(</span>
+<span class="fc" id="L107">                    &quot;Requirement &quot; + requirement.requirementKey()</span>
+                            + &quot; has no current architecture snapshot. &quot;
+                            + &quot;Analyze the current version first.&quot;);
+        }
+        // Use the already authorized effective scope, never stale incoming source pins.
+<span class="fc" id="L112">        var coordinates = new LinkedMultiValueMap&lt;&gt;(requestedCoordinates);</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        String workspaceId = scope.context().workspaceId() == null ? &quot;&quot; : scope.context().workspaceId();</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        String scopeKey = workspaceId.isBlank() ? WorkspaceOverlayScope.CENTRAL_SCOPE_KEY : workspaceId;</span>
+<span class="fc" id="L115">        coordinates.set(&quot;projectId&quot;,projectId.toString()); coordinates.set(&quot;sourceProjectId&quot;,projectId.toString());</span>
+<span class="fc" id="L116">        coordinates.set(&quot;requirementId&quot;,requirementId.toString()); coordinates.set(&quot;sourceRequirementId&quot;,requirementId.toString());</span>
+<span class="fc" id="L117">        coordinates.set(&quot;snapshotId&quot;,snapshotId); coordinates.set(&quot;sourceSnapshotId&quot;,snapshotId);</span>
+<span class="fc" id="L118">        coordinates.set(&quot;workspaceId&quot;,workspaceId); coordinates.set(&quot;sourceWorkspaceId&quot;,workspaceId);</span>
+<span class="fc" id="L119">        coordinates.set(&quot;workspaceScopeKey&quot;,scopeKey); coordinates.set(&quot;sourceWorkspaceScopeKey&quot;,scopeKey);</span>
+<span class="fc" id="L120">        coordinates.set(&quot;repositoryId&quot;,scope.context().repositoryId()); coordinates.set(&quot;sourceRepositoryId&quot;,scope.context().repositoryId());</span>
+<span class="fc" id="L121">        coordinates.set(&quot;branch&quot;,scope.context().currentBranch()); coordinates.set(&quot;sourceBranch&quot;,scope.context().currentBranch());</span>
+        // The current requirement version can differ from the snapshot's captured version.
+        // The authoritative workbench projection supplies that version after the redirect.
+<span class="fc" id="L124">        coordinates.remove(&quot;requirementVersionId&quot;); coordinates.remove(&quot;sourceRequirementVersionId&quot;);</span>
+<span class="fc" id="L125">        return ArchitectureWorkspaceRedirect.snapshot(coordinates);</span>
+    }
+
+    public String currentRequirementArchitecture(Long projectId, Long requirementId) {
+<span class="fc" id="L129">        return currentRequirementArchitecture(projectId,requirementId,new LinkedMultiValueMap&lt;&gt;());</span>
+    }
+
+    @GetMapping(&quot;/api/projects/{projectId}/architecture-workbench/{snapshotId}&quot;)
+    @ResponseBody
+    @Operation(
+            summary = &quot;Load one immutable architecture snapshot &quot;
+                    + &quot;as a render-ready scene&quot;,
+            description = &quot;Loads the retained analysis snapshot as a render-ready scene in the authorized project and workspace. Uses the snapshot's recorded evidence and source context, not a new analysis of the current requirement.&quot;)
+    public Projection projection(
+            @PathVariable Long projectId,
+            @PathVariable String snapshotId) {
+<span class="fc" id="L141">        RequestScope scope = scope();</span>
+<span class="fc" id="L142">        return service.load(</span>
+                projectId,
+                snapshotId,
+<span class="fc" id="L145">                scope.username(),</span>
+<span class="fc" id="L146">                scope.context());</span>
+    }
+
+    @GetMapping(
+            value = &quot;/api/projects/{projectId}/architecture-workbench/&quot;
+                    + &quot;{snapshotId}.svg&quot;,
+            produces = &quot;image/svg+xml&quot;)
+    @ResponseBody
+    @Operation(
+            summary = &quot;Export the architecture snapshot &quot;
+                    + &quot;as deterministic standalone SVG&quot;,
+            description = &quot;Renders the authorized immutable analysis snapshot as a deterministic standalone SVG attachment. No viewport crop, live editor mutation or new model invocation is performed.&quot;)
+    public ResponseEntity&lt;String&gt; svg(
+            @PathVariable Long projectId,
+            @PathVariable String snapshotId,
+            @RequestParam(required = false) String language) {
+<span class="fc" id="L162">        RequestScope scope = scope();</span>
+<span class="fc" id="L163">        var projection = service.load(projectId, snapshotId, scope.username(), scope.context());</span>
+<span class="fc" id="L164">        String content = service.renderSvg(projection, DocumentLanguage.optionalOverride(language));</span>
+<span class="fc" id="L165">        return ResponseEntity.ok()</span>
+<span class="fc" id="L166">                .contentType(SVG)</span>
+<span class="fc" id="L167">                .header(</span>
+                        HttpHeaders.CONTENT_DISPOSITION,
+<span class="fc" id="L169">                        disposition(projection.exportLabel().fileName(&quot;architecture.svg&quot;)))</span>
+<span class="fc" id="L170">                .body(content);</span>
+    }
+
+    @GetMapping(
+            value = &quot;/api/projects/{projectId}/architecture-workbench/&quot;
+                    + &quot;{snapshotId}.pdf&quot;,
+            produces = MediaType.APPLICATION_PDF_VALUE)
+    @ResponseBody
+    @Operation(summary = &quot;Export the architecture snapshot as a vector PDF&quot;,
+            description = &quot;Renders the authorized immutable analysis snapshot as a downloadable PDF diagram. Uses the saved snapshot and does not rerun its requirement analysis.&quot;)
+    public ResponseEntity&lt;byte[]&gt; pdf(
+            @PathVariable Long projectId,
+            @PathVariable String snapshotId,
+            @RequestParam(required = false) String language) {
+<span class="fc" id="L184">        RequestScope scope = scope();</span>
+<span class="fc" id="L185">        var projection = service.load(projectId, snapshotId, scope.username(), scope.context());</span>
+<span class="fc" id="L186">        byte[] content = service.renderPdf(projection, DocumentLanguage.optionalOverride(language), scope.username());</span>
+<span class="fc" id="L187">        return ResponseEntity.ok()</span>
+<span class="fc" id="L188">                .contentType(MediaType.APPLICATION_PDF)</span>
+<span class="fc" id="L189">                .contentLength(content.length)</span>
+<span class="fc" id="L190">                .header(</span>
+                        HttpHeaders.CONTENT_DISPOSITION,
+<span class="fc" id="L192">                        disposition(projection.exportLabel().fileName(&quot;architecture.pdf&quot;)))</span>
+<span class="fc" id="L193">                .body(content);</span>
+    }
+
+    @GetMapping(value = &quot;/api/projects/{projectId}/architecture-workbench/{snapshotId}.csv&quot;, produces = &quot;text/csv&quot;)
+    @ResponseBody
+    @Operation(summary = &quot;Export the retained architecture inventory as CSV&quot;,
+            description = &quot;Downloads the retained snapshot inventory and the catalogue evidence for its selected architecture as CSV&quot;)
+    public ResponseEntity&lt;byte[]&gt; csv(@PathVariable Long projectId, @PathVariable String snapshotId,
+                                      @RequestParam(required = false) String language) {
+<span class="fc" id="L202">        return inventory(projectId, snapshotId, language, false);</span>
+    }
+
+    @GetMapping(value = &quot;/api/projects/{projectId}/architecture-workbench/{snapshotId}.xlsx&quot;,
+            produces = &quot;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet&quot;)
+    @ResponseBody
+    @Operation(summary = &quot;Export retained architecture elements and directed relationships as an Excel workbook&quot;,
+            description = &quot;Downloads the retained snapshot as an Excel workbook with architecture elements, directed relationships and catalogue evidence&quot;)
+    public ResponseEntity&lt;byte[]&gt; excel(@PathVariable Long projectId, @PathVariable String snapshotId,
+                                        @RequestParam(required = false) String language) {
+<span class="fc" id="L212">        return inventory(projectId, snapshotId, language, true);</span>
+    }
+
+    private ResponseEntity&lt;byte[]&gt; inventory(Long projectId, String snapshotId, String language, boolean excel) {
+<span class="fc" id="L216">        var request = scope();</span>
+<span class="fc" id="L217">        var projection = service.load(projectId, snapshotId, request.username(), request.context());</span>
+<span class="fc" id="L218">        var locale = ArchitectureWorkbenchService.diagramLocale(projection, DocumentLanguage.optionalOverride(language));</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        var renderer = excel ? excelRenderer : csvRenderer;</span>
+<span class="fc" id="L220">        var metadata = new java.util.LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L221">        metadata.put(&quot;snapshot_id&quot;, projection.snapshotId());</span>
+<span class="fc" id="L222">        metadata.put(&quot;project_id&quot;, java.util.Objects.toString(projection.projectId(), &quot;&quot;));</span>
+<span class="fc" id="L223">        metadata.put(&quot;requirement_id&quot;, java.util.Objects.toString(projection.requirementId(), &quot;&quot;));</span>
+<span class="pc bpc" id="L224" title="1 of 2 branches missed.">        if (projection.exportProvenance() != null) {</span>
+<span class="nc" id="L225">            var provenance = projection.exportProvenance();</span>
+<span class="nc" id="L226">            metadata.put(&quot;requirement_version_id&quot;, java.util.Objects.toString(provenance.requirementVersionId(), &quot;&quot;));</span>
+<span class="nc" id="L227">            metadata.put(&quot;repository_id&quot;, provenance.repositoryId());</span>
+<span class="nc" id="L228">            metadata.put(&quot;taxonomy_fingerprint&quot;, provenance.taxonomyFingerprint());</span>
+        }
+<span class="fc" id="L230">        metadata.put(&quot;branch&quot;, projection.branchName());</span>
+<span class="fc" id="L231">        metadata.put(&quot;commit&quot;, projection.commitSha());</span>
+<span class="fc" id="L232">        var inventory = new ArchitectureInventory(projection.diagram(), projection.nodeReasons(), projection.relationReasons(),</span>
+<span class="pc bpc" id="L233" title="1 of 2 branches missed.">                metadata, &quot;de&quot;.equals(locale.getLanguage()), projection.assessmentSource() == null ? null :</span>
+<span class="pc" id="L234">                        projection.assessmentSource().requirementEvidence(), projection.requirementText());</span>
+<span class="fc" id="L235">        var bytes = renderer.render(ReportRenderContext.ofPayload(inventory)).bytes();</span>
+<span class="fc" id="L236">        var format = renderer.descriptor();</span>
+<span class="fc" id="L237">        return ResponseEntity.ok().contentType(MediaType.parseMediaType(format.contentType())).contentLength(bytes.length)</span>
+<span class="fc" id="L238">                .header(HttpHeaders.CONTENT_DISPOSITION,</span>
+<span class="fc" id="L239">                        disposition(projection.exportLabel().fileName(&quot;architecture.&quot; + format.fileExtension())))</span>
+<span class="fc" id="L240">                .body(bytes);</span>
+    }
+
+    @GetMapping(value = &quot;/api/projects/{projectId}/architecture-workbench/{snapshotId}.archimate.zip&quot;,
+            produces = &quot;application/zip&quot;)
+    @ResponseBody
+    @Operation(summary = &quot;Export experimental ArchiMate XML with the exact mapping profile and loss manifest&quot;,
+            description = &quot;Exports an ArchiMate bundle for the authorized saved snapshot, retaining the registered export profile and provenance metadata. No remote import or new analysis is triggered.&quot;)
+    public ResponseEntity&lt;byte[]&gt; archiMateBundle(@PathVariable Long projectId, @PathVariable String snapshotId) {
+<span class="fc" id="L249">        RequestScope scope = scope();</span>
+<span class="fc" id="L250">        return artifactResponse(snapshotExportService.exportArchiMateBundle(</span>
+<span class="fc" id="L251">                projectId, snapshotId, scope.username(), scope.context()));</span>
+    }
+
+    @GetMapping(
+            value = &quot;/api/projects/{projectId}/architecture-workbench/&quot;
+                    + &quot;{snapshotId}.archimate.xml&quot;,
+            produces = MediaType.APPLICATION_XML_VALUE)
+    @ResponseBody
+    @Operation(
+            summary = &quot;Export the exact persisted architecture snapshot &quot;
+                    + &quot;as the schema-validated ArchiMate 3.1 supported subset&quot;,
+            description = &quot;Exports the authorized saved architecture snapshot as an ArchiMate exchange attachment, with source and artifact provenance headers. Export does not import or approve the architecture in another tool.&quot;)
+    public ResponseEntity&lt;byte[]&gt; archiMate(
+            @PathVariable Long projectId,
+            @PathVariable String snapshotId) {
+<span class="fc" id="L266">        RequestScope scope = scope();</span>
+<span class="fc" id="L267">        Artifact artifact = snapshotExportService.exportArchiMate(</span>
+                projectId,
+                snapshotId,
+<span class="fc" id="L270">                scope.username(),</span>
+<span class="fc" id="L271">                scope.context());</span>
+<span class="fc" id="L272">        return artifactResponse(artifact);</span>
+    }
+
+    @GetMapping(
+            value = &quot;/api/projects/{projectId}/architecture-workbench/&quot;
+                    + &quot;{snapshotId}.vsdx&quot;,
+            produces = &quot;application/vnd.ms-visio.drawing&quot;)
+    @ResponseBody
+    @Operation(
+            summary = &quot;Export the exact persisted architecture snapshot &quot;
+                    + &quot;as an experimental bounded Visio 2012 VSDX package&quot;,
+            description = &quot;Exports the authorized saved architecture snapshot as a Visio attachment with source and artifact provenance headers. This uses frozen analysis evidence rather than the current mutable editor graph.&quot;)
+    public ResponseEntity&lt;byte[]&gt; visio(
+            @PathVariable Long projectId,
+            @PathVariable String snapshotId,
+            @RequestParam(name = &quot;language&quot;, required = false) String language) {
+<span class="fc" id="L288">        RequestScope scope = scope();</span>
+<span class="fc" id="L289">        Artifact artifact = snapshotExportService.exportVisio(</span>
+                projectId,
+                snapshotId,
+<span class="fc" id="L292">                scope.username(),</span>
+<span class="fc" id="L293">                scope.context(), DocumentLanguage.optionalOverride(language));</span>
+<span class="fc" id="L294">        return artifactResponse(artifact);</span>
+    }
+
+    @GetMapping(value = &quot;/api/projects/{projectId}/architecture-workbench/{snapshotId}.visio.zip&quot;,
+            produces = &quot;application/zip&quot;)
+    @ResponseBody
+    @Operation(summary = &quot;Export the exact persisted snapshot as a ZIP bundle containing experimental VSDX, mapping profile and loss manifest&quot;,
+            description = &quot;Exports a Visio bundle for the authorized saved snapshot, retaining its source identity and artifact metadata. The download does not modify the snapshot or publish it to a remote application.&quot;)
+    public ResponseEntity&lt;byte[]&gt; visioBundle(@PathVariable Long projectId, @PathVariable String snapshotId,
+                                            @RequestParam(name = &quot;language&quot;, required = false) String language) {
+<span class="fc" id="L304">        RequestScope scope = scope();</span>
+<span class="fc" id="L305">        return artifactResponse(snapshotExportService.exportVisioBundle(projectId, snapshotId, scope.username(), scope.context(),</span>
+<span class="fc" id="L306">                DocumentLanguage.optionalOverride(language)));</span>
+    }
+
+    private RequestScope scope() {
+<span class="fc" id="L310">        return new RequestScope(</span>
+<span class="fc" id="L311">                workspaceResolver.resolveCurrentUsername(),</span>
+<span class="fc" id="L312">                workspaceResolver.resolveCurrentContext());</span>
+    }
+
+    private static ResponseEntity&lt;byte[]&gt; artifactResponse(Artifact artifact) {
+<span class="fc" id="L316">        byte[] content = artifact.content();</span>
+<span class="fc" id="L317">        return ResponseEntity.ok()</span>
+<span class="fc" id="L318">                .contentType(MediaType.parseMediaType(artifact.mediaType()))</span>
+<span class="fc" id="L319">                .contentLength(content.length)</span>
+<span class="fc" id="L320">                .cacheControl(CacheControl.noStore())</span>
+<span class="fc" id="L321">                .eTag(&quot;\&quot;sha256-&quot; + artifact.artifactSha256() + &quot;\&quot;&quot;)</span>
+<span class="fc" id="L322">                .header(</span>
+                        HttpHeaders.CONTENT_DISPOSITION,
+<span class="fc" id="L324">                        disposition(artifact.fileName()))</span>
+<span class="fc" id="L325">                .header(SNAPSHOT_HEADER, artifact.snapshotId())</span>
+<span class="fc" id="L326">                .header(</span>
+                        SNAPSHOT_STATUS_HEADER,
+<span class="fc" id="L328">                        artifact.snapshotStatus().name())</span>
+<span class="fc" id="L329">                .header(WORKSPACE_HEADER, artifact.workspaceId())</span>
+<span class="fc" id="L330">                .header(BRANCH_HEADER, artifact.branchName())</span>
+<span class="fc" id="L331">                .header(COMMIT_HEADER, artifact.commitSha())</span>
+<span class="fc" id="L332">                .header(</span>
+                        EXPORT_PROFILE_HEADER,
+<span class="fc" id="L334">                        artifact.exporterProfile())</span>
+<span class="fc" id="L335">                .header(</span>
+                        CANONICAL_GRAPH_HEADER,
+<span class="fc" id="L337">                        artifact.canonicalGraphSha256())</span>
+<span class="fc" id="L338">                .header(ARTIFACT_HEADER, artifact.artifactSha256())</span>
+<span class="fc" id="L339">                .header(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;)</span>
+<span class="fc" id="L340">                .body(content);</span>
+    }
+
+    private static String disposition(String fileName) {
+<span class="fc" id="L344">        return ContentDisposition.attachment()</span>
+<span class="fc" id="L345">                .filename(fileName, StandardCharsets.UTF_8)</span>
+<span class="fc" id="L346">                .build()</span>
+<span class="fc" id="L347">                .toString();</span>
+    }
+
+<span class="fc" id="L350">    private record RequestScope(String username, WorkspaceContext context) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

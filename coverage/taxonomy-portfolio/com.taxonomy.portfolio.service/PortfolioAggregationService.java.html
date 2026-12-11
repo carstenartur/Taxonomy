@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioAggregationService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioAggregationService.java</span></div><h1>PortfolioAggregationService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.portfolio.dto.PortfolioDtos.AggregatedTaxonomyNode;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ConflictView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.MatrixView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.PortfolioMetrics;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ProjectPortfolioView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ProjectSolutionView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ProjectView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementView;
+import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.ConflictStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.ProductSelectionStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
+import com.taxonomy.portfolio.model.RequirementSolutionLink;
+import com.taxonomy.portfolio.model.SolutionProductCandidate;
+import com.taxonomy.portfolio.repository.CurrentPortfolioElementMappingRow;
+import com.taxonomy.portfolio.repository.RequirementAnalysisSnapshotRepository;
+import com.taxonomy.portfolio.repository.SelectedSnapshotVersion;
+import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
+import com.taxonomy.portfolio.repository.RequirementSolutionLinkRepository;
+import com.taxonomy.portfolio.repository.SolutionProductCandidateRepository;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
+/** Builds deduplicated project views without losing requirement and snapshot provenance. */
+@Service
+public class PortfolioAggregationService {
+
+    private final ProjectPortfolioService projectService;
+    private final SolutionPortfolioService solutionService;
+    private final ProjectConflictService conflictService;
+    private final RequirementElementMappingRepository elementRepository;
+    private final RequirementSolutionLinkRepository requirementSolutionRepository;
+    private final SolutionProductCandidateRepository productCandidateRepository;
+    private final RequirementAnalysisSnapshotRepository snapshotRepository;
+    private final int staleAfterDays;
+
+    public PortfolioAggregationService(ProjectPortfolioService projectService,
+                                       SolutionPortfolioService solutionService,
+                                       ProjectConflictService conflictService,
+                                       RequirementElementMappingRepository elementRepository,
+                                       RequirementSolutionLinkRepository requirementSolutionRepository,
+                                       SolutionProductCandidateRepository productCandidateRepository,
+                                       RequirementAnalysisSnapshotRepository snapshotRepository,
+                                       @Value(&quot;${taxonomy.portfolio.snapshot-stale-after-days:30}&quot;)
+<span class="fc" id="L64">                                       int staleAfterDays) {</span>
+<span class="fc" id="L65">        this.projectService = projectService;</span>
+<span class="fc" id="L66">        this.solutionService = solutionService;</span>
+<span class="fc" id="L67">        this.conflictService = conflictService;</span>
+<span class="fc" id="L68">        this.elementRepository = elementRepository;</span>
+<span class="fc" id="L69">        this.requirementSolutionRepository = requirementSolutionRepository;</span>
+<span class="fc" id="L70">        this.productCandidateRepository = productCandidateRepository;</span>
+<span class="fc" id="L71">        this.snapshotRepository = snapshotRepository;</span>
+<span class="fc" id="L72">        this.staleAfterDays = Math.max(1, staleAfterDays);</span>
+<span class="fc" id="L73">    }</span>
+
+    @Transactional(readOnly = true)
+    public ProjectPortfolioView build(Long projectId,
+                                      String username,
+                                      WorkspaceContext context) {
+<span class="fc" id="L79">        return build(projectId, null, username, context);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public ProjectPortfolioView build(Long projectId,
+                                      Long requirementId,
+                                      String username,
+                                      WorkspaceContext context) {
+<span class="fc" id="L87">        ProjectView project = projectService.getProject(projectId, username, context);</span>
+<span class="fc" id="L88">        List&lt;RequirementView&gt; requirements = projectService.listRequirements(projectId, username, context);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (requirementId != null) {</span>
+<span class="fc" id="L90">            requirements = requirements.stream().filter(item -&gt; requirementId.equals(item.id())).toList();</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">            if (requirements.isEmpty()) {</span>
+<span class="fc" id="L92">                throw PortfolioException.notFound(&quot;Requirement not found in project: &quot; + requirementId);</span>
+            }
+        }
+<span class="fc" id="L95">        List&lt;CurrentPortfolioElementMappingRow&gt; mappings = elementRepository</span>
+<span class="fc" id="L96">                .findCurrentPortfolioMappingsForProject(projectId, PortfolioScope.key(username, context));</span>
+<span class="fc" id="L97">        List&lt;ProjectSolutionView&gt; solutions = solutionService.listProjectSolutions(</span>
+                projectId, username, context);
+<span class="fc" id="L99">        List&lt;ConflictView&gt; conflicts = conflictService.list(projectId, username, context);</span>
+<span class="fc" id="L100">        List&lt;RequirementSolutionLink&gt; solutionLinks = requirementSolutionRepository.findByProjectId(projectId);</span>
+<span class="fc" id="L101">        List&lt;SolutionProductCandidate&gt; productCandidates = productCandidateRepository.findByProjectId(projectId);</span>
+
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (requirementId != null) {</span>
+<span class="fc" id="L104">            mappings = mappings.stream().filter(mapping -&gt; requirementId.equals(mapping.requirementId())).toList();</span>
+<span class="fc" id="L105">            solutions = solutions.stream().filter(solution -&gt; solution.requirements().stream()</span>
+<span class="fc" id="L106">                    .anyMatch(link -&gt; requirementId.equals(link.requirementId())))</span>
+<span class="fc" id="L107">                    .map(solution -&gt; scopeSolution(solution, requirementId)).toList();</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">            conflicts = conflicts.stream().filter(conflict -&gt; requirementId.equals(conflict.requirementAId())</span>
+<span class="pc bnc" id="L109" title="All 2 branches missed.">                    || requirementId.equals(conflict.requirementBId())).toList();</span>
+<span class="fc" id="L110">            solutionLinks = solutionLinks.stream().filter(link -&gt; requirementId.equals(link.getRequirement().getId())).toList();</span>
+<span class="fc" id="L111">            var solutionIds = solutions.stream().map(ProjectSolutionView::id).collect(Collectors.toSet());</span>
+<span class="fc" id="L112">            productCandidates = productCandidates.stream().filter(candidate -&gt; solutionIds.contains(candidate.getProjectSolution().getId())).toList();</span>
+        }
+
+<span class="fc" id="L115">        List&lt;AggregatedTaxonomyNode&gt; taxonomyNodes = aggregateTaxonomy(mappings);</span>
+<span class="fc" id="L116">        MatrixView requirementTaxonomy = requirementTaxonomyMatrix(requirements, mappings);</span>
+<span class="fc" id="L117">        MatrixView requirementSolution = requirementSolutionMatrix(requirements, solutions, solutionLinks);</span>
+<span class="fc" id="L118">        MatrixView solutionProduct = solutionProductMatrix(solutions, productCandidates);</span>
+<span class="fc" id="L119">        var selection = snapshotSelection(projectId, PortfolioScope.key(username, context), requirements);</span>
+<span class="fc" id="L120">        PortfolioMetrics metrics = metrics(</span>
+<span class="fc" id="L121">                requirements, solutions, conflicts, solutionLinks, productCandidates, selection.staleCount());</span>
+
+<span class="fc" id="L123">        return new ProjectPortfolioView(</span>
+                project,
+                metrics,
+                requirements,
+                taxonomyNodes,
+                solutions,
+                conflicts,
+                requirementTaxonomy,
+                requirementSolution,
+                solutionProduct,
+<span class="fc" id="L133">                selection.versions(),</span>
+<span class="fc" id="L134">                selection.statuses());</span>
+    }
+
+    private static ProjectSolutionView scopeSolution(ProjectSolutionView solution, Long requirementId) {
+<span class="fc" id="L138">        return new ProjectSolutionView(solution.id(), solution.projectId(), solution.solution(), solution.status(),</span>
+<span class="fc" id="L139">                solution.actionStatus(), solution.priority(), solution.rationale(), solution.createdBy(), solution.createdAt(),</span>
+<span class="fc" id="L140">                solution.updatedAt(), solution.requirements().stream().filter(link -&gt; requirementId.equals(link.requirementId())).toList(),</span>
+<span class="fc" id="L141">                solution.productCandidates(), solution.inventoryComparisonId(), solution.inventoryFingerprint(), solution.inventoryHardExclusions());</span>
+    }
+
+    private List&lt;AggregatedTaxonomyNode&gt; aggregateTaxonomy(
+            List&lt;CurrentPortfolioElementMappingRow&gt; mappings) {
+<span class="fc" id="L146">        Map&lt;String, List&lt;CurrentPortfolioElementMappingRow&gt;&gt; byNode = mappings.stream()</span>
+<span class="fc" id="L147">                .collect(Collectors.groupingBy(</span>
+                        CurrentPortfolioElementMappingRow::nodeCode,
+                        LinkedHashMap::new,
+<span class="fc" id="L150">                        Collectors.toList()));</span>
+<span class="fc" id="L151">        return byNode.entrySet().stream()</span>
+<span class="fc" id="L152">                .map(entry -&gt; {</span>
+<span class="fc" id="L153">                    List&lt;CurrentPortfolioElementMappingRow&gt; nodeMappings = entry.getValue();</span>
+<span class="fc" id="L154">                    CurrentPortfolioElementMappingRow first = nodeMappings.get(0);</span>
+<span class="fc" id="L155">                    Set&lt;String&gt; requirementKeys = nodeMappings.stream()</span>
+<span class="fc" id="L156">                            .map(CurrentPortfolioElementMappingRow::requirementKey)</span>
+<span class="fc" id="L157">                            .collect(Collectors.toCollection(TreeSet::new));</span>
+<span class="fc" id="L158">                    Set&lt;String&gt; snapshotIds = nodeMappings.stream()</span>
+<span class="fc" id="L159">                            .map(CurrentPortfolioElementMappingRow::snapshotId)</span>
+<span class="fc" id="L160">                            .collect(Collectors.toCollection(TreeSet::new));</span>
+<span class="fc" id="L161">                    Map&lt;ActionStatus, Integer&gt; actions = new EnumMap&lt;&gt;(ActionStatus.class);</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">                    for (CurrentPortfolioElementMappingRow mapping : nodeMappings) {</span>
+<span class="fc" id="L163">                        actions.merge(mapping.actionStatus(), 1, Integer::sum);</span>
+<span class="fc" id="L164">                    }</span>
+<span class="fc" id="L165">                    double average = nodeMappings.stream()</span>
+<span class="fc" id="L166">                            .mapToDouble(CurrentPortfolioElementMappingRow::relevance)</span>
+<span class="fc" id="L167">                            .average().orElse(0.0);</span>
+<span class="fc" id="L168">                    double maximum = nodeMappings.stream()</span>
+<span class="fc" id="L169">                            .mapToDouble(CurrentPortfolioElementMappingRow::directScore)</span>
+<span class="fc" id="L170">                            .max().orElse(0);</span>
+<span class="fc" id="L171">                    return new AggregatedTaxonomyNode(</span>
+<span class="fc" id="L172">                            entry.getKey(),</span>
+<span class="fc" id="L173">                            first.nodeTitle(),</span>
+<span class="fc" id="L174">                            first.taxonomyRoot(),</span>
+<span class="fc" id="L175">                            requirementKeys.size(),</span>
+                            average,
+                            maximum,
+<span class="fc" id="L178">                            List.copyOf(requirementKeys),</span>
+<span class="fc" id="L179">                            List.copyOf(snapshotIds),</span>
+<span class="fc" id="L180">                            Map.copyOf(actions));</span>
+                })
+<span class="fc" id="L182">                .sorted(Comparator.comparing(AggregatedTaxonomyNode::taxonomyRoot)</span>
+<span class="fc" id="L183">                        .thenComparing(AggregatedTaxonomyNode::nodeCode))</span>
+<span class="fc" id="L184">                .toList();</span>
+    }
+
+    private PortfolioMetrics metrics(List&lt;RequirementView&gt; requirements,
+                                     List&lt;ProjectSolutionView&gt; solutions,
+                                     List&lt;ConflictView&gt; conflicts,
+                                     List&lt;RequirementSolutionLink&gt; solutionLinks,
+                                     List&lt;SolutionProductCandidate&gt; productCandidates,
+                                     int staleSnapshots) {
+<span class="fc" id="L193">        int analyzed = (int) requirements.stream()</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                .filter(requirement -&gt; requirement.currentAnalysisSnapshotId() != null)</span>
+<span class="fc" id="L195">                .count();</span>
+<span class="fc" id="L196">        int confirmedRequirements = (int) requirements.stream()</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                .filter(requirement -&gt; requirement.reviewStatus() == ReviewStatus.CONFIRMED)</span>
+<span class="fc" id="L198">                .count();</span>
+<span class="fc" id="L199">        Set&lt;Long&gt; requirementsWithConfirmedSolution = solutionLinks.stream()</span>
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">                .filter(link -&gt; link.getReviewStatus() == ReviewStatus.CONFIRMED)</span>
+<span class="fc" id="L201">                .map(link -&gt; link.getRequirement().getId())</span>
+<span class="fc" id="L202">                .collect(Collectors.toSet());</span>
+<span class="fc" id="L203">        int withoutConfirmedSolution = (int) requirements.stream()</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                .filter(requirement -&gt; !requirementsWithConfirmedSolution.contains(requirement.id()))</span>
+<span class="fc" id="L205">                .count();</span>
+<span class="fc" id="L206">        Map&lt;ActionStatus, Integer&gt; solutionsByAction = new EnumMap&lt;&gt;(ActionStatus.class);</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        for (ProjectSolutionView solution : solutions) {</span>
+<span class="fc" id="L208">            solutionsByAction.merge(solution.actionStatus(), 1, Integer::sum);</span>
+<span class="fc" id="L209">        }</span>
+<span class="fc" id="L210">        int selectedProducts = (int) productCandidates.stream()</span>
+<span class="pc bpc" id="L211" title="1 of 2 branches missed.">                .filter(candidate -&gt; candidate.getSelectionStatus() == ProductSelectionStatus.SELECTED)</span>
+<span class="fc" id="L212">                .count();</span>
+<span class="fc" id="L213">        int openConflicts = (int) conflicts.stream()</span>
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">                .filter(conflict -&gt; conflict.status() != ConflictStatus.REJECTED</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">                        &amp;&amp; conflict.status() != ConflictStatus.RESOLVED)</span>
+<span class="fc" id="L216">                .count();</span>
+
+<span class="fc" id="L218">        return new PortfolioMetrics(</span>
+<span class="fc" id="L219">                requirements.size(),</span>
+                analyzed,
+                confirmedRequirements,
+                withoutConfirmedSolution,
+<span class="fc" id="L223">                solutions.size(),</span>
+<span class="fc" id="L224">                Map.copyOf(solutionsByAction),</span>
+<span class="fc" id="L225">                productCandidates.size(),</span>
+                selectedProducts,
+                openConflicts,
+                staleSnapshots);
+    }
+
+<span class="fc" id="L231">    private record SnapshotSelection(Map&lt;Long, Long&gt; versions, Map&lt;Long, AnalysisStatus&gt; statuses, int staleCount) {}</span>
+
+    private SnapshotSelection snapshotSelection(Long projectId, String scope, List&lt;RequirementView&gt; requirements) {
+<span class="fc" id="L234">        Set&lt;String&gt; ids = requirements.stream().map(RequirementView::currentAnalysisSnapshotId)</span>
+<span class="fc" id="L235">                .filter(Objects::nonNull).collect(Collectors.toSet());</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        if (ids.isEmpty()) return new SnapshotSelection(Map.of(), Map.of(), 0);</span>
+<span class="fc" id="L237">        var snapshots = snapshotRepository.findSelectedVersions(projectId, scope, ids).stream()</span>
+<span class="fc" id="L238">                .collect(Collectors.toMap(SelectedSnapshotVersion::snapshotId, row -&gt; row));</span>
+<span class="fc" id="L239">        var versions = new LinkedHashMap&lt;Long, Long&gt;();</span>
+<span class="fc" id="L240">        var statuses = new LinkedHashMap&lt;Long, AnalysisStatus&gt;();</span>
+<span class="fc" id="L241">        Instant threshold = Instant.now().minus(Duration.ofDays(staleAfterDays));</span>
+<span class="fc" id="L242">        int stale = 0;</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        for (var requirement : requirements) {</span>
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">            if (requirement.currentAnalysisSnapshotId() == null) continue;</span>
+<span class="fc" id="L245">            var snapshot = snapshots.get(requirement.currentAnalysisSnapshotId());</span>
+<span class="fc bfc" id="L246" title="All 6 branches covered.">            if (snapshot == null || !Objects.equals(requirement.id(), snapshot.requirementId()) || snapshot.versionId() == null) {</span>
+<span class="fc" id="L247">                stale++;</span>
+<span class="fc" id="L248">                continue;</span>
+            }
+<span class="fc" id="L250">            versions.put(requirement.id(), snapshot.versionId());</span>
+<span class="fc bfc" id="L251" title="All 2 branches covered.">            if (snapshot.status() != null) statuses.put(requirement.id(), snapshot.status());</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">            if (!Objects.equals(snapshot.versionId(), requirement.currentVersionId())</span>
+<span class="pc bpc" id="L253" title="1 of 4 branches missed.">                    || snapshot.createdAt() == null || snapshot.createdAt().isBefore(threshold)) stale++;</span>
+<span class="fc" id="L254">        }</span>
+<span class="fc" id="L255">        return new SnapshotSelection(versions, statuses, stale);</span>
+    }
+
+    private MatrixView requirementTaxonomyMatrix(List&lt;RequirementView&gt; requirements,
+                                                 List&lt;CurrentPortfolioElementMappingRow&gt; mappings) {
+<span class="fc" id="L260">        List&lt;String&gt; rows = requirements.stream().map(RequirementView::requirementKey).toList();</span>
+<span class="fc" id="L261">        List&lt;String&gt; columns = mappings.stream().map(CurrentPortfolioElementMappingRow::nodeCode)</span>
+<span class="fc" id="L262">                .distinct().sorted().toList();</span>
+<span class="fc" id="L263">        Map&lt;String, Map&lt;String, Double&gt;&gt; values = initializeRows(rows);</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        for (CurrentPortfolioElementMappingRow mapping : mappings) {</span>
+<span class="fc" id="L265">            String requirementKey = mapping.requirementKey();</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">            double value = mapping.directScore() &gt; 0</span>
+<span class="fc" id="L267">                    ? mapping.directScore() : mapping.relevance() * 100.0;</span>
+<span class="pc" id="L268">            values.computeIfAbsent(requirementKey, ignored -&gt; new LinkedHashMap&lt;&gt;())</span>
+<span class="fc" id="L269">                    .merge(mapping.nodeCode(), value, Math::max);</span>
+<span class="fc" id="L270">        }</span>
+<span class="fc" id="L271">        return immutableMatrix(rows, columns, values);</span>
+    }
+
+    private MatrixView requirementSolutionMatrix(List&lt;RequirementView&gt; requirements,
+                                                 List&lt;ProjectSolutionView&gt; solutions,
+                                                 List&lt;RequirementSolutionLink&gt; links) {
+<span class="fc" id="L277">        List&lt;String&gt; rows = solutions.stream().map(solution -&gt; solution.solution().solutionKey()).toList();</span>
+<span class="fc" id="L278">        List&lt;String&gt; columns = requirements.stream().map(RequirementView::requirementKey).toList();</span>
+<span class="fc" id="L279">        Map&lt;String, Map&lt;String, Double&gt;&gt; values = initializeRows(rows);</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        for (RequirementSolutionLink link : links) {</span>
+<span class="fc" id="L281">            values.computeIfAbsent(</span>
+<span class="fc" id="L282">                            link.getProjectSolution().getSolution().getSolutionKey(),</span>
+<span class="nc" id="L283">                            ignored -&gt; new LinkedHashMap&lt;&gt;())</span>
+<span class="fc" id="L284">                    .put(link.getRequirement().getRequirementKey(), (double) link.getCoveragePercent());</span>
+<span class="fc" id="L285">        }</span>
+<span class="fc" id="L286">        return immutableMatrix(rows, columns, values);</span>
+    }
+
+    private MatrixView solutionProductMatrix(List&lt;ProjectSolutionView&gt; solutions,
+                                             List&lt;SolutionProductCandidate&gt; candidates) {
+<span class="fc" id="L291">        List&lt;String&gt; rows = solutions.stream().map(solution -&gt; solution.solution().solutionKey()).toList();</span>
+<span class="fc" id="L292">        List&lt;String&gt; columns = candidates.stream()</span>
+<span class="fc" id="L293">                .map(candidate -&gt; candidate.getProduct().getProductKey())</span>
+<span class="fc" id="L294">                .distinct().sorted().toList();</span>
+<span class="fc" id="L295">        Map&lt;String, Map&lt;String, Double&gt;&gt; values = initializeRows(rows);</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">        for (SolutionProductCandidate candidate : candidates) {</span>
+<span class="fc" id="L297">            values.computeIfAbsent(</span>
+<span class="fc" id="L298">                            candidate.getProjectSolution().getSolution().getSolutionKey(),</span>
+<span class="nc" id="L299">                            ignored -&gt; new LinkedHashMap&lt;&gt;())</span>
+<span class="fc" id="L300">                    .put(candidate.getProduct().getProductKey(), (double) candidate.getCoveragePercent());</span>
+<span class="fc" id="L301">        }</span>
+<span class="fc" id="L302">        return immutableMatrix(rows, columns, values);</span>
+    }
+
+    private static Map&lt;String, Map&lt;String, Double&gt;&gt; initializeRows(List&lt;String&gt; rows) {
+<span class="fc" id="L306">        Map&lt;String, Map&lt;String, Double&gt;&gt; values = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L307">        rows.forEach(row -&gt; values.put(row, new LinkedHashMap&lt;&gt;()));</span>
+<span class="fc" id="L308">        return values;</span>
+    }
+
+    private static MatrixView immutableMatrix(List&lt;String&gt; rows,
+                                              List&lt;String&gt; columns,
+                                              Map&lt;String, Map&lt;String, Double&gt;&gt; values) {
+<span class="fc" id="L314">        Map&lt;String, Map&lt;String, Double&gt;&gt; immutableValues = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L315">        values.forEach((row, rowValues) -&gt; immutableValues.put(row, Map.copyOf(rowValues)));</span>
+<span class="fc" id="L316">        return new MatrixView(List.copyOf(rows), List.copyOf(columns), Map.copyOf(immutableValues));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

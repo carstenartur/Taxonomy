@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>WorkspaceVerificationAccess.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.service</a> &gt; <span class="el_source">WorkspaceVerificationAccess.java</span></div><h1>WorkspaceVerificationAccess.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.service;
+
+import com.taxonomy.workspace.model.WorkspaceProvisioningStatus;
+import com.taxonomy.workspace.repository.UserWorkspaceRepository;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Holds the catalogue, membership and workspace fences until the evidence ref has been published. */
+@Service
+public class WorkspaceVerificationAccess {
+    private final SystemRepositoryService repositories;
+    private final RepositoryMembershipService memberships;
+    private final UserWorkspaceRepository workspaces;
+    private final WorkspaceVerificationLedger.Actor actors;
+
+    public WorkspaceVerificationAccess(SystemRepositoryService repositories, RepositoryMembershipService memberships,
+<span class="fc" id="L19">            UserWorkspaceRepository workspaces, WorkspaceVerificationLedger.Actor actors) {</span>
+<span class="fc" id="L20">        this.repositories = repositories;</span>
+<span class="fc" id="L21">        this.memberships = memberships;</span>
+<span class="fc" id="L22">        this.workspaces = workspaces;</span>
+<span class="fc" id="L23">        this.actors = actors;</span>
+<span class="fc" id="L24">    }</span>
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Runnable lockForAppend(RepositoryContext context) {
+<span class="fc" id="L28">        String user = context.username();</span>
+<span class="fc" id="L29">        String actor = actors.requireVerificationActor(user);</span>
+<span class="fc" id="L30">        var source = repositories.lockCurrentPublicationSource(context.repositoryId());</span>
+<span class="fc" id="L31">        memberships.lockForRefMutation(context.repositoryId());</span>
+<span class="fc" id="L32">        var workspace = workspaces.findByWorkspaceIdForUpdate(context.workspaceId()).orElseThrow(WorkspaceVerificationAccess::denied);</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">        if (workspace.getProvisioningStatus() != WorkspaceProvisioningStatus.READY</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">                || !context.branch().equals(workspace.getCurrentBranch())</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                || !memberships.canUseWorkspace(source, workspace, user, actor)) throw denied();</span>
+<span class="fc" id="L36">        return () -&gt; {</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">            if (!actor.equals(actors.requireVerificationActor(user))) throw denied();</span>
+<span class="fc" id="L38">        };</span>
+    }
+
+    private static AccessDeniedException denied() {
+<span class="fc" id="L42">        return new AccessDeniedException(&quot;Current permission for the selected workspace is required to record verification&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

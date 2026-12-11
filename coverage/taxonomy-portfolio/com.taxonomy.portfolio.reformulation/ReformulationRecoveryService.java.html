@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReformulationRecoveryService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.reformulation</a> &gt; <span class="el_source">ReformulationRecoveryService.java</span></div><h1>ReformulationRecoveryService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.reformulation;
+
+import com.taxonomy.portfolio.reformulation.ReformulationDtos.Proposal;
+import com.taxonomy.portfolio.reformulation.ReformulationDtos.Run;
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.portfolio.service.PortfolioJsonCodec;
+import com.taxonomy.reformulation.ReformulationDocument;
+import com.taxonomy.reformulation.ReconciliationBudgetFailure;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Short transactions fence every result by database-clock lease and monotonically increasing epoch. */
+@Service
+public class ReformulationRecoveryService {
+<span class="fc" id="L27">    public record Dispatch(Long projectId, Long requirementId, String proposalId, String actor,</span>
+                           WorkspaceContext context, Run run, String endpointHash) {}
+<span class="fc" id="L29">    public record Claim(Dispatch dispatch, String owner, long epoch) {}</span>
+    private final ReformulationService proposals;
+    private final ReformulationControlReader controls;
+    private final ReformulationCheckpointStore checkpoints;
+    private final PortfolioJsonCodec json;
+    private final Duration leaseDuration;
+    private final int maxAttempts;
+    @PersistenceContext private EntityManager em;
+
+    public ReformulationRecoveryService(ReformulationService proposals, ReformulationControlReader controls,
+            ReformulationCheckpointStore checkpoints, PortfolioJsonCodec json,
+            @Value(&quot;${reformulation.recovery.lease-ms:120000}&quot;) long leaseMillis,
+<span class="fc" id="L41">            @Value(&quot;${reformulation.recovery.max-attempts:3}&quot;) int maxAttempts) {</span>
+<span class="pc bpc" id="L42" title="3 of 6 branches missed.">        if (leaseMillis &lt; 1000 || maxAttempts &lt; 1 || maxAttempts &gt; 100)</span>
+<span class="nc" id="L43">            throw new IllegalArgumentException(&quot;Invalid reformulation recovery limits&quot;);</span>
+<span class="fc" id="L44">        this.proposals = proposals; this.controls = controls;</span>
+<span class="fc" id="L45">        this.checkpoints = checkpoints; this.json = json;</span>
+<span class="fc" id="L46">        this.leaseDuration = Duration.ofMillis(leaseMillis); this.maxAttempts = maxAttempts;</span>
+<span class="fc" id="L47">    }</span>
+
+    /** No crash window between recording the user run and making it recoverable. */
+    @Transactional
+    public Dispatch enqueue(Long projectId, Long requirementId, String proposalId, long revision,
+            String provider, String model, String promptVersion, String schemaVersion, String prompt,
+            Map&lt;String,String&gt; reconciliation, String endpointHash, String actor, WorkspaceContext context) {
+<span class="fc" id="L54">        return enqueue(projectId, requirementId, proposalId, revision, provider, model, promptVersion, schemaVersion,</span>
+                prompt, reconciliation, endpointHash, actor, context, null);
+    }
+
+    @Transactional
+    public Dispatch enqueue(Long projectId, Long requirementId, String proposalId, long revision,
+            String provider, String model, String promptVersion, String schemaVersion, String prompt,
+            Map&lt;String,String&gt; reconciliation, String endpointHash, String actor, WorkspaceContext context,
+            com.taxonomy.extension.api.plugin.PluginInvocation providerBinding) {
+<span class="fc" id="L63">        var run = proposals.beginRun(projectId, requirementId, proposalId, revision, provider, model,</span>
+                promptVersion, schemaVersion, prompt, reconciliation, actor, context, providerBinding);
+<span class="fc" id="L65">        var dispatch = new Dispatch(projectId, requirementId, proposalId, run.actor(), context, run, endpointHash);</span>
+<span class="fc" id="L66">        em.persist(new ReformulationRecoveryLease(run.id(), json.write(dispatch)));</span>
+<span class="fc" id="L67">        return dispatch;</span>
+    }
+
+    /** Internal scheduler only; no global job list is exposed to the HTTP layer. */
+    @Transactional(readOnly = true)
+<span class="fc" id="L72">    public List&lt;Dispatch&gt; due(int limit) { return dueAfter(limit, &quot;&quot;); }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;Dispatch&gt; dueAfter(int limit, String afterId) {
+<span class="pc bpc" id="L76" title="2 of 4 branches missed.">        if (limit &lt; 1 || limit &gt; 100) throw new IllegalArgumentException(&quot;Invalid recovery page size&quot;);</span>
+<span class="fc" id="L77">        return em.createQuery(&quot;&quot;&quot;</span>
+                select l.dispatchPayload from ReformulationRecoveryLease l
+                where l.active = true and l.runId &gt; :afterId and (l.leaseUntil is null or l.leaseUntil &lt;= current_timestamp)
+                order by l.runId
+<span class="fc" id="L81">                &quot;&quot;&quot;, String.class).setParameter(&quot;afterId&quot;, afterId).setMaxResults(limit).getResultList().stream()</span>
+<span class="fc" id="L82">                .map(value -&gt; json.read(value, Dispatch.class)).toList();</span>
+    }
+
+    @Transactional
+    public Optional&lt;Claim&gt; claim(Dispatch d, String owner) {
+<span class="pc bpc" id="L87" title="3 of 6 branches missed.">        if (owner == null || owner.isBlank() || owner.length() &gt; 36) throw new IllegalArgumentException(&quot;Invalid lease owner&quot;);</span>
+<span class="fc" id="L88">        var locked = lock(d); var row = locked.lease(); var run = locked.run();</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (!row.active()) return Optional.empty();</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        if (!active(run)) { row.retire(); return Optional.empty(); }</span>
+<span class="fc" id="L91">        Instant now = databaseTime(d.run().id());</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (!row.available(now)) return Optional.empty();</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (row.epoch() &gt;= maxAttempts) {</span>
+<span class="fc" id="L94">            proposals.finishRun(d.projectId(), d.requirementId(), d.proposalId(), run.id(), null,</span>
+<span class="fc" id="L95">                    &quot;RECOVERY_ATTEMPTS_EXHAUSTED&quot;, d.actor(), d.context());</span>
+<span class="fc" id="L96">            row.retire(); return Optional.empty();</span>
+        }
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (run.status().equals(&quot;QUEUED&quot;))</span>
+<span class="fc" id="L99">            proposals.running(d.projectId(), d.requirementId(), d.proposalId(), run.id(), d.actor(), d.context());</span>
+<span class="fc" id="L100">        row.claim(owner, now.plus(leaseDuration));</span>
+<span class="fc" id="L101">        return Optional.of(new Claim(d, owner, row.epoch()));</span>
+    }
+
+    /**
+     * Release a committed claim whose local delivery was retired before admission.
+     * Scope, owner and epoch are checked under the usual DB locks: a stale delivery
+     * cannot release its successor. The run remains recoverable, not failed, and
+     * the fencing epoch and bounded-attempt policy are never reset.
+     */
+    @Transactional
+    public boolean releaseUnadmitted(Claim token) {
+<span class="fc" id="L112">        var locked = lock(token.dispatch());</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (!valid(locked, token)) return false;</span>
+<span class="fc" id="L114">        locked.lease().releaseUnadmitted();</span>
+<span class="fc" id="L115">        return true;</span>
+    }
+
+    /** Reads the exact requested revision, not a newer manual edit encountered after restart. */
+    @Transactional(readOnly = true)
+    public Proposal source(Dispatch d) {
+<span class="fc" id="L121">        var p = proposals.get(d.projectId(), d.requirementId(), d.proposalId(), d.actor(), d.context());</span>
+<span class="fc" id="L122">        return new Proposal(p.id(), p.baseline(), p.creator(), p.createdAt(), p.status(),</span>
+<span class="fc" id="L123">                proposals.revision(d.projectId(), d.requirementId(), d.proposalId(), d.run().sourceRevision(), d.actor(), d.context()));</span>
+    }
+
+    @Transactional
+    public boolean heartbeat(Claim token) {
+<span class="fc" id="L128">        var locked = lock(token.dispatch());</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (!valid(locked, token)) return false;</span>
+<span class="fc" id="L130">        locked.lease().renew(databaseTime(token.dispatch().run().id()).plus(leaseDuration));</span>
+<span class="fc" id="L131">        return true;</span>
+    }
+    @Transactional
+    public Optional&lt;String&gt; checkpoint(Claim token, String kind, String fingerprint) {
+<span class="fc" id="L135">        var locked = require(token);</span>
+<span class="fc" id="L136">        requireRunning(locked);</span>
+<span class="fc" id="L137">        return checkpoints.lookup(locked.proposal().id(), locked.proposal().scopeKey(), kind, fingerprint);</span>
+    }
+    @Transactional
+    public String completeCheckpoint(Claim token, String kind, String fingerprint, String payload) {
+<span class="fc" id="L141">        var locked = require(token);</span>
+<span class="fc" id="L142">        requireRunning(locked);</span>
+<span class="fc" id="L143">        return checkpoints.complete(locked.proposal().id(), locked.proposal().scopeKey(), token.dispatch().run().id(),</span>
+                kind, fingerprint, payload);
+    }
+    @Transactional
+    public boolean finish(Claim token, ReformulationDocument document, String failure) {
+<span class="fc" id="L148">        return finish(token, document, failure, () -&gt; true);</span>
+    }
+
+    /**
+     * Admit finalization only after acquiring authoritative DB locks. The caller's
+     * nonblocking, one-shot permit serializes this decision with local retirement;
+     * it is never evaluated while still waiting for those locks.
+     */
+    @Transactional
+    public boolean finish(Claim token, ReformulationDocument document, String failure,
+            java.util.function.BooleanSupplier admitFinalization) {
+<span class="fc" id="L159">        return finish(token, document, failure, null, admitFinalization);</span>
+    }
+
+    @Transactional
+    public boolean finish(Claim token, ReformulationDocument document, String failure,
+            ReconciliationBudgetFailure detail, java.util.function.BooleanSupplier admitFinalization) {
+<span class="fc" id="L165">        java.util.Objects.requireNonNull(admitFinalization, &quot;Finalization permit is required&quot;);</span>
+<span class="fc" id="L166">        var locked = lock(token.dispatch());</span>
+<span class="fc bfc" id="L167" title="All 4 branches covered.">        if (!valid(locked, token) || !admitFinalization.getAsBoolean()) return false;</span>
+<span class="fc" id="L168">        var d = token.dispatch();</span>
+<span class="fc" id="L169">        proposals.finishRun(d.projectId(), d.requirementId(), d.proposalId(), d.run().id(), document, failure, d.actor(), d.context(), detail);</span>
+<span class="fc" id="L170">        locked.lease().retire(); return true;</span>
+    }
+
+    /** Admission guard for run-owned side effects; joins the caller's short transaction. */
+    @Transactional
+<span class="fc" id="L175">    public void checkActive(Claim token) { require(token); }</span>
+
+    private Locked require(Claim token) {
+<span class="fc" id="L178">        var locked = lock(token.dispatch());</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        if (!valid(locked, token)) throw PortfolioException.conflict(&quot;REFORMULATION_LEASE_LOST&quot;);</span>
+<span class="fc" id="L180">        return locked;</span>
+    }
+    private static void requireRunning(Locked locked) {
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">        if (!&quot;RUNNING&quot;.equals(locked.run().status())) throw PortfolioException.conflict(&quot;REFORMULATION_RUN_NOT_ACTIVE&quot;);</span>
+<span class="fc" id="L184">    }</span>
+    private boolean valid(Locked locked, Claim token) {
+<span class="fc bfc" id="L186" title="All 4 branches covered.">        return active(locked.run()) &amp;&amp; locked.lease().owns(token.owner(), token.epoch(), databaseTime(token.dispatch().run().id()));</span>
+    }
+<span class="fc bfc" id="L188" title="All 4 branches covered.">    private static boolean active(Run run) { return run.status().equals(&quot;RUNNING&quot;) || run.status().equals(&quot;QUEUED&quot;); }</span>
+<span class="fc" id="L189">    private record Locked(ReformulationRecoveryLease lease, Run run, ReformulationControlReader.Identity proposal) {}</span>
+    private Locked lock(Dispatch d) {
+        // Existing authorization and lock order: proposal, then run, then execution ownership.
+<span class="fc" id="L192">        var proposal = controls.lock(d.projectId(), d.requirementId(), d.proposalId(), d.actor(), d.context());</span>
+<span class="fc" id="L193">        var run = controls.lockRun(proposal, d.run().id());</span>
+<span class="fc" id="L194">        var lease = em.find(ReformulationRecoveryLease.class, d.run().id(), LockModeType.PESSIMISTIC_WRITE);</span>
+<span class="pc bpc" id="L195" title="1 of 4 branches missed.">        if (lease == null || !json.read(lease.payload(), Dispatch.class).equals(d))</span>
+<span class="fc" id="L196">            throw PortfolioException.conflict(&quot;REFORMULATION_DISPATCH_CHANGED&quot;);</span>
+<span class="fc" id="L197">        return new Locked(lease, run, proposal);</span>
+    }
+    Instant databaseTime(String runId) {
+<span class="fc" id="L200">        return em.unwrap(org.hibernate.Session.class).doReturningWork(connection -&gt; {</span>
+<span class="fc" id="L201">            String product = connection.getMetaData().getDatabaseProductName();</span>
+<span class="pc bpc" id="L202" title="4 of 5 branches missed.">            String sql = switch (product) {</span>
+<span class="nc" id="L203">                case &quot;PostgreSQL&quot; -&gt; &quot;select clock_timestamp()&quot;;</span>
+<span class="nc" id="L204">                case &quot;Microsoft SQL Server&quot; -&gt; &quot;select SYSDATETIMEOFFSET()&quot;;</span>
+<span class="nc" id="L205">                case &quot;Oracle&quot; -&gt; &quot;select SYSTIMESTAMP from dual&quot;;</span>
+<span class="fc" id="L206">                case &quot;HSQL Database Engine&quot; -&gt; &quot;values (CURRENT_TIMESTAMP)&quot;;</span>
+<span class="nc" id="L207">                default -&gt; throw new java.sql.SQLException(&quot;Unsupported recovery clock database: &quot; + product);</span>
+            };
+<span class="fc" id="L209">            try (var statement = connection.createStatement(); var result = statement.executeQuery(sql)) {</span>
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">                if (!result.next()) throw new java.sql.SQLException(&quot;Recovery database clock missing&quot;);</span>
+                // All four expressions return an offset-aware timestamp. Preserve that offset
+                // when comparing leases or recording usage from instances in different JVM zones.
+<span class="fc" id="L213">                return result.getObject(1, OffsetDateTime.class).toInstant();</span>
+            }
+        });
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

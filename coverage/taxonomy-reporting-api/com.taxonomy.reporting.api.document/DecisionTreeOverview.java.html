@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DecisionTreeOverview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting-api</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.api.document</a> &gt; <span class="el_source">DecisionTreeOverview.java</span></div><h1>DecisionTreeOverview.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.api.document;
+
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.RelationSearchModel;
+import com.taxonomy.reporting.api.decision.DecisionReportScope;
+
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport.*;
+import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.*;
+
+/** Complete, ordered navigation evidence, independent of the leading decision path. */
+public record DecisionTreeOverview(List&lt;DecisionTreeRow&gt; rows, List&lt;String&gt; warnings,
+        @JsonInclude(JsonInclude.Include.NON_NULL) ReviewCounts candidateReview) {
+    public DecisionTreeOverview(List&lt;DecisionTreeRow&gt; rows, List&lt;String&gt; warnings) {
+<span class="fc" id="L17">        this(rows, warnings, null);</span>
+<span class="fc" id="L18">    }</span>
+
+    /** Counts within the exported roots. The admitted denominator is unknown for a subset or a legacy run. */
+    public record ReviewCounts(Integer admitted, int reviewed, int withContributions, int contributions,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) String stopReason,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;String&gt; warnings) {
+        public ReviewCounts(Integer admitted, int reviewed, int withContributions, int contributions) {
+<span class="nc" id="L25">            this(admitted, reviewed, withContributions, contributions, null, List.of());</span>
+<span class="nc" id="L26">        }</span>
+<span class="fc" id="L27">        public ReviewCounts {</span>
+<span class="pc bpc" id="L28" title="1 of 4 branches missed.">            stopReason = stopReason == null || stopReason.isBlank() ? null : stopReason;</span>
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">            warnings = warnings == null ? List.of() : List.copyOf(warnings);</span>
+<span class="fc" id="L30">        }</span>
+        public List&lt;String&gt; diagnostics(boolean german) {
+<span class="fc" id="L32">            var result = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">            if (stopReason != null) result.add((german ? &quot;Abbruchgrund der Kandidatenprüfung: &quot; : &quot;Candidate review stop reason: &quot;) + stopReason);</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">            for (var warning : warnings)</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                result.add((german ? &quot;Hinweis aus der Kandidatenprüfung: &quot; : &quot;Candidate review warning: &quot;) + warning);</span>
+<span class="fc" id="L36">            return result;</span>
+        }
+
+        public String summary(boolean de) {
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">            String total = admitted == null ? &quot;&quot; : (de ? &quot; von &quot; : &quot; of &quot;) + admitted;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            int counted = admitted == null ? reviewed : admitted;</span>
+<span class="pc bpc" id="L42" title="3 of 4 branches missed.">            String candidates = de ? (counted == 1 ? &quot; Kandidat geprüft&quot; : &quot; Kandidaten geprüft&quot;)</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                    : (counted == 1 ? &quot; candidate reviewed&quot; : &quot; candidates reviewed&quot;);</span>
+<span class="pc bpc" id="L44" title="3 of 4 branches missed.">            String countLabel = de ? (contributions == 1 ? &quot; Beitrag&quot; : &quot; Beiträge&quot;)</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">                    : (contributions == 1 ? &quot; contribution&quot; : &quot; contributions&quot;);</span>
+<span class="fc" id="L46">            return reviewed + total + candidates + &quot; · &quot; + withContributions</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">                    + (de ? &quot; mit Beitrag · &quot; : &quot; with contributions · &quot;) + contributions + countLabel;</span>
+        }
+    }
+
+<span class="fc" id="L51">    public enum State {</span>
+<span class="fc" id="L52">        ASSESSED(&quot;Fachlich beurteilt&quot;, &quot;Requirement assessed&quot;),</span>
+<span class="fc" id="L53">        CONTEXT(&quot;Katalogpfad&quot;, &quot;Catalogue path&quot;), SUPPORTED(&quot;Beitrag belegt&quot;, &quot;Contribution supported&quot;),</span>
+<span class="fc" id="L54">        CONDITIONAL(&quot;Beitrag mit Bedingung&quot;, &quot;Conditional contribution&quot;), QUESTIONED(&quot;Offene Frage&quot;, &quot;Open question&quot;),</span>
+<span class="fc" id="L55">        NO_CONTRIBUTION(&quot;Geprüft ohne Beitrag&quot;, &quot;Reviewed without contribution&quot;), UNRESOLVED(&quot;Prüfergebnis offen&quot;, &quot;Review unresolved&quot;),</span>
+<span class="fc" id="L56">        RELATED(&quot;Geprüfte Beziehung&quot;, &quot;Verified relationship&quot;),</span>
+<span class="fc" id="L57">        STOPPED(&quot;Auswahl endet auf dieser Ebene&quot;, &quot;Selection ends at this level&quot;),</span>
+<span class="fc" id="L58">        CHILDREN_OPEN(&quot;Prüfung der Kinder offen&quot;, &quot;Child assessment open&quot;),</span>
+<span class="fc" id="L59">        WEIGHT_UNKNOWN(&quot;Effektive Relevanz offen&quot;, &quot;Effective relevance unknown&quot;);</span>
+        private final String de;
+        private final String en;
+<span class="fc" id="L62">        State(String de, String en) { this.de = de; this.en = en; }</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        public String label(boolean german) { return german ? de : en; }</span>
+    }
+
+<span class="fc" id="L66">    public record Contribution(String text, String quote, String condition) {}</span>
+    /** Source-bound catalogue applicability, distinct from the model's relationship condition. */
+<span class="fc" id="L68">    public record CatalogueCondition(String hypothesisId, String preparationId, int conditionIndex, String condition,</span>
+            RelationSearchModel.Applicability disposition, String quote, String rationale) {}
+    public record Relation(String source, String type, String target, String quote, String condition, String necessity,
+                           String rationale, String alternativeGroup,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) String contributionSource,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) String contributionCondition,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;CatalogueCondition&gt; catalogueConditions) {
+<span class="fc" id="L75">        public Relation {</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">            catalogueConditions = catalogueConditions == null ? List.of() : List.copyOf(catalogueConditions);</span>
+<span class="fc" id="L77">        }</span>
+
+        String qualifier(boolean german) {
+<span class="pc bpc" id="L80" title="3 of 4 branches missed.">            String kind = switch (Objects.toString(necessity, &quot;&quot;)) {</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                case &quot;REQUIRED&quot; -&gt; german ? &quot;erforderlich&quot; : &quot;required&quot;;</span>
+<span class="nc" id="L82">                case &quot;OPTIONAL&quot; -&gt; &quot;optional&quot;;</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">                case &quot;ALTERNATIVE&quot; -&gt; german ? &quot;Alternative&quot; : &quot;alternative&quot;;</span>
+<span class="nc" id="L84">                default -&gt; Objects.toString(necessity, &quot;&quot;);</span>
+            };
+<span class="pc bpc" id="L86" title="2 of 4 branches missed.">            return alternativeGroup == null || alternativeGroup.isBlank() ? kind : kind + &quot; · &quot; + alternativeGroup;</span>
+        }
+    }
+    public record Finding(State state, Double suitability, String rationale, String question,
+                          List&lt;Contribution&gt; contributions, List&lt;Relation&gt; relationships,
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;RequirementNodeAssessment&gt; assessments,
+                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;RelationSearchModel.Unfinished&gt; openRelationships) {
+        public Finding(State state, Double suitability, String rationale, String question, List&lt;Contribution&gt; contributions, List&lt;Relation&gt; relationships) {
+<span class="fc" id="L94">            this(state, suitability, rationale, question, contributions, relationships, List.of(), List.of());</span>
+<span class="fc" id="L95">        }</span>
+
+        public Finding withUnknownWeight(double rawSuitability) {
+<span class="fc" id="L98">            return new Finding(state, rawSuitability, rationale, question, contributions, relationships, assessments, openRelationships);</span>
+        }
+
+        public Finding withAssessments(List&lt;RequirementNodeAssessment&gt; values) {
+<span class="fc" id="L102">            return new Finding(state, suitability, rationale, question, contributions, relationships, values, openRelationships);</span>
+        }
+
+        public Finding withOpenRelationships(List&lt;RelationSearchModel.Unfinished&gt; questions) {
+<span class="fc" id="L106">            return new Finding(state, suitability, rationale, question, contributions, relationships, assessments, questions);</span>
+        }
+
+<span class="fc" id="L109">        public Finding {</span>
+<span class="fc" id="L110">            Objects.requireNonNull(state);</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">            openRelationships = openRelationships == null ? List.of() : List.copyOf(openRelationships);</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">            assessments = assessments == null ? List.of() : List.copyOf(assessments);</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">            contributions = contributions == null ? List.of() : List.copyOf(contributions);</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">            relationships = relationships == null ? List.of() : List.copyOf(relationships);</span>
+<span class="fc" id="L115">        }</span>
+<span class="fc" id="L116">        public Finding(State state) { this(state, null, null, null, List.of(), List.of()); }</span>
+
+        public String label(boolean german) {
+<span class="fc bfc" id="L119" title="All 2 branches covered.">            String status = suitability == null ? state.label(german)</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">                    : (german ? &quot;Eignung &quot; : &quot;Suitability &quot;) + com.taxonomy.dto.AnalysisPercentages.display(suitability)</span>
+<span class="fc" id="L121">                            + &quot; · &quot; + State.WEIGHT_UNKNOWN.label(german)</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                            + (state == State.WEIGHT_UNKNOWN ? &quot;&quot; : &quot; · &quot; + state.label(german));</span>
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">            return openRelationships.isEmpty() || state == State.QUESTIONED ? status</span>
+<span class="nc bnc" id="L124" title="All 2 branches missed.">                    : status + (german ? &quot; · Offene Beziehungsfrage&quot; : &quot; · Open relationship question&quot;);</span>
+        }
+
+        public String evidenceText(boolean german) {
+<span class="fc" id="L128">            var parts = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L129" title="1 of 4 branches missed.">            if (rationale != null &amp;&amp; !rationale.isBlank()) parts.add(rationale);</span>
+<span class="pc bpc" id="L130" title="1 of 4 branches missed.">            if (question != null &amp;&amp; !question.isBlank()) parts.add(question);</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">            for (var contribution : contributions) {</span>
+<span class="fc" id="L132">                parts.add(contribution.text() + &quot; · “&quot; + contribution.quote() + &quot;”&quot;</span>
+<span class="fc" id="L133">                        + conditionText(contribution.condition(), german));</span>
+<span class="fc" id="L134">            }</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            for (var relation : relationships) {</span>
+<span class="fc" id="L136">                String qualifier = relation.qualifier(german);</span>
+<span class="fc" id="L137">                parts.add(relation.source() + &quot; → &quot; + relation.type() + &quot; → &quot; + relation.target()</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">                        + (qualifier.isEmpty() ? &quot;&quot; : &quot; (&quot; + qualifier + &quot;)&quot;)</span>
+<span class="fc" id="L139">                        + &quot; · “&quot; + relation.quote() + &quot;”&quot; + conditionText(relation.condition(), german)</span>
+<span class="pc bpc" id="L140" title="2 of 4 branches missed.">                        + (relation.contributionCondition() == null || relation.contributionCondition().isBlank() ? &quot;&quot;</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">                                : (german ? &quot; · Bedingung des Quellbeitrags&quot; : &quot; · Source contribution condition&quot;)</span>
+<span class="fc" id="L142">                                        + &quot; (&quot; + relation.contributionSource() + &quot;): &quot; + relation.contributionCondition())</span>
+<span class="pc bpc" id="L143" title="2 of 4 branches missed.">                        + (relation.rationale() == null || relation.rationale().isBlank() ? &quot;&quot; : &quot; · &quot; + relation.rationale()));</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">                for (var check : relation.catalogueConditions()) {</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">                    parts.add((german ? &quot;Geprüfte Katalogbedingung&quot; : &quot;Verified catalogue condition&quot;)</span>
+<span class="fc" id="L146">                            + &quot; (&quot; + check.hypothesisId() + &quot; / &quot; + check.preparationId() + &quot;): &quot; + check.condition()</span>
+<span class="fc" id="L147">                            + &quot; · “&quot; + check.quote() + &quot;” · &quot; + check.rationale());</span>
+<span class="fc" id="L148">                }</span>
+<span class="fc" id="L149">            }</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">            for (var work : openRelationships) {</span>
+<span class="pc bpc" id="L151" title="1 of 4 branches missed.">                String owner = work.questionOwner() == null ? &quot;&quot; : switch (work.questionOwner()) {</span>
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">                    case ARCHITECTURE -&gt; german ? &quot; · Architektur&quot; : &quot; · Architecture&quot;;</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">                    case REQUIREMENT_AUTHOR -&gt; german ? &quot; · Anforderungsverfasser&quot; : &quot; · Requirement author&quot;;</span>
+                };
+<span class="pc bpc" id="L155" title="1 of 4 branches missed.">                String direction = work.direction() == null ? &quot;&quot; : work.direction() == RelationSearchModel.Direction.INCOMING</span>
+<span class="pc bpc" id="L156" title="2 of 4 branches missed.">                        ? (german ? &quot; · eingehend&quot; : &quot; · incoming&quot;) : (german ? &quot; · ausgehend&quot; : &quot; · outgoing&quot;);</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">                parts.add((german ? &quot;Offene Beziehungsfrage&quot; : &quot;Open relationship question&quot;) + &quot; · &quot; + work.sourceId()</span>
+<span class="pc bpc" id="L158" title="2 of 4 branches missed.">                        + (work.type() == null || work.type().isBlank() ? &quot;&quot; : &quot; · &quot; + work.type()) + direction</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                        + (work.targets().isEmpty() ? &quot;&quot; : &quot; · &quot; + String.join(&quot;, &quot;, work.targets())) + owner + &quot;: &quot; + work.question()</span>
+<span class="pc bpc" id="L160" title="2 of 4 branches missed.">                        + (work.reason() == null || work.reason().isBlank() ? &quot;&quot; : &quot; · &quot; + work.reason()));</span>
+
+<span class="fc" id="L162">            }</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            for (var assessment : assessments) {</span>
+<span class="pc bpc" id="L164" title="4 of 5 branches missed.">                String status = switch (assessment.evidenceStatus()) {</span>
+<span class="nc" id="L165">                    case SUPPORTED -&gt; State.SUPPORTED.label(german);</span>
+<span class="fc" id="L166">                    case UNRESOLVED -&gt; State.UNRESOLVED.label(german);</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">                    case CONFLICT -&gt; german ? &quot;Widerspruch&quot; : &quot;Conflict&quot;;</span>
+<span class="nc bnc" id="L168" title="All 2 branches missed.">                    case NOT_APPLICABLE -&gt; german ? &quot;Nicht anwendbar&quot; : &quot;Not applicable&quot;;</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">                    case OUT_OF_SCOPE -&gt; german ? &quot;Außerhalb des Umfangs&quot; : &quot;Out of scope&quot;;</span>
+                };
+<span class="fc" id="L171">                parts.add(status + &quot; · &quot; + assessment.rationale()</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">                        + (assessment.requirementQuote().isBlank() ? &quot;&quot; : &quot; · “&quot; + assessment.requirementQuote() + &quot;”&quot;)</span>
+<span class="fc" id="L173">                        + conditionText(assessment.condition(), german));</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">                if (!assessment.question().isBlank()) parts.add(assessment.question());</span>
+<span class="fc" id="L175">            }</span>
+<span class="fc" id="L176">            return String.join(&quot;\n&quot;, parts);</span>
+        }
+
+        private static String conditionText(String condition, boolean german) {
+<span class="pc bpc" id="L180" title="2 of 6 branches missed.">            return condition == null || condition.isBlank() ? &quot;&quot; : (german ? &quot; · Bedingung: &quot; : &quot; · Condition: &quot;) + condition;</span>
+        }
+    }
+
+<span class="fc" id="L184">    public DecisionTreeOverview {</span>
+<span class="fc" id="L185">        rows = List.copyOf(rows);</span>
+<span class="fc" id="L186">        warnings = List.copyOf(warnings);</span>
+<span class="fc" id="L187">    }</span>
+
+<span class="fc" id="L189">    public record DecisionTreeRow(</span>
+            int depth,
+            String code,
+            String title,
+            Double score,
+            Disposition disposition,
+            Integer chapterNumber,
+            String bookmark,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Assignment responsibility,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Finding finding) {
+        public DecisionTreeRow(int depth, String code, String title, Double score, Disposition disposition,
+                Integer chapterNumber, String bookmark, Assignment responsibility) {
+<span class="fc" id="L201">            this(depth, code, title, score, disposition, chapterNumber, bookmark, responsibility, null);</span>
+<span class="fc" id="L202">        }</span>
+        public DecisionTreeRow(int depth, String code, String title, Double score, Disposition disposition,
+                Integer chapterNumber, String bookmark) {
+<span class="fc" id="L205">            this(depth, code, title, score, disposition, chapterNumber, bookmark, null);</span>
+<span class="fc" id="L206">        }</span>
+    }
+
+    public DecisionTreeOverview withResponsibilities(Map&lt;String, Assignment&gt; assignments) {
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (assignments.isEmpty()) return this;</span>
+<span class="fc" id="L211">        return new DecisionTreeOverview(rows.stream().map(row -&gt; new DecisionTreeRow(row.depth(), row.code(),</span>
+<span class="fc" id="L212">                row.title(), row.score(), row.disposition(), row.chapterNumber(), row.bookmark(), assignments.get(row.code()), row.finding()))</span>
+<span class="fc" id="L213">                .toList(), warnings, candidateReview);</span>
+    }
+
+    public Map&lt;String, Assignment&gt; responsibilitiesByCode() {
+<span class="fc" id="L217">        var assignments = new LinkedHashMap&lt;String, Assignment&gt;();</span>
+<span class="fc bfc" id="L218" title="All 4 branches covered.">        for (var row : rows) if (row.responsibility() != null) assignments.put(row.code(), row.responsibility());</span>
+<span class="fc" id="L219">        return assignments;</span>
+    }
+
+    public static String bookmark(DecisionChapter chapter) {
+<span class="fc" id="L223">        String code = chapter.parentCode().replaceAll(&quot;[^A-Za-z0-9_]&quot;, &quot;_&quot;);</span>
+        // Chapter numbers are unique; truncation cannot collide even for non-Latin codes.
+<span class="fc" id="L225">        return &quot;decision_chapter_&quot;</span>
+<span class="fc" id="L226">                + chapter.number()</span>
+                + &quot;_&quot;
+<span class="fc" id="L228">                + code.substring(0, Math.min(12, code.length()));</span>
+    }
+
+    /** Compatibility factory; new producers can supply the frozen rows directly. */
+    public static DecisionTreeOverview from(List&lt;DecisionChapter&gt; chapters) {
+<span class="fc" id="L233">        return com.taxonomy.reporting.api.decision.DecisionReportScope.legacy(chapters).decisionTree();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ExternalVerificationEvidence.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.workbench</a> &gt; <span class="el_source">ExternalVerificationEvidence.java</span></div><h1>ExternalVerificationEvidence.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.workbench;
+
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.DocumentAst;
+import com.taxonomy.dsl.serializer.TaxDslSerializer;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.portfolio.workbench.SourceCoverageManifest.ExternalVerification;
+import com.taxonomy.portfolio.workbench.SourceCoverageManifest.RecordExternalVerification;
+import com.taxonomy.portfolio.workbench.SourceCoverageManifest.RequirementVersion;
+import com.taxonomy.portfolio.workbench.SourceCoverageManifest.VerificationFreshness;
+import com.taxonomy.portfolio.workbench.SourceCoverageManifest.VerificationOutcome;
+import com.taxonomy.portfolio.workbench.SourceCoverageManifest.VerificationStaleness;
+import com.taxonomy.workspace.service.WorkspaceVerificationLedger.Entry;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/** Versioned payload and applicability rules for a result declared from outside Taxonomy. */
+record ExternalVerificationEvidence(int schemaVersion, String snapshotId, Long requirementVersionId,
+                                    int requirementVersionNumber, String requirementSha256, String semanticRequirementId,
+                                    String modelId, String allocationSha256, VerificationOutcome outcome,
+                                    String tool, String evidenceReference) {
+<span class="fc" id="L25">    private static final TaxDslSerializer SERIALIZER = new TaxDslSerializer();</span>
+
+<span class="fc" id="L27">    ExternalVerificationEvidence {</span>
+<span class="pc bpc" id="L28" title="5 of 10 branches missed.">        if (schemaVersion != 1 || snapshotId == null || requirementVersionId == null || requirementVersionId &lt;= 0</span>
+<span class="pc bpc" id="L29" title="2 of 4 branches missed.">                || requirementVersionNumber &lt;= 0 || !digest(requirementSha256) || semanticRequirementId == null</span>
+<span class="pc bpc" id="L30" title="2 of 4 branches missed.">                || !digest(allocationSha256) || outcome == null) {</span>
+<span class="nc" id="L31">            throw new IllegalArgumentException(&quot;Invalid external verification evidence&quot;);</span>
+        }
+<span class="fc" id="L33">        modelId = modelId(modelId);</span>
+<span class="fc" id="L34">        tool = required(tool, &quot;tool&quot;, 160);</span>
+<span class="fc" id="L35">        evidenceReference = required(evidenceReference, &quot;evidenceReference&quot;, 1000);</span>
+<span class="fc" id="L36">    }</span>
+
+    static ExternalVerificationEvidence capture(RecordExternalVerification request, String snapshot,
+                                                 RequirementVersion requirement, Map&lt;String, BlockAst&gt; blocks) {
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (request.outcome() == null) throw PortfolioException.validation(&quot;outcome is required&quot;);</span>
+<span class="fc" id="L41">        String model = modelId(request.modelId());</span>
+<span class="fc" id="L42">        String hash = fingerprint(blocks, requirement.semanticRequirementId(), model);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (hash == null) throw PortfolioException.conflict(&quot;The model ID must be allocated to the exact requirement at this checkpoint&quot;);</span>
+<span class="fc" id="L44">        return new ExternalVerificationEvidence(1, snapshot, requirement.versionId(), requirement.versionNumber(),</span>
+<span class="fc" id="L45">                requirement.contentSha256(), requirement.semanticRequirementId(), model, hash, request.outcome(),</span>
+<span class="fc" id="L46">                request.tool(), request.evidenceReference());</span>
+    }
+
+    ExternalVerification at(Entry entry, RequirementVersion requirement, Map&lt;String, BlockAst&gt; blocks) {
+<span class="fc" id="L50">        var stale = staleness(requirement, blocks);</span>
+<span class="fc" id="L51">        return new ExternalVerification(entry.id(), entry.checkpoint(), snapshotId, requirementVersionId,</span>
+                requirementVersionNumber, requirementSha256, semanticRequirementId, modelId, allocationSha256, outcome,
+<span class="fc" id="L53">                tool, evidenceReference, entry.actor(), entry.recordedAt(),</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                stale == null ? VerificationFreshness.CURRENT : VerificationFreshness.STALE, stale);</span>
+    }
+
+    private VerificationStaleness staleness(RequirementVersion requirement, Map&lt;String, BlockAst&gt; blocks) {
+        // The business version and its content survive database ID remapping on a full history restore.
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        if (requirementVersionNumber != requirement.versionNumber()</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                || !requirementSha256.equals(requirement.contentSha256())</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">                || !Objects.equals(semanticRequirementId, requirement.semanticRequirementId())) {</span>
+<span class="fc" id="L62">            return VerificationStaleness.REQUIREMENT_VERSION_CHANGED;</span>
+        }
+<span class="fc" id="L64">        String hash = fingerprint(blocks, semanticRequirementId, modelId);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (hash == null) return VerificationStaleness.MODEL_ALLOCATION_MISSING;</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        return allocationSha256.equals(hash) ? null : VerificationStaleness.MODEL_ALLOCATION_CHANGED;</span>
+    }
+
+    private static String fingerprint(Map&lt;String, BlockAst&gt; blocks, String requirement, String model) {
+<span class="fc" id="L70">        BlockAst element = blocks.get(&quot;element:&quot; + model);</span>
+<span class="fc" id="L71">        BlockAst mapping = blocks.get(&quot;mapping:&quot; + requirement + &quot; -&gt; &quot; + model);</span>
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        if (element == null || mapping == null) return null;</span>
+        // Canonical blocks omit comments, spacing and every unrelated model or view.
+<span class="fc" id="L74">        return StableIdentityHash.sha256(SERIALIZER.serialize(new DocumentAst(null, List.of(element, mapping))));</span>
+    }
+
+<span class="pc bpc" id="L77" title="2 of 4 branches missed.">    private static boolean digest(String value) { return value != null &amp;&amp; value.matches(&quot;[0-9a-f]{64}&quot;); }</span>
+
+    private static String modelId(String value) {
+<span class="fc" id="L80">        String normalized = required(value, &quot;modelId&quot;, 200);</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (!normalized.matches(&quot;[A-Za-z0-9][A-Za-z0-9._-]{0,199}&quot;)) {</span>
+<span class="nc" id="L82">            throw PortfolioException.validation(&quot;modelId must be an exact semantic element ID&quot;);</span>
+        }
+<span class="fc" id="L84">        return normalized;</span>
+    }
+
+    private static String required(String value, String field, int maximum) {
+<span class="pc bpc" id="L88" title="4 of 8 branches missed.">        if (value == null || value.isBlank() || value.length() &gt; maximum || value.chars().anyMatch(Character::isISOControl)) {</span>
+<span class="nc" id="L89">            throw PortfolioException.validation(field + &quot; must contain 1 to &quot; + maximum + &quot; characters without control characters&quot;);</span>
+        }
+<span class="fc" id="L91">        return value.strip();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

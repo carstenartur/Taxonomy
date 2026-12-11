@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DslWorkspaceReadAdapter.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.storage</a> &gt; <span class="el_source">DslWorkspaceReadAdapter.java</span></div><h1>DslWorkspaceReadAdapter.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.storage;
+
+import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.WorkspaceDslReadPort;
+import org.eclipse.jgit.errors.IncorrectObjectTypeException;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/** Adapts exact DSL/branch reads without normalizing missing files to empty DSL. */
+@Component
+public final class DslWorkspaceReadAdapter implements WorkspaceDslReadPort {
+
+    private final DslGitRepositoryFactory repositories;
+
+<span class="fc" id="L25">    public DslWorkspaceReadAdapter(DslGitRepositoryFactory repositories) {</span>
+<span class="fc" id="L26">        this.repositories = Objects.requireNonNull(repositories, &quot;repositories&quot;);</span>
+<span class="fc" id="L27">    }</span>
+
+    @Override
+    public RepositoryRead openRead(RepositoryContext context) {
+<span class="fc" id="L31">        Objects.requireNonNull(context, &quot;context&quot;);</span>
+<span class="fc" id="L32">        return new BoundRead(repositories.resolveRepository(context), context.branch());</span>
+    }
+
+    private static final class BoundRead implements RepositoryRead {
+        private final DslGitRepository repository;
+        private final String branch;
+<span class="fc" id="L38">        private final ExpectedHeadDslCommitter verifier = new ExpectedHeadDslCommitter();</span>
+
+<span class="fc" id="L40">        private BoundRead(DslGitRepository repository, String branch) {</span>
+<span class="fc" id="L41">            this.repository = Objects.requireNonNull(repository, &quot;repository&quot;);</span>
+<span class="fc" id="L42">            this.branch = branch;</span>
+<span class="fc" id="L43">        }</span>
+
+        @Override
+        public String currentHead() throws IOException {
+<span class="fc" id="L47">            return repository.getHeadCommit(branch);</span>
+        }
+
+        @Override
+        public Optional&lt;String&gt; dslAtCommit(String commitId) throws IOException {
+<span class="fc" id="L52">            Objects.requireNonNull(commitId, &quot;commitId&quot;);</span>
+<span class="fc" id="L53">            return Optional.ofNullable(repository.getDslAtCommit(commitId));</span>
+        }
+
+        @Override
+        public String verifyExpectedHead(String expectedHeadCommit) throws IOException {
+<span class="fc" id="L58">            return verifier.verifyExpectedHead(repository, branch, expectedHeadCommit);</span>
+        }
+
+        @Override
+        public CommitMetadata commitMetadata(String commitId) throws IOException {
+<span class="fc" id="L63">            try (var walk = new RevWalk(repository.getGitRepository())) {</span>
+<span class="fc" id="L64">                RevCommit commit = exactCommit(walk, commitId);</span>
+<span class="fc" id="L65">                return new CommitMetadata(commit.getShortMessage(), commit.getAuthorIdent().getName(),</span>
+<span class="fc" id="L66">                        commit.getFullMessage(), Arrays.stream(commit.getParents()).map(RevCommit::name).toList());</span>
+            }
+        }
+
+        @Override
+        public List&lt;CommitRelationship&gt; relationshipsTo(String descendantCommitId,
+                                                        List&lt;String&gt; candidateCommitIds) throws IOException {
+<span class="fc" id="L73">            Objects.requireNonNull(candidateCommitIds, &quot;candidateCommitIds&quot;);</span>
+<span class="fc" id="L74">            try (var walk = new RevWalk(repository.getGitRepository())) {</span>
+<span class="fc" id="L75">                RevCommit descendant = exactCommit(walk, descendantCommitId);</span>
+<span class="fc" id="L76">                List&lt;CommitRelationship&gt; relationships = new ArrayList&lt;&gt;(candidateCommitIds.size());</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                for (String candidate : candidateCommitIds) {</span>
+<span class="fc" id="L78">                    relationships.add(relationship(walk, descendant, candidate));</span>
+<span class="fc" id="L79">                }</span>
+<span class="fc" id="L80">                return List.copyOf(relationships);</span>
+            }
+        }
+
+        private static CommitRelationship relationship(RevWalk walk, RevCommit descendant, String candidateId) {
+            try {
+<span class="fc" id="L86">                RevCommit candidate = exactCommit(walk, candidateId);</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                if (candidate.equals(descendant)) {</span>
+<span class="fc" id="L88">                    return CommitRelationship.SAME;</span>
+                }
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                return walk.isMergedInto(candidate, descendant)</span>
+<span class="fc" id="L91">                        ? CommitRelationship.ANCESTOR : CommitRelationship.UNRELATED;</span>
+<span class="fc" id="L92">            } catch (IOException | IllegalArgumentException error) {</span>
+<span class="fc" id="L93">                return CommitRelationship.UNAVAILABLE;</span>
+            }
+        }
+
+        private static RevCommit exactCommit(RevWalk walk, String commitId) throws IOException {
+<span class="fc" id="L98">            ObjectId id = ObjectId.fromString(WorkspaceDslReadPort.normalizeCommitId(commitId));</span>
+<span class="fc" id="L99">            RevCommit commit = walk.parseCommit(id);</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">            if (!id.equals(commit)) throw new IncorrectObjectTypeException(id, Constants.OBJ_COMMIT);</span>
+<span class="fc" id="L101">            return commit;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

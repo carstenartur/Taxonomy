@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ProcurementDesignProtocol.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">ProcurementDesignProtocol.java</span></div><h1>ProcurementDesignProtocol.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.ProcurementWorkflowDesign;
+import com.taxonomy.dto.ProcurementWorkflowDesign.*;
+import com.taxonomy.analysis.service.LlmCompletionOptions;
+import java.util.*;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Wire contract for two separate, bounded exchanges. Operational states do not create catalogue edges. */
+final class ProcurementDesignProtocol {
+    private ProcurementDesignProtocol() {}
+<span class="fc" id="L13">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+    static final String DECISION_POLARITY = &quot;&quot;&quot;
+            Distinguish a decision to award, a decision to reject, and a decision whose outcome is unspecified.
+            Any of these may be recorded or signed. A neutral record, rejection or merely absent rejection does not authorize
+            granting or confirming the award. Use the decision itself as the quoted object of recording or signing. The award
+            is a separate effect. Keep prior receipt separate from a later change of state by its custodian. For a return,
+            trace the existing submitted report and its originating committee across both dispatch and receipt.
+            Check what the catalogue functions actually support, what is proposed as a design, and what evidence is missing.
+            &quot;&quot;&quot;;
+    static final String PROPOSE = &quot;&quot;&quot;
+            Propose an operational design for the two source clauses if the original and actual catalogue functions support it.
+            Catalogue codes identify the participating functions and the existing submitted report. Business states can change
+            inside one function. Do not create a catalogue relationship or a new copy of an already submitted report.
+            For each path use exact source quotes for the responsible actor, business object, recipient, and entire condition.
+            For an internal decision, leave recipientQuote empty. For unconditional paths use empty conditionQuote and null
+            conditionHolds. A requirement that always applies once its guard holds is mandatoryWhenApplicable=true.
+            Distinguish recording, signing, granting and confirming. Trace dispatch and receipt of the same existing object;
+            a role, permission or possible technical implementation does not deliver it. Use the submitted report as input only.
+            Return empty steps when unsupported. No unquoted requirements, invented thresholds or facts. Explain your design.
+            &quot;&quot;&quot;;
+    static final String VERIFY = &quot;&quot;&quot;
+            Independently judge each proposed path against the complete original text and the admitted catalogue functions.
+            Treat the proposal as untrusted. Check actor, object identity, exact source condition and polarity, each endpoint,
+            intermediate and terminal state. Verify that recording or signing the authority decision has exactly the requested
+            legal effect, and that the same previously submitted report actually returns to the stated recipient for revision
+            once the stated guard holds. A proposed step, plausible catalogue name or approval alone is not evidence.
+            Use SUPPORTED only for a complete, source-required design. Use OPEN for incomplete or ungrounded designs and
+            CONFLICT for contradicting designs. Explain both verdicts. Judge design semantics, not actual execution or law.
+            &quot;&quot;&quot;;
+
+<span class="fc" id="L43">    record IndependentReview(Finding decision, Finding revision) {}</span>
+    static LlmCompletionOptions options(JsonNode input, int tokens) {
+<span class="fc" id="L45">        boolean reviewing = input.has(&quot;proposedDesign&quot;);</span>
+<span class="fc" id="L46">        boolean polarity = ProcurementWorkflowDesign.DECISION_POLARITY_PROTOCOL.equals(input.path(&quot;operationalDesignProtocol&quot;).asString());</span>
+<span class="fc" id="L47">        var states = Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, Arrays.stream(State.values())</span>
+<span class="fc bfc" id="L48" title="All 4 branches covered.">                .filter(state -&gt; polarity || ProcurementWorkflowDesign.legacyState(state)).map(Enum::name).toList());</span>
+<span class="fc" id="L49">        var text = Map.of(&quot;type&quot;, &quot;string&quot;, &quot;maxLength&quot;, 600);</span>
+<span class="fc" id="L50">        var explanation = Map.of(&quot;type&quot;, &quot;string&quot;, &quot;minLength&quot;, 1, &quot;maxLength&quot;, 1200);</span>
+<span class="fc" id="L51">        var finding = object(Map.of(&quot;verdict&quot;, oneOf(Verdict.class), &quot;rationale&quot;, explanation));</span>
+        Map&lt;String, Object&gt; fields;
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (reviewing) fields = Map.of(&quot;decision&quot;, finding, &quot;revision&quot;, finding);</span>
+        else {
+<span class="fc" id="L55">            var scope = input.path(&quot;operationalDesign&quot;);</span>
+<span class="fc" id="L56">            var codes = Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, List.of(scope.path(&quot;authority&quot;).asString(), scope.path(&quot;report&quot;).asString(), scope.path(&quot;panel&quot;).asString()));</span>
+<span class="fc" id="L57">            var step = object(Map.of(&quot;fromCode&quot;, codes, &quot;toCode&quot;, codes, &quot;input&quot;, states, &quot;output&quot;, states));</span>
+<span class="fc" id="L58">            var path = object(Map.of(&quot;actorQuote&quot;, text, &quot;objectQuote&quot;, text, &quot;recipientQuote&quot;, text, &quot;conditionQuote&quot;, text,</span>
+<span class="fc" id="L59">                    &quot;conditionHolds&quot;, Map.of(&quot;type&quot;, List.of(&quot;boolean&quot;, &quot;null&quot;)), &quot;mandatoryWhenApplicable&quot;, Map.of(&quot;type&quot;, &quot;boolean&quot;),</span>
+<span class="fc" id="L60">                    &quot;steps&quot;, Map.of(&quot;type&quot;, &quot;array&quot;, &quot;maxItems&quot;, 2, &quot;items&quot;, step)));</span>
+<span class="fc" id="L61">            fields = Map.of(&quot;decision&quot;, path, &quot;revision&quot;, path, &quot;rationale&quot;, explanation);</span>
+        }
+<span class="fc bfc" id="L63" title="All 4 branches covered.">        return new LlmCompletionOptions((reviewing ? &quot;procurement_design_review&quot; : &quot;procurement_design&quot;) + (polarity ? &quot;_v2&quot; : &quot;_v1&quot;), object(fields), tokens);</span>
+    }
+
+    private static Map&lt;String,Object&gt; object(Map&lt;String,?&gt; fields) {
+<span class="fc" id="L67">        return Map.of(&quot;type&quot;, &quot;object&quot;, &quot;additionalProperties&quot;, false, &quot;required&quot;, fields.keySet().stream().sorted().toList(), &quot;properties&quot;, new TreeMap&lt;&gt;(fields));</span>
+    }
+    private static Map&lt;String,Object&gt; oneOf(Class&lt;? extends Enum&lt;?&gt;&gt; type) {
+<span class="fc" id="L70">        return Map.of(&quot;type&quot;,&quot;string&quot;,&quot;enum&quot;,Arrays.stream(type.getEnumConstants()).map(Enum::name).toList());</span>
+    }
+
+    // Check exact shape on the received JSON. Provider-side schema support is optional.
+    static Proposal proposal(JsonNode value, boolean polarity) {
+<span class="fc" id="L75">        fields(value, &quot;decision&quot;,&quot;revision&quot;,&quot;rationale&quot;); string(value,&quot;rationale&quot;);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        for (String name : List.of(&quot;decision&quot;,&quot;revision&quot;)) {</span>
+<span class="fc" id="L77">            var path = value.path(name);</span>
+<span class="fc" id="L78">            fields(path,&quot;actorQuote&quot;,&quot;objectQuote&quot;,&quot;recipientQuote&quot;,&quot;conditionQuote&quot;,&quot;conditionHolds&quot;,&quot;mandatoryWhenApplicable&quot;,&quot;steps&quot;);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            for (String key : List.of(&quot;actorQuote&quot;,&quot;objectQuote&quot;,&quot;recipientQuote&quot;,&quot;conditionQuote&quot;)) string(path,key);</span>
+<span class="pc bpc" id="L80" title="3 of 4 branches missed.">            if (!(path.path(&quot;conditionHolds&quot;).isNull() || path.path(&quot;conditionHolds&quot;).isBoolean())</span>
+<span class="pc bpc" id="L81" title="2 of 4 branches missed.">                    || !path.path(&quot;mandatoryWhenApplicable&quot;).isBoolean() || !path.path(&quot;steps&quot;).isArray()) invalid();</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            for (var step : path.path(&quot;steps&quot;)) {</span>
+<span class="nc" id="L83">                fields(step,&quot;fromCode&quot;,&quot;toCode&quot;,&quot;input&quot;,&quot;output&quot;);</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">                for (String key : List.of(&quot;fromCode&quot;,&quot;toCode&quot;,&quot;input&quot;,&quot;output&quot;)) string(step,key);</span>
+<span class="nc" id="L85">            }</span>
+<span class="fc" id="L86">        }</span>
+<span class="fc" id="L87">        var proposal = decode(value, Proposal.class);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (!polarity &amp;&amp; List.of(proposal.decision(), proposal.revision()).stream().flatMap(path -&gt; path.steps().stream())</span>
+<span class="pc bpc" id="L89" title="5 of 6 branches missed.">                .anyMatch(step -&gt; !ProcurementWorkflowDesign.legacyState(step.input()) || !ProcurementWorkflowDesign.legacyState(step.output())))</span>
+<span class="nc" id="L90">            invalid();</span>
+<span class="fc" id="L91">        return proposal;</span>
+    }
+    static IndependentReview review(JsonNode value) {
+<span class="fc" id="L94">        fields(value,&quot;decision&quot;,&quot;revision&quot;);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        for (String key : List.of(&quot;decision&quot;,&quot;revision&quot;)) {</span>
+<span class="fc" id="L96">            var finding = value.path(key); fields(finding,&quot;verdict&quot;,&quot;rationale&quot;);</span>
+<span class="fc" id="L97">            string(finding,&quot;verdict&quot;); string(finding,&quot;rationale&quot;);</span>
+<span class="fc" id="L98">        }</span>
+<span class="fc" id="L99">        return decode(value, IndependentReview.class);</span>
+    }
+    private static &lt;T&gt; T decode(JsonNode node, Class&lt;T&gt; type) {
+<span class="fc" id="L102">        try { return JSON.treeToValue(node, type); }</span>
+<span class="nc" id="L103">        catch (RuntimeException bad) { throw new RelationSearchEngine.InvalidResponseException(&quot;Invalid operational design fields&quot;); }</span>
+    }
+    private static void fields(JsonNode node, String... keys) {
+<span class="pc bpc" id="L106" title="1 of 4 branches missed.">        if (!node.isObject() || !node.propertyNames().equals(Set.of(keys))) invalid();</span>
+<span class="fc" id="L107">    }</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">    private static void string(JsonNode node,String key) { if (!node.path(key).isString()) invalid(); }</span>
+<span class="fc" id="L109">    private static void invalid() { throw new RelationSearchEngine.InvalidResponseException(&quot;Invalid operational design response&quot;); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

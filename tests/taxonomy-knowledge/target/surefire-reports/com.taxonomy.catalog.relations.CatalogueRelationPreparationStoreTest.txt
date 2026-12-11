@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.taxonomy.catalog.relations.CatalogueRelationPreparationStoreTest
+-------------------------------------------------------------------------------
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.780 s -- in com.taxonomy.catalog.relations.CatalogueRelationPreparationStoreTest

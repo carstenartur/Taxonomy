@@ -1,0 +1,859 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitecturePdfRenderer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">ArchitecturePdfRenderer.java</span></div><h1>ArchitecturePdfRenderer.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramCanonicalEvidence;
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.diagram.DiagramSceneNode;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentInformation;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination;
+
+import com.taxonomy.dto.RelationSearchModel;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.identity.StableIdentityHash;
+import java.util.Set;
+import com.taxonomy.dto.RelationSearchReport;
+import java.time.Clock;
+import java.time.Instant;
+import java.awt.Color;
+import java.awt.geom.Rectangle2D;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Draws a vector PDF directly from the same deterministic scene returned to other export adapters. */
+public final class ArchitecturePdfRenderer {
+
+    private final ExportThemeProvider themes;
+    private final Clock clock;
+    private final String generatorVersion;
+
+<span class="fc" id="L46">    public ArchitecturePdfRenderer() { this(ExportThemeProvider.defaults()); }</span>
+
+    public ArchitecturePdfRenderer(ExportThemeProvider themes) {
+<span class="fc" id="L49">        this(themes, Clock.systemUTC(), ArchitecturePdfRenderer.class.getPackage().getImplementationVersion());</span>
+<span class="fc" id="L50">    }</span>
+
+<span class="fc" id="L52">    public ArchitecturePdfRenderer(ExportThemeProvider themes, Clock clock, String generatorVersion) {</span>
+<span class="fc" id="L53">        this.themes = Objects.requireNonNull(themes, &quot;themes&quot;);</span>
+<span class="fc" id="L54">        this.clock = Objects.requireNonNull(clock, &quot;clock&quot;);</span>
+<span class="fc bfc" id="L55" title="All 4 branches covered.">        this.generatorVersion = generatorVersion == null || generatorVersion.isBlank() ? null : generatorVersion;</span>
+<span class="fc" id="L56">    }</span>
+
+    private static final float PAGE_MARGIN = PdfDiagramPages.PAGE_MARGIN;
+    private static final float HEADER_HEIGHT = PdfDiagramPages.HEADER_HEIGHT;
+    private static final int MAX_PAGE_REFERENCES = 3;
+    private static final float REFERENCE_ROW_HEIGHT = 32;
+
+<span class="fc" id="L63">    record Fonts(PDFont regular, PDFont bold) { }</span>
+
+<span class="fc" id="L65">    private record Decoration(String title, List&lt;String&gt; header, List&lt;String&gt; footer,</span>
+                              List&lt;String&gt; warnings, DiagramCanonicalEvidence canonical) { }
+
+    /** Distinguishes version creation, snapshot recording and the authenticated download. */
+    public record DocumentSource(String projectTitle, String requirementTitle, Integer requirementVersion,
+            String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, Instant snapshotCreatedAt,
+            String snapshotCreatedBy, String exportedBy, boolean recordedReplay, String analysisLanguage,
+            Map&lt;String, List&lt;RelationSearchModel.Contribution&gt;&gt; contributions, RequirementEvidenceRegister requirementEvidence) {
+<span class="fc" id="L73">        public DocumentSource {</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">            contributions = contributions == null ? Map.of() : Map.copyOf(contributions);</span>
+<span class="fc" id="L75">        }</span>
+
+<span class="fc" id="L77">        public static DocumentSource empty() { return working(null); }</span>
+
+        public static DocumentSource working(String exportedBy) {
+<span class="fc" id="L80">            return new DocumentSource(null, null, null, null, null, null, null, exportedBy, false, null, Map.of(), null);</span>
+        }
+
+        public static DocumentSource analysis(String exportedBy, RelationSearchReport report, RequirementEvidenceRegister register,
+                String requirement, Set&lt;String&gt; nodes) {
+<span class="fc" id="L85">            return new DocumentSource(null, null, null, null, null, null, null, exportedBy, false, null,</span>
+<span class="fc" id="L86">                    index(report, requirement, nodes), select(register, requirement, nodes));</span>
+        }
+
+        public static RequirementEvidenceRegister select(RequirementEvidenceRegister register, String original, Set&lt;String&gt; nodes) {
+<span class="fc bfc" id="L90" title="All 6 branches covered.">            return original == null || register == null || !register.sourceSha256().equals(StableIdentityHash.sha256(original))</span>
+<span class="fc" id="L91">                    ? null : register.select(nodes);</span>
+        }
+
+        public static Map&lt;String, List&lt;RelationSearchModel.Contribution&gt;&gt; index(RelationSearchReport report, String original, Set&lt;String&gt; nodes) {
+<span class="pc bpc" id="L95" title="1 of 6 branches missed.">            if (report == null || original == null || !StableIdentityHash.sha256(original).equals(report.originalSha256())) return Map.of();</span>
+<span class="fc" id="L96">            var byNode = new java.util.LinkedHashMap&lt;String, List&lt;RelationSearchModel.Contribution&gt;&gt;();</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            for (var assessment : report.sources()) {</span>
+<span class="fc" id="L98">                String id = assessment.node().id();</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                if (!nodes.contains(id)) continue;</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                for (var contribution : assessment.contributions()) {</span>
+<span class="pc bpc" id="L101" title="2 of 4 branches missed.">                    if (!id.equals(contribution.source().id()) || contribution.handoff() != null</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">                            &amp;&amp; !nodes.contains(contribution.handoff().peerId())) continue;</span>
+<span class="fc" id="L103">                    byNode.computeIfAbsent(id, key -&gt; new ArrayList&lt;&gt;()).add(contribution);</span>
+<span class="fc" id="L104">                }</span>
+<span class="fc" id="L105">            }</span>
+<span class="fc" id="L106">            byNode.replaceAll((id, items) -&gt; List.copyOf(items));</span>
+<span class="fc" id="L107">            return Map.copyOf(byNode);</span>
+        }
+    }
+
+    /** Neutral metadata required to decorate a persisted architecture snapshot export. */
+    public record SnapshotMetadata(
+            String projectKey,
+            String requirementKey,
+            String snapshotId,
+            String provider,
+            String branchName,
+            String commitSha,
+            List&lt;String&gt; warnings,
+            String analysisStatus,
+            String requirementText,
+            String modelName,
+            DocumentSource document) {
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
+                                String branchName, String commitSha, List&lt;String&gt; warnings, String analysisStatus,
+                                String requirementText, String modelName) {
+<span class="fc" id="L128">            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, analysisStatus,</span>
+<span class="fc" id="L129">                    requirementText, modelName, DocumentSource.empty());</span>
+<span class="fc" id="L130">        }</span>
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
+                                String branchName, String commitSha, List&lt;String&gt; warnings, String analysisStatus,
+                                String requirementText) {
+<span class="fc" id="L135">            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, analysisStatus, requirementText, null);</span>
+<span class="fc" id="L136">        }</span>
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
+                                String branchName, String commitSha, List&lt;String&gt; warnings, String analysisStatus) {
+<span class="fc" id="L140">            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, analysisStatus, null);</span>
+<span class="fc" id="L141">        }</span>
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId,
+                                String provider, String branchName, String commitSha, List&lt;String&gt; warnings) {
+<span class="fc" id="L145">            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, null);</span>
+<span class="fc" id="L146">        }</span>
+
+<span class="fc" id="L148">        public SnapshotMetadata {</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">            warnings = warnings == null ? List.of() : List.copyOf(warnings);</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">            document = document == null ? DocumentSource.empty() : document;</span>
+<span class="fc" id="L151">        }</span>
+    }
+
+    public byte[] render(DiagramScene scene, SnapshotMetadata metadata) {
+<span class="fc" id="L155">        return render(scene, metadata, Map.of());</span>
+    }
+
+    public byte[] render(DiagramScene scene, SnapshotMetadata metadata, Map&lt;String, String&gt; nodeReasons) {
+<span class="fc" id="L159">        return render(scene, metadata, nodeReasons, Map.of());</span>
+    }
+
+    public byte[] render(DiagramScene scene, SnapshotMetadata metadata, Map&lt;String, String&gt; nodeReasons,
+                         Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons) {
+<span class="fc" id="L164">        return render(scene, metadata, nodeReasons, relationReasons, Locale.ENGLISH);</span>
+    }
+
+    public byte[] render(DiagramScene scene, SnapshotMetadata metadata, Map&lt;String, String&gt; nodeReasons,
+                         Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Locale locale) {
+<span class="fc" id="L169">        requireScene(scene);</span>
+<span class="fc" id="L170">        var language = DiagramLanguage.from(locale);</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">        if (metadata == null) throw new IllegalArgumentException(&quot;Architecture snapshot metadata is required&quot;);</span>
+<span class="fc" id="L172">        var source = new PdfArchitectureReport.Source(metadata,</span>
+<span class="fc" id="L173">                language.text(&quot;Saved requirement analysis&quot;, &quot;Gespeicherte Anforderungsanalyse&quot;),</span>
+<span class="fc" id="L174">                metadata.requirementText(), metadata.analysisStatus(), metadata.provider(), metadata.modelName(),</span>
+<span class="fc" id="L175">                metadata.branchName(), metadata.commitSha(), metadata.warnings(), metadata.document());</span>
+<span class="fc" id="L176">        return renderReport(scene, source, nodeReasons, relationReasons, language,</span>
+<span class="fc" id="L177">                document -&gt; configureMetadata(document, scene, metadata, language));</span>
+    }
+
+    /** Renders a supplied scene with external source identification. */
+    public byte[] render(DiagramScene scene, String provenance) {
+<span class="fc" id="L182">        requireScene(scene);</span>
+<span class="fc" id="L183">        return renderScene(scene, document -&gt; configureSource(document, scene, provenance),</span>
+<span class="fc" id="L184">                new Decoration(scene.title(), safe(provenance).lines().limit(3).toList(),</span>
+<span class="fc" id="L185">                        List.of(&quot;Derived server layout · Git-authoritative architecture&quot;), List.of(), null),</span>
+<span class="fc" id="L186">                Map.of(), Map.of(), DiagramLanguage.ENGLISH);</span>
+    }
+
+    /** Canonical editor exports carry checkpoint fields independently of snapshot scores. */
+    public byte[] renderCanonical(DiagramScene scene, String provenance, DiagramCanonicalEvidence evidence) {
+<span class="nc" id="L191">        return renderCanonical(scene, provenance, evidence, Locale.ENGLISH);</span>
+    }
+
+    public byte[] renderCanonical(DiagramScene scene, String provenance, DiagramCanonicalEvidence evidence, Locale locale) {
+<span class="fc" id="L195">        return renderCanonical(scene, provenance, evidence, locale, DocumentSource.empty());</span>
+    }
+
+    public byte[] renderCanonical(DiagramScene scene, String provenance, DiagramCanonicalEvidence evidence,
+                                  Locale locale, DocumentSource documentSource) {
+<span class="fc" id="L200">        var language = DiagramLanguage.from(locale);</span>
+<span class="fc" id="L201">        requireScene(scene);</span>
+<span class="fc" id="L202">        Objects.requireNonNull(evidence, &quot;canonical evidence&quot;);</span>
+<span class="fc" id="L203">        var context = DiagramExportContext.canonical(provenance, evidence, locale);</span>
+<span class="fc" id="L204">        String title = DiagramExportContext.title(scene.title(), locale);</span>
+<span class="fc" id="L205">        var exported = clock.instant();</span>
+<span class="fc" id="L206">        var origins = new ArrayList&lt;&gt;(context.header());</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        origins.add(language.text(&quot;Export &quot;, &quot;Export vom &quot;) + exported + &quot; · Taxonomy&quot; + (generatorVersion == null ? &quot;&quot; : &quot; &quot; + generatorVersion)</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">                + (documentSource.exportedBy() == null ? &quot;&quot; : &quot; · &quot; + documentSource.exportedBy()));</span>
+<span class="fc" id="L209">        return renderScene(scene, document -&gt; {</span>
+<span class="fc" id="L210">            configureSource(document, title, provenance);</span>
+<span class="fc" id="L211">            var info = document.getDocumentInformation();</span>
+<span class="fc" id="L212">            info.setCreationDate(java.util.GregorianCalendar.from(exported.atZone(java.time.ZoneOffset.UTC)));</span>
+<span class="fc" id="L213">            info.setAuthor(documentSource.exportedBy());</span>
+<span class="fc" id="L214">        }, new Decoration(title, origins, List.of(language.text(&quot;Derived server layout · Canonical architecture&quot;, &quot;Serverlayout · Kanonische Architektur&quot;)),</span>
+<span class="fc" id="L215">                        context.warnings(), evidence), Map.of(), Map.of(), language);</span>
+    }
+
+    /** Supplied working data has no verified Git or persisted-snapshot authority. */
+    public byte[] renderWorkingView(DiagramScene scene) {
+<span class="fc" id="L220">        return renderWorkingView(scene, Map.of());</span>
+    }
+
+    public byte[] renderWorkingView(DiagramScene scene, Map&lt;String, String&gt; nodeReasons) {
+<span class="fc" id="L224">        return renderWorkingView(scene, nodeReasons, Map.of());</span>
+    }
+
+    public byte[] renderWorkingView(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                                    Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons) {
+<span class="fc" id="L229">        return renderWorkingView(scene, nodeReasons, relationReasons, Locale.ENGLISH);</span>
+    }
+
+    public byte[] renderWorkingView(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                                    Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Locale locale) {
+<span class="fc" id="L234">        return renderWorkingView(scene, nodeReasons, relationReasons, locale, null, null);</span>
+    }
+
+    public byte[] renderWorkingView(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                                   Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Locale locale,
+                                   String requirement, String status) {
+<span class="fc" id="L240">        return renderWorkingView(scene, nodeReasons, relationReasons, locale, requirement, status, DocumentSource.empty());</span>
+    }
+
+    public byte[] renderWorkingView(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                                    Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Locale locale,
+                                    String requirement, String status, DocumentSource documentSource) {
+<span class="fc" id="L246">        var language = DiagramLanguage.from(locale);</span>
+<span class="fc" id="L247">        String origin = language.text(&quot;Client-provided working view&quot;, &quot;Übermittelte Arbeitsansicht&quot;);</span>
+<span class="fc" id="L248">        var source = new PdfArchitectureReport.Source(null, origin, requirement, status, null, null, null, null,</span>
+<span class="fc" id="L249">                List.of(), documentSource);</span>
+<span class="fc" id="L250">        return renderReport(scene, source, nodeReasons, relationReasons, language,</span>
+<span class="fc" id="L251">                document -&gt; configureSource(document, scene, origin));</span>
+    }
+
+    /** A server-run assessment may be exported before it has been adopted as a project snapshot. */
+    public byte[] renderAnalysis(DiagramScene scene, AnalysisDiagramSource source, Map&lt;String, String&gt; reasons, Locale locale) {
+<span class="fc" id="L256">        return renderAnalysis(scene, source, reasons, locale, null);</span>
+    }
+
+    public byte[] renderAnalysis(DiagramScene scene, AnalysisDiagramSource source, Map&lt;String, String&gt; reasons,
+                                 Locale locale, String requirement) {
+<span class="fc" id="L261">        requireScene(scene);</span>
+<span class="fc" id="L262">        var language = DiagramLanguage.from(locale);</span>
+<span class="fc" id="L263">        String origin = language.text(&quot;Server-side requirement analysis&quot;, &quot;Serverseitige Anforderungsanalyse&quot;);</span>
+<span class="fc bfc" id="L264" title="All 4 branches covered.">        var notices = source.coverage() != null &amp;&amp; source.coverage().hasOpenEvaluations()</span>
+<span class="fc" id="L265">                ? source.summary(locale, scene.nodes().size(), scene.edges().size()) : List.&lt;String&gt;of();</span>
+<span class="fc" id="L266">        var input = new PdfArchitectureReport.Source(null, origin, requirement, source.status(), source.provider(),</span>
+<span class="fc" id="L267">                null, source.branch(), source.commit(), notices, DocumentSource.analysis(null, source.relationSearch(),</span>
+<span class="fc" id="L268">                        source.requirementEvidence(), requirement, scene.nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet())));</span>
+<span class="pc bpc" id="L269" title="1 of 4 branches missed.">        var displayed = language.german() &amp;&amp; !source.germanTitles().isEmpty()</span>
+<span class="fc" id="L270">                ? new DiagramScene(scene.title(), scene.width(), scene.height(), scene.direction(), scene.nodes().stream()</span>
+<span class="pc bpc" id="L271" title="1 of 2 branches missed.">                .map(n -&gt; source.germanTitles().containsKey(n.id()) ? n.withLabel(source.germanTitles().get(n.id())) : n).toList(), scene.edges())</span>
+<span class="fc" id="L272">                : scene;</span>
+<span class="fc" id="L273">        return renderReport(displayed, input, reasons, Map.of(), language, document -&gt; configureSource(document, scene, origin));</span>
+    }
+
+    private byte[] renderReport(DiagramScene scene, PdfArchitectureReport.Source source,
+                                Map&lt;String, String&gt; reasons, Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons,
+                                DiagramLanguage language, Consumer&lt;PDDocument&gt; metadata) {
+<span class="fc" id="L279">        requireScene(scene);</span>
+<span class="fc" id="L280">        var plan = PdfDiagramPages.plan(scene);</span>
+<span class="fc" id="L281">        var exported = clock.instant();</span>
+<span class="fc" id="L282">        try (var document = new PDDocument(); var output = new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L283">            var fonts = new Fonts(PdfDiagramText.loadFont(document, false), PdfDiagramText.loadFont(document, true));</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">            String reference = source.snapshot() == null ? source.scope() : source.snapshot().requirementKey();</span>
+<span class="fc" id="L285">            var theme = Objects.requireNonNull(themes.current(), &quot;export theme&quot;);</span>
+<span class="fc" id="L286">            try (var paper = new PdfReportLayout(document, fonts.regular(), fonts.bold(), language, reference, theme)) {</span>
+<span class="fc" id="L287">                var report = new PdfArchitectureReport(paper, source, scene, plan, fonts, theme,</span>
+                        language, exported, generatorVersion, reasons, relationReasons);
+<span class="fc" id="L289">                metadata.accept(document);</span>
+<span class="fc" id="L290">                var info = document.getDocumentInformation();</span>
+<span class="fc" id="L291">                info.setCreationDate(java.util.GregorianCalendar.from(exported.atZone(java.time.ZoneOffset.UTC)));</span>
+<span class="pc bpc" id="L292" title="1 of 4 branches missed.">                if (source.document().exportedBy() != null &amp;&amp; !source.document().exportedBy().isBlank())</span>
+<span class="fc" id="L293">                    info.setAuthor(source.document().exportedBy());</span>
+<span class="fc" id="L294">                info.setTitle(report.title());</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">                info.setProducer(&quot;Taxonomy Architecture Analyzer&quot; + (generatorVersion == null ? &quot;&quot; : &quot; &quot; + generatorVersion));</span>
+<span class="fc" id="L296">                document.getDocumentCatalog().setLanguage(language.tag());</span>
+<span class="fc" id="L297">                report.draw();</span>
+            }
+<span class="fc" id="L299">            document.save(output);</span>
+<span class="fc" id="L300">            return output.toByteArray();</span>
+<span class="nc" id="L301">        } catch (IOException error) {</span>
+<span class="nc" id="L302">            throw new IllegalStateException(&quot;Unable to render architecture report&quot;, error);</span>
+        }
+    }
+
+    static void drawReportPanel(List&lt;PDPage&gt; pages, int index, PDDocument document, PdfDiagramPages.Plan plan,
+                                Map&lt;String, DiagramSceneNode&gt; nodes, PDPage inventory, ExportTheme theme,
+                                Fonts fonts, DiagramLanguage lang, PdfGlossary glossary, int pageNumber) throws IOException {
+<span class="fc" id="L309">        var panel = plan.panels().get(index);</span>
+<span class="fc" id="L310">        var part = panel.scene();</span>
+<span class="fc" id="L311">        var page = pages.get(index);</span>
+<span class="fc" id="L312">        float width = page.getMediaBox().getWidth(), height = page.getMediaBox().getHeight();</span>
+<span class="fc" id="L313">        int refs = panel.crossPageRelationships().size();</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">        float refHeight = refs == 0 ? 0 : 42 + REFERENCE_ROW_HEIGHT * Math.min(refs, MAX_PAGE_REFERENCES);</span>
+<span class="fc" id="L315">        float top = height - PAGE_MARGIN - HEADER_HEIGHT;</span>
+<span class="fc" id="L316">        float scale = (float)Math.min(1, Math.min((width - 2 * PAGE_MARGIN) / part.width(),</span>
+<span class="fc" id="L317">                (height - 2 * PAGE_MARGIN - HEADER_HEIGHT - refHeight) / part.height()));</span>
+<span class="pc bpc" id="L318" title="1 of 2 branches missed.">        if (scale &lt; .8f) throw new IllegalArgumentException(&quot;PDF panel is not readable&quot;);</span>
+<span class="fc" id="L319">        try (var stream = new PDPageContentStream(document, page)) {</span>
+<span class="fc" id="L320">            background(stream, theme, width, height);</span>
+<span class="fc" id="L321">            text(stream, theme, fonts.bold(), 20, PAGE_MARGIN, height - PAGE_MARGIN - 20,</span>
+<span class="fc" id="L322">                    lang.text(&quot;Architecture overview&quot;, &quot;Architekturübersicht&quot;) + &quot; · D&quot; + (index + 1));</span>
+<span class="fc" id="L323">            text(stream, theme, fonts.regular(), 10, PAGE_MARGIN, height - PAGE_MARGIN - 43,</span>
+<span class="fc" id="L324">                    lang.text(&quot;Cross-page relationships: &quot;, &quot;Blattübergreifende Beziehungen: &quot;) + refs);</span>
+<span class="fc" id="L325">            drawReportFigure(stream, part, PAGE_MARGIN, top, scale, theme, lang, fonts);</span>
+<span class="fc" id="L326">            glossary.diagram(page, pageNumber, part, PAGE_MARGIN, top, scale);</span>
+<span class="fc" id="L327">            drawPageReferences(stream, page, panel, plan.nodePages(), pages, inventory, nodes, top - (float)part.height() * scale,</span>
+                    width, theme, fonts, lang, null);
+        }
+<span class="fc" id="L330">    }</span>
+
+    static void drawReportFigure(PDPageContentStream stream, DiagramScene scene, float x, float top, float scale,
+                                 ExportTheme theme, DiagramLanguage lang, Fonts fonts) throws IOException {
+<span class="fc" id="L334">        drawEdges(stream, scene, x, top, scale, theme, lang, fonts, null);</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        for (var node : scene.nodes()) {</span>
+<span class="fc" id="L336">            float nx = x + (float)node.x() * scale, ny = top - (float)node.y() * scale;</span>
+<span class="fc" id="L337">            float w = (float)node.width() * scale, h = (float)node.height() * scale;</span>
+<span class="fc" id="L338">            stream.setNonStrokingColor(Color.decode(theme.nodeFill(node.type())));</span>
+<span class="fc" id="L339">            stream.setStrokingColor(Color.decode(theme.nodeBorder(node.type(), node.anchor())));</span>
+<span class="fc bfc" id="L340" title="All 2 branches covered.">            stream.setLineWidth(node.anchor() ? 1.45f : .8f);</span>
+<span class="fc" id="L341">            stream.addRect(nx, ny - h, w, h);</span>
+<span class="fc" id="L342">            stream.fillAndStroke();</span>
+<span class="fc" id="L343">            float pad = Math.min(10, w / 12);</span>
+<span class="fc" id="L344">            String ink = theme.nodeText(node.type(), &quot;#122e35&quot;);</span>
+<span class="fc" id="L345">            text(stream, ink, fonts.regular(), 8.6f, nx + pad, ny - 13,</span>
+<span class="fc" id="L346">                    PdfDiagramText.wrap(node.id(), fonts.regular(), 8.6f, w - 2 * pad, 1).getFirst());</span>
+<span class="fc" id="L347">            var lines = PdfDiagramText.wrap(node.label(), fonts.bold(), 10.5f, w - 2 * pad,</span>
+<span class="pc bpc" id="L348" title="1 of 2 branches missed.">                    h &gt;= 57 ? 2 : 1);</span>
+<span class="fc bfc" id="L349" title="All 2 branches covered.">            for (int i = 0; i &lt; lines.size(); i++)</span>
+<span class="fc" id="L350">                text(stream, ink, fonts.bold(), 10.5f, nx + pad, ny - 27 - i * 13, lines.get(i));</span>
+<span class="pc bpc" id="L351" title="5 of 6 branches missed.">            if (h &gt;= 60 || lines.size() == 1 &amp;&amp; h &gt;= 47)</span>
+<span class="fc" id="L352">                text(stream, ink, fonts.regular(), 8.3f, nx + pad, ny - h + 7,</span>
+<span class="fc" id="L353">                        PdfDiagramText.wrap(PdfSnapshotEvidence.type(node.type(), lang), fonts.regular(),</span>
+<span class="fc" id="L354">                                8.3f, w - 2 * pad, 1).getFirst());</span>
+<span class="fc" id="L355">        }</span>
+<span class="fc" id="L356">    }</span>
+
+    private static void requireScene(DiagramScene scene) {
+<span class="pc bpc" id="L359" title="1 of 4 branches missed.">        if (scene == null || scene.isEmpty()) throw new IllegalArgumentException(&quot;Architecture scene must not be empty&quot;);</span>
+<span class="fc" id="L360">    }</span>
+
+    private static void configureSource(PDDocument document, DiagramScene scene, String provenance) {
+<span class="fc" id="L363">        configureSource(document, scene.title(), provenance);</span>
+<span class="fc" id="L364">    }</span>
+
+    private static void configureSource(PDDocument document, String title, String provenance) {
+<span class="fc" id="L367">        var information = new PDDocumentInformation();</span>
+<span class="fc" id="L368">        information.setTitle(title);</span>
+<span class="fc" id="L369">        information.setSubject(provenance);</span>
+<span class="fc" id="L370">        information.setCreator(&quot;Taxonomy server-side vector renderer&quot;);</span>
+<span class="fc" id="L371">        document.setDocumentInformation(information);</span>
+<span class="fc" id="L372">    }</span>
+
+    private byte[] renderScene(DiagramScene scene, Consumer&lt;PDDocument&gt; metadata, Decoration decoration,
+                               Map&lt;String, String&gt; nodeReasons, Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons,
+                               DiagramLanguage language) {
+<span class="fc" id="L377">        ExportTheme theme = Objects.requireNonNull(themes.current(), &quot;export theme&quot;);</span>
+<span class="fc" id="L378">        PdfDiagramPages.Plan plan = PdfDiagramPages.plan(scene);</span>
+<span class="fc" id="L379">        try (PDDocument document = new PDDocument();</span>
+<span class="fc" id="L380">             ByteArrayOutputStream output = new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L381">            var fonts = new Fonts(PdfDiagramText.loadFont(document, false), PdfDiagramText.loadFont(document, true));</span>
+<span class="fc" id="L382">            metadata.accept(document);</span>
+<span class="fc" id="L383">            document.getDocumentCatalog().setLanguage(language.tag());</span>
+<span class="fc" id="L384">            float width = PdfDiagramPages.PAGE_WIDTH;</span>
+<span class="fc" id="L385">            float height = PdfDiagramPages.PAGE_HEIGHT;</span>
+<span class="fc" id="L386">            var diagramPages = plan.panels().stream().map(panel -&gt; new PDPage(new PDRectangle(width, height))).toList();</span>
+<span class="fc" id="L387">            diagramPages.forEach(document::addPage);</span>
+<span class="fc" id="L388">            var glossary = new PdfGlossary(scene, language);</span>
+<span class="pc bpc" id="L389" title="1 of 2 branches missed.">            PDPage relationInventory = drawInventory(document, scene, plan.nodePages(), nodeReasons == null ? Map.of() : nodeReasons,</span>
+<span class="pc bpc" id="L390" title="1 of 2 branches missed.">                    relationReasons == null ? Map.of() : relationReasons, theme, language, fonts, decoration, glossary);</span>
+<span class="fc" id="L391">            var nodes = scene.nodes().stream().collect(Collectors.toMap(DiagramSceneNode::id, Function.identity()));</span>
+<span class="fc bfc" id="L392" title="All 2 branches covered.">            for (int index = 0; index &lt; plan.panels().size(); index++) {</span>
+<span class="fc" id="L393">                var panel = plan.panels().get(index);</span>
+<span class="fc" id="L394">                DiagramScene part = panel.scene();</span>
+<span class="fc" id="L395">                PDPage page = diagramPages.get(index);</span>
+<span class="fc" id="L396">                int referenceCount = panel.crossPageRelationships().size();</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">                float referenceHeight = referenceCount == 0 ? 0</span>
+<span class="fc" id="L398">                        : 42 + REFERENCE_ROW_HEIGHT * Math.min(referenceCount, MAX_PAGE_REFERENCES);</span>
+<span class="fc" id="L399">                float scale = (float) Math.min(1.0, Math.min(</span>
+<span class="fc" id="L400">                        (width - 2 * PAGE_MARGIN) / Math.max(1.0, part.width()),</span>
+<span class="fc" id="L401">                        (height - 2 * PAGE_MARGIN - HEADER_HEIGHT - referenceHeight) / Math.max(1.0, part.height())));</span>
+<span class="pc bpc" id="L402" title="1 of 2 branches missed.">                if (scale &lt; 0.8f) throw new IllegalArgumentException(&quot;PDF panel is not readable&quot;);</span>
+<span class="fc" id="L403">                float diagramTop = height - PAGE_MARGIN - HEADER_HEIGHT;</span>
+<span class="fc" id="L404">                try (PDPageContentStream stream = new PDPageContentStream(document, page)) {</span>
+<span class="fc" id="L405">                    background(stream, theme, width, height);</span>
+<span class="fc" id="L406">                    drawHeader(stream, decoration, width, height, theme, fonts);</span>
+<span class="fc" id="L407">                    drawEdges(stream, part, PAGE_MARGIN, diagramTop, scale, theme, language, fonts, decoration.canonical());</span>
+<span class="fc bfc" id="L408" title="All 2 branches covered.">                    drawNodes(stream, part, PAGE_MARGIN, diagramTop, scale, theme, language, fonts, decoration.canonical() != null);</span>
+<span class="fc" id="L409">                    glossary.diagram(page, index + 1, part, PAGE_MARGIN, diagramTop, scale);</span>
+<span class="fc" id="L410">                    drawPageReferences(stream, page, panel, plan.nodePages(), diagramPages, relationInventory,</span>
+<span class="fc" id="L411">                            nodes, diagramTop - (float) part.height() * scale, width, theme, fonts, language, decoration.canonical());</span>
+<span class="fc" id="L412">                    drawFooter(stream, decoration, width, theme, language, fonts.regular());</span>
+<span class="fc bfc" id="L413" title="All 2 branches covered.">                    if (plan.panels().size() &gt; 1) {</span>
+<span class="fc" id="L414">                        text(stream, theme, fonts.regular(), 8, PAGE_MARGIN, 30,</span>
+<span class="fc" id="L415">                                language.text(&quot;Diagram D&quot;, &quot;Diagramm D&quot;) + (index + 1) + &quot;/&quot; + plan.panels().size()</span>
+<span class="fc" id="L416">                                        + language.text(&quot; | Cross-page relationships: &quot;, &quot; | Seitenübergreifende Beziehungen: &quot;) + panel.crossPageRelationships().size()</span>
+<span class="fc" id="L417">                                        + language.text(&quot; | Complete endpoints and diagram references: see export inventory.&quot;, &quot; | Endpunkte und Diagrammverweise siehe Exportinventar.&quot;));</span>
+                    }
+                }
+            }
+<span class="fc bfc" id="L421" title="All 2 branches covered.">            if (!glossary.isEmpty()) {</span>
+<span class="fc" id="L422">                try (var appendix = new PdfReportLayout(document, fonts.regular(), fonts.bold(), language, null, theme)) {</span>
+<span class="fc" id="L423">                    glossary.appendix(appendix);</span>
+                }
+            }
+<span class="fc" id="L426">            document.save(output);</span>
+<span class="fc" id="L427">            return output.toByteArray();</span>
+<span class="nc" id="L428">        } catch (IOException error) {</span>
+<span class="nc" id="L429">            throw new IllegalStateException(&quot;Unable to render architecture PDF&quot;, error);</span>
+        }
+    }
+
+    private static void drawPageReferences(PDPageContentStream stream, PDPage page, PdfDiagramPages.Panel panel,
+            Map&lt;String, Integer&gt; nodePages, List&lt;PDPage&gt; pages, PDPage relationInventory,
+            Map&lt;String, DiagramSceneNode&gt; nodes, float diagramBottom, float width, ExportTheme theme, Fonts fonts,
+            DiagramLanguage language, DiagramCanonicalEvidence canonical) throws IOException {
+<span class="fc bfc" id="L437" title="All 2 branches covered.">        if (panel.crossPageRelationships().isEmpty()) return;</span>
+<span class="fc" id="L438">        float y = diagramBottom - 13;</span>
+<span class="fc" id="L439">        text(stream, theme, fonts.bold(), 12, PAGE_MARGIN, y,</span>
+<span class="fc" id="L440">                language.text(&quot;Connections to other pages&quot;, &quot;Verbindungen zu anderen Seiten&quot;));</span>
+<span class="fc" id="L441">        String inventoryLabel = language.text(&quot;Open relationship inventory&quot;, &quot;Beziehungsinventar öffnen&quot;);</span>
+<span class="fc" id="L442">        int overflow = panel.crossPageRelationships().size() - MAX_PAGE_REFERENCES;</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">        if (overflow &gt; 0) inventoryLabel += &quot; (+&quot; + overflow + &quot;)&quot;;</span>
+<span class="fc" id="L444">        float inventoryLabelWidth = PdfDiagramText.width(fonts.bold(), 10, inventoryLabel);</span>
+<span class="fc" id="L445">        float inventoryX = width - PAGE_MARGIN - inventoryLabelWidth;</span>
+<span class="fc" id="L446">        drawLinkText(stream, page, relationInventory, List.of(inventoryLabel), theme, fonts.bold(), 10, inventoryX, y);</span>
+
+<span class="fc" id="L448">        float center = width / 2;</span>
+<span class="fc" id="L449">        float arrowHalfWidth = 90;</span>
+<span class="fc" id="L450">        float endpointWidth = center - arrowHalfWidth - PAGE_MARGIN - 14;</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">        for (var edge : panel.crossPageRelationships().stream().limit(MAX_PAGE_REFERENCES).toList()) {</span>
+<span class="fc" id="L452">            y -= REFERENCE_ROW_HEIGHT;</span>
+<span class="fc" id="L453">            int source = nodePages.get(edge.sourceId());</span>
+<span class="fc" id="L454">            int target = nodePages.get(edge.targetId());</span>
+<span class="fc" id="L455">            drawEndpointReference(stream, page, pages.get(source - 1), source, nodes.get(edge.sourceId()), theme,</span>
+                    fonts, PAGE_MARGIN, y, endpointWidth);
+<span class="fc" id="L457">            drawEndpointReference(stream, page, pages.get(target - 1), target, nodes.get(edge.targetId()), theme,</span>
+                    fonts, center + arrowHalfWidth + 14, y, endpointWidth);
+<span class="fc bfc" id="L459" title="All 2 branches covered.">            String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())</span>
+<span class="fc" id="L460">                    : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);</span>
+<span class="pc bpc" id="L461" title="1 of 4 branches missed.">            String type = PdfDiagramText.wrap((canonical == null || language.german() ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType()) + &quot; · &quot; + status,</span>
+<span class="fc" id="L462">                    fonts.bold(), 10, 2 * arrowHalfWidth, 1).getFirst();</span>
+<span class="fc" id="L463">            float typeWidth = PdfDiagramText.width(fonts.bold(), 10, type);</span>
+<span class="fc" id="L464">            text(stream, theme, fonts.bold(), 10, center - typeWidth / 2, y + 4, type);</span>
+<span class="pc bpc" id="L465" title="1 of 6 branches missed.">            boolean proposed = canonical == null ? edge.metadata() != null &amp;&amp; edge.metadata().proposed()</span>
+<span class="fc" id="L466">                    : DiagramPresentation.canonicalRelationshipProposed(canonical, edge.id());</span>
+<span class="fc" id="L467">            stream.setStrokingColor(Color.decode(theme.relationshipStroke(edge.relationType(), proposed)));</span>
+<span class="fc bfc" id="L468" title="All 2 branches covered.">            stream.setLineDashPattern(proposed ? new float[]{5, 3} : new float[]{}, 0);</span>
+<span class="fc" id="L469">            stream.setLineWidth(1);</span>
+<span class="fc" id="L470">            stream.moveTo(center - arrowHalfWidth, y - 4);</span>
+<span class="fc" id="L471">            stream.lineTo(center + arrowHalfWidth, y - 4);</span>
+<span class="fc" id="L472">            stream.stroke();</span>
+<span class="fc" id="L473">            stream.setLineDashPattern(new float[]{}, 0);</span>
+<span class="fc" id="L474">            drawArrow(stream, center - arrowHalfWidth, y - 4, center + arrowHalfWidth, y - 4, 6);</span>
+<span class="fc" id="L475">        }</span>
+<span class="fc" id="L476">    }</span>
+
+    private static void drawEndpointReference(PDPageContentStream stream, PDPage page, PDPage destination, int panel,
+            DiagramSceneNode node, ExportTheme theme, Fonts fonts, float x, float y, float maxWidth) throws IOException {
+<span class="fc" id="L480">        var labels = PdfDiagramText.wrap(node.label(), fonts.bold(), 10, maxWidth, 2);</span>
+<span class="fc" id="L481">        drawLinkText(stream, page, destination, labels, theme, fonts.bold(), 10, x, y);</span>
+<span class="fc" id="L482">        String identity = PdfDiagramText.wrap(&quot;D&quot; + panel + &quot; · &quot; + node.id(), fonts.regular(), 8, maxWidth, 1).getFirst();</span>
+<span class="fc" id="L483">        text(stream, theme, fonts.regular(), 8, x, y - labels.size() * 11, identity);</span>
+<span class="fc" id="L484">    }</span>
+
+    private static void drawLinkText(PDPageContentStream stream, PDPage page, PDPage destination, List&lt;String&gt; lines,
+            ExportTheme theme, PDFont font, float size, float x, float y) throws IOException {
+<span class="fc bfc" id="L488" title="All 2 branches covered.">        boolean linked = page != destination;</span>
+<span class="fc" id="L489">        float width = 0;</span>
+<span class="fc bfc" id="L490" title="All 2 branches covered.">        for (int index = 0; index &lt; lines.size(); index++) {</span>
+<span class="fc" id="L491">            String value = lines.get(index);</span>
+<span class="fc" id="L492">            float baseline = y - index * 11;</span>
+<span class="fc" id="L493">            text(stream, theme, font, size, x, baseline, value);</span>
+<span class="fc bfc" id="L494" title="All 2 branches covered.">            if (linked) {</span>
+<span class="fc" id="L495">                float lineWidth = PdfDiagramText.width(font, size, PdfDiagramText.printable(value, font));</span>
+<span class="fc" id="L496">                width = Math.max(width, lineWidth);</span>
+<span class="fc" id="L497">                stream.setStrokingColor(Color.decode(theme.canvasText(&quot;#394150&quot;)));</span>
+<span class="fc" id="L498">                stream.setLineWidth(.5f);</span>
+<span class="fc" id="L499">                stream.moveTo(x, baseline - 2);</span>
+<span class="fc" id="L500">                stream.lineTo(x + lineWidth, baseline - 2);</span>
+<span class="fc" id="L501">                stream.stroke();</span>
+            }
+        }
+<span class="fc bfc" id="L504" title="All 2 branches covered.">        if (!linked) return;</span>
+<span class="fc" id="L505">        var target = new PDPageFitDestination();</span>
+<span class="fc" id="L506">        target.setPage(destination);</span>
+<span class="fc" id="L507">        var action = new PDActionGoTo();</span>
+<span class="fc" id="L508">        action.setDestination(target);</span>
+<span class="fc" id="L509">        var link = new PDAnnotationLink();</span>
+<span class="fc" id="L510">        var border = new PDBorderStyleDictionary();</span>
+<span class="fc" id="L511">        border.setWidth(0);</span>
+<span class="fc" id="L512">        link.setBorderStyle(border);</span>
+<span class="fc" id="L513">        float extraHeight = (lines.size() - 1) * 11;</span>
+<span class="fc" id="L514">        link.setRectangle(new PDRectangle(x, y - 3 - extraHeight, width, size + 4 + extraHeight));</span>
+<span class="fc" id="L515">        link.setAction(action);</span>
+<span class="fc" id="L516">        page.getAnnotations().add(link);</span>
+<span class="fc" id="L517">    }</span>
+
+    private static void background(PDPageContentStream stream, ExportTheme theme, float width, float height)
+            throws IOException {
+<span class="fc" id="L521">        stream.setNonStrokingColor(Color.decode(theme.canvasBackground()));</span>
+<span class="fc" id="L522">        stream.addRect(0, 0, width, height);</span>
+<span class="fc" id="L523">        stream.fill();</span>
+<span class="fc" id="L524">    }</span>
+
+    private static void configureMetadata(PDDocument document, DiagramScene scene, SnapshotMetadata metadata, DiagramLanguage language) {
+<span class="fc" id="L527">        PDDocumentInformation information = new PDDocumentInformation();</span>
+<span class="fc" id="L528">        information.setTitle(DiagramExportContext.title(scene.title(), Locale.forLanguageTag(language.tag())));</span>
+<span class="fc" id="L529">        information.setSubject(language.text(&quot;Requirement-derived architecture snapshot &quot;, &quot;Anforderungsbezogener Architektursnapshot &quot;) + metadata.snapshotId());</span>
+<span class="fc" id="L530">        information.setAuthor(&quot;Taxonomy Architecture Analyzer&quot;);</span>
+<span class="fc" id="L531">        information.setCreator(&quot;Taxonomy server-side vector renderer&quot;);</span>
+<span class="fc" id="L532">        information.setKeywords(&quot;architecture, taxonomy, requirement, snapshot, &quot; + metadata.snapshotId());</span>
+<span class="fc" id="L533">        document.setDocumentInformation(information);</span>
+<span class="fc" id="L534">    }</span>
+
+    private static void drawHeader(PDPageContentStream stream, Decoration decoration, float pageWidth,
+                                   float pageHeight, ExportTheme theme, Fonts fonts) throws IOException {
+<span class="fc" id="L538">        float y = pageHeight - PAGE_MARGIN - 16;</span>
+<span class="fc" id="L539">        float width = pageWidth - 2 * PAGE_MARGIN;</span>
+<span class="fc" id="L540">        text(stream, theme, fonts.bold(), 16, PAGE_MARGIN, y,</span>
+<span class="fc" id="L541">                PdfDiagramText.wrap(decoration.title(), fonts.bold(), 16, width, 1).getFirst());</span>
+<span class="fc bfc" id="L542" title="All 2 branches covered.">        for (int i = 0; i &lt; decoration.header().size(); i++)</span>
+<span class="fc" id="L543">            text(stream, theme, fonts.regular(), 9, PAGE_MARGIN, y - 17 - i * 12,</span>
+<span class="fc" id="L544">                    PdfDiagramText.wrap(decoration.header().get(i), fonts.regular(), 9, width, 1).getFirst());</span>
+<span class="fc" id="L545">    }</span>
+
+<span class="fc" id="L547">    private record EdgeCaption(Rectangle2D.Float bounds, String text) { }</span>
+
+    private static void drawEdges(PDPageContentStream stream, DiagramScene scene, float diagramX,
+                                  float diagramTop, float scale, ExportTheme theme, DiagramLanguage language,
+                                  Fonts fonts, DiagramCanonicalEvidence canonical) throws IOException {
+<span class="fc" id="L552">        var nodeBounds = scene.nodes().stream().map(node -&gt; new Rectangle2D.Float(</span>
+<span class="fc" id="L553">                diagramX + (float) node.x() * scale,</span>
+<span class="fc" id="L554">                diagramTop - (float) (node.y() + node.height()) * scale,</span>
+<span class="fc" id="L555">                (float) node.width() * scale, (float) node.height() * scale)).toList();</span>
+<span class="fc" id="L556">        var captions = new ArrayList&lt;EdgeCaption&gt;();</span>
+<span class="fc" id="L557">        var routing = new DiagramEdgeRouting(scene);</span>
+<span class="fc" id="L558">        float labelSize = 8;</span>
+<span class="fc bfc" id="L559" title="All 2 branches covered.">        for (DiagramSceneEdge edge : scene.edges()) {</span>
+<span class="fc" id="L560">            float x1 = diagramX + (float) edge.sourceX() * scale;</span>
+<span class="fc" id="L561">            float y1 = diagramTop - (float) edge.sourceY() * scale;</span>
+<span class="fc" id="L562">            float x2 = diagramX + (float) edge.targetX() * scale;</span>
+<span class="fc" id="L563">            float y2 = diagramTop - (float) edge.targetY() * scale;</span>
+<span class="fc bfc" id="L564" title="All 6 branches covered.">            boolean proposed = canonical == null ? edge.metadata() != null &amp;&amp; edge.metadata().proposed()</span>
+<span class="fc" id="L565">                    : DiagramPresentation.canonicalRelationshipProposed(canonical, edge.id());</span>
+<span class="fc" id="L566">            stream.setStrokingColor(Color.decode(theme.relationshipStroke(edge.relationType(), proposed)));</span>
+<span class="fc bfc" id="L567" title="All 2 branches covered.">            stream.setLineDashPattern(proposed ? new float[]{6, 4} : new float[]{}, 0);</span>
+<span class="fc" id="L568">            stream.setLineWidth(Math.max(0.55f, (float) (0.8 + edge.relevance()) * scale));</span>
+<span class="fc" id="L569">            var detour = routing.detourForLine(edge);</span>
+<span class="fc" id="L570">            stream.moveTo(x1, y1);</span>
+<span class="fc" id="L571">            float arrowStartX = x1, arrowStartY = y1;</span>
+<span class="fc bfc" id="L572" title="All 2 branches covered.">            if (detour == null) {</span>
+<span class="fc" id="L573">                stream.lineTo(x2, y2);</span>
+            } else {
+<span class="fc" id="L575">                var points = detour.points();</span>
+<span class="fc bfc" id="L576" title="All 2 branches covered.">                for (int i = 1; i &lt; points.size(); i++) {</span>
+<span class="fc" id="L577">                    var point = points.get(i);</span>
+<span class="fc" id="L578">                    stream.lineTo(diagramX + (float) point.x() * scale, diagramTop - (float) point.y() * scale);</span>
+                }
+<span class="fc" id="L580">                var beforeTarget = points.get(points.size() - 2);</span>
+<span class="fc" id="L581">                arrowStartX = diagramX + (float) beforeTarget.x() * scale;</span>
+<span class="fc" id="L582">                arrowStartY = diagramTop - (float) beforeTarget.y() * scale;</span>
+            }
+<span class="fc" id="L584">            stream.stroke();</span>
+<span class="fc" id="L585">            drawArrow(stream, arrowStartX, arrowStartY, x2, y2, Math.max(4.0f, 7.0f * scale));</span>
+<span class="pc bpc" id="L586" title="2 of 4 branches missed.">            if (edge.relationType() == null || edge.relationType().isBlank()) continue;</span>
+<span class="fc bfc" id="L587" title="All 2 branches covered.">            String state = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())</span>
+<span class="fc" id="L588">                    : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);</span>
+<span class="fc" id="L589">            var anchors = DiagramEdgeRouting.captionAnchors(edge, detour).stream().map(anchor -&gt;</span>
+<span class="fc" id="L590">                    new DiagramEdgeRouting.Point(diagramX + anchor.x() * scale, diagramTop - anchor.y() * scale)).toList();</span>
+<span class="fc bfc" id="L591" title="All 4 branches covered.">            String verb = canonical == null || language.german() ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType();</span>
+<span class="fc" id="L592">            var caption = placeCaption(verb + &quot; · &quot; + state, anchors,</span>
+<span class="fc" id="L593">                    diagramTop, nodeBounds, captions, fonts.regular(), labelSize);</span>
+<span class="fc bfc" id="L594" title="All 2 branches covered.">            if (caption == null) caption = placeCaption(verb, anchors,</span>
+<span class="fc" id="L595">                    diagramTop, nodeBounds, captions, fonts.regular(), labelSize);</span>
+<span class="pc bpc" id="L596" title="3 of 6 branches missed.">            if (caption == null &amp;&amp; canonical == null &amp;&amp; edge.id() != null)</span>
+<span class="nc" id="L597">                caption = placeCaption(edge.id(), anchors, diagramTop, nodeBounds, captions, fonts.regular(), labelSize);</span>
+<span class="fc bfc" id="L598" title="All 2 branches covered.">            if (caption != null) captions.add(caption);</span>
+<span class="fc" id="L599">        }</span>
+<span class="fc" id="L600">        stream.setLineDashPattern(new float[]{}, 0);</span>
+        // Dense diagrams identify additional connectors through the complete inventory.
+<span class="fc bfc" id="L602" title="All 2 branches covered.">        for (var caption : captions) {</span>
+<span class="fc" id="L603">            var rect = caption.bounds();</span>
+<span class="fc" id="L604">            stream.setNonStrokingColor(Color.decode(theme.canvasBackground()));</span>
+<span class="fc" id="L605">            stream.addRect(rect.x, rect.y, rect.width, rect.height);</span>
+<span class="fc" id="L606">            stream.fill();</span>
+<span class="fc" id="L607">            text(stream, theme, fonts.regular(), labelSize, rect.x + 4, rect.y + 3, caption.text());</span>
+<span class="fc" id="L608">        }</span>
+<span class="fc" id="L609">    }</span>
+
+    private static EdgeCaption placeCaption(String label, List&lt;DiagramEdgeRouting.Point&gt; anchors, float diagramTop,
+            List&lt;Rectangle2D.Float&gt; nodeBounds, List&lt;EdgeCaption&gt; captions, PDFont font, float labelSize) throws IOException {
+<span class="fc" id="L613">        String text = PdfDiagramText.wrap(label, font, labelSize, 210, 1).getFirst();</span>
+<span class="fc" id="L614">        float width = PdfDiagramText.width(font, labelSize, text) + 8;</span>
+<span class="fc" id="L615">        int[] offsets = {12, -20, 26, -34};</span>
+<span class="fc bfc" id="L616" title="All 2 branches covered.">        for (var anchor : anchors) {</span>
+<span class="fc bfc" id="L617" title="All 2 branches covered.">            for (int offset : offsets) {</span>
+<span class="fc" id="L618">                var rect = new Rectangle2D.Float((float) anchor.x() - width / 2, (float) anchor.y() + offset, width, 12);</span>
+<span class="pc bpc" id="L619" title="2 of 6 branches missed.">                if (rect.x &lt; PAGE_MARGIN || rect.getMaxX() &gt; PdfDiagramPages.PAGE_WIDTH - PAGE_MARGIN</span>
+<span class="pc bpc" id="L620" title="1 of 2 branches missed.">                        || rect.y &lt; PAGE_MARGIN || rect.getMaxY() &gt; diagramTop</span>
+<span class="fc bfc" id="L621" title="All 2 branches covered.">                        || nodeBounds.stream().anyMatch(rect::intersects)</span>
+<span class="fc bfc" id="L622" title="All 2 branches covered.">                        || captions.stream().anyMatch(other -&gt; rect.intersects(other.bounds()))) continue;</span>
+<span class="fc" id="L623">                return new EdgeCaption(rect, text);</span>
+            }
+<span class="fc" id="L625">        }</span>
+<span class="fc" id="L626">        return null;</span>
+    }
+
+    private static void drawNodes(PDPageContentStream stream,
+                                  DiagramScene scene,
+                                  float diagramX,
+                                  float diagramTop,
+                                  float scale, ExportTheme theme, DiagramLanguage language, Fonts fonts, boolean canonical) throws IOException {
+<span class="fc bfc" id="L634" title="All 2 branches covered.">        for (DiagramSceneNode node : scene.nodes()) {</span>
+<span class="fc" id="L635">            float x = diagramX + (float) node.x() * scale;</span>
+<span class="fc" id="L636">            float top = diagramTop - (float) node.y() * scale;</span>
+<span class="fc" id="L637">            float width = (float) node.width() * scale;</span>
+<span class="fc" id="L638">            float height = (float) node.height() * scale;</span>
+<span class="fc" id="L639">            float y = top - height;</span>
+
+<span class="fc" id="L641">            stream.setNonStrokingColor(Color.decode(theme.nodeFill(node.type())));</span>
+<span class="fc" id="L642">            stream.addRect(x, y, width, height);</span>
+<span class="fc" id="L643">            stream.fill();</span>
+<span class="fc" id="L644">            stream.setStrokingColor(Color.decode(theme.nodeBorder(node.type(), node.anchor())));</span>
+<span class="fc bfc" id="L645" title="All 2 branches covered.">            stream.setLineWidth(node.anchor() ? Math.max(1.4f, 2.2f * scale) : Math.max(0.7f, scale));</span>
+<span class="fc" id="L646">            stream.addRect(x, y, width, height);</span>
+<span class="fc" id="L647">            stream.stroke();</span>
+
+<span class="fc" id="L649">            float inset = 8 * scale;</span>
+<span class="fc" id="L650">            float small = Math.max(7, 8 * scale);</span>
+<span class="fc bfc" id="L651" title="All 2 branches covered.">            String score = canonical ? &quot;&quot; : language.score(node);</span>
+<span class="fc" id="L652">            float scoreWidth = PdfDiagramText.width(fonts.regular(), small, score);</span>
+<span class="fc" id="L653">            String id = PdfDiagramText.wrap(node.id(), fonts.bold(), small,</span>
+<span class="fc" id="L654">                    width - 3 * inset - scoreWidth, 1).getFirst();</span>
+<span class="fc" id="L655">            text(stream, theme.nodeText(node.type(), &quot;#0f172a&quot;), fonts.bold(), small, x + inset, top - 15 * scale, id);</span>
+<span class="fc" id="L656">            text(stream, theme.nodeText(node.type(), &quot;#0f172a&quot;), fonts.regular(), small, x + width - inset - scoreWidth, top - 15 * scale, score);</span>
+<span class="fc" id="L657">            var assignment = node.responsibility();</span>
+<span class="fc bfc" id="L658" title="All 2 branches covered.">            int lines = assignment == null ? 2 : 1;</span>
+<span class="pc bpc" id="L659" title="1 of 4 branches missed.">            if (canonical &amp;&amp; node.height() &gt;= LayeredDiagramLayoutService.NODE_HEIGHT) lines++;</span>
+<span class="fc" id="L660">            List&lt;String&gt; labelLines = PdfDiagramText.wrap(node.label(), fonts.regular(), 10 * scale,</span>
+                    width - 2 * inset, lines);
+<span class="fc bfc" id="L662" title="All 2 branches covered.">            float labelTop = canonical ? 27 : 34;</span>
+<span class="fc bfc" id="L663" title="All 2 branches covered.">            for (int index = 0; index &lt; labelLines.size(); index++) {</span>
+<span class="fc" id="L664">                text(stream, theme.nodeText(node.type(), &quot;#0f172a&quot;), fonts.regular(), 10 * scale, x + inset,</span>
+<span class="fc" id="L665">                        top - (labelTop + index * 13) * scale, labelLines.get(index));</span>
+            }
+<span class="fc bfc" id="L667" title="All 2 branches covered.">            if (assignment != null) {</span>
+<span class="fc" id="L668">                stream.setNonStrokingColor(Color.decode(assignment.color()));</span>
+<span class="fc" id="L669">                stream.addRect(x + inset, y + 32 * scale, 5 * scale, 5 * scale);</span>
+<span class="fc" id="L670">                stream.fill();</span>
+<span class="fc" id="L671">                text(stream, theme.nodeText(node.type(), &quot;#0f172a&quot;), fonts.regular(), small, x + 2 * inset, y + 32 * scale,</span>
+<span class="fc" id="L672">                        PdfDiagramText.wrap(assignment.name(), fonts.regular(), small, width - 3 * inset, 1).getFirst());</span>
+            }
+            // Two separate footer lines leave the complete taxonomy name room to wrap safely.
+<span class="fc" id="L675">            String type = PdfDiagramText.wrap(node.type(), fonts.regular(), small, width - 2 * inset, 1).getFirst();</span>
+<span class="pc bpc" id="L676" title="1 of 6 branches missed.">            float typeBaseline = canonical &amp;&amp; labelLines.size() == 3 &amp;&amp; !node.container() ? 16 : 21;</span>
+<span class="fc" id="L677">            text(stream, theme.nodeText(node.type(), &quot;#0f172a&quot;), fonts.regular(), small, x + inset, y + typeBaseline * scale, type);</span>
+<span class="pc bpc" id="L678" title="1 of 4 branches missed.">            if (!canonical || node.container()) {</span>
+<span class="pc bpc" id="L679" title="1 of 2 branches missed.">                String depth = canonical ? &quot;Container&quot; : language.depth(node)</span>
+<span class="pc bpc" id="L680" title="1 of 2 branches missed.">                        + (node.container() ? &quot; | Container&quot; : &quot;&quot;);</span>
+<span class="fc" id="L681">                text(stream, theme.nodeText(node.type(), &quot;#0f172a&quot;), fonts.regular(), small, x + inset, y + 9 * scale,</span>
+<span class="fc" id="L682">                        PdfDiagramText.wrap(depth, fonts.regular(), small, width - 2 * inset, 1).getFirst());</span>
+            }
+<span class="fc" id="L684">        }</span>
+<span class="fc" id="L685">    }</span>
+
+    private static void drawFooter(PDPageContentStream stream, Decoration decoration, float pageWidth,
+                                   ExportTheme theme, DiagramLanguage language, PDFont font) throws IOException {
+<span class="fc" id="L689">        text(stream, theme, font, 7, PAGE_MARGIN, 17, decoration.footer().getFirst());</span>
+<span class="pc bpc" id="L690" title="1 of 2 branches missed.">        if (!decoration.warnings().isEmpty()) {</span>
+<span class="nc" id="L691">            String prefix = language.text(&quot;Warnings: &quot;, &quot;Hinweise: &quot;);</span>
+<span class="nc" id="L692">            String caption = PdfDiagramText.printable(prefix + String.join(&quot; | &quot;, decoration.warnings()), font);</span>
+<span class="nc bnc" id="L693" title="All 2 branches missed.">            if (PdfDiagramText.width(font, 7, caption) &gt; pageWidth - 2 * PAGE_MARGIN)</span>
+<span class="nc" id="L694">                caption = prefix + decoration.warnings().size()</span>
+<span class="nc" id="L695">                        + language.text(&quot; | See export inventory.&quot;, &quot; | Siehe Exportinventar.&quot;);</span>
+<span class="nc" id="L696">            text(stream, theme, font, 7, PAGE_MARGIN, 8, caption);</span>
+        }
+<span class="fc" id="L698">    }</span>
+
+    private static void drawArrow(PDPageContentStream stream,
+                                  float x1,
+                                  float y1,
+                                  float x2,
+                                  float y2,
+                                  float size) throws IOException {
+<span class="fc" id="L706">        double angle = Math.atan2(y2 - y1, x2 - x1);</span>
+<span class="fc" id="L707">        float ax1 = (float) (x2 - size * Math.cos(angle - Math.PI / 6.0));</span>
+<span class="fc" id="L708">        float ay1 = (float) (y2 - size * Math.sin(angle - Math.PI / 6.0));</span>
+<span class="fc" id="L709">        float ax2 = (float) (x2 - size * Math.cos(angle + Math.PI / 6.0));</span>
+<span class="fc" id="L710">        float ay2 = (float) (y2 - size * Math.sin(angle + Math.PI / 6.0));</span>
+<span class="fc" id="L711">        stream.moveTo(x2, y2);</span>
+<span class="fc" id="L712">        stream.lineTo(ax1, ay1);</span>
+<span class="fc" id="L713">        stream.moveTo(x2, y2);</span>
+<span class="fc" id="L714">        stream.lineTo(ax2, ay2);</span>
+<span class="fc" id="L715">        stream.stroke();</span>
+<span class="fc" id="L716">    }</span>
+
+    private static void text(PDPageContentStream stream, ExportTheme theme,
+                             PDFont font, float size, float x, float y, String value) throws IOException {
+<span class="fc" id="L720">        text(stream, theme.canvasText(&quot;#0f172a&quot;), font, size, x, y, value);</span>
+<span class="fc" id="L721">    }</span>
+
+    private static void text(PDPageContentStream stream, String color,
+                             PDFont font,
+                             float size,
+                             float x,
+                             float y,
+                             String value) throws IOException {
+<span class="pc bpc" id="L729" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) return;</span>
+<span class="fc" id="L730">        String printable = PdfDiagramText.printable(value, font);</span>
+<span class="fc" id="L731">        stream.beginText();</span>
+<span class="fc" id="L732">        stream.setNonStrokingColor(Color.decode(color));</span>
+<span class="fc" id="L733">        stream.setFont(font, Math.max(5.0f, size));</span>
+<span class="fc" id="L734">        stream.newLineAtOffset(x, y);</span>
+<span class="fc" id="L735">        stream.showText(printable);</span>
+<span class="fc" id="L736">        stream.endText();</span>
+<span class="fc" id="L737">    }</span>
+
+<span class="fc" id="L739">    private record Entry(String identity, List&lt;String&gt; lines, List&lt;String&gt; terms) {</span>
+<span class="fc" id="L740">        Entry(String identity, List&lt;String&gt; lines) { this(identity, lines, List.of()); }</span>
+    }
+<span class="fc" id="L742">    private record InventoryRow(int page, int row) {}</span>
+
+    /** The vector pages are followed by a complete, paginated inventory of the exported evidence. */
+    private static PDPage drawInventory(PDDocument document, DiagramScene scene, Map&lt;String, Integer&gt; nodePages,
+                                      Map&lt;String, String&gt; nodeReasons, Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons,
+                                      ExportTheme theme, DiagramLanguage language, Fonts fonts, Decoration decoration,
+                                      PdfGlossary glossary) throws IOException {
+<span class="fc" id="L749">        var canonical = decoration.canonical();</span>
+<span class="fc" id="L750">        var entries = new ArrayList&lt;Entry&gt;();</span>
+<span class="fc" id="L751">        entries.add(new Entry(language.text(&quot;Export summary&quot;, &quot;Exportübersicht&quot;),</span>
+<span class="fc" id="L752">                DiagramPresentation.inventorySummary(scene, language, canonical)));</span>
+<span class="pc bpc" id="L753" title="1 of 2 branches missed.">        if (!decoration.header().isEmpty()) entries.add(new Entry(language.text(&quot;Source context&quot;, &quot;Quellenkontext&quot;), decoration.header()));</span>
+<span class="fc" id="L754">        var warnings = decoration.warnings();</span>
+<span class="pc bpc" id="L755" title="1 of 2 branches missed.">        for (int i = 0; i &lt; warnings.size(); i++) {</span>
+<span class="nc" id="L756">            String identity = language.text(&quot;Recorded warning &quot;, &quot;Gespeicherter Hinweis &quot;) + (i + 1);</span>
+<span class="nc bnc" id="L757" title="All 2 branches missed.">            entries.add(new Entry(identity, i == 0 ? List.of(identity, warnings.get(i)) : List.of(warnings.get(i))));</span>
+        }
+<span class="fc" id="L759">        var seenNodes = new HashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L760" title="1 of 4 branches missed.">        for (var node : scene.nodes()) if (seenNodes.add(node.id())) {</span>
+<span class="fc" id="L761">            var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L762" title="All 2 branches covered.">            if (seenNodes.size() == 1) lines.add(language.text(&quot;Element inventory&quot;, &quot;Elementinventar&quot;));</span>
+<span class="fc bfc" id="L763" title="All 2 branches covered.">            String metrics = canonical == null ? &quot; | &quot; + language.depth(node) + &quot; | &quot; + language.score(node) : &quot;&quot;;</span>
+<span class="pc bpc" id="L764" title="1 of 2 branches missed.">            lines.add(node.id() + &quot; | D&quot; + nodePages.get(node.id()) + metrics + (node.container() ? &quot; | Container&quot; : &quot;&quot;));</span>
+<span class="fc" id="L765">            lines.add(node.label());</span>
+<span class="fc" id="L766">            lines.add(node.type() + language.text(&quot; | Parent: &quot;, &quot; | Übergeordnet: &quot;)</span>
+<span class="pc bpc" id="L767" title="1 of 2 branches missed.">                    + (node.parentId() == null ? language.text(&quot;not included&quot;, &quot;nicht enthalten&quot;) : node.parentId()));</span>
+<span class="fc" id="L768">            lines.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));</span>
+<span class="fc" id="L769">            lines.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));</span>
+<span class="fc" id="L770">            String reason = nodeReasons.get(node.id());</span>
+<span class="pc bpc" id="L771" title="3 of 4 branches missed.">            if (reason != null &amp;&amp; !reason.isBlank()) lines.add(language.text(&quot;Explanation: &quot;, &quot;Begründung: &quot;) + reason);</span>
+<span class="fc" id="L772">            entries.add(new Entry(node.id(), lines, List.of(node.id())));</span>
+        }
+<span class="fc" id="L774">        var seenEdges = new HashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L775" title="1 of 4 branches missed.">        for (var edge : scene.edges()) if (seenEdges.add(edge.id())) {</span>
+<span class="fc" id="L776">            var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L777" title="All 2 branches covered.">            if (seenEdges.size() == 1) lines.add(language.text(&quot;Relationship inventory&quot;, &quot;Beziehungsinventar&quot;));</span>
+<span class="fc bfc" id="L778" title="All 2 branches covered.">            String metrics = canonical == null ? &quot; | &quot; + Objects.toString(edge.relationCategory(), &quot;n/a&quot;)</span>
+<span class="fc" id="L779">                    + &quot; | &quot; + language.score(edge) : &quot;&quot;;</span>
+<span class="fc" id="L780">            lines.add(edge.id() + &quot; | &quot; + edge.sourceId() + &quot; -&gt; &quot; + edge.targetId() + &quot; | &quot; + edge.relationType()</span>
+<span class="fc" id="L781">                    + metrics + &quot; | D&quot; + nodePages.get(edge.sourceId()) + &quot; -&gt; D&quot; + nodePages.get(edge.targetId()));</span>
+<span class="fc bfc" id="L782" title="All 2 branches covered.">            if (canonical == null) {</span>
+<span class="fc" id="L783">                lines.addAll(DiagramPresentation.relationshipDetails(edge.metadata(), language.german()));</span>
+<span class="fc" id="L784">                lines.addAll(DiagramPresentation.relationshipEvidenceDetails(relationReasons.get(edge.id()), language.german()));</span>
+            } else {
+<span class="fc" id="L786">                lines.addAll(DiagramPresentation.canonicalRelationshipDetails(canonical, edge.id(), language));</span>
+            }
+<span class="fc" id="L788">            entries.add(new Entry(edge.id(), lines, List.of(edge.sourceId(), edge.targetId())));</span>
+        }
+<span class="fc bfc" id="L790" title="All 2 branches covered.">        if (scene.edges().isEmpty()) entries.add(new Entry(language.text(&quot;Relationship inventory&quot;, &quot;Beziehungsinventar&quot;),</span>
+<span class="fc" id="L791">                List.of(language.text(&quot;Relationship inventory | No relationships in this export.&quot;, &quot;Beziehungsinventar | Keine Beziehungen in diesem Export.&quot;))));</span>
+<span class="fc" id="L792">        float width = PDRectangle.A4.getWidth() - 2 * PAGE_MARGIN;</span>
+<span class="fc" id="L793">        int capacity = (int) ((PDRectangle.A4.getHeight() - 2 * PAGE_MARGIN - 36) / 13);</span>
+<span class="fc" id="L794">        var starts = new java.util.HashMap&lt;InventoryRow, Entry&gt;();</span>
+<span class="fc" id="L795">        var pages = inventoryPages(entries, fonts.regular(), width, capacity, language, starts);</span>
+<span class="fc" id="L796">        PDPage relationshipInventory = null;</span>
+<span class="fc bfc" id="L797" title="All 2 branches covered.">        for (int index = 0; index &lt; pages.size(); index++) {</span>
+<span class="fc" id="L798">            var page = new PDPage(PDRectangle.A4);</span>
+<span class="fc" id="L799">            document.addPage(page);</span>
+<span class="fc" id="L800">            try (var stream = new PDPageContentStream(document, page)) {</span>
+<span class="fc" id="L801">                background(stream, theme, page.getMediaBox().getWidth(), page.getMediaBox().getHeight());</span>
+<span class="fc" id="L802">                float top = PDRectangle.A4.getHeight() - PAGE_MARGIN;</span>
+<span class="fc" id="L803">                text(stream, theme, fonts.bold(), 13, PAGE_MARGIN, top - 13,</span>
+<span class="fc" id="L804">                        language.text(&quot;Export inventory - &quot;, &quot;Exportinventar - &quot;) + (index + 1));</span>
+<span class="fc" id="L805">                var lines = pages.get(index);</span>
+<span class="fc bfc" id="L806" title="All 2 branches covered.">                if (lines.contains(language.text(&quot;Relationship inventory&quot;, &quot;Beziehungsinventar&quot;)))</span>
+<span class="fc" id="L807">                    relationshipInventory = page;</span>
+<span class="fc bfc" id="L808" title="All 2 branches covered.">                for (int row = 0; row &lt; lines.size(); row++) {</span>
+<span class="fc" id="L809">                    String line = lines.get(row);</span>
+<span class="fc" id="L810">                    float baseline = top - 36 - row * 13;</span>
+<span class="fc" id="L811">                    text(stream, theme, fonts.regular(), 9, PAGE_MARGIN, baseline, line);</span>
+<span class="fc" id="L812">                    var entry = starts.get(new InventoryRow(index, row));</span>
+<span class="fc bfc" id="L813" title="All 2 branches covered.">                    if (entry != null) glossary.inventory(page, document.getNumberOfPages(), PAGE_MARGIN, baseline,</span>
+<span class="fc" id="L814">                            fonts.regular(), line, entry.identity(), entry.terms());</span>
+                }
+            }
+        }
+<span class="fc" id="L818">        return relationshipInventory;</span>
+    }
+
+    /** A short entry moves with its complete evidence. A very long entry repeats its ID on later pages. */
+    private static List&lt;List&lt;String&gt;&gt; inventoryPages(List&lt;Entry&gt; entries, PDFont font, float width,
+                                                     int capacity, DiagramLanguage language, Map&lt;InventoryRow, Entry&gt; starts) throws IOException {
+<span class="fc" id="L824">        var pages = new ArrayList&lt;List&lt;String&gt;&gt;();</span>
+<span class="fc" id="L825">        List&lt;String&gt; page = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L826">        pages.add(page);</span>
+<span class="fc bfc" id="L827" title="All 2 branches covered.">        for (var entry : entries) {</span>
+<span class="fc" id="L828">            var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L829" title="All 2 branches covered.">            for (String line : entry.lines()) lines.addAll(PdfDiagramText.wrapParagraphs(line, font, 9, width));</span>
+<span class="fc" id="L830">            int available = capacity - page.size();</span>
+<span class="pc bpc" id="L831" title="3 of 8 branches missed.">            if (!page.isEmpty() &amp;&amp; lines.size() &gt; available &amp;&amp; (lines.size() &lt;= capacity / 2 || available &lt; 8)) {</span>
+<span class="fc" id="L832">                page = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L833">                pages.add(page);</span>
+            }
+<span class="fc" id="L835">            boolean identified = false;</span>
+<span class="fc bfc" id="L836" title="All 2 branches covered.">            for (String line : lines) {</span>
+<span class="pc bpc" id="L837" title="1 of 2 branches missed.">                if (page.size() == capacity) {</span>
+<span class="nc" id="L838">                    page = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L839">                    pages.add(page);</span>
+<span class="nc" id="L840">                    page.add(PdfDiagramText.wrap(entry.identity() + language.text(&quot; (continued)&quot;, &quot; (Fortsetzung)&quot;),</span>
+<span class="nc" id="L841">                            font, 9, width, 1).getFirst());</span>
+                }
+<span class="fc bfc" id="L843" title="All 6 branches covered.">                if (!identified &amp;&amp; !entry.terms().isEmpty() &amp;&amp; line.startsWith(entry.identity() + &quot; | &quot;)) {</span>
+<span class="fc" id="L844">                    starts.put(new InventoryRow(pages.size() - 1, page.size()), entry);</span>
+<span class="fc" id="L845">                    identified = true;</span>
+                }
+<span class="fc" id="L847">                page.add(line);</span>
+<span class="fc" id="L848">            }</span>
+<span class="fc bfc" id="L849" title="All 2 branches covered.">            if (page.size() &lt; capacity) page.add(&quot;&quot;);</span>
+<span class="fc" id="L850">        }</span>
+<span class="fc" id="L851">        return pages;</span>
+    }
+
+    private static String safe(String value) {
+<span class="pc bpc" id="L855" title="2 of 4 branches missed.">        return value == null || value.isBlank() ? &quot;n/a&quot; : value.strip();</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

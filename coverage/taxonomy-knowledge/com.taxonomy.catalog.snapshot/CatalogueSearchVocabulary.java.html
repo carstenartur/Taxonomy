@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueSearchVocabulary.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">CatalogueSearchVocabulary.java</span></div><h1>CatalogueSearchVocabulary.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/** Project-authored retrieval hints. Publication digests and node identities bind them to a frozen source. */
+public final class CatalogueSearchVocabulary {
+    public record Fields(List&lt;String&gt; aliases, List&lt;String&gt; usage, String distinction) {
+<span class="fc" id="L20">        public Fields {</span>
+<span class="fc" id="L21">            aliases = List.copyOf(aliases);</span>
+<span class="fc" id="L22">            usage = List.copyOf(usage);</span>
+<span class="fc" id="L23">            Objects.requireNonNull(distinction);</span>
+<span class="fc" id="L24">        }</span>
+    }
+
+    /** The figure identifies its functions by name. The compound locator retains both figure and box label. */
+    public record Reference(String kind, String edition, String sourceUrl, String parentId, String parentLabel,
+                            String id, String label, String targetCode, List&lt;String&gt; english, List&lt;String&gt; german) {
+<span class="fc" id="L30">        public Reference {</span>
+<span class="fc" id="L31">            english = List.copyOf(english);</span>
+<span class="fc" id="L32">            german = List.copyOf(german);</span>
+<span class="fc" id="L33">        }</span>
+    }
+
+    public record Entry(String source, Fields english, Fields german, List&lt;Reference&gt; references) {
+<span class="fc" id="L37">        public Entry { references = List.copyOf(references); }</span>
+    }
+
+<span class="fc" id="L40">    private record Row(String code, String uuid, String title, Fields english, Fields german) {}</span>
+<span class="fc" id="L41">    private record Child(String label, List&lt;String&gt; english, List&lt;String&gt; german) {}</span>
+<span class="fc" id="L42">    private record Branch(String kind, String edition, String sourceUrl, String parentId, String parentLabel,</span>
+                          String targetCode, List&lt;Child&gt; children) {}
+<span class="fc" id="L44">    private record File(String source, Set&lt;String&gt; workbookSha256, List&lt;Row&gt; entries, List&lt;Branch&gt; branches) {}</span>
+<span class="fc" id="L45">    private record Target(String uuid, String title, Entry entry) {}</span>
+<span class="fc" id="L46">    private record Pack(Set&lt;String&gt; digests, Map&lt;String, Target&gt; targets) {}</span>
+
+<span class="fc" id="L48">    private static final Pack PACK = load();</span>
+    private CatalogueSearchVocabulary() {}
+
+    public static Optional&lt;Entry&gt; lookup(RootCatalogueSnapshot snapshot, RootCatalogueSnapshot.Node node) {
+<span class="fc" id="L52">        return lookup(snapshot, node.code(), node.uuid(), node.nameEn(), node.taxonomyRoot());</span>
+    }
+
+    public static Optional&lt;Entry&gt; lookup(RootCatalogueSnapshot snapshot, com.taxonomy.dto.TaxonomyNodeDto row) {
+<span class="fc" id="L56">        return lookup(snapshot, row.getCode(), row.getUuid(), row.getNameEn(), row.getTaxonomyRoot());</span>
+    }
+
+    private static Optional&lt;Entry&gt; lookup(RootCatalogueSnapshot snapshot, String code, String uuid, String title, String root) {
+<span class="pc bpc" id="L60" title="2 of 4 branches missed.">        if (snapshot == null || code == null) return Optional.empty();</span>
+<span class="fc" id="L61">        var target = PACK.targets().get(code);</span>
+<span class="fc bfc" id="L62" title="All 6 branches covered.">        if (target == null || !target.uuid().equals(uuid) || !target.title().equals(title)</span>
+<span class="pc bpc" id="L63" title="2 of 4 branches missed.">                || !snapshot.rootCode().equals(root) || !code.startsWith(snapshot.rootCode() + &quot;-&quot;))</span>
+<span class="fc" id="L64">            return Optional.empty();</span>
+<span class="fc" id="L65">        var publication = snapshot.catalogueProvenance().workbook();</span>
+<span class="pc bpc" id="L66" title="1 of 4 branches missed.">        if (publication.use() != Use.APPLIED || !PACK.digests().contains(publication.sha256())</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">                || (snapshot.catalogueDefinition() != null</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">                    &amp;&amp; !CatalogueDefinition.standard().spec().equals(snapshot.catalogueDefinition())))</span>
+<span class="fc" id="L69">            return Optional.empty();</span>
+<span class="fc" id="L70">        return Optional.of(target.entry());</span>
+    }
+
+    private static Pack load() {
+<span class="fc" id="L74">        try (InputStream stream = Objects.requireNonNull(CatalogueSearchVocabulary.class</span>
+<span class="fc" id="L75">                .getResourceAsStream(&quot;/data/catalogue-search-vocabulary-v3.json&quot;))) {</span>
+<span class="fc" id="L76">            var file = new ObjectMapper().readValue(stream, File.class);</span>
+<span class="fc" id="L77">            var references = new HashMap&lt;String, List&lt;Reference&gt;&gt;();</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            for (var branch : file.branches()) {</span>
+<span class="fc" id="L79">                var siblings = references.computeIfAbsent(branch.targetCode(), ignored -&gt; new ArrayList&lt;&gt;());</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                for (var child : branch.children()) {</span>
+<span class="fc" id="L81">                    String locator = branch.parentId() + &quot; / &quot; + child.label();</span>
+<span class="fc" id="L82">                    siblings.add(new Reference(branch.kind(), branch.edition(), branch.sourceUrl(), branch.parentId(),</span>
+<span class="fc" id="L83">                            branch.parentLabel(), locator, child.label(), branch.targetCode(), child.english(), child.german()));</span>
+<span class="fc" id="L84">                }</span>
+<span class="fc" id="L85">            }</span>
+<span class="fc" id="L86">            var targets = new HashMap&lt;String, Target&gt;();</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            for (var row : file.entries()) {</span>
+<span class="fc" id="L88">                var entry = new Entry(file.source(), row.english(), row.german(), references.getOrDefault(row.code(), List.of()));</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                if (targets.putIfAbsent(row.code(), new Target(row.uuid(), row.title(), entry)) != null)</span>
+<span class="nc" id="L90">                    throw new IllegalStateException(&quot;Duplicate catalogue search target &quot; + row.code());</span>
+<span class="fc" id="L91">            }</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">            if (!targets.keySet().containsAll(references.keySet()))</span>
+<span class="nc" id="L93">                throw new IllegalStateException(&quot;Reference branch lacks a catalogue search target&quot;);</span>
+<span class="fc" id="L94">            return new Pack(Set.copyOf(file.workbookSha256()), Map.copyOf(targets));</span>
+<span class="nc" id="L95">        } catch (IOException error) {</span>
+<span class="nc" id="L96">            throw new ExceptionInInitializerError(error);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

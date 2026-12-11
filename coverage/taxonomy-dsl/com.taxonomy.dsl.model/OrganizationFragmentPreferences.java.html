@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>OrganizationFragmentPreferences.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.model</a> &gt; <span class="el_source">OrganizationFragmentPreferences.java</span></div><h1>OrganizationFragmentPreferences.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.model;
+
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.PropertyAst;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.BiConsumer;
+
+/** Resolves explicitly designated local elements within a single versioned architecture. */
+public final class OrganizationFragmentPreferences {
+
+    public static final String PREFIX = &quot;x-preferred-fragment.&quot;;
+
+    private OrganizationFragmentPreferences() {}
+
+<span class="fc" id="L23">    public record Preference(String targetOrgId, String targetOrgTitle, String ruleOrgId, String ruleOrgTitle,</span>
+                             String elementId, String elementTitle, String elementType) {}
+
+    public static boolean knownFamily(String family) {
+<span class="pc bpc" id="L27" title="1 of 4 branches missed.">        return family != null &amp;&amp; ArchitectureFragmentMatch.CURRENT_IDS.contains(family);</span>
+    }
+
+    /** Preserve ambiguity from the tolerant parser before duplicate keys are collapsed into canonical maps. */
+    public static boolean hasAmbiguousProperties(BlockAst block) {
+<span class="fc bfc" id="L32" title="All 4 branches covered.">        if (!&quot;organization&quot;.equals(block.getKind()) &amp;&amp; !&quot;source&quot;.equals(block.getKind())) return false;</span>
+<span class="fc" id="L33">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        for (PropertyAst property : block.getProperties()) {</span>
+<span class="fc" id="L35">            String key = property.key();</span>
+<span class="fc bfc" id="L36" title="All 4 branches covered.">            if ((key.startsWith(PREFIX) || ArchitectureBrief.TARGET_ORGANIZATION_PROPERTY.equals(key)</span>
+<span class="fc bfc" id="L37" title="All 6 branches covered.">                    || &quot;organization&quot;.equals(block.getKind()) &amp;&amp; (&quot;title&quot;.equals(key) || &quot;parentId&quot;.equals(key)))</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">                    &amp;&amp; !seen.add(key)) return true;</span>
+<span class="fc" id="L39">        }</span>
+<span class="fc" id="L40">        return false;</span>
+    }
+
+    public static void validate(CanonicalArchitectureModel model, BiConsumer&lt;String, String&gt; error) {
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        if (model.hasAmbiguousFragmentPreferences())</span>
+<span class="nc" id="L45">            error.accept(&quot;AMBIGUOUS_FRAGMENT_PREFERENCE&quot;, &quot;Organization preferences require unambiguous declarations&quot;);</span>
+<span class="fc" id="L46">        Set&lt;String&gt; referenced = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        for (var unit : model.getOrganizations()) unit.extensions().forEach((key, id) -&gt; {</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            if (key.startsWith(PREFIX)) referenced.add(id);</span>
+<span class="fc" id="L49">        });</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (referenced.isEmpty()) return;</span>
+<span class="fc" id="L51">        var elements = addressableElements(model, referenced);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        for (var unit : model.getOrganizations()) {</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            for (var property : unit.extensions().entrySet()) {</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                if (!property.getKey().startsWith(PREFIX)) continue;</span>
+<span class="fc" id="L55">                String family = property.getKey().substring(PREFIX.length());</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">                if (!knownFamily(family)) error.accept(&quot;UNKNOWN_FRAGMENT_FAMILY&quot;, &quot;Unknown reusable fragment family &quot; + family);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">                if (!elements.containsKey(property.getValue()))</span>
+<span class="nc" id="L58">                    error.accept(&quot;INVALID_FRAGMENT_ELEMENT&quot;, &quot;Preference must identify one typed local element in &quot; + unit.id());</span>
+<span class="fc" id="L59">            }</span>
+<span class="fc" id="L60">        }</span>
+<span class="fc" id="L61">    }</span>
+
+<span class="fc" id="L63">    private record Rule(ArchitectureOrganization unit, String elementId) {}</span>
+
+    /** The nearest ancestor with an explicit rule wins independently for each fragment family. */
+    public static Map&lt;String, Preference&gt; resolve(CanonicalArchitectureModel model) {
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        if (model.hasAmbiguousFragmentPreferences() || model.getOrganizations().isEmpty()) return Map.of();</span>
+<span class="fc" id="L68">        var brief = ArchitectureBrief.read(model);</span>
+<span class="fc" id="L69">        String targetId = brief.fields().get(ArchitectureBrief.TARGET_ORGANIZATION);</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">        if (targetId == null || brief.problem() != null) return Map.of();</span>
+<span class="fc" id="L71">        var units = new HashMap&lt;String, ArchitectureOrganization&gt;();</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (var unit : model.getOrganizations()) {</span>
+<span class="pc bpc" id="L73" title="2 of 4 branches missed.">            if (!ArchitectureOrganization.validId(unit.id()) || units.putIfAbsent(unit.id(), unit) != null) return Map.of();</span>
+<span class="fc" id="L74">        }</span>
+<span class="fc" id="L75">        var target = units.get(targetId);</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        if (target == null) return Map.of();</span>
+<span class="fc" id="L77">        Map&lt;String, Rule&gt; rules = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L78">        Set&lt;String&gt; referenced = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L79">        var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        for (var unit = target; unit != null; unit = units.get(unit.parentId())) {</span>
+<span class="pc bpc" id="L81" title="1 of 4 branches missed.">            if (!seen.add(unit.id()) || !ArchitectureOrganization.validTitle(unit.title())</span>
+<span class="pc bpc" id="L82" title="1 of 4 branches missed.">                    || unit.parentId() != null &amp;&amp; !units.containsKey(unit.parentId())) return Map.of();</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            for (var property : unit.extensions().entrySet()) {</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                if (!property.getKey().startsWith(PREFIX)) continue;</span>
+<span class="fc" id="L85">                String family = property.getKey().substring(PREFIX.length());</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">                if (!knownFamily(family)) return Map.of();</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                if (rules.putIfAbsent(family, new Rule(unit, property.getValue())) == null)</span>
+<span class="fc" id="L88">                    referenced.add(property.getValue());</span>
+<span class="fc" id="L89">            }</span>
+        }
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (rules.isEmpty()) return Map.of();</span>
+<span class="fc" id="L92">        var elements = addressableElements(model, referenced);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (elements.size() != referenced.size()) return Map.of();</span>
+<span class="fc" id="L94">        var result = new TreeMap&lt;String, Preference&gt;();</span>
+<span class="fc" id="L95">        rules.forEach((family, rule) -&gt; {</span>
+<span class="fc" id="L96">            var element = elements.get(rule.elementId());</span>
+<span class="pc bpc" id="L97" title="2 of 4 branches missed.">            String title = element.getTitle() == null || element.getTitle().isBlank() ? element.getId() : element.getTitle();</span>
+<span class="fc" id="L98">            result.put(family, new Preference(target.id(), target.title(), rule.unit().id(), rule.unit().title(),</span>
+<span class="fc" id="L99">                    element.getId(), title, element.getType()));</span>
+<span class="fc" id="L100">        });</span>
+<span class="fc" id="L101">        return Collections.unmodifiableMap(result);</span>
+    }
+
+    private static Map&lt;String, ArchitectureElement&gt; addressableElements(CanonicalArchitectureModel model, Set&lt;String&gt; referenced) {
+<span class="fc" id="L105">        var elements = new HashMap&lt;String, ArchitectureElement&gt;();</span>
+<span class="fc" id="L106">        var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (var element : model.getElements()) {</span>
+<span class="fc" id="L108">            String id = element.getId();</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            if (!referenced.contains(id)) continue;</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            if (!seen.add(id)) elements.remove(id);</span>
+<span class="pc bpc" id="L111" title="3 of 6 branches missed.">            else if (ArchitectureOrganization.validId(id) &amp;&amp; element.getType() != null &amp;&amp; !element.getType().isBlank())</span>
+<span class="fc" id="L112">                elements.put(id, element);</span>
+<span class="fc" id="L113">        }</span>
+<span class="fc" id="L114">        return elements;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DecisionEvidenceTable.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.decision</a> &gt; <span class="el_source">DecisionEvidenceTable.java</span></div><h1>DecisionEvidenceTable.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.decision;
+
+import com.taxonomy.dto.RequirementOutcomeTrace;
+import com.taxonomy.extension.api.report.*;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReportPlugin;
+import com.taxonomy.reporting.render.document.TabularReportWriter;
+import com.taxonomy.reporting.render.document.ArchitectureInventoryTable;
+
+import java.io.*;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+/** One rectangular trace schema for the CSV and Excel download entry points. */
+public final class DecisionEvidenceTable implements ReportRendererExtension {
+    private final boolean excel;
+<span class="fc" id="L18">    public DecisionEvidenceTable(boolean excel) { this.excel = excel; }</span>
+<span class="fc" id="L19">    @Override public String reportTypeId() { return DecisionRationaleReportPlugin.REPORT_TYPE_ID; }</span>
+<span class="fc" id="L20">    @Override public Class&lt;?&gt; reportModelType() { return DecisionRationaleReport.class; }</span>
+    @Override public ReportFormatDescriptor descriptor() {
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        return excel ? new ReportFormatDescriptor(&quot;xlsx&quot;, &quot;Excel · Evidence trace&quot;, &quot;xlsx&quot;, &quot;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet&quot;, true)</span>
+<span class="fc" id="L23">                : new ReportFormatDescriptor(&quot;csv&quot;, &quot;CSV · Evidence trace&quot;, &quot;csv&quot;, &quot;text/csv&quot;, false);</span>
+    }
+
+<span class="fc" id="L26">    private static final List&lt;String&gt; HEADER = List.of(&quot;row_kind&quot;, &quot;requirement_id&quot;, &quot;requirement_version_id&quot;, &quot;snapshot_id&quot;,</span>
+            &quot;source_sha256&quot;, &quot;report_roots&quot;, &quot;id&quot;, &quot;outcome_id&quot;, &quot;sequence&quot;, &quot;status&quot;, &quot;kind&quot;, &quot;source_quote&quot;, &quot;actor&quot;, &quot;object&quot;,
+            &quot;condition&quot;, &quot;proposition&quot;, &quot;holds&quot;, &quot;operational_from&quot;, &quot;operational_to&quot;, &quot;catalogue_from&quot;, &quot;relation&quot;, &quot;catalogue_to&quot;,
+            &quot;input_state&quot;, &quot;output_state&quot;, &quot;required_evidence&quot;, &quot;witness_indices_zero_based&quot;, &quot;passage_index_zero_based&quot;,
+            &quot;start_utf16&quot;, &quot;end_utf16_exclusive&quot;, &quot;responsible&quot;, &quot;reason&quot;);
+    private static List&lt;String&gt; columns(DecisionRationaleReport report) {
+<span class="fc" id="L32">        var columns = new ArrayList&lt;&gt;(HEADER);</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (report.administrativeReferences() != null) {</span>
+<span class="fc" id="L34">            columns.addAll(List.of(&quot;evidence_scope&quot;,&quot;administrative_catalogue_revision&quot;,&quot;source_scheme&quot;,&quot;external_id&quot;,</span>
+                    &quot;source_title&quot;,&quot;source_version&quot;,&quot;source_uri&quot;,&quot;source_publisher&quot;,&quot;jurisdiction&quot;,&quot;source_release_status&quot;,
+                    &quot;matched_terms&quot;,&quot;external_source_sha256&quot;));
+<span class="fc bfc" id="L37" title="All 4 branches covered.">            if (report.administrativeReferences().sources().stream().anyMatch(source -&gt; source.model() != null)) {</span>
+<span class="fc" id="L38">                columns.addAll(List.of(&quot;external_model_id&quot;, &quot;external_model_type&quot;, &quot;external_model_name&quot;,</span>
+                        &quot;external_model_source&quot;, &quot;external_model_target&quot;, &quot;external_model_qualifiers&quot;));
+            }
+        }
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (includesArchitecture(report)) {</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            ArchitectureInventoryTable.COLUMNS.stream().filter(column -&gt; !columns.contains(column)).forEach(columns::add);</span>
+        }
+<span class="fc bfc" id="L45" title="All 4 branches covered.">        if (report.requirementEvidence() != null &amp;&amp; !report.requirementEvidence().architectureFragments().isEmpty()) {</span>
+<span class="pc bpc" id="L46" title="2 of 4 branches missed.">            if (report.requirementEvidence().architectureFragments().stream().anyMatch(f -&gt; f.localImplementation() != null)) {</span>
+<span class="fc" id="L47">                columns.addAll(List.of(&quot;target_org_id&quot;, &quot;target_org_title&quot;, &quot;rule_org_id&quot;, &quot;rule_org_title&quot;,</span>
+                        &quot;local_element_id&quot;, &quot;local_element_title&quot;, &quot;local_element_type&quot;, &quot;local_repository&quot;, &quot;local_model_sha256&quot;));
+            }
+<span class="fc" id="L50">            columns.addAll(List.of(&quot;fragment_id&quot;, &quot;fragment_edition&quot;, &quot;fragment_role&quot;, &quot;publication_title&quot;,</span>
+                    &quot;publication_edition&quot;, &quot;publication_locator&quot;, &quot;publication_url&quot;, &quot;publication_statement&quot;));
+        }
+<span class="pc bpc" id="L53" title="1 of 4 branches missed.">        if (report.requirementEvidence() != null &amp;&amp; report.requirementEvidence().operationalDesign() != null)</span>
+<span class="nc" id="L54">            columns.addAll(List.of(&quot;operational_review_id&quot;, &quot;prerequisite_witness_indices_zero_based&quot;));</span>
+<span class="fc bfc" id="L55" title="All 4 branches covered.">        if (report.requirementEvidence() != null &amp;&amp; !report.requirementEvidence().duties().isEmpty())</span>
+<span class="fc" id="L56">            columns.add(&quot;duty_origin&quot;);</span>
+<span class="fc" id="L57">        return columns;</span>
+    }
+
+    @Override public ReportRenderResult render(ReportRenderContext context) {
+<span class="fc" id="L61">        var report = context.payloadAs(DecisionRationaleReport.class);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        var table = new TabularReportWriter.Table(&quot;Requirement trace&quot;, columns(report), write -&gt; rows(report, write, !excel));</span>
+        try {
+<span class="fc bfc" id="L64" title="All 4 branches covered.">            if (excel &amp;&amp; includesArchitecture(report)) return new ReportRenderResult(ArchitectureInventoryTable.workbookWithGlossary(</span>
+<span class="fc" id="L65">                    List.of(table), report.architecture().diagram(), DecisionReportLabels.forReport(report).german(),</span>
+<span class="fc" id="L66">                    glossaryEvidence(report), report.requirement(), Map.of()));</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            return new ReportRenderResult(excel ? TabularReportWriter.workbook(List.of(table)) : TabularReportWriter.csv(table));</span>
+        }
+<span class="nc" id="L69">        catch (IOException ex) { throw new UncheckedIOException(&quot;Cannot export the requirement evidence table&quot;, ex); }</span>
+    }
+
+    private static void rows(DecisionRationaleReport report, Consumer&lt;List&lt;String&gt;&gt; write, boolean includeGlossaryUses) {
+<span class="fc" id="L73">        var r = report.requirementEvidence();</span>
+<span class="fc" id="L74">        var base = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L75">        var m = report.metadata();</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        if (m != null) {</span>
+<span class="fc" id="L77">            base.put(&quot;requirement_id&quot;, Objects.toString(m.requirementId(), &quot;&quot;));</span>
+<span class="fc" id="L78">            base.put(&quot;requirement_version_id&quot;, Objects.toString(m.requirementVersionId(), &quot;&quot;));</span>
+<span class="fc" id="L79">            base.put(&quot;snapshot_id&quot;, m.analysisSnapshotId());</span>
+        }
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (report.scope() != null) base.put(&quot;report_roots&quot;, String.join(&quot; &quot;, new TreeSet&lt;&gt;(report.scope().reportRoots())));</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (r != null) base.put(&quot;source_sha256&quot;, r.sourceSha256());</span>
+<span class="fc" id="L83">        var columns = columns(report);</span>
+<span class="fc" id="L84">        Consumer&lt;Map&lt;String,String&gt;&gt; row = values -&gt; write.accept(columns.stream()</span>
+<span class="fc" id="L85">                .map(key -&gt; Objects.toString(values.getOrDefault(key, base.get(key)), &quot;&quot;)).toList());</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        row.accept(Map.of(&quot;row_kind&quot;, &quot;register&quot;, &quot;status&quot;, r == null ? &quot;NOT_RECORDED&quot; : r.getExtractionStatus()));</span>
+<span class="fc" id="L87">        var references = report.administrativeReferences();</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (references != null) {</span>
+<span class="fc" id="L89">            var context = Map.of(&quot;row_kind&quot;, &quot;administrative_context&quot;,</span>
+<span class="fc" id="L90">                    &quot;evidence_scope&quot;, references.getEvidenceScope(),</span>
+<span class="fc" id="L91">                    &quot;administrative_catalogue_revision&quot;, references.catalogueRevision());</span>
+<span class="fc" id="L92">            row.accept(context);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            for (var source : references.sources()) {</span>
+<span class="fc" id="L94">                var values = new LinkedHashMap&lt;&gt;(context);</span>
+<span class="fc" id="L95">                values.put(&quot;row_kind&quot;, &quot;administrative_source&quot;);</span>
+<span class="fc" id="L96">                values.put(&quot;source_scheme&quot;, source.scheme());</span>
+<span class="fc" id="L97">                values.put(&quot;external_id&quot;, source.externalId());</span>
+<span class="fc" id="L98">                values.put(&quot;source_title&quot;, source.title());</span>
+<span class="fc" id="L99">                values.put(&quot;source_version&quot;, source.version());</span>
+<span class="fc" id="L100">                values.put(&quot;source_uri&quot;, source.sourceUri());</span>
+<span class="fc" id="L101">                values.put(&quot;source_publisher&quot;, source.publisher());</span>
+<span class="fc" id="L102">                values.put(&quot;jurisdiction&quot;, source.jurisdiction());</span>
+<span class="fc" id="L103">                values.put(&quot;source_release_status&quot;, source.releaseStatus());</span>
+<span class="fc" id="L104">                values.put(&quot;matched_terms&quot;, String.join(&quot; · &quot;, source.matchedTerms()));</span>
+<span class="fc" id="L105">                values.put(&quot;external_source_sha256&quot;, source.sourceSha256());</span>
+<span class="fc" id="L106">                row.accept(values);</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                if (source.model() != null) {</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                    for (var node : source.model().nodes()) {</span>
+<span class="fc" id="L109">                        var modelRow = new LinkedHashMap&lt;&gt;(values);</span>
+<span class="fc" id="L110">                        modelRow.put(&quot;row_kind&quot;, &quot;external_model_element&quot;);</span>
+<span class="fc" id="L111">                        modelRow.put(&quot;external_model_id&quot;, node.id());</span>
+<span class="fc" id="L112">                        modelRow.put(&quot;external_model_type&quot;, node.type());</span>
+<span class="fc" id="L113">                        modelRow.put(&quot;external_model_name&quot;, node.name());</span>
+<span class="fc" id="L114">                        row.accept(modelRow);</span>
+<span class="fc" id="L115">                    }</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">                    for (var edge : source.model().edges()) {</span>
+<span class="fc" id="L117">                        var modelRow = new LinkedHashMap&lt;&gt;(values);</span>
+<span class="fc" id="L118">                        modelRow.put(&quot;row_kind&quot;, &quot;external_model_relationship&quot;);</span>
+<span class="fc" id="L119">                        modelRow.put(&quot;external_model_id&quot;, edge.id());</span>
+<span class="fc" id="L120">                        modelRow.put(&quot;external_model_type&quot;, edge.type());</span>
+<span class="fc" id="L121">                        modelRow.put(&quot;external_model_source&quot;, edge.source());</span>
+<span class="fc" id="L122">                        modelRow.put(&quot;external_model_target&quot;, edge.target());</span>
+<span class="fc" id="L123">                        modelRow.put(&quot;external_model_qualifiers&quot;, edge.qualifiers().entrySet().stream()</span>
+<span class="fc" id="L124">                                .sorted(Map.Entry.comparingByKey()).map(e -&gt; e.getKey() + &quot;=&quot; + e.getValue())</span>
+<span class="fc" id="L125">                                .collect(Collectors.joining(&quot; · &quot;)));</span>
+<span class="fc" id="L126">                        row.accept(modelRow);</span>
+<span class="fc" id="L127">                    }</span>
+                }
+<span class="fc" id="L129">            }</span>
+        }
+<span class="fc" id="L131">        writeArchitecture(report, row);</span>
+<span class="fc bfc" id="L132" title="All 4 branches covered.">        if (includeGlossaryUses &amp;&amp; includesArchitecture(report))</span>
+<span class="fc" id="L133">            ArchitectureInventoryTable.writeUses(report.architecture().diagram(), glossaryEvidence(report), report.requirement(),</span>
+<span class="fc" id="L134">                    DecisionReportLabels.forReport(report).german(), row);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        if (r == null) return;</span>
+<span class="fc" id="L136">        boolean german = DecisionReportLabels.forReport(report).german();</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        for (var match : r.architectureFragments()) {</span>
+<span class="fc" id="L138">            var use = match.localImplementation();</span>
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">            if (use != null) {</span>
+<span class="fc" id="L140">                var values = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L141">                values.put(&quot;row_kind&quot;, &quot;preferred_local_implementation&quot;);</span>
+<span class="fc" id="L142">                values.put(&quot;fragment_id&quot;, match.id());</span>
+<span class="fc" id="L143">                values.put(&quot;fragment_edition&quot;, match.version());</span>
+<span class="fc" id="L144">                values.put(&quot;target_org_id&quot;, use.targetOrgId());</span>
+<span class="fc" id="L145">                values.put(&quot;target_org_title&quot;, use.targetOrgTitle());</span>
+<span class="fc" id="L146">                values.put(&quot;rule_org_id&quot;, use.ruleOrgId());</span>
+<span class="fc" id="L147">                values.put(&quot;rule_org_title&quot;, use.ruleOrgTitle());</span>
+<span class="fc" id="L148">                values.put(&quot;local_element_id&quot;, use.elementId());</span>
+<span class="fc" id="L149">                values.put(&quot;local_element_title&quot;, use.elementTitle());</span>
+<span class="fc" id="L150">                values.put(&quot;local_element_type&quot;, use.elementType());</span>
+<span class="fc" id="L151">                values.put(&quot;local_repository&quot;, use.repositoryId());</span>
+<span class="fc" id="L152">                values.put(&quot;local_model_sha256&quot;, use.modelSha256());</span>
+<span class="fc" id="L153">                row.accept(values);</span>
+            }
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">            for (var reference : match.references()) {</span>
+<span class="nc" id="L156">                var values = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="nc" id="L157">                values.put(&quot;row_kind&quot;, &quot;fragment_reference&quot;);</span>
+<span class="nc" id="L158">                values.put(&quot;fragment_id&quot;, match.id());</span>
+<span class="nc" id="L159">                values.put(&quot;fragment_edition&quot;, match.version());</span>
+<span class="nc" id="L160">                values.put(&quot;fragment_role&quot;, reference.role());</span>
+<span class="nc" id="L161">                values.put(&quot;status&quot;, match.status().name());</span>
+<span class="nc" id="L162">                values.put(&quot;publication_title&quot;, reference.title());</span>
+<span class="nc" id="L163">                values.put(&quot;publication_edition&quot;, reference.edition());</span>
+<span class="nc" id="L164">                values.put(&quot;publication_locator&quot;, reference.locator());</span>
+<span class="nc" id="L165">                values.put(&quot;publication_url&quot;, reference.url());</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">                values.put(&quot;publication_statement&quot;, german ? reference.statementDe() : reference.statementEn());</span>
+<span class="nc" id="L167">                row.accept(values);</span>
+<span class="nc" id="L168">            }</span>
+<span class="fc" id="L169">        }</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        for (var step : r.getWorkflowSteps()) {</span>
+<span class="nc" id="L171">            var workflow = new LinkedHashMap&lt;&gt;(Map.of(&quot;row_kind&quot;, &quot;source_workflow_step&quot;, &quot;fragment_id&quot;, step.fragment(),</span>
+<span class="nc" id="L172">                    &quot;fragment_edition&quot;, step.edition(), &quot;fragment_role&quot;, step.role(), &quot;status&quot;, step.modelState().name(),</span>
+<span class="nc" id="L173">                    &quot;source_quote&quot;, step.source().exactText(), &quot;start_utf16&quot;, String.valueOf(step.source().start()),</span>
+<span class="nc" id="L174">                    &quot;end_utf16_exclusive&quot;, String.valueOf(step.source().end()), &quot;witness_indices_zero_based&quot;, step.witnesses().toString()));</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">            if (step.operationalReviewId() != null) {</span>
+<span class="nc" id="L176">                workflow.put(&quot;operational_review_id&quot;, step.operationalReviewId());</span>
+<span class="nc" id="L177">                workflow.put(&quot;prerequisite_witness_indices_zero_based&quot;, step.prerequisiteWitnesses().toString());</span>
+            }
+<span class="nc" id="L179">            row.accept(workflow);</span>
+<span class="nc" id="L180">            var design = r.operationalDesign();</span>
+<span class="nc bnc" id="L181" title="All 4 branches missed.">            if (design != null &amp;&amp; &quot;PROCUREMENT_AWARD&quot;.equals(step.fragment())</span>
+<span class="nc bnc" id="L182" title="All 4 branches missed.">                    &amp;&amp; (&quot;documentedAward&quot;.equals(step.role()) || &quot;returnForRevision&quot;.equals(step.role()))) {</span>
+<span class="nc" id="L183">                boolean decision = &quot;documentedAward&quot;.equals(step.role());</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">                var path = decision ? design.proposal().decision() : design.proposal().revision();</span>
+<span class="nc bnc" id="L185" title="All 2 branches missed.">                var finding = decision ? design.review().decision() : design.review().revision();</span>
+<span class="nc bnc" id="L186" title="All 2 branches missed.">                for (var transition : path.steps()) {</span>
+<span class="nc" id="L187">                    var values = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="nc" id="L188">                    values.put(&quot;row_kind&quot;, &quot;proposed_operational_transition&quot;); values.put(&quot;id&quot;, design.review().proposalId());</span>
+<span class="nc" id="L189">                    values.put(&quot;fragment_id&quot;, step.fragment()); values.put(&quot;fragment_role&quot;, step.role());</span>
+<span class="nc" id="L190">                    values.put(&quot;status&quot;, step.modelState().name()); values.put(&quot;reason&quot;, finding.rationale());</span>
+<span class="nc" id="L191">                    values.put(&quot;source_quote&quot;, step.source().exactText()); values.put(&quot;actor&quot;, path.actorQuote());</span>
+<span class="nc" id="L192">                    values.put(&quot;object&quot;, path.objectQuote()); values.put(&quot;condition&quot;, path.conditionQuote());</span>
+<span class="nc" id="L193">                    values.put(&quot;holds&quot;, Objects.toString(path.conditionHolds(), &quot;&quot;)); values.put(&quot;operational_from&quot;, transition.fromCode());</span>
+<span class="nc" id="L194">                    values.put(&quot;operational_to&quot;, transition.toCode()); values.put(&quot;input_state&quot;, transition.input().name());</span>
+<span class="nc" id="L195">                    values.put(&quot;output_state&quot;, transition.output().name()); row.accept(values);</span>
+<span class="nc" id="L196">                }</span>
+            }
+<span class="nc" id="L198">        }</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        for (var duty : r.duties()) {</span>
+<span class="fc" id="L200">            var v = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L201">            v.put(&quot;row_kind&quot;, &quot;duty&quot;); v.put(&quot;id&quot;, duty.id()); v.put(&quot;kind&quot;, duty.kind().name()); v.put(&quot;status&quot;, duty.state().name());</span>
+<span class="fc" id="L202">            v.put(&quot;duty_origin&quot;, duty.origin().name());</span>
+<span class="fc" id="L203">            v.put(&quot;source_quote&quot;, duty.span().exactText()); v.put(&quot;actor&quot;, duty.actor()); v.put(&quot;object&quot;, duty.object());</span>
+<span class="fc" id="L204">            v.put(&quot;condition&quot;, duty.condition()); v.put(&quot;required_evidence&quot;, duty.requiredEvidence());</span>
+<span class="fc" id="L205">            v.put(&quot;start_utf16&quot;, Integer.toString(duty.span().start())); v.put(&quot;end_utf16_exclusive&quot;, Integer.toString(duty.span().end()));</span>
+<span class="fc" id="L206">            v.put(&quot;witness_indices_zero_based&quot;, duty.witnessIndices().stream().map(String::valueOf).collect(Collectors.joining(&quot; &quot;)));</span>
+<span class="fc" id="L207">            row.accept(v);</span>
+<span class="fc" id="L208">        }</span>
+<span class="fc" id="L209">        var trace = r.getOutcomeTrace();</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        for (var o : trace.outcomes()) {</span>
+<span class="fc" id="L211">            row.accept(Map.of(&quot;row_kind&quot;, &quot;outcome&quot;, &quot;id&quot;, o.id(), &quot;source_quote&quot;, o.goal(), &quot;actor&quot;, o.actor(), &quot;object&quot;, o.object(), &quot;status&quot;, o.state().name()));</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            for (int i = 0; i &lt; o.selectedPath().size(); i++) step(row, o, o.selectedPath().get(i), i + 1, r);</span>
+<span class="fc" id="L213">            o.additionalSteps().forEach(s -&gt; step(row, o, s, 0, r));</span>
+<span class="fc" id="L214">        }</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        for (var d : trace.sourceDecisions()) row.accept(Map.of(&quot;row_kind&quot;, &quot;source_decision&quot;, &quot;status&quot;, &quot;OPEN&quot;, &quot;source_quote&quot;, d.quote(),</span>
+<span class="fc" id="L216">                &quot;start_utf16&quot;, String.valueOf(d.start()), &quot;end_utf16_exclusive&quot;, String.valueOf(d.end())));</span>
+<span class="pc bpc" id="L217" title="1 of 2 branches missed.">        for (var e : r.externalHandoffs()) {</span>
+<span class="nc" id="L218">            var v = new LinkedHashMap&lt;String,String&gt;(); v.put(&quot;row_kind&quot;, &quot;external_handoff&quot;); v.put(&quot;status&quot;, e.state().name());</span>
+<span class="nc" id="L219">            v.put(&quot;source_quote&quot;, e.requirementQuote()); v.put(&quot;actor&quot;, e.actorQuote()); v.put(&quot;object&quot;, e.objectQuote()); v.put(&quot;condition&quot;, e.condition());</span>
+<span class="nc" id="L220">            v.put(&quot;operational_from&quot;, e.sourceId()); v.put(&quot;responsible&quot;, e.recipientQuote()); v.put(&quot;input_state&quot;, e.inputState());</span>
+<span class="nc" id="L221">            v.put(&quot;output_state&quot;, e.outputState()); v.put(&quot;reason&quot;, e.rationale()); row.accept(v);</span>
+<span class="nc" id="L222">        }</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">        for (int i = 0; i &lt; r.witnesses().size(); i++) {</span>
+<span class="fc" id="L224">            var w = r.witnesses().get(i);</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">            if (w.question().isBlank()) continue;</span>
+<span class="fc" id="L226">            var v = new LinkedHashMap&lt;String,String&gt;(); v.put(&quot;row_kind&quot;, &quot;review_question&quot;); v.put(&quot;status&quot;, w.state().name());</span>
+<span class="fc" id="L227">            v.put(&quot;source_quote&quot;, w.quote()); v.put(&quot;reason&quot;, w.question()); v.put(&quot;responsible&quot;, Objects.toString(w.questionOwner(), &quot;&quot;));</span>
+<span class="fc" id="L228">            v.put(&quot;witness_indices_zero_based&quot;, Integer.toString(i)); row.accept(v);</span>
+        }
+<span class="fc" id="L230">    }</span>
+
+    private static com.taxonomy.dto.RequirementEvidenceRegister glossaryEvidence(DecisionRationaleReport report) {
+<span class="pc bpc" id="L233" title="1 of 2 branches missed.">        return report.scope().options().includes(com.taxonomy.reporting.api.decision.DecisionReportOptions.Section.EVIDENCE)</span>
+<span class="pc" id="L234">                ? report.requirementEvidence() : null;</span>
+    }
+
+    private static boolean includesArchitecture(DecisionRationaleReport report) {
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        return report.architecture() != null &amp;&amp; report.scope().options()</span>
+<span class="pc bpc" id="L239" title="1 of 2 branches missed.">                .includes(com.taxonomy.reporting.api.decision.DecisionReportOptions.Section.ARCHITECTURE);</span>
+    }
+
+    private static void writeArchitecture(DecisionRationaleReport report, Consumer&lt;Map&lt;String,String&gt;&gt; row) {
+<span class="fc" id="L243">        var architecture = report.architecture();</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">        if (!includesArchitecture(report)) return;</span>
+<span class="fc" id="L245">        ArchitectureInventoryTable.writeElements(architecture.diagram(), architecture.nodeReasons(), report.scope().options().showResponsibilities(), row);</span>
+<span class="fc" id="L246">        ArchitectureInventoryTable.writeRelations(architecture.diagram(), architecture.relationReasons(),</span>
+<span class="fc" id="L247">                DecisionReportLabels.forReport(report).german(), row);</span>
+<span class="fc" id="L248">    }</span>
+
+    private static void step(Consumer&lt;Map&lt;String,String&gt;&gt; row, RequirementOutcomeTrace.Outcome o, RequirementOutcomeTrace.Step s,
+                             int sequence, com.taxonomy.dto.RequirementEvidenceRegister register) {
+<span class="fc" id="L252">        var t = s.transfer();</span>
+<span class="fc" id="L253">        var w = register.witnesses().get(s.witnessIndex());</span>
+<span class="fc" id="L254">        var v = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc bfc" id="L255" title="All 2 branches covered.">        v.put(&quot;row_kind&quot;, sequence &gt; 0 ? &quot;selected_step&quot; : &quot;additional_step&quot;); v.put(&quot;id&quot;, s.id()); v.put(&quot;outcome_id&quot;, o.id());</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        if (sequence &gt; 0) v.put(&quot;sequence&quot;, Integer.toString(sequence));</span>
+<span class="fc" id="L257">        v.put(&quot;status&quot;, t.state().name()); v.put(&quot;kind&quot;, t.position().name()); v.put(&quot;condition&quot;, t.condition()); v.put(&quot;source_quote&quot;, w.quote());</span>
+<span class="pc bpc" id="L258" title="1 of 2 branches missed.">        if (s.guard() != null) { v.put(&quot;proposition&quot;, s.guard().propositionQuote()); v.put(&quot;holds&quot;, s.guard().holds().toString()); }</span>
+<span class="fc" id="L259">        v.put(&quot;operational_from&quot;, t.sourceId()); v.put(&quot;operational_to&quot;, t.targetId()); v.put(&quot;catalogue_from&quot;, t.catalogueSourceId());</span>
+<span class="fc" id="L260">        v.put(&quot;relation&quot;, t.catalogueRelation()); v.put(&quot;catalogue_to&quot;, t.catalogueTargetId()); v.put(&quot;input_state&quot;, t.inputState());</span>
+<span class="fc" id="L261">        v.put(&quot;output_state&quot;, t.outputState()); v.put(&quot;witness_indices_zero_based&quot;, Integer.toString(s.witnessIndex()));</span>
+<span class="fc" id="L262">        v.put(&quot;passage_index_zero_based&quot;, Objects.toString(s.passageIndex(), &quot;&quot;)); v.put(&quot;reason&quot;, w.interpretation());</span>
+<span class="fc" id="L263">        v.put(&quot;start_utf16&quot;, Objects.toString(w.location().start(), &quot;&quot;)); v.put(&quot;end_utf16_exclusive&quot;, Objects.toString(w.location().end(), &quot;&quot;)); row.accept(v);</span>
+<span class="fc" id="L264">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

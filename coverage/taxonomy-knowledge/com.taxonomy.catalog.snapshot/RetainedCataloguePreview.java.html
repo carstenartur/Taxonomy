@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RetainedCataloguePreview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">RetainedCataloguePreview.java</span></div><h1>RetainedCataloguePreview.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.DeferredDesignChoice;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Association;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.relations.service.AdmittedRelationRules;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Reopens the retained archive for every caller. Passage search results are private to the admitted requirement and immutable index. */
+@Service
+public class RetainedCataloguePreview {
+    public static final int PREVIEW_PER_ROOT = 12;
+    private final CatalogueSnapshotService catalogues;
+    private final SemanticCataloguePreview semantic;
+<span class="fc" id="L27">    private record IndexIdentity(CatalogueSourceJournal.Snapshot provenance, CatalogueDefinition.Spec definition) {}</span>
+<span class="fc" id="L28">    private record PassageKey(CatalogueSourceIdentity source, String actor, long project, long requirement,</span>
+                              Long semanticRevision, Set&lt;String&gt; roots, int limit, Object rankingIdentity, String text) {}
+    private static final class IndexedCatalogue {
+        private final CataloguePreviewIndex index;
+        private final Map&lt;String, RootCatalogueSnapshot.Node&gt; pinnedFragmentNodes;
+<span class="fc" id="L33">        private final LinkedHashMap&lt;PassageKey, Ranking&gt; passages = new LinkedHashMap&lt;&gt;(16, 0.75f, true);</span>
+
+<span class="fc" id="L35">        private IndexedCatalogue(List&lt;RootCatalogueSnapshot&gt; roots) {</span>
+<span class="fc" id="L36">            index = new CataloguePreviewIndex(roots);</span>
+<span class="fc" id="L37">            pinnedFragmentNodes = ArchitectureFragmentLibrary.pinnedNodes(roots);</span>
+<span class="fc" id="L38">        }</span>
+
+<span class="fc" id="L40">        synchronized Ranking lookup(PassageKey key) { return passages.get(key); }</span>
+
+        synchronized void remember(PassageKey key, Ranking ranking) {
+            // Limit both a single projection and the number held. Texts live only in this process.
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">            if (ranking.nodes().size() &gt; 512) return;</span>
+<span class="fc" id="L45">            passages.put(key, ranking);</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">            if (passages.size() &gt; 64) passages.pollFirstEntry();</span>
+<span class="fc" id="L47">        }</span>
+    }
+
+<span class="fc" id="L50">    private final LinkedHashMap&lt;IndexIdentity, IndexedCatalogue&gt; indexes =</span>
+            new LinkedHashMap&lt;&gt;(4, 0.75f, true);
+
+<span class="fc" id="L53">    public RetainedCataloguePreview(CatalogueSnapshotService catalogues, SemanticCataloguePreview semantic) {</span>
+<span class="fc" id="L54">        this.catalogues = catalogues;</span>
+<span class="fc" id="L55">        this.semantic = semantic;</span>
+<span class="fc" id="L56">    }</span>
+
+    public Selection open(CatalogueSourceIdentity source, String revision) {
+        // A warm index must still pass the archive's availability and integrity checks.
+<span class="fc" id="L60">        var roots = catalogues.captureRevision(source, revision, Set.of());</span>
+<span class="pc bpc" id="L61" title="2 of 4 branches missed.">        if (roots.isEmpty() || !revision.equals(roots.getFirst().catalogueProvenance().id())) {</span>
+<span class="nc" id="L62">            throw new IllegalStateException(&quot;The retained catalogue does not match the selected revision&quot;);</span>
+        }
+<span class="fc" id="L64">        return new Selection(index(roots), roots);</span>
+    }
+
+    private synchronized IndexedCatalogue index(List&lt;RootCatalogueSnapshot&gt; roots) {
+<span class="fc" id="L68">        var generation = new IndexIdentity(roots.getFirst().catalogueProvenance(), roots.getFirst().catalogueDefinition());</span>
+<span class="fc" id="L69">        var result = indexes.get(generation);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (result == null) {</span>
+<span class="fc" id="L71">            result = new IndexedCatalogue(roots);</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">            if (indexes.size() == 2) indexes.pollFirstEntry();</span>
+<span class="fc" id="L73">            indexes.put(generation, result);</span>
+        }
+<span class="fc" id="L75">        return result;</span>
+    }
+
+    /** Strict commissions admit only the catalogue's ordinary native candidate and relation paths. */
+    public static boolean permitsArchitectureFragments(AnalysisModelBinding model) {
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        return !AdmittedRelationRules.requiresAdmbwRelationDirections(model);</span>
+    }
+
+    public final class Selection {
+        private final CataloguePreviewIndex index;
+        private final List&lt;RootCatalogueSnapshot&gt; snapshot;
+
+        private final IndexedCatalogue catalogue;
+        private final FragmentEvidence fragments;
+
+<span class="fc" id="L90">        private record FragmentEvidence(List&lt;ArchitectureFragmentLibrary.Lead&gt; leads, AnalysisModelBinding model,</span>
+                                        CatalogueDefinition definition) { }
+
+        private Selection(IndexedCatalogue catalogue, List&lt;RootCatalogueSnapshot&gt; snapshot) {
+<span class="fc" id="L94">            this(catalogue, snapshot, null);</span>
+<span class="fc" id="L95">        }</span>
+
+<span class="fc" id="L97">        private Selection(IndexedCatalogue catalogue, List&lt;RootCatalogueSnapshot&gt; snapshot, FragmentEvidence fragments) {</span>
+<span class="fc" id="L98">            this.catalogue = catalogue;</span>
+<span class="fc" id="L99">            this.index = catalogue.index;</span>
+<span class="fc" id="L100">            this.snapshot = List.copyOf(snapshot);</span>
+<span class="fc" id="L101">            this.fragments = fragments;</span>
+<span class="fc" id="L102">        }</span>
+
+        /** One requirement-local evidence scan serves both candidate ranking and its final, scoped explanation. */
+        public Selection prepareFragments(String original, AnalysisModelBinding model) {
+<span class="fc" id="L106">            var declared = snapshot.getFirst().catalogueDefinition();</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">            var definition = declared == null ? CatalogueDefinition.standard() : declared.definition();</span>
+<span class="fc" id="L108">            return new Selection(catalogue, snapshot, new FragmentEvidence(</span>
+<span class="fc" id="L109">                    ArchitectureFragmentLibrary.recognize(original), model, definition));</span>
+        }
+
+        public Ranking augmentForFragments(Ranking ranking, Set&lt;String&gt; roots, int limitPerRoot) {
+<span class="pc bpc" id="L113" title="1 of 6 branches missed.">            if (fragments == null || fragments.leads().isEmpty() || !permitsArchitectureFragments(fragments.model())) return ranking;</span>
+<span class="fc" id="L114">            return ArchitectureFragmentLibrary.augment(architectureFragments(catalogue.pinnedFragmentNodes.keySet(), List.of()),</span>
+                    this, ranking, roots, limitPerRoot);
+        }
+
+        public List&lt;ArchitectureFragmentMatch&gt; architectureFragments(Set&lt;String&gt; admittedCodes, List&lt;Relationship&gt; recorded) {
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">            if (fragments == null) return List.of();</span>
+<span class="fc" id="L120">            return ArchitectureFragmentLibrary.bind(fragments.leads(), catalogue.pinnedFragmentNodes, admittedCodes, recorded,</span>
+<span class="fc" id="L121">                    fragments.model(), fragments.definition());</span>
+        }
+
+        public Ranking augmentForFragments(String original, AnalysisModelBinding model, Ranking ranking,
+                Set&lt;String&gt; roots, int limitPerRoot) {
+<span class="nc" id="L126">            return prepareFragments(original, model).augmentForFragments(ranking, roots, limitPerRoot);</span>
+        }
+
+        public List&lt;ArchitectureFragmentMatch&gt; architectureFragments(String original, AnalysisModelBinding model,
+                Set&lt;String&gt; admittedCodes, List&lt;Relationship&gt; recorded) {
+<span class="fc" id="L131">            return prepareFragments(original, model).architectureFragments(admittedCodes, recorded);</span>
+        }
+
+        public com.taxonomy.dto.CatalogueElementOrigin catalogueOrigin(String code, String root, String edition) {
+<span class="fc" id="L135">            var row = index.node(code);</span>
+<span class="pc bpc" id="L136" title="2 of 6 branches missed.">            return row == null || row.level() &lt;= 0 || !row.taxonomyRoot().equals(root) ? null :</span>
+<span class="fc" id="L137">                    com.taxonomy.dto.CatalogueElementOrigin.of(row.source(), row.reference(), edition);</span>
+        }
+
+        public com.taxonomy.dto.CatalogueTerm catalogueTerm(String code, String root) {
+<span class="fc" id="L141">            var row = index.node(code);</span>
+<span class="pc bpc" id="L142" title="2 of 4 branches missed.">            return row == null || !row.taxonomyRoot().equals(root) ? null : index.term(code);</span>
+        }
+
+        RootCatalogueSnapshot.Node node(String code) {
+<span class="fc" id="L146">            return index.node(code);</span>
+        }
+
+        boolean architectureCandidate(String code) {
+<span class="fc" id="L150">            return index.architectureCandidate(code);</span>
+        }
+
+        public List&lt;RootCatalogueSnapshot&gt; snapshots() {
+<span class="fc" id="L154">            return snapshot;</span>
+        }
+
+        /** English review notes for admitted candidates of this exact frozen publication. */
+        public Map&lt;String, String&gt; scopeNotes(Set&lt;String&gt; admittedCodes) {
+<span class="fc" id="L159">            return index.scopeNotes(admittedCodes);</span>
+        }
+
+        public void prepare() {
+<span class="fc" id="L163">            semantic.prepare(index, snapshot);</span>
+<span class="fc" id="L164">        }</span>
+
+        public Ranking query(String businessText, Set&lt;String&gt; roots) {
+<span class="fc" id="L167">            return interactiveQueries(businessText, roots).apply(businessText);</span>
+        }
+
+        /** Every lexical lane shares the evidence from the exact wording in the editor. */
+        public java.util.function.Function&lt;String, Ranking&gt; interactiveQueries(String original, Set&lt;String&gt; roots) {
+<span class="fc" id="L172">            String wording = DeferredDesignChoice.catalogueWording(original);</span>
+<span class="fc" id="L173">            var query = index.liveQuery(wording);</span>
+<span class="fc" id="L174">            return passage -&gt; {</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">                if (original.equals(passage)) {</span>
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">                    var scores = wording.isBlank() ? java.util.Optional.&lt;Map&lt;String, Double&gt;&gt;empty()</span>
+<span class="fc" id="L177">                            : semantic.scores(index, snapshot, wording);</span>
+<span class="fc" id="L178">                    return projection(query.whole(roots, PREVIEW_PER_ROOT, scores), scores.isPresent());</span>
+                }
+<span class="fc" id="L180">                return projection(query.passage(DeferredDesignChoice.catalogueWording(passage),</span>
+                        roots, PREVIEW_PER_ROOT), false);
+            };
+        }
+
+        /** Direct, all-depth review candidates. Wrappers cannot consume the per-root review budget. */
+        public Ranking candidates(String businessText, Set&lt;String&gt; roots, int limitPerRoot) {
+<span class="fc" id="L187">            return rank(businessText, roots, limitPerRoot, true);</span>
+        }
+
+        /** Additional interactive preview lanes reuse postings without a separate model embedding for each duty. */
+        public Ranking lexicalCandidates(String text, Set&lt;String&gt; roots, int limitPerRoot) {
+<span class="nc" id="L192">            return projection(index.query(DeferredDesignChoice.catalogueWording(text), roots, limitPerRoot, true), false);</span>
+        }
+
+        /** Reuse only direct passage retrieval. The complete requirement and prepared relation work
+         * belong to the new admission and are computed against the current authorized selection. */
+        public Ranking passageCandidates(String text, Set&lt;String&gt; roots, int limitPerRoot, String actor,
+                long projectId, long requirementId, Long semanticRevision) {
+<span class="fc" id="L199">            Object identity = semantic.rankingIdentity(index);</span>
+<span class="pc bpc" id="L200" title="3 of 8 branches missed.">            if (identity == null || actor == null || actor.isBlank() || text.length() &gt; 4096)</span>
+<span class="fc" id="L201">                return candidates(text, roots, limitPerRoot);</span>
+<span class="fc" id="L202">            var key = new PassageKey(snapshot.getFirst().source(), actor, projectId, requirementId,</span>
+<span class="fc" id="L203">                    semanticRevision, Set.copyOf(roots), limitPerRoot, identity, text);</span>
+<span class="fc" id="L204">            var cached = catalogue.lookup(key);</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">            if (cached != null) return cached;</span>
+<span class="fc" id="L206">            var result = candidates(text, roots, limitPerRoot);</span>
+<span class="fc" id="L207">            boolean lexical = &quot;CATALOGUE_LEXICAL&quot;.equals(result.method());</span>
+<span class="fc bfc" id="L208" title="All 4 branches covered.">            if (lexical == (identity == SemanticCataloguePreview.LEXICAL_ONLY)</span>
+<span class="pc bpc" id="L209" title="1 of 2 branches missed.">                    &amp;&amp; semantic.rankingIdentity(index) == identity)</span>
+<span class="fc" id="L210">                catalogue.remember(key, result);</span>
+<span class="fc" id="L211">            return result;</span>
+        }
+
+        private Ranking rank(String businessText, Set&lt;String&gt; roots, int limitPerRoot, boolean substantiveOnly) {
+<span class="fc" id="L215">            String wording = DeferredDesignChoice.catalogueWording(businessText);</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">            if (wording.isBlank()) return projection(index.query(wording, roots, limitPerRoot, substantiveOnly), false);</span>
+<span class="fc" id="L217">            var semanticScores = semantic.scores(index, snapshot, wording);</span>
+<span class="fc" id="L218">            var result = semanticScores.map(scores -&gt; index.hybrid(wording, roots, scores, limitPerRoot, substantiveOnly))</span>
+<span class="fc" id="L219">                    .orElseGet(() -&gt; index.query(wording, roots, limitPerRoot, substantiveOnly));</span>
+<span class="fc" id="L220">            return projection(result, semanticScores.isPresent());</span>
+        }
+
+        private static Ranking projection(CataloguePreviewIndex.Result result, boolean hybrid) {
+<span class="fc" id="L224">            var nodes = new ArrayList&lt;Node&gt;();</span>
+<span class="fc" id="L225">            result.ancestors().forEach(match -&gt; nodes.add(node(match, null)));</span>
+<span class="fc" id="L226">            result.matches().forEach(match -&gt; nodes.add(node(match, match.score())));</span>
+<span class="fc" id="L227">            var associations = result.associations().stream()</span>
+<span class="fc" id="L228">                    .map(pair -&gt; new Association(pair.sourceCode(), pair.targetCode(), pair.sharedTerms())).toList();</span>
+<span class="fc bfc" id="L229" title="All 2 branches covered.">            return new Ranking(hybrid ? &quot;CATALOGUE_HYBRID&quot; : &quot;CATALOGUE_LEXICAL&quot;,</span>
+<span class="fc" id="L230">                    List.copyOf(nodes), associations);</span>
+        }
+
+        private static Node node(CataloguePreviewIndex.Match match, Double score) {
+<span class="fc" id="L234">            return new Node(match.code(), match.parentCode(), match.root(), match.nameEn(), match.nameDe(), score,</span>
+<span class="pc bpc" id="L235" title="1 of 4 branches missed.">                    match.analysisRole(), score != null &amp;&amp; match.architectureCandidate(), match.sourceOrder());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

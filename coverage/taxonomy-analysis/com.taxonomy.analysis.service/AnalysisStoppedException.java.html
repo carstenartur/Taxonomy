@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisStoppedException.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.service</a> &gt; <span class="el_source">AnalysisStoppedException.java</span></div><h1>AnalysisStoppedException.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.service;
+
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.TaxonomyDiscrepancy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Cooperative stop at a call boundary, never recovery from OutOfMemoryError. */
+public final class AnalysisStoppedException extends RuntimeException {
+<span class="fc" id="L15">    public enum Reason {</span>
+<span class="fc" id="L16">        CANCELLED, MEMORY_PRESSURE, TIME_LIMIT, AWAITING_DECISION;</span>
+
+        public boolean matches(String diagnostic) {
+<span class="pc bpc" id="L19" title="1 of 6 branches missed.">            return name().equals(diagnostic) || diagnostic != null &amp;&amp; diagnostic.startsWith(name() + &quot;:&quot;);</span>
+        }
+    }
+
+    /** Distributed work can record a bare stop code, local work also records its explanation. */
+    public static String primaryRelationDiagnostic(String stopReason, String searchSummary) {
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        for (Reason reason : Reason.values()) {</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">            if (reason.matches(stopReason)) {</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">                return reason.name().equals(stopReason) ? stopMessage(reason) : stopReason;</span>
+            }
+        }
+<span class="fc" id="L30">        return searchSummary;</span>
+    }
+
+    private final Reason reason;
+    private AnalysisResult partialResult;
+    private LlmCallDetail completedCallEvidence;
+<span class="fc" id="L36">    public AnalysisResult partialResult() { return partialResult; }</span>
+    public AnalysisStoppedException withPartialResult(AnalysisResult result) {
+<span class="fc" id="L38">        partialResult = result;</span>
+<span class="fc" id="L39">        return this;</span>
+    }
+<span class="fc" id="L41">    public LlmCallDetail completedCallEvidence() { return completedCallEvidence; }</span>
+    public AnalysisStoppedException withCompletedCall(LlmCallDetail detail) {
+<span class="fc" id="L43">        completedCallEvidence = detail;</span>
+<span class="pc bpc" id="L44" title="1 of 4 branches missed.">        return detail.getError() == null || detail.getError().isBlank()</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                || RootAssessmentEvidence.isClarification(detail) ? withPartial(detail) : this;</span>
+    }
+<span class="fc" id="L47">    private final List&lt;SiblingAssessmentReview&gt; partialSiblingReviews = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L48">    public List&lt;SiblingAssessmentReview&gt; partialSiblingReviews() { return List.copyOf(partialSiblingReviews); }</span>
+<span class="fc" id="L49">    private final Map&lt;String, Double&gt; partialScores = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L50">    private final Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; partialNodeAssessments = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L51">    private final Map&lt;String, String&gt; partialReasons = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L52">    private final List&lt;TaxonomyDiscrepancy&gt; partialDiscrepancies = new ArrayList&lt;&gt;();</span>
+
+    public AnalysisStoppedException(Reason reason) {
+<span class="fc" id="L55">        super(stopMessage(reason));</span>
+<span class="fc" id="L56">        this.reason = reason;</span>
+<span class="fc" id="L57">    }</span>
+
+    private static String stopMessage(Reason reason) {
+<span class="fc" id="L60">        return reason + &quot;: analysis stopped before starting further work; completed results are retained.&quot;;</span>
+    }
+
+<span class="fc" id="L63">    public Reason reason() { return reason; }</span>
+<span class="fc" id="L64">    public Map&lt;String, Double&gt; partialScores() { return partialScores; }</span>
+<span class="fc" id="L65">    public Map&lt;String, String&gt; partialReasons() { return partialReasons; }</span>
+    public Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; partialNodeAssessments() {
+<span class="fc" id="L67">        return RequirementNodeAssessment.immutableMap(partialNodeAssessments);</span>
+    }
+<span class="fc" id="L69">    public List&lt;TaxonomyDiscrepancy&gt; partialDiscrepancies() { return List.copyOf(partialDiscrepancies); }</span>
+
+    public AnalysisStoppedException withPartial(LlmCallDetail detail) {
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (detail.getScores() != null) detail.getScores().forEach(partialScores::putIfAbsent);</span>
+<span class="fc" id="L73">        detail.getNodeAssessments().forEach(partialNodeAssessments::putIfAbsent);</span>
+<span class="fc" id="L74">        partialSiblingReviews.addAll(detail.getSiblingAssessmentReviews());</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (detail.getReasons() != null) detail.getReasons().forEach(partialReasons::putIfAbsent);</span>
+<span class="fc bfc" id="L76" title="All 4 branches covered.">        if (detail.getDiscrepancy() != null &amp;&amp; !partialDiscrepancies.contains(detail.getDiscrepancy())) {</span>
+<span class="fc" id="L77">            partialDiscrepancies.add(detail.getDiscrepancy());</span>
+        }
+<span class="fc" id="L79">        return this;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

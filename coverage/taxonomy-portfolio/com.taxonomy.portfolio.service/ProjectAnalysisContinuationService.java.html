@@ -1,0 +1,474 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ProjectAnalysisContinuationService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">ProjectAnalysisContinuationService.java</span></div><h1>ProjectAnalysisContinuationService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.analysis.recovery.AnalysisContinuationService;
+import com.taxonomy.analysis.service.AnalysisStoppedException.Reason;
+import com.taxonomy.dto.AnalysisRequest;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisContinuationView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ContinueAnalysisRequest;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.RequirementAnalysisJobItem;
+import com.taxonomy.portfolio.model.SnapshotReference;
+import com.taxonomy.portfolio.repository.AnalysisContinuationReadRow;
+import com.taxonomy.portfolio.repository.ProjectRequirementRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisJobItemRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisJobRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisSnapshotRepository;
+import com.taxonomy.workspace.service.WorkspaceActorAccess.AnalysisOwner;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import com.taxonomy.workspace.service.WorkspaceManager;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Bridges existing project claims to the durable question journal. A new budget
+ * requires a separate, revision-bound user action; verification jobs never share
+ * a journal. Provider work is performed after these short transactions return.
+ */
+@Service
+public class ProjectAnalysisContinuationService {
+<span class="fc" id="L38">    private com.taxonomy.workspace.service.WorkspaceActorAccess workspaceActors =</span>
+<span class="fc" id="L39">            com.taxonomy.workspace.service.WorkspaceActorAccess.unavailable();</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureWorkspaceActors(com.taxonomy.workspace.service.WorkspaceActorAccess actors) {
+<span class="fc" id="L43">        this.workspaceActors = java.util.Objects.requireNonNull(actors);</span>
+<span class="fc" id="L44">    }</span>
+
+<span class="fc" id="L46">    private static final Set&lt;String&gt; BUDGETS = Set.of(&quot;CALL_BUDGET&quot;, &quot;TOTAL_CALL_BUDGET&quot;, &quot;SOURCE_LIMIT&quot;, &quot;WORK_LIMIT&quot;);</span>
+<span class="fc" id="L47">    private static final java.util.regex.Pattern PREPARED_SUBSET = java.util.regex.Pattern.compile(</span>
+            &quot;PREPARED_ROUTE_SUBSET ([^\\s\\[\\]]+) (?:OUTGOING|INCOMING) [A-Z_]+ [A-Z_]+: unassessed candidates &quot;
+                    + &quot;\\[[^\\s\\[\\],]+(?:, [^\\s\\[\\],]+)*\\]&quot;);
+
+    private final AnalysisContinuationService continuations;
+    private final WorkspaceManager workspaces;
+    private final ProjectPortfolioService projects;
+    private final PortfolioAnalysisPersistenceService persistence;
+    private final RequirementAnalysisJobRepository jobs;
+    private final RequirementAnalysisJobItemRepository items;
+    private final ProjectRequirementRepository requirements;
+    private final RequirementAnalysisSnapshotRepository snapshots;
+    private final PortfolioSnapshotEvidenceReader evidence;
+    private final String transport;
+    @org.springframework.beans.factory.annotation.Autowired
+    private PortfolioDecisionBasis reuseBasis;
+
+    public ProjectAnalysisContinuationService(AnalysisContinuationService continuations,
+            WorkspaceManager workspaces, ProjectPortfolioService projects, PortfolioAnalysisPersistenceService persistence,
+            RequirementAnalysisJobRepository jobs, RequirementAnalysisJobItemRepository items,
+            ProjectRequirementRepository requirements, RequirementAnalysisSnapshotRepository snapshots,
+<span class="fc" id="L68">            PortfolioSnapshotEvidenceReader evidence, @Value(&quot;${taxonomy.analysis.transport.mode:local}&quot;) String transport) {</span>
+<span class="fc" id="L69">        this.continuations = continuations;</span>
+<span class="fc" id="L70">        this.workspaces = workspaces;</span>
+<span class="fc" id="L71">        this.projects = projects;</span>
+<span class="fc" id="L72">        this.persistence = persistence;</span>
+<span class="fc" id="L73">        this.jobs = jobs;</span>
+<span class="fc" id="L74">        this.items = items;</span>
+<span class="fc" id="L75">        this.requirements = requirements;</span>
+<span class="fc" id="L76">        this.snapshots = snapshots;</span>
+<span class="fc" id="L77">        this.evidence = evidence;</span>
+<span class="fc" id="L78">        this.transport = transport;</span>
+<span class="fc" id="L79">    }</span>
+
+    @Transactional
+    public AnalysisContinuationView read(String jobId, Long projectId, Long itemId,
+            String username, WorkspaceContext context) {
+<span class="fc" id="L84">        projects.requireProject(projectId, username, context);</span>
+<span class="fc" id="L85">        var item = items.findContinuationReadRow(itemId, jobId, projectId, PortfolioScope.key(username, context))</span>
+<span class="fc" id="L86">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis item not found: &quot; + itemId));</span>
+<span class="fc" id="L87">        return view(item, username, context);</span>
+    }
+
+    /** Locks the existing item; its prior snapshot is the durable continuation instruction. */
+    @Transactional
+    public void prepare(String jobId, Long projectId, Long itemId, ContinueAnalysisRequest request,
+            String username, WorkspaceContext context) {
+<span class="pc bpc" id="L94" title="3 of 6 branches missed.">        if (request == null || request.snapshotId() == null || request.snapshotId().isBlank()</span>
+<span class="pc bpc" id="L95" title="2 of 4 branches missed.">                || request.continuationVersion() == null || request.continuationVersion() &lt; 0) {</span>
+<span class="nc" id="L96">            throw PortfolioException.validation(&quot;snapshotId and continuationVersion are required&quot;);</span>
+        }
+<span class="fc" id="L98">        projects.requireProject(projectId, username, context);</span>
+<span class="fc" id="L99">        String scope = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L100">        var item = requireItem(jobId, projectId, itemId, scope, true);</span>
+        // Lock the current immutable-version pointer as well as the item generation.
+<span class="fc" id="L102">        requirements.findByIdAndProjectIdAndScopeKeyForUpdate(item.getRequirementId(), projectId, scope)</span>
+<span class="pc" id="L103">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Requirement not found&quot;));</span>
+<span class="fc" id="L104">        var eligibility = view(item, username, context, false);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (!eligibility.available()) throw PortfolioException.conflict(eligibility.reason());</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (!Objects.equals(request.snapshotId(), eligibility.snapshotId())</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                || !Objects.equals(request.continuationVersion(), eligibility.continuationVersion())) {</span>
+<span class="fc" id="L108">            throw PortfolioException.conflict(&quot;A newer analysis revision exists; refresh before continuing&quot;);</span>
+        }
+<span class="fc" id="L110">        requireProviderBinding(item, username, context);</span>
+<span class="fc" id="L111">        item.prepareBudgetContinuation();</span>
+<span class="fc" id="L112">        item.getJob().markPending();</span>
+<span class="fc" id="L113">    }</span>
+
+    /** Capture before the request returns; background execution has no interactive login. */
+    AnalysisOwner admitOwner(String username, WorkspaceContext context) {
+<span class="pc bpc" id="L117" title="2 of 6 branches missed.">        if (context == null || context.workspaceId() == null || !Objects.equals(username, context.username()))</span>
+<span class="fc" id="L118">            return null;</span>
+<span class="fc" id="L119">        var workspace = workspaces.getWorkspaceById(context.workspaceId());</span>
+<span class="pc bpc" id="L120" title="3 of 8 branches missed.">        if (workspace == null || workspace.isShared() || workspace.isArchived() || !Objects.equals(username, workspace.getUsername()))</span>
+<span class="fc" id="L121">            return null;</span>
+<span class="fc" id="L122">        return workspaceActors.admitAnalysisOwner(username, workspace);</span>
+    }
+
+    void checkOwner(AnalysisOwner owner, String username, WorkspaceContext context) {
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (owner == null) return;</span>
+<span class="fc" id="L127">        var workspace = workspaces.getWorkspaceById(context.workspaceId());</span>
+<span class="pc bpc" id="L128" title="4 of 8 branches missed.">        if (workspace == null || workspace.isArchived() || workspace.isShared() || !owner.owns(username, workspace)) {</span>
+<span class="nc" id="L129">            throw PortfolioException.notFound(&quot;Analysis workspace not found&quot;);</span>
+        }
+<span class="fc" id="L131">    }</span>
+
+    /**
+     * Local only: opening a local session would otherwise bypass the configured
+     * cluster executor. Existing Artemis analyses remain on their original path.
+     */
+    @Transactional
+    public AnalysisContinuationService.Execution begin(PortfolioAnalysisWorkQueue.WorkItem work,
+            AnalysisJobView job, String username, WorkspaceContext context, com.taxonomy.dto.AnalysisModelBinding admittedModel,
+            AnalysisOwner owner) {
+<span class="fc" id="L141">        checkOwner(owner, username, context);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        String limitation = scopeLimitation(context, owner != null);</span>
+<span class="fc bfc" id="L143" title="All 4 branches covered.">        if (work.continuationSnapshotId() == null &amp;&amp; limitation != null) return null;</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">        if (limitation != null) throw PortfolioException.conflict(limitation);</span>
+
+<span class="fc" id="L146">        String scope = PortfolioScope.key(username, context);</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        if (!Objects.equals(scope, work.scopeKey())) throw PortfolioException.notFound(&quot;Analysis item not found&quot;);</span>
+<span class="fc" id="L148">        var item = requireItem(work.jobId(), work.projectId(), work.itemId(), scope, false);</span>
+<span class="pc bpc" id="L149" title="2 of 4 branches missed.">        if (item.getStatus() != AnalysisStatus.RUNNING || item.getJob().getStatus() == AnalysisStatus.CANCELLED</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">                || item.getAttempt() != work.attempt()</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">                || !Objects.equals(item.getRequirementVersionId(), work.requirementVersionId())) {</span>
+<span class="nc" id="L152">            throw PortfolioException.conflict(&quot;Analysis work item claim is no longer active&quot;);</span>
+        }
+<span class="fc" id="L154">        AnalysisRequest request = new AnalysisRequest();</span>
+<span class="fc" id="L155">        request.setBusinessText(work.requirementText());</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (admittedModel != null) request.setAnalysisScope(admittedModel.scope());</span>
+<span class="fc" id="L157">        request.setIncludeArchitectureView(true);</span>
+<span class="fc" id="L158">        request.setMaxArchitectureNodes(job.maxArchitectureNodes());</span>
+<span class="fc" id="L159">        request.setProvider(job.provider());</span>
+<span class="fc" id="L160">        request.setAnalysisLanguage(job.analysisLanguage());</span>
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">        request.setAnalysisReasonLength(job.analysisReasonLength() == null</span>
+<span class="pc" id="L162">                ? com.taxonomy.dto.AnalysisReasonLength.STANDARD : job.analysisReasonLength());</span>
+<span class="fc" id="L163">        request.setResumable(true);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        if (work.continuationSnapshotId() == null) {</span>
+            // Stable for the claimed attempt, distinct across retries and independent passes.
+<span class="fc" id="L166">            request.setContinuationId(journalId(scope, work.jobId(), work.itemId(), work.requirementVersionId(), work.attempt()));</span>
+<span class="fc" id="L167">            request.setContinuationAction(&quot;START&quot;);</span>
+        } else {
+<span class="fc" id="L169">            var snapshot = requireSnapshot(item, work.continuationSnapshotId());</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">            if (!Objects.equals(item.getSnapshotId(), snapshot.getId())) {</span>
+<span class="nc" id="L171">                throw PortfolioException.conflict(&quot;The requirement version or continuation snapshot changed&quot;);</span>
+            }
+<span class="fc" id="L173">            var saved = requireContinuationInputs(item, snapshot.getId());</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">            if (!canResumeVersion(saved, work.requirementVersionId(), item.getRequirement().getCurrentVersionId())) {</span>
+<span class="fc" id="L175">                throw PortfolioException.conflict(&quot;The requirement version or continuation snapshot changed&quot;);</span>
+            }
+<span class="fc" id="L177">            String problem = evidenceProblem(saved);</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">            if (problem == null) problem = journalProblem(saved, username, context, owner);</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">            if (problem != null) throw PortfolioException.conflict(problem);</span>
+<span class="fc" id="L180">            requireProviderBinding(item, username, context);</span>
+<span class="fc" id="L181">            rejectCancelledOperation(item);</span>
+<span class="fc" id="L182">            request.setContinuationId(saved.recovery().id());</span>
+<span class="fc" id="L183">            request.setContinuationVersion(saved.recovery().version());</span>
+<span class="fc" id="L184">            request.setContinuationAction(&quot;CONTINUE&quot;);</span>
+        }
+<span class="fc" id="L186">        String decisions = null;</span>
+<span class="fc bfc" id="L187" title="All 4 branches covered.">        if (reuseBasis != null &amp;&amp; work.continuationSnapshotId() == null) {</span>
+            try {
+<span class="fc bfc" id="L189" title="All 2 branches covered.">                if (reuseBasis.hasStableModel(job.provider()))</span>
+<span class="fc" id="L190">                    decisions = reuseBasis.record(item.getRequirementVersion(), job.provider(), context);</span>
+<span class="nc" id="L191">            } catch (RuntimeException unavailable) {</span>
+<span class="nc" id="L192">                org.slf4j.LoggerFactory.getLogger(getClass()).warn(&quot;Snapshot reuse evidence unavailable for item {}&quot;, item.getId(), unavailable);</span>
+<span class="fc" id="L193">            }</span>
+        }
+<span class="fc" id="L195">        return continuations.beginPortfolio(request, username, context, job.maxArchitectureNodes(), admittedModel, owner,</span>
+<span class="fc" id="L196">                new AnalysisContinuationService.PortfolioAdmission(work.candidateCohort(), job.provider(), job.providerBinding(), decisions));</span>
+    }
+
+    private AnalysisContinuationView view(AnalysisContinuationReadRow item, String username, WorkspaceContext context) {
+<span class="fc" id="L200">        String problem = scopeLimitation(username, context);</span>
+<span class="fc" id="L201">        ContinuationPolicyInputs.Recovery recovery = null;</span>
+<span class="pc bpc" id="L202" title="1 of 2 branches missed.">        if (item.snapshotId() == null) {</span>
+<span class="nc bnc" id="L203" title="All 2 branches missed.">            problem = problem == null ? &quot;This item has no saved partial snapshot&quot; : problem;</span>
+        } else {
+<span class="fc" id="L205">            var saved = requireContinuationInputs(item);</span>
+<span class="pc bpc" id="L206" title="1 of 2 branches missed.">            recovery = saved == null ? null : saved.recovery();</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">            if (problem == null) problem = evidenceProblem(saved);</span>
+<span class="fc bfc" id="L208" title="All 4 branches covered.">            if (problem == null &amp;&amp; !canResumeVersion(saved, item.requirementVersionId(), item.currentRequirementVersionId()))</span>
+<span class="fc" id="L209">                problem = &quot;The requirement version changed; start a new analysis for the current version&quot;;</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            if (problem == null) {</span>
+<span class="fc" id="L211">                var durable = continuations.read(recovery.id(), username, context);</span>
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">                if (durable.recovery().version() != recovery.version())</span>
+<span class="nc" id="L213">                    problem = &quot;A newer continuation revision exists; this snapshot cannot authorize another cycle&quot;;</span>
+<span class="fc" id="L214">                else problem = evidenceProblem(ContinuationPolicyInputs.from(durable.result()));</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">                if (problem == null) problem = journalProblem(saved, username, context, workspaceActors::owns);</span>
+            }
+        }
+<span class="fc bfc" id="L218" title="All 4 branches covered.">        if (problem == null &amp;&amp; (item.itemStatus() != AnalysisStatus.PARTIAL</span>
+<span class="pc bpc" id="L219" title="1 of 2 branches missed.">                || item.jobStatus() == AnalysisStatus.CANCELLED))</span>
+<span class="fc" id="L220">            problem = &quot;Only a stopped PARTIAL item can be continued&quot;;</span>
+<span class="fc bfc" id="L221" title="All 4 branches covered.">        if (problem == null &amp;&amp; cancelledOperation(item.idempotencyKey(), item.projectId(), item.scopeKey()))</span>
+<span class="fc" id="L222">            problem = &quot;The Copilot operation was cancelled&quot;;</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">        if (problem == null) {</span>
+            try {
+<span class="fc" id="L225">                persistence.checkRetainedProviderBindingForRead(item.projectId(), item.jobId(), item.provider(),</span>
+<span class="fc" id="L226">                        java.util.List.of(new ProjectProviderBinding.Target(item.requirementId(), item.requirementVersionId())),</span>
+                        username, context);
+<span class="fc" id="L228">            } catch (PortfolioException rejected) {</span>
+<span class="fc" id="L229">                problem = rejected.getMessage();</span>
+<span class="fc" id="L230">            }</span>
+        }
+<span class="fc" id="L232">        return new AnalysisContinuationView(item.snapshotId(), item.requirementVersionId(),</span>
+<span class="pc bpc" id="L233" title="2 of 4 branches missed.">                recovery == null ? null : recovery.id(), recovery == null ? null : recovery.version(),</span>
+<span class="pc bpc" id="L234" title="1 of 4 branches missed.">                recovery == null ? null : recovery.state(), problem == null,</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">                problem == null ? &quot;The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open.&quot; : problem);</span>
+    }
+
+    private AnalysisContinuationView view(RequirementAnalysisJobItem item, String username, WorkspaceContext context,
+            boolean checkProviderForRead) {
+<span class="fc" id="L240">        String problem = scopeLimitation(username, context);</span>
+<span class="fc" id="L241">        ContinuationPolicyInputs.Recovery recovery = null;</span>
+<span class="pc bpc" id="L242" title="1 of 2 branches missed.">        if (item.getSnapshotId() == null) {</span>
+<span class="nc bnc" id="L243" title="All 2 branches missed.">            problem = problem == null ? &quot;This item has no saved partial snapshot&quot; : problem;</span>
+        } else {
+<span class="fc" id="L245">            var snapshot = requireSnapshot(item, item.getSnapshotId());</span>
+<span class="fc" id="L246">            var saved = requireContinuationInputs(item, snapshot.getId());</span>
+<span class="pc bpc" id="L247" title="1 of 2 branches missed.">            recovery = saved == null ? null : saved.recovery();</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">            if (problem == null) problem = evidenceProblem(saved);</span>
+<span class="fc bfc" id="L249" title="All 4 branches covered.">            if (problem == null &amp;&amp; !canResumeVersion(saved, item.getRequirementVersionId(), item.getRequirement().getCurrentVersionId()))</span>
+<span class="fc" id="L250">                problem = &quot;The requirement version changed; start a new analysis for the current version&quot;;</span>
+<span class="fc bfc" id="L251" title="All 2 branches covered.">            if (problem == null) {</span>
+<span class="fc" id="L252">                var durable = continuations.read(recovery.id(), username, context);</span>
+<span class="pc bpc" id="L253" title="1 of 2 branches missed.">                if (durable.recovery().version() != recovery.version())</span>
+<span class="nc" id="L254">                    problem = &quot;A newer continuation revision exists; this snapshot cannot authorize another cycle&quot;;</span>
+<span class="fc" id="L255">                else problem = evidenceProblem(ContinuationPolicyInputs.from(durable.result()));</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">                if (problem == null) problem = journalProblem(saved, username, context, workspaceActors::owns);</span>
+            }
+        }
+<span class="fc bfc" id="L259" title="All 4 branches covered.">        if (problem == null &amp;&amp; (item.getStatus() != AnalysisStatus.PARTIAL</span>
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">                || item.getJob().getStatus() == AnalysisStatus.CANCELLED))</span>
+<span class="fc" id="L261">            problem = &quot;Only a stopped PARTIAL item can be continued&quot;;</span>
+<span class="fc bfc" id="L262" title="All 4 branches covered.">        if (problem == null &amp;&amp; cancelledOperation(item)) problem = &quot;The Copilot operation was cancelled&quot;;</span>
+<span class="pc bpc" id="L263" title="1 of 4 branches missed.">        if (problem == null &amp;&amp; checkProviderForRead) {</span>
+            try {
+<span class="nc" id="L265">                persistence.checkRetainedProviderBindingForRead(item.getProjectId(), item.getJobId(),</span>
+<span class="nc" id="L266">                        item.getJob().getProvider(), providerTargets(item), username, context);</span>
+<span class="nc" id="L267">            } catch (PortfolioException rejected) {</span>
+<span class="nc" id="L268">                problem = rejected.getMessage();</span>
+<span class="nc" id="L269">            }</span>
+        }
+<span class="fc" id="L271">        return new AnalysisContinuationView(item.getSnapshotId(), item.getRequirementVersionId(),</span>
+<span class="pc bpc" id="L272" title="2 of 4 branches missed.">                recovery == null ? null : recovery.id(), recovery == null ? null : recovery.version(),</span>
+<span class="pc bpc" id="L273" title="1 of 4 branches missed.">                recovery == null ? null : recovery.state(), problem == null,</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">                problem == null ? &quot;The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open.&quot; : problem);</span>
+    }
+
+    /** The scoped snapshot read has already matched its immutable version to this job item. */
+    static boolean canResumeVersion(ContinuationPolicyInputs saved, Long itemVersion, Long currentVersion) {
+<span class="pc bpc" id="L279" title="2 of 6 branches missed.">        return Objects.equals(itemVersion, currentVersion)</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">                || (itemVersion != null &amp;&amp; saved != null &amp;&amp; saved.modelBound());</span>
+    }
+
+    private void requireProviderBinding(RequirementAnalysisJobItem item, String username, WorkspaceContext context) {
+<span class="fc" id="L284">        persistence.requireRetainedProviderBinding(item.getProjectId(), item.getJobId(), item.getJob().getProvider(),</span>
+<span class="fc" id="L285">                providerTargets(item), username, context);</span>
+<span class="fc" id="L286">    }</span>
+
+    private static java.util.List&lt;ProjectProviderBinding.Target&gt; providerTargets(RequirementAnalysisJobItem item) {
+<span class="fc" id="L289">        return java.util.List.of(new ProjectProviderBinding.Target(item.getRequirementId(), item.getRequirementVersionId()));</span>
+    }
+
+    private String journalProblem(ContinuationPolicyInputs analysis, String username, WorkspaceContext context, AnalysisOwner owner) {
+<span class="fc" id="L293">        String id = analysis.recovery().id();</span>
+<span class="fc" id="L294">        String funding = continuations.portfolioRelationFundingProblem(id, username, context, owner, analysis.relation().budget());</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">        if (funding != null) return funding;</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">        return continuations.hasBlockingBudgetQuestions(id, username, context, owner)</span>
+<span class="fc" id="L297">                ? &quot;Failed, unassessed or uncertain provider questions require their own decision&quot; : null;</span>
+    }
+
+    private String scopeLimitation(String username, WorkspaceContext context) {
+<span class="pc bpc" id="L301" title="2 of 4 branches missed.">        var workspace = context == null || context.workspaceId() == null ? null : workspaces.getWorkspaceById(context.workspaceId());</span>
+<span class="pc bpc" id="L302" title="3 of 6 branches missed.">        boolean owned = workspace != null &amp;&amp; !workspace.isShared() &amp;&amp; !workspace.isArchived()</span>
+<span class="pc bpc" id="L303" title="2 of 4 branches missed.">                &amp;&amp; Objects.equals(username, context.username()) &amp;&amp; workspaceActors.owns(username, workspace);</span>
+<span class="fc" id="L304">        return scopeLimitation(context, owned);</span>
+    }
+
+    private String scopeLimitation(WorkspaceContext context, boolean owned) {
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        if (!&quot;local&quot;.equalsIgnoreCase(transport))</span>
+<span class="fc" id="L309">            return &quot;Budget continuation is available only for local execution; Artemis continuation is not supported on this project path&quot;;</span>
+<span class="pc bpc" id="L310" title="1 of 4 branches missed.">        if (context == null || context.workspaceId() == null)</span>
+<span class="fc" id="L311">            return &quot;Budget continuation requires an owned workspace&quot;;</span>
+<span class="pc bpc" id="L312" title="1 of 2 branches missed.">        return owned ? null : &quot;Budget continuation requires the original owned, active workspace&quot;;</span>
+    }
+
+    /** Execution limits can advance while accepted clarifications remain open and unchanged. */
+    static String budgetProblem(AnalysisResult analysis) {
+<span class="fc" id="L317">        return budgetProblemForInputs(ContinuationPolicyInputs.from(analysis));</span>
+    }
+
+    static String budgetProblemForInputs(ContinuationPolicyInputs analysis) {
+<span class="fc" id="L321">        String problem = evidenceProblem(analysis);</span>
+<span class="fc bfc" id="L322" title="All 2 branches covered.">        if (problem != null) return problem;</span>
+<span class="fc" id="L323">        var budget = analysis.relation().budget();</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        return budget == null ? null : AnalysisContinuationService.relationFundingProblem(</span>
+<span class="fc" id="L325">                budget.spentCalls(), budget.callsPerSlice(), budget.maxTotalCalls());</span>
+    }
+
+    /** Identifies an immutable budget instruction; the live journal still owns claims, decisions and funding. */
+    static boolean executionBudgetStopped(ContinuationPolicyInputs analysis) {
+<span class="pc bpc" id="L330" title="1 of 2 branches missed.">        return evidenceProblem(analysis) == null;</span>
+    }
+
+    private static String evidenceProblem(ContinuationPolicyInputs analysis) {
+<span class="pc bpc" id="L334" title="2 of 6 branches missed.">        if (analysis == null || !&quot;PARTIAL&quot;.equals(analysis.status()) || analysis.recovery() == null)</span>
+<span class="fc" id="L335">            return &quot;This snapshot has no resumable partial analysis&quot;;</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">        if (memoryStopped(analysis))</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">            return &quot;de&quot;.equals(LocaleContextHolder.getLocale().getLanguage())</span>
+<span class="fc" id="L338">                    ? &quot;MEMORY_PRESSURE: Der Speicherschutz hat die Analyse angehalten. Prüfen Sie nach der Entlastung des Servers das Fragenjournal dieses Teilstands.&quot;</span>
+<span class="fc" id="L339">                    : &quot;MEMORY_PRESSURE: The memory guard stopped the analysis. Once server memory is available, review the question journal for this snapshot.&quot;;</span>
+<span class="fc" id="L340">        var recovery = analysis.recovery();</span>
+<span class="fc bfc" id="L341" title="All 6 branches covered.">        if (!&quot;STOPPED&quot;.equals(recovery.state()) || recovery.openQuestions().stream().anyMatch(question -&gt; !recordedClarification(question)))</span>
+<span class="fc" id="L342">            return &quot;Failed, unassessed or cancelled assessments require their own decision; budget continuation is unavailable&quot;;</span>
+<span class="fc" id="L343">        var report = analysis.relation();</span>
+        // The local deadline stops before further work. Its typed report cause must accompany
+        // deferred batches; a provider timeout or an isolated display message cannot grant calls.
+<span class="pc bpc" id="L346" title="1 of 4 branches missed.">        boolean timeBudgetStop = report != null &amp;&amp; Reason.TIME_LIMIT.matches(report.stopReason())</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">                &amp;&amp; report.unfinished().stream().anyMatch(ProjectAnalysisContinuationService::interruptedWorkWithoutQuestion);</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">        boolean clarifications = !recovery.openQuestions().isEmpty();</span>
+<span class="pc bpc" id="L349" title="2 of 4 branches missed.">        if (analysis.errorMessage() != null &amp;&amp; !analysis.errorMessage().isBlank()</span>
+<span class="fc bfc" id="L350" title="All 4 branches covered.">                &amp;&amp; !analysis.errorMessage().startsWith(&quot;RELATION_SEARCH_PARTIAL:&quot;)</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">                &amp;&amp; !(timeBudgetStop &amp;&amp; Reason.TIME_LIMIT.matches(analysis.errorMessage())))</span>
+<span class="fc" id="L352">            return &quot;The analysis has another partial-result cause; budget continuation cannot replace that recovery decision&quot;;</span>
+<span class="pc bpc" id="L353" title="1 of 4 branches missed.">        if (analysis.warnings() != null &amp;&amp; analysis.warnings().stream().anyMatch(warning -&gt;</span>
+<span class="fc bfc" id="L354" title="All 4 branches covered.">                warning.startsWith(&quot;ARCHITECTURE_VIEW_INCOMPLETE:&quot;) || warning.startsWith(&quot;RELATION_EVALUATION_FAILED:&quot;)</span>
+<span class="fc" id="L355">                        || java.util.Arrays.stream(Reason.values())</span>
+<span class="fc bfc" id="L356" title="All 4 branches covered.">                                .filter(reason -&gt; !timeBudgetStop || reason != Reason.TIME_LIMIT)</span>
+<span class="fc bfc" id="L357" title="All 2 branches covered.">                                .anyMatch(reason -&gt; warning.startsWith(reason.name() + &quot;:&quot;))))</span>
+<span class="fc" id="L358">            return &quot;The analysis contains an interruption or projection failure in addition to its budget stop&quot;;</span>
+<span class="pc bpc" id="L359" title="3 of 10 branches missed.">        if (report == null || !report.stopReason().isBlank() &amp;&amp; !budgetReason(report.stopReason()) &amp;&amp; !timeBudgetStop</span>
+<span class="fc bfc" id="L360" title="All 2 branches covered.">                || !clarifications &amp;&amp; report.sources().stream().anyMatch(source -&gt; hasText(source.question()))</span>
+<span class="fc bfc" id="L361" title="All 6 branches covered.">                || report.unfinished().stream().anyMatch(work -&gt; !budgetReason(work.reason())</span>
+<span class="fc bfc" id="L362" title="All 4 branches covered.">                        &amp;&amp; !(timeBudgetStop &amp;&amp; interruptedWorkWithoutQuestion(work))</span>
+<span class="pc bpc" id="L363" title="2 of 4 branches missed.">                        &amp;&amp; !(clarifications &amp;&amp; &quot;UNRESOLVED&quot;.equals(work.reason()) &amp;&amp; hasText(work.question())))</span>
+<span class="fc bfc" id="L364" title="All 4 branches covered.">                || report.warnings().stream().anyMatch(warning -&gt; !budgetWarning(warning)</span>
+<span class="fc bfc" id="L365" title="All 4 branches covered.">                        &amp;&amp; !preparedSubsetWarning(report, warning)</span>
+<span class="pc bpc" id="L366" title="1 of 2 branches missed.">                        &amp;&amp; !(clarifications &amp;&amp; sourceClarificationWarning(report, warning))))</span>
+<span class="fc" id="L367">            return &quot;This partial result contains an interruption or unaccepted evidence that needs a separate recovery decision&quot;;</span>
+<span class="pc bpc" id="L368" title="1 of 4 branches missed.">        boolean stopped = timeBudgetStop || budgetReason(report.stopReason())</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">                || report.unfinished().stream().anyMatch(work -&gt; budgetReason(work.reason()))</span>
+<span class="fc bfc" id="L370" title="All 2 branches covered.">                || report.warnings().stream().anyMatch(ProjectAnalysisContinuationService::budgetWarning);</span>
+<span class="fc bfc" id="L371" title="All 2 branches covered.">        return stopped ? null : &quot;No resumable execution budget stop is recorded&quot;;</span>
+    }
+
+    private static boolean interruptedWorkWithoutQuestion(ContinuationPolicyInputs.Unfinished work) {
+<span class="fc bfc" id="L375" title="All 4 branches covered.">        return &quot;INTERRUPTED&quot;.equals(work.reason()) &amp;&amp; !hasText(work.question());</span>
+    }
+
+    private static boolean recordedClarification(ContinuationPolicyInputs.OpenQuestion question) {
+<span class="fc" id="L379">        String prefix = &quot;RELATION_UNRESOLVED:&quot;;</span>
+<span class="fc bfc" id="L380" title="All 2 branches covered.">        return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.isRelationQuestion(question.key())</span>
+<span class="pc bpc" id="L381" title="2 of 6 branches missed.">                &amp;&amp; !question.skipped() &amp;&amp; !question.outcomeUncertain() &amp;&amp; question.error() != null</span>
+<span class="fc bfc" id="L382" title="All 4 branches covered.">                &amp;&amp; question.error().startsWith(prefix) &amp;&amp; !question.error().substring(prefix.length()).isBlank();</span>
+    }
+
+    private static boolean sourceClarificationWarning(ContinuationPolicyInputs.RelationEvidence report, String warning) {
+<span class="fc bfc" id="L386" title="All 2 branches covered.">        return report.sources().stream().anyMatch(source -&gt; hasText(source.question())</span>
+<span class="pc bpc" id="L387" title="1 of 2 branches missed.">                &amp;&amp; warning.equals(&quot;SOURCE_UNRESOLVED &quot; + Objects.requireNonNull(source.nodeId()) + &quot;: &quot; + source.question()));</span>
+    }
+
+    /** A recorded historical scope gap stays open while independent, budget-deferred work advances. */
+    private static boolean preparedSubsetWarning(ContinuationPolicyInputs.RelationEvidence report, String warning) {
+<span class="pc bpc" id="L392" title="1 of 2 branches missed.">        if (warning == null) return false;</span>
+<span class="fc" id="L393">        var match = PREPARED_SUBSET.matcher(warning);</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">        return match.matches() &amp;&amp; report.sources().stream()</span>
+<span class="fc bfc" id="L395" title="All 2 branches covered.">                .anyMatch(source -&gt; Objects.equals(source.nodeId(), match.group(1)));</span>
+    }
+
+<span class="fc bfc" id="L398" title="All 4 branches covered.">    private static boolean hasText(String value) { return value != null &amp;&amp; !value.isBlank(); }</span>
+
+    private static boolean budgetReason(String reason) {
+<span class="pc bpc" id="L401" title="1 of 8 branches missed.">        return reason != null &amp;&amp; BUDGETS.stream().anyMatch(code -&gt; reason.equals(code) || reason.startsWith(code + &quot;:&quot;));</span>
+    }
+
+    private static boolean budgetWarning(String warning) {
+<span class="fc bfc" id="L405" title="All 2 branches covered.">        if (budgetReason(warning)) return true;</span>
+        // A source batch can retain a deferred, never-sent corrective question.
+<span class="pc bpc" id="L407" title="1 of 2 branches missed.">        int separator = warning == null ? -1 : warning.indexOf(&quot;]: &quot;);</span>
+<span class="pc bpc" id="L408" title="2 of 6 branches missed.">        return warning != null &amp;&amp; warning.startsWith(&quot;INVALID_SOURCE_RESPONSE [&quot;) &amp;&amp; separator &gt;= 0</span>
+<span class="pc bpc" id="L409" title="1 of 2 branches missed.">                &amp;&amp; budgetReason(warning.substring(separator + 3));</span>
+    }
+
+    private RequirementAnalysisJobItem requireItem(String jobId, Long projectId, Long itemId,
+            String scope, boolean lock) {
+<span class="fc bfc" id="L414" title="All 2 branches covered.">        return (lock ? items.findClaimForUpdate(itemId, jobId, projectId, scope)</span>
+<span class="fc" id="L415">                : items.findByIdAndJobIdAndProjectIdAndScopeKey(itemId, jobId, projectId, scope))</span>
+<span class="pc" id="L416">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis item not found: &quot; + itemId));</span>
+    }
+
+    /** Stable per original claimed attempt; explicit recovery is the only cross-attempt handoff. */
+    static String journalId(String scope, String jobId, Long itemId, Long versionId, int attempt) {
+<span class="fc" id="L421">        String identity = String.join(&quot;\n&quot;, scope, jobId, itemId.toString(), versionId.toString(), Integer.toString(attempt));</span>
+<span class="fc" id="L422">        return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();</span>
+    }
+
+    private SnapshotReference requireSnapshot(RequirementAnalysisJobItem item, String snapshotId) {
+<span class="fc" id="L426">        var snapshot = snapshots.findReferenceByIdAndProjectIdAndScopeKey(snapshotId, item.getProjectId(), item.getScopeKey())</span>
+<span class="pc" id="L427">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis snapshot not found&quot;));</span>
+<span class="pc bpc" id="L428" title="1 of 2 branches missed.">        if (!Objects.equals(snapshot.getJobId(), item.getJobId())</span>
+<span class="pc bpc" id="L429" title="1 of 2 branches missed.">                || !Objects.equals(snapshot.getRequirementId(), item.getRequirementId())</span>
+<span class="pc bpc" id="L430" title="1 of 2 branches missed.">                || !Objects.equals(snapshot.getRequirementVersionId(), item.getRequirementVersionId()))</span>
+<span class="nc" id="L431">            throw PortfolioException.conflict(&quot;The snapshot belongs to another analysis item or requirement version&quot;);</span>
+<span class="fc" id="L432">        return snapshot;</span>
+    }
+
+    private boolean cancelledOperation(RequirementAnalysisJobItem item) {
+<span class="fc" id="L436">        return cancelledOperation(item.getJob().getIdempotencyKey(), item.getProjectId(), item.getScopeKey());</span>
+    }
+
+    private boolean cancelledOperation(String idempotencyKey, Long projectId, String scopeKey) {
+<span class="fc" id="L440">        var operation = CopilotOperationKey.parse(idempotencyKey);</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        return operation.isPresent() &amp;&amp; jobs.findByProjectIdAndScopeKeyOrderByCreatedAtDesc(projectId, scopeKey)</span>
+<span class="fc bfc" id="L442" title="All 2 branches covered.">                .stream().filter(job -&gt; job.getStatus() == AnalysisStatus.CANCELLED)</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">                .anyMatch(job -&gt; CopilotOperationKey.parse(job.getIdempotencyKey())</span>
+<span class="fc" id="L444">                        .map(key -&gt; key.operationId().equals(operation.get().operationId())).orElse(false));</span>
+    }
+
+    private ContinuationPolicyInputs requireContinuationInputs(AnalysisContinuationReadRow item) {
+<span class="pc bpc" id="L448" title="1 of 2 branches missed.">        if (item.matchedSnapshotId() == null) throw PortfolioException.notFound(&quot;Analysis snapshot not found&quot;);</span>
+<span class="pc bpc" id="L449" title="1 of 2 branches missed.">        if (!Objects.equals(item.snapshotJobId(), item.jobId())</span>
+<span class="pc bpc" id="L450" title="1 of 2 branches missed.">                || !Objects.equals(item.snapshotRequirementId(), item.requirementId())</span>
+<span class="pc bpc" id="L451" title="1 of 2 branches missed.">                || !Objects.equals(item.snapshotRequirementVersionId(), item.requirementVersionId()))</span>
+<span class="nc" id="L452">            throw PortfolioException.conflict(&quot;The snapshot belongs to another analysis item or requirement version&quot;);</span>
+<span class="fc" id="L453">        return evidence.readContinuation(item.projectId(), item.snapshotId(), item.scopeKey(), item.jobId(),</span>
+<span class="fc" id="L454">                        item.requirementId(), item.requirementVersionId())</span>
+<span class="pc" id="L455">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis snapshot not found&quot;)).inputs();</span>
+    }
+
+    static boolean memoryStopped(ContinuationPolicyInputs saved) {
+<span class="pc bpc" id="L459" title="3 of 6 branches missed.">        return saved != null &amp;&amp; &quot;PARTIAL&quot;.equals(saved.status()) &amp;&amp; saved.recovery() != null</span>
+<span class="fc bfc" id="L460" title="All 2 branches covered.">                &amp;&amp; (Reason.MEMORY_PRESSURE.matches(saved.errorMessage())</span>
+<span class="pc bpc" id="L461" title="1 of 4 branches missed.">                    || saved.relation() != null &amp;&amp; Reason.MEMORY_PRESSURE.matches(saved.relation().stopReason()));</span>
+    }
+
+    ContinuationPolicyInputs requireContinuationInputs(RequirementAnalysisJobItem item, String snapshotId) {
+<span class="fc" id="L465">        return evidence.readContinuation(item.getProjectId(), snapshotId, item.getScopeKey(), item.getJobId(),</span>
+<span class="fc" id="L466">                        item.getRequirementId(), item.getRequirementVersionId())</span>
+<span class="pc" id="L467">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Analysis snapshot not found&quot;)).inputs();</span>
+    }
+
+    void rejectCancelledOperation(RequirementAnalysisJobItem item) {
+<span class="pc bpc" id="L471" title="1 of 2 branches missed.">        if (cancelledOperation(item)) throw PortfolioException.conflict(&quot;The Copilot operation was cancelled&quot;);</span>
+<span class="fc" id="L472">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

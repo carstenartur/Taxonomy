@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PdfArchitectureReport.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">PdfArchitectureReport.java</span></div><h1>PdfArchitectureReport.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.diagram.DiagramSceneNode;
+import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
+import com.taxonomy.export.ArchitecturePdfRenderer.SnapshotMetadata;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+
+import java.io.IOException;
+import java.text.BreakIterator;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Reader-facing requirement report; the validated scene supplies every element and directed relationship. */
+final class PdfArchitectureReport {
+<span class="fc" id="L29">    record Source(SnapshotMetadata snapshot, String scope, String requirement, String status,</span>
+                  String provider, String model, String branch, String commit, List&lt;String&gt; warnings, DocumentSource document) { }
+    private final PdfReportLayout paper;
+    private final Source source;
+    private final DiagramScene scene;
+    private final PdfDiagramPages.Plan plan;
+    private final ArchitecturePdfRenderer.Fonts fonts;
+    private final DiagramLanguage language;
+    private final ExportTheme theme;
+    private final Instant exported;
+    private final String version;
+    private final Map&lt;String, DiagramSceneNode&gt; nodes;
+    private final PdfGlossary glossary;
+    private int firstDiagramPage;
+    private final boolean hasDepth, hasRelevance;
+<span class="fc" id="L44">    private final Set&lt;String&gt; connected = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L45">    private final Set&lt;String&gt; editions = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L46">    private final List&lt;String&gt; sentences = new ArrayList&lt;&gt;();</span>
+    private final Map&lt;String,String&gt; reasons;
+    private final Map&lt;String,Map&lt;String,String&gt;&gt; edgeReasons;
+
+    PdfArchitectureReport(PdfReportLayout paper, Source source, DiagramScene scene, PdfDiagramPages.Plan plan,
+                          ArchitecturePdfRenderer.Fonts fonts, ExportTheme theme, DiagramLanguage language,
+<span class="fc" id="L52">                          Instant exported, String version, Map&lt;String,String&gt; reasons, Map&lt;String,Map&lt;String,String&gt;&gt; edgeReasons) {</span>
+<span class="fc" id="L53">        this.paper = paper; this.source = source; this.scene = scene; this.plan = plan; this.fonts = fonts;</span>
+<span class="fc" id="L54">        this.language = language; this.glossary = new PdfGlossary(scene, language); this.theme = theme; this.exported = exported; this.version = version;</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        this.reasons = reasons == null ? Map.of() : reasons;</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        this.edgeReasons = edgeReasons == null ? Map.of() : edgeReasons;</span>
+<span class="fc" id="L57">        hasDepth = scene.nodes().stream().anyMatch(DiagramSceneNode::depthRecorded);</span>
+<span class="fc" id="L58">        hasRelevance = scene.nodes().stream().anyMatch(DiagramSceneNode::relevanceRecorded);</span>
+<span class="fc" id="L59">        nodes = scene.nodes().stream().collect(Collectors.toMap(DiagramSceneNode::id, Function.identity()));</span>
+<span class="pc bpc" id="L60" title="1 of 6 branches missed.">        for (var n : scene.nodes()) if (n.catalogueOrigin() != null &amp;&amp; present(n.catalogueOrigin().edition()))</span>
+<span class="fc" id="L61">            editions.add(n.catalogueOrigin().edition());</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        for (var edge : scene.edges()) { connected.add(edge.sourceId()); connected.add(edge.targetId()); }</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (present(source.requirement())) {</span>
+<span class="fc" id="L64">            var iterator = BreakIterator.getSentenceInstance(Locale.forLanguageTag(language.tag()));</span>
+<span class="fc" id="L65">            iterator.setText(source.requirement());</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            for (int a = iterator.first(), b = iterator.next(); b != BreakIterator.DONE; a = b, b = iterator.next())</span>
+<span class="fc" id="L67">                sentences.add(source.requirement().substring(a,b).strip());</span>
+        }
+<span class="fc" id="L69">    }</span>
+
+    String title() {
+<span class="fc" id="L72">        String human = source.document().requirementTitle();</span>
+<span class="pc bpc" id="L73" title="2 of 6 branches missed.">        if (present(human) &amp;&amp; !human.equals(source.snapshot() == null ? null : source.snapshot().requirementKey())) return human;</span>
+<span class="pc bpc" id="L74" title="1 of 4 branches missed.">        if (source.snapshot() != null &amp;&amp; present(source.snapshot().requirementKey()))</span>
+<span class="fc" id="L75">            return tr(&quot;Architecture report for &quot;, &quot;Architekturbericht zur Anforderung &quot;) + source.snapshot().requirementKey();</span>
+<span class="fc" id="L76">        String view = viewTitle();</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        return present(view) ? view : tr(&quot;Requirement architecture&quot;, &quot;Anforderungsarchitektur&quot;);</span>
+    }
+
+    private String viewTitle() {
+<span class="fc" id="L81">        String stored = scene.title();</span>
+<span class="pc bpc" id="L82" title="1 of 4 branches missed.">        if (stored != null &amp;&amp; &quot;PARTIAL&quot;.equals(source.status())) {</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            for (String suffix : List.of(&quot; — PARTIAL / TEILERGEBNIS&quot;, &quot; — PARTIAL&quot;)) {</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                if (stored.endsWith(suffix)) { stored = stored.substring(0, stored.length() - suffix.length()); break; }</span>
+<span class="fc" id="L85">            }</span>
+        }
+<span class="fc" id="L87">        return DiagramExportContext.title(stored, Locale.forLanguageTag(language.tag()));</span>
+    }
+
+    void draw() throws IOException {
+<span class="fc" id="L91">        var d = source.document();</span>
+<span class="fc" id="L92">        paper.newPage();</span>
+<span class="fc" id="L93">        paper.eyebrow(tr(&quot;Architecture report&quot;, &quot;Architekturbericht&quot;) + &quot;   /   &quot; + status());</span>
+<span class="fc" id="L94">        paper.primary(title());</span>
+<span class="fc" id="L95">        paper.body(tr(&quot;This report relates the requirement to the proposed architecture. It supports review of the elements, their connections and the evidence for each proposal.&quot;,</span>
+                &quot;Dieser Bericht ordnet der Anforderung Architekturelemente und Beziehungen zu. Er dient der fachlichen Prüfung des Entwurfs und seiner Herleitung.&quot;));
+<span class="fc" id="L97">        String date = date(exported);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        String by = present(d.exportedBy()) ? tr(&quot; · export account &quot;, &quot; · Exportkonto &quot;) + d.exportedBy() : &quot;&quot;;</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        paper.caption(tr(&quot;Exported &quot;, &quot;Erstellt am &quot;) + date + by + &quot; · Taxonomy&quot; + (present(version) ? &quot; &quot; + version : &quot;&quot;));</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (source.snapshot() != null) {</span>
+<span class="fc" id="L101">            String project = joinDistinct(d.projectTitle(), source.snapshot().projectKey());</span>
+<span class="fc" id="L102">            String req = source.snapshot().requirementKey();</span>
+<span class="fc" id="L103">            var ids = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">            if (present(project)) ids.add(tr(&quot;Project &quot;, &quot;Projekt &quot;) + project);</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            if (present(req)) ids.add(tr(&quot;Requirement &quot;, &quot;Anforderung &quot;) + req);</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">            if (d.requirementVersion() != null) ids.add(tr(&quot;Version &quot;, &quot;Version &quot;) + d.requirementVersion());</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">            if (!ids.isEmpty()) paper.caption(String.join(&quot; · &quot;, ids));</span>
+        }
+<span class="fc" id="L109">        paper.section(tr(&quot;Source requirement&quot;, &quot;Ausgangsanforderung&quot;), false);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (present(source.requirement())) glossary.requirement(paper, source.requirement(), d.requirementEvidence());</span>
+<span class="fc" id="L111">        else paper.body(tr(&quot;This source contains no requirement text.&quot;, &quot;Für diese Ansicht ist kein Anforderungstext hinterlegt.&quot;));</span>
+<span class="fc" id="L112">        var panels = diagram();</span>
+<span class="fc" id="L113">        var duties = PdfSnapshotEvidence.duties(d.requirementEvidence(), source.requirement(), language);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (!duties.isEmpty()) {</span>
+<span class="fc" id="L115">            paper.section(tr(&quot;Requirement coverage&quot;, &quot;Abdeckung der Anforderung&quot;), false);</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            for (var duty : duties) paper.item(duty);</span>
+        }
+<span class="fc" id="L118">        paper.section(tr(&quot;Architecture elements&quot;, &quot;Architekturelemente&quot;), duties.isEmpty());</span>
+<span class="fc bfc" id="L119" title="All 4 branches covered.">        if (scene.nodes().stream().anyMatch(n -&gt; n.catalogueOrigin() != null))</span>
+<span class="fc" id="L120">            paper.caption(tr(&quot;Catalogue sources document where the elements originate. The rules governing this specific project require a separate assessment.&quot;,</span>
+                    &quot;Die Katalogquellen dokumentieren die Herkunft der Bausteine. Welche Vorgaben für das Vorhaben gelten, ist gesondert zu prüfen.&quot;));
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (!hasRelevance) paper.caption(tr(&quot;The source records no relevance scores for this selection.&quot;,</span>
+                &quot;Für diese Auswahl sind keine Relevanzbewertungen aufgezeichnet.&quot;));
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        for (var node : scene.nodes()) node(node);</span>
+<span class="fc" id="L125">        paper.section(tr(&quot;Relationships and evidence&quot;, &quot;Beziehungen und Nachweise&quot;), false);</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (scene.edges().isEmpty()) paper.body(tr(&quot;The exported view records no relationships.&quot;, &quot;Die exportierte Sicht enthält keine Beziehungen.&quot;));</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        for (var edge : scene.edges()) edge(edge);</span>
+<span class="fc" id="L128">        PDPage relationshipIndex = paper.sectionPage();</span>
+<span class="fc" id="L129">        var warnings = PdfSnapshotEvidence.warnings(source.warnings(), language);</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (!warnings.isEmpty()) {</span>
+<span class="fc" id="L131">            paper.section(tr(&quot;Review notes&quot;, &quot;Prüfhinweise&quot;), false);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            for (var item : warnings) paper.body(item.text());</span>
+        }
+<span class="fc" id="L134">        paper.section(tr(&quot;Document provenance&quot;, &quot;Dokumentherkunft&quot;), 320);</span>
+<span class="fc" id="L135">        provenance();</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        for (int i = 0; i &lt; panels.size(); i++) {</span>
+<span class="fc" id="L137">            ArchitecturePdfRenderer.drawReportPanel(panels, i, paper.document, plan, nodes, relationshipIndex, theme, fonts, language,</span>
+                    glossary, firstDiagramPage + i);
+        }
+<span class="fc" id="L140">        glossary.appendix(paper);</span>
+<span class="fc" id="L141">        paper.numberPages();</span>
+<span class="fc" id="L142">    }</span>
+
+    private List&lt;PDPage&gt; diagram() throws IOException {
+<span class="fc" id="L145">        var full = scene;</span>
+<span class="fc" id="L146">        double x = full.nodes().stream().mapToDouble(DiagramSceneNode::x).min().orElse(0);</span>
+<span class="fc" id="L147">        double y = full.nodes().stream().mapToDouble(DiagramSceneNode::y).min().orElse(0);</span>
+<span class="fc" id="L148">        double width = full.nodes().stream().mapToDouble(n -&gt; n.x() + n.width()).max().orElse(x) - x;</span>
+<span class="fc" id="L149">        double height = full.nodes().stream().mapToDouble(n -&gt; n.y() + n.height()).max().orElse(y) - y;</span>
+        // Reserve a gutter for routing bends outside the two end cards.
+<span class="fc" id="L151">        float inset = 16;</span>
+<span class="fc" id="L152">        float scale = (float)Math.min(1.2, (PdfReportLayout.WIDTH - 2 * inset) / Math.max(1, width));</span>
+<span class="fc" id="L153">        float h = (float)height * scale + 2 * inset;</span>
+<span class="pc bpc" id="L154" title="1 of 6 branches missed.">        boolean inline = plan.panels().size() == 1 &amp;&amp; scale &gt;= .66f &amp;&amp; h &lt; 380</span>
+<span class="pc bpc" id="L155" title="3 of 6 branches missed.">                &amp;&amp; full.nodes().stream().allMatch(n -&gt; n.width() * scale &gt;= 100 &amp;&amp; n.height() * scale &gt;= 43);</span>
+<span class="fc" id="L156">        paper.section(tr(&quot;Architecture overview&quot;, &quot;Architekturübersicht&quot;), false);</span>
+<span class="fc" id="L157">        String viewTitle = viewTitle();</span>
+<span class="pc bpc" id="L158" title="1 of 4 branches missed.">        if (present(viewTitle) &amp;&amp; !viewTitle.equals(title())) paper.caption(viewTitle);</span>
+<span class="fc bfc" id="L159" title="All 4 branches covered.">        long proposals = scene.edges().stream().filter(e -&gt; e.metadata() != null &amp;&amp; e.metadata().proposed()).count();</span>
+<span class="fc" id="L160">        int isolated = nodes.size() - connected.size();</span>
+<span class="fc" id="L161">        paper.caption(tr(&quot;Elements: &quot;, &quot;Elemente: &quot;) + nodes.size() + &quot;    ·    &quot;</span>
+<span class="fc" id="L162">                + tr(&quot;Relationships: &quot;, &quot;Beziehungen: &quot;) + scene.edges().size() + &quot;    ·    &quot;</span>
+<span class="fc" id="L163">                + tr(&quot;Proposed: &quot;, &quot;Davon vorgeschlagen: &quot;) + proposals);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        if (proposals &gt; 0) paper.body(tr(&quot;Dashed arrows denote proposals for review. The diagram records no approval of these proposals. Additional steps required by the source text may remain open.&quot;,</span>
+                &quot;Gestrichelte Pfeile kennzeichnen Vorschläge zur fachlichen Prüfung. Für diese Vorschläge ist im Diagramm keine Freigabe dokumentiert. Weitere Schritte aus der Anforderung können offen sein.&quot;));
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        if (inline) {</span>
+<span class="fc" id="L167">            paper.ensure(h + 28);</span>
+<span class="fc" id="L168">            float top = paper.y() - inset + (float)y * scale;</span>
+<span class="fc" id="L169">            float start = PdfReportLayout.LEFT + (PdfReportLayout.WIDTH - (float)width * scale) / 2 - (float)x * scale;</span>
+<span class="fc" id="L170">            ArchitecturePdfRenderer.drawReportFigure(paper.stream(), scene, start, top, scale, theme, language, fonts);</span>
+<span class="fc" id="L171">            glossary.diagram(paper.page(), paper.document.getNumberOfPages(), scene, start, top, scale);</span>
+<span class="fc" id="L172">            paper.space(h + 4);</span>
+<span class="pc bpc" id="L173" title="1 of 4 branches missed.">            if (!scene.edges().isEmpty() &amp;&amp; scene.edges().size() &lt;= 6) {</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">                for (var edge : scene.edges())</span>
+<span class="fc" id="L175">                    paper.caption(edge.id() + &quot;   &quot; + edge.sourceId() + &quot; → &quot; + edge.targetId()</span>
+<span class="fc" id="L176">                            + &quot;   ·   &quot; + PdfSnapshotEvidence.relation(edge.relationType(), language));</span>
+            }
+        }
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        if (isolated &gt; 0) {</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">            String ids = scene.nodes().stream().filter(n -&gt; !connected.contains(n.id())).limit(6).map(DiagramSceneNode::id).collect(Collectors.joining(&quot;, &quot;));</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">            if (isolated &gt; 6) ids += tr(&quot; and &quot;, &quot; und &quot;) + (isolated - 6) + tr(&quot; more&quot;, &quot; weitere&quot;);</span>
+<span class="fc" id="L182">            paper.caption(tr(&quot;Elements without a recorded connection: &quot;, &quot;Elemente ohne dokumentierte Verbindung: &quot;) + ids + &quot;.&quot;);</span>
+        }
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (inline) return List.of();</span>
+<span class="fc" id="L185">        paper.body(tr(&quot;The following diagram sheets preserve the layout at a legible scale. Connections that continue on another sheet have a linked page reference.&quot;,</span>
+                &quot;Die folgenden Diagrammblätter zeigen die Architektur in lesbarer Größe. Über Blattgrenzen hinweg führen Verweise zum jeweils anderen Ende einer Beziehung.&quot;));
+<span class="fc" id="L187">        paper.close();</span>
+<span class="fc" id="L188">        var panels = new ArrayList&lt;PDPage&gt;();</span>
+<span class="fc" id="L189">        firstDiagramPage = paper.document.getNumberOfPages() + 1;</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        for (int i = 0; i &lt; plan.panels().size(); i++) {</span>
+<span class="fc" id="L191">            var page = new PDPage(new PDRectangle(PdfDiagramPages.PAGE_WIDTH, PdfDiagramPages.PAGE_HEIGHT));</span>
+<span class="fc" id="L192">            paper.document.addPage(page); panels.add(page);</span>
+        }
+<span class="fc" id="L194">        return panels;</span>
+    }
+
+    private void node(DiagramSceneNode n) throws IOException {
+<span class="fc" id="L198">        var items = PdfSnapshotEvidence.node(reasons.get(n.id()), source.document().contributions().getOrDefault(n.id(), List.of()), language);</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        float opening = items.isEmpty() ? 0 : Math.min(245, 90 + groupHeight(items, 0, groupEnd(items, 0)));</span>
+<span class="fc" id="L200">        paper.entry(n.label(), n.id(), opening, glossary.element(paper, n.id()));</span>
+<span class="fc" id="L201">        paper.caption(n.id() + &quot;   ·   &quot; + PdfSnapshotEvidence.type(n.type(), language)</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">                + (plan.panels().size() &gt; 1 ? &quot;   ·   D&quot; + plan.nodePages().get(n.id()) : &quot;&quot;)</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">                + (n.container() ? tr(&quot;   ·   Container&quot;, &quot;   ·   Gruppierung&quot;) : &quot;&quot;));</span>
+<span class="fc" id="L204">        var measurements = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">        if (n.depthRecorded()) measurements.add(tr(&quot;Catalogue level &quot;, &quot;Ebene im Katalog &quot;) + n.depth());</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        else if (hasDepth) measurements.add(tr(&quot;Catalogue level unknown&quot;, &quot;Katalogebene unbekannt&quot;));</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        if (n.relevanceRecorded()) measurements.add(tr(&quot;Relevance &quot;, &quot;Relevanz &quot;) + language.score(n));</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        else if (hasRelevance) measurements.add(tr(&quot;Relevance unrecorded&quot;, &quot;Relevanz nicht aufgezeichnet&quot;));</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (present(n.parentId())) measurements.add(tr(&quot;Parent &quot;, &quot;Übergeordnet &quot;) + n.parentId());</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (!measurements.isEmpty()) paper.caption(String.join(&quot;   ·   &quot;, measurements));</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        for (var detail : DiagramPresentation.responsibilityDetails(n.responsibility(), language)) paper.caption(detail);</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        for (int start = 0; start &lt; items.size();) {</span>
+<span class="fc" id="L213">            int end = groupEnd(items, start);</span>
+<span class="fc" id="L214">            float size = groupHeight(items, start, end);</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            if (size &lt;= 260) paper.ensure(size);</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">            for (int i = start; i &lt; end; i++) evidence(items.get(i));</span>
+<span class="fc" id="L217">            start = end;</span>
+<span class="fc" id="L218">        }</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        if (n.catalogueOrigin() != null) {</span>
+<span class="fc" id="L220">            paper.paired(tr(&quot;Catalogue source&quot;, &quot;Quelle im Katalog&quot;), n.catalogueOrigin().source());</span>
+<span class="fc" id="L221">            paper.paired(tr(&quot;Original reference&quot;, &quot;Originalreferenz&quot;), n.catalogueOrigin().reference());</span>
+<span class="pc bpc" id="L222" title="1 of 2 branches missed.">            if (editions.size() &gt; 1) paper.paired(tr(&quot;Catalogue revision&quot;, &quot;Katalogstand&quot;), n.catalogueOrigin().edition());</span>
+        }
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        if (!connected.contains(n.id())) paper.caption(tr(&quot;The analysis records no connection to another element in this view.&quot;,</span>
+                &quot;Die Analyse weist in dieser Sicht keine Verbindung zu einem anderen Element aus.&quot;));
+<span class="fc" id="L226">        paper.finishEntry();</span>
+<span class="fc" id="L227">    }</span>
+
+    private void edge(DiagramSceneEdge e) throws IOException {
+<span class="fc" id="L230">        String relation = PdfSnapshotEvidence.relation(e.relationType(), language);</span>
+<span class="fc" id="L231">        var items = PdfSnapshotEvidence.edge(e, edgeReasons.getOrDefault(e.id(), Map.of()), language);</span>
+<span class="fc" id="L232">        float opening = Math.min(215, 83 + groupHeight(items, 0, Math.min(3, items.size())));</span>
+<span class="fc" id="L233">        paper.entry(nodes.get(e.sourceId()).label() + &quot; → &quot; + nodes.get(e.targetId()).label(), e.id(), opening, null);</span>
+<span class="fc" id="L234">        paper.caption(e.id() + &quot;   ·   &quot; + e.sourceId() + &quot; → &quot; + e.targetId() + &quot;   ·   &quot; + relation,</span>
+<span class="fc" id="L235">                glossary.relationship(paper, e, relation));</span>
+<span class="fc" id="L236">        var details = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        details.add(e.relevanceRecorded() ? tr(&quot;Relevance &quot;, &quot;Relevanz &quot;) + language.score(e) : language.score(e));</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        if (plan.panels().size() &gt; 1) details.add(&quot;D&quot; + plan.nodePages().get(e.sourceId()) + &quot; → D&quot; + plan.nodePages().get(e.targetId()));</span>
+<span class="pc bpc" id="L239" title="3 of 7 branches missed.">        if (present(e.relationCategory())) details.add(switch (e.relationCategory()) {</span>
+<span class="fc" id="L240">            case &quot;impact&quot; -&gt; tr(&quot;Impact relationship&quot;, &quot;Wirkungsbeziehung&quot;);</span>
+<span class="fc" id="L241">            case &quot;trace&quot; -&gt; tr(&quot;Trace relationship&quot;, &quot;Herleitungsbeziehung&quot;);</span>
+<span class="nc" id="L242">            case &quot;seed&quot; -&gt; tr(&quot;Catalogue relationship&quot;, &quot;Katalogbeziehung&quot;);</span>
+<span class="fc" id="L243">            case &quot;manual&quot; -&gt; tr(&quot;Manually captured&quot;, &quot;Manuell erfasst&quot;);</span>
+<span class="nc" id="L244">            default -&gt; e.relationCategory();</span>
+        });
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">        if (!details.isEmpty()) paper.caption(String.join(&quot;   ·   &quot;, details));</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (var item : items) evidence(item);</span>
+<span class="fc" id="L248">        paper.finishEntry();</span>
+<span class="fc" id="L249">    }</span>
+
+    private int groupEnd(List&lt;PdfSnapshotEvidence.Item&gt; items, int start) {
+<span class="fc" id="L252">        int i = start + 1;</span>
+<span class="fc bfc" id="L253" title="All 6 branches covered.">        while (i &lt; items.size() &amp;&amp; (items.get(i).quotation() || tr(&quot;When&quot;, &quot;Bedingung&quot;).equals(items.get(i).label()))) i++;</span>
+<span class="fc" id="L254">        return i;</span>
+    }
+    private float groupHeight(List&lt;PdfSnapshotEvidence.Item&gt; items, int start, int end) throws IOException {
+<span class="fc" id="L257">        float size = 0;</span>
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        for (int i = start; i &lt; end; i++) {</span>
+<span class="fc" id="L259">            var item = items.get(i);</span>
+<span class="fc" id="L260">            String reference = citation(item);</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            size += reference == null ? paper.itemHeight(item) : paper.captionHeight(reference);</span>
+        }
+<span class="fc" id="L263">        return size;</span>
+    }
+    private void evidence(PdfSnapshotEvidence.Item item) throws IOException {
+<span class="fc" id="L266">        String reference = citation(item);</span>
+<span class="fc bfc" id="L267" title="All 2 branches covered.">        if (reference != null) paper.caption(reference); else paper.item(item);</span>
+<span class="fc" id="L268">    }</span>
+
+    private String citation(PdfSnapshotEvidence.Item item) {
+<span class="pc bpc" id="L271" title="1 of 6 branches missed.">        if (item.quotation() &amp;&amp; present(item.text()) &amp;&amp; !sentences.isEmpty()) {</span>
+<span class="fc" id="L272">            String value = item.text().strip();</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">            for (int i = 0; i &lt; sentences.size(); i++) {</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">                if (!value.startsWith(sentences.get(i))) continue;</span>
+<span class="fc" id="L275">                var matched = new StringBuilder();</span>
+<span class="pc bpc" id="L276" title="1 of 4 branches missed.">                for (int j = i; j &lt; sentences.size() &amp;&amp; matched.length() &lt;= value.length(); j++) {</span>
+<span class="fc bfc" id="L277" title="All 2 branches covered.">                    if (!matched.isEmpty()) matched.append(' ');</span>
+<span class="fc" id="L278">                    matched.append(sentences.get(j));</span>
+<span class="fc bfc" id="L279" title="All 2 branches covered.">                    if (value.contentEquals(matched)) {</span>
+<span class="pc bpc" id="L280" title="1 of 2 branches missed.">                        String location = i == j ? tr(&quot;sentence &quot;, &quot;Satz &quot;) + (i + 1)</span>
+<span class="pc" id="L281">                                : tr(&quot;sentences &quot;, &quot;Sätze &quot;) + (i + 1) + &quot;–&quot; + (j + 1);</span>
+<span class="fc" id="L282">                        return tr(&quot;Source requirement, &quot;, &quot;Beleg im Anforderungstext, &quot;) + location + &quot;.&quot;;</span>
+                    }
+                }
+            }
+        }
+<span class="fc" id="L287">        return null;</span>
+    }
+
+    private void provenance() throws IOException {
+<span class="fc" id="L291">        var d = source.document();</span>
+<span class="fc" id="L292">        paper.paired(tr(&quot;Data source&quot;, &quot;Datenbasis&quot;), source.scope());</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        if (present(d.analysisLanguage())) paper.paired(tr(&quot;Analysis language&quot;, &quot;Analysesprache&quot;),</span>
+<span class="fc" id="L294">                Locale.forLanguageTag(d.analysisLanguage()).getDisplayLanguage(Locale.forLanguageTag(language.tag())));</span>
+<span class="fc" id="L295">        paper.paired(tr(&quot;Generated on&quot;, &quot;Exportzeitpunkt&quot;), date(exported));</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">        paper.paired(tr(&quot;Exported by&quot;, &quot;Exportiert durch&quot;), present(d.exportedBy()) ? d.exportedBy()</span>
+<span class="fc" id="L297">                : tr(&quot;Exporting account not recorded&quot;, &quot;Exportkonto nicht aufgezeichnet&quot;));</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">        paper.paired(tr(&quot;Generator&quot;, &quot;Erzeugende Software&quot;), &quot;Taxonomy Architecture Analyzer&quot; + (present(version) ? &quot; &quot; + version : &quot;&quot;)</span>
+<span class="fc" id="L299">                + tr(&quot; · vector PDF export&quot;, &quot; · PDF-Vektorexport&quot;));</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        if (d.recordedReplay()) paper.paired(tr(&quot;Execution&quot;, &quot;Ausführung&quot;),</span>
+<span class="fc" id="L301">                tr(&quot;Replay of recorded analysis responses&quot;, &quot;Wiedergabe aufgezeichneter Analyseantworten&quot;));</span>
+<span class="fc bfc" id="L302" title="All 2 branches covered.">        if (d.requirementVersionCreatedAt() != null) paper.paired(tr(&quot;Requirement version created&quot;, &quot;Anforderungsversion erstellt&quot;), date(d.requirementVersionCreatedAt()));</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        paper.paired(tr(&quot;Requirement version owner&quot;, &quot;Erfassung der Anforderung&quot;), present(d.requirementVersionCreatedBy())</span>
+<span class="fc" id="L304">                ? d.requirementVersionCreatedBy() : tr(&quot;Authorship of the requirement was not recorded.&quot;,</span>
+                        &quot;Im gespeicherten Stand ist keine Verfasserin und kein Verfasser angegeben.&quot;));
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        if (d.snapshotCreatedAt() != null) paper.paired(tr(&quot;Analysis saved&quot;, &quot;Analyse gespeichert&quot;), date(d.snapshotCreatedAt()));</span>
+<span class="fc" id="L307">        paper.paired(tr(&quot;Analysis stored by&quot;, &quot;Analyse gespeichert durch&quot;), d.snapshotCreatedBy());</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        if (source.snapshot() != null) paper.paired(tr(&quot;Snapshot ID&quot;, &quot;Kennung der Analyse&quot;), source.snapshot().snapshotId());</span>
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        paper.paired(tr(&quot;Analysis provider&quot;, &quot;Analyseschnittstelle&quot;), &quot;CUSTOM_OPENAI&quot;.equals(source.provider())</span>
+<span class="fc" id="L310">                ? tr(&quot;Custom OpenAI-compatible endpoint&quot;, &quot;Eigener OpenAI-kompatibler Endpunkt&quot;) : source.provider());</span>
+<span class="fc" id="L311">        paper.paired(tr(&quot;Model identifier&quot;, &quot;Modellkennung&quot;), source.model());</span>
+<span class="fc" id="L312">        paper.paired(tr(&quot;Model branch&quot;, &quot;Modellzweig&quot;), source.branch());</span>
+<span class="fc" id="L313">        paper.paired(tr(&quot;Model commit&quot;, &quot;Modellrevision (Git)&quot;), source.commit());</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">        if (editions.size() == 1) paper.paired(tr(&quot;Catalogue revision&quot;, &quot;Katalogstand&quot;), editions.iterator().next());</span>
+<span class="fc" id="L315">    }</span>
+
+    private String date(Instant time) {
+<span class="fc" id="L318">        return DateTimeFormatter.ofPattern(tr(&quot;dd MMM yyyy, HH:mm 'UTC'&quot;, &quot;dd.MM.uuuu, HH:mm 'UTC'&quot;),</span>
+<span class="fc" id="L319">                Locale.forLanguageTag(language.tag())).withZone(ZoneOffset.UTC).format(time);</span>
+    }
+    private String status() {
+<span class="pc bpc" id="L322" title="5 of 8 branches missed.">        return switch (Objects.toString(source.status(), &quot;&quot;)) {</span>
+<span class="fc" id="L323">            case &quot;PARTIAL&quot;, &quot;INCOMPLETE&quot; -&gt; tr(&quot;Partial result&quot;, &quot;Teilergebnis&quot;);</span>
+<span class="fc" id="L324">            case &quot;COMPLETE&quot;, &quot;COMPLETED&quot;, &quot;SUCCESS&quot; -&gt; tr(&quot;Completed analysis&quot;, &quot;Abgeschlossene Analyse&quot;);</span>
+<span class="nc" id="L325">            case &quot;PENDING&quot;, &quot;QUEUED&quot; -&gt; tr(&quot;Pending analysis&quot;, &quot;Ausstehende Analyse&quot;);</span>
+<span class="nc" id="L326">            case &quot;RUNNING&quot;, &quot;IN_PROGRESS&quot; -&gt; tr(&quot;Analysis in progress&quot;, &quot;Laufende Analyse&quot;);</span>
+<span class="nc" id="L327">            case &quot;PAUSED&quot; -&gt; tr(&quot;Paused analysis&quot;, &quot;Unterbrochene Analyse&quot;);</span>
+<span class="nc" id="L328">            case &quot;STOPPED&quot;, &quot;CANCELLED&quot; -&gt; tr(&quot;Cancelled analysis&quot;, &quot;Abgebrochene Analyse&quot;);</span>
+<span class="nc" id="L329">            case &quot;FAILED&quot; -&gt; tr(&quot;Failed analysis&quot;, &quot;Fehlgeschlagene Analyse&quot;);</span>
+<span class="pc bpc" id="L330" title="1 of 2 branches missed.">            default -&gt; present(source.status()) ? source.status() : tr(&quot;Working document&quot;, &quot;Arbeitsdokument&quot;);</span>
+        };
+    }
+<span class="fc" id="L333">    private String tr(String en, String de) { return language.text(en, de); }</span>
+<span class="pc bpc" id="L334" title="1 of 4 branches missed.">    private static boolean present(String text) { return text != null &amp;&amp; !text.isBlank(); }</span>
+    private static String joinDistinct(String title, String id) {
+<span class="pc bpc" id="L336" title="1 of 4 branches missed.">        if (!present(title) || title.equals(id)) return id;</span>
+<span class="pc bpc" id="L337" title="1 of 2 branches missed.">        return present(id) ? title + &quot; (&quot; + id + &quot;)&quot; : title;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

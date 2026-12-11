@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureWorkbenchDtos.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.workbench</a> &gt; <span class="el_source">ArchitectureWorkbenchDtos.java</span></div><h1>ArchitectureWorkbenchDtos.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.workbench;
+
+import com.taxonomy.portfolio.service.SnapshotExportLabel;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.taxonomy.export.AnalysisDiagramSource;
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/** REST contracts for the read-only, server-authoritative architecture workbench. */
+public final class ArchitectureWorkbenchDtos {
+
+    private ArchitectureWorkbenchDtos() {
+    }
+
+<span class="fc" id="L23">    public record PreferredFragment(String fragmentId, String fragmentVersion, com.taxonomy.dto.OrganizationFragmentUse implementation) {}</span>
+
+<span class="fc" id="L25">    public record ElementMetadata(</span>
+            String nodeCode,
+            String nodeTitle,
+            String taxonomyRoot,
+            double directScore,
+            double relevance,
+            double confidence,
+            String mappingOrigin,
+            String hierarchyPath,
+            String presenceReason,
+            boolean selectedForImpact,
+            ReviewStatus reviewStatus,
+            ActionStatus actionStatus,
+            String actionEvidence,
+            String decisionBy,
+            Instant decisionAt,
+            String decisionComment) {
+    }
+
+<span class="fc" id="L44">    public record RelationMetadata(</span>
+            String sourceCode,
+            String targetCode,
+            String relationType,
+            String relationOrigin,
+            String relationCategory,
+            double relevance,
+            double confidence,
+            String presenceReason,
+            ReviewStatus reviewStatus,
+            String decisionBy,
+            Instant decisionAt,
+            String decisionComment) {
+
+        public String signature() {
+<span class="fc" id="L59">            return sourceCode + &quot;|&quot; + targetCode + &quot;|&quot; + relationType;</span>
+        }
+    }
+
+    public record Projection(
+            Long projectId,
+            String projectKey,
+            String projectTitle,
+            Long requirementId,
+            String requirementKey,
+            String requirementTitle,
+            String requirementText,
+            String snapshotId,
+            AnalysisStatus snapshotStatus,
+            Instant snapshotCreatedAt,
+            String provider,
+            String modelName,
+            String workspaceId,
+            String branchName,
+            String commitSha,
+            DiagramModel diagram,
+            DiagramScene scene,
+            Map&lt;String, ElementMetadata&gt; elements,
+            Map&lt;String, RelationMetadata&gt; relations,
+            List&lt;String&gt; warnings,
+            SnapshotProvenance exportProvenance,
+            String policyTitleKey,
+            String persistedViewTitle,
+            Map&lt;String, String&gt; nodeReasons,
+            @JsonIgnore AnalysisDiagramSource assessmentSource) {
+
+        /** Older views have no separately retained assessment source. */
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                DiagramModel diagram, DiagramScene scene, Map&lt;String, ElementMetadata&gt; elements,
+                Map&lt;String, RelationMetadata&gt; relations, List&lt;String&gt; warnings, SnapshotProvenance exportProvenance,
+                String policyTitleKey, String persistedViewTitle, Map&lt;String, String&gt; nodeReasons) {
+<span class="fc" id="L98">            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,</span>
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+                    diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle, nodeReasons, null);
+<span class="fc" id="L101">        }</span>
+
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map&lt;String, List&lt;PreferredFragment&gt;&gt; getLocalImplementations() {
+<span class="fc" id="L105">            return localImplementations(diagram);</span>
+        }
+
+        Map&lt;String, List&lt;PreferredFragment&gt;&gt; localImplementations(DiagramModel selected) {
+<span class="fc" id="L109">            return SnapshotFragmentImplementations.select(selected, assessmentSource, requirementText,</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                    exportProvenance == null ? null : exportProvenance.repositoryId());</span>
+        }
+
+        DiagramScene displayScene(java.util.Locale locale) {
+<span class="pc bpc" id="L114" title="2 of 8 branches missed.">            if (scene == null || assessmentSource == null || locale == null || !&quot;de&quot;.equals(locale.getLanguage())) return scene;</span>
+<span class="fc" id="L115">            String title = scene.title();</span>
+<span class="fc" id="L116">            var coverage = assessmentSource.coverage();</span>
+<span class="pc bpc" id="L117" title="1 of 6 branches missed.">            if (title != null &amp;&amp; coverage != null &amp;&amp; coverage.hasOpenEvaluations()) {</span>
+<span class="fc" id="L118">                String generated = com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, false);</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">                if (title.endsWith(generated)) title = title.substring(0, title.length() - generated.length())</span>
+<span class="fc" id="L120">                        + com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, true);</span>
+            }
+<span class="fc" id="L122">            var titles = assessmentSource.germanTitles();</span>
+<span class="fc bfc" id="L123" title="All 4 branches covered.">            if (titles.isEmpty() &amp;&amp; java.util.Objects.equals(title, scene.title())) return scene;</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">            var nodes = titles.isEmpty() ? scene.nodes() : scene.nodes().stream()</span>
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">                    .map(node -&gt; titles.containsKey(node.id()) ? node.withLabel(titles.get(node.id())) : node).toList();</span>
+<span class="fc" id="L126">            return new DiagramScene(title, scene.width(), scene.height(), scene.direction(), nodes, scene.edges());</span>
+        }
+
+        List&lt;String&gt; assessmentSummary(java.util.Locale locale, DiagramModel graph) {
+<span class="fc bfc" id="L130" title="All 2 branches covered.">            return assessmentSource == null ? List.of() : assessmentSource.summary(locale, graph.nodes().size(), graph.edges().size());</span>
+        }
+
+        public SnapshotExportLabel exportLabel() {
+<span class="fc bfc" id="L134" title="All 4 branches covered.">            return SnapshotExportLabel.forReplay(exportProvenance != null &amp;&amp; exportProvenance.recordedReplay());</span>
+        }
+
+        /** Source-compatible constructor for projections without separate recorded node explanations. */
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                DiagramModel diagram, DiagramScene scene, Map&lt;String, ElementMetadata&gt; elements,
+                Map&lt;String, RelationMetadata&gt; relations, List&lt;String&gt; warnings, SnapshotProvenance exportProvenance,
+                String policyTitleKey, String persistedViewTitle) {
+<span class="fc" id="L145">            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,</span>
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+<span class="fc" id="L147">                    diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle, Map.of());</span>
+<span class="fc" id="L148">        }</span>
+
+        /** Source-compatible constructor for projections without persisted title provenance. */
+        public Projection(
+            Long projectId,
+            String projectKey,
+            String projectTitle,
+            Long requirementId,
+            String requirementKey,
+            String requirementTitle,
+            String requirementText,
+            String snapshotId,
+            AnalysisStatus snapshotStatus,
+            Instant snapshotCreatedAt,
+            String provider,
+            String modelName,
+            String workspaceId,
+            String branchName,
+            String commitSha,
+            DiagramModel diagram,
+            DiagramScene scene,
+            Map&lt;String, ElementMetadata&gt; elements,
+            Map&lt;String, RelationMetadata&gt; relations,
+            List&lt;String&gt; warnings,
+            SnapshotProvenance exportProvenance,
+            String policyTitleKey) {
+<span class="fc" id="L174">            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText, snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha, diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, null);</span>
+<span class="fc" id="L175">        }</span>
+
+<span class="fc" id="L177">        public Projection {</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">            elements = elements == null ? Map.of() : Map.copyOf(elements);</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">            relations = relations == null ? Map.of() : Map.copyOf(relations);</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">            warnings = warnings == null ? List.of() : List.copyOf(warnings);</span>
+<span class="fc" id="L181">            var captured = new java.util.LinkedHashMap&lt;String, String&gt;();</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">            if (nodeReasons != null) captured.putAll(nodeReasons);</span>
+            // Projections constructed by older callers still retain their recorded mapping evidence.
+<span class="fc" id="L184">            elements.forEach((code, element) -&gt; {</span>
+<span class="pc bpc" id="L185" title="1 of 4 branches missed.">                if (element.presenceReason() != null &amp;&amp; !element.presenceReason().isBlank())</span>
+<span class="fc" id="L186">                    captured.merge(code, element.presenceReason(), (original, reason) -&gt;</span>
+<span class="pc bpc" id="L187" title="1 of 4 branches missed.">                            original.equals(reason) || original.contains(reason) ? original : original + &quot;\n\n&quot; + reason);</span>
+<span class="fc" id="L188">            });</span>
+<span class="fc" id="L189">            nodeReasons = Map.copyOf(captured);</span>
+<span class="fc" id="L190">        }</span>
+
+        /** Mapping/review explanations remain separate from the immutable graph and its digest. */
+        public Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons() {
+<span class="pc bpc" id="L194" title="1 of 6 branches missed.">            if (diagram == null || diagram.edges() == null || relations.isEmpty()) return Map.of();</span>
+<span class="fc" id="L195">            var captured = new java.util.LinkedHashMap&lt;String, Map&lt;String, String&gt;&gt;();</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">            for (var edge : diagram.edges()) {</span>
+<span class="fc" id="L197">                var relation = relations.get(edge.sourceId() + &quot;|&quot; + edge.targetId() + &quot;|&quot; + edge.relationType());</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">                if (relation == null) continue;</span>
+<span class="fc" id="L199">                var fields = new java.util.LinkedHashMap&lt;String, String&gt;();</span>
+<span class="pc bpc" id="L200" title="2 of 4 branches missed.">                if (relation.presenceReason() != null &amp;&amp; !relation.presenceReason().isBlank())</span>
+<span class="fc" id="L201">                    fields.put(&quot;presenceReason&quot;, relation.presenceReason());</span>
+<span class="pc bpc" id="L202" title="1 of 4 branches missed.">                if (relation.decisionComment() != null &amp;&amp; !relation.decisionComment().isBlank())</span>
+<span class="fc" id="L203">                    fields.put(&quot;decisionComment&quot;, relation.decisionComment());</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">                if (!fields.isEmpty()) captured.put(edge.id(), Map.copyOf(fields));</span>
+<span class="fc" id="L205">            }</span>
+<span class="fc" id="L206">            return Map.copyOf(captured);</span>
+        }
+
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                          Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                          String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                          String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                          DiagramModel diagram, DiagramScene scene, Map&lt;String, ElementMetadata&gt; elements,
+                          Map&lt;String, RelationMetadata&gt; relations, List&lt;String&gt; warnings, SnapshotProvenance exportProvenance) {
+<span class="fc" id="L215">            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,</span>
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+                    diagram, scene, elements, relations, warnings, exportProvenance, null);
+<span class="fc" id="L218">        }</span>
+
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                          Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                          String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                          String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                          DiagramModel diagram, DiagramScene scene, Map&lt;String, ElementMetadata&gt; elements,
+                          Map&lt;String, RelationMetadata&gt; relations, List&lt;String&gt; warnings) {
+<span class="fc" id="L226">            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,</span>
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+                    diagram, scene, elements, relations, warnings, null);
+<span class="fc" id="L229">        }</span>
+    }
+
+<span class="fc" id="L232">    public record SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint,</span>
+                                     String repositoryId, String requirementVersionCreatedBy, Instant requirementVersionCreatedAt,
+                                     boolean recordedReplay, AnalysisLanguage analysisLanguage,
+                                     Integer requirementVersionNumber, String snapshotCreatedBy) {
+        public SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint, String repositoryId,
+                                  String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, boolean recordedReplay,
+                                  AnalysisLanguage analysisLanguage) {
+<span class="fc" id="L239">            this(requirementVersionId, taxonomyFingerprint, repositoryId, requirementVersionCreatedBy,</span>
+                    requirementVersionCreatedAt, recordedReplay, analysisLanguage, null, null);
+<span class="fc" id="L241">        }</span>
+        public SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint, String repositoryId,
+                                  String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, boolean recordedReplay) {
+<span class="fc" id="L244">            this(requirementVersionId, taxonomyFingerprint, repositoryId, requirementVersionCreatedBy,</span>
+                    requirementVersionCreatedAt, recordedReplay, null);
+<span class="fc" id="L246">        }</span>
+
+        public SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint, String repositoryId,
+                                  String requirementVersionCreatedBy, Instant requirementVersionCreatedAt) {
+<span class="fc" id="L250">            this(requirementVersionId, taxonomyFingerprint, repositoryId, requirementVersionCreatedBy,</span>
+                    requirementVersionCreatedAt, false);
+<span class="fc" id="L252">        }</span>
+
+        public SnapshotProvenance(Long requirementVersionId, String taxonomyFingerprint, String repositoryId) {
+<span class="fc" id="L255">            this(requirementVersionId, taxonomyFingerprint, repositoryId, null, null);</span>
+<span class="fc" id="L256">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

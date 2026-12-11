@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 1,
+  "shard": "runtime",
+  "commit": "fcab7f249b2672043d552bf6e8e6b6ac5ce49d5e",
+  "sourceTree": "cfe4b010c0d2cd4a377cad983059e9062b2f20aa",
+  "buildId": "48875895278.1.runtime",
+  "reports": [
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.LlmMockScoringTests.xml",
+      "className": "com.taxonomy.LlmMockScoringTests",
+      "sha256": "6c332885b6a80d5e9021edfee54232970257ed2b5225e6d479b8c352c59e9285",
+      "tests": 2,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.backup.restore.RestoreIdentityImportTest.xml",
+      "className": "com.taxonomy.backup.restore.RestoreIdentityImportTest",
+      "sha256": "6c70b5ad6130a6e999757e3b5762e7cae4e36b2385576ebf01d2f799b0084d70",
+      "tests": 6,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.backup.restore.WorkspaceEditorRestoreRuntimeTest.xml",
+      "className": "com.taxonomy.backup.restore.WorkspaceEditorRestoreRuntimeTest",
+      "sha256": "5ff0c66926003a7ac859d0d94f735d7407c3f9ad7ca8384ff670cff4bcf540e9",
+      "tests": 10,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.backup.restore.WorkspaceRestoreImporterTest.xml",
+      "className": "com.taxonomy.backup.restore.WorkspaceRestoreImporterTest",
+      "sha256": "c3f7ac56497ed4196553c04cc3e16666aa376f8830b32d13ea9965d1d89b585b",
+      "tests": 24,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.backup.runtime.BackupArchiveValidationTest.xml",
+      "className": "com.taxonomy.backup.runtime.BackupArchiveValidationTest",
+      "sha256": "c3bec686b9362e35ea6d4b6182a97e66bacc364751084b8ac36d8cf74aed026f",
+      "tests": 21,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.composition.analysis.artemis.WorkerRuntimeFootprintTest.xml",
+      "className": "com.taxonomy.composition.analysis.artemis.WorkerRuntimeFootprintTest",
+      "sha256": "afb335a03599278c5f525e5b60b2b7be7ce293906087088767032f2ec9f26489",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ui.DatabaseSetupBrowserTest.xml",
+      "className": "com.taxonomy.ui.DatabaseSetupBrowserTest",
+      "sha256": "54bcd1e6a9fae90fc84cfeaf6d77f28b793914766500f71d288affc693ce2f91",
+      "tests": 7,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.BackupExportBrowserIT.xml",
+      "className": "com.taxonomy.BackupExportBrowserIT",
+      "sha256": "b66b356f430609dad35fc1b7249593c9819a6a48308c40a8005894e79bdccf41",
+      "tests": 4,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.DiagnosticsContainerIT.xml",
+      "className": "com.taxonomy.DiagnosticsContainerIT",
+      "sha256": "345dc7f8e9cdaec71e4fb842615c898f7c8a55feba847f8a5a99de8b7cfca1aa",
+      "tests": 18,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.DiagnosticsPostgresContainerIT.xml",
+      "className": "com.taxonomy.DiagnosticsPostgresContainerIT",
+      "sha256": "bd926dca172c64d714adda0f98f67ef262e16fcba5d9db1012bd751691fb486d",
+      "tests": 31,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.DiagnosticsWithApiKeyContainerIT.xml",
+      "className": "com.taxonomy.DiagnosticsWithApiKeyContainerIT",
+      "sha256": "23c75fbca3738547eee961478981f0897f94d4183ae7fa4d8b9825b1478ddc6d",
+      "tests": 5,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.KeycloakSecurityContainerIT.xml",
+      "className": "com.taxonomy.KeycloakSecurityContainerIT",
+      "sha256": "994d6da98eba4b079075d1d09a97fcd298d1c6230b5704a0fec6d74c1d337251",
+      "tests": 7,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.LocalOnnxPipelineIT.xml",
+      "className": "com.taxonomy.LocalOnnxPipelineIT",
+      "sha256": "e02e20440e173ca5e0260d7c21da7e940b92e5d22b403977f1b5724ca1c1bce2",
+      "tests": 9,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.ObservabilityContainerIT.xml",
+      "className": "com.taxonomy.ObservabilityContainerIT",
+      "sha256": "a1075cacfb44354ab5df74911d035b828e4f79b09a5e9f1919154ba19a39ae9f",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.OnnxSeleniumIT.xml",
+      "className": "com.taxonomy.OnnxSeleniumIT",
+      "sha256": "4a3b1972fcccd8a15d3469a549d464b035c23a4258458e2ea872cd2d625c6b05",
+      "tests": 9,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.PortfolioAnalysisUiDiagnosticIT.xml",
+      "className": "com.taxonomy.PortfolioAnalysisUiDiagnosticIT",
+      "sha256": "3c08dbb2b8400b7ae78d773751f41c55c9e59582c2805e9e2cd02e19f350f5d1",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.TaxonomyLargeResultBudgetIT.xml",
+      "className": "com.taxonomy.TaxonomyLargeResultBudgetIT",
+      "sha256": "c462eeef2bbea861148150a0b97d89227c4c9243a64fe2b64ce71a26c3b20024",
+      "tests": 7,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.backup.recovery.NativeInstallationPostgresRecoveryIT.xml",
+      "className": "com.taxonomy.backup.recovery.NativeInstallationPostgresRecoveryIT",
+      "sha256": "81dadb83556ebd4ed30882f66217aaa01046831632d18628f2260cb7a326f4b9",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.backup.runtime.AnalysisRecordsExportIT.xml",
+      "className": "com.taxonomy.backup.runtime.AnalysisRecordsExportIT",
+      "sha256": "7980e44e81586750f5dd7591a7c8619af08e798ca32f11a0fac0cd02acd21896",
+      "tests": 71,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.backup.runtime.PortfolioRecordsExportIT.xml",
+      "className": "com.taxonomy.backup.runtime.PortfolioRecordsExportIT",
+      "sha256": "036b3624a56ef9d22d08be720c09ba11d13d319bec73219f778609d8fcf06b48",
+      "tests": 53,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.backup.runtime.ProductionCurrentBackupIT.xml",
+      "className": "com.taxonomy.backup.runtime.ProductionCurrentBackupIT",
+      "sha256": "c133b7d8e39d6cd5de533893cf652ebcc4714d90ad4cf3885cabad1d4be2f15f",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.backup.runtime.ProductionHistoryBackupIT.xml",
+      "className": "com.taxonomy.backup.runtime.ProductionHistoryBackupIT",
+      "sha256": "83a4a8f000d6d5a531ce0ff3d92860bb00e9b94dc51de0c7b5c584bf13734a04",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.backup.runtime.WorkspaceRecordsExportIT.xml",
+      "className": "com.taxonomy.backup.runtime.WorkspaceRecordsExportIT",
+      "sha256": "4f32873d97075aa8772a53359414a51bf8dbe65e76410885733dafe7f0b46ac3",
+      "tests": 25,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.composition.persistence.RelationHypothesisTenantMigrationPostgresIT.xml",
+      "className": "com.taxonomy.composition.persistence.RelationHypothesisTenantMigrationPostgresIT",
+      "sha256": "64f5d860f99cdf0575560a54f57c763df717f12fd22a2e261f2e5126690c5849",
+      "tests": 9,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.composition.persistence.RequirementTenantPostgresMigrationIT.xml",
+      "className": "com.taxonomy.composition.persistence.RequirementTenantPostgresMigrationIT",
+      "sha256": "3359c50afe41d8f1146f55c6f020670b986ca209128aa227aabef3c24b63a03d",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/failsafe-reports/TEST-com.taxonomy.composition.persistence.TaxonomySchemaPostgresMigrationIT.xml",
+      "className": "com.taxonomy.composition.persistence.TaxonomySchemaPostgresMigrationIT",
+      "sha256": "c5aa986333236e29230afba22427da326061e67ad74773e7f6da5768f82ecf48",
+      "tests": 16,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    }
+  ],
+  "coverage": {
+    "path": "coverage.exec",
+    "sha256": "6b94fc46235c0a62804d5482cf043068cf9bb9a2d2411d4e98ef5bd94bde70cc"
+  },
+  "timing": {
+    "durationSeconds": 908.339,
+    "suites": [
+      {
+        "className": "com.taxonomy.composition.analysis.artemis.WorkerRuntimeFootprintTest",
+        "durationSeconds": 113.287
+      },
+      {
+        "className": "com.taxonomy.backup.recovery.NativeInstallationPostgresRecoveryIT",
+        "durationSeconds": 102.239
+      },
+      {
+        "className": "com.taxonomy.KeycloakSecurityContainerIT",
+        "durationSeconds": 75.509
+      },
+      {
+        "className": "com.taxonomy.ui.DatabaseSetupBrowserTest",
+        "durationSeconds": 60.897
+      },
+      {
+        "className": "com.taxonomy.PortfolioAnalysisUiDiagnosticIT",
+        "durationSeconds": 59.496
+      },
+      {
+        "className": "com.taxonomy.ObservabilityContainerIT",
+        "durationSeconds": 57.987
+      },
+      {
+        "className": "com.taxonomy.DiagnosticsPostgresContainerIT",
+        "durationSeconds": 51.609
+      },
+      {
+        "className": "com.taxonomy.OnnxSeleniumIT",
+        "durationSeconds": 45.497
+      },
+      {
+        "className": "com.taxonomy.LocalOnnxPipelineIT",
+        "durationSeconds": 44.104
+      },
+      {
+        "className": "com.taxonomy.TaxonomyLargeResultBudgetIT",
+        "durationSeconds": 34.636
+      },
+      {
+        "className": "com.taxonomy.DiagnosticsContainerIT",
+        "durationSeconds": 31.978
+      },
+      {
+        "className": "com.taxonomy.composition.persistence.TaxonomySchemaPostgresMigrationIT",
+        "durationSeconds": 27.632
+      },
+      {
+        "className": "com.taxonomy.backup.restore.WorkspaceEditorRestoreRuntimeTest",
+        "durationSeconds": 24.364
+      },
+      {
+        "className": "com.taxonomy.LlmMockScoringTests",
+        "durationSeconds": 21.542
+      },
+      {
+        "className": "com.taxonomy.backup.runtime.PortfolioRecordsExportIT",
+        "durationSeconds": 21.177
+      },
+      {
+        "className": "com.taxonomy.backup.runtime.BackupArchiveValidationTest",
+        "durationSeconds": 21.156
+      },
+      {
+        "className": "com.taxonomy.backup.restore.WorkspaceRestoreImporterTest",
+        "durationSeconds": 20.456
+      },
+      {
+        "className": "com.taxonomy.DiagnosticsWithApiKeyContainerIT",
+        "durationSeconds": 18.804
+      },
+      {
+        "className": "com.taxonomy.backup.runtime.ProductionCurrentBackupIT",
+        "durationSeconds": 16.791
+      },
+      {
+        "className": "com.taxonomy.backup.runtime.AnalysisRecordsExportIT",
+        "durationSeconds": 16.252
+      },
+      {
+        "className": "com.taxonomy.BackupExportBrowserIT",
+        "durationSeconds": 10.217
+      },
+      {
+        "className": "com.taxonomy.composition.persistence.RelationHypothesisTenantMigrationPostgresIT",
+        "durationSeconds": 8.078
+      },
+      {
+        "className": "com.taxonomy.backup.runtime.ProductionHistoryBackupIT",
+        "durationSeconds": 7.889
+      },
+      {
+        "className": "com.taxonomy.backup.restore.RestoreIdentityImportTest",
+        "durationSeconds": 7.647
+      },
+      {
+        "className": "com.taxonomy.backup.runtime.WorkspaceRecordsExportIT",
+        "durationSeconds": 6.29
+      },
+      {
+        "className": "com.taxonomy.composition.persistence.RequirementTenantPostgresMigrationIT",
+        "durationSeconds": 2.805
+      }
+    ]
+  }
+}

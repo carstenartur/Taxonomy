@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueReleaseCoverage.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.relations</a> &gt; <span class="el_source">CatalogueReleaseCoverage.java</span></div><h1>CatalogueReleaseCoverage.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.relations;
+
+import com.taxonomy.catalog.definition.BundledCatalogue;
+import com.taxonomy.catalog.provenance.CatalogueSourceBytes;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Small, source-bound summary for the administration view. Only the aggregate counts are retained in memory. */
+<span class="fc" id="L19">public record CatalogueReleaseCoverage(int catalogueNodes, int nodesWithSourceReference, int businessProcesses,</span>
+        int processesWithSourceReference, int processesWithPublicationEvidence, int publishedRelations,
+        int relationsWithPublicationEvidence, int nispMatches, FitSmReview fitSm, StandardPlan standardPlan) {
+
+    public static final String RESOURCE = &quot;data/catalogue-release-coverage-v1.json&quot;;
+    public static final String REVIEW_RESOURCE = &quot;catalogue-relations/editorial-review.tsv&quot;;
+    public static final String FITSM_RESOURCE = &quot;data/fitsm-process-inventory-v1.json&quot;;
+    static final String PLAN_DIRECTORY = &quot;data/candidate-review/&quot;;
+<span class="fc" id="L27">    private static final Map&lt;String, CatalogueReleaseCoverage&gt; REPORTS = load();</span>
+
+<span class="fc" id="L29">    public record StandardPlan(String workbookSha256, int perSource, int total, int supported, int insufficient, int open) {</span>
+<span class="fc" id="L30">        public String resourcePath() { return PLAN_DIRECTORY + workbookSha256 + &quot;.tsv&quot;; }</span>
+    }
+
+<span class="fc" id="L33">    public record FitSmReview(int processes, int statements, int mappedStatements, int openStatements, int partiallyMappedStatements) { }</span>
+
+    public static Optional&lt;CatalogueReleaseCoverage&gt; forCatalogue(List&lt;RootCatalogueSnapshot&gt; roots) {
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (roots.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L37">        var workbook = roots.getFirst().catalogueProvenance().workbook();</span>
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">        if (workbook.use() != Use.APPLIED || workbook.sha256() == null) return Optional.empty();</span>
+<span class="fc" id="L39">        var report = REPORTS.get(workbook.sha256());</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (report == null) return Optional.empty();</span>
+        // This verifies the active workbook, applied overlay, relations, definition and actual endpoint evidence.
+<span class="fc" id="L42">        return BundledCatalogueRelations.read(roots)</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">                .filter(graph -&gt; graph.hypotheses().size() == report.publishedRelations())</span>
+<span class="fc" id="L44">                .map(graph -&gt; report);</span>
+    }
+
+    private static Map&lt;String, CatalogueReleaseCoverage&gt; load() {
+<span class="fc" id="L48">        try (var input = new ClassPathResource(RESOURCE).getInputStream()) {</span>
+<span class="fc" id="L49">            var report = new ObjectMapper().readTree(input);</span>
+<span class="fc" id="L50">            var pack = new ClassPathResource(&quot;data/prepared-catalogue-relations-v1.json&quot;);</span>
+<span class="fc" id="L51">            var packBytes = CatalogueSourceBytes.capture(pack::getInputStream);</span>
+<span class="fc" id="L52">            String actualDigest = packBytes.sha256();</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">            if (report.required(&quot;schemaVersion&quot;).intValue() != 1</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                    || !BundledCatalogue.ORIGINAL_SHA256.equals(report.required(&quot;workbookSha256&quot;).stringValue())</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">                    || !actualDigest.equals(report.required(&quot;relationsPackSha256&quot;).stringValue())) {</span>
+<span class="nc" id="L56">                throw new IllegalArgumentException(&quot;Release index and installed source editions differ&quot;);</span>
+            }
+<span class="fc" id="L58">            var summaries = new HashMap&lt;String, CatalogueReleaseCoverage&gt;();</span>
+<span class="fc" id="L59">            var fitSm = readFitSm(actualDigest);</span>
+<span class="fc" id="L60">            try (var packInput = packBytes.openStream()) {</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">                for (var edition : new ObjectMapper().readTree(packInput).required(&quot;workbookSha256&quot;)) {</span>
+<span class="fc" id="L62">                    String digest = edition.stringValue();</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">                    if (!digest.matches(&quot;[a-f0-9]{64}&quot;)) throw new IllegalArgumentException(&quot;Invalid workbook digest&quot;);</span>
+<span class="fc" id="L64">                    summaries.put(digest, new CatalogueReleaseCoverage(count(report, &quot;catalogueNodes&quot;),</span>
+<span class="fc" id="L65">                            count(report, &quot;nodesWithSourceReference&quot;), count(report, &quot;businessProcesses&quot;),</span>
+<span class="fc" id="L66">                            count(report, &quot;processesWithSourceReference&quot;), count(report, &quot;processesWithPublicationEvidence&quot;),</span>
+<span class="fc" id="L67">                            count(report, &quot;publishedRelations&quot;), count(report, &quot;relationsWithPublicationEvidence&quot;),</span>
+<span class="fc" id="L68">                            count(report.required(&quot;crosswalk&quot;), &quot;exactMatches&quot;), fitSm, readPlan(digest, actualDigest)));</span>
+<span class="fc" id="L69">                }</span>
+            }
+<span class="fc" id="L71">            return Map.copyOf(summaries);</span>
+<span class="nc" id="L72">        } catch (IOException | RuntimeException error) {</span>
+<span class="nc" id="L73">            LoggerFactory.getLogger(CatalogueReleaseCoverage.class).warn(&quot;Catalogue release index unavailable&quot;, error);</span>
+<span class="nc" id="L74">            return Map.of();</span>
+        }
+    }
+
+    private static StandardPlan readPlan(String workbook, String packDigest) {
+<span class="fc" id="L79">        String prefix = PLAN_DIRECTORY + workbook;</span>
+<span class="fc" id="L80">        try (var input = new ClassPathResource(prefix + &quot;.json&quot;).getInputStream()) {</span>
+<span class="fc" id="L81">            var data = new ObjectMapper().readTree(input);</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (!workbook.equals(data.required(&quot;workbookSha256&quot;).stringValue())</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">                    || !packDigest.equals(data.required(&quot;packSha256&quot;).stringValue())</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                    || !digest(REVIEW_RESOURCE).equals(data.required(&quot;reviewSha256&quot;).stringValue())</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                    || !digest(BundledCandidateRanks.DIRECTORY + workbook + &quot;.tsv&quot;).equals(data.required(&quot;ranksSha256&quot;).stringValue())</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">                    || !digest(prefix + &quot;.tsv&quot;).equals(data.required(&quot;tableSha256&quot;).stringValue())) {</span>
+<span class="nc" id="L87">                throw new IllegalArgumentException(&quot;Standard candidate plan and installed resources differ&quot;);</span>
+            }
+<span class="fc" id="L89">            var plan = new StandardPlan(workbook, count(data, &quot;perSource&quot;), count(data, &quot;total&quot;),</span>
+<span class="fc" id="L90">                    count(data, &quot;supported&quot;), count(data, &quot;insufficient&quot;), count(data, &quot;open&quot;));</span>
+<span class="pc bpc" id="L91" title="2 of 4 branches missed.">            if (plan.perSource() != BundledCandidateRanks.PER_SOURCE || plan.total() &lt;= 0</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">                    || (long) plan.supported() + plan.insufficient() + plan.open() != plan.total()) {</span>
+<span class="nc" id="L93">                throw new IllegalArgumentException(&quot;Inconsistent standard candidate totals&quot;);</span>
+            }
+<span class="fc" id="L95">            return plan;</span>
+<span class="nc" id="L96">        } catch (IOException | RuntimeException error) {</span>
+<span class="nc" id="L97">            LoggerFactory.getLogger(CatalogueReleaseCoverage.class).warn(&quot;Standard plan unavailable for {}&quot;, workbook, error);</span>
+<span class="nc" id="L98">            return null;</span>
+        }
+    }
+
+    private static String digest(String resource) throws IOException {
+<span class="fc" id="L103">        return CatalogueSourceBytes.capture(new ClassPathResource(resource)::getInputStream).sha256();</span>
+    }
+
+    private static FitSmReview readFitSm(String packDigest) {
+<span class="fc" id="L107">        try (var input = new ClassPathResource(FITSM_RESOURCE).getInputStream()) {</span>
+<span class="fc" id="L108">            var review = new ObjectMapper().readTree(input);</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">            if (!&quot;fitsm-process-inventory-v1&quot;.equals(review.required(&quot;schema&quot;).stringValue())</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">                    || !packDigest.equals(review.required(&quot;preparedRelationsSha256&quot;).stringValue())) {</span>
+<span class="nc" id="L111">                throw new IllegalArgumentException(&quot;FitSM inventory belongs to a different edition&quot;);</span>
+            }
+<span class="fc" id="L113">            var summary = new FitSmReview(count(review, &quot;processCount&quot;), count(review, &quot;statementCount&quot;),</span>
+<span class="fc" id="L114">                    count(review, &quot;mappedStatementCount&quot;), count(review, &quot;openStatementCount&quot;),</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">                    review.has(&quot;partiallyMappedStatementCount&quot;) ? count(review, &quot;partiallyMappedStatementCount&quot;) : 0);</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">            if (summary.mappedStatements() + summary.openStatements() != summary.statements()</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">                    || summary.partiallyMappedStatements() &gt; summary.mappedStatements()) {</span>
+<span class="nc" id="L118">                throw new IllegalArgumentException(&quot;Inconsistent FitSM review totals&quot;);</span>
+            }
+<span class="fc" id="L120">            return summary;</span>
+<span class="nc" id="L121">        } catch (IOException | RuntimeException error) {</span>
+<span class="nc" id="L122">            LoggerFactory.getLogger(CatalogueReleaseCoverage.class).warn(&quot;FitSM release inventory unavailable&quot;, error);</span>
+<span class="nc" id="L123">            return null;</span>
+        }
+    }
+
+    private static int count(JsonNode report, String field) {
+<span class="fc" id="L128">        var value = report.required(field);</span>
+<span class="pc bpc" id="L129" title="2 of 4 branches missed.">        if (!value.isInt() || value.intValue() &lt; 0) throw new IllegalArgumentException(&quot;Invalid count: &quot; + field);</span>
+<span class="fc" id="L130">        return value.intValue();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

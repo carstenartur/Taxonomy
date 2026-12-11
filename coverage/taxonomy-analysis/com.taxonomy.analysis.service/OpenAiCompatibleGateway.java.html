@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>OpenAiCompatibleGateway.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.service</a> &gt; <span class="el_source">OpenAiCompatibleGateway.java</span></div><h1>OpenAiCompatibleGateway.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.service;
+
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
+
+import tools.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import java.net.SocketTimeoutException;
+import java.util.*;
+
+/** Gateway for OpenAI-compatible LLM APIs and operator-configured endpoints. */
+public class OpenAiCompatibleGateway implements LlmGateway {
+
+<span class="fc" id="L21">    private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleGateway.class);</span>
+
+    private final LlmProvider provider;
+    private final String url;
+    private final String model;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final LlmResponseParser responseParser;
+    private final AnalysisRuntimeSettings preferencesService;
+    private final SimpleClientHttpRequestFactory llmRequestFactory;
+    private final LlmRecordReplayService recordReplayService;
+    private final LlmRequestAdmission requestAdmission;
+    private final OpenAiResponsesHttpTransport responsesTransport;
+<span class="fc" id="L34">    private boolean structuredOutputEnabled = true;</span>
+<span class="fc" id="L35">    private int maximumOutputTokens = 4096;</span>
+    private LlmProviderConfig.CustomOpenAiConfigurationStatus configuredCustomStatus;
+
+    public OpenAiCompatibleGateway(LlmProvider provider,
+                                    String url,
+                                    String model,
+                                    int defaultRpm,
+                                    RestTemplate restTemplate,
+                                    ObjectMapper objectMapper,
+                                    LlmResponseParser responseParser,
+                                    AnalysisRuntimeSettings preferencesService,
+                                    SimpleClientHttpRequestFactory llmRequestFactory,
+                                    LlmRecordReplayService recordReplayService) {
+<span class="fc" id="L48">        this(provider, url, model, defaultRpm, restTemplate, objectMapper, responseParser, preferencesService,</span>
+                llmRequestFactory, recordReplayService, new OpenAiResponsesHttpTransport());
+<span class="fc" id="L50">    }</span>
+
+    OpenAiCompatibleGateway(LlmProvider provider, String url, String model, int defaultRpm,
+                            RestTemplate restTemplate, ObjectMapper objectMapper, LlmResponseParser responseParser,
+                            AnalysisRuntimeSettings preferencesService, SimpleClientHttpRequestFactory llmRequestFactory,
+<span class="fc" id="L55">                            LlmRecordReplayService recordReplayService, OpenAiResponsesHttpTransport responsesTransport) {</span>
+<span class="fc" id="L56">        this.provider = provider;</span>
+<span class="fc" id="L57">        this.url = url;</span>
+<span class="fc" id="L58">        this.model = model;</span>
+<span class="fc" id="L59">        this.restTemplate = restTemplate;</span>
+<span class="fc" id="L60">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L61">        this.responseParser = responseParser;</span>
+<span class="fc" id="L62">        this.preferencesService = preferencesService;</span>
+<span class="fc" id="L63">        this.llmRequestFactory = llmRequestFactory;</span>
+<span class="fc" id="L64">        this.recordReplayService = recordReplayService;</span>
+<span class="fc" id="L65">        this.requestAdmission = new LlmRequestAdmission(provider, defaultRpm, preferencesService);</span>
+<span class="fc" id="L66">        this.responsesTransport = Objects.requireNonNull(responsesTransport);</span>
+<span class="fc" id="L67">    }</span>
+
+<span class="fc" id="L69">    void configureRequestLimits(ProviderRequestLimiter.Limits limits) { requestAdmission.configure(limits); }</span>
+<span class="fc" id="L70">    void configureProviderPermits(ProviderConcurrencyPermits permits) { requestAdmission.configure(permits); }</span>
+<span class="fc" id="L71">    void configureProviderQuotas(ProviderRateQuotas quotas) { requestAdmission.configure(quotas); }</span>
+    void configureCompletionLimits(boolean structuredOutputEnabled, int maximumOutputTokens) {
+<span class="fc" id="L73">        this.structuredOutputEnabled = structuredOutputEnabled;</span>
+<span class="fc" id="L74">        this.maximumOutputTokens = maximumOutputTokens;</span>
+<span class="fc" id="L75">    }</span>
+    void configureCustomStatus(LlmProviderConfig.CustomOpenAiConfigurationStatus status) {
+<span class="fc" id="L77">        this.configuredCustomStatus = status;</span>
+<span class="fc" id="L78">    }</span>
+
+<span class="fc" id="L80">    @Override public String providerName() { return provider.name(); }</span>
+
+    @Override public String extractResponseText(String rawResponseBody) {
+<span class="fc" id="L83">        boolean responses = false;</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">        try { var root = rawResponseBody == null ? null : objectMapper.readTree(rawResponseBody);</span>
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">            responses = root != null &amp;&amp; &quot;response&quot;.equals(root.path(&quot;object&quot;).asText()); }</span>
+<span class="pc" id="L86">        catch (RuntimeException invalid) { /* Preserve the old parser's malformed-response behavior. */ }</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (responses) return OpenAiResponsesTokenContract.extractText(rawResponseBody, objectMapper);</span>
+<span class="fc" id="L88">        return responseParser.extractOpenAiText(rawResponseBody);</span>
+    }
+
+    @Override
+    public String sendHttpRequest(String prompt, String apiKey) {
+<span class="fc" id="L93">        return sendHttpRequest(prompt, apiKey, null);</span>
+    }
+
+    @Override
+    public String sendHttpRequest(String prompt, String apiKey, LlmCompletionOptions options) {
+<span class="fc" id="L98">        AnalysisRunControl.checkpoint();</span>
+<span class="fc" id="L99">        String usageInvocation = LlmTransportMeter.newInvocation();</span>
+<span class="fc bfc" id="L100" title="All 4 branches covered.">        if (recordReplayService != null &amp;&amp; recordReplayService.isReplayMode()) {</span>
+<span class="fc" id="L101">            Optional&lt;String&gt; recorded = recordReplayService.replay(prompt);</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">            if (recorded.isPresent()) {</span>
+<span class="fc" id="L103">                LlmTransportMeter.replay(usageInvocation, provider.name());</span>
+<span class="fc" id="L104">                return recorded.get();</span>
+            }
+<span class="nc bnc" id="L106" title="All 2 branches missed.">            if (!recordReplayService.isFallbackLive()) {</span>
+<span class="nc" id="L107">                log.warn(&quot;No LLM recording found for prompt hash — no fallback configured&quot;);</span>
+<span class="nc" id="L108">                return null;</span>
+            }
+<span class="nc" id="L110">            log.warn(&quot;No LLM recording found for prompt hash — falling back to live API&quot;);</span>
+        }
+
+<span class="fc" id="L113">        validateConfiguration();</span>
+<span class="fc" id="L114">        applyCurrentTimeout();</span>
+
+<span class="fc" id="L116">        var tokenBudget = requestAdmission.requiredTokenBudget();</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (tokenBudget != null) {</span>
+<span class="fc" id="L118">            return sendResponses(prompt, apiKey, usageInvocation, tokenBudget, options);</span>
+        }
+
+<span class="fc" id="L121">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L122">        Map&lt;String, String&gt; message = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L123">        message.put(&quot;role&quot;, &quot;user&quot;);</span>
+<span class="fc" id="L124">        message.put(&quot;content&quot;, prompt);</span>
+<span class="fc" id="L125">        body.put(&quot;model&quot;, model);</span>
+<span class="fc" id="L126">        body.put(&quot;messages&quot;, List.of(message));</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (options != null) {</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">            body.put(&quot;max_tokens&quot;, provider == LlmProvider.CUSTOM_OPENAI</span>
+<span class="pc" id="L129">                    ? Math.min(options.maxOutputTokens(), maximumOutputTokens) : options.maxOutputTokens());</span>
+<span class="fc" id="L130">            body.put(&quot;temperature&quot;, 0);</span>
+<span class="pc bpc" id="L131" title="3 of 8 branches missed.">            if (options.schema() != null &amp;&amp; (provider == LlmProvider.OPENAI</span>
+                    || provider == LlmProvider.CUSTOM_OPENAI &amp;&amp; structuredOutputEnabled)) {
+<span class="fc" id="L133">                body.put(&quot;response_format&quot;, Map.of(&quot;type&quot;, &quot;json_schema&quot;, &quot;json_schema&quot;, Map.of(</span>
+<span class="fc" id="L134">                        &quot;name&quot;, options.schemaName(), &quot;strict&quot;, true, &quot;schema&quot;, options.schema())));</span>
+            }
+        }
+
+<span class="fc" id="L138">        HttpHeaders headers = new HttpHeaders();</span>
+<span class="fc" id="L139">        headers.setContentType(MediaType.APPLICATION_JSON);</span>
+<span class="pc bpc" id="L140" title="1 of 4 branches missed.">        if (apiKey != null &amp;&amp; !apiKey.isBlank()</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                &amp;&amp; !LlmProviderConfig.CUSTOM_NO_AUTH_API_KEY.equals(apiKey)) {</span>
+<span class="fc" id="L142">            headers.setBearerAuth(apiKey);</span>
+        }
+
+        try {
+<span class="fc" id="L146">            HttpEntity&lt;String&gt; entity = new HttpEntity&lt;&gt;(objectMapper.writeValueAsString(body), headers);</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            int maxRetries = Math.max(0, Math.min(6, preferencesService != null</span>
+<span class="fc" id="L148">                    ? preferencesService.getInt(&quot;llm.retry.max&quot;, 2) : 2));</span>
+<span class="fc" id="L149">            int attempt = 0;</span>
+
+            while (true) {
+                ResponseEntity&lt;String&gt; response;
+                try {
+<span class="fc" id="L154">                    response = sendAttempt(usageInvocation, attempt, entity);</span>
+<span class="fc" id="L155">                } catch (HttpClientErrorException exception) {</span>
+<span class="fc" id="L156">                    int status = exception.getStatusCode().value();</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                    if (status == 429) {</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                        if (requestAdmission.retryRateLimit(exception, objectMapper, attempt, maxRetries)) {</span>
+<span class="fc" id="L159">                            attempt++;</span>
+<span class="fc" id="L160">                            continue;</span>
+                        }
+<span class="fc" id="L162">                        throw new LlmRateLimitException(provider + &quot; rate limit (HTTP 429)&quot;, exception);</span>
+                    }
+<span class="fc bfc" id="L164" title="All 4 branches covered.">                    if (status == 401 || status == 403) {</span>
+<span class="pc bpc" id="L165" title="1 of 2 branches missed.">                        String authenticationMessage = provider == LlmProvider.CUSTOM_OPENAI</span>
+                                ? &quot;CUSTOM_OPENAI endpoint rejected authentication (HTTP &quot; + status
+<span class="fc" id="L167">                                + &quot;). CUSTOM_LLM_API_KEY is optional for unauthenticated endpoints; &quot;</span>
+                                + &quot;set or correct it only when the endpoint requires a bearer token.&quot;
+<span class="pc" id="L169">                                : provider + &quot; endpoint rejected its configured API key (HTTP &quot; + status + &quot;).&quot;;</span>
+<span class="fc" id="L170">                        throw new LlmProviderException(</span>
+                                LlmProviderException.Reason.AUTHENTICATION, authenticationMessage, exception);
+                    }
+<span class="fc" id="L173">                    throw new LlmProviderException(</span>
+                            LlmProviderException.Reason.REQUEST_REJECTED,
+                            provider + &quot; endpoint rejected the request (HTTP &quot; + status + &quot;)&quot;, exception);
+<span class="fc" id="L176">                } catch (HttpServerErrorException exception) {</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">                    if (attempt &lt; maxRetries) {</span>
+<span class="fc" id="L178">                        long backoffMs = ProviderRetryPolicy.backoffMillis(attempt++);</span>
+<span class="fc" id="L179">                        log.warn(&quot;{} API server error {} — retry {}/{} after {}ms&quot;,</span>
+<span class="fc" id="L180">                                provider, exception.getStatusCode(), attempt, maxRetries, backoffMs);</span>
+<span class="fc" id="L181">                        AnalysisRunControl.pause(&quot;RETRY_WAIT&quot;, backoffMs);</span>
+<span class="fc" id="L182">                        continue;</span>
+                    }
+<span class="fc" id="L184">                    throw new LlmProviderException(</span>
+                            LlmProviderException.Reason.REQUEST_REJECTED,
+<span class="fc" id="L186">                            provider + &quot; endpoint returned a server error &quot; + exception.getStatusCode(), exception);</span>
+<span class="fc" id="L187">                } catch (ResourceAccessException exception) {</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">                    if (exception.getCause() instanceof SocketTimeoutException) {</span>
+<span class="nc bnc" id="L189" title="All 2 branches missed.">                        int timeoutSeconds = preferencesService != null</span>
+<span class="nc" id="L190">                                ? preferencesService.getInt(&quot;llm.timeout.seconds&quot;, 60) : 60;</span>
+<span class="nc bnc" id="L191" title="All 2 branches missed.">                        if (attempt &lt; maxRetries) {</span>
+<span class="nc" id="L192">                            long backoffMs = ProviderRetryPolicy.backoffMillis(attempt++);</span>
+<span class="nc" id="L193">                            log.warn(&quot;{} API read timeout after {}s — retry {}/{} after {}ms&quot;,</span>
+<span class="nc" id="L194">                                    provider, timeoutSeconds, attempt, maxRetries, backoffMs);</span>
+<span class="nc" id="L195">                            AnalysisRunControl.pause(&quot;RETRY_WAIT&quot;, backoffMs);</span>
+<span class="nc" id="L196">                            continue;</span>
+                        }
+<span class="nc" id="L198">                        throw new LlmTimeoutException(</span>
+                                provider + &quot; API call timed out after &quot; + timeoutSeconds + &quot;s. &quot;
+                                        + &quot;You can increase the timeout in Preferences → llm.timeout.seconds.&quot;, exception);
+                    }
+<span class="fc bfc" id="L202" title="All 2 branches covered.">                    String endpointMessage = provider == LlmProvider.CUSTOM_OPENAI</span>
+<span class="fc" id="L203">                            ? &quot;CUSTOM_OPENAI endpoint is unreachable. Check CUSTOM_LLM_URL, service &quot;</span>
+                            + &quot;availability, DNS and network policy.&quot;
+<span class="fc" id="L205">                            : provider + &quot; endpoint is unreachable.&quot;;</span>
+<span class="fc" id="L206">                    throw new LlmProviderException(</span>
+                            LlmProviderException.Reason.ENDPOINT_UNREACHABLE, endpointMessage, exception);
+<span class="fc" id="L208">                }</span>
+
+<span class="pc bpc" id="L210" title="2 of 4 branches missed.">                if (response.getStatusCode().is2xxSuccessful() &amp;&amp; response.getBody() != null) {</span>
+<span class="fc" id="L211">                    log.info(&quot;LLM Response [{}] received ({} characters)&quot;, provider, response.getBody().length());</span>
+<span class="fc bfc" id="L212" title="All 4 branches covered.">                    if (recordReplayService != null &amp;&amp; recordReplayService.isRecordMode()) {</span>
+<span class="fc" id="L213">                        recordReplayService.record(prompt, response.getBody(), provider.name(), null);</span>
+                    }
+<span class="fc" id="L215">                    return response.getBody();</span>
+                }
+<span class="nc" id="L217">                log.error(&quot;{} API returned status {}&quot;, provider, response.getStatusCode());</span>
+<span class="nc" id="L218">                return null;</span>
+            }
+<span class="fc" id="L220">        } catch (LlmRateLimitException | LlmTimeoutException | LlmProviderException exception) {</span>
+<span class="fc" id="L221">            throw exception;</span>
+<span class="fc" id="L222">        } catch (LlmTransportMeter.JournalStartException | ProviderRateQuotas.UnavailableException unavailable) {</span>
+<span class="fc" id="L223">            throw unavailable;</span>
+<span class="fc" id="L224">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L225">            throw stopped;</span>
+<span class="fc" id="L226">        } catch (Exception exception) {</span>
+<span class="fc" id="L227">            log.error(&quot;Error calling {} API (exception type {})&quot;, provider, exception.getClass().getSimpleName());</span>
+<span class="fc" id="L228">            return null;</span>
+        }
+    }
+
+    private ResponseEntity&lt;String&gt; sendAttempt(String invocation, int attempt, HttpEntity&lt;String&gt; entity) {
+<span class="fc" id="L233">        return requestAdmission.execute(() -&gt; {</span>
+<span class="fc" id="L234">            AnalysisRunControl.phase(&quot;LLM_REQUEST&quot;, null);</span>
+<span class="fc" id="L235">            return LlmTransportMeter.exchange(invocation, provider.name(), attempt, objectMapper,</span>
+                    () -&gt; {
+<span class="fc" id="L237">                        RelationCallDispatch.start();</span>
+<span class="fc" id="L238">                        return restTemplate.exchange(url, HttpMethod.POST, entity, String.class);</span>
+                    });
+        });
+    }
+
+    private String sendResponses(String prompt, String apiKey, String invocation, ProviderRateQuotas.TokenBudget budget,
+            LlmCompletionOptions options) {
+<span class="fc" id="L245">        var prepared = OpenAiResponsesTokenContract.prepare(provider, url, model, budget, prompt, objectMapper, options);</span>
+<span class="fc" id="L246">        var headers = new HttpHeaders(); headers.setContentType(MediaType.APPLICATION_JSON);</span>
+<span class="pc bpc" id="L247" title="3 of 6 branches missed.">        if (apiKey != null &amp;&amp; !apiKey.isBlank() &amp;&amp; !LlmProviderConfig.CUSTOM_NO_AUTH_API_KEY.equals(apiKey)) headers.setBearerAuth(apiKey);</span>
+<span class="fc" id="L248">        var counted = sendResponsesEndpoint(invocation, budget, headers, prepared.countBody(), true);</span>
+<span class="fc" id="L249">        OpenAiResponsesTokenContract.validateCount(counted.getBody(), budget, objectMapper);</span>
+<span class="fc" id="L250">        AnalysisRunControl.checkpoint();</span>
+<span class="fc" id="L251">        var response = sendResponsesEndpoint(invocation, budget, headers, prepared.generationBody(), false);</span>
+<span class="fc" id="L252">        OpenAiResponsesTokenContract.extractText(response.getBody(), objectMapper);</span>
+<span class="fc" id="L253">        AnalysisRunControl.checkpointWithReturnedResponse();</span>
+<span class="pc bpc" id="L254" title="3 of 4 branches missed.">        if (recordReplayService != null &amp;&amp; recordReplayService.isRecordMode()) {</span>
+<span class="nc" id="L255">            recordReplayService.record(prompt, response.getBody(), provider.name(), null);</span>
+        }
+<span class="fc" id="L257">        return response.getBody();</span>
+    }
+
+    private ResponseEntity&lt;String&gt; sendResponsesEndpoint(String invocation, ProviderRateQuotas.TokenBudget budget,
+            HttpHeaders headers, String body, boolean count) {
+<span class="pc bpc" id="L262" title="1 of 2 branches missed.">        int maxRetries = Math.max(0, Math.min(6, preferencesService != null ? preferencesService.getInt(&quot;llm.retry.max&quot;, 2) : 2));</span>
+<span class="fc" id="L263">        long timeout = Math.min(OpenAiResponsesTokenContract.MAX_OPERATION_MILLIS,</span>
+<span class="pc bpc" id="L264" title="1 of 2 branches missed.">                1000L * Math.max(1, preferencesService != null ? preferencesService.getInt(&quot;llm.timeout.seconds&quot;, 60) : 60));</span>
+<span class="fc" id="L265">        for (int attempt = 0; ; attempt++) {</span>
+<span class="fc" id="L266">            int currentAttempt = attempt;</span>
+            try {
+<span class="fc" id="L268">                return requestAdmission.execute(budget, () -&gt; {</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">                    AnalysisRunControl.phase(count ? &quot;LLM_TOKEN_COUNT&quot; : &quot;LLM_REQUEST&quot;, null);</span>
+<span class="fc" id="L270">                    java.util.function.Supplier&lt;ResponseEntity&lt;String&gt;&gt; operation = () -&gt; responsesTransport.exchange(</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">                            count ? OpenAiResponsesTokenContract.COUNT_URL : OpenAiResponsesTokenContract.GENERATION_URL,</span>
+<span class="fc bfc" id="L272" title="All 2 branches covered.">                            headers, body, count ? OpenAiResponsesTokenContract.MAX_COUNT_RESPONSE_BYTES</span>
+<span class="fc" id="L273">                                    : OpenAiResponsesTokenContract.MAX_GENERATION_RESPONSE_BYTES, timeout);</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">                    return count ? LlmTransportMeter.exchangeCount(invocation, provider.name(), currentAttempt, objectMapper, operation)</span>
+<span class="fc" id="L275">                            : LlmTransportMeter.exchange(invocation, provider.name(), currentAttempt, objectMapper, operation);</span>
+                });
+<span class="fc" id="L277">            } catch (HttpClientErrorException failure) {</span>
+<span class="fc" id="L278">                int status = failure.getStatusCode().value();</span>
+<span class="pc bpc" id="L279" title="1 of 2 branches missed.">                if (status == 429) {</span>
+<span class="pc bpc" id="L280" title="1 of 2 branches missed.">                    if (requestAdmission.retryRateLimit(failure, objectMapper, attempt, maxRetries)) continue;</span>
+<span class="fc" id="L281">                    throw new LlmRateLimitException(provider + &quot; rate limit (HTTP 429)&quot;, failure);</span>
+                }
+<span class="nc bnc" id="L283" title="All 4 branches missed.">                throw new LlmProviderException(status == 401 || status == 403 ? LlmProviderException.Reason.AUTHENTICATION</span>
+<span class="nc" id="L284">                        : LlmProviderException.Reason.REQUEST_REJECTED,</span>
+                        provider + &quot; Responses endpoint rejected the request (HTTP &quot; + status + &quot;)&quot;, failure);
+<span class="fc" id="L286">            } catch (HttpServerErrorException failure) {</span>
+<span class="pc bpc" id="L287" title="1 of 2 branches missed.">                if (attempt &lt; maxRetries) { AnalysisRunControl.pause(&quot;RETRY_WAIT&quot;, ProviderRetryPolicy.backoffMillis(attempt)); continue; }</span>
+<span class="nc" id="L288">                throw new LlmProviderException(LlmProviderException.Reason.REQUEST_REJECTED,</span>
+                        provider + &quot; Responses endpoint returned a server error&quot;, failure);
+<span class="nc" id="L290">            } catch (ResourceAccessException failure) {</span>
+<span class="nc bnc" id="L291" title="All 2 branches missed.">                if (failure.getCause() instanceof SocketTimeoutException) {</span>
+<span class="nc bnc" id="L292" title="All 2 branches missed.">                    if (attempt &lt; maxRetries) { AnalysisRunControl.pause(&quot;RETRY_WAIT&quot;, ProviderRetryPolicy.backoffMillis(attempt)); continue; }</span>
+<span class="nc" id="L293">                    throw new LlmTimeoutException(provider + &quot; Responses operation exceeded its fixed time limit&quot;, failure);</span>
+                }
+<span class="nc" id="L295">                throw new LlmProviderException(LlmProviderException.Reason.ENDPOINT_UNREACHABLE,</span>
+                        provider + &quot; Responses endpoint is unreachable&quot;, failure);
+            }
+        }
+    }
+
+    private void validateConfiguration() {
+<span class="fc bfc" id="L302" title="All 2 branches covered.">        if (provider != LlmProvider.CUSTOM_OPENAI) return;</span>
+        LlmProviderConfig.CustomOpenAiConfigurationStatus status =
+<span class="fc bfc" id="L304" title="All 2 branches covered.">                configuredCustomStatus != null ? configuredCustomStatus</span>
+<span class="fc" id="L305">                        : LlmProviderConfig.validateCustomOpenAiConfiguration(url, model);</span>
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        if (!status.valid()) {</span>
+<span class="fc" id="L307">            throw new LlmProviderException(LlmProviderException.Reason.CONFIGURATION, status.message());</span>
+        }
+<span class="fc" id="L309">    }</span>
+
+    /** Kept for direct throttle contracts; production admission surrounds every HTTP attempt. */
+<span class="fc" id="L312">    void throttle() { requestAdmission.execute(() -&gt; null); }</span>
+
+    private void applyCurrentTimeout() {
+<span class="fc bfc" id="L315" title="All 4 branches covered.">        if (preferencesService == null || llmRequestFactory == null) return;</span>
+<span class="fc" id="L316">        int timeoutSeconds = preferencesService.getInt(&quot;llm.timeout.seconds&quot;, 60);</span>
+<span class="fc" id="L317">        llmRequestFactory.setReadTimeout(timeoutSeconds * 1000);</span>
+<span class="fc" id="L318">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

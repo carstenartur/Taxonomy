@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitecturePdfRenderer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.workbench</a> &gt; <span class="el_source">ArchitecturePdfRenderer.java</span></div><h1>ArchitecturePdfRenderer.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.workbench;
+
+import com.taxonomy.diagram.DiagramSceneNode;
+import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
+import com.taxonomy.export.ArchitecturePdfRenderer.SnapshotMetadata;
+import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+
+import java.util.Locale;
+import java.util.Objects;
+
+/** Adapts portfolio snapshot metadata to the framework-neutral PDF export renderer. */
+@Component
+public class ArchitecturePdfRenderer {
+
+    private final com.taxonomy.export.ArchitecturePdfRenderer delegate;
+
+<span class="fc" id="L19">    public ArchitecturePdfRenderer(com.taxonomy.export.ArchitecturePdfRenderer delegate) {</span>
+<span class="fc" id="L20">        this.delegate = Objects.requireNonNull(delegate, &quot;delegate&quot;);</span>
+<span class="fc" id="L21">    }</span>
+
+    public byte[] render(Projection projection) {
+<span class="fc" id="L24">        return render(projection, Locale.ENGLISH);</span>
+    }
+
+    public byte[] render(Projection projection, Locale locale) {
+<span class="fc" id="L28">        return render(projection, locale, null);</span>
+    }
+
+    public byte[] render(Projection projection, Locale locale, String exportedBy) {
+<span class="fc bfc" id="L32" title="All 6 branches covered.">        if (projection == null || projection.scene() == null || projection.scene().isEmpty()) {</span>
+<span class="fc" id="L33">            throw new IllegalArgumentException(&quot;Architecture projection must contain a renderable scene&quot;);</span>
+        }
+<span class="fc" id="L35">        return delegate.render(projection.displayScene(locale), metadata(projection, documentSource(projection, exportedBy)),</span>
+<span class="fc" id="L36">                projection.nodeReasons(), projection.relationReasons(), locale);</span>
+    }
+
+    /** Both standalone formats use the same frozen snapshot fields, never the current editor state. */
+    static SnapshotMetadata metadata(Projection projection) {
+<span class="fc" id="L41">        return metadata(projection, DocumentSource.empty());</span>
+    }
+
+    private static DocumentSource documentSource(Projection projection, String exportedBy) {
+<span class="fc" id="L45">        var source = projection.exportProvenance();</span>
+<span class="fc" id="L46">        var assessment = projection.assessmentSource();</span>
+<span class="fc" id="L47">        var ids = projection.scene().nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet());</span>
+<span class="fc" id="L48">        return new DocumentSource(projection.projectTitle(), projection.requirementTitle(),</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">                source == null ? null : source.requirementVersionNumber(),</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                source == null ? null : source.requirementVersionCreatedBy(),</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">                source == null ? null : source.requirementVersionCreatedAt(), projection.snapshotCreatedAt(),</span>
+<span class="fc bfc" id="L52" title="All 6 branches covered.">                source == null ? null : source.snapshotCreatedBy(), exportedBy, source != null &amp;&amp; source.recordedReplay(),</span>
+<span class="fc bfc" id="L53" title="All 4 branches covered.">                source == null || source.analysisLanguage() == null ? null : source.analysisLanguage().value(),</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                DocumentSource.index(assessment == null ? null : assessment.relationSearch(), projection.requirementText(), ids),</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(), projection.requirementText(), ids));</span>
+    }
+
+    private static SnapshotMetadata metadata(Projection projection, DocumentSource document) {
+<span class="fc" id="L59">        return new SnapshotMetadata(</span>
+<span class="fc" id="L60">                projection.projectKey(),</span>
+<span class="fc" id="L61">                projection.requirementKey(),</span>
+<span class="fc" id="L62">                projection.snapshotId(),</span>
+<span class="fc" id="L63">                projection.provider(),</span>
+<span class="fc" id="L64">                projection.branchName(),</span>
+<span class="fc" id="L65">                projection.commitSha(),</span>
+<span class="fc" id="L66">                projection.warnings(),</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                projection.snapshotStatus() == null ? null : projection.snapshotStatus().name(),</span>
+<span class="fc" id="L68">                projection.requirementText(), projection.modelName(), document);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

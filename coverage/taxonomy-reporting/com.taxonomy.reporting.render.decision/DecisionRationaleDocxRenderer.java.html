@@ -1,0 +1,1179 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DecisionRationaleDocxRenderer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.decision</a> &gt; <span class="el_source">DecisionRationaleDocxRenderer.java</span></div><h1>DecisionRationaleDocxRenderer.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.decision;
+
+import com.taxonomy.reporting.render.document.WordDocumentWriter;
+import com.taxonomy.reporting.render.document.DecisionTreeWordSectionRenderer;
+import com.taxonomy.reporting.render.document.ArchitectureWordSectionRenderer;
+import com.taxonomy.reporting.render.document.DecisionTreeLandscapeSection;
+import com.taxonomy.reporting.render.document.WordReportLayoutException;
+
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.reporting.api.decision.DecisionReportOptions;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReportPlugin;
+import com.taxonomy.reporting.api.document.DecisionTreeOverview;
+
+import com.taxonomy.reporting.render.decision.DecisionChapterDiagramRenderer.DiagramPanel;
+import com.taxonomy.reporting.render.document.*;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport.ChildDecision;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport.DecisionChapter;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport.LeafCandidate;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport.PathStep;
+import com.taxonomy.extension.api.report.ReportFormatDescriptor;
+import com.taxonomy.extension.api.report.ReportRenderContext;
+import com.taxonomy.extension.api.report.ReportRenderResult;
+import com.taxonomy.extension.api.report.ReportRendererExtension;
+import org.apache.poi.util.Units;
+import org.apache.poi.xwpf.model.XWPFHeaderFooterPolicy;
+import org.apache.poi.xwpf.usermodel.Document;
+import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
+import org.apache.poi.xwpf.usermodel.TableRowAlign;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFFooter;
+import org.apache.poi.xwpf.usermodel.XWPFHeader;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
+import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBorder;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageMar;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageSz;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPBdr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTShd;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSimpleField;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTbl;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblBorders;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTText;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STPageOrientation;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.Locale;
+
+/**
+ * Professional DOCX renderer for the hierarchical decision rationale report.
+ *
+ * &lt;p&gt;The generated document uses A4 pages, a title page, an executive summary,
+ * deterministic decision diagrams, repeating table headings where possible, and a footer
+ * containing generation/account/version evidence plus PAGE/NUMPAGES fields.&lt;/p&gt;
+ */
+@Component
+@SuppressWarnings(&quot;serial&quot;)
+public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
+
+<span class="fc" id="L79">    private static final ReportFormatDescriptor DESCRIPTOR = new ReportFormatDescriptor(</span>
+            &quot;docx&quot;,
+            &quot;DOCX&quot;,
+            &quot;docx&quot;,
+            &quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot;,
+            true);
+
+    private static final String FONT = &quot;Aptos&quot;;
+    private static final String MONO_FONT = &quot;Aptos Mono&quot;;
+    private static final String NAVY = &quot;0B1F33&quot;;
+    private static final String TEAL = &quot;007A78&quot;;
+    private static final String LIGHT_TEAL = &quot;E1F4F3&quot;;
+    private static final String PALE_BLUE = &quot;E9F0F7&quot;;
+    private static final String LIGHT_GRAY = &quot;F4F6F8&quot;;
+    private static final String LINE = &quot;CDD5DC&quot;;
+    private static final String MUTED = &quot;64707C&quot;;
+    private static final String WARNING = &quot;FFF4D6&quot;;
+    private static final String WARNING_BORDER = &quot;B98200&quot;;
+    private static final int PAGE_WIDTH_TWIPS = 11_906;
+    private static final int PAGE_HEIGHT_TWIPS = 16_838;
+
+    private final DecisionChapterDiagramRenderer diagramRenderer;
+
+<span class="fc" id="L102">    public DecisionRationaleDocxRenderer(DecisionChapterDiagramRenderer diagramRenderer) {</span>
+<span class="fc" id="L103">        this.diagramRenderer = diagramRenderer;</span>
+<span class="fc" id="L104">    }</span>
+
+    @Override
+    public String reportTypeId() {
+<span class="fc" id="L108">        return DecisionRationaleReportPlugin.REPORT_TYPE_ID;</span>
+    }
+
+    @Override
+    public Class&lt;?&gt; reportModelType() {
+<span class="fc" id="L113">        return DecisionRationaleReport.class;</span>
+    }
+
+    @Override
+    public ReportFormatDescriptor descriptor() {
+<span class="fc" id="L118">        return DESCRIPTOR;</span>
+    }
+
+    @Override
+    public ReportRenderResult render(ReportRenderContext context) {
+<span class="fc" id="L123">        return new ReportRenderResult(render(</span>
+<span class="fc" id="L124">                context.payloadAs(DecisionRationaleReport.class)));</span>
+    }
+
+    public byte[] render(DecisionRationaleReport report) {
+<span class="fc" id="L128">        DecisionReportLabels labels = DecisionReportLabels.forReport(report);</span>
+<span class="fc" id="L129">        try (XWPFDocument document = new XWPFDocument();</span>
+<span class="fc" id="L130">             ByteArrayOutputStream output = new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L131">            configurePage(document);</span>
+<span class="fc" id="L132">            WordDocumentWriter.ensureStyles(document);</span>
+<span class="fc" id="L133">            addHeaderAndFooter(document, report, labels);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            if (report.scope().options().includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitlePage(document, report, labels);</span>
+<span class="fc" id="L135">            writeReportBody(document, report, labels);</span>
+<span class="fc" id="L136">            document.write(output);</span>
+<span class="fc" id="L137">            return output.toByteArray();</span>
+<span class="nc" id="L138">        } catch (com.taxonomy.reporting.render.document.WordReportLayoutException exception) {</span>
+<span class="nc" id="L139">            throw exception;</span>
+<span class="nc" id="L140">        } catch (Exception exception) {</span>
+<span class="nc" id="L141">            throw new IllegalStateException(&quot;Could not generate decision rationale DOCX&quot;, exception);</span>
+        }
+    }
+
+    /**
+     * Writes the report content shared by standalone and template-backed DOCX output.
+     *
+     * &lt;p&gt;The already opened document owns its cover, headers, footers and template
+     * styling. This typed boundary owns the single implementation of metadata,
+     * executive-summary, chapter/table/diagram and appendix semantics.&lt;/p&gt;
+     */
+    void writeReportBody(
+            XWPFDocument document,
+            DecisionRationaleReport report,
+            DecisionReportLabels labels) throws Exception {
+<span class="fc" id="L156">        WordDocumentWriter writer = new WordDocumentWriter(document, labels);</span>
+<span class="fc" id="L157">        configureCoreProperties(document, report);</span>
+<span class="fc" id="L158">        var options = report.scope().options();</span>
+<span class="fc" id="L159">        var navigation = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        if (options.includes(DecisionReportOptions.Section.SUMMARY)) navigation.put(&quot;decision_summary&quot;, labels.executiveSummary());</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        if (options.includes(DecisionReportOptions.Section.TREE)) navigation.put(&quot;decision_tree&quot;, labels.treeOverview());</span>
+<span class="fc bfc" id="L162" title="All 4 branches covered.">        if (options.includes(DecisionReportOptions.Section.CHAPTERS) &amp;&amp; !report.chapters().isEmpty()) navigation.put(&quot;decision_chapters&quot;, labels.decisionChapters());</span>
+<span class="fc bfc" id="L163" title="All 4 branches covered.">        if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) &amp;&amp; report.architecture() != null) navigation.put(&quot;architecture_figures&quot;, labels.architectureOverview());</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) navigation.put(&quot;decision_evidence&quot;, labels.appendix());</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        if (!options.includes(DecisionReportOptions.Section.TITLE_PAGE)) {</span>
+<span class="fc" id="L166">            writer.heading(report.title(), 0, null);</span>
+<span class="fc" id="L167">            writer.requirementParagraphs(report.requirement());</span>
+        }
+<span class="fc" id="L169">        var evidence = new DecisionNodeEvidence(report);</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        boolean shortCompact = options.profile() == DecisionReportOptions.Profile.COMPACT</span>
+<span class="pc bpc" id="L171" title="1 of 4 branches missed.">                &amp;&amp; !options.includes(DecisionReportOptions.Section.CHAPTERS) &amp;&amp; !options.includes(DecisionReportOptions.Section.EVIDENCE);</span>
+<span class="fc" id="L172">        var sourceDetails = DecisionReportPresentation.sourceDetails(report);</span>
+<span class="fc" id="L173">        DecisionReportPresentation.scopeNotice(report).forEach(writer::paragraph);</span>
+<span class="pc bpc" id="L174" title="1 of 4 branches missed.">        if (!report.scope().analysisComplete() || !report.scope().selectionComplete())</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            writer.paragraph(labels.german() ? &quot;Unvollständiger Analyse- oder Auswahlstand; siehe Quellnachweise.&quot;</span>
+<span class="fc" id="L176">                    : &quot;Analysis or selection is incomplete; see source evidence.&quot;);</span>
+<span class="fc" id="L177">        writer.beginContentsScope();</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        if (options.includes(DecisionReportOptions.Section.SUMMARY)) {</span>
+<span class="fc" id="L179">            writer.heading(labels.executiveSummary(), 1, &quot;decision_summary&quot;);</span>
+<span class="fc" id="L180">            writer.paragraph(report.executiveSummary().conciseConclusion());</span>
+<span class="fc" id="L181">            writer.paragraph(labels.analysisDuration() + &quot;: &quot; + labels.durationMillis(report.metadata().analysisDurationMillis()));</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">            if (options.profile() != DecisionReportOptions.Profile.COMPACT)</span>
+<span class="fc" id="L183">                renderExecutiveSummary(document, report, labels);</span>
+        }
+<span class="fc" id="L185">        com.taxonomy.reporting.render.document.RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), options.includes(DecisionReportOptions.Section.EVIDENCE));</span>
+<span class="pc bpc" id="L186" title="1 of 4 branches missed.">        if (options.contents() != DecisionReportOptions.Contents.NONE &amp;&amp; !navigation.isEmpty())</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">            writer.contents(navigation, options.contents() == DecisionReportOptions.Contents.SHORT ? 1 : 2);</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        if (options.includes(DecisionReportOptions.Section.SUMMARY)) evidence.writeOverview(document, labels);</span>
+<span class="fc bfc" id="L189" title="All 4 branches covered.">        boolean architecture = options.includes(DecisionReportOptions.Section.ARCHITECTURE) &amp;&amp; report.architecture() != null;</span>
+<span class="fc" id="L190">        com.taxonomy.reporting.render.document.RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),</span>
+<span class="fc" id="L191">                report.scope().selectedNodeCodes(), report.siblingAssessmentReviews(), labels);</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (options.includes(DecisionReportOptions.Section.TREE)) {</span>
+<span class="pc bpc" id="L193" title="1 of 4 branches missed.">            if (options.showResponsibilities() &amp;&amp; report.scope().decisionTree().responsibilitiesByCode().isEmpty())</span>
+<span class="nc" id="L194">                writer.paragraph(labels.noResponsibilities());</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">            if (options.treeLayout() == DecisionReportOptions.TreeLayout.TABLE)</span>
+<span class="fc" id="L196">                new DecisionTreeWordSectionRenderer().write(document, report.scope().decisionTree(), labels, options.includes(DecisionReportOptions.Section.CHAPTERS), evidence.linkedReasonCodes());</span>
+<span class="pc bpc" id="L197" title="1 of 4 branches missed.">            else new DecisionTreeLandscapeSection().write(document, report,</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">                    !shortCompact || architecture || !evidence.linkedReasonCodes().isEmpty(), evidence.includesFullReasons());</span>
+        }
+<span class="fc bfc" id="L200" title="All 4 branches covered.">        if (options.includes(DecisionReportOptions.Section.CHAPTERS) &amp;&amp; !report.chapters().isEmpty()) renderChapters(document, report, labels, evidence);</span>
+<span class="fc" id="L201">        evidence.writeReasons(document, labels);</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        if (shortCompact) {</span>
+<span class="fc" id="L203">            sourceDetails.forEach(writer::paragraph);</span>
+<span class="fc" id="L204">            writer.paragraph(report.executiveSummary().methodologyNote());</span>
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">            if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);</span>
+        }
+<span class="fc" id="L207">        var evidenceTexts = new WordEvidenceTexts();</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        var glossary = ReportGlossary.from(architecture ? report.architecture() : null, labels);</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (architecture) {</span>
+<span class="fc" id="L210">            glossary.selectPassages(report.requirementEvidence(), report.requirement());</span>
+<span class="pc bpc" id="L211" title="1 of 4 branches missed.">            boolean shareTexts = options.includes(DecisionReportOptions.Section.EVIDENCE) &amp;&amp; report.requirementEvidence() != null;</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            new ArchitectureWordSectionRenderer(shareTexts ? evidenceTexts : null, options.showResponsibilities()).write(document, report.architecture(), glossary);</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">                &amp;&amp; report.metadata().hierarchyFromImmutableSnapshot()</span>
+<span class="pc bpc" id="L215" title="2 of 4 branches missed.">                &amp;&amp; report.metadata().analysisSnapshotId() != null &amp;&amp; !report.metadata().analysisSnapshotId().isBlank()) {</span>
+<span class="fc" id="L216">            writer.paragraph(labels.noSnapshotArchitecture());</span>
+        }
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        if (!shortCompact) {</span>
+<span class="fc" id="L219">            writer.heading(labels.reportProvenance(), 1, &quot;decision_source&quot;);</span>
+<span class="fc" id="L220">            sourceDetails.forEach(writer::paragraph);</span>
+<span class="fc" id="L221">            writer.paragraph(report.executiveSummary().methodologyNote());</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);</span>
+        }
+<span class="fc" id="L224">        AdministrativeReferenceSection.word(writer, report.administrativeReferences(), labels.german());</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) {</span>
+<span class="fc" id="L226">            renderAppendix(document, report, labels);</span>
+<span class="fc" id="L227">            com.taxonomy.reporting.render.document.RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts, glossary);</span>
+        }
+<span class="fc" id="L229">        glossary.writeWord(writer);</span>
+<span class="fc" id="L230">        writer.completeContents();</span>
+<span class="fc" id="L231">    }</span>
+
+    private void configurePage(XWPFDocument document) {
+<span class="pc bpc" id="L234" title="1 of 2 branches missed.">        CTSectPr section = document.getDocument().getBody().isSetSectPr()</span>
+<span class="nc" id="L235">                ? document.getDocument().getBody().getSectPr()</span>
+<span class="fc" id="L236">                : document.getDocument().getBody().addNewSectPr();</span>
+<span class="pc bpc" id="L237" title="1 of 2 branches missed.">        CTPageSz pageSize = section.isSetPgSz() ? section.getPgSz() : section.addNewPgSz();</span>
+<span class="fc" id="L238">        pageSize.setW(BigInteger.valueOf(PAGE_WIDTH_TWIPS));</span>
+<span class="fc" id="L239">        pageSize.setH(BigInteger.valueOf(PAGE_HEIGHT_TWIPS));</span>
+<span class="fc" id="L240">        pageSize.setOrient(STPageOrientation.PORTRAIT);</span>
+<span class="pc bpc" id="L241" title="1 of 2 branches missed.">        CTPageMar margins = section.isSetPgMar() ? section.getPgMar() : section.addNewPgMar();</span>
+<span class="fc" id="L242">        margins.setTop(BigInteger.valueOf(1_020));</span>
+<span class="fc" id="L243">        margins.setBottom(BigInteger.valueOf(1_160));</span>
+<span class="fc" id="L244">        margins.setLeft(BigInteger.valueOf(1_050));</span>
+<span class="fc" id="L245">        margins.setRight(BigInteger.valueOf(1_050));</span>
+<span class="fc" id="L246">        margins.setHeader(BigInteger.valueOf(480));</span>
+<span class="fc" id="L247">        margins.setFooter(BigInteger.valueOf(500));</span>
+<span class="fc" id="L248">        margins.setGutter(BigInteger.ZERO);</span>
+<span class="fc" id="L249">    }</span>
+
+    private void configureCoreProperties(XWPFDocument document, DecisionRationaleReport report) {
+<span class="fc" id="L252">        var properties = document.getProperties().getCoreProperties();</span>
+<span class="fc" id="L253">        properties.setTitle(report.title());</span>
+<span class="fc" id="L254">        properties.setSubjectProperty(report.requirement());</span>
+<span class="fc" id="L255">        properties.setCreator(report.metadata().generatedBy());</span>
+<span class="fc" id="L256">        properties.setDescription(&quot;Traceable hierarchical decision rationale generated by Taxonomy&quot;);</span>
+<span class="fc" id="L257">        properties.setKeywords(&quot;Taxonomy, decision rationale, requirements analysis, AI, traceability&quot;);</span>
+<span class="fc" id="L258">    }</span>
+
+    private void addHeaderAndFooter(
+            XWPFDocument document,
+            DecisionRationaleReport report,
+            DecisionReportLabels labels) {
+<span class="fc" id="L264">        XWPFHeaderFooterPolicy policy = new XWPFHeaderFooterPolicy(document);</span>
+<span class="fc" id="L265">        XWPFHeader header = policy.createHeader(XWPFHeaderFooterPolicy.DEFAULT);</span>
+<span class="fc" id="L266">        XWPFParagraph headerParagraph = header.createParagraph();</span>
+<span class="fc" id="L267">        headerParagraph.setAlignment(ParagraphAlignment.RIGHT);</span>
+<span class="fc" id="L268">        headerParagraph.setSpacingAfter(0);</span>
+<span class="fc" id="L269">        XWPFRun headerRun = headerParagraph.createRun();</span>
+<span class="fc" id="L270">        headerRun.setFontFamily(FONT);</span>
+<span class="fc" id="L271">        headerRun.setFontSize(8);</span>
+<span class="fc" id="L272">        headerRun.setColor(MUTED);</span>
+<span class="fc" id="L273">        headerRun.setText(report.title() + &quot; · &quot; + report.metadata().taxonomyDataVersion());</span>
+<span class="fc" id="L274">        setBottomBorder(headerParagraph, LINE, 4);</span>
+
+<span class="fc" id="L276">        XWPFFooter footer = policy.createFooter(XWPFHeaderFooterPolicy.DEFAULT);</span>
+<span class="fc" id="L277">        XWPFTable table = footer.createTable(1, 2);</span>
+<span class="fc" id="L278">        table.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L279">        table.setTableAlignment(TableRowAlign.CENTER);</span>
+<span class="fc" id="L280">        removeTableBorders(table);</span>
+<span class="fc" id="L281">        XWPFTableRow row = table.getRow(0);</span>
+<span class="fc" id="L282">        XWPFTableCell left = row.getCell(0);</span>
+<span class="fc" id="L283">        XWPFTableCell right = row.getCell(1);</span>
+<span class="fc" id="L284">        left.setWidth(&quot;82%&quot;);</span>
+<span class="fc" id="L285">        right.setWidth(&quot;18%&quot;);</span>
+<span class="fc" id="L286">        clearCell(left);</span>
+<span class="fc" id="L287">        clearCell(right);</span>
+
+<span class="fc" id="L289">        XWPFParagraph leftParagraph = left.addParagraph();</span>
+<span class="fc" id="L290">        leftParagraph.setSpacingBefore(0);</span>
+<span class="fc" id="L291">        leftParagraph.setSpacingAfter(0);</span>
+<span class="fc" id="L292">        XWPFRun leftRun = leftParagraph.createRun();</span>
+<span class="fc" id="L293">        leftRun.setFontFamily(FONT);</span>
+<span class="fc" id="L294">        leftRun.setFontSize(7);</span>
+<span class="fc" id="L295">        leftRun.setColor(MUTED);</span>
+<span class="fc" id="L296">        leftRun.setText(footerText(report, labels));</span>
+
+<span class="fc" id="L298">        XWPFParagraph rightParagraph = right.addParagraph();</span>
+<span class="fc" id="L299">        rightParagraph.setAlignment(ParagraphAlignment.RIGHT);</span>
+<span class="fc" id="L300">        rightParagraph.setSpacingBefore(0);</span>
+<span class="fc" id="L301">        rightParagraph.setSpacingAfter(0);</span>
+<span class="fc" id="L302">        XWPFRun pageLabel = rightParagraph.createRun();</span>
+<span class="fc" id="L303">        pageLabel.setFontFamily(FONT);</span>
+<span class="fc" id="L304">        pageLabel.setFontSize(8);</span>
+<span class="fc" id="L305">        pageLabel.setColor(MUTED);</span>
+<span class="fc" id="L306">        pageLabel.setText(labels.page() + &quot; &quot;);</span>
+<span class="fc" id="L307">        addSimpleField(rightParagraph, &quot;PAGE&quot;, &quot;1&quot;, 8, MUTED);</span>
+<span class="fc" id="L308">        XWPFRun of = rightParagraph.createRun();</span>
+<span class="fc" id="L309">        of.setFontFamily(FONT);</span>
+<span class="fc" id="L310">        of.setFontSize(8);</span>
+<span class="fc" id="L311">        of.setColor(MUTED);</span>
+<span class="fc" id="L312">        of.setText(&quot; &quot; + labels.of() + &quot; &quot;);</span>
+<span class="fc" id="L313">        addSimpleField(rightParagraph, &quot;NUMPAGES&quot;, &quot;1&quot;, 8, MUTED);</span>
+<span class="fc" id="L314">        setTopBorder(leftParagraph, LINE, 4);</span>
+<span class="fc" id="L315">        setTopBorder(rightParagraph, LINE, 4);</span>
+<span class="fc" id="L316">    }</span>
+
+    private void renderTitlePage(
+            XWPFDocument document,
+            DecisionRationaleReport report,
+            DecisionReportLabels labels) {
+<span class="fc" id="L322">        addAccentBar(document);</span>
+<span class="fc" id="L323">        spacer(document, 20);</span>
+<span class="fc" id="L324">        XWPFParagraph eyebrow = document.createParagraph();</span>
+<span class="fc" id="L325">        eyebrow.setSpacingAfter(120);</span>
+<span class="fc" id="L326">        XWPFRun eyebrowRun = eyebrow.createRun();</span>
+<span class="fc" id="L327">        eyebrowRun.setText(labels.evidenceEyebrow());</span>
+<span class="fc" id="L328">        eyebrowRun.setFontFamily(FONT);</span>
+<span class="fc" id="L329">        eyebrowRun.setFontSize(10);</span>
+<span class="fc" id="L330">        eyebrowRun.setBold(true);</span>
+<span class="fc" id="L331">        eyebrowRun.setColor(TEAL);</span>
+<span class="fc" id="L332">        eyebrowRun.setCharacterSpacing(25);</span>
+
+<span class="fc" id="L334">        XWPFParagraph title = document.createParagraph();</span>
+<span class="fc" id="L335">        title.setStyle(&quot;Title&quot;);</span>
+<span class="fc" id="L336">        title.setSpacingBefore(0);</span>
+<span class="fc" id="L337">        title.setSpacingAfter(120);</span>
+<span class="fc" id="L338">        XWPFRun titleRun = title.createRun();</span>
+<span class="fc" id="L339">        titleRun.setText(report.title());</span>
+<span class="fc" id="L340">        titleRun.setFontFamily(FONT);</span>
+<span class="fc" id="L341">        titleRun.setFontSize(31);</span>
+<span class="fc" id="L342">        titleRun.setBold(true);</span>
+<span class="fc" id="L343">        titleRun.setColor(NAVY);</span>
+
+<span class="fc" id="L345">        XWPFParagraph subtitle = document.createParagraph();</span>
+<span class="fc" id="L346">        subtitle.setSpacingAfter(240);</span>
+<span class="fc" id="L347">        XWPFRun subtitleRun = subtitle.createRun();</span>
+<span class="fc" id="L348">        subtitleRun.setText(labels.subtitle());</span>
+<span class="fc" id="L349">        subtitleRun.setFontFamily(FONT);</span>
+<span class="fc" id="L350">        subtitleRun.setFontSize(14);</span>
+<span class="fc" id="L351">        subtitleRun.setColor(MUTED);</span>
+
+<span class="fc" id="L353">        XWPFTable statusTable = document.createTable(1, 1);</span>
+<span class="fc" id="L354">        statusTable.setWidth(&quot;42%&quot;);</span>
+<span class="fc" id="L355">        removeTableBorders(statusTable);</span>
+<span class="fc" id="L356">        XWPFTableCell statusCell = statusTable.getRow(0).getCell(0);</span>
+<span class="fc bfc" id="L357" title="All 2 branches covered.">        shade(statusCell, report.status() == DecisionRationaleReport.ReportStatus.DRAFT_INCOMPLETE</span>
+<span class="pc bpc" id="L358" title="1 of 2 branches missed.">                || report.status() == DecisionRationaleReport.ReportStatus.NO_RESULT</span>
+<span class="fc" id="L359">                ? WARNING : LIGHT_TEAL);</span>
+<span class="fc" id="L360">        setCellMargins(statusCell, 100, 130, 100, 130);</span>
+<span class="fc" id="L361">        setCellText(statusCell, statusLabel(report, labels), 10, true,</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">                report.status() == DecisionRationaleReport.ReportStatus.DRAFT_INCOMPLETE</span>
+<span class="pc bpc" id="L363" title="1 of 2 branches missed.">                        || report.status() == DecisionRationaleReport.ReportStatus.NO_RESULT</span>
+<span class="fc" id="L364">                        ? &quot;745400&quot; : TEAL, ParagraphAlignment.CENTER);</span>
+
+<span class="fc" id="L366">        spacer(document, 18);</span>
+<span class="fc" id="L367">        addLabel(document, labels.requirement());</span>
+<span class="fc" id="L368">        XWPFTable requirement = document.createTable(1, 1);</span>
+<span class="fc" id="L369">        requirement.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L370">        XWPFTableCell requirementCell = requirement.getRow(0).getCell(0);</span>
+<span class="fc" id="L371">        shade(requirementCell, LIGHT_GRAY);</span>
+<span class="fc" id="L372">        setCellMargins(requirementCell, 180, 220, 180, 220);</span>
+<span class="fc" id="L373">        setLeftCellBorder(requirementCell, TEAL, 22);</span>
+<span class="fc" id="L374">        clearCell(requirementCell);</span>
+<span class="fc" id="L375">        RequirementReportText.write(report.requirement(), () -&gt; {</span>
+<span class="fc" id="L376">            var paragraph = requirementCell.addParagraph();</span>
+<span class="fc" id="L377">            paragraph.setSpacingAfter(80);</span>
+<span class="fc" id="L378">            return paragraph;</span>
+        }, 11);
+<span class="pc bpc" id="L380" title="1 of 2 branches missed.">        if (requirementCell.getParagraphs().isEmpty()) requirementCell.addParagraph();</span>
+
+<span class="fc" id="L382">        addBodyParagraph(document, labels.analysisSnapshot() + &quot;: &quot; + report.metadata().analysisSnapshotId(), true);</span>
+<span class="fc" id="L383">    }</span>
+
+    private void renderTitleEvidence(XWPFDocument document, DecisionRationaleReport report, DecisionReportLabels labels) {
+<span class="fc" id="L386">        spacer(document, 18);</span>
+<span class="fc" id="L387">        addLabel(document, labels.taxonomyBasis());</span>
+<span class="fc" id="L388">        XWPFTable metadata = document.createTable(1, 2);</span>
+<span class="fc" id="L389">        metadata.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L390">        metadata.setTableAlignment(TableRowAlign.CENTER);</span>
+<span class="fc" id="L391">        setMetadataRow(metadata.getRow(0), labels.dataVersion(),</span>
+<span class="fc" id="L392">                report.metadata().taxonomyDataVersion());</span>
+<span class="fc" id="L393">        addMetadataRow(metadata, labels.sourceFile(), report.metadata().taxonomyCatalogueFile());</span>
+<span class="fc" id="L394">        addMetadataRow(metadata, labels.sourceDigest(), report.metadata().taxonomyCatalogueResourceSha256());</span>
+<span class="fc" id="L395">        addMetadataRow(metadata, labels.dataDigest(), report.metadata().taxonomyDataFingerprintSha256());</span>
+<span class="fc" id="L396">        addMetadataRow(metadata, labels.hierarchyEvidence(),</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">                report.metadata().hierarchyFromImmutableSnapshot()</span>
+<span class="fc" id="L398">                        ? labels.frozenHierarchy() : labels.liveHierarchy());</span>
+<span class="fc" id="L399">        addMetadataRow(metadata, labels.nodes(), report.metadata().taxonomyNodeCount()</span>
+<span class="fc" id="L400">                + &quot; / &quot; + report.metadata().taxonomyRootCount());</span>
+
+<span class="fc" id="L402">        spacer(document, 12);</span>
+<span class="fc" id="L403">        addLabel(document, labels.provenance());</span>
+<span class="fc" id="L404">        XWPFTable provenance = document.createTable(1, 2);</span>
+<span class="fc" id="L405">        provenance.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L406">        provenance.setTableAlignment(TableRowAlign.CENTER);</span>
+<span class="fc" id="L407">        setMetadataRow(provenance.getRow(0), labels.generatedAt(),</span>
+<span class="fc" id="L408">                formatInstant(report.metadata().generatedAt(), report.metadata().reportTimeZone()));</span>
+<span class="fc" id="L409">        addMetadataRow(provenance, labels.generatedBy(), report.metadata().generatedBy());</span>
+<span class="fc" id="L410">        addMetadataRow(provenance, labels.applicationVersion(),</span>
+<span class="fc" id="L411">                report.metadata().taxonomyApplicationVersion());</span>
+<span class="fc" id="L412">        addMetadataRow(provenance, labels.buildCommit(), report.metadata().taxonomyBuildCommit());</span>
+<span class="fc" id="L413">        addMetadataRow(provenance, labels.repository(), report.metadata().repositoryId());</span>
+<span class="fc" id="L414">        addMetadataRow(provenance, labels.workspace(), report.metadata().workspaceId());</span>
+<span class="fc" id="L415">        addMetadataRow(provenance, labels.branch(), report.metadata().branch());</span>
+<span class="fc" id="L416">        addMetadataRow(provenance, labels.basedOnCommit(), report.metadata().basedOnCommit());</span>
+<span class="fc" id="L417">        addMetadataRow(provenance, labels.analysisProvider(), report.metadata().analysisProvider());</span>
+<span class="fc" id="L418">        addMetadataRow(provenance, labels.analysisModel(), labels.modelName(report.metadata().analysisModel()));</span>
+<span class="fc" id="L419">        addMetadataRow(provenance, labels.analysisSnapshot(), report.metadata().analysisSnapshotId());</span>
+<span class="fc" id="L420">        addMetadataRow(provenance, labels.requirementVersion(), requirementVersion(report, labels));</span>
+<span class="fc" id="L421">        addMetadataRow(provenance, labels.analysisCreatedAt(),</span>
+<span class="fc" id="L422">                formatInstant(report.metadata().analysisCreatedAt(), report.metadata().reportTimeZone()));</span>
+<span class="fc" id="L423">        addMetadataRow(provenance, labels.analysisCreatedBy(), report.metadata().analysisCreatedBy());</span>
+<span class="fc" id="L424">        addMetadataRow(provenance, labels.analysisDigest(),</span>
+<span class="fc" id="L425">                report.metadata().analysisSnapshotFingerprintSha256());</span>
+<span class="fc" id="L426">        addMetadataRow(provenance, labels.analysisStatus(), labels.analysisState(report.metadata().analysisStatus()));</span>
+<span class="fc" id="L427">        addMetadataRow(provenance, labels.analysisDuration(), labels.durationMillis(report.metadata().analysisDurationMillis()));</span>
+
+
+<span class="fc" id="L430">    }</span>
+
+    private void renderExecutiveSummary(
+            XWPFDocument document,
+            DecisionRationaleReport report,
+            DecisionReportLabels labels) {
+<span class="pc bpc" id="L436" title="1 of 4 branches missed.">        if (report.executiveSummary().leadingLeaf() == null &amp;&amp; report.executiveSummary().path().isEmpty()) return;</span>
+<span class="fc bfc" id="L437" title="All 2 branches covered.">        new WordDocumentWriter(document, labels).heading(labels.german()</span>
+<span class="fc" id="L438">                ? &quot;Gespeicherte übergreifende Zusammenfassung&quot; : &quot;Recorded overall summary&quot;, 2, null);</span>
+
+<span class="fc" id="L440">        LeafCandidate leading = report.executiveSummary().leadingLeaf();</span>
+<span class="pc bpc" id="L441" title="1 of 2 branches missed.">        if (leading != null) {</span>
+<span class="fc" id="L442">            XWPFTable banner = document.createTable(1, 2);</span>
+<span class="fc" id="L443">            banner.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L444">            removeTableBorders(banner);</span>
+<span class="fc" id="L445">            XWPFTableCell textCell = banner.getRow(0).getCell(0);</span>
+<span class="fc" id="L446">            XWPFTableCell scoreCell = banner.getRow(0).getCell(1);</span>
+<span class="fc" id="L447">            shade(textCell, NAVY);</span>
+<span class="fc" id="L448">            shade(scoreCell, TEAL);</span>
+<span class="fc" id="L449">            setCellMargins(textCell, 180, 220, 180, 220);</span>
+<span class="fc" id="L450">            setCellMargins(scoreCell, 180, 150, 180, 150);</span>
+<span class="fc" id="L451">            clearCell(textCell);</span>
+<span class="fc" id="L452">            XWPFParagraph p = textCell.addParagraph();</span>
+<span class="fc" id="L453">            p.setSpacingAfter(40);</span>
+<span class="fc" id="L454">            XWPFRun label = p.createRun();</span>
+<span class="fc" id="L455">            label.setText(labels.leadingLeaf().toUpperCase(Locale.ROOT));</span>
+<span class="fc" id="L456">            label.setFontFamily(FONT);</span>
+<span class="fc" id="L457">            label.setFontSize(8);</span>
+<span class="fc" id="L458">            label.setBold(true);</span>
+<span class="fc" id="L459">            label.setColor(&quot;8DE0DD&quot;);</span>
+<span class="fc" id="L460">            XWPFRun name = p.createRun();</span>
+<span class="fc" id="L461">            name.addBreak();</span>
+<span class="fc" id="L462">            name.setText(leading.code() + &quot; · &quot; + leading.title());</span>
+<span class="fc" id="L463">            name.setFontFamily(FONT);</span>
+<span class="fc" id="L464">            name.setFontSize(14);</span>
+<span class="fc" id="L465">            name.setBold(true);</span>
+<span class="fc" id="L466">            name.setColor(&quot;FFFFFF&quot;);</span>
+<span class="fc" id="L467">            XWPFRun root = p.createRun();</span>
+<span class="fc" id="L468">            root.addBreak();</span>
+<span class="fc" id="L469">            root.setText(leading.taxonomyRoot());</span>
+<span class="fc" id="L470">            root.setFontFamily(FONT);</span>
+<span class="fc" id="L471">            root.setFontSize(9);</span>
+<span class="fc" id="L472">            root.setColor(&quot;DCE7EF&quot;);</span>
+<span class="fc" id="L473">            setCellText(scoreCell, leading.score() + &quot; %&quot;, 24, true, &quot;FFFFFF&quot;,</span>
+                    ParagraphAlignment.CENTER);
+<span class="fc" id="L475">            scoreCell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);</span>
+        }
+
+<span class="pc bpc" id="L478" title="1 of 2 branches missed.">        if (!report.executiveSummary().path().isEmpty()) {</span>
+<span class="fc" id="L479">        addHeading(document, labels.highestPath(), 2, false);</span>
+<span class="fc" id="L480">        XWPFTable pathTable = document.createTable(1, 5);</span>
+<span class="fc" id="L481">        RationaleIndex reasons = new RationaleIndex();</span>
+<span class="fc" id="L482">        setHeaderRow(pathTable.getRow(0), new String[]{</span>
+<span class="fc" id="L483">                labels.step(), labels.node(), labels.score(), labels.localShare(), labels.rationale()});</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">        for (PathStep step : report.executiveSummary().path()) {</span>
+<span class="fc" id="L485">            XWPFTableRow row = pathTable.createRow();</span>
+<span class="fc" id="L486">            setCellText(row.getCell(0), String.valueOf(step.position()), 8, false, NAVY, ParagraphAlignment.CENTER);</span>
+<span class="fc" id="L487">            setCodeAndName(row.getCell(1), step.code(), step.title());</span>
+<span class="fc" id="L488">            setCellText(row.getCell(2), score(step.absoluteScore()), 8, true, NAVY, ParagraphAlignment.CENTER);</span>
+<span class="fc" id="L489">            setCellText(row.getCell(3), percent(step.localSharePercent()), 8, false, NAVY, ParagraphAlignment.CENTER);</span>
+<span class="fc" id="L490">            setCellText(row.getCell(4), reasons.reference(step.code(), step.reason(), step.reasonSource()),</span>
+                    8, false, NAVY, ParagraphAlignment.LEFT);
+<span class="fc bfc" id="L492" title="All 2 branches covered.">            styleDataRow(row, step.position() % 2 == 0 ? LIGHT_GRAY : &quot;FFFFFF&quot;);</span>
+<span class="fc" id="L493">        }</span>
+<span class="fc" id="L494">        tableWidths(pathTable, 8, 46, 13, 18, 15);</span>
+<span class="fc" id="L495">        reasons.render(document, labels);</span>
+        }
+
+<span class="fc" id="L498">    }</span>
+
+    private void renderChapters(
+            XWPFDocument document,
+            DecisionRationaleReport report,
+            DecisionReportLabels labels,
+            DecisionNodeEvidence evidence) throws Exception {
+<span class="fc" id="L505">        addSectionHeading(document, &quot;02&quot;, labels.decisionChapters());</span>
+<span class="fc" id="L506">        new WordDocumentWriter(document,labels).bookmark(document.getParagraphs().getLast(),&quot;decision_chapters&quot;);</span>
+<span class="fc bfc" id="L507" title="All 2 branches covered.">        addBodyParagraph(document, labels.german()</span>
+<span class="fc" id="L508">                ? &quot;Jedes Kapitel zeigt die Auswahl auf einer Katalogebene und die Bewertungen ihrer direkten Kinder. Sämtliche direkten Kinder bleiben als geprüfte oder noch ungeprüfte Alternativen sichtbar.&quot;</span>
+<span class="fc" id="L509">                : &quot;Each chapter shows the selection at one catalogue level and the assessments of its direct children. All direct children remain visible as evaluated or unevaluated alternatives.&quot;, false);</span>
+
+<span class="fc" id="L511">        var owners = report.scope().decisionTree().responsibilitiesByCode();</span>
+<span class="fc bfc" id="L512" title="All 2 branches covered.">        for (int chapterIndex = 0; chapterIndex &lt; report.chapters().size(); chapterIndex++) {</span>
+<span class="fc" id="L513">            DecisionChapter chapter = report.chapters().get(chapterIndex);</span>
+<span class="fc" id="L514">            addChapterHeading(document, chapter, labels);</span>
+<span class="pc bpc" id="L515" title="1 of 4 branches missed.">            if (chapter.parentDescription() != null &amp;&amp; !chapter.parentDescription().isBlank()) {</span>
+<span class="fc" id="L516">                addBodyParagraph(document, chapter.parentDescription(), true);</span>
+            }
+
+<span class="fc" id="L519">            var writer = new WordDocumentWriter(document, labels);</span>
+<span class="fc" id="L520">            var chapterTree = DecisionTreeOverview.from(List.of(chapter)).withResponsibilities(owners);</span>
+<span class="fc" id="L521">            var panels = new DecisionTreeFigureRenderer().renderChapter(chapterTree, report.languageTag(), writer.decisionFigureWidth());</span>
+<span class="fc bfc" id="L522" title="All 2 branches covered.">            for (int panelIndex = 0; panelIndex &lt; panels.size(); panelIndex++) {</span>
+<span class="fc" id="L523">                var panel = panels.get(panelIndex);</span>
+<span class="fc" id="L524">                String caption = labels.parentNode() + &quot; &quot; + chapter.parentCode() + &quot; · &quot; + (panelIndex + 1) + &quot;/&quot; + panels.size();</span>
+<span class="fc" id="L525">                writer.decisionPicture(panel.png(), &quot;decision-&quot; + chapter.number() + &quot;-&quot; + panelIndex,</span>
+<span class="fc" id="L526">                        caption, panel.description(), panel.width(), panel.height());</span>
+<span class="fc" id="L527">                writer.caption(caption, true);</span>
+            }
+<span class="fc" id="L529">            var node = evidence.node(chapter.parentCode());</span>
+<span class="pc bpc" id="L530" title="2 of 4 branches missed.">            if (report.scope().options().includes(DecisionReportOptions.Section.TREE) &amp;&amp; node != null</span>
+<span class="pc bpc" id="L531" title="1 of 6 branches missed.">                    &amp;&amp; report.scope().decisionTree().rows().stream().anyMatch(row -&gt; row.depth() == 0 &amp;&amp; row.code().equals(node.root())))</span>
+<span class="fc" id="L532">                writer.link(writer.paragraph(&quot;&quot;), DecisionNodeEvidence.rootBookmark(node.root()),</span>
+<span class="fc bfc" id="L533" title="All 2 branches covered.">                        labels.german() ? &quot;Zurück zum Wurzelbaum&quot; : &quot;Back to root tree&quot;);</span>
+
+<span class="fc" id="L535">            addRationaleBox(document, labels.decisionResult(), chapter.decisionSummary(), PALE_BLUE);</span>
+<span class="fc" id="L536">            addRationaleBox(document, labels.comparison(), chapter.comparativeRationale(), LIGHT_TEAL);</span>
+<span class="fc" id="L537">            addHeading(document, labels.alternatives() + &quot; · &quot; + chapter.parentCode(), 3, false);</span>
+<span class="fc" id="L538">            addChildTable(document, chapter, labels, evidence);</span>
+<span class="fc bfc" id="L539" title="All 2 branches covered.">            if (!chapter.complete()) {</span>
+<span class="fc" id="L540">                addWarningBox(document,</span>
+<span class="fc bfc" id="L541" title="All 2 branches covered.">                        labels.german() ? &quot;Unvollständige Entscheidung&quot; : &quot;Incomplete decision&quot;,</span>
+<span class="fc bfc" id="L542" title="All 2 branches covered.">                        List.of((labels.german()</span>
+<span class="fc" id="L543">                                ? &quot;Nicht bewertete direkte Kinder: &quot;</span>
+<span class="fc" id="L544">                                : &quot;Unevaluated direct children: &quot;)</span>
+<span class="fc" id="L545">                                + String.join(&quot;, &quot;, chapter.missingChildCodes())));</span>
+            }
+        }
+<span class="fc" id="L548">    }</span>
+
+    private void renderAppendix(
+            XWPFDocument document,
+            DecisionRationaleReport report,
+            DecisionReportLabels labels) {
+<span class="fc" id="L554">        new WordDocumentWriter(document, labels).heading(labels.appendix(), 1, &quot;decision_evidence&quot;);</span>
+<span class="pc bpc" id="L555" title="3 of 4 branches missed.">        if (report.scope().decisionTree().candidateReview() == null || !report.leadingLeaves().isEmpty()) addHeading(document, labels.leadingLeaves(), 2, false);</span>
+<span class="fc bfc" id="L556" title="All 2 branches covered.">        if (report.leadingLeaves().isEmpty()) {</span>
+<span class="pc bpc" id="L557" title="1 of 2 branches missed.">            if (report.scope().decisionTree().candidateReview() == null)</span>
+<span class="fc" id="L558">            addBodyParagraph(document, labels.emptyLeafRanking(), false);</span>
+        } else {
+<span class="fc" id="L560">            XWPFTable leafTable = document.createTable(1, 5);</span>
+<span class="fc" id="L561">            RationaleIndex reasons = new RationaleIndex();</span>
+<span class="fc" id="L562">            setHeaderRow(leafTable.getRow(0), new String[]{</span>
+<span class="fc" id="L563">                    labels.rank(), labels.node(), labels.score(), labels.hierarchyPath(), labels.rationale()});</span>
+<span class="fc" id="L564">            int rank = 1;</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">            for (LeafCandidate leaf : report.leadingLeaves()) {</span>
+<span class="fc" id="L566">                XWPFTableRow row = leafTable.createRow();</span>
+<span class="fc" id="L567">                setCellText(row.getCell(0), String.valueOf(rank), 8, false, NAVY, ParagraphAlignment.CENTER);</span>
+<span class="fc" id="L568">                setCodeAndName(row.getCell(1), leaf.code(), leaf.title());</span>
+<span class="fc" id="L569">                setCellText(row.getCell(2), leaf.score() + &quot; %&quot;, 8, true, NAVY, ParagraphAlignment.CENTER);</span>
+<span class="fc" id="L570">                setCellText(row.getCell(3), leaf.taxonomyRoot() + &quot; · &quot; + leaf.hierarchyPath(), 8, false, NAVY, ParagraphAlignment.LEFT);</span>
+<span class="fc" id="L571">                setCellText(row.getCell(4), reasons.reference(leaf.code(), leaf.reason(), leaf.reasonSource()),</span>
+                        8, false, NAVY, ParagraphAlignment.LEFT);
+<span class="fc bfc" id="L573" title="All 2 branches covered.">                styleDataRow(row, rank % 2 == 0 ? LIGHT_GRAY : &quot;FFFFFF&quot;);</span>
+<span class="fc" id="L574">                rank++;</span>
+<span class="fc" id="L575">            }</span>
+<span class="fc" id="L576">            tableWidths(leafTable, 7, 31, 12, 36, 14);</span>
+<span class="fc" id="L577">            reasons.render(document, labels);</span>
+        }
+
+<span class="fc" id="L580">        addHeading(document, labels.taxonomyBasis(), 2, false);</span>
+<span class="fc" id="L581">        XWPFTable evidence = document.createTable(1, 2);</span>
+<span class="fc" id="L582">        evidence.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L583">        setMetadataRow(evidence.getRow(0), labels.catalogue(),</span>
+<span class="fc" id="L584">                report.metadata().taxonomyDataSource());</span>
+<span class="fc" id="L585">        addMetadataRow(evidence, labels.dataVersion(), report.metadata().taxonomyDataVersion());</span>
+<span class="fc" id="L586">        addMetadataRow(evidence, labels.sourceFile(), report.metadata().taxonomyCatalogueFile());</span>
+<span class="fc" id="L587">        addMetadataRow(evidence, labels.sourceDigest(), report.metadata().taxonomyCatalogueResourceSha256());</span>
+<span class="fc" id="L588">        addMetadataRow(evidence, labels.dataDigest(), report.metadata().taxonomyDataFingerprintSha256());</span>
+<span class="fc" id="L589">        addMetadataRow(evidence, labels.recordedTaxonomyDigest(),</span>
+<span class="fc" id="L590">                report.metadata().recordedTaxonomyFingerprintSha256());</span>
+<span class="fc" id="L591">        addMetadataRow(evidence, labels.promptDigest(), report.metadata().promptFingerprintSha256());</span>
+<span class="fc" id="L592">        addMetadataRow(evidence, labels.analysisDigest(),</span>
+<span class="fc" id="L593">                report.metadata().analysisSnapshotFingerprintSha256());</span>
+<span class="fc" id="L594">        addMetadataRow(evidence, labels.analysisSnapshot(), report.metadata().analysisSnapshotId());</span>
+<span class="fc" id="L595">        addMetadataRow(evidence, labels.requirementVersion(), requirementVersion(report, labels));</span>
+<span class="fc" id="L596">        addMetadataRow(evidence, labels.analysisCreatedAt(),</span>
+<span class="fc" id="L597">                formatInstant(report.metadata().analysisCreatedAt(), report.metadata().reportTimeZone()));</span>
+<span class="fc" id="L598">        addMetadataRow(evidence, labels.analysisCreatedBy(), report.metadata().analysisCreatedBy());</span>
+<span class="fc" id="L599">        addMetadataRow(evidence, labels.repository(), report.metadata().repositoryId());</span>
+<span class="fc" id="L600">        addMetadataRow(evidence, labels.workspace(), report.metadata().workspaceId());</span>
+<span class="fc" id="L601">        addMetadataRow(evidence, labels.branch(), report.metadata().branch());</span>
+<span class="fc" id="L602">        addMetadataRow(evidence, labels.basedOnCommit(), report.metadata().basedOnCommit());</span>
+<span class="fc" id="L603">        addMetadataRow(evidence, labels.analysisProvider(), report.metadata().analysisProvider());</span>
+<span class="fc" id="L604">        addMetadataRow(evidence, labels.analysisModel(), labels.modelName(report.metadata().analysisModel()));</span>
+<span class="fc" id="L605">        addMetadataRow(evidence, labels.analysisStatus(), labels.analysisState(report.metadata().analysisStatus()));</span>
+<span class="fc" id="L606">        addMetadataRow(evidence, labels.analysisDuration(), labels.durationMillis(report.metadata().analysisDurationMillis()));</span>
+<span class="fc" id="L607">        var review = report.scope().decisionTree().candidateReview();</span>
+<span class="pc bpc" id="L608" title="1 of 2 branches missed.">        if (review == null) addMetadataRow(evidence, labels.decisionTreeCompleteness(), percent(report.metadata().completenessPercent()));</span>
+<span class="nc" id="L609">        else addMetadataRow(evidence, labels.candidateReview(), review.summary(labels.german()));</span>
+<span class="fc" id="L610">        tableWidths(evidence, 44, 56);</span>
+<span class="fc" id="L611">        evidence.getRows().forEach(row -&gt; row.getTableCells().forEach(cell -&gt;</span>
+<span class="fc" id="L612">                setCellMargins(cell, 28, 110, 28, 110)));</span>
+
+<span class="pc bpc" id="L614" title="1 of 2 branches missed.">        if (!report.discrepancies().isEmpty()) {</span>
+<span class="nc" id="L615">            addHeading(document,</span>
+<span class="nc bnc" id="L616" title="All 2 branches missed.">                    labels.german() ? &quot;Dokumentierte Bewertungsabweichungen&quot;</span>
+<span class="nc" id="L617">                            : &quot;Documented scoring discrepancies&quot;,</span>
+                    2,
+                    false);
+<span class="nc bnc" id="L620" title="All 2 branches missed.">            for (Object discrepancy : report.discrepancies()) {</span>
+<span class="nc" id="L621">                addBullet(document, String.valueOf(discrepancy));</span>
+<span class="nc" id="L622">            }</span>
+        }
+<span class="fc" id="L624">    }</span>
+
+    private void addChapterHeading(
+            XWPFDocument document,
+            DecisionChapter chapter,
+            DecisionReportLabels labels) {
+<span class="fc" id="L630">        var writer=new WordDocumentWriter(document,labels);</span>
+<span class="fc" id="L631">        writer.heading(labels.chapter()+&quot; &quot;+chapter.number()+&quot; · &quot;+chapter.parentCode()+&quot; · &quot;+chapter.parentTitle(),2,DecisionTreeOverview.bookmark(chapter));</span>
+<span class="pc bpc" id="L632" title="1 of 2 branches missed.">        writer.paragraph(labels.parentScore()+&quot;: &quot;+(chapter.parentScore()==null?labels.notEvaluated():score(chapter.parentScore())));</span>
+<span class="fc" id="L633">    }</span>
+
+    private void addChildTable(
+            XWPFDocument document,
+            DecisionChapter chapter,
+            DecisionReportLabels labels,
+            DecisionNodeEvidence evidence) {
+<span class="fc" id="L640">        XWPFTable table = document.createTable(1, 6);</span>
+<span class="fc" id="L641">        RationaleIndex reasons = new RationaleIndex();</span>
+<span class="fc" id="L642">        table.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L643">        setHeaderRow(table.getRow(0), new String[]{</span>
+<span class="fc" id="L644">                labels.rank(), labels.node(), labels.score(), labels.localShare(),</span>
+<span class="fc" id="L645">                labels.disposition(), labels.rationale()</span>
+        });
+<span class="fc" id="L647">        int rowNumber = 0;</span>
+<span class="fc bfc" id="L648" title="All 2 branches covered.">        for (ChildDecision child : chapter.children()) {</span>
+<span class="fc" id="L649">            XWPFTableRow row = table.createRow();</span>
+<span class="fc bfc" id="L650" title="All 2 branches covered.">            setCellText(row.getCell(0), child.rank() == null ? &quot;—&quot; : child.rank().toString(),</span>
+                    7, false, NAVY, ParagraphAlignment.CENTER);
+<span class="fc" id="L652">            setCodeAndName(row.getCell(1), child.code(), child.title());</span>
+<span class="fc" id="L653">            setCellText(row.getCell(2), score(child.absoluteScore()), 7, true, NAVY,</span>
+                    ParagraphAlignment.CENTER);
+<span class="fc" id="L655">            setCellText(row.getCell(3), percent(child.localSharePercent()), 7, false, NAVY,</span>
+                    ParagraphAlignment.CENTER);
+<span class="fc" id="L657">            setCellText(row.getCell(4), disposition(child, labels), 7, false, NAVY,</span>
+                    ParagraphAlignment.LEFT);
+<span class="pc bpc" id="L659" title="1 of 4 branches missed.">            if (child.reason() == null || child.reason().isBlank()) {</span>
+<span class="fc" id="L660">                setCellText(row.getCell(5), labels.missingReason(), 8, false, NAVY, ParagraphAlignment.LEFT);</span>
+<span class="fc bfc" id="L661" title="All 2 branches covered.">            } else if (evidence.matches(child.code(), child.reason(), child.reasonSource())) {</span>
+<span class="fc" id="L662">                var writer = new WordDocumentWriter(document, labels);</span>
+<span class="fc" id="L663">                writer.link(row.getCell(5).getParagraphs().getFirst(), DecisionNodeEvidence.reasonBookmark(child.code()), child.code());</span>
+<span class="fc" id="L664">            } else setCellText(row.getCell(5), reasons.reference(child.code(), child.reason(), child.reasonSource()),</span>
+                    8, false, NAVY, ParagraphAlignment.LEFT);
+            String fill;
+<span class="fc bfc" id="L667" title="All 2 branches covered.">            if (child.leadingSibling()) {</span>
+<span class="fc" id="L668">                fill = LIGHT_TEAL;</span>
+<span class="fc bfc" id="L669" title="All 2 branches covered.">            } else if (child.disposition() == DecisionRationaleReport.Disposition.REJECTED</span>
+<span class="fc bfc" id="L670" title="All 2 branches covered.">                    || child.disposition() == DecisionRationaleReport.Disposition.NOT_EVALUATED) {</span>
+<span class="fc" id="L671">                fill = LIGHT_GRAY;</span>
+            } else {
+<span class="fc bfc" id="L673" title="All 2 branches covered.">                fill = rowNumber % 2 == 0 ? &quot;FFFFFF&quot; : &quot;F8FAFB&quot;;</span>
+            }
+<span class="fc" id="L675">            styleDataRow(row, fill);</span>
+<span class="fc" id="L676">            rowNumber++;</span>
+<span class="fc" id="L677">        }</span>
+<span class="fc" id="L678">        tableWidths(table, 7, 30, 12, 14, 23, 14);</span>
+<span class="fc" id="L679">        reasons.render(document, labels);</span>
+<span class="fc" id="L680">    }</span>
+
+    private void addAccentBar(XWPFDocument document) {
+<span class="fc" id="L683">        XWPFTable bar = document.createTable(1, 2);</span>
+<span class="fc" id="L684">        bar.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L685">        removeTableBorders(bar);</span>
+<span class="fc" id="L686">        shade(bar.getRow(0).getCell(0), NAVY);</span>
+<span class="fc" id="L687">        shade(bar.getRow(0).getCell(1), TEAL);</span>
+<span class="fc" id="L688">        bar.getRow(0).getCell(0).setWidth(&quot;72%&quot;);</span>
+<span class="fc" id="L689">        bar.getRow(0).getCell(1).setWidth(&quot;28%&quot;);</span>
+<span class="fc" id="L690">        setCellMargins(bar.getRow(0).getCell(0), 40, 0, 40, 0);</span>
+<span class="fc" id="L691">        setCellMargins(bar.getRow(0).getCell(1), 40, 0, 40, 0);</span>
+<span class="fc" id="L692">        clearCell(bar.getRow(0).getCell(0));</span>
+<span class="fc" id="L693">        clearCell(bar.getRow(0).getCell(1));</span>
+        // Word table cells must contain at least one paragraph.
+<span class="fc" id="L695">        bar.getRow(0).getCell(0).addParagraph().setSpacingAfter(0);</span>
+<span class="fc" id="L696">        bar.getRow(0).getCell(1).addParagraph().setSpacingAfter(0);</span>
+<span class="fc" id="L697">    }</span>
+
+    private void addSectionHeading(XWPFDocument document, String number, String title) {
+<span class="fc" id="L700">        XWPFParagraph kicker = document.createParagraph();</span>
+<span class="fc" id="L701">        kicker.setSpacingAfter(20);</span>
+<span class="fc" id="L702">        kicker.setPageBreak(true);</span>
+<span class="fc" id="L703">        kicker.setKeepNext(true);</span>
+<span class="fc" id="L704">        XWPFRun kickerRun = kicker.createRun();</span>
+<span class="fc" id="L705">        kickerRun.setText(number);</span>
+<span class="fc" id="L706">        kickerRun.setFontFamily(FONT);</span>
+<span class="fc" id="L707">        kickerRun.setFontSize(10);</span>
+<span class="fc" id="L708">        kickerRun.setBold(true);</span>
+<span class="fc" id="L709">        kickerRun.setColor(TEAL);</span>
+<span class="fc" id="L710">        XWPFParagraph heading = document.createParagraph();</span>
+<span class="fc" id="L711">        heading.setStyle(&quot;Heading1&quot;);</span>
+<span class="fc" id="L712">        heading.setSpacingBefore(0);</span>
+<span class="fc" id="L713">        heading.setKeepNext(true);</span>
+<span class="fc" id="L714">        heading.setSpacingAfter(220);</span>
+<span class="fc" id="L715">        XWPFRun run = heading.createRun();</span>
+<span class="fc" id="L716">        run.setText(title);</span>
+<span class="fc" id="L717">        run.setFontFamily(FONT);</span>
+<span class="fc" id="L718">        run.setFontSize(23);</span>
+<span class="fc" id="L719">        run.setBold(true);</span>
+<span class="fc" id="L720">        run.setColor(NAVY);</span>
+<span class="fc" id="L721">        setBottomBorder(heading, NAVY, 12);</span>
+<span class="fc" id="L722">    }</span>
+
+    private void addHeading(
+            XWPFDocument document,
+            String text,
+            int level,
+            boolean pageBreakBefore) {
+<span class="fc" id="L729">        XWPFParagraph paragraph = document.createParagraph();</span>
+<span class="fc" id="L730">        paragraph.setStyle(&quot;Heading&quot;+level);</span>
+<span class="fc" id="L731">        paragraph.setPageBreak(pageBreakBefore);</span>
+<span class="pc bpc" id="L732" title="1 of 2 branches missed.">        if (paragraph.getCTP().getPPr() == null) {</span>
+<span class="nc" id="L733">            paragraph.getCTP().addNewPPr();</span>
+        }
+<span class="fc" id="L735">        paragraph.setKeepNext(true);</span>
+<span class="fc bfc" id="L736" title="All 2 branches covered.">        paragraph.setSpacingBefore(level == 2 ? 240 : 160);</span>
+<span class="fc" id="L737">        paragraph.setSpacingAfter(100);</span>
+<span class="fc" id="L738">        XWPFRun run = paragraph.createRun();</span>
+<span class="fc" id="L739">        run.setText(text);</span>
+<span class="fc" id="L740">        run.setFontFamily(FONT);</span>
+<span class="fc" id="L741">        run.setBold(true);</span>
+<span class="fc" id="L742">        run.setColor(NAVY);</span>
+<span class="fc bfc" id="L743" title="All 2 branches covered.">        run.setFontSize(level == 2 ? 15 : 12);</span>
+<span class="fc" id="L744">    }</span>
+
+    private void addLabel(XWPFDocument document, String label) {
+<span class="fc" id="L747">        XWPFParagraph paragraph = document.createParagraph();</span>
+<span class="pc bpc" id="L748" title="1 of 2 branches missed.">        if (paragraph.getCTP().getPPr() == null) {</span>
+<span class="fc" id="L749">            paragraph.getCTP().addNewPPr();</span>
+        }
+<span class="fc" id="L751">        paragraph.setKeepNext(true);</span>
+<span class="fc" id="L752">        paragraph.setSpacingBefore(80);</span>
+<span class="fc" id="L753">        paragraph.setSpacingAfter(40);</span>
+<span class="fc" id="L754">        XWPFRun run = paragraph.createRun();</span>
+<span class="fc" id="L755">        run.setText(label.toUpperCase(Locale.ROOT));</span>
+<span class="fc" id="L756">        run.setFontFamily(FONT);</span>
+<span class="fc" id="L757">        run.setFontSize(8);</span>
+<span class="fc" id="L758">        run.setBold(true);</span>
+<span class="fc" id="L759">        run.setColor(TEAL);</span>
+<span class="fc" id="L760">        run.setCharacterSpacing(15);</span>
+<span class="fc" id="L761">    }</span>
+
+    private void addLeadParagraph(XWPFDocument document, String text) {
+<span class="nc" id="L764">        XWPFParagraph paragraph = document.createParagraph();</span>
+<span class="nc" id="L765">        paragraph.setSpacingAfter(180);</span>
+<span class="nc" id="L766">        setLineSpacing(paragraph, 1.15);</span>
+<span class="nc" id="L767">        XWPFRun run = paragraph.createRun();</span>
+<span class="nc" id="L768">        run.setText(text);</span>
+<span class="nc" id="L769">        run.setFontFamily(FONT);</span>
+<span class="nc" id="L770">        run.setFontSize(13);</span>
+<span class="nc" id="L771">        run.setColor(NAVY);</span>
+<span class="nc" id="L772">    }</span>
+
+    private void addBodyParagraph(XWPFDocument document, String text, boolean muted) {
+<span class="fc" id="L775">        XWPFParagraph paragraph = document.createParagraph();</span>
+<span class="fc" id="L776">        paragraph.setSpacingAfter(110);</span>
+<span class="fc" id="L777">        setLineSpacing(paragraph, 1.08);</span>
+<span class="fc" id="L778">        XWPFRun run = paragraph.createRun();</span>
+<span class="pc bpc" id="L779" title="1 of 2 branches missed.">        run.setText(text == null ? &quot;&quot; : text);</span>
+<span class="fc" id="L780">        run.setFontFamily(FONT);</span>
+<span class="fc" id="L781">        run.setFontSize(9);</span>
+<span class="fc bfc" id="L782" title="All 2 branches covered.">        run.setColor(muted ? MUTED : &quot;26303A&quot;);</span>
+<span class="fc" id="L783">    }</span>
+
+    private void addRationaleBox(
+            XWPFDocument document,
+            String heading,
+            String body,
+            String fill) {
+<span class="fc" id="L790">        XWPFTable table = document.createTable(1, 1);</span>
+<span class="fc" id="L791">        table.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L792">        table.getRow(0).setCantSplitRow(true);</span>
+<span class="fc" id="L793">        removeTableBorders(table);</span>
+<span class="fc" id="L794">        XWPFTableCell cell = table.getRow(0).getCell(0);</span>
+<span class="fc" id="L795">        shade(cell, fill);</span>
+<span class="fc" id="L796">        setTopCellBorder(cell, TEAL, 18);</span>
+<span class="fc" id="L797">        setCellMargins(cell, 150, 180, 150, 180);</span>
+<span class="fc" id="L798">        clearCell(cell);</span>
+<span class="fc" id="L799">        XWPFParagraph headingParagraph = cell.addParagraph();</span>
+<span class="fc" id="L800">        headingParagraph.setSpacingAfter(50);</span>
+<span class="fc" id="L801">        headingParagraph.setKeepNext(true);</span>
+<span class="fc" id="L802">        XWPFRun headingRun = headingParagraph.createRun();</span>
+<span class="fc" id="L803">        headingRun.setText(heading);</span>
+<span class="fc" id="L804">        headingRun.setFontFamily(FONT);</span>
+<span class="fc" id="L805">        headingRun.setFontSize(10);</span>
+<span class="fc" id="L806">        headingRun.setBold(true);</span>
+<span class="fc" id="L807">        headingRun.setColor(NAVY);</span>
+<span class="fc" id="L808">        XWPFParagraph bodyParagraph = cell.addParagraph();</span>
+<span class="fc" id="L809">        bodyParagraph.setSpacingAfter(0);</span>
+<span class="fc" id="L810">        XWPFRun bodyRun = bodyParagraph.createRun();</span>
+<span class="fc" id="L811">        bodyRun.setText(body);</span>
+<span class="fc" id="L812">        bodyRun.setFontFamily(FONT);</span>
+<span class="fc" id="L813">        bodyRun.setFontSize(9);</span>
+<span class="fc" id="L814">        bodyRun.setColor(&quot;26303A&quot;);</span>
+<span class="fc" id="L815">        spacer(document, 6);</span>
+<span class="fc" id="L816">    }</span>
+
+    private void addWarningBox(XWPFDocument document, String heading, List&lt;String&gt; warnings) {
+<span class="fc" id="L819">        XWPFTable table = document.createTable(1, 1);</span>
+<span class="fc" id="L820">        table.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L821">        XWPFTableCell cell = table.getRow(0).getCell(0);</span>
+<span class="fc" id="L822">        shade(cell, WARNING);</span>
+<span class="fc" id="L823">        setLeftCellBorder(cell, WARNING_BORDER, 18);</span>
+<span class="fc" id="L824">        setCellMargins(cell, 140, 180, 140, 180);</span>
+<span class="fc" id="L825">        clearCell(cell);</span>
+<span class="fc" id="L826">        XWPFParagraph title = cell.addParagraph();</span>
+<span class="fc" id="L827">        title.setSpacingAfter(50);</span>
+<span class="fc" id="L828">        XWPFRun titleRun = title.createRun();</span>
+<span class="fc" id="L829">        titleRun.setText(heading);</span>
+<span class="fc" id="L830">        titleRun.setFontFamily(FONT);</span>
+<span class="fc" id="L831">        titleRun.setFontSize(10);</span>
+<span class="fc" id="L832">        titleRun.setBold(true);</span>
+<span class="fc" id="L833">        titleRun.setColor(&quot;745400&quot;);</span>
+<span class="fc bfc" id="L834" title="All 2 branches covered.">        for (String warning : warnings) {</span>
+<span class="fc" id="L835">            XWPFParagraph bullet = cell.addParagraph();</span>
+<span class="fc" id="L836">            bullet.setIndentationLeft(220);</span>
+<span class="fc" id="L837">            bullet.setFirstLineIndent(-160);</span>
+<span class="fc" id="L838">            bullet.setSpacingAfter(40);</span>
+<span class="fc" id="L839">            XWPFRun run = bullet.createRun();</span>
+<span class="fc" id="L840">            run.setText(&quot;• &quot; + warning);</span>
+<span class="fc" id="L841">            run.setFontFamily(FONT);</span>
+<span class="fc" id="L842">            run.setFontSize(8);</span>
+<span class="fc" id="L843">            run.setColor(&quot;4F3C00&quot;);</span>
+<span class="fc" id="L844">        }</span>
+<span class="fc" id="L845">    }</span>
+
+    private void addMetadataRow(XWPFTable table, String label, String value) {
+<span class="fc" id="L848">        setMetadataRow(table.createRow(), label, value);</span>
+<span class="fc" id="L849">    }</span>
+
+    private void setMetadataRow(XWPFTableRow row, String label, String value) {
+<span class="fc" id="L852">        setCellText(row.getCell(0), label, 8, true, NAVY, ParagraphAlignment.LEFT);</span>
+<span class="fc" id="L853">        setCellText(row.getCell(1), value, 8, false, &quot;26303A&quot;, ParagraphAlignment.LEFT);</span>
+<span class="fc" id="L854">        shade(row.getCell(0), LIGHT_GRAY);</span>
+<span class="fc" id="L855">        shade(row.getCell(1), &quot;FFFFFF&quot;);</span>
+<span class="fc" id="L856">        setCellMargins(row.getCell(0), 80, 110, 80, 110);</span>
+<span class="fc" id="L857">        setCellMargins(row.getCell(1), 80, 110, 80, 110);</span>
+<span class="fc" id="L858">        setCellBorders(row.getCell(0), LINE, 3);</span>
+<span class="fc" id="L859">        setCellBorders(row.getCell(1), LINE, 3);</span>
+<span class="fc" id="L860">    }</span>
+
+    private void setHeaderRow(XWPFTableRow row, String[] headers) {
+<span class="fc bfc" id="L863" title="All 2 branches covered.">        for (int index = 0; index &lt; headers.length; index++) {</span>
+<span class="fc" id="L864">            XWPFTableCell cell = row.getCell(index);</span>
+<span class="fc" id="L865">            shade(cell, NAVY);</span>
+<span class="fc" id="L866">            setCellMargins(cell, 80, 80, 80, 80);</span>
+<span class="fc" id="L867">            setCellText(cell, headers[index], 7, true, &quot;FFFFFF&quot;, ParagraphAlignment.LEFT);</span>
+        }
+<span class="fc" id="L869">        row.setRepeatHeader(true);</span>
+<span class="fc" id="L870">    }</span>
+
+    private void setCodeAndName(XWPFTableCell cell, String code, String name) {
+<span class="fc" id="L873">        clearCell(cell);</span>
+<span class="fc" id="L874">        XWPFParagraph paragraph = cell.addParagraph();</span>
+<span class="fc" id="L875">        paragraph.setSpacingAfter(0);</span>
+<span class="fc" id="L876">        XWPFRun codeRun = paragraph.createRun();</span>
+<span class="fc" id="L877">        codeRun.setText(code);</span>
+<span class="fc" id="L878">        codeRun.setFontFamily(MONO_FONT);</span>
+<span class="fc" id="L879">        codeRun.setFontSize(8);</span>
+<span class="fc" id="L880">        codeRun.setBold(true);</span>
+<span class="fc" id="L881">        codeRun.setColor(NAVY);</span>
+<span class="fc" id="L882">        XWPFRun nameRun = paragraph.createRun();</span>
+<span class="fc" id="L883">        nameRun.addBreak();</span>
+<span class="fc" id="L884">        nameRun.setText(name);</span>
+<span class="fc" id="L885">        nameRun.setFontFamily(FONT);</span>
+<span class="fc" id="L886">        nameRun.setFontSize(7);</span>
+<span class="fc" id="L887">        nameRun.setColor(MUTED);</span>
+<span class="fc" id="L888">    }</span>
+
+    private void setCellText(
+            XWPFTableCell cell,
+            String value,
+            int fontSize,
+            boolean bold,
+            String color,
+            ParagraphAlignment alignment) {
+<span class="fc" id="L897">        clearCell(cell);</span>
+<span class="fc" id="L898">        XWPFParagraph paragraph = cell.addParagraph();</span>
+<span class="fc" id="L899">        paragraph.setAlignment(alignment);</span>
+<span class="fc" id="L900">        paragraph.setSpacingBefore(0);</span>
+<span class="fc" id="L901">        paragraph.setSpacingAfter(0);</span>
+<span class="fc" id="L902">        XWPFRun run = paragraph.createRun();</span>
+<span class="pc bpc" id="L903" title="2 of 4 branches missed.">        run.setText(value == null || value.isBlank() ? &quot;—&quot; : value);</span>
+<span class="fc" id="L904">        run.setFontFamily(FONT);</span>
+<span class="fc" id="L905">        run.setFontSize(fontSize);</span>
+<span class="fc" id="L906">        run.setBold(bold);</span>
+<span class="fc" id="L907">        run.setColor(color);</span>
+<span class="fc" id="L908">    }</span>
+
+    private void styleDataRow(XWPFTableRow row, String fill) {
+<span class="fc" id="L911">        row.setCantSplitRow(true);</span>
+<span class="fc bfc" id="L912" title="All 2 branches covered.">        for (XWPFTableCell cell : row.getTableCells()) {</span>
+<span class="fc" id="L913">            shade(cell, fill);</span>
+<span class="fc" id="L914">            setCellMargins(cell, 70, 70, 70, 70);</span>
+<span class="fc" id="L915">            setCellBorders(cell, LINE, 2);</span>
+<span class="fc" id="L916">            cell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.TOP);</span>
+<span class="fc" id="L917">        }</span>
+        try {
+<span class="fc" id="L919">            row.setCantSplitRow(true);</span>
+<span class="nc" id="L920">        } catch (Exception ignored) {</span>
+            // Older POI builds may not expose the convenience method.
+<span class="fc" id="L922">        }</span>
+<span class="fc" id="L923">    }</span>
+
+    private void clearCell(XWPFTableCell cell) {
+<span class="fc bfc" id="L926" title="All 2 branches covered.">        while (!cell.getParagraphs().isEmpty()) {</span>
+<span class="fc" id="L927">            cell.removeParagraph(0);</span>
+        }
+<span class="fc" id="L929">    }</span>
+
+    private void shade(XWPFTableCell cell, String color) {
+<span class="pc bpc" id="L932" title="1 of 2 branches missed.">        CTTcPr properties = cell.getCTTc().isSetTcPr()</span>
+<span class="pc" id="L933">                ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();</span>
+<span class="pc bpc" id="L934" title="1 of 2 branches missed.">        CTShd shading = properties.isSetShd() ? properties.getShd() : properties.addNewShd();</span>
+<span class="fc" id="L935">        shading.setFill(color);</span>
+<span class="fc" id="L936">    }</span>
+
+    private void setCellMargins(
+            XWPFTableCell cell,
+            int top,
+            int left,
+            int bottom,
+            int right) {
+<span class="pc bpc" id="L944" title="1 of 2 branches missed.">        CTTcPr properties = cell.getCTTc().isSetTcPr()</span>
+<span class="pc" id="L945">                ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();</span>
+<span class="fc bfc" id="L946" title="All 2 branches covered.">        var margins = properties.isSetTcMar() ? properties.getTcMar() : properties.addNewTcMar();</span>
+<span class="fc bfc" id="L947" title="All 2 branches covered.">        if (!margins.isSetTop()) margins.addNewTop();</span>
+<span class="fc bfc" id="L948" title="All 2 branches covered.">        if (!margins.isSetLeft()) margins.addNewLeft();</span>
+<span class="fc bfc" id="L949" title="All 2 branches covered.">        if (!margins.isSetBottom()) margins.addNewBottom();</span>
+<span class="fc bfc" id="L950" title="All 2 branches covered.">        if (!margins.isSetRight()) margins.addNewRight();</span>
+<span class="fc" id="L951">        margins.getTop().setW(BigInteger.valueOf(top));</span>
+<span class="fc" id="L952">        margins.getLeft().setW(BigInteger.valueOf(left));</span>
+<span class="fc" id="L953">        margins.getBottom().setW(BigInteger.valueOf(bottom));</span>
+<span class="fc" id="L954">        margins.getRight().setW(BigInteger.valueOf(right));</span>
+<span class="fc" id="L955">    }</span>
+
+    private void setCellBorders(XWPFTableCell cell, String color, int size) {
+<span class="pc bpc" id="L958" title="1 of 2 branches missed.">        CTTcPr properties = cell.getCTTc().isSetTcPr()</span>
+<span class="pc" id="L959">                ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();</span>
+<span class="pc bpc" id="L960" title="1 of 2 branches missed.">        var borders = properties.isSetTcBorders()</span>
+<span class="pc" id="L961">                ? properties.getTcBorders() : properties.addNewTcBorders();</span>
+<span class="pc bpc" id="L962" title="1 of 2 branches missed.">        configureBorder(borders.isSetTop() ? borders.getTop() : borders.addNewTop(), color, size);</span>
+<span class="pc bpc" id="L963" title="1 of 2 branches missed.">        configureBorder(borders.isSetBottom() ? borders.getBottom() : borders.addNewBottom(), color, size);</span>
+<span class="pc bpc" id="L964" title="1 of 2 branches missed.">        configureBorder(borders.isSetLeft() ? borders.getLeft() : borders.addNewLeft(), color, size);</span>
+<span class="pc bpc" id="L965" title="1 of 2 branches missed.">        configureBorder(borders.isSetRight() ? borders.getRight() : borders.addNewRight(), color, size);</span>
+<span class="fc" id="L966">    }</span>
+
+    private void setLeftCellBorder(XWPFTableCell cell, String color, int size) {
+<span class="pc bpc" id="L969" title="1 of 2 branches missed.">        CTTcPr properties = cell.getCTTc().isSetTcPr()</span>
+<span class="pc" id="L970">                ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();</span>
+<span class="pc bpc" id="L971" title="1 of 2 branches missed.">        var borders = properties.isSetTcBorders()</span>
+<span class="pc" id="L972">                ? properties.getTcBorders() : properties.addNewTcBorders();</span>
+<span class="pc bpc" id="L973" title="1 of 2 branches missed.">        configureBorder(borders.isSetLeft() ? borders.getLeft() : borders.addNewLeft(), color, size);</span>
+<span class="fc" id="L974">    }</span>
+
+    private void setTopCellBorder(XWPFTableCell cell, String color, int size) {
+<span class="pc bpc" id="L977" title="1 of 2 branches missed.">        CTTcPr properties = cell.getCTTc().isSetTcPr()</span>
+<span class="pc" id="L978">                ? cell.getCTTc().getTcPr() : cell.getCTTc().addNewTcPr();</span>
+<span class="pc bpc" id="L979" title="1 of 2 branches missed.">        var borders = properties.isSetTcBorders()</span>
+<span class="pc" id="L980">                ? properties.getTcBorders() : properties.addNewTcBorders();</span>
+<span class="pc bpc" id="L981" title="1 of 2 branches missed.">        configureBorder(borders.isSetTop() ? borders.getTop() : borders.addNewTop(), color, size);</span>
+<span class="fc" id="L982">    }</span>
+
+    private void removeTableBorders(XWPFTable table) {
+<span class="fc" id="L985">        CTTbl tableXml = table.getCTTbl();</span>
+<span class="fc" id="L986">        CTTblPr properties = tableXml.getTblPr();</span>
+<span class="pc bpc" id="L987" title="1 of 2 branches missed.">        if (properties == null) {</span>
+<span class="nc" id="L988">            properties = tableXml.addNewTblPr();</span>
+        }
+<span class="pc bpc" id="L990" title="1 of 2 branches missed.">        CTTblBorders borders = properties.isSetTblBorders()</span>
+<span class="pc" id="L991">                ? properties.getTblBorders() : properties.addNewTblBorders();</span>
+<span class="pc bpc" id="L992" title="1 of 2 branches missed.">        noBorder(borders.isSetTop() ? borders.getTop() : borders.addNewTop());</span>
+<span class="pc bpc" id="L993" title="1 of 2 branches missed.">        noBorder(borders.isSetBottom() ? borders.getBottom() : borders.addNewBottom());</span>
+<span class="pc bpc" id="L994" title="1 of 2 branches missed.">        noBorder(borders.isSetLeft() ? borders.getLeft() : borders.addNewLeft());</span>
+<span class="pc bpc" id="L995" title="1 of 2 branches missed.">        noBorder(borders.isSetRight() ? borders.getRight() : borders.addNewRight());</span>
+<span class="pc bpc" id="L996" title="1 of 2 branches missed.">        noBorder(borders.isSetInsideH() ? borders.getInsideH() : borders.addNewInsideH());</span>
+<span class="pc bpc" id="L997" title="1 of 2 branches missed.">        noBorder(borders.isSetInsideV() ? borders.getInsideV() : borders.addNewInsideV());</span>
+<span class="fc" id="L998">    }</span>
+
+    private void noBorder(CTBorder border) {
+<span class="fc" id="L1001">        border.setVal(STBorder.NIL);</span>
+<span class="fc" id="L1002">    }</span>
+
+    private void configureBorder(CTBorder border, String color, int size) {
+<span class="fc" id="L1005">        border.setVal(STBorder.SINGLE);</span>
+<span class="fc" id="L1006">        border.setColor(color);</span>
+<span class="fc" id="L1007">        border.setSz(BigInteger.valueOf(size));</span>
+<span class="fc" id="L1008">    }</span>
+
+    private void setBottomBorder(XWPFParagraph paragraph, String color, int size) {
+<span class="pc bpc" id="L1011" title="1 of 2 branches missed.">        CTPPr properties = paragraph.getCTP().isSetPPr()</span>
+<span class="pc" id="L1012">                ? paragraph.getCTP().getPPr() : paragraph.getCTP().addNewPPr();</span>
+<span class="pc bpc" id="L1013" title="1 of 2 branches missed.">        CTPBdr borders = properties.isSetPBdr() ? properties.getPBdr() : properties.addNewPBdr();</span>
+<span class="pc bpc" id="L1014" title="1 of 2 branches missed.">        configureBorder(borders.isSetBottom() ? borders.getBottom() : borders.addNewBottom(), color, size);</span>
+<span class="fc" id="L1015">    }</span>
+
+    private void setTopBorder(XWPFParagraph paragraph, String color, int size) {
+<span class="pc bpc" id="L1018" title="1 of 2 branches missed.">        CTPPr properties = paragraph.getCTP().isSetPPr()</span>
+<span class="pc" id="L1019">                ? paragraph.getCTP().getPPr() : paragraph.getCTP().addNewPPr();</span>
+<span class="pc bpc" id="L1020" title="1 of 2 branches missed.">        CTPBdr borders = properties.isSetPBdr() ? properties.getPBdr() : properties.addNewPBdr();</span>
+<span class="pc bpc" id="L1021" title="1 of 2 branches missed.">        configureBorder(borders.isSetTop() ? borders.getTop() : borders.addNewTop(), color, size);</span>
+<span class="fc" id="L1022">    }</span>
+
+    private void addSimpleField(
+            XWPFParagraph paragraph,
+            String instruction,
+            String fallback,
+            int fontSize,
+            String color) {
+<span class="fc" id="L1030">        CTSimpleField field = paragraph.getCTP().addNewFldSimple();</span>
+<span class="fc" id="L1031">        field.setInstr(instruction);</span>
+<span class="fc" id="L1032">        var runXml = field.addNewR();</span>
+<span class="fc" id="L1033">        var properties = runXml.addNewRPr();</span>
+<span class="fc" id="L1034">        properties.addNewColor().setVal(color);</span>
+<span class="fc" id="L1035">        properties.addNewSz().setVal(BigInteger.valueOf(fontSize * 2L));</span>
+<span class="fc" id="L1036">        CTText text = runXml.addNewT();</span>
+<span class="fc" id="L1037">        text.setStringValue(fallback);</span>
+<span class="fc" id="L1038">    }</span>
+
+    private void addBullet(XWPFDocument document, String text) {
+<span class="nc" id="L1041">        XWPFParagraph paragraph = document.createParagraph();</span>
+<span class="nc" id="L1042">        paragraph.setIndentationLeft(260);</span>
+<span class="nc" id="L1043">        paragraph.setFirstLineIndent(-170);</span>
+<span class="nc" id="L1044">        paragraph.setSpacingAfter(50);</span>
+<span class="nc" id="L1045">        XWPFRun run = paragraph.createRun();</span>
+<span class="nc" id="L1046">        run.setText(&quot;• &quot; + text);</span>
+<span class="nc" id="L1047">        run.setFontFamily(FONT);</span>
+<span class="nc" id="L1048">        run.setFontSize(8);</span>
+<span class="nc" id="L1049">        run.setColor(&quot;26303A&quot;);</span>
+<span class="nc" id="L1050">    }</span>
+
+    /** Keep prose out of narrow numeric tables; source is part of the deduplication key. */
+<span class="fc" id="L1053">    private final class RationaleIndex {</span>
+<span class="fc" id="L1054">        private record Evidence(String text, DecisionRationaleReport.ReasonSource source) {}</span>
+<span class="fc" id="L1055">        private final Map&lt;Evidence, List&lt;String&gt;&gt; entries = new LinkedHashMap&lt;&gt;();</span>
+
+        String reference(String code, String text, DecisionRationaleReport.ReasonSource source) {
+<span class="fc" id="L1058">            Evidence evidence = new Evidence(text, source);</span>
+<span class="fc" id="L1059">            entries.computeIfAbsent(evidence, ignored -&gt; new ArrayList&lt;&gt;()).add(code);</span>
+<span class="fc" id="L1060">            return &quot;R&quot; + (new ArrayList&lt;&gt;(entries.keySet()).indexOf(evidence) + 1);</span>
+        }
+
+        void render(XWPFDocument document, DecisionReportLabels labels) {
+<span class="fc" id="L1064">            int index = 1;</span>
+<span class="fc bfc" id="L1065" title="All 2 branches covered.">            for (var entry : entries.entrySet()) {</span>
+<span class="fc" id="L1066">                addLabel(document, &quot;R&quot; + index++ + &quot; · &quot; + String.join(&quot;, &quot;, entry.getValue())</span>
+<span class="fc" id="L1067">                        + &quot; · &quot; + reasonSource(entry.getKey().source(), labels));</span>
+<span class="fc" id="L1068">                addBodyParagraph(document, DecisionReportPresentation.reason(entry.getKey().text(), entry.getKey().source(), labels), false);</span>
+<span class="fc" id="L1069">            }</span>
+<span class="fc" id="L1070">        }</span>
+    }
+
+    private void tableWidths(XWPFTable table, int... percentages) {
+<span class="fc" id="L1074">        table.setWidth(&quot;100%&quot;);</span>
+<span class="fc" id="L1075">        var properties = table.getCTTbl().getTblPr();</span>
+<span class="pc bpc" id="L1076" title="1 of 2 branches missed.">        var layout = properties.isSetTblLayout() ? properties.getTblLayout() : properties.addNewTblLayout();</span>
+<span class="fc" id="L1077">        layout.setType(org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblLayoutType.FIXED);</span>
+<span class="fc" id="L1078">        var grid = table.getCTTbl().getTblGrid();</span>
+<span class="pc bpc" id="L1079" title="1 of 2 branches missed.">        if (grid == null) grid = table.getCTTbl().addNewTblGrid();</span>
+<span class="pc bpc" id="L1080" title="1 of 2 branches missed.">        while (grid.sizeOfGridColArray() &gt; 0) grid.removeGridCol(0);</span>
+<span class="fc bfc" id="L1081" title="All 2 branches covered.">        for (int percent : percentages) grid.addNewGridCol().setW(BigInteger.valueOf(9806L * percent / 100));</span>
+<span class="fc bfc" id="L1082" title="All 4 branches covered.">        for (var row : table.getRows()) for (int i = 0; i &lt; percentages.length; i++)</span>
+<span class="fc" id="L1083">            row.getCell(i).setWidth(percentages[i] + &quot;%&quot;);</span>
+<span class="fc" id="L1084">    }</span>
+
+    private void spacer(XWPFDocument document, int points) {
+<span class="fc" id="L1087">        XWPFParagraph paragraph = document.createParagraph();</span>
+<span class="fc" id="L1088">        paragraph.setSpacingBefore(0);</span>
+<span class="fc" id="L1089">        paragraph.setSpacingAfter(0);</span>
+<span class="fc" id="L1090">        paragraph.setSpacingBetween(points, org.apache.poi.xwpf.usermodel.LineSpacingRule.EXACT);</span>
+<span class="fc" id="L1091">        paragraph.createRun().setText(&quot;&quot;);</span>
+<span class="fc" id="L1092">    }</span>
+
+    private void setLineSpacing(XWPFParagraph paragraph, double multiplier) {
+<span class="pc bpc" id="L1095" title="1 of 2 branches missed.">        CTPPr properties = paragraph.getCTP().isSetPPr()</span>
+<span class="pc" id="L1096">                ? paragraph.getCTP().getPPr() : paragraph.getCTP().addNewPPr();</span>
+<span class="pc bpc" id="L1097" title="1 of 2 branches missed.">        var spacing = properties.isSetSpacing() ? properties.getSpacing() : properties.addNewSpacing();</span>
+<span class="fc" id="L1098">        spacing.setLine(BigInteger.valueOf(Math.round(240 * multiplier)));</span>
+<span class="fc" id="L1099">        spacing.setLineRule(STLineSpacingRule.AUTO);</span>
+<span class="fc" id="L1100">    }</span>
+
+    private String statusLabel(DecisionRationaleReport report, DecisionReportLabels labels) {
+<span class="pc bpc" id="L1103" title="2 of 4 branches missed.">        return switch (report.status()) {</span>
+<span class="fc" id="L1104">            case FINAL -&gt; labels.finalStatus();</span>
+<span class="nc" id="L1105">            case FINAL_WITH_WARNINGS -&gt; labels.finalWarnings();</span>
+<span class="fc" id="L1106">            case DRAFT_INCOMPLETE -&gt; labels.draft();</span>
+<span class="nc" id="L1107">            case NO_RESULT -&gt; labels.noResult();</span>
+        };
+    }
+
+    private String disposition(ChildDecision child, DecisionReportLabels labels) {
+<span class="fc" id="L1112">        return labels.disposition(child.disposition(), false);</span>
+    }
+
+    private String reasonSource(
+            DecisionRationaleReport.ReasonSource source,
+            DecisionReportLabels labels) {
+<span class="pc bpc" id="L1118" title="1 of 2 branches missed.">        if (source == null) {</span>
+<span class="nc" id="L1119">            return labels.missingReason();</span>
+        }
+<span class="pc bpc" id="L1121" title="3 of 5 branches missed.">        return switch (source) {</span>
+<span class="fc" id="L1122">            case AI_SCORING -&gt; labels.aiReason();</span>
+<span class="nc" id="L1123">            case DETERMINISTIC_TRACE -&gt; labels.deterministicReason();</span>
+<span class="nc bnc" id="L1124" title="All 2 branches missed.">            case REQUIREMENT_ASSESSMENT -&gt; labels.german() ? &quot;Anforderungsbeurteilung&quot; : &quot;Requirement assessment&quot;;</span>
+<span class="nc" id="L1125">            case CANDIDATE_REVIEW -&gt; labels.candidateReview();</span>
+<span class="fc" id="L1126">            case MISSING -&gt; labels.missingReason();</span>
+        };
+    }
+
+    private String requirementVersion(DecisionRationaleReport report, DecisionReportLabels labels) {
+<span class="fc bfc" id="L1131" title="All 2 branches covered.">        if (report.metadata().requirementVersionNumber() == null) {</span>
+<span class="fc" id="L1132">            return &quot;—&quot;;</span>
+        }
+<span class="fc" id="L1134">        StringBuilder value = new StringBuilder(&quot;v&quot;)</span>
+<span class="fc" id="L1135">                .append(report.metadata().requirementVersionNumber());</span>
+<span class="pc bpc" id="L1136" title="1 of 2 branches missed.">        if (report.metadata().requirementId() != null) {</span>
+<span class="fc" id="L1137">            value.append(&quot; · &quot;).append(labels.requirementId()).append(' ').append(report.metadata().requirementId());</span>
+        }
+<span class="pc bpc" id="L1139" title="1 of 2 branches missed.">        if (report.metadata().projectId() != null) {</span>
+<span class="fc" id="L1140">            value.append(&quot; · &quot;).append(labels.project()).append(' ').append(report.metadata().projectId());</span>
+        }
+<span class="fc" id="L1142">        return value.toString();</span>
+    }
+
+    private String footerText(DecisionRationaleReport report, DecisionReportLabels labels) {
+<span class="fc" id="L1146">        return labels.generatedNotice() + &quot; · &quot;</span>
+<span class="fc" id="L1147">                + formatInstant(report.metadata().generatedAt(), report.metadata().reportTimeZone())</span>
+<span class="fc" id="L1148">                + &quot; · &quot; + report.metadata().generatedBy()</span>
+<span class="fc" id="L1149">                + &quot; · Taxonomy &quot; + report.metadata().taxonomyApplicationVersion()</span>
+<span class="fc" id="L1150">                + &quot; · &quot; + report.metadata().taxonomyDataVersion();</span>
+    }
+
+    private String formatInstant(Instant instant, String zone) {
+<span class="fc bfc" id="L1154" title="All 2 branches covered.">        if (instant == null) {</span>
+<span class="fc" id="L1155">            return &quot;—&quot;;</span>
+        }
+        ZoneId zoneId;
+        try {
+<span class="fc" id="L1159">            zoneId = ZoneId.of(zone);</span>
+<span class="nc" id="L1160">        } catch (Exception ignored) {</span>
+<span class="nc" id="L1161">            zoneId = ZoneOffset.UTC;</span>
+<span class="fc" id="L1162">        }</span>
+<span class="fc" id="L1163">        return DateTimeFormatter.ofPattern(&quot;dd.MM.yyyy HH:mm:ss z&quot;, Locale.GERMANY)</span>
+<span class="fc" id="L1164">                .withZone(zoneId)</span>
+<span class="fc" id="L1165">                .format(instant);</span>
+    }
+
+    private String score(Double value) {
+<span class="fc bfc" id="L1169" title="All 2 branches covered.">        return value == null ? &quot;—&quot; : com.taxonomy.dto.AnalysisPercentages.display(value).replace(&quot;%&quot;, &quot; %&quot;);</span>
+    }
+
+    private String percent(Double value) {
+<span class="fc bfc" id="L1173" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L1174">            return &quot;—&quot;;</span>
+        }
+<span class="fc" id="L1176">        return com.taxonomy.dto.AnalysisPercentages.display(value).replace(&quot;%&quot;, &quot; %&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

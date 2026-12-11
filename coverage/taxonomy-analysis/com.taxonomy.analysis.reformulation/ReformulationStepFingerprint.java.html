@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReformulationStepFingerprint.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">ReformulationStepFingerprint.java</span></div><h1>ReformulationStepFingerprint.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.taxonomy.extension.api.plugin.PluginInvocation;
+import com.taxonomy.identity.StableIdentityHash;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.Map;
+
+/** Frozen execution contract shared by recovery lookup and deterministic recorded-input replay. */
+<span class="fc" id="L10">public record ReformulationStepFingerprint(String provider, String model, String endpointHash, String prompt,</span>
+        String promptVersion, String schemaVersion, Map&lt;String,String&gt; reconciliation, PluginInvocation providerBinding) {
+    /** Use the checkpoint mapper configured with ordered map keys, just as for stored checkpoint values. */
+    public String forInput(ObjectMapper checkpointJson, Object input, Class&lt;?&gt; resultType) {
+<span class="fc" id="L14">        String fingerprint = StableIdentityHash.sha256Utf8(writer -&gt; checkpointJson.writeValue(writer, Map.ofEntries(</span>
+<span class="fc" id="L15">                Map.entry(&quot;format&quot;, &quot;reformulation-step-v1&quot;),</span>
+<span class="fc" id="L16">                Map.entry(&quot;inputEncoding&quot;, ReformulationPromptBuilder.INPUT_ENCODING_VERSION),</span>
+<span class="fc" id="L17">                Map.entry(&quot;provider&quot;, provider), Map.entry(&quot;model&quot;, model), Map.entry(&quot;endpointHash&quot;, endpointHash),</span>
+<span class="fc" id="L18">                Map.entry(&quot;prompt&quot;, prompt), Map.entry(&quot;promptVersion&quot;, promptVersion), Map.entry(&quot;schemaVersion&quot;, schemaVersion),</span>
+<span class="fc" id="L19">                Map.entry(&quot;reconciliation&quot;, reconciliation), Map.entry(&quot;resultType&quot;, resultType.getName()), Map.entry(&quot;input&quot;, input))));</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        return providerBinding == null ? fingerprint</span>
+<span class="fc" id="L21">                : StableIdentityHash.sha256(fingerprint + &quot;\n&quot; + checkpointJson.writeValueAsString(providerBinding));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

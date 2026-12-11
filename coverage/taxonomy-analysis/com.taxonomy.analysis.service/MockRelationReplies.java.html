@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>MockRelationReplies.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.service</a> &gt; <span class="el_source">MockRelationReplies.java</span></div><h1>MockRelationReplies.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.service;
+
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Explicit mock-mode demonstration, not an assessment of the supplied requirement.
+ * The regular extraction, navigation and verification protocol still executes.
+ */
+final class MockRelationReplies {
+<span class="fc" id="L17">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+    private static final String SOURCE = &quot;UA-1574&quot;;
+    private static final String LABEL = &quot;MOCK demonstration — not a semantic assessment of the supplied requirement&quot;;
+<span class="fc" id="L20">    private static final Map&lt;String, List&lt;String&gt;&gt; PATHS = Map.of(</span>
+<span class="fc" id="L21">            &quot;USES&quot;, List.of(&quot;CR&quot;, &quot;CR-1000&quot;, &quot;CR-1011&quot;, &quot;CR-1014&quot;, &quot;CR-1005&quot;),</span>
+<span class="fc" id="L22">            &quot;CONSUMES&quot;, List.of(&quot;IP&quot;, &quot;IP-1000&quot;, &quot;IP-1049&quot;, &quot;IP-1039&quot;, &quot;IP-1136&quot;));</span>
+
+    private MockRelationReplies() { }
+
+    static String reply(String prompt, LlmCompletionOptions options) {
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">        if (prompt == null) return &quot;[]&quot;;</span>
+<span class="fc bfc" id="L28" title="All 4 branches covered.">        if (options == null || options.schema() == null) {</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">            if (!RelationSearchProtocol.hasRelationPromptHeader(prompt)) return &quot;[]&quot;;</span>
+<span class="fc" id="L30">            options = RelationSearchProtocol.completionOptions(prompt, 4096);</span>
+        }
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">        if (!options.schemaName().startsWith(&quot;relation_&quot;)) return &quot;[]&quot;;</span>
+<span class="fc" id="L33">        JsonNode schema = JSON.valueToTree(options.schema());</span>
+<span class="fc" id="L34">        int input = prompt.lastIndexOf(&quot;INPUT\n&quot;);</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        if (input &lt; 0) {</span>
+<span class="nc" id="L36">            throw new IllegalArgumentException(&quot;Missing mock relation input&quot;);</span>
+        }
+<span class="fc" id="L38">        JsonNode query = JSON.readTree(prompt.substring(input + 6));</span>
+<span class="fc" id="L39">        String original = query.path(&quot;original&quot;).asString();</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (original.isBlank()) {</span>
+<span class="nc" id="L41">            throw new IllegalArgumentException(&quot;Missing mock original&quot;);</span>
+        }
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (query.has(&quot;nodes&quot;)) {</span>
+<span class="fc" id="L44">            JsonNode selectionSchema = schema.path(&quot;properties&quot;).path(&quot;selections&quot;).path(&quot;items&quot;);</span>
+<span class="fc" id="L45">            List&lt;Map&lt;String, Object&gt;&gt; selections = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            for (JsonNode node : query.path(&quot;nodes&quot;)) {</span>
+<span class="fc" id="L47">                boolean source = SOURCE.equals(node.path(&quot;id&quot;).asString());</span>
+<span class="fc" id="L48">                var part = new LinkedHashMap&lt;String, Object&gt;(Map.of(&quot;text&quot;, LABEL + &quot;: communication application&quot;,</span>
+                        &quot;requirementQuote&quot;, original, &quot;condition&quot;, &quot;&quot;));
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                if (query.has(&quot;flowPeers&quot;)) part.put(&quot;handoff&quot;, null);</span>
+<span class="fc" id="L51">                var selection = new LinkedHashMap&lt;String, Object&gt;(Map.of(&quot;nodeId&quot;, node.path(&quot;id&quot;).asString(),</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">                        &quot;outcome&quot;, source ? &quot;EXPLICIT&quot; : &quot;REJECT&quot;,</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                        &quot;contributions&quot;, source ? List.of(part) : List.of(),</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                        &quot;rationale&quot;, LABEL + (source ? &quot;: selected fixture source&quot; : &quot;: not a fixture source&quot;),</span>
+                        &quot;question&quot;, &quot;&quot;));
+<span class="fc bfc" id="L56" title="All 2 branches covered.">                if (declaresField(selectionSchema, &quot;questionOwner&quot;)) selection.put(&quot;questionOwner&quot;, null);</span>
+<span class="fc" id="L57">                selections.add(selection);</span>
+<span class="fc" id="L58">            }</span>
+<span class="fc" id="L59">            return JSON.writeValueAsString(Map.of(&quot;selections&quot;, selections));</span>
+        }
+<span class="fc" id="L61">        List&lt;Map&lt;String, Object&gt;&gt; decisions = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L62">        boolean paired = query.has(&quot;conditionalWrapper&quot;);</span>
+<span class="fc" id="L63">        var offered = new ArrayList&lt;JsonNode&gt;();</span>
+<span class="fc" id="L64">        query.path(&quot;candidates&quot;).forEach(offered::add);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (paired) offered.add(query.get(&quot;conditionalWrapper&quot;));</span>
+<span class="fc" id="L66">        String source = query.path(&quot;contribution&quot;).path(&quot;source&quot;).path(&quot;id&quot;).asString();</span>
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        List&lt;String&gt; path = SOURCE.equals(source) &amp;&amp; &quot;OUTGOING&quot;.equals(query.path(&quot;direction&quot;).asString())</span>
+<span class="fc" id="L68">                ? PATHS.getOrDefault(query.path(&quot;type&quot;).asString(), List.of()) : List.of();</span>
+<span class="fc" id="L69">        boolean verify = &quot;VERIFY&quot;.equals(query.path(&quot;phase&quot;).asString());</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        for (JsonNode node : offered) {</span>
+<span class="fc" id="L71">            String id = node.path(&quot;id&quot;).asString();</span>
+<span class="fc bfc" id="L72" title="All 4 branches covered.">            boolean match = !path.isEmpty() &amp;&amp; id.equals(path.getLast());</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            String contribution = LABEL + &quot;: &quot; + (&quot;CONSUMES&quot;.equals(query.path(&quot;type&quot;).asString())</span>
+<span class="fc" id="L74">                    ? &quot;read treatment records&quot; : &quot;use audio communication service&quot;);</span>
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">            if (verify &amp;&amp; match) {</span>
+<span class="fc" id="L76">                JsonNode proposal = query.path(&quot;proposal&quot;);</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">                match = id.equals(proposal.path(&quot;targetId&quot;).asString())</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                        &amp;&amp; contribution.equals(proposal.path(&quot;contribution&quot;).asString())</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                        &amp;&amp; original.equals(proposal.path(&quot;quote&quot;).asString())</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">                        &amp;&amp; &quot;REQUIRED&quot;.equals(proposal.path(&quot;necessity&quot;).asString())</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                        &amp;&amp; proposal.path(&quot;condition&quot;).asString().isEmpty()</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                        &amp;&amp; proposal.path(&quot;alternativeGroup&quot;).asString().isEmpty();</span>
+            }
+<span class="fc bfc" id="L84" title="All 4 branches covered.">            String outcome = match ? (verify ? &quot;VERIFIED&quot; : &quot;MATCH&quot;)</span>
+<span class="fc bfc" id="L85" title="All 4 branches covered.">                    : !verify &amp;&amp; path.contains(id) ? &quot;DESCEND&quot; : &quot;REJECT&quot;;</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            JsonNode decisionSchema = paired</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                    ? schema.path(&quot;properties&quot;).path(decisions.isEmpty() ? &quot;rootDecision&quot; : &quot;wrapperDecision&quot;)</span>
+<span class="fc" id="L88">                    : schema.path(&quot;properties&quot;).path(&quot;decisions&quot;).path(&quot;items&quot;);</span>
+<span class="fc" id="L89">            Map&lt;String, Object&gt; decision = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L90">            decision.put(&quot;targetId&quot;, id);</span>
+<span class="fc" id="L91">            decision.put(&quot;outcome&quot;, outcome);</span>
+            // Verification has a compact schema; its claim is recovered from the separately checked proposal.
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            if (declaresField(decisionSchema, &quot;contribution&quot;)) {</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">                decision.put(&quot;contribution&quot;, match ? contribution : &quot;&quot;);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">                decision.put(&quot;requirementQuote&quot;, match ? original : &quot;&quot;);</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">                decision.put(&quot;necessity&quot;, match ? &quot;REQUIRED&quot; : null);</span>
+<span class="fc" id="L97">                decision.put(&quot;condition&quot;, &quot;&quot;);</span>
+<span class="fc" id="L98">                decision.put(&quot;alternativeGroup&quot;, &quot;&quot;);</span>
+            }
+<span class="fc" id="L100">            decision.put(&quot;rationale&quot;, LABEL + &quot;: &quot; + outcome);</span>
+<span class="fc" id="L101">            decision.put(&quot;question&quot;, &quot;&quot;);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            if (declaresField(decisionSchema, &quot;questionOwner&quot;)) decision.put(&quot;questionOwner&quot;, null);</span>
+<span class="fc" id="L103">            decisions.add(decision);</span>
+<span class="fc" id="L104">        }</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (paired) {</span>
+<span class="fc" id="L106">            var root = decisions.getFirst();</span>
+<span class="fc" id="L107">            var response = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc" id="L108">            response.put(&quot;rootDecision&quot;, root);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            response.put(&quot;wrapperDecision&quot;, List.of(&quot;DESCEND&quot;, &quot;MATCH&quot;).contains(root.get(&quot;outcome&quot;)) ? decisions.get(1) : null);</span>
+<span class="fc" id="L110">            return JSON.writeValueAsString(response);</span>
+        }
+<span class="fc" id="L112">        return JSON.writeValueAsString(Map.of(&quot;decisions&quot;, decisions));</span>
+    }
+
+    private static boolean declaresField(JsonNode schema, String field) {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (schema.path(&quot;properties&quot;).has(field)) return true;</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        for (JsonNode variant : schema.path(&quot;anyOf&quot;)) {</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">            if (declaresField(variant, field)) return true;</span>
+<span class="fc" id="L119">        }</span>
+<span class="fc" id="L120">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

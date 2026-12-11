@@ -1,0 +1,527 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>MermaidExportService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">MermaidExportService.java</span></div><h1>MermaidExportService.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.taxonomy.diagram.DiagramEdge;
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.dto.CatalogueElementOrigin;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Converts a neutral {@link DiagramModel} into Mermaid flowchart syntax.
+ *
+ * &lt;p&gt;The generated output is suitable for embedding in GitHub READMEs, Confluence pages,
+ * and any Markdown renderer that supports Mermaid diagrams.&lt;/p&gt;
+ *
+ * &lt;p&gt;&lt;strong&gt;Selection vs. Rendering:&lt;/strong&gt; Node/edge selection and curation are
+ * handled by {@link DiagramSelectionPolicy} implementations &lt;em&gt;before&lt;/em&gt; this
+ * renderer is called.  This service is responsible only for rendering the curated
+ * result.  The {@link #exportShowcase(DiagramModel, MermaidLabels)} method
+ * internally applies a {@link LeafOnlyDiagramSelectionPolicy} for backward
+ * compatibility.&lt;/p&gt;
+ *
+ * &lt;h3&gt;Containment&lt;/h3&gt;
+ * &lt;p&gt;Nodes flagged with {@link DiagramNode#container()}{@code == true} are rendered
+ * as nested Mermaid sub-graphs that visually contain their child nodes (identified
+ * by {@link DiagramNode#parentId()}).  This produces the &quot;container with children
+ * inside&quot; layout required for clustered impact diagrams.&lt;/p&gt;
+ *
+ * &lt;h3&gt;Internationalization&lt;/h3&gt;
+ * &lt;p&gt;All overloads accept an optional {@link MermaidLabels} parameter.
+ * When provided, display labels (layer titles, relation edge labels, anchor/hotspot
+ * markers) are resolved through localized labels while internal identifiers
+ * (node IDs, classDef names, edge source/target references) remain stable.&lt;/p&gt;
+ */
+<span class="fc" id="L44">public class MermaidExportService {</span>
+
+<span class="fc" id="L46">    private static final JsonMapper JSON = new JsonMapper();</span>
+    private static final String TITLE_GROUP = &quot;taxonomy_diagram_title&quot;;
+<span class="fc" id="L48">    private static final Set&lt;String&gt; RESERVED_IDS = Set.of(TITLE_GROUP, &quot;end&quot;, &quot;subgraph&quot;, &quot;graph&quot;, &quot;flowchart&quot;,</span>
+            &quot;classDef&quot;, &quot;class&quot;, &quot;style&quot;, &quot;click&quot;, &quot;linkStyle&quot;, &quot;interpolate&quot;, &quot;call&quot;, &quot;href&quot;,
+            &quot;_top&quot;, &quot;_self&quot;, &quot;_parent&quot;, &quot;_blank&quot;);
+
+<span class="fc" id="L52">    private static final Map&lt;String, String&gt; LAYER_STYLE = Map.of(</span>
+            &quot;Capabilities&quot;, &quot;cap&quot;,
+            &quot;Business Processes&quot;, &quot;proc&quot;,
+            &quot;Business Roles&quot;, &quot;role&quot;,
+            &quot;Services&quot;, &quot;svc&quot;,
+            &quot;COI Services&quot;, &quot;svc&quot;,
+            &quot;Core Services&quot;, &quot;svc&quot;,
+            &quot;Applications&quot;, &quot;app&quot;,
+            &quot;User Applications&quot;, &quot;app&quot;,
+            &quot;Information Products&quot;, &quot;info&quot;,
+            &quot;Communications Services&quot;, &quot;comm&quot;
+    );
+
+    // ── Standard export ─────────────────────────────────────────────────────
+
+    /**
+     * Exports a {@link DiagramModel} as a Mermaid flowchart string using default English labels.
+     *
+     * @param model the neutral diagram model
+     * @return Mermaid-formatted diagram text
+     */
+    public String export(DiagramModel model) {
+<span class="fc" id="L74">        return export(model, MermaidLabels.english());</span>
+    }
+
+    /**
+     * Exports a {@link DiagramModel} as a Mermaid flowchart string using the given localized labels.
+     *
+     * &lt;p&gt;Container nodes ({@link DiagramNode#container()}) are rendered as nested
+     * sub-graphs whose children appear visually inside them.&lt;/p&gt;
+     *
+     * @param model  the neutral diagram model
+     * @param labels locale-specific display labels
+     * @return Mermaid-formatted diagram text
+     */
+    public String export(DiagramModel model, MermaidLabels labels) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (model == null) {</span>
+<span class="fc" id="L89">            return &quot;flowchart LR\n    empty[\&quot;No data\&quot;]\n&quot;;</span>
+        }
+
+<span class="fc" id="L92">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        String direction = model.layout() != null ? model.layout().direction() : &quot;LR&quot;;</span>
+<span class="pc bpc" id="L94" title="2 of 4 branches missed.">        boolean titled = model.title() != null &amp;&amp; !model.title().isBlank();</span>
+        // Long nested-subgraph captions are wrapped inside the first layer by Mermaid's auto layout.
+        // Mermaid's document title sits above the canvas and is independent of its child layers.
+<span class="pc bpc" id="L97" title="1 of 4 branches missed.">        boolean documentTitle = titled &amp;&amp; model.title().length() &gt; 64;</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (documentTitle) {</span>
+<span class="fc" id="L99">            sb.append(&quot;---\ntitle: &quot;).append(json(model.title().replace('\n', ' ').replace('\r', ' '))).append(&quot;\n---\n&quot;);</span>
+        }
+<span class="fc" id="L101">        sb.append(&quot;flowchart &quot;).append(direction).append('\n');</span>
+<span class="fc" id="L102">        appendAccessibleGlossary(sb, model.nodes(), labels);</span>
+<span class="pc bpc" id="L103" title="1 of 4 branches missed.">        boolean titleGroup = titled &amp;&amp; !documentTitle;</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (titleGroup) {</span>
+<span class="fc" id="L105">            sb.append(&quot;    subgraph &quot;).append(TITLE_GROUP).append(&quot;[\&quot;&quot;).append(escapeTitle(model.title())).append(&quot;\&quot;]\n&quot;);</span>
+<span class="fc" id="L106">            sb.append(&quot;        direction &quot;).append(direction).append('\n');</span>
+        }
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        if (model.nodes().isEmpty()) {</span>
+<span class="fc" id="L109">            sb.append(&quot;    empty[\&quot;No data\&quot;]\n&quot;);</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            if (titleGroup) sb.append(&quot;    end\n&quot;);</span>
+<span class="fc" id="L111">            return sb.toString();</span>
+        }
+
+<span class="fc" id="L114">        MermaidIds ids = MermaidIds.forNodes(model.nodes());</span>
+<span class="fc" id="L115">        renderLayerSubgraphs(sb, model.nodes(), labels, false, ids);</span>
+
+<span class="fc" id="L117">        renderEdges(sb, model.edges(), labels, ids, true);</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (titleGroup) sb.append(&quot;    end\n&quot;);</span>
+
+<span class="fc" id="L120">        appendStyleDefinitions(sb);</span>
+<span class="fc" id="L121">        appendClassAssignments(sb, model.nodes(), ids);</span>
+
+<span class="fc" id="L123">        return sb.toString();</span>
+    }
+
+    // ── Showcase export ─────────────────────────────────────────────────────
+
+    /**
+     * Exports a {@link DiagramModel} optimized for README/showcase rendering
+     * using default English labels.
+     *
+     * @param model the neutral diagram model
+     * @return Mermaid-formatted diagram text optimized for showcase/README embedding
+     */
+    public String exportShowcase(DiagramModel model) {
+<span class="fc" id="L136">        return exportShowcase(model, MermaidLabels.english());</span>
+    }
+
+    /**
+     * Exports a {@link DiagramModel} optimized for README/showcase rendering
+     * using the given localized labels.
+     *
+     * &lt;p&gt;Selection logic (root/scaffolding suppression, edge re-routing) is
+     * delegated to a {@link LeafOnlyDiagramSelectionPolicy}.  This method
+     * handles only rendering concerns (TD layout, stadium shapes, multi-line
+     * labels, abbreviated subgraph titles, etc.).&lt;/p&gt;
+     *
+     * @param model  the neutral diagram model
+     * @param labels locale-specific display labels
+     * @return Mermaid-formatted diagram text optimized for showcase/README embedding
+     */
+    public String exportShowcase(DiagramModel model, MermaidLabels labels) {
+<span class="pc bpc" id="L153" title="1 of 4 branches missed.">        if (model == null || model.nodes().isEmpty()) {</span>
+<span class="fc" id="L154">            return &quot;flowchart TD\n    empty[\&quot;No data\&quot;]\n&quot;;</span>
+        }
+
+        // Delegate selection to the leaf-only policy
+<span class="fc" id="L158">        DiagramModel curated = new LeafOnlyDiagramSelectionPolicy().apply(model);</span>
+
+<span class="fc" id="L160">        List&lt;DiagramNode&gt; showcaseNodes = curated.nodes();</span>
+<span class="fc" id="L161">        List&lt;DiagramEdge&gt; showcaseEdges = curated.edges();</span>
+<span class="fc" id="L162">        MermaidIds ids = MermaidIds.forNodes(showcaseNodes);</span>
+
+        // ── Render ──────────────────────────────────────────────────────────
+<span class="fc" id="L165">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L166">        sb.append(&quot;flowchart TD\n&quot;);</span>
+<span class="fc" id="L167">        appendAccessibleGlossary(sb, showcaseNodes, labels);</span>
+
+<span class="fc" id="L169">        Map&lt;String, List&lt;DiagramNode&gt;&gt; grouped = showcaseNodes.stream()</span>
+<span class="fc" id="L170">                .collect(Collectors.groupingBy(</span>
+<span class="fc" id="L171">                        DiagramNode::type, LinkedHashMap::new, Collectors.toList()));</span>
+
+<span class="fc" id="L173">        List&lt;Map.Entry&lt;String, List&lt;DiagramNode&gt;&gt;&gt; sortedGroups = grouped.entrySet().stream()</span>
+<span class="fc" id="L174">                .sorted(Comparator.comparingInt(e -&gt; layerOrder(e.getKey())))</span>
+<span class="fc" id="L175">                .toList();</span>
+
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        for (Map.Entry&lt;String, List&lt;DiagramNode&gt;&gt; entry : sortedGroups) {</span>
+<span class="fc" id="L178">            String type = entry.getKey();</span>
+<span class="fc" id="L179">            List&lt;DiagramNode&gt; nodes = entry.getValue();</span>
+<span class="fc" id="L180">            String subId = ids.layers().get(type);</span>
+<span class="fc" id="L181">            String displayType = labels.showcaseLayerLabel(type);</span>
+
+<span class="fc" id="L183">            sb.append(&quot;    subgraph &quot;).append(subId)</span>
+<span class="fc" id="L184">              .append(&quot;[\&quot;&quot;).append(escape(displayType)).append(&quot;\&quot;]\n&quot;);</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">            for (DiagramNode node : nodes) {</span>
+<span class="fc" id="L186">                renderNode(sb, node, labels, true, &quot;        &quot;, ids);</span>
+<span class="fc" id="L187">            }</span>
+<span class="fc" id="L188">            sb.append(&quot;    end\n&quot;);</span>
+<span class="fc" id="L189">        }</span>
+
+<span class="fc" id="L191">        renderEdges(sb, showcaseEdges, labels, ids, false);</span>
+
+<span class="fc" id="L193">        appendStyleDefinitions(sb);</span>
+        // Pass nodes in subgraph render order for deterministic class assignments
+<span class="fc" id="L195">        List&lt;DiagramNode&gt; renderOrder = sortedGroups.stream()</span>
+<span class="fc" id="L196">                .flatMap(e -&gt; e.getValue().stream()).toList();</span>
+<span class="fc" id="L197">        appendClassAssignments(sb, renderOrder, ids);</span>
+
+<span class="fc" id="L199">        return sb.toString();</span>
+    }
+
+    // ── Layer subgraph rendering with containment support ────────────────────
+
+    /**
+     * Renders nodes grouped by layer as Mermaid sub-graphs, with support for
+     * nested containment when nodes are flagged as containers.
+     */
+    private void renderLayerSubgraphs(StringBuilder sb, List&lt;DiagramNode&gt; allNodes,
+                                       MermaidLabels labels, boolean showcase, MermaidIds ids) {
+        // Index: parentId → children
+<span class="fc" id="L211">        Map&lt;String, List&lt;DiagramNode&gt;&gt; childrenOf = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L212">        Set&lt;String&gt; childIds = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        for (DiagramNode n : allNodes) {</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">            if (n.parentId() != null) {</span>
+                // Only link to parent if the parent is actually a container in the model
+<span class="fc" id="L216">                boolean parentIsContainer = allNodes.stream()</span>
+<span class="fc bfc" id="L217" title="All 4 branches covered.">                        .anyMatch(p -&gt; p.id().equals(n.parentId()) &amp;&amp; p.container());</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">                if (parentIsContainer) {</span>
+<span class="fc" id="L219">                    childrenOf.computeIfAbsent(n.parentId(), k -&gt; new ArrayList&lt;&gt;()).add(n);</span>
+<span class="fc" id="L220">                    childIds.add(n.id());</span>
+                }
+            }
+<span class="fc" id="L223">        }</span>
+
+        // Group top-level nodes (non-children) by type
+<span class="fc" id="L226">        Map&lt;String, List&lt;DiagramNode&gt;&gt; grouped = allNodes.stream()</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">                .filter(n -&gt; !childIds.contains(n.id()))</span>
+<span class="fc" id="L228">                .collect(Collectors.groupingBy(</span>
+<span class="fc" id="L229">                        DiagramNode::type, LinkedHashMap::new, Collectors.toList()));</span>
+
+<span class="fc" id="L231">        List&lt;Map.Entry&lt;String, List&lt;DiagramNode&gt;&gt;&gt; sortedGroups = grouped.entrySet().stream()</span>
+<span class="fc" id="L232">                .sorted(Comparator.comparingInt(e -&gt; layerOrder(e.getKey())))</span>
+<span class="fc" id="L233">                .toList();</span>
+
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        for (Map.Entry&lt;String, List&lt;DiagramNode&gt;&gt; entry : sortedGroups) {</span>
+<span class="fc" id="L236">            String type = entry.getKey();</span>
+<span class="fc" id="L237">            List&lt;DiagramNode&gt; nodes = entry.getValue();</span>
+<span class="fc" id="L238">            String subId = ids.layers().get(type);</span>
+<span class="pc bpc" id="L239" title="1 of 2 branches missed.">            String displayType = showcase ? labels.showcaseLayerLabel(type) : labels.layerLabel(type);</span>
+
+<span class="fc" id="L241">            sb.append(&quot;    subgraph &quot;).append(subId)</span>
+<span class="fc" id="L242">              .append(&quot;[\&quot;&quot;).append(escape(displayType)).append(&quot;\&quot;]\n&quot;);</span>
+
+<span class="fc bfc" id="L244" title="All 2 branches covered.">            for (DiagramNode node : nodes) {</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">                if (node.container()) {</span>
+                    // Render as nested sub-graph containing its children
+<span class="fc" id="L247">                    renderContainerSubgraph(sb, node, childrenOf, labels, showcase, ids);</span>
+                } else {
+<span class="fc" id="L249">                    renderNode(sb, node, labels, showcase, &quot;        &quot;, ids);</span>
+                }
+<span class="fc" id="L251">            }</span>
+
+<span class="fc" id="L253">            sb.append(&quot;    end\n&quot;);</span>
+<span class="fc" id="L254">        }</span>
+<span class="fc" id="L255">    }</span>
+
+    /**
+     * Renders a container node as a nested Mermaid sub-graph with its children inside.
+     */
+    private void renderContainerSubgraph(StringBuilder sb, DiagramNode container,
+                                          Map&lt;String, List&lt;DiagramNode&gt;&gt; childrenOf,
+                                          MermaidLabels labels, boolean showcase, MermaidIds ids) {
+<span class="fc" id="L263">        String containerId = ids.node(container.id());</span>
+<span class="fc" id="L264">        appendCatalogueComment(sb, container);</span>
+<span class="fc" id="L265">        sb.append(&quot;        subgraph &quot;).append(containerId)</span>
+<span class="fc" id="L266">          .append(&quot;[\&quot;&quot;).append(escapeTitle(com.taxonomy.dto.CatalogueTerm.displayLabel(container.label(), container.catalogueTerm(), labels.germanLabels()))).append(catalogueCaption(container, labels)).append(&quot;\&quot;]\n&quot;);</span>
+
+<span class="fc" id="L268">        List&lt;DiagramNode&gt; children = childrenOf.getOrDefault(container.id(), List.of());</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        for (DiagramNode child : children) {</span>
+<span class="pc bpc" id="L270" title="1 of 2 branches missed.">            if (child.container()) {</span>
+<span class="nc" id="L271">                renderContainerSubgraph(sb, child, childrenOf, labels, showcase, ids);</span>
+            } else {
+<span class="fc" id="L273">                renderNode(sb, child, labels, showcase, &quot;            &quot;, ids);</span>
+            }
+<span class="fc" id="L275">        }</span>
+
+<span class="fc" id="L277">        sb.append(&quot;        end\n&quot;);</span>
+<span class="fc" id="L278">    }</span>
+
+    /**
+     * Renders a single non-container node with the appropriate shape and label.
+     */
+    private void renderNode(StringBuilder sb, DiagramNode node, MermaidLabels labels,
+                             boolean showcase, String indent, MermaidIds ids) {
+<span class="fc" id="L285">        String nodeId = ids.node(node.id());</span>
+<span class="fc" id="L286">        appendCatalogueComment(sb, node);</span>
+<span class="pc bpc" id="L287" title="1 of 6 branches missed.">        boolean rounded = showcase &amp;&amp; (node.anchor() || node.relevance() &gt;= MermaidLabels.HOTSPOT_THRESHOLD);</span>
+<span class="fc" id="L288">        String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), labels.germanLabels());</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        String label = showcase</span>
+<span class="fc" id="L290">                ? escapeTitle(truncateLabel(title, MermaidLabels.SHOWCASE_MAX_LABEL_LENGTH))</span>
+<span class="fc" id="L291">                    + &quot;&lt;br/&gt;&quot; + escape(buildShowcaseMetaLine(node, labels))</span>
+<span class="fc" id="L292">                : escapeTitle(node.id() + &quot; &quot; + title + buildSuffix(node, labels));</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        sb.append(indent).append(nodeId).append(rounded ? &quot;([\&quot;&quot; : &quot;[\&quot;&quot;).append(label)</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">                .append(catalogueCaption(node, labels)).append(rounded ? &quot;\&quot;])&quot; : &quot;\&quot;]&quot;).append('\n');</span>
+<span class="fc" id="L295">    }</span>
+
+    private static String catalogueCaption(DiagramNode node, MermaidLabels labels) {
+<span class="fc" id="L298">        CatalogueElementOrigin origin = node.catalogueOrigin();</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">        if (origin == null) return &quot;&quot;;</span>
+<span class="fc bfc" id="L300" title="All 4 branches covered.">        String source = origin.source() == null ? null : (labels.germanLabels() ? &quot;Quelle: &quot; : &quot;Source: &quot;) + origin.source();</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">        String reference = origin.reference() == null ? null : &quot;Ref. &quot; + origin.reference();</span>
+        String citation;
+<span class="fc bfc" id="L303" title="All 4 branches covered.">        if (source == null || reference == null) {</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">            citation = source == null ? reference : source;</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        } else if (source.length() + reference.length() &lt;= 50) {</span>
+<span class="fc" id="L306">            citation = source + &quot; · &quot; + reference;</span>
+        } else {
+<span class="fc bfc" id="L308" title="All 2 branches covered.">            citation = source.length() &lt; reference.length() ? source : reference;</span>
+        }
+<span class="pc bpc" id="L310" title="1 of 2 branches missed.">        return citation == null ? &quot;&quot; : &quot;&lt;br/&gt;&quot; + escapeTitle(truncateLabel(citation, 52));</span>
+    }
+
+    /** A single native accDescr survives strict-mode rendering as the SVG's accessible description. */
+    private static void appendAccessibleGlossary(StringBuilder sb, List&lt;DiagramNode&gt; nodes, MermaidLabels labels) {
+<span class="fc" id="L315">        var entries = new java.util.StringJoiner(&quot; | &quot;);</span>
+<span class="fc" id="L316">        boolean german = labels.germanLabels();</span>
+<span class="fc bfc" id="L317" title="All 2 branches covered.">        for (var node : nodes) {</span>
+<span class="fc" id="L318">            var term = node.catalogueTerm();</span>
+<span class="pc bpc" id="L319" title="1 of 4 branches missed.">            if (term == null || !term.hasExplanation(german)) continue;</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">            var fields = CatalogueGlossaryProperties.lines(term, german ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH);</span>
+<span class="pc bpc" id="L321" title="1 of 2 branches missed.">            entries.add(node.id() + &quot; · &quot; + (term.name(german) == null ? node.label() : term.name(german))</span>
+<span class="fc" id="L322">                    + &quot; · &quot; + String.join(&quot; · &quot;, fields));</span>
+<span class="fc" id="L323">        }</span>
+<span class="fc bfc" id="L324" title="All 4 branches covered.">        if (entries.length() != 0) sb.append(&quot;    accDescr: &quot;).append(german ? &quot;Glossar: &quot; : &quot;Glossary: &quot;)</span>
+<span class="fc" id="L325">                .append(escapeTitle(entries.toString())).append('\n');</span>
+<span class="fc" id="L326">    }</span>
+
+<span class="fc" id="L328">    private record GlossaryComment(String element, com.taxonomy.dto.CatalogueTerm term) { }</span>
+
+<span class="fc" id="L330">    private record CatalogueComment(String element, CatalogueElementOrigin origin) { }</span>
+
+    private static void appendCatalogueComment(StringBuilder sb, DiagramNode node) {
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        if (node.catalogueTerm() != null) appendComment(sb, &quot;glossary&quot;, new GlossaryComment(node.id(), node.catalogueTerm()));</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        if (node.catalogueOrigin() != null) {</span>
+<span class="fc" id="L335">            appendComment(sb, &quot;catalogue&quot;, new CatalogueComment(node.id(), node.catalogueOrigin()));</span>
+        }
+<span class="fc" id="L337">    }</span>
+
+    private static void renderEdges(StringBuilder sb, List&lt;DiagramEdge&gt; edges, MermaidLabels labels, MermaidIds ids, boolean includeEvidence) {
+<span class="fc bfc" id="L340" title="All 2 branches covered.">        for (DiagramEdge edge : edges) {</span>
+<span class="fc bfc" id="L341" title="All 4 branches covered.">            if (includeEvidence &amp;&amp; edge.metadata() != null) appendComment(sb, &quot;relationship&quot;, edge);</span>
+<span class="fc bfc" id="L342" title="All 4 branches covered.">            String arrow = edge.metadata() != null &amp;&amp; edge.metadata().proposed() ? &quot; -.-&gt;|&quot; : &quot; --&gt;|&quot;;</span>
+<span class="fc" id="L343">            sb.append(&quot;    &quot;).append(ids.node(edge.sourceId())).append(arrow)</span>
+<span class="fc" id="L344">                    .append(escapeTitle(labels.relationLabel(edge.relationType())))</span>
+<span class="fc" id="L345">                    .append(&quot;| &quot;).append(ids.node(edge.targetId())).append('\n');</span>
+<span class="fc" id="L346">        }</span>
+<span class="fc" id="L347">    }</span>
+
+    private static void appendComment(StringBuilder sb, String kind, Object data) {
+<span class="fc" id="L350">        sb.append(&quot;    %% &quot;).append(kind).append(' ').append(json(data)).append('\n');</span>
+<span class="fc" id="L351">    }</span>
+
+    private static String json(Object data) {
+        try {
+<span class="fc" id="L355">            return JSON.writeValueAsString(data).replace(&quot;%&quot;, &quot;\\u0025&quot;)</span>
+<span class="fc" id="L356">                    .replace(&quot;\u2028&quot;, &quot;\\u2028&quot;).replace(&quot;\u2029&quot;, &quot;\\u2029&quot;);</span>
+<span class="nc" id="L357">        } catch (JsonProcessingException ex) {</span>
+<span class="nc" id="L358">            throw new IllegalStateException(&quot;Could not serialize Mermaid metadata&quot;, ex);</span>
+        }
+    }
+
+    // ── Shared helpers ──────────────────────────────────────────────────────
+
+    /**
+     * Builds the suffix for a node label: anchor marker, hotspot marker, relevance percentage.
+     */
+    private String buildSuffix(DiagramNode node, MermaidLabels labels) {
+<span class="fc" id="L368">        StringBuilder suffix = new StringBuilder();</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        if (node.anchor()) {</span>
+<span class="fc" id="L370">            suffix.append(' ').append(labels.anchorMarker());</span>
+        }
+<span class="fc bfc" id="L372" title="All 2 branches covered.">        if (node.relevance() &gt;= MermaidLabels.HOTSPOT_THRESHOLD) {</span>
+<span class="fc" id="L373">            suffix.append(' ').append(labels.hotspotMarker());</span>
+        }
+<span class="fc" id="L375">        double pct = node.relevance() * 100;</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">        if (pct &gt; 0) {</span>
+<span class="fc" id="L377">            suffix.append(&quot; [&quot;).append(com.taxonomy.dto.AnalysisPercentages.display(pct)).append(']');</span>
+        }
+<span class="fc" id="L379">        return suffix.toString();</span>
+    }
+
+    /**
+     * Builds the second line of a showcase node label (metadata line).
+     * Format: &quot;★ ⚠ 85%&quot; or &quot;65%&quot; depending on the node's role.
+     */
+    private String buildShowcaseMetaLine(DiagramNode node, MermaidLabels labels) {
+<span class="fc" id="L387">        StringBuilder meta = new StringBuilder();</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">        if (node.anchor()) {</span>
+<span class="fc" id="L389">            meta.append(labels.anchorMarker());</span>
+        }
+<span class="fc bfc" id="L391" title="All 2 branches covered.">        if (node.relevance() &gt;= MermaidLabels.HOTSPOT_THRESHOLD) {</span>
+<span class="pc bpc" id="L392" title="1 of 2 branches missed.">            if (!meta.isEmpty()) meta.append(' ');</span>
+<span class="fc" id="L393">            meta.append(labels.hotspotMarker());</span>
+        }
+<span class="fc" id="L395">        double pct = node.relevance() * 100;</span>
+<span class="pc bpc" id="L396" title="1 of 2 branches missed.">        if (pct &gt; 0) {</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">            if (!meta.isEmpty()) meta.append(' ');</span>
+<span class="fc" id="L398">            meta.append(com.taxonomy.dto.AnalysisPercentages.display(pct));</span>
+        }
+<span class="fc" id="L400">        return meta.toString();</span>
+    }
+
+    /**
+     * Truncates a label to the given max length, appending &quot;…&quot; if truncated.
+     */
+    static String truncateLabel(String label, int maxLength) {
+<span class="fc bfc" id="L407" title="All 2 branches covered.">        if (label == null) return &quot;&quot;;</span>
+<span class="fc bfc" id="L408" title="All 2 branches covered.">        if (label.length() &lt;= maxLength) return label;</span>
+<span class="fc" id="L409">        return label.substring(0, maxLength - 1) + &quot;\u2026&quot;;</span>
+    }
+
+    private void appendStyleDefinitions(StringBuilder sb) {
+<span class="fc" id="L413">        appendLayerStyle(sb, &quot;cap&quot;, &quot;Capabilities&quot;);</span>
+<span class="fc" id="L414">        appendLayerStyle(sb, &quot;proc&quot;, &quot;Business Processes&quot;);</span>
+<span class="fc" id="L415">        appendLayerStyle(sb, &quot;role&quot;, &quot;Business Roles&quot;);</span>
+<span class="fc" id="L416">        appendLayerStyle(sb, &quot;svc&quot;, &quot;Services&quot;);</span>
+<span class="fc" id="L417">        appendLayerStyle(sb, &quot;app&quot;, &quot;Applications&quot;);</span>
+<span class="fc" id="L418">        appendLayerStyle(sb, &quot;info&quot;, &quot;Information Products&quot;);</span>
+<span class="fc" id="L419">        appendLayerStyle(sb, &quot;comm&quot;, &quot;Communications Services&quot;);</span>
+<span class="fc" id="L420">        sb.append(&quot;    classDef hotspot stroke:#334155,stroke-width:3px\n&quot;);</span>
+<span class="fc" id="L421">    }</span>
+
+    private static void appendLayerStyle(StringBuilder sb, String style, String type) {
+<span class="fc" id="L424">        sb.append(&quot;    classDef &quot;).append(style).append(&quot; fill:&quot;).append(DiagramPresentation.fill(type))</span>
+<span class="fc" id="L425">                .append(&quot;,color:#172033,stroke:#64748B\n&quot;);</span>
+<span class="fc" id="L426">    }</span>
+
+    private void appendClassAssignments(StringBuilder sb, List&lt;DiagramNode&gt; nodes, MermaidIds ids) {
+<span class="fc bfc" id="L429" title="All 2 branches covered.">        for (DiagramNode node : nodes) {</span>
+<span class="fc bfc" id="L430" title="All 2 branches covered.">            if (node.container()) continue; // containers are sub-graphs, not styled nodes</span>
+<span class="fc" id="L431">            String cls = LAYER_STYLE.getOrDefault(node.type(), DiagramPresentation.layer(node.type()));</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">            if (LAYER_STYLE.containsValue(cls)) {</span>
+<span class="fc" id="L433">                sb.append(&quot;    class &quot;).append(ids.node(node.id())).append(' ').append(cls).append('\n');</span>
+            }
+<span class="fc bfc" id="L435" title="All 2 branches covered.">            if (node.relevance() &gt;= MermaidLabels.HOTSPOT_THRESHOLD) {</span>
+<span class="fc" id="L436">                sb.append(&quot;    class &quot;).append(ids.node(node.id())).append(&quot; hotspot\n&quot;);</span>
+            }
+<span class="fc" id="L438">        }</span>
+<span class="fc" id="L439">    }</span>
+
+    private int layerOrder(String type) {
+<span class="fc bfc" id="L442" title="All 7 branches covered.">        return switch (type) {</span>
+<span class="fc" id="L443">            case &quot;Capabilities&quot; -&gt; 1;</span>
+<span class="fc" id="L444">            case &quot;Business Processes&quot;, &quot;Business Roles&quot; -&gt; 2;</span>
+<span class="fc" id="L445">            case &quot;Services&quot;, &quot;COI Services&quot;, &quot;Core Services&quot; -&gt; 3;</span>
+<span class="fc" id="L446">            case &quot;Applications&quot;, &quot;User Applications&quot; -&gt; 4;</span>
+<span class="fc" id="L447">            case &quot;Information Products&quot; -&gt; 5;</span>
+<span class="fc" id="L448">            case &quot;Communications Services&quot; -&gt; 6;</span>
+<span class="fc" id="L449">            default -&gt; 99;</span>
+        };
+    }
+
+    /**
+     * Sanitize a node/subgraph ID for Mermaid (alphanumeric + underscores only).
+     */
+    static String sanitizeId(String id) {
+<span class="fc bfc" id="L457" title="All 2 branches covered.">        if (id == null) return &quot;unknown&quot;;</span>
+<span class="fc" id="L458">        return id.replaceAll(&quot;[^a-zA-Z0-9_]&quot;, &quot;_&quot;);</span>
+    }
+
+<span class="fc" id="L461">    private record MermaidIds(Map&lt;String, String&gt; nodes, Map&lt;String, String&gt; layers) {</span>
+        private static MermaidIds forNodes(List&lt;DiagramNode&gt; items) {
+<span class="fc" id="L463">            Set&lt;String&gt; used = new LinkedHashSet&lt;&gt;(RESERVED_IDS);</span>
+<span class="fc" id="L464">            Map&lt;String, Integer&gt; suffixes = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L465">            Map&lt;String, String&gt; layerIds = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L466">            items.stream().map(DiagramNode::type).distinct().sorted()</span>
+<span class="fc" id="L467">                    .forEach(type -&gt; layerIds.put(type, claim(type, used, suffixes)));</span>
+<span class="fc" id="L468">            Map&lt;String, String&gt; nodeIds = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L469">            items.stream().map(DiagramNode::id).distinct().sorted()</span>
+<span class="fc" id="L470">                    .forEach(id -&gt; nodeIds.put(id, claim(id, used, suffixes)));</span>
+<span class="fc" id="L471">            return new MermaidIds(nodeIds, layerIds);</span>
+        }
+
+        private static String claim(String id, Set&lt;String&gt; used, Map&lt;String, Integer&gt; suffixes) {
+<span class="fc" id="L475">            String base = sanitizeId(id);</span>
+<span class="fc" id="L476">            String candidate = base;</span>
+<span class="fc bfc" id="L477" title="All 2 branches covered.">            while (!used.add(candidate)) {</span>
+<span class="fc" id="L478">                int suffix = suffixes.merge(base, 2, (previous, first) -&gt; previous + 1);</span>
+<span class="fc" id="L479">                candidate = base + '_' + suffix;</span>
+<span class="fc" id="L480">            }</span>
+<span class="fc" id="L481">            return candidate;</span>
+        }
+
+        private String node(String id) {
+<span class="fc" id="L485">            String alias = nodes.get(id);</span>
+<span class="pc bpc" id="L486" title="1 of 2 branches missed.">            return alias == null ? sanitizeId(id) : alias;</span>
+        }
+    }
+
+    private static String escapeTitle(String title) {
+<span class="pc bpc" id="L491" title="1 of 2 branches missed.">        if (title == null) return &quot;&quot;;</span>
+<span class="fc" id="L492">        return escape(title.replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;).replace(&quot;&lt;&quot;, &quot;&amp;lt;&quot;).replace(&quot;&gt;&quot;, &quot;&amp;gt;&quot;)</span>
+<span class="fc" id="L493">                .replace(&quot;%%&quot;, &quot;&amp;percnt;&amp;percnt;&quot;).replace(&quot;\u2028&quot;, &quot; &quot;).replace(&quot;\u2029&quot;, &quot; &quot;)</span>
+<span class="fc" id="L494">                .replace(&quot;\r\n&quot;, &quot; &quot;).replace('\r', ' ').replace('\n', ' '));</span>
+    }
+
+    /**
+     * Escape special characters for Mermaid labels.
+     */
+    static String escape(String text) {
+<span class="fc bfc" id="L501" title="All 2 branches covered.">        if (text == null) return &quot;&quot;;</span>
+<span class="fc" id="L502">        return text.replace(&quot;\&quot;&quot;, &quot;&amp;quot;&quot;).replace(&quot;#&quot;, &quot;&amp;num;&quot;);</span>
+    }
+
+    /**
+     * Returns {@code true} if the node ID matches the taxonomy scaffolding pattern
+     * {@code XX-1000} (two uppercase letters, dash, 1000). These first-level
+     * container nodes are semantically redundant with their root and should be
+     * suppressed in showcase/impact views when concrete leaf nodes are available.
+     */
+    static boolean isScaffoldingId(String id) {
+<span class="fc bfc" id="L512" title="All 4 branches covered.">        if (id == null || id.length() != 7) {</span>
+<span class="fc" id="L513">            return false;</span>
+        }
+        // Expect pattern [A-Z]{2}-1000
+<span class="pc bpc" id="L516" title="1 of 2 branches missed.">        if (id.charAt(2) != '-') {</span>
+<span class="nc" id="L517">            return false;</span>
+        }
+<span class="fc" id="L519">        char c0 = id.charAt(0);</span>
+<span class="fc" id="L520">        char c1 = id.charAt(1);</span>
+<span class="pc bpc" id="L521" title="4 of 8 branches missed.">        if (c0 &lt; 'A' || c0 &gt; 'Z' || c1 &lt; 'A' || c1 &gt; 'Z') {</span>
+<span class="nc" id="L522">            return false;</span>
+        }
+<span class="fc" id="L524">        return id.endsWith(&quot;-1000&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

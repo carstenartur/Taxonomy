@@ -1,0 +1,346 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PdfGlossary.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">PdfGlossary.java</span></div><h1>PdfGlossary.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.diagram.DiagramSceneNode;
+import com.taxonomy.dto.GlossaryPassages;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageXYZDestination;
+
+import java.io.IOException;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+
+/** Destinations are recorded where the final renderer paints a source, element or relationship. */
+final class PdfGlossary {
+<span class="fc" id="L32">    private static final Pattern TOKEN = Pattern.compile(&quot;\\S+&quot;);</span>
+    private final DiagramLanguage language;
+<span class="fc" id="L34">    private final Map&lt;String, Term&gt; terms = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L36">    private final PDBorderStyleDictionary border = new PDBorderStyleDictionary();</span>
+<span class="fc" id="L37">    private final Map&lt;PDPage, List&lt;PDAnnotation&gt;&gt; annotations = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L38">    private final Map&lt;PDAnnotationLink, PDPageXYZDestination&gt; forwardLinks = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L40">    private record Location(PDPageXYZDestination target, int page, String label) { }</span>
+<span class="fc" id="L41">    private record Term(DiagramSceneNode node, PDPageXYZDestination definition, List&lt;Location&gt; uses) {</span>
+<span class="fc" id="L42">        Term(DiagramSceneNode node) { this(node, new PDPageXYZDestination(), new ArrayList&lt;&gt;()); }</span>
+    }
+
+<span class="fc" id="L45">    PdfGlossary(DiagramScene scene, DiagramLanguage language) {</span>
+<span class="fc" id="L46">        this.language = language;</span>
+<span class="fc" id="L47">        border.setWidth(0);</span>
+<span class="fc" id="L48">        boolean german = language.german();</span>
+<span class="fc" id="L49">        var order = Collator.getInstance(Locale.forLanguageTag(language.tag()));</span>
+<span class="pc bpc" id="L50" title="1 of 4 branches missed.">        scene.nodes().stream().filter(n -&gt; n.catalogueTerm() != null &amp;&amp; n.catalogueTerm().hasExplanation(german))</span>
+<span class="fc" id="L51">                .sorted(Comparator.comparing(this::name, order).thenComparing(DiagramSceneNode::id))</span>
+<span class="fc" id="L52">                .forEach(n -&gt; terms.put(n.id(), new Term(n)));</span>
+<span class="fc" id="L53">    }</span>
+
+<span class="fc" id="L55">    boolean isEmpty() { return terms.isEmpty(); }</span>
+
+    private String name(DiagramSceneNode node) {
+<span class="fc" id="L58">        String title = node.catalogueTerm().name(language.german());</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        return present(title) ? title : node.label();</span>
+    }
+
+<span class="pc bpc" id="L62" title="2 of 4 branches missed.">    private static boolean present(String value) { return value != null &amp;&amp; !value.isBlank(); }</span>
+
+    private static void locate(PDPageXYZDestination dest, PDPage page, float x, float top) {
+<span class="fc" id="L65">        dest.setPage(page);</span>
+<span class="fc" id="L66">        dest.setLeft(Math.max(0, (int)x - 8));</span>
+<span class="fc" id="L67">        dest.setTop(Math.min((int)page.getMediaBox().getHeight(), (int)Math.ceil(top) + 10));</span>
+<span class="fc" id="L68">    }</span>
+
+    private Location location(PDPage page, int number, float x, float top, String label) {
+<span class="fc" id="L71">        var dest = new PDPageXYZDestination();</span>
+<span class="fc" id="L72">        locate(dest, page, x, top);</span>
+<span class="fc" id="L73">        return new Location(dest, number, label);</span>
+    }
+
+    private void annotate(PDPage page, PDRectangle bounds, PDPageXYZDestination destination, String title) throws IOException {
+<span class="fc" id="L77">        var link = new PDAnnotationLink();</span>
+<span class="fc" id="L78">        link.setContents(title);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (destination.getPage() == null) forwardLinks.put(link, destination);</span>
+<span class="fc" id="L80">        else pointTo(link, destination);</span>
+<span class="fc" id="L81">        link.setBorderStyle(border);</span>
+<span class="fc" id="L82">        link.setRectangle(bounds);</span>
+        // getAnnotations() decodes existing annotations; retain the PDFBox live list for this page.
+<span class="fc" id="L84">        var pageLinks = annotations.get(page);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (pageLinks == null) {</span>
+<span class="fc" id="L86">            pageLinks = page.getAnnotations();</span>
+<span class="fc" id="L87">            annotations.put(page, pageLinks);</span>
+        }
+<span class="fc" id="L89">        pageLinks.add(link);</span>
+<span class="fc" id="L90">    }</span>
+
+    private static void pointTo(PDAnnotationLink link, PDPageXYZDestination destination) {
+<span class="fc" id="L93">        var action = new PDActionGoTo();</span>
+<span class="fc" id="L94">        action.setDestination(destination);</span>
+<span class="fc" id="L95">        link.setAction(action);</span>
+<span class="fc" id="L96">    }</span>
+
+    private void link(PdfReportLayout paper, PdfReportLayout.PrintedLine line, int from, int to,
+                      PDPageXYZDestination destination, String title) throws IOException {
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">        if (to &lt;= from) return;</span>
+<span class="fc" id="L101">        float x = line.x() + line.width(line.text().substring(0, from));</span>
+<span class="fc" id="L102">        float width = line.width(line.text().substring(from, to));</span>
+<span class="fc" id="L103">        annotate(line.page(), new PDRectangle(x, line.top() - line.size() - 3, width, line.size() + 4), destination, title);</span>
+<span class="fc" id="L104">        paper.underline(x, x + width, line);</span>
+<span class="fc" id="L105">    }</span>
+
+    void diagram(PDPage page, int number, DiagramScene scene, float x, float top, float scale) throws IOException {
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        for (var node : scene.nodes()) {</span>
+<span class="fc" id="L109">            var term = terms.get(node.id());</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">            if (term == null) continue;</span>
+<span class="fc" id="L111">            float left = x + (float)node.x() * scale, y = top - (float)node.y() * scale;</span>
+<span class="fc" id="L112">            var box = new PDRectangle(left, y - (float)node.height() * scale,</span>
+<span class="fc" id="L113">                    (float)node.width() * scale, (float)node.height() * scale);</span>
+<span class="fc" id="L114">            annotate(page, box, term.definition(), name(term.node()));</span>
+<span class="fc" id="L115">            term.uses().add(location(page, number, left, y, language.text(&quot;Diagram&quot;, &quot;Architekturübersicht&quot;)));</span>
+<span class="fc" id="L116">        }</span>
+<span class="fc" id="L117">    }</span>
+
+    PdfReportLayout.LineAction element(PdfReportLayout paper, String id) {
+<span class="fc" id="L120">        var term = terms.get(id);</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (term == null) return null;</span>
+<span class="fc" id="L122">        return new PdfReportLayout.LineAction() {</span>
+<span class="fc" id="L123">            private boolean first = true;</span>
+            public void accept(PdfReportLayout.PrintedLine line) throws IOException {
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">                if (first) {</span>
+<span class="fc" id="L126">                    term.uses().add(location(line.page(), line.pageNumber(), line.x(), line.top(),</span>
+<span class="fc" id="L127">                            language.text(&quot;Element description&quot;, &quot;Elementbeschreibung&quot;)));</span>
+<span class="fc" id="L128">                    first = false;</span>
+                }
+<span class="fc" id="L130">                link(paper, line, 0, line.text().length(), term.definition(), name(term.node()));</span>
+<span class="fc" id="L131">            }</span>
+        };
+    }
+
+    PdfReportLayout.LineAction relationship(PdfReportLayout paper, DiagramSceneEdge edge, String relation) {
+<span class="fc" id="L136">        var endpoints = new LinkedHashMap&lt;String, Term&gt;();</span>
+<span class="fc bfc" id="L137" title="All 4 branches covered.">        for (String id : List.of(edge.sourceId(), edge.targetId())) if (terms.containsKey(id)) endpoints.put(id, terms.get(id));</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (endpoints.isEmpty()) return null;</span>
+<span class="fc" id="L139">        return new PdfReportLayout.LineAction() {</span>
+<span class="fc" id="L140">            private boolean first = true;</span>
+            public void accept(PdfReportLayout.PrintedLine line) throws IOException {
+<span class="pc bpc" id="L142" title="1 of 2 branches missed.">                if (first) {</span>
+<span class="fc" id="L143">                    var use = location(line.page(), line.pageNumber(), line.x(), line.top(),</span>
+<span class="fc" id="L144">                            edge.id() + &quot; · &quot; + edge.sourceId() + &quot; → &quot; + edge.targetId() + &quot; · &quot; + relation);</span>
+<span class="fc" id="L145">                    endpoints.values().forEach(t -&gt; t.uses().add(use));</span>
+<span class="fc" id="L146">                    first = false;</span>
+                }
+<span class="fc" id="L148">                linkIds(paper, line, endpoints);</span>
+<span class="fc" id="L149">            }</span>
+        };
+    }
+
+    private void linkIds(PdfReportLayout paper, PdfReportLayout.PrintedLine line, Map&lt;String, Term&gt; ids) throws IOException {
+<span class="fc" id="L154">        var words = TOKEN.matcher(line.text());</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        while (words.find()) {</span>
+<span class="fc" id="L156">            var term = ids.get(words.group());</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (term != null) link(paper, line, words.start(), words.end(), term.definition(), name(term.node()));</span>
+<span class="fc" id="L158">        }</span>
+<span class="fc" id="L159">    }</span>
+
+    void inventory(PDPage page, int number, float left, float baseline, PDFont font,
+                   String line, String identifier, List&lt;String&gt; ids) throws IOException {
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        var destination = location(page, number, left, baseline + 9, ids.size() == 1</span>
+<span class="fc" id="L164">                ? language.text(&quot;Element inventory&quot;, &quot;Elementinventar&quot;)</span>
+<span class="fc" id="L165">                : language.text(&quot;Relationship &quot;, &quot;Beziehung &quot;) + identifier + &quot; · &quot; + String.join(&quot; → &quot;, ids));</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        for (String id : new java.util.LinkedHashSet&lt;&gt;(ids)) {</span>
+<span class="fc" id="L167">            var term = terms.get(id);</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">            if (term == null) continue;</span>
+<span class="fc" id="L169">            term.uses().add(destination);</span>
+<span class="fc" id="L170">            var words = TOKEN.matcher(line);</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">            while (words.find()) {</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                if (!words.group().equals(id)) continue;</span>
+<span class="fc" id="L173">                float x = left + PdfDiagramText.width(font, 9, line.substring(0, words.start()));</span>
+<span class="fc" id="L174">                float width = PdfDiagramText.width(font, 9, id);</span>
+<span class="fc" id="L175">                annotate(page, new PDRectangle(x, baseline - 3, width, 13), term.definition(), name(term.node()));</span>
+<span class="fc" id="L176">            }</span>
+<span class="fc" id="L177">        }</span>
+<span class="fc" id="L178">    }</span>
+
+    void requirement(PdfReportLayout paper, String original, RequirementEvidenceRegister register) throws IOException {
+<span class="fc" id="L181">        var spans = new TreeMap&lt;Integer, List&lt;Term&gt;&gt;();</span>
+<span class="pc bpc" id="L182" title="1 of 4 branches missed.">        if (register != null &amp;&amp; !terms.isEmpty()) {</span>
+<span class="fc" id="L183">            var recorded = GlossaryPassages.forText(register, original);</span>
+<span class="fc bfc" id="L184" title="All 4 branches covered.">            for (var term : terms.values()) for (int index : recorded.getOrDefault(term.node().id(), List.of()))</span>
+<span class="fc" id="L185">                spans.computeIfAbsent(index, unused -&gt; new ArrayList&lt;&gt;()).add(term);</span>
+        }
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        if (spans.isEmpty()) { paper.body(original); return; }</span>
+
+        // Work in the same printable coordinate space as the PDF font. Preserve UTF-16 offsets even
+        // for text containing tabs, unsupported Unicode glyphs and repeated quotations.
+<span class="fc" id="L191">        record Mention(Term term, int start, int end) {}</span>
+<span class="fc" id="L192">        var marks = new TreeMap&lt;Integer, List&lt;Integer&gt;&gt;();</span>
+<span class="fc" id="L193">        var mentions = new ArrayList&lt;Mention&gt;();</span>
+<span class="fc" id="L194">        var spellingsById = new HashMap&lt;String, Pattern&gt;();</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        for (var span : spans.entrySet()) {</span>
+<span class="fc" id="L196">            var text = register.passages().get(span.getKey()).span();</span>
+<span class="fc" id="L197">            int first = text.start() + text.exactText().length() - text.exactText().stripLeading().length();</span>
+<span class="fc" id="L198">            marks.computeIfAbsent(first, unused -&gt; new ArrayList&lt;&gt;()).add(span.getKey());</span>
+<span class="fc" id="L199">            var found = new ArrayList&lt;Mention&gt;();</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">            for (var term : span.getValue()) {</span>
+<span class="fc" id="L201">                var pattern = spellingsById.computeIfAbsent(term.node().id(), id -&gt; spellings(term));</span>
+<span class="pc bpc" id="L202" title="1 of 2 branches missed.">                if (pattern == null) continue;</span>
+<span class="fc" id="L203">                var matcher = pattern.matcher(text.exactText());</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                if (matcher.find()) found.add(new Mention(term, text.start() + matcher.start(), text.start() + matcher.end()));</span>
+<span class="fc" id="L205">            }</span>
+            // An ambiguous expression has several plausible glossary targets. Keep its unaltered wording
+            // and put the distinct, evidenced element IDs in the source paragraph's navigation instead.
+<span class="fc" id="L208">            found.sort(Comparator.comparingInt(Mention::start));</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            for (int i = 0; i &lt; found.size();) {</span>
+<span class="fc" id="L210">                int j = i + 1;</span>
+<span class="fc" id="L211">                int end = found.get(i).end();</span>
+<span class="pc bpc" id="L212" title="3 of 4 branches missed.">                while (j &lt; found.size() &amp;&amp; found.get(j).start() &lt; end) {</span>
+<span class="nc" id="L213">                    end = Math.max(end, found.get(j++).end());</span>
+                }
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">                if (j == i + 1) mentions.add(found.get(i));</span>
+<span class="fc" id="L216">                i = j;</span>
+<span class="fc" id="L217">            }</span>
+<span class="fc" id="L218">        }</span>
+<span class="fc" id="L219">        var boundaries = new TreeSet&lt;&gt;(marks.keySet());</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        for (var match : mentions) { boundaries.add(match.start()); boundaries.add(match.end()); }</span>
+<span class="fc" id="L221">        var offsets = new TreeMap&lt;Integer, Integer&gt;();</span>
+<span class="fc" id="L222">        var prepared = new StringBuilder();</span>
+<span class="fc" id="L223">        int cursor = 0;</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        for (int boundary : boundaries) {</span>
+<span class="fc" id="L225">            appendPrintable(paper, original, cursor, boundary, prepared);</span>
+<span class="fc" id="L226">            offsets.put(boundary, prepared.length());</span>
+<span class="fc" id="L227">            cursor = boundary;</span>
+<span class="fc" id="L228">        }</span>
+<span class="fc" id="L229">        appendPrintable(paper, original, cursor, original.length(), prepared);</span>
+<span class="fc" id="L230">        String searchable = prepared.toString();</span>
+<span class="fc" id="L231">        var positions = new TreeMap&lt;Integer, List&lt;Integer&gt;&gt;();</span>
+<span class="fc" id="L232">        marks.forEach((offset, indices) -&gt; positions.put(offsets.get(offset), indices));</span>
+<span class="fc" id="L233">        var inline = mentions.stream().map(m -&gt; new Mention(m.term(), offsets.get(m.start()), offsets.get(m.end())))</span>
+<span class="fc" id="L234">                .sorted(Comparator.comparingInt(Mention::start)).toList();</span>
+<span class="fc" id="L235">        var used = new LinkedHashMap&lt;String,Term&gt;();</span>
+<span class="fc" id="L236">        paper.body(original, new PdfReportLayout.LineAction() {</span>
+            private int next, firstMention;
+            public void accept(PdfReportLayout.PrintedLine line) throws IOException {
+<span class="fc" id="L239">                int begin = searchable.indexOf(line.text(), next);</span>
+<span class="pc bpc" id="L240" title="1 of 2 branches missed.">                if (begin &lt; 0) throw new IOException(&quot;Cannot locate rendered requirement line in the original text&quot;);</span>
+<span class="fc" id="L241">                next = begin + line.text().length();</span>
+<span class="pc bpc" id="L242" title="1 of 4 branches missed.">                while (firstMention &lt; inline.size() &amp;&amp; inline.get(firstMention).end() &lt;= begin) firstMention++;</span>
+<span class="fc bfc" id="L243" title="All 4 branches covered.">                for (int i = firstMention; i &lt; inline.size() &amp;&amp; inline.get(i).start() &lt; next; i++) {</span>
+<span class="fc" id="L244">                    var m = inline.get(i);</span>
+<span class="fc" id="L245">                    link(paper, line, Math.max(begin, m.start()) - begin, Math.min(next, m.end()) - begin,</span>
+<span class="fc" id="L246">                            m.term().definition(), name(m.term().node()));</span>
+                }
+<span class="fc bfc" id="L248" title="All 4 branches covered.">                while (!positions.isEmpty() &amp;&amp; positions.firstKey() &lt; next) {</span>
+<span class="fc" id="L249">                    var point = positions.pollFirstEntry();</span>
+<span class="fc" id="L250">                    float x = line.x() + line.width(line.text().substring(0, Math.max(0, point.getKey() - begin)));</span>
+<span class="fc bfc" id="L251" title="All 2 branches covered.">                    for (int index : point.getValue()) {</span>
+<span class="fc" id="L252">                        var use = location(line.page(), line.pageNumber(), x, line.top(),</span>
+<span class="fc" id="L253">                                language.text(&quot;Requirement passage &quot;, &quot;Anforderung, Textstelle &quot;) + (index + 1));</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">                        for (var term : spans.get(index)) {</span>
+<span class="fc" id="L255">                            term.uses().add(use);</span>
+<span class="fc" id="L256">                            used.putIfAbsent(term.node().id(), term);</span>
+<span class="fc" id="L257">                        }</span>
+<span class="fc" id="L258">                    }</span>
+<span class="fc" id="L259">                }</span>
+<span class="fc" id="L260">            }</span>
+        });
+<span class="pc bpc" id="L262" title="1 of 2 branches missed.">        if (!used.isEmpty()) paper.caption(language.text(&quot;Glossary · &quot;, &quot;Glossar · &quot;) + String.join(&quot; · &quot;, used.keySet()),</span>
+<span class="fc" id="L263">                line -&gt; linkIds(paper, line, used));</span>
+<span class="fc" id="L264">    }</span>
+
+    private Pattern spellings(Term term) {
+<span class="fc" id="L267">        var names = new ArrayList&lt;&gt;(term.node().catalogueTerm().aliases(language.german()));</span>
+<span class="fc" id="L268">        names.add(name(term.node()));</span>
+<span class="fc" id="L269">        String words = names.stream().filter(PdfGlossary::present).distinct()</span>
+<span class="fc" id="L270">                .sorted(Comparator.comparingInt(String::length).reversed())</span>
+<span class="fc" id="L271">                .map(Pattern::quote).collect(java.util.stream.Collectors.joining(&quot;|&quot;));</span>
+<span class="pc bpc" id="L272" title="1 of 2 branches missed.">        return words.isEmpty() ? null : Pattern.compile(&quot;(?iu)(?&lt;![\\p{L}\\p{N}_])(?:&quot; + words + &quot;)(?![\\p{L}\\p{N}_])&quot;);</span>
+    }
+
+    private static void appendPrintable(PdfReportLayout paper, String original, int from, int to, StringBuilder out) throws IOException {
+<span class="fc" id="L276">        String piece = original.substring(from, to).replace('\t', ' ');</span>
+        try {
+<span class="fc" id="L278">            paper.regularFont().encode(piece.replaceAll(&quot;\\R&quot;, &quot; &quot;));</span>
+<span class="fc" id="L279">            out.append(piece);</span>
+<span class="fc" id="L280">            return;</span>
+<span class="fc" id="L281">        } catch (IllegalArgumentException missing) {</span>
+            // PdfDiagramText preserves unsupported glyphs using printable code-point labels.
+        }
+<span class="fc bfc" id="L284" title="All 2 branches covered.">        for (int i = 0; i &lt; piece.length();) {</span>
+<span class="fc" id="L285">            int code = piece.codePointAt(i);</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">            if (Character.isWhitespace(code)) out.appendCodePoint(code);</span>
+            else {
+<span class="fc" id="L288">                var glyph = Character.toString(code);</span>
+                try {
+<span class="fc" id="L290">                    paper.regularFont().encode(glyph);</span>
+<span class="fc" id="L291">                    out.append(glyph);</span>
+<span class="fc" id="L292">                } catch (IllegalArgumentException missing) {</span>
+<span class="fc" id="L293">                    out.append(String.format(Locale.ROOT, &quot;[U+%04X]&quot;, code));</span>
+<span class="fc" id="L294">                }</span>
+            }
+<span class="fc" id="L296">            i += Character.charCount(code);</span>
+<span class="fc" id="L297">        }</span>
+<span class="fc" id="L298">    }</span>
+
+    private String backlinkLabel(Location use) {
+<span class="fc" id="L301">        return use.label() + language.text(&quot; · p. &quot;, &quot; · S. &quot;) + use.page();</span>
+    }
+
+    void appendix(PdfReportLayout paper) throws IOException {
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        if (terms.isEmpty()) return;</span>
+<span class="fc" id="L306">        paper.section(language.text(&quot;Glossary&quot;, &quot;Glossar&quot;), true);</span>
+<span class="fc" id="L307">        paper.caption(language.text(&quot;Select a term in the report to read its catalogue entry. The links below return to its passages.&quot;,</span>
+                &quot;Verlinkte Begriffe führen zum Katalogeintrag. Die Verweise unter jedem Begriff führen zu seinen Textstellen.&quot;));
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        for (var term : terms.values()) {</span>
+<span class="fc" id="L310">            var node = term.node();</span>
+<span class="fc" id="L311">            var data = node.catalogueTerm();</span>
+<span class="fc" id="L312">            String description = data.description(language.german());</span>
+<span class="fc" id="L313">            String descriptionLabel = language.text(&quot;Catalogue description&quot;, &quot;Katalogbeschreibung&quot;);</span>
+<span class="fc" id="L314">            String aliases = String.join(&quot;, &quot;, data.aliases(language.german()));</span>
+<span class="fc" id="L315">            String aliasesLabel = language.text(&quot;Search terms&quot;, &quot;Suchbegriffe&quot;);</span>
+<span class="fc" id="L316">            String sourceLabel = language.text(&quot;Catalogue source&quot;, &quot;Quelle im Katalog&quot;);</span>
+<span class="fc" id="L317">            String referenceLabel = language.text(&quot;Original reference&quot;, &quot;Originalreferenz&quot;);</span>
+<span class="fc" id="L318">            var origin = node.catalogueOrigin();</span>
+            // Keep ordinary entries together; long originals and high-degree terms flow across pages.
+<span class="pc bpc" id="L320" title="2 of 6 branches missed.">            if (term.uses().size() &lt;= 12 &amp;&amp; (description == null || description.length() &lt;= 1500)) {</span>
+<span class="fc" id="L321">                float height = 56 + paper.pairHeight(aliasesLabel, aliases);</span>
+<span class="pc bpc" id="L322" title="1 of 2 branches missed.">                if (present(description)) height += paper.itemHeight(new PdfSnapshotEvidence.Item(descriptionLabel, description, false));</span>
+<span class="fc bfc" id="L323" title="All 2 branches covered.">                if (origin != null) height += paper.pairHeight(sourceLabel, origin.source()) + paper.pairHeight(referenceLabel, origin.reference());</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">                for (var use : term.uses()) height += paper.captionHeight(backlinkLabel(use));</span>
+<span class="pc bpc" id="L325" title="1 of 2 branches missed.">                if (height &lt; 630) paper.ensure(height);</span>
+            }
+<span class="fc" id="L327">            paper.entry(name(node) + &quot; · &quot; + node.id(), node.id(), line -&gt; {</span>
+<span class="fc bfc" id="L328" title="All 2 branches covered.">                if (term.definition().getPage() == null) locate(term.definition(), line.page(), line.x(), line.top());</span>
+<span class="fc" id="L329">            });</span>
+<span class="fc" id="L330">            paper.field(descriptionLabel, description);</span>
+<span class="fc" id="L331">            paper.paired(aliasesLabel, aliases);</span>
+<span class="fc bfc" id="L332" title="All 2 branches covered.">            if (origin != null) {</span>
+<span class="fc" id="L333">                paper.paired(sourceLabel, origin.source());</span>
+<span class="fc" id="L334">                paper.paired(referenceLabel, origin.reference());</span>
+            }
+<span class="fc bfc" id="L336" title="All 2 branches covered.">            for (var use : term.uses()) {</span>
+<span class="fc" id="L337">                String label = backlinkLabel(use);</span>
+<span class="fc" id="L338">                paper.caption(label, line -&gt; link(paper, line, 0, line.text().length(), use.target(), label));</span>
+<span class="fc" id="L339">            }</span>
+<span class="fc" id="L340">            paper.finishEntry();</span>
+<span class="fc" id="L341">        }</span>
+<span class="fc" id="L342">        forwardLinks.forEach(PdfGlossary::pointTo);</span>
+<span class="fc" id="L343">        forwardLinks.clear();</span>
+<span class="fc" id="L344">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

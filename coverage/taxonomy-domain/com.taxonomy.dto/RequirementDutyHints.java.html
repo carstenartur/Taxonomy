@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementDutyHints.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RequirementDutyHints.java</span></div><h1>RequirementDutyHints.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.text.BreakIterator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** Bounded navigation hints for retrieval and assessment. None of the cues asserts a duty or resolves a reference. */
+public final class RequirementDutyHints {
+    private static final int MAX_SOURCE = 8192;
+    private static final int MAX_FRAGMENTS = 48;
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS;
+<span class="fc" id="L17">    private static final Pattern SEGMENT_BREAK = Pattern.compile(&quot;[;\\r\\n]+&quot;);</span>
+<span class="fc" id="L18">    private static final Pattern AND = words(&quot;und|and&quot;);</span>
+<span class="fc" id="L19">    private static final Pattern SCOPE = words(&quot;bei Bedarf|erst nach|nur wenn|nur bei|auch wenn|wenn|sofern|falls|bei|nach|vor|&quot;</span>
+            + &quot;only if|only after|in case of|as long as|on request|if necessary|if|when|unless|after|before|upon|during&quot;);
+<span class="fc" id="L21">    private static final Pattern NEGATION = words(&quot;nicht|kein(?:e|er|en|em|es)?|nie|niemals|weder|ohne|&quot;</span>
+            + &quot;no|not|never|neither|without|cannot|forbidden|prohibited&quot;);
+<span class="fc" id="L23">    private static final Pattern UNCERTAIN_JOIN = words(&quot;oder|entweder|weder|noch|or|either|neither|nor|unless|&quot;</span>
+            + &quot;wenn|sofern|falls|except|if|when&quot;);
+<span class="fc" id="L25">    private static final Pattern REFERENT = words(&quot;dies(?:e|en|em|es|er)?|dabei|hierbei|dafür|&quot;</span>
+            + &quot;derselben|demselben|desselben|those|that same|these|this|it|its|them|their&quot;);
+<span class="fc" id="L27">    private static final Pattern DETERMINER_BEFORE = Pattern.compile(</span>
+            &quot;\\b(?:der|die|das|dem|den|des|ein(?:e|en|em|es|er)?|seine[nmr]?|ihre[nmr]?|alle[nmr]?)\\s+$&quot;, FLAGS);
+<span class="fc" id="L29">    private static final Pattern GERMAN = words(&quot;der|die|das|des|dem|ein|eine|einer|eines|muss|soll|müssen|können|&quot;</span>
+            + &quot;kann|sollen|darf|dürfen|werden|und&quot;);
+<span class="fc" id="L31">    private static final Pattern GERMAN_WORD = Pattern.compile(&quot;(?&lt;![\\p{L}\\p{M}])[a-zäöüß]++&quot;);</span>
+<span class="fc" id="L32">    private static final Set&lt;String&gt; GERMAN_AUXILIARIES = Set.of(&quot;können&quot;, &quot;müssen&quot;, &quot;sollen&quot;, &quot;dürfen&quot;, &quot;werden&quot;, &quot;sein&quot;);</span>
+<span class="fc" id="L33">    private static final Pattern GERMAN_NON_ACTION = Pattern.compile(</span>
+            &quot;deren|dessen|denen|ihren|ihnen|einen|einem|eines|allen|jedem|jeden|diesen|welchen|wurden|&quot;
+            + &quot;[a-zäöüß]+(?:lichen|ischen|enden|ierten|igten|enen|erten)&quot;);
+<span class="fc" id="L36">    private static final Pattern AUXILIARY_SEPARATOR = Pattern.compile(&quot;\\s++&quot;);</span>
+<span class="fc" id="L37">    private static final Pattern SENTENCE_END = Pattern.compile(&quot;[.,!?\\s]*+$&quot;);</span>
+    // Require an English predicate cue, rather than splitting noun lists after 'and'.
+<span class="fc" id="L39">    private static final Pattern ENGLISH_MODAL = Pattern.compile(</span>
+            &quot;\\b(?:must|shall|should|can|may|will)\\s+(?:(?:not|never)\\s+)?(?:be\\s+)?(?&lt;verb&gt;(?!(?:be|have|not)\\b)[a-z]+)\\b&quot;, FLAGS);
+<span class="fc" id="L41">    private static final Pattern ENGLISH_COORDINATE = Pattern.compile(</span>
+            &quot;^\\s*(?:(?:then|later|also|never)\\s+)?(?&lt;verb&gt;accept|allow|archive|check|collect|compare|create|&quot;
+            + &quot;delete|display|download|export|fetch|find|generate|import|keep|log|maintain|monitor|notify|open|&quot;
+            + &quot;persist|prevent|process|provide|publish|query|read|record|recover|reject|report|request|retain|&quot;
+            + &quot;retrieve|return|save|search|send|show|store|submit|track|update|upload|validate|verify|view|write)\\b&quot;, FLAGS);
+
+<span class="fc" id="L47">    private static final ScopedValue&lt;Input&gt; CURRENT = ScopedValue.newInstance();</span>
+<span class="fc" id="L48">    private static final RequirementDutyHints UNAVAILABLE = new RequirementDutyHints(List.of(), false);</span>
+    private final List&lt;Fragment&gt; fragments;
+    private final boolean complete;
+
+    private static Pattern words(String alternatives) {
+<span class="fc" id="L53">        return Pattern.compile(&quot;\\b(?:&quot; + alternatives + &quot;)\\b&quot;, FLAGS);</span>
+    }
+
+    /**
+     * All positions use Java UTF-16 offsets into the unchanged input. The enclosing sentence retains
+     * shared actors, modals and objects. A previous context is an invitation to read, never a resolved antecedent.
+     * Condition and polarity entries are literal cue words; their complete semantic scope needs review.
+     */
+    public record Fragment(SourceSpan span, SourceSpan sentence, SourceSpan previousContext, SourceSpan action,
+                           List&lt;SourceSpan&gt; conditionCues, List&lt;SourceSpan&gt; negationCues, boolean ambiguous) {
+<span class="fc" id="L63">        public Fragment {</span>
+<span class="fc" id="L64">            conditionCues = List.copyOf(conditionCues);</span>
+<span class="fc" id="L65">            negationCues = List.copyOf(negationCues);</span>
+<span class="fc" id="L66">        }</span>
+<span class="fc" id="L67">        public int start() { return span.start(); }</span>
+<span class="fc" id="L68">        public int end() { return span.end(); }</span>
+<span class="fc" id="L69">        public String text() { return span.exactText(); }</span>
+    }
+
+<span class="fc" id="L72">    private RequirementDutyHints(List&lt;Fragment&gt; fragments, boolean complete) {</span>
+<span class="fc" id="L73">        this.fragments = List.copyOf(fragments);</span>
+<span class="fc" id="L74">        this.complete = complete;</span>
+<span class="fc" id="L75">    }</span>
+
+    /** Empty and incomplete when the entire source cannot be indexed within the limits. Always retain full-source retrieval. */
+<span class="fc" id="L78">    public List&lt;Fragment&gt; fragments() { return fragments; }</span>
+<span class="fc" id="L79">    public boolean isComplete() { return complete; }</span>
+
+    private static final class Input {
+        private final String source;
+        private RequirementDutyHints result;
+<span class="fc" id="L84">        Input(String source) { this.source = source; }</span>
+        synchronized RequirementDutyHints get() {
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            if (result == null) result = extract(source);</span>
+<span class="fc" id="L87">            return result;</span>
+        }
+    }
+
+    /** One lazy, immutable result for this traversal; concurrent or nested analyses keep independent lifetimes. */
+    public static ScopedValue.Carrier scope(String source) {
+<span class="fc" id="L93">        return ScopedValue.where(CURRENT, new Input(source));</span>
+    }
+
+    public static RequirementDutyHints analyze(String source) {
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        var input = CURRENT.isBound() ? CURRENT.get() : null;</span>
+<span class="fc bfc" id="L98" title="All 4 branches covered.">        return input != null &amp;&amp; Objects.equals(source, input.source) ? input.get() : extract(source);</span>
+    }
+
+    private static RequirementDutyHints extract(String source) {
+<span class="pc bpc" id="L102" title="1 of 6 branches missed.">        if (source == null || source.length() &gt; MAX_SOURCE || source.isBlank()) return UNAVAILABLE;</span>
+<span class="fc" id="L103">        var result = new ArrayList&lt;Fragment&gt;();</span>
+<span class="fc" id="L104">        var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);</span>
+<span class="fc" id="L105">        sentences.setText(source);</span>
+<span class="fc" id="L106">        SourceSpan previous = null;</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE;</span>
+<span class="fc" id="L108">             start = end, end = sentences.next()) {</span>
+<span class="fc" id="L109">            int begin = start;</span>
+<span class="fc" id="L110">            var breaks = SEGMENT_BREAK.matcher(source).region(start, end);</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">            while (breaks.find()) {</span>
+<span class="fc" id="L112">                previous = addSentence(source, begin, breaks.start(), previous, result);</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                if (result.size() &gt; MAX_FRAGMENTS) return UNAVAILABLE;</span>
+<span class="fc" id="L114">                begin = breaks.end();</span>
+            }
+<span class="fc" id="L116">            previous = addSentence(source, begin, end, previous, result);</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">            if (result.size() &gt; MAX_FRAGMENTS) return UNAVAILABLE;</span>
+        }
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        return result.isEmpty() ? UNAVAILABLE : new RequirementDutyHints(result, true);</span>
+    }
+
+    private static SourceSpan addSentence(String source, int start, int end, SourceSpan previous, List&lt;Fragment&gt; result) {
+<span class="fc" id="L123">        var sentence = trim(source, start, end);</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (sentence == null) return previous;</span>
+<span class="fc" id="L125">        String text = sentence.exactText();</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        var context = REFERENT.matcher(text).find() ? previous : null;</span>
+<span class="fc" id="L127">        var joins = AND.matcher(source).region(sentence.start(), sentence.end());</span>
+<span class="fc" id="L128">        int begin = sentence.start();</span>
+<span class="fc" id="L129">        boolean german = GERMAN.matcher(text).find();</span>
+        // Disjunction, nested syntax and shared restrictions are deliberately left for interpretation.
+<span class="fc bfc" id="L131" title="All 8 branches covered.">        boolean nested = AND.matcher(text).results().limit(13).count() &gt; 12 || UNCERTAIN_JOIN.matcher(text).find() || text.indexOf('(') &gt;= 0 || text.indexOf('&quot;') &gt;= 0;</span>
+<span class="fc bfc" id="L132" title="All 4 branches covered.">        while (!nested &amp;&amp; joins.find()) {</span>
+<span class="fc" id="L133">            var left = trim(source, begin, joins.start());</span>
+<span class="fc" id="L134">            var right = trim(source, joins.end(), sentence.end());</span>
+<span class="pc bpc" id="L135" title="2 of 4 branches missed.">            if (left == null || right == null) continue;</span>
+<span class="fc bfc" id="L136" title="All 4 branches covered.">            if (NEGATION.matcher(left.exactText()).find() || SCOPE.matcher(left.exactText()).find()) continue;</span>
+<span class="fc" id="L137">            var nextJoin = AND.matcher(source).region(right.start(), right.end());</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            var immediate = nextJoin.find() ? trim(source, right.start(), nextJoin.start()) : right;</span>
+<span class="fc" id="L139">            var firstAction = predicate(source, left, german);</span>
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">            var nextAction = immediate == null ? null : predicate(source, immediate, german);</span>
+<span class="fc bfc" id="L141" title="All 4 branches covered.">            if (firstAction == null || nextAction == null) continue;</span>
+<span class="fc" id="L142">            addFragment(source, left, sentence, context, firstAction, result);</span>
+<span class="pc bpc" id="L143" title="1 of 2 branches missed.">            if (result.size() &gt; MAX_FRAGMENTS) return sentence;</span>
+<span class="fc" id="L144">            begin = right.start();</span>
+<span class="fc" id="L145">        }</span>
+<span class="fc" id="L146">        var last = trim(source, begin, sentence.end());</span>
+<span class="fc" id="L147">        addFragment(source, last, sentence, context, predicate(source, last, german), result);</span>
+<span class="fc" id="L148">        return sentence;</span>
+    }
+
+    private static void addFragment(String source, SourceSpan span, SourceSpan sentence, SourceSpan context,
+                                    SourceSpan action, List&lt;Fragment&gt; result) {
+<span class="fc bfc" id="L153" title="All 6 branches covered.">        boolean ambiguous = context != null || span.exactText().endsWith(&quot;?&quot;) || AND.matcher(span.exactText()).find()</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">                || UNCERTAIN_JOIN.matcher(span.exactText()).find();</span>
+<span class="fc" id="L155">        result.add(new Fragment(span, sentence, context, action, cues(source, span, SCOPE),</span>
+<span class="fc" id="L156">                cues(source, span, NEGATION), ambiguous));</span>
+<span class="fc" id="L157">    }</span>
+
+    private static SourceSpan predicate(String source, SourceSpan span, boolean german) {
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        if (german) return germanPredicate(source, span);</span>
+<span class="fc" id="L161">        var verb = ENGLISH_MODAL.matcher(source).region(span.start(), span.end());</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (!verb.find()) {</span>
+<span class="fc" id="L163">            verb = ENGLISH_COORDINATE.matcher(source).region(span.start(), span.end());</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            if (!verb.find()) return null;</span>
+        }
+<span class="fc" id="L166">        return exact(source, verb.start(&quot;verb&quot;), verb.end(&quot;verb&quot;));</span>
+    }
+
+    private static SourceSpan germanPredicate(String source, SourceSpan span) {
+        // Read each word once. A predicate may be followed only by space-separated auxiliaries.
+<span class="fc" id="L171">        var words = GERMAN_WORD.matcher(source).region(span.start(), span.end());</span>
+<span class="fc" id="L172">        var spaces = AUXILIARY_SEPARATOR.matcher(source);</span>
+<span class="fc" id="L173">        int previousEnd = span.start();</span>
+<span class="fc" id="L174">        int actionStart = -1;</span>
+<span class="fc" id="L175">        int actionEnd = -1;</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        while (words.find()) {</span>
+<span class="fc" id="L177">            String word = words.group();</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">            if (GERMAN_AUXILIARIES.contains(word)) {</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">                if (!spaces.region(previousEnd, words.start()).matches()) actionStart = -1;</span>
+            } else {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">                actionStart = germanActionWord(word) ? words.start() : -1;</span>
+<span class="fc" id="L182">                actionEnd = words.end();</span>
+            }
+<span class="fc" id="L184">            previousEnd = words.end();</span>
+<span class="fc" id="L185">        }</span>
+<span class="fc bfc" id="L186" title="All 4 branches covered.">        if (actionStart &lt; 0 || !SENTENCE_END.matcher(source).region(previousEnd, span.end()).lookingAt()</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                || DETERMINER_BEFORE.matcher(source).region(span.start(), actionStart).find()) return null;</span>
+<span class="fc" id="L188">        return exact(source, actionStart, actionEnd);</span>
+    }
+
+    private static boolean germanActionWord(String word) {
+<span class="fc" id="L192">        int length = word.length();</span>
+<span class="fc bfc" id="L193" title="All 6 branches covered.">        boolean infinitive = length &gt;= 5 &amp;&amp; word.endsWith(&quot;en&quot;)</span>
+<span class="fc bfc" id="L194" title="All 4 branches covered.">                || length &gt;= 6 &amp;&amp; (word.endsWith(&quot;eln&quot;) || word.endsWith(&quot;ern&quot;));</span>
+<span class="fc" id="L195">        int participlePrefix = word.indexOf(&quot;ge&quot;);</span>
+<span class="fc bfc" id="L196" title="All 6 branches covered.">        boolean participle = word.endsWith(&quot;t&quot;) &amp;&amp; participlePrefix &gt;= 0 &amp;&amp; participlePrefix &lt;= length - 5;</span>
+<span class="fc bfc" id="L197" title="All 6 branches covered.">        return (infinitive || participle) &amp;&amp; !GERMAN_NON_ACTION.matcher(word).matches();</span>
+    }
+
+    private static List&lt;SourceSpan&gt; cues(String source, SourceSpan span, Pattern expression) {
+<span class="fc" id="L201">        var matcher = expression.matcher(source).region(span.start(), span.end());</span>
+<span class="fc" id="L202">        var result = new ArrayList&lt;SourceSpan&gt;();</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        while (matcher.find()) result.add(exact(source, matcher.start(), matcher.end()));</span>
+<span class="fc" id="L204">        return result;</span>
+    }
+
+    private static SourceSpan trim(String source, int start, int end) {
+<span class="fc bfc" id="L208" title="All 4 branches covered.">        while (start &lt; end &amp;&amp; Character.isWhitespace(source.charAt(start))) start++;</span>
+<span class="fc bfc" id="L209" title="All 4 branches covered.">        while (end &gt; start &amp;&amp; Character.isWhitespace(source.charAt(end - 1))) end--;</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        return start == end ? null : exact(source, start, end);</span>
+    }
+
+    private static SourceSpan exact(String source, int start, int end) {
+<span class="fc" id="L214">        return new SourceSpan(start, end, source.substring(start, end));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

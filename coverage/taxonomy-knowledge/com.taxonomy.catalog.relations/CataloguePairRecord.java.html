@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CataloguePairRecord.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.relations</a> &gt; <span class="el_source">CataloguePairRecord.java</span></div><h1>CataloguePairRecord.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.relations;
+
+import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Entity
+@Table(name = &quot;catalogue_rel_pair&quot;, uniqueConstraints = @UniqueConstraint(columnNames = {&quot;preparation_id&quot;,&quot;position_no&quot;}),
+        indexes = {
+            @Index(name = &quot;ix_cat_pair_reuse&quot;, columnList = &quot;reuse_key,outcome&quot;),
+            @Index(name = &quot;ix_cat_pair_pending&quot;, columnList = &quot;preparation_id,outcome,position_no&quot;),
+            @Index(name = &quot;ix_cat_pair_src&quot;, columnList = &quot;preparation_id,source_code,outcome&quot;),
+            @Index(name = &quot;ix_cat_pair_dst&quot;, columnList = &quot;preparation_id,target_code,outcome&quot;),
+            @Index(name = &quot;ix_cat_pair_claim&quot;, columnList = &quot;preparation_id,completed_token&quot;),
+            @Index(name = &quot;ix_cat_pair_hyp&quot;, columnList = &quot;preparation_id,hypothesis_id&quot;)})
+public class CataloguePairRecord {
+    @Id @Column(length = 36) String id;
+    @Column(name = &quot;preparation_id&quot;, nullable = false, length = 36) String preparationId;
+    @Column(name = &quot;position_no&quot;, nullable = false) int position;
+    @Column(name = &quot;reuse_key&quot;, nullable = false, length = 64) String reuseKey;
+    @Column(name = &quot;source_code&quot;, nullable = false) String sourceCode;
+    @Column(name = &quot;target_code&quot;, nullable = false) String targetCode;
+    @Column(name = &quot;source_uuid&quot;, nullable = false) String sourceUuid;
+    @Column(name = &quot;target_uuid&quot;, nullable = false) String targetUuid;
+    @Column(length = 24) String outcome;
+    @Column(name = &quot;completed_token&quot;, length = 36) String completedToken;
+    @Column(name = &quot;hypothesis_id&quot;, length = 64) String hypothesisId;
+    @JdbcTypeCode(SqlTypes.LONG32VARBINARY) @Column(name = &quot;pair_payload&quot;, nullable = false) byte[] pair;
+    @JdbcTypeCode(SqlTypes.LONG32VARBINARY) @Column(name = &quot;decision_payload&quot;) byte[] decision;
+<span class="fc" id="L30">    protected CataloguePairRecord() {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.taxonomy.analysis.relations.AdministrativeFragmentFactorialTest
+-------------------------------------------------------------------------------
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 2.043 s -- in com.taxonomy.analysis.relations.AdministrativeFragmentFactorialTest

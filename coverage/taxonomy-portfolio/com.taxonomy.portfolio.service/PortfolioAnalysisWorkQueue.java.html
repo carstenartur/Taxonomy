@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioAnalysisWorkQueue.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioAnalysisWorkQueue.java</span></div><h1>PortfolioAnalysisWorkQueue.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.RequirementAnalysisJobItem;
+import com.taxonomy.portfolio.repository.RequirementAnalysisJobItemRepository;
+import com.taxonomy.portfolio.repository.RequirementAnalysisJobRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Claims pending analysis items in a dedicated short persistence transaction
+ * and returns self-contained exact-tenant work payloads. External LLM execution
+ * starts only after this method's independent transaction has committed.
+ */
+@Service
+public class PortfolioAnalysisWorkQueue {
+
+<span class="fc" id="L24">    public record WorkItem(</span>
+            Long itemId,
+            String jobId,
+            Long projectId,
+            String scopeKey,
+            Long requirementId,
+            String requirementKey,
+            Long requirementVersionId,
+            int requirementVersionNumber,
+            String requirementText,
+            int attempt,
+            String continuationSnapshotId,
+            CandidateCohort candidateCohort) {
+
+        public WorkItem(Long itemId, String jobId, Long projectId, String scopeKey,
+                        Long requirementId, String requirementKey, Long requirementVersionId,
+                        int requirementVersionNumber, String requirementText, int attempt, String continuationSnapshotId) {
+<span class="fc" id="L41">            this(itemId, jobId, projectId, scopeKey, requirementId, requirementKey,</span>
+                    requirementVersionId, requirementVersionNumber, requirementText, attempt, continuationSnapshotId, null);
+<span class="fc" id="L43">        }</span>
+
+        public WorkItem(Long itemId, String jobId, Long projectId, String scopeKey,
+                        Long requirementId, String requirementKey, Long requirementVersionId,
+                        int requirementVersionNumber, String requirementText, int attempt) {
+<span class="fc" id="L48">            this(itemId, jobId, projectId, scopeKey, requirementId, requirementKey,</span>
+                    requirementVersionId, requirementVersionNumber, requirementText, attempt, null);
+<span class="fc" id="L50">        }</span>
+
+        /** Compatibility constructor for callers that create first-attempt fixtures directly. */
+        public WorkItem(Long itemId,
+                        String jobId,
+                        Long projectId,
+                        String scopeKey,
+                        Long requirementId,
+                        String requirementKey,
+                        Long requirementVersionId,
+                        int requirementVersionNumber,
+                        String requirementText) {
+<span class="fc" id="L62">            this(itemId, jobId, projectId, scopeKey, requirementId,</span>
+                    requirementKey, requirementVersionId,
+                    requirementVersionNumber, requirementText, 1);
+<span class="fc" id="L65">        }</span>
+    }
+
+    private final RequirementAnalysisJobRepository jobRepository;
+    private final RequirementAnalysisJobItemRepository itemRepository;
+
+    private final PortfolioJsonCodec json;
+
+    public PortfolioAnalysisWorkQueue(RequirementAnalysisJobRepository jobRepository,
+<span class="fc" id="L74">                                      RequirementAnalysisJobItemRepository itemRepository, PortfolioJsonCodec json) {</span>
+<span class="fc" id="L75">        this.json = json;</span>
+<span class="fc" id="L76">        this.jobRepository = jobRepository;</span>
+<span class="fc" id="L77">        this.itemRepository = itemRepository;</span>
+<span class="fc" id="L78">    }</span>
+
+    /**
+     * Claims pending items with compare-and-set semantics and materializes their
+     * work payloads before the dedicated transaction ends. Competing requests
+     * can observe the same candidates, but only one can update a row from
+     * PENDING to RUNNING inside the supplied exact tenant.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public List&lt;WorkItem&gt; pending(String jobId, Long projectId, String scopeKey) {
+<span class="fc" id="L88">        String exactScope = requireScope(scopeKey);</span>
+<span class="fc" id="L89">        var job = jobRepository.findByIdAndProjectIdAndScopeKeyForUpdate(jobId, projectId, exactScope)</span>
+<span class="fc" id="L90">                .orElseThrow(() -&gt; PortfolioException.notFound(</span>
+                        &quot;Analysis job not found: &quot; + jobId));
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (job.getStatus() == AnalysisStatus.CANCELLED) {</span>
+<span class="fc" id="L93">            return List.of();</span>
+        }
+
+<span class="fc" id="L96">        List&lt;RequirementAnalysisJobItem&gt; candidates = itemRepository</span>
+<span class="fc" id="L97">                .findByJobIdAndProjectIdAndScopeKeyAndStatusOrderByRequirementRequirementKeyAsc(</span>
+                        jobId, projectId, exactScope, AnalysisStatus.PENDING);
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (candidates.isEmpty()) {</span>
+<span class="fc" id="L100">            return List.of();</span>
+        }
+
+<span class="fc" id="L103">        Instant claimedAt = Instant.now();</span>
+<span class="fc" id="L104">        List&lt;WorkItem&gt; claimed = new ArrayList&lt;&gt;(candidates.size());</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        for (RequirementAnalysisJobItem item : candidates) {</span>
+<span class="fc" id="L106">            CandidateCohort cohort = null;</span>
+<span class="fc" id="L107">            String errorMessage = null;</span>
+<span class="fc" id="L108">            AnalysisStatus nextStatus = AnalysisStatus.RUNNING;</span>
+            try {
+<span class="fc" id="L110">                cohort = json.readCandidateCohort(item.getCandidateCohortJson());</span>
+<span class="fc" id="L111">            } catch (PortfolioException invalid) {</span>
+<span class="fc" id="L112">                nextStatus = AnalysisStatus.FAILED;</span>
+<span class="fc" id="L113">                errorMessage = invalid.getMessage();</span>
+<span class="fc" id="L114">            }</span>
+<span class="fc" id="L115">            int updated = itemRepository.transitionPending(item.getId(), jobId, projectId, exactScope,</span>
+                    AnalysisStatus.PENDING, nextStatus, claimedAt,
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                    nextStatus == AnalysisStatus.FAILED ? claimedAt : null, errorMessage);</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">            if (updated == 1) {</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">                if (job.getStatus() != AnalysisStatus.RUNNING) job.markRunning(claimedAt);</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">                if (nextStatus == AnalysisStatus.RUNNING) claimed.add(toWorkItem(item, cohort));</span>
+            }
+<span class="fc" id="L122">        }</span>
+<span class="fc" id="L123">        return List.copyOf(claimed);</span>
+    }
+
+    private WorkItem toWorkItem(RequirementAnalysisJobItem item, CandidateCohort cohort) {
+<span class="fc" id="L127">        return new WorkItem(</span>
+<span class="fc" id="L128">                item.getId(),</span>
+<span class="fc" id="L129">                item.getJobId(),</span>
+<span class="fc" id="L130">                item.getProjectId(),</span>
+<span class="fc" id="L131">                item.getScopeKey(),</span>
+<span class="fc" id="L132">                item.getRequirementId(),</span>
+<span class="fc" id="L133">                item.getRequirement().getRequirementKey(),</span>
+<span class="fc" id="L134">                item.getRequirementVersionId(),</span>
+<span class="fc" id="L135">                item.getRequirementVersion().getVersionNumber(),</span>
+<span class="fc" id="L136">                item.getRequirementVersion().getText(),</span>
+<span class="fc" id="L137">                item.getAttempt(),</span>
+<span class="fc" id="L138">                item.getSnapshotId(), cohort);</span>
+    }
+
+    private static String requireScope(String scopeKey) {
+<span class="pc bpc" id="L142" title="2 of 4 branches missed.">        if (scopeKey == null || scopeKey.isBlank()) {</span>
+<span class="nc" id="L143">            throw PortfolioException.validation(&quot;Exact analysis tenant scope is required&quot;);</span>
+        }
+<span class="fc" id="L145">        return scopeKey.strip();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

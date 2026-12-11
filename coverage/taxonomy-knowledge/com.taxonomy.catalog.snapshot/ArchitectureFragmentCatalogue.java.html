@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureFragmentCatalogue.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">ArchitectureFragmentCatalogue.java</span></div><h1>ArchitectureFragmentCatalogue.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Binding;
+import com.taxonomy.dto.ArchitectureFragmentMatch.LocalizedText;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Reference;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+import tools.jackson.databind.ObjectMapper;
+
+/** Reviewed, packaged C3 candidate patterns. A published edition is part of the saved evidence contract. */
+<span class="fc" id="L16">record ArchitectureFragmentCatalogue(Set&lt;String&gt; workbooks, List&lt;Definition&gt; definitions, Set&lt;String&gt; bindingCodes) {</span>
+<span class="fc" id="L17">    record Definition(String id, Slot anchor, int sentenceWindow, List&lt;Slot&gt; slots, List&lt;Binding&gt; bindings,</span>
+                      List&lt;Reference&gt; references, List&lt;LocalizedText&gt; checks, List&lt;LocalizedText&gt; questions) {}
+<span class="fc" id="L19">    record Slot(String id, boolean required, boolean polarity, Pattern expression, boolean hasNegativeReferences, String reviewRole, boolean entity) {}</span>
+<span class="fc" id="L20">    private record RawSlot(String id, boolean required, boolean polarity, String expression, String negativeReference, String reviewRole, Boolean entity) {</span>
+        Slot compile() {
+<span class="pc bpc" id="L22" title="5 of 12 branches missed.">            if (id == null || id.isBlank() || expression == null || expression.isBlank() || (required &amp;&amp; !polarity))</span>
+<span class="nc" id="L23">                throw new IllegalArgumentException(&quot;Invalid fragment slot &quot; + id);</span>
+<span class="pc bpc" id="L24" title="1 of 4 branches missed.">            boolean withReference = negativeReference != null &amp;&amp; !negativeReference.isBlank();</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">            String wording = withReference ? expression + &quot;|(?&lt;negativeReference&gt;&quot; + negativeReference + &quot;)&quot; : expression;</span>
+<span class="fc" id="L26">            return new Slot(id, required, polarity, Pattern.compile(&quot;(?iuU)\\b(?:&quot; + wording + &quot;)\\b&quot;), withReference, reviewRole, Boolean.TRUE.equals(entity));</span>
+        }
+    }
+<span class="fc" id="L29">    private record RawDefinition(String id, String anchor, int sentenceWindow, List&lt;RawSlot&gt; slots, List&lt;Binding&gt; bindings,</span>
+                                 List&lt;Reference&gt; references, List&lt;LocalizedText&gt; checks, List&lt;LocalizedText&gt; questions) {
+        Definition compile() {
+<span class="fc" id="L32">            var compiled = slots.stream().map(RawSlot::compile).toList();</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">            var anchorSlot = compiled.stream().filter(slot -&gt; slot.required() &amp;&amp; slot.id().equals(anchor)).findFirst()</span>
+<span class="pc" id="L34">                    .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Unknown required anchor of &quot; + id));</span>
+<span class="fc" id="L35">            var names = compiled.stream().map(Slot::id).toList();</span>
+<span class="pc bpc" id="L36" title="4 of 10 branches missed.">            if (compiled.stream().anyMatch(s -&gt; s.reviewRole() != null &amp;&amp; !names.contains(s.reviewRole()))</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">                    || sentenceWindow &lt; 1 || sentenceWindow &gt; 8 || new HashSet&lt;&gt;(names).size() != names.size()</span>
+<span class="pc bpc" id="L38" title="3 of 6 branches missed.">                    || bindings.isEmpty() || bindings.stream().anyMatch(binding -&gt; !names.contains(binding.role())))</span>
+<span class="nc" id="L39">                throw new IllegalArgumentException(&quot;Invalid roles, bindings or sentence window for &quot; + id);</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            var citations = references == null ? List.&lt;Reference&gt;of() : List.copyOf(references);</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            var tests = checks == null ? List.&lt;LocalizedText&gt;of() : List.copyOf(checks);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">            var decisions = questions == null ? List.&lt;LocalizedText&gt;of() : List.copyOf(questions);</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">            if (ArchitectureFragmentMatch.SOURCE_IDS.contains(id) == citations.isEmpty()</span>
+<span class="pc bpc" id="L44" title="3 of 6 branches missed.">                    || citations.stream().anyMatch(ref -&gt; !names.contains(ref.role())) || citations.isEmpty() != tests.isEmpty()</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                    || citations.isEmpty() != decisions.isEmpty())</span>
+<span class="nc" id="L46">                throw new IllegalArgumentException(&quot;Invalid source guidance for &quot; + id);</span>
+<span class="fc" id="L47">            return new Definition(id, anchorSlot, sentenceWindow, compiled, List.copyOf(bindings), citations, tests, decisions);</span>
+        }
+    }
+<span class="fc" id="L50">    private record Edition(String version, Set&lt;String&gt; workbookSha256, List&lt;RawDefinition&gt; definitions) {}</span>
+
+    static ArchitectureFragmentCatalogue load() {
+<span class="fc" id="L53">        String path = &quot;/catalogue/fragments/&quot; + ArchitectureFragmentMatch.VERSION + &quot;.json&quot;;</span>
+<span class="fc" id="L54">        try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {</span>
+<span class="fc" id="L55">            var edition = new ObjectMapper().readValue(input, Edition.class);</span>
+<span class="fc" id="L56">            var all = new java.util.LinkedHashMap&lt;String, RawDefinition&gt;();</span>
+            // This edition adds and replaces patterns while preserving the published v3 resource.
+<span class="fc" id="L58">            try (var previous = ArchitectureFragmentCatalogue.class.getResourceAsStream(&quot;/catalogue/fragments/c3-fragments-v3.json&quot;)) {</span>
+<span class="fc" id="L59">                var base = new ObjectMapper().readValue(Objects.requireNonNull(previous), Edition.class);</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                if (!base.workbookSha256().equals(edition.workbookSha256()))</span>
+<span class="nc" id="L61">                    throw new IllegalArgumentException(&quot;Inherited patterns require matching workbook editions&quot;);</span>
+<span class="fc" id="L62">                base.definitions().forEach(def -&gt; all.put(def.id(), def));</span>
+            }
+<span class="fc" id="L64">            var updated = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            for (var def : edition.definitions()) {</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">                if (!updated.add(def.id())) throw new IllegalArgumentException(&quot;Repeated fragment &quot; + def.id());</span>
+<span class="fc" id="L67">                all.put(def.id(), def);</span>
+<span class="fc" id="L68">            }</span>
+<span class="fc" id="L69">            var definitions = all.values().stream().map(RawDefinition::compile).toList();</span>
+<span class="fc" id="L70">            var ids = definitions.stream().map(Definition::id).toList();</span>
+<span class="pc bpc" id="L71" title="2 of 4 branches missed.">            if (!ArchitectureFragmentMatch.VERSION.equals(edition.version()) || edition.workbookSha256().isEmpty()</span>
+<span class="pc bpc" id="L72" title="2 of 4 branches missed.">                    || edition.workbookSha256().stream().anyMatch(hash -&gt; !hash.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                    || ids.size() != ArchitectureFragmentMatch.CURRENT_IDS.size()</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                    || !new HashSet&lt;&gt;(ids).equals(ArchitectureFragmentMatch.CURRENT_IDS))</span>
+<span class="nc" id="L75">                throw new IllegalArgumentException(&quot;Unexpected architecture fragment edition or inventory in &quot; + path);</span>
+<span class="fc" id="L76">            var codes = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            for (var definition : definitions) definition.bindings().forEach(binding -&gt; codes.add(binding.code()));</span>
+<span class="fc" id="L78">            return new ArchitectureFragmentCatalogue(Set.copyOf(edition.workbookSha256()), definitions, Set.copyOf(codes));</span>
+<span class="nc" id="L79">        } catch (IOException error) {</span>
+<span class="nc" id="L80">            throw new ExceptionInInitializerError(error);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

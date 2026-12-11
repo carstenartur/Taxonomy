@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>WorkspaceFetchAuthorityAdapter.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.security.access</a> &gt; <span class="el_source">WorkspaceFetchAuthorityAdapter.java</span></div><h1>WorkspaceFetchAuthorityAdapter.java</h1><pre class="source lang-java linenums">package com.taxonomy.security.access;
+
+import com.taxonomy.backup.IdentityBinding;
+import com.taxonomy.backup.PrincipalId;
+import com.taxonomy.security.model.PrincipalBinding;
+import com.taxonomy.security.model.PrincipalUserDetails;
+import com.taxonomy.security.model.StablePrincipal;
+import com.taxonomy.security.service.PrincipalIdentityService;
+import com.taxonomy.workspace.service.WorkspaceFetchAuthority;
+import com.taxonomy.workspace.service.WorkspaceVerificationLedger;
+import com.taxonomy.workspace.service.HistoryIndexGrant;
+import com.taxonomy.workspace.service.WorkspacePublicationAuthority;
+import com.taxonomy.workspace.service.RepositoryScope;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Component
+@Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
+public class WorkspaceFetchAuthorityAdapter implements WorkspaceFetchAuthority, WorkspacePublicationAuthority, HistoryIndexGrant, WorkspaceVerificationLedger.Actor {
+    private final PrincipalIdentityService identities;
+
+<span class="fc" id="L32">    public WorkspaceFetchAuthorityAdapter(PrincipalIdentityService identities) { this.identities = identities; }</span>
+
+    @Override public String currentActor(String username) {
+<span class="fc" id="L35">        var authentication = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L36" title="3 of 6 branches missed.">        if (authentication == null || !authentication.isAuthenticated() || !username.equals(authentication.getName())) throw denied();</span>
+<span class="fc bfc" id="L37" title="All 4 branches covered.">        if (authentication instanceof StablePrincipal || authentication.getPrincipal() instanceof StablePrincipal) {</span>
+<span class="fc" id="L38">            return identities.requireCurrent(authentication).value().toString();</span>
+        }
+        // Legacy OIDC keeps its configured workspace name. Only the verified issuer/subject identifies a new operation.
+<span class="fc" id="L41">        return externalBinding(authentication);</span>
+    }
+
+    @Override public String requireVerificationActor(String username) {
+<span class="fc" id="L45">        Grant grant = authorize(username, ApiPermission.ARCHITECTURE_WRITE);</span>
+<span class="fc" id="L46">        var login = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        if (!ApiAccessPolicy.hasPermission(login, ApiPermission.ANALYSIS_READ)) throw denied();</span>
+<span class="fc" id="L48">        return grant.principalId();</span>
+    }
+
+    @Override public Grant authorize(String username, RepositoryScope scope) {
+<span class="fc" id="L52">        return authorize(username, permission(scope));</span>
+    }
+
+    @Override public Grant authorizePublication(String username) {
+<span class="fc" id="L56">        return authorize(username, ApiPermission.ARCHITECTURE_PUBLISH);</span>
+    }
+
+    @Override public Grant authorizeHistoryIndex(String username, boolean purge) {
+<span class="fc" id="L60">        return authorize(username, historyPermission(purge));</span>
+    }
+
+    private Grant authorize(String username, ApiPermission required) {
+<span class="fc" id="L64">        Grant grant = currentGrant(username, required);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (!hasCurrentAssertion(grant)) throw denied();</span>
+<span class="fc" id="L66">        return grant;</span>
+    }
+
+    private Grant currentGrant(String username, ApiPermission required) {
+<span class="fc" id="L70">        var authentication = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="fc" id="L71">        String actor = currentActor(username);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (!ApiAccessPolicy.hasPermission(authentication, required)) throw denied();</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (authentication.getPrincipal() instanceof PrincipalUserDetails local) {</span>
+<span class="fc" id="L74">            return new Grant(actor, &quot;LOCAL&quot;, identities.currentLocalAuthority(local.principalId(), username).bindingKey());</span>
+        }
+<span class="fc" id="L76">        String binding = externalBinding(authentication);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        return new Grant(actor, actor.equals(binding) ? &quot;LEGACY_OIDC&quot; : &quot;OIDC&quot;, binding);</span>
+    }
+
+    private static String externalBinding(Authentication authentication) {
+<span class="pc bpc" id="L81" title="1 of 4 branches missed.">        if (authentication instanceof JwtAuthenticationToken jwt &amp;&amp; jwt.getToken().getIssuer() != null) {</span>
+<span class="fc" id="L82">            return binding(jwt.getToken().getIssuer().toString(), jwt.getToken().getSubject());</span>
+        }
+<span class="pc bpc" id="L84" title="2 of 4 branches missed.">        if (authentication instanceof OAuth2AuthenticationToken &amp;&amp; authentication.getPrincipal() instanceof OidcUser oidc</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                &amp;&amp; oidc.getIssuer() != null) return binding(oidc.getIssuer().toString(), oidc.getSubject());</span>
+<span class="nc" id="L86">        throw denied();</span>
+    }
+
+    private static String binding(String issuer, String subject) {
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">        if (subject == null || subject.isBlank()) throw denied();</span>
+<span class="fc" id="L91">        return PrincipalBinding.key(new IdentityBinding(IdentityBinding.Kind.OIDC, issuer, subject));</span>
+    }
+
+    @Override public void checkPublication(Grant original, String username, RepositoryScope scope, boolean unattended) {
+<span class="fc" id="L95">        checkGrant(original, username, permission(scope), unattended);</span>
+<span class="fc" id="L96">    }</span>
+
+    @Override public void checkPublicationGrant(Grant original, String username, boolean unattended) {
+<span class="fc" id="L99">        checkGrant(original, username, ApiPermission.ARCHITECTURE_PUBLISH, unattended);</span>
+<span class="fc" id="L100">    }</span>
+
+    @Override public void checkHistoryIndex(Grant original, String username, boolean purge, boolean unattended) {
+<span class="fc" id="L103">        checkGrant(original, username, historyPermission(purge), unattended);</span>
+<span class="fc" id="L104">    }</span>
+
+    @Override public boolean isCurrentAdministrator(Grant recorded, String username, boolean background) {
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (!background) {</span>
+<span class="fc" id="L108">            var login = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            return recorded.principalId().equals(currentActor(username))</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                    &amp;&amp; login.getAuthorities().stream().anyMatch(role -&gt; &quot;ROLE_ADMIN&quot;.equals(role.getAuthority()));</span>
+        }
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (!&quot;LOCAL&quot;.equals(recorded.loginKind())) return false;</span>
+<span class="fc" id="L113">        var local = identities.currentLocalAuthority(new PrincipalId(UUID.fromString(recorded.principalId())), username);</span>
+<span class="fc bfc" id="L114" title="All 4 branches covered.">        return recorded.bindingKey().equals(local.bindingKey()) &amp;&amp; local.roles().contains(&quot;ROLE_ADMIN&quot;);</span>
+    }
+
+    private static ApiPermission historyPermission(boolean purge) {
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        return purge ? ApiPermission.ARCHITECTURE_DELETE : ApiPermission.ARCHITECTURE_WRITE;</span>
+    }
+
+    private static boolean hasCurrentAssertion(Grant grant) {
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (&quot;LOCAL&quot;.equals(grant.loginKind())) return true;</span>
+<span class="fc" id="L123">        var authentication = SecurityContextHolder.getContext().getAuthentication();</span>
+        Instant expiresAt;
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (authentication instanceof JwtAuthenticationToken jwt) {</span>
+<span class="fc" id="L126">            expiresAt = jwt.getToken().getExpiresAt();</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">        } else if (authentication instanceof OAuth2AuthenticationToken oauth2</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">                &amp;&amp; oauth2.getPrincipal() instanceof OidcUser oidc) {</span>
+<span class="fc" id="L129">            expiresAt = oidc.getIdToken().getExpiresAt();</span>
+        } else {
+<span class="nc" id="L131">            return false;</span>
+        }
+<span class="pc bpc" id="L133" title="1 of 4 branches missed.">        return expiresAt != null &amp;&amp; expiresAt.isAfter(Instant.now());</span>
+    }
+
+    private void checkGrant(Grant original, String username, ApiPermission required, boolean unattended) {
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (!unattended) {</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            if (!currentGrant(username, required).equals(original)) throw denied();</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            if (!hasCurrentAssertion(original)) throw new FreshLoginRequired();</span>
+<span class="fc" id="L140">            return;</span>
+        }
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (&quot;LEGACY_OIDC&quot;.equals(original.loginKind())) throw new FreshLoginRequired();</span>
+<span class="fc" id="L143">        var id = new PrincipalId(UUID.fromString(original.principalId()));</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        if (!&quot;LOCAL&quot;.equals(original.loginKind())) {</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">            if (!identities.isEnabled(id)) throw denied();</span>
+            // External role/scope grants are in a verified login assertion. A worker cannot renew that assertion.
+<span class="fc" id="L147">            throw new FreshLoginRequired();</span>
+        }
+<span class="fc" id="L149">        var local = identities.currentLocalAuthority(id, username);</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">        if (!local.bindingKey().equals(original.bindingKey()) || required.roles().stream()</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">                .noneMatch(role -&gt; local.roles().contains(&quot;ROLE_&quot; + role))) throw denied();</span>
+<span class="fc" id="L152">    }</span>
+
+    private static ApiPermission permission(RepositoryScope scope) {
+<span class="pc bpc" id="L155" title="1 of 3 branches missed.">        return switch (scope) {</span>
+<span class="fc" id="L156">            case WORKSPACE -&gt; ApiPermission.ANALYSIS_RUN;</span>
+<span class="fc" id="L157">            case CENTRAL_WRITE -&gt; ApiPermission.ARCHITECTURE_WRITE;</span>
+<span class="nc" id="L158">            default -&gt; throw denied();</span>
+        };
+    }
+
+<span class="fc" id="L162">    private static AccessDeniedException denied() { return new AccessDeniedException(&quot;Workspace operation permission is unavailable&quot;); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,799 @@
+[INFO] Loaded 24854 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] Loading cache configuration from /home/runner/work/Taxonomy/Taxonomy/.mvn/maven-build-cache-config.xml
+[INFO] Using XX hash algorithm for cache
+[INFO] Scanning for projects...
+[INFO] Loaded 24854 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[WARNING] 
+[WARNING] Some problems were encountered while building the effective model for com.taxonomy:taxonomy-mermaid-plugin:jar:1.5.4-SNAPSHOT
+[WARNING] 'build.plugins.plugin.version' for org.apache.maven.plugins:maven-resources-plugin is missing. @ line 58, column 25
+[WARNING] 
+[WARNING] It is highly recommended to fix these problems because they threaten the stability of your build.
+[WARNING] 
+[WARNING] For this reason, future Maven versions might no longer support building such malformed projects.
+[WARNING] 
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] Taxonomy Architecture Analyzer                                     [pom]
+[INFO] Taxonomy Build and Release Tooling                                 [jar]
+[INFO] Taxonomy Domain                                                    [jar]
+[INFO] Taxonomy Reporting API                                             [jar]
+[INFO] Taxonomy Sparx Mapping                                             [jar]
+[INFO] Taxonomy DSL                                                       [jar]
+[INFO] Taxonomy Extension API                                             [jar]
+[INFO] Taxonomy Export                                                    [jar]
+[INFO] Taxonomy Extension Runtime                                         [jar]
+[INFO] Taxonomy Mermaid Plugin                                            [jar]
+[INFO] Taxonomy Workspace                                                 [jar]
+[INFO] Taxonomy Templates API                                             [jar]
+[INFO] Taxonomy Templates                                                 [jar]
+[INFO] Taxonomy Interoperability                                          [jar]
+[INFO] Taxonomy Knowledge                                                 [jar]
+[INFO] Taxonomy Architecture                                              [jar]
+[INFO] Taxonomy Reporting                                                 [jar]
+[INFO] Taxonomy Analysis                                                  [jar]
+[INFO] Taxonomy Portfolio                                                 [jar]
+[INFO] Taxonomy Application                                               [jar]
+[INFO] Taxonomy Aggregate Coverage                                        [pom]
+[INFO] Taxonomy Build Policy                                              [jar]
+[INFO] 
+[INFO] -----------------------< com.taxonomy:taxonomy >------------------------
+[INFO] Building Taxonomy Architecture Analyzer 1.5.4-SNAPSHOT            [1/22]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.version.RequireMavenVersion passed
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/target/jacoco.exec
+[INFO] 
+[INFO] --- exec:3.6.4:exec (download-pinned-embedding-model) @ taxonomy ---
+[INFO] skipping execute as per configuration
+[INFO] 
+[INFO] --- frontend:2.0.2:install-node-and-npm (install-pinned-node) @ taxonomy ---
+[INFO] Skipping execution.
+[INFO] 
+[INFO] -------------------< com.taxonomy:taxonomy-tooling >--------------------
+[INFO] Building Taxonomy Build and Release Tooling 1.5.4-SNAPSHOT        [2/22]
+[INFO]   from taxonomy-tooling/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-tooling
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-tooling ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-tooling ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-tooling ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-tooling ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] --------------------< com.taxonomy:taxonomy-domain >--------------------
+[INFO] Building Taxonomy Domain 1.5.4-SNAPSHOT                           [3/22]
+[INFO]   from taxonomy-domain/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-domain
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-domain ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-domain ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-domain ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-domain ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ----------------< com.taxonomy:taxonomy-reporting-api >-----------------
+[INFO] Building Taxonomy Reporting API 1.5.4-SNAPSHOT                    [4/22]
+[INFO]   from taxonomy-reporting-api/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-reporting-api
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-reporting-api ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-reporting-api-boundaries) @ taxonomy-reporting-api ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-reporting-api ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting-api/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-reporting-api ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-reporting-api ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ----------------< com.taxonomy:taxonomy-sparx-mapping >-----------------
+[INFO] Building Taxonomy Sparx Mapping 1.5.4-SNAPSHOT                    [5/22]
+[INFO]   from taxonomy-sparx-mapping/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-sparx-mapping
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-sparx-mapping ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-sparx-mapping ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-sparx-mapping ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-sparx-mapping ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ---------------------< com.taxonomy:taxonomy-dsl >----------------------
+[INFO] Building Taxonomy DSL 1.5.4-SNAPSHOT                              [6/22]
+[INFO]   from taxonomy-dsl/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-dsl
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-dsl ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (ban-taxonomy-app-dependency) @ taxonomy-dsl ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-dsl ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-dsl ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-dsl ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ----------------< com.taxonomy:taxonomy-extension-api >-----------------
+[INFO] Building Taxonomy Extension API 1.5.4-SNAPSHOT                    [7/22]
+[INFO]   from taxonomy-extension-api/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-extension-api
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-extension-api ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-extension-api-boundaries) @ taxonomy-extension-api ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-extension-api ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-extension-api ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-extension-api ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] --------------------< com.taxonomy:taxonomy-export >--------------------
+[INFO] Building Taxonomy Export 1.5.4-SNAPSHOT                           [8/22]
+[INFO]   from taxonomy-export/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-export
+[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to jvnet-nexus-releases (https://maven.java.net/content/repositories/releases/): (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-export ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (ban-taxonomy-app-dependency) @ taxonomy-export ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-export ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-export ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-export ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] --------------< com.taxonomy:taxonomy-extension-runtime >---------------
+[INFO] Building Taxonomy Extension Runtime 1.5.4-SNAPSHOT                [9/22]
+[INFO]   from taxonomy-extension-runtime/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-extension-runtime
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-extension-runtime ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-extension-runtime ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-runtime/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-extension-runtime ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-extension-runtime ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ----------------< com.taxonomy:taxonomy-mermaid-plugin >----------------
+[INFO] Building Taxonomy Mermaid Plugin 1.5.4-SNAPSHOT                  [10/22]
+[INFO]   from plugins/taxonomy-mermaid-plugin/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-mermaid-plugin
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (default) @ taxonomy-mermaid-plugin ---
+[INFO] argLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/plugins/taxonomy-mermaid-plugin/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-mermaid-plugin ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ taxonomy-mermaid-plugin ---
+[INFO] Building jar: /home/runner/work/Taxonomy/Taxonomy/plugins/taxonomy-mermaid-plugin/target/taxonomy-mermaid-plugin-1.5.4-SNAPSHOT.jar
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-mermaid-plugin ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ------------------< com.taxonomy:taxonomy-workspace >-------------------
+[INFO] Building Taxonomy Workspace 1.5.4-SNAPSHOT                       [11/22]
+[INFO]   from taxonomy-workspace/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-workspace
+[INFO] Loaded 24854 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to flyway-community-db-support (https://maven.pkg.github.com/flyway/flyway-community-db-support): HTTP Status: 401
+[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to MavenFeed (https://red-gate.pkgs.visualstudio.com/MavenFeed/_packaging/MavenFeed/maven/v1/): HTTP Status: 401
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-workspace ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-workspace-boundary) @ taxonomy-workspace ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-workspace ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-workspace ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-workspace ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] --- jar:3.5.1:test-jar (editor-persistence-test-fixture) @ taxonomy-workspace ---
+[INFO] Building jar: /home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/taxonomy-workspace-1.5.4-SNAPSHOT-test-fixtures.jar
+[INFO] 
+[INFO] ----------------< com.taxonomy:taxonomy-templates-api >-----------------
+[INFO] Building Taxonomy Templates API 1.5.4-SNAPSHOT                   [12/22]
+[INFO]   from taxonomy-templates-api/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-templates-api
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-templates-api ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-templates-api-boundary) @ taxonomy-templates-api ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-templates-api ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-templates-api/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-templates-api ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-templates-api ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ------------------< com.taxonomy:taxonomy-templates >-------------------
+[INFO] Building Taxonomy Templates 1.5.4-SNAPSHOT                       [13/22]
+[INFO]   from taxonomy-templates/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-templates
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-templates ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-templates-boundary) @ taxonomy-templates ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-templates ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-templates/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-templates ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-templates ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] -------------------< com.taxonomy:taxonomy-interop >--------------------
+[INFO] Building Taxonomy Interoperability 1.5.4-SNAPSHOT                [14/22]
+[INFO]   from taxonomy-interop/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-interop
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-interop ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-interop-boundary) @ taxonomy-interop ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-interop ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-interop/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-interop ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-interop ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ------------------< com.taxonomy:taxonomy-knowledge >-------------------
+[INFO] Building Taxonomy Knowledge 1.5.4-SNAPSHOT                       [15/22]
+[INFO]   from taxonomy-knowledge/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-knowledge
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-knowledge ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-knowledge-boundary) @ taxonomy-knowledge ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-knowledge ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-knowledge/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-knowledge ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-knowledge ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] -----------------< com.taxonomy:taxonomy-architecture >-----------------
+[INFO] Building Taxonomy Architecture 1.5.4-SNAPSHOT                    [16/22]
+[INFO]   from taxonomy-architecture/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-architecture
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-architecture ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-architecture-boundary) @ taxonomy-architecture ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-architecture ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-architecture/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-architecture ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-architecture ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ------------------< com.taxonomy:taxonomy-reporting >-------------------
+[INFO] Building Taxonomy Reporting 1.5.4-SNAPSHOT                       [17/22]
+[INFO]   from taxonomy-reporting/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-reporting
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-reporting ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-reporting-boundary) @ taxonomy-reporting ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-reporting ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-reporting ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-reporting ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] -------------------< com.taxonomy:taxonomy-analysis >-------------------
+[INFO] Building Taxonomy Analysis 1.5.4-SNAPSHOT                        [18/22]
+[INFO]   from taxonomy-analysis/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-analysis
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-analysis ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-analysis-boundary) @ taxonomy-analysis ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-analysis ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-analysis/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-analysis ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-analysis ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ------------------< com.taxonomy:taxonomy-portfolio >-------------------
+[INFO] Building Taxonomy Portfolio 1.5.4-SNAPSHOT                       [19/22]
+[INFO]   from taxonomy-portfolio/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-portfolio
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-portfolio ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-portfolio-boundary) @ taxonomy-portfolio ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-portfolio ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-portfolio ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-portfolio ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] ---------------------< com.taxonomy:taxonomy-app >----------------------
+[INFO] Building Taxonomy Application 1.5.4-SNAPSHOT                     [20/22]
+[INFO]   from taxonomy-app/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-app
+[INFO] Loaded 24854 auto-discovered prefixes for remote repository maven-central-repository (prefixes-maven-central-repository.txt)
+[INFO] Loaded 7 auto-discovered prefixes for remote repository shibboleth-repo (prefixes-shibboleth-repo.txt)
+[INFO] Loaded 24854 auto-discovered prefixes for remote repository maven_central (prefixes-maven_central.txt)
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-app ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ taxonomy-app ---
+[INFO] taxonomy.test.coverageArgLine set to -javaagent:/home/runner/.m2/repository/org/jacoco/org.jacoco.agent/0.8.16/org.jacoco.agent-0.8.16-runtime.jar=destfile=/home/runner/work/Taxonomy/Taxonomy/taxonomy-app/target/jacoco.exec
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-app ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-app ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] -------------------< com.taxonomy:taxonomy-coverage >-------------------
+[INFO] Building Taxonomy Aggregate Coverage 1.5.4-SNAPSHOT              [21/22]
+[INFO]   from taxonomy-coverage/pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-coverage
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-coverage ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- jacoco:0.8.16:merge (merge-app-test-shard-executions) @ taxonomy-coverage ---
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/browser/coverage.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/runtime/coverage.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/spring-context-a/coverage.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/domain-integration/coverage.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/spring-context-b/coverage.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/scenario/coverage.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/recovery/coverage.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/target/app-test-shards/core/coverage.exec
+[INFO] Writing merged execution data to /home/runner/work/Taxonomy/Taxonomy/taxonomy-app/target/jacoco-shards-merged.exec
+[INFO] 
+[INFO] --- jacoco:0.8.16:report-aggregate (reactor-report) @ taxonomy-coverage ---
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/plugins/taxonomy-mermaid-plugin/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-runtime/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting-api/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-analysis/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-architecture/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-knowledge/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-interop/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-templates/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/jacoco.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-app/target/jacoco-shards-merged.exec
+[INFO] Loading execution data file /home/runner/work/Taxonomy/Taxonomy/taxonomy-app/target/jacoco.exec
+[INFO] Analyzed bundle 'taxonomy-templates-api' with 11 classes
+[INFO] Analyzed bundle 'taxonomy-mermaid-plugin' with 2 classes
+[INFO] Analyzed bundle 'taxonomy-extension-runtime' with 19 classes
+[INFO] Analyzed bundle 'taxonomy-reporting' with 87 classes
+[INFO] Analyzed bundle 'taxonomy-reporting-api' with 40 classes
+[INFO] Analyzed bundle 'taxonomy-analysis' with 559 classes
+[INFO] Analyzed bundle 'taxonomy-portfolio' with 459 classes
+[INFO] Analyzed bundle 'taxonomy-architecture' with 87 classes
+[INFO] Analyzed bundle 'taxonomy-knowledge' with 414 classes
+[INFO] Analyzed bundle 'taxonomy-interop' with 148 classes
+[INFO] Analyzed bundle 'taxonomy-templates' with 52 classes
+[INFO] Analyzed bundle 'taxonomy-workspace' with 482 classes
+[INFO] Analyzed bundle 'taxonomy-domain' with 406 classes
+[INFO] Analyzed bundle 'taxonomy-dsl' with 181 classes
+[INFO] Analyzed bundle 'taxonomy-export' with 225 classes
+[INFO] Analyzed bundle 'taxonomy-sparx-mapping' with 5 classes
+[INFO] Analyzed bundle 'taxonomy-extension-api' with 159 classes
+[INFO] Analyzed bundle 'taxonomy-app' with 784 classes
+[INFO] 
+[INFO] --------------------< com.taxonomy:taxonomy-build >---------------------
+[INFO] Building Taxonomy Build Policy 1.5.4-SNAPSHOT                    [22/22]
+[INFO]   from taxonomy-build/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-build
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-packaged-dependency-hygiene) @ taxonomy-build ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.dependency.BannedDependencies passed
+[INFO] 
+[INFO] --- exec:3.6.4:exec (verify-complete-app-test-shard-inventory) @ taxonomy-build ---
+Application test inventory: Executed inventory: 685 source classes, 685 JUnit suites, 6220 cases in 8 isolated groups; 63 skipped cases and 16 profile-excluded classes.
+  group core: 461 reports, 4030 cases, 63 skipped, 1698.64s
+  group recovery: 21 reports, 108 cases, 0 skipped, 1703.386s
+  group browser: 23 reports, 327 cases, 0 skipped, 1523.722s
+  group scenario: 1 reports, 2 cases, 0 skipped, 2198.881s
+  group runtime: 26 reports, 347 cases, 0 skipped, 908.339s
+  group domain-integration: 56 reports, 394 cases, 0 skipped, 1034.88s
+  group spring-context-a: 50 reports, 477 cases, 0 skipped, 1751.05s
+  group spring-context-b: 48 reports, 535 cases, 0 skipped, 1238.185s
+  scenario: com.taxonomy.ScenarioArchitectureAcceptanceTest 2198.881s
+  browser: com.taxonomy.PortfolioUiAcceptanceIT 275.016s
+  domain-integration: com.taxonomy.interop.publication.IntegrationPublicationBoundaryRestartTest 243.452s
+  recovery: com.taxonomy.portfolio.reformulation.ReformulationLocalRecoveryTest 176.496s
+  browser: com.taxonomy.PortfolioClientRoutingIT 143.984s
+  browser: com.taxonomy.acceptance.ReformulationScenarioBrowserTest 143.777s
+  recovery: com.taxonomy.portfolio.reformulation.ReformulationProgressTest 141.654s
+  browser: com.taxonomy.portfolio.reformulation.ReformulationBrowserTest 137.113s
+  recovery: com.taxonomy.OnnxRestEndpointTest 125.296s
+  recovery: com.taxonomy.portfolio.reformulation.ReformulationProcessRecoveryTest 117.155s
+  class scenario: com.taxonomy.ScenarioArchitectureAcceptanceTest 2198.881s
+  class browser: com.taxonomy.PortfolioUiAcceptanceIT 275.016s
+  class domain-integration: com.taxonomy.interop.publication.IntegrationPublicationBoundaryRestartTest 243.452s
+  class recovery: com.taxonomy.portfolio.reformulation.ReformulationLocalRecoveryTest 176.496s
+  class browser: com.taxonomy.PortfolioClientRoutingIT 143.984s
+  class browser: com.taxonomy.acceptance.ReformulationScenarioBrowserTest 143.777s
+  class recovery: com.taxonomy.portfolio.reformulation.ReformulationProgressTest 141.654s
+  class browser: com.taxonomy.portfolio.reformulation.ReformulationBrowserTest 137.113s
+  class recovery: com.taxonomy.OnnxRestEndpointTest 125.296s
+  class recovery: com.taxonomy.portfolio.reformulation.ReformulationProcessRecoveryTest 117.155s
+  timing drift runtime: 10 classes, -392.468s (-42.924%)
+  timing drift domain-integration: 45 classes, -263.456s (-37.636%)
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ taxonomy-build ---
+[INFO] Not compiling main sources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ taxonomy-build ---
+[INFO] Not compiling test sources
+[INFO] 
+[INFO] --- failsafe:3.6.1:integration-test (coverage-policy-only) @ taxonomy-build ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.taxonomy.build.ReactorCoveragePolicyIT
+Taxonomy reactor-wide JaCoCo coverage
+
+Source: /home/runner/work/Taxonomy/Taxonomy/taxonomy-coverage/target/site/jacoco-aggregate/jacoco.xml
+Policy: versioned multi-counter aggregate ratchet
+
+Per-module coverage:
+- taxonomy-analysis
+  - INSTRUCTION: 93.09% (133670/143588)
+  - LINE: 94.29% (19872/21075)
+  - BRANCH: 77.02% (13912/18062)
+  - METHOD: 95.68% (4033/4215)
+  - CLASS: 99.28% (555/559)
+- taxonomy-app
+  - INSTRUCTION: 90.18% (125486/139145)
+  - LINE: 92.13% (19145/20780)
+  - BRANCH: 70.98% (10867/15310)
+  - METHOD: 93.51% (4052/4333)
+  - CLASS: 97.96% (768/784)
+- taxonomy-architecture
+  - INSTRUCTION: 93.62% (19897/21253)
+  - LINE: 94.73% (3613/3814)
+  - BRANCH: 80.62% (1964/2436)
+  - METHOD: 94.88% (611/644)
+  - CLASS: 98.85% (86/87)
+- taxonomy-domain
+  - INSTRUCTION: 94.86% (36743/38733)
+  - LINE: 95.02% (5166/5437)
+  - BRANCH: 78.05% (4044/5181)
+  - METHOD: 95.21% (1908/2004)
+  - CLASS: 99.75% (405/406)
+- taxonomy-dsl
+  - INSTRUCTION: 94.28% (31783/33711)
+  - LINE: 95.45% (4994/5232)
+  - BRANCH: 78.02% (3081/3949)
+  - METHOD: 97.40% (1126/1156)
+  - CLASS: 99.45% (180/181)
+- taxonomy-export
+  - INSTRUCTION: 94.37% (78395/83076)
+  - LINE: 95.72% (11189/11689)
+  - BRANCH: 81.49% (7768/9532)
+  - METHOD: 98.17% (1713/1745)
+  - CLASS: 100.00% (225/225)
+- taxonomy-extension-api
+  - INSTRUCTION: 90.66% (6570/7247)
+  - LINE: 88.98% (541/608)
+  - BRANCH: 69.32% (348/502)
+  - METHOD: 90.81% (247/272)
+  - CLASS: 96.86% (154/159)
+- taxonomy-extension-runtime
+  - INSTRUCTION: 85.99% (2836/3298)
+  - LINE: 89.66% (477/532)
+  - BRANCH: 73.88% (297/402)
+  - METHOD: 92.16% (94/102)
+  - CLASS: 94.74% (18/19)
+- taxonomy-interop
+  - INSTRUCTION: 90.65% (36668/40450)
+  - LINE: 92.50% (4157/4494)
+  - BRANCH: 74.94% (3517/4693)
+  - METHOD: 90.12% (930/1032)
+  - CLASS: 93.92% (139/148)
+- taxonomy-knowledge
+  - INSTRUCTION: 92.18% (61036/66214)
+  - LINE: 93.09% (11173/12002)
+  - BRANCH: 77.41% (5238/6767)
+  - METHOD: 94.46% (2338/2475)
+  - CLASS: 99.28% (411/414)
+- taxonomy-mermaid-plugin
+  - INSTRUCTION: 100.00% (66/66)
+  - LINE: 100.00% (13/13)
+  - BRANCH: 75.00% (3/4)
+  - METHOD: 100.00% (7/7)
+  - CLASS: 100.00% (2/2)
+- taxonomy-portfolio
+  - INSTRUCTION: 94.97% (74542/78486)
+  - LINE: 96.09% (12285/12785)
+  - BRANCH: 78.23% (6224/7956)
+  - METHOD: 95.65% (2487/2600)
+  - CLASS: 99.78% (458/459)
+- taxonomy-reporting
+  - INSTRUCTION: 91.22% (42698/46807)
+  - LINE: 92.87% (6709/7224)
+  - BRANCH: 78.93% (3730/4726)
+  - METHOD: 94.53% (1089/1152)
+  - CLASS: 100.00% (87/87)
+- taxonomy-reporting-api
+  - INSTRUCTION: 95.32% (5281/5540)
+  - LINE: 95.30% (649/681)
+  - BRANCH: 75.49% (382/506)
+  - METHOD: 96.38% (133/138)
+  - CLASS: 100.00% (40/40)
+- taxonomy-sparx-mapping
+  - INSTRUCTION: 93.79% (468/499)
+  - LINE: 96.43% (54/56)
+  - BRANCH: 91.67% (22/24)
+  - METHOD: 91.30% (21/23)
+  - CLASS: 80.00% (4/5)
+- taxonomy-templates
+  - INSTRUCTION: 89.61% (9311/10391)
+  - LINE: 89.73% (1991/2219)
+  - BRANCH: 71.64% (854/1192)
+  - METHOD: 96.44% (325/337)
+  - CLASS: 98.08% (51/52)
+- taxonomy-templates-api
+  - INSTRUCTION: 91.41% (298/326)
+  - LINE: 88.46% (46/52)
+  - BRANCH: 70.00% (21/30)
+  - METHOD: 87.50% (14/16)
+  - CLASS: 100.00% (11/11)
+- taxonomy-workspace
+  - INSTRUCTION: 93.33% (87438/93684)
+  - LINE: 94.49% (14857/15723)
+  - BRANCH: 77.01% (7235/9395)
+  - METHOD: 96.56% (3173/3286)
+  - CLASS: 99.38% (479/482)
+
+Aggregate coverage:
+- INSTRUCTION: 92.70% (753186/812514); required 81.00%; PASS
+- LINE: 93.98% (116931/124416); required 82.00%; PASS
+- BRANCH: 76.66% (69507/90667); required 64.00%; PASS
+- METHOD: 95.16% (24301/25537); required 85.00%; PASS
+- CLASS: 98.86% (4073/4120); required 92.00%; PASS
+Additional report groups: taxonomy-extension-runtime, taxonomy-mermaid-plugin, taxonomy-reporting, taxonomy-reporting-api, taxonomy-templates-api
+Result: PASS
+
+Taxonomy release-critical coverage
+
+Source: /home/runner/work/Taxonomy/Taxonomy/taxonomy-coverage/target/site/jacoco-aggregate/jacoco.xml
+Policy: critical package and changed-source ratchets
+
+Critical package coverage:
+- package:taxonomy-app:com/taxonomy/security/config
+  - LINE: 97.08% (664/684); required 79.00%; PASS
+  - BRANCH: 87.74% (365/416); required 66.00%; PASS
+- package:taxonomy-app:com/taxonomy/security/service
+  - LINE: 95.44% (963/1009); required 89.00%; PASS
+  - BRANCH: 76.21% (583/765); required 66.00%; PASS
+- package:taxonomy-app:com/taxonomy/security/controller
+  - LINE: 97.92% (235/240); required 64.00%; PASS
+  - BRANCH: 89.61% (69/77); required 60.00%; PASS
+- package:taxonomy-app:com/taxonomy/security/keycloak
+  - LINE: 99.39% (162/163); required 75.00%; PASS
+  - BRANCH: 91.07% (51/56); required 67.00%; PASS
+- package:taxonomy-app:com/taxonomy/provenance/service
+  - LINE: 88.07% (576/654); required 86.00%; PASS
+  - BRANCH: 73.11% (242/331); required 69.00%; PASS
+- package:taxonomy-app:com/taxonomy/provenance/controller
+  - LINE: 97.30% (144/148); required 37.00%; PASS
+  - BRANCH: 98.15% (53/54); required 37.00%; PASS
+- package:taxonomy-knowledge:com/taxonomy/catalog/service/importer
+  - LINE: 97.63% (330/338); required 84.00%; PASS
+  - BRANCH: 84.44% (217/257); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/importer
+  - LINE: 98.02% (99/101); required 84.00%; PASS
+  - BRANCH: 100.00% (2/2); required 58.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/workspace/storage
+  - LINE: 92.60% (2116/2285); required 87.00%; PASS
+  - BRANCH: 73.61% (884/1201); required 71.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/persistence
+  - LINE: 94.31% (530/562); required 87.00%; PASS
+  - BRANCH: 74.70% (251/336); required 71.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/versioning/controller
+  - LINE: 95.82% (550/574); required 81.00%; PASS
+  - BRANCH: 85.65% (185/216); required 58.00%; PASS
+- package:taxonomy-knowledge:com/taxonomy/relations/controller
+  - LINE: 93.36% (1223/1310); required 81.00%; PASS
+  - BRANCH: 85.45% (423/495); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/report
+  - LINE: 97.47% (385/395); required 81.00%; PASS
+  - BRANCH: 79.95% (291/364); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/dsl/controller
+  - LINE: 97.35% (184/189); required 81.00%; PASS
+  - BRANCH: 76.79% (43/56); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/dsl/service
+  - LINE: 100.00% (67/67); required 77.00%; PASS
+  - BRANCH: 96.43% (27/28); required 59.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/versioning/service
+  - LINE: 93.83% (1749/1864); required 77.00%; PASS
+  - BRANCH: 79.33% (733/924); required 59.00%; PASS
+- package:taxonomy-knowledge:com/taxonomy/relations/service
+  - LINE: 95.47% (2802/2935); required 77.00%; PASS
+  - BRANCH: 81.41% (968/1189); required 59.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/workspace/controller
+  - LINE: 95.39% (745/781); required 77.00%; PASS
+  - BRANCH: 84.56% (230/272); required 70.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/workspace/service
+  - LINE: 94.87% (4604/4853); required 82.00%; PASS
+  - BRANCH: 79.00% (2422/3066); required 58.00%; PASS
+- package:taxonomy-portfolio:com/taxonomy/portfolio/controller
+  - LINE: 97.92% (564/576); required 45.00%; PASS
+  - BRANCH: 90.00% (180/200); required 52.00%; PASS
+- package:taxonomy-portfolio:com/taxonomy/portfolio/service
+  - LINE: 95.54% (6320/6615); required 74.00%; PASS
+  - BRANCH: 78.24% (3136/4008); required 52.00%; PASS
+
+Changed critical source coverage:
+- Discovery: not a pull-request checkout; aggregate and package gates only; 0 file(s) are release-critical
+- No changed critical Java source requires a diff gate.
+Result: PASS
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.999 s -- in com.taxonomy.build.ReactorCoveragePolicyIT
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- failsafe:3.6.1:verify (coverage-policy-only) @ taxonomy-build ---
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for Taxonomy Architecture Analyzer 1.5.4-SNAPSHOT:
+[INFO] 
+[INFO] Taxonomy Architecture Analyzer ..................... SUCCESS [  0.458 s]
+[INFO] Taxonomy Build and Release Tooling ................. SUCCESS [  0.178 s]
+[INFO] Taxonomy Domain .................................... SUCCESS [  0.028 s]
+[INFO] Taxonomy Reporting API ............................. SUCCESS [  0.039 s]
+[INFO] Taxonomy Sparx Mapping ............................. SUCCESS [  0.019 s]
+[INFO] Taxonomy DSL ....................................... SUCCESS [  0.044 s]
+[INFO] Taxonomy Extension API ............................. SUCCESS [  0.024 s]
+[INFO] Taxonomy Export .................................... SUCCESS [  0.319 s]
+[INFO] Taxonomy Extension Runtime ......................... SUCCESS [  0.036 s]
+[INFO] Taxonomy Mermaid Plugin ............................ SUCCESS [  0.230 s]
+[INFO] Taxonomy Workspace ................................. SUCCESS [  1.439 s]
+[INFO] Taxonomy Templates API ............................. SUCCESS [  0.011 s]
+[INFO] Taxonomy Templates ................................. SUCCESS [  0.082 s]
+[INFO] Taxonomy Interoperability .......................... SUCCESS [  0.073 s]
+[INFO] Taxonomy Knowledge ................................. SUCCESS [  0.058 s]
+[INFO] Taxonomy Architecture .............................. SUCCESS [  0.056 s]
+[INFO] Taxonomy Reporting ................................. SUCCESS [  0.066 s]
+[INFO] Taxonomy Analysis .................................. SUCCESS [  0.050 s]
+[INFO] Taxonomy Portfolio ................................. SUCCESS [  0.065 s]
+[INFO] Taxonomy Application ............................... SUCCESS [  0.937 s]
+[INFO] Taxonomy Aggregate Coverage ........................ SUCCESS [  5.278 s]
+[INFO] Taxonomy Build Policy .............................. SUCCESS [  5.678 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  15.551 s
+[INFO] Finished at: 2026-12-11T22:08:52Z
+[INFO] ------------------------------------------------------------------------

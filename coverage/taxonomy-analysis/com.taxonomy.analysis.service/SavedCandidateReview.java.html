@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SavedCandidateReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.service</a> &gt; <span class="el_source">SavedCandidateReview.java</span></div><h1>SavedCandidateReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.service;
+
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.RelationSearchModel.Contribution;
+import com.taxonomy.dto.RelationSearchModel.Edge;
+import com.taxonomy.dto.RelationSearchModel.Outcome;
+import com.taxonomy.dto.RelationSearchModel.SourceAssessment;
+import com.taxonomy.dto.RelationSearchProgress.Current;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.SavedAnalysis;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.model.RelationType;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+
+/** Checks portable display evidence on export and import; the file supplies no execution authority. */
+final class SavedCandidateReview {
+    private final BiConsumer&lt;String, Set&lt;String&gt;&gt; validateMembership;
+    private final SavedAnalysis saved;
+    private final String original;
+    private final RelationSearchReport report;
+    private final Set&lt;String&gt; roots;
+    private final Set&lt;String&gt; selected;
+<span class="fc" id="L28">    private final Map&lt;String, Set&lt;String&gt;&gt; validatedMemberships = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L29">    private final Set&lt;String&gt; reviewed = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L30">    private final Set&lt;Contribution&gt; contributions = new HashSet&lt;&gt;();</span>
+
+<span class="fc" id="L32">    SavedCandidateReview(Set&lt;String&gt; roots, BiConsumer&lt;String, Set&lt;String&gt;&gt; validateMembership, SavedAnalysis saved) {</span>
+<span class="fc" id="L33">        this.validateMembership = validateMembership;</span>
+<span class="fc" id="L34">        this.saved = saved;</span>
+<span class="fc" id="L35">        original = saved.getRequirement();</span>
+<span class="fc" id="L36">        report = saved.getRelationSearchReport();</span>
+<span class="fc" id="L37">        this.roots = roots;</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        selected = saved.getAnalysisScope() == null ? Set.of() : saved.getAnalysisScope().taxonomyRoots();</span>
+<span class="fc" id="L39">    }</span>
+
+    void validate() {
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">        int limit = saved.getCandidateCohortSize() == null ? CandidateCohort.MAX_CANDIDATES : saved.getCandidateCohortSize();</span>
+<span class="pc bpc" id="L43" title="2 of 6 branches missed.">        if (report.schemaVersion() &lt; 1 || report.schemaVersion() &gt; 2 || !CandidateCohort.isReviewPolicy(report.policy())</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">                || !StableIdentityHash.sha256(original).equals(report.originalSha256()) || report.sources().size() &gt; limit)</span>
+<span class="fc" id="L45">            throw new IllegalArgumentException(&quot;Candidate report does not match the original requirement and cohort&quot;);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (var source : report.sources()) validateSource(source);</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        for (var edge : report.result().edges()) validateEdge(edge);</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        for (var item : report.result().unfinished()) {</span>
+<span class="nc" id="L49">            code(item.sourceId(), null);</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">            if (item.targetRoot() != null) root(item.targetRoot());</span>
+<span class="nc" id="L51">            item.targets().forEach(target -&gt; code(target, item.targetRoot()));</span>
+<span class="nc" id="L52">        }</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        for (var item : report.result().trace()) {</span>
+<span class="nc" id="L54">            code(item.sourceId(), null);</span>
+<span class="nc" id="L55">            code(item.targetId(), null);</span>
+<span class="nc" id="L56">        }</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">        for (var task : report.tasks()) {</span>
+<span class="nc" id="L58">            code(task.sourceId(), null);</span>
+<span class="nc" id="L59">            root(task.targetRoot());</span>
+<span class="nc" id="L60">        }</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (report.progress() != null) {</span>
+<span class="nc" id="L62">            report.progress().taxonomies().forEach(row -&gt; root(row.root()));</span>
+<span class="nc" id="L63">            report.progress().sourceTaxonomies().forEach(row -&gt; root(row.root()));</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">            if (report.progress().current() != null) validateCurrent(report.progress().current());</span>
+        }
+<span class="fc" id="L66">    }</span>
+
+    private void validateSource(SourceAssessment source) {
+<span class="pc bpc" id="L69" title="2 of 4 branches missed.">        if (source.node() == null || !reviewed.add(source.node().id()))</span>
+<span class="nc" id="L70">            throw new IllegalArgumentException(&quot;Missing or duplicate candidate source&quot;);</span>
+<span class="fc" id="L71">        code(source.node().id(), source.node().root());</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (var part : source.contributions()) {</span>
+<span class="pc bpc" id="L73" title="1 of 4 branches missed.">            if (!source.node().equals(part.source()) || !original.contains(part.quote()))</span>
+<span class="fc" id="L74">                throw new IllegalArgumentException(&quot;Candidate contribution does not match reviewed source or original quote&quot;);</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">            if (part.handoff() != null) {</span>
+<span class="nc bnc" id="L76" title="All 2 branches missed.">                if (!part.handoff().groundedIn(original))</span>
+<span class="nc" id="L77">                    throw new IllegalArgumentException(&quot;Handoff does not match original requirement&quot;);</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">                if (!part.handoff().peerId().isEmpty()) code(part.handoff().peerId(), null);</span>
+            }
+<span class="fc" id="L80">            contributions.add(part);</span>
+<span class="fc" id="L81">        }</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        for (var handoff : source.externalHandoffs()) {</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">            if (!handoff.groundedIn(original)) throw new IllegalArgumentException(&quot;Unbound external handoff&quot;);</span>
+<span class="nc" id="L84">            code(handoff.predecessor().source().id(), handoff.predecessor().source().root());</span>
+<span class="nc" id="L85">            code(handoff.predecessor().handoff().peerId(), null);</span>
+<span class="nc" id="L86">        }</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (source.operationalDesign() != null) {</span>
+<span class="nc" id="L88">            var design = source.operationalDesign();</span>
+<span class="nc" id="L89">            design.context().requireSource(original);</span>
+<span class="nc" id="L90">            design.participants().forEach(participant -&gt; code(participant.id(), participant.root()));</span>
+        }
+<span class="fc" id="L92">    }</span>
+
+    private void validateEdge(Edge edge) {
+<span class="fc" id="L95">        var decision = edge.evidence();</span>
+<span class="pc bpc" id="L96" title="3 of 6 branches missed.">        if (edge.target() == null || edge.direction() == null || edge.type() == null</span>
+<span class="pc bpc" id="L97" title="3 of 6 branches missed.">                || !contributions.contains(edge.contribution()) || decision == null || decision.outcome() != Outcome.VERIFIED</span>
+<span class="pc bpc" id="L98" title="2 of 6 branches missed.">                || !edge.target().id().equals(decision.targetId()) || decision.quote() == null || decision.quote().isBlank()</span>
+<span class="pc bpc" id="L99" title="2 of 4 branches missed.">                || !original.contains(decision.quote()) || !decision.preparedConditionsSupportedBy(original))</span>
+<span class="fc" id="L100">            throw new IllegalArgumentException(&quot;Relationship does not match the original requirement or reviewed contribution&quot;);</span>
+<span class="fc" id="L101">        RelationType.valueOf(edge.type());</span>
+<span class="fc" id="L102">        code(edge.target().id(), edge.target().root());</span>
+<span class="fc" id="L103">    }</span>
+
+    private void validateCurrent(Current current) {
+<span class="nc bnc" id="L106" title="All 4 branches missed.">        if (current.targetRoot() == null || current.targetRoot().isEmpty()) {</span>
+            // A source batch has a joined display label and individual identities in candidates.
+<span class="nc bnc" id="L108" title="All 2 branches missed.">            if (!String.join(&quot;, &quot;, current.candidates()).equals(current.sourceId()))</span>
+<span class="nc" id="L109">                throw new IllegalArgumentException(&quot;Invalid current source batch&quot;);</span>
+<span class="nc" id="L110">            current.candidates().forEach(candidate -&gt; code(candidate, null));</span>
+        } else {
+<span class="nc" id="L112">            code(current.sourceId(), null);</span>
+<span class="nc" id="L113">            root(current.targetRoot());</span>
+<span class="nc" id="L114">            current.candidates().forEach(candidate -&gt; code(candidate, current.targetRoot()));</span>
+        }
+<span class="nc" id="L116">    }</span>
+
+    private void root(String root) {
+<span class="pc bpc" id="L119" title="3 of 8 branches missed.">        if (root == null || !roots.contains(root) || !selected.isEmpty() &amp;&amp; !selected.contains(root))</span>
+<span class="fc" id="L120">            throw new IllegalArgumentException(&quot;Unknown or unselected candidate taxonomy: &quot; + root);</span>
+<span class="fc" id="L121">    }</span>
+
+    private void code(String code, String declaredRoot) {
+<span class="pc bpc" id="L124" title="3 of 6 branches missed.">        if (code == null || code.isBlank() || code.length() &gt; 256) throw new IllegalArgumentException(&quot;Invalid candidate identity&quot;);</span>
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">        if (declaredRoot != null) root(declaredRoot);</span>
+<span class="pc bpc" id="L126" title="3 of 4 branches missed.">        Set&lt;String&gt; allowed = declaredRoot == null ? (selected.isEmpty() ? roots : selected) : Set.of(declaredRoot);</span>
+<span class="fc" id="L127">        Set&lt;String&gt; previous = validatedMemberships.get(code);</span>
+        // A previous narrower membership check proves a broader one, but not the reverse.
+<span class="pc bpc" id="L129" title="3 of 4 branches missed.">        if (previous == null || !allowed.containsAll(previous)) {</span>
+<span class="fc" id="L130">            validateMembership.accept(code, allowed);</span>
+<span class="fc" id="L131">            validatedMemberships.put(code, allowed);</span>
+        }
+<span class="fc" id="L133">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

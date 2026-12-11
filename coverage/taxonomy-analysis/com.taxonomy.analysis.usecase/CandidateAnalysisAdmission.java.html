@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CandidateAnalysisAdmission.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">CandidateAnalysisAdmission.java</span></div><h1>CandidateAnalysisAdmission.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex;
+import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.CatalogueAnalysisPreview;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.springframework.stereotype.Service;
+
+/** Admits server-ranked candidates against the same immutable catalogue as the preview. */
+@Service
+public class CandidateAnalysisAdmission {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
+
+    private static final int CANDIDATES_PER_ROOT = 16;
+    private final RetainedCataloguePreview previews;
+
+    private final CataloguePreviewRelationIndex relationships;
+    private final java.util.Optional&lt;AnalysisAdmissionModelPort&gt; models;
+
+    public CandidateAnalysisAdmission(RetainedCataloguePreview previews, CataloguePreviewRelationIndex relationships,
+<span class="fc" id="L27">                                      java.util.Optional&lt;AnalysisAdmissionModelPort&gt; models) {</span>
+<span class="fc" id="L28">        this.relationships = relationships;</span>
+<span class="fc" id="L29">        this.models = models;</span>
+<span class="fc" id="L30">        this.previews = previews;</span>
+<span class="fc" id="L31">    }</span>
+
+    public static boolean usesFragments(AnalysisScope scope, AnalysisModelBinding binding) {
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        return scope.architectureFragments()</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                &amp;&amp; RetainedCataloguePreview.permitsArchitectureFragments(binding);</span>
+    }
+
+    public CandidateCohort capture(String text, AnalysisModelBinding model, WorkspaceContext workspace, AnalysisScope scope) {
+<span class="fc" id="L39">        return capture(text, model, workspace, scope, null);</span>
+    }
+
+    public CandidateCohort capturePortfolio(String text, AnalysisModelBinding model, WorkspaceContext workspace,
+            AnalysisScope scope, String actor, long projectId, long requirementId) {
+<span class="fc" id="L44">        return capture(text, model, workspace, scope, new Requirement(actor, projectId, requirementId));</span>
+    }
+
+<span class="fc" id="L47">    private record Requirement(String actor, long projectId, long requirementId) {}</span>
+
+    private CandidateCohort capture(String text, AnalysisModelBinding model, WorkspaceContext workspace,
+            AnalysisScope scope, Requirement requirement) {
+<span class="fc" id="L51">        String revision = AdmittedCatalogue.revision(model);</span>
+<span class="fc" id="L52">        scope.validateRoots(model.rootCodes());</span>
+<span class="fc" id="L53">        var selection = previews.open(AdmittedCatalogue.previewSource(model, workspace), revision);</span>
+<span class="fc" id="L54">        var admitted = models.orElseThrow().capturePreview(workspace, model.commit(), model.semanticRevision(), scope);</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (!model.equals(admitted.binding()))</span>
+<span class="fc" id="L56">            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,</span>
+                    &quot;The selected architecture changed during candidate admission&quot;);
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        var roots = scope.taxonomyRoots().isEmpty() ? model.rootCodes() : scope.taxonomyRoots();</span>
+<span class="fc" id="L59">        var balanced = PassageCandidateRanking.capture(text, roots, CANDIDATES_PER_ROOT,</span>
+<span class="fc bfc" id="L60" title="All 4 branches covered.">                query -&gt; requirement == null || query.equals(text) ? selection.candidates(query, roots, CANDIDATES_PER_ROOT)</span>
+<span class="fc" id="L61">                        : selection.passageCandidates(query, roots, CANDIDATES_PER_ROOT, requirement.actor(),</span>
+<span class="fc" id="L62">                                requirement.projectId(), requirement.requirementId(), model.semanticRevision()));</span>
+<span class="fc" id="L63">        var relationIndex = relationships.open(model, selection.snapshots(), admitted.projectRelations());</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        var fragmentReview = usesFragments(scope, model) ? selection.prepareFragments(text, model) : null;</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        var seeds = fragmentReview != null ? fragmentReview.augmentForFragments(balanced.ranking(),</span>
+<span class="fc" id="L66">                roots, CANDIDATES_PER_ROOT) : balanced.ranking();</span>
+<span class="fc" id="L67">        var ranking = relationIndex.expand(seeds, roots, CANDIDATES_PER_ROOT);</span>
+<span class="fc" id="L68">        var codes = CatalogueAnalysisPreview.Ranking.fairCandidates(ranking.nodes(), balanced.whole()).stream()</span>
+<span class="fc" id="L69">                .map(CatalogueAnalysisPreview.Node::code).toList();</span>
+<span class="fc" id="L70">        var admittedCodes = java.util.Set.copyOf(codes);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        var fragments = fragmentReview != null ? fragmentReview.architectureFragments(</span>
+<span class="fc" id="L72">                admittedCodes, ranking.relationships()) : java.util.List.&lt;com.taxonomy.dto.ArchitectureFragmentMatch&gt;of();</span>
+<span class="fc" id="L73">        String sourceHash = StableIdentityHash.sha256(text);</span>
+<span class="fc bfc" id="L74" title="All 4 branches covered.">        String policy = fragments.stream().anyMatch(f -&gt; com.taxonomy.dto.ProcurementWorkflowDesign.scope(sourceHash, f) != null)</span>
+<span class="fc" id="L75">                ? CandidateRetrievalPlan.DECISION_POLARITY_POLICY</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">                : fragments.isEmpty() ? CandidateRetrievalPlan.ADJACENT_TARGET_POLICY : CandidateRetrievalPlan.WORKFLOW_REVIEW_POLICY;</span>
+<span class="fc" id="L77">        var plan = new CandidateRetrievalPlan(policy, sourceHash,</span>
+<span class="fc" id="L78">                balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()</span>
+<span class="fc" id="L79">                .map(query -&gt; new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),</span>
+<span class="fc" id="L80">                        survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes), fragments)</span>
+<span class="fc" id="L81">                .withCompletePreparedRoutes();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (scope.publicAdministrationRevision() != null)</span>
+<span class="fc" id="L83">            plan = plan.withAdministrativeSources(scope.publicAdministrationRevision(),</span>
+<span class="fc" id="L84">                    administrativeCatalogue.search(scope.publicAdministrationRevision(), text, workspace));</span>
+<span class="fc" id="L85">        return new CandidateCohort(revision, ranking.method(), codes, java.util.Set.of(), ranking.preparedFocus(),</span>
+<span class="fc" id="L86">                relationIndex.rejectedWithin(admittedCodes), plan);</span>
+    }
+
+    private static java.util.List&lt;String&gt; survivingCodes(CatalogueAnalysisPreview.Ranking ranking, java.util.Set&lt;String&gt; admitted) {
+<span class="fc" id="L90">        return ranking.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)</span>
+<span class="fc" id="L91">                .map(CatalogueAnalysisPreview.Node::code).filter(admitted::contains).distinct().toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

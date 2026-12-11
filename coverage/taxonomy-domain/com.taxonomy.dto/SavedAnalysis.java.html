@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SavedAnalysis.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">SavedAnalysis.java</span></div><h1>SavedAnalysis.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * DTO representing a saved (exported/imported) taxonomy analysis result.
+ *
+ * &lt;p&gt;Semantic distinction:
+ * &lt;ul&gt;
+ *   &lt;li&gt;A node code &lt;b&gt;present with value {@code 0}&lt;/b&gt; → the node was &lt;b&gt;evaluated and scored 0%&lt;/b&gt; (not relevant)&lt;/li&gt;
+ *   &lt;li&gt;A node code &lt;b&gt;absent / {@code null}&lt;/b&gt; → the node was &lt;b&gt;not yet evaluated&lt;/b&gt;&lt;/li&gt;
+ * &lt;/ul&gt;
+ *
+ * &lt;p&gt;Version history:
+ * &lt;ul&gt;
+ *   &lt;li&gt;&lt;b&gt;Version 1&lt;/b&gt;: Original format with requirement, scores, reasons&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Version 2&lt;/b&gt;: Adds optional provenance data (sources, sourceVersions, sourceFragments, requirementSourceLinks)&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Version 5&lt;/b&gt;: Qualitative candidate review, optionally alongside recorded scores.&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Version 4&lt;/b&gt;: Decimal percentages; raw scores remain distinct from effective relevance. Automatic coverage, when supplied, is validated as in version 3.&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Version 3&lt;/b&gt;: Requires raw scores, own assessment/subtree coverage and analysis status; older readers reject it rather than silently losing unknowns.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public class SavedAnalysis {
+
+    public static final int CANDIDATE_VERSION = 5;
+    private Integer candidateCohortSize;
+    private RelationSearchReport relationSearchReport;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L31">    public Integer getCandidateCohortSize() { return candidateCohortSize; }</span>
+
+    /** Accept a JSON integer, including zero, without coercing numeric strings or decimals. */
+    public void setCandidateCohortSize(Object size) {
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (size == null) { candidateCohortSize = null; return; }</span>
+<span class="pc bpc" id="L36" title="2 of 6 branches missed.">        if (!(size instanceof Integer || size instanceof Long) || ((Number) size).longValue() &lt; 0</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">                || ((Number) size).longValue() &gt; CandidateCohort.MAX_CANDIDATES)</span>
+<span class="fc" id="L38">            throw new IllegalArgumentException(&quot;Invalid candidate cohort size&quot;);</span>
+<span class="fc" id="L39">        candidateCohortSize = ((Number) size).intValue();</span>
+<span class="fc" id="L40">    }</span>
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L43">    public RelationSearchReport getRelationSearchReport() { return relationSearchReport; }</span>
+<span class="fc" id="L44">    public void setRelationSearchReport(RelationSearchReport value) { relationSearchReport = value; }</span>
+
+<span class="pc bpc" id="L46" title="1 of 4 branches missed.">    public boolean hasCandidateReview() { return candidateCohortSize != null || relationSearchReport != null; }</span>
+
+    /** Frozen passage inventory. Historical score files may omit it. */
+    private RequirementEvidenceRegister requirementEvidence;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L51">    public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }</span>
+<span class="fc" id="L52">    public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }</span>
+
+    /** Informational model evidence from the score file. It grants no authority over a server operation. */
+    private AnalysisModelBinding modelBinding;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L57">    public AnalysisModelBinding getModelBinding() { return modelBinding; }</span>
+<span class="fc" id="L58">    public void setModelBinding(AnalysisModelBinding value) { modelBinding = value; }</span>
+
+    /** Portable evidence for display/export, never proof of an owned server operation. */
+    private AnalysisCopilotResult copilot;
+<span class="fc" id="L62">    public AnalysisCopilotResult getCopilot() { return copilot; }</span>
+<span class="fc" id="L63">    public void setCopilot(AnalysisCopilotResult value) { copilot = value; }</span>
+
+    /** Recorded node interpretations carried by portable saved analyses. */
+<span class="fc" id="L66">    private Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments = Map.of();</span>
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+<span class="fc" id="L69">    public Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; getNodeAssessments() { return nodeAssessments; }</span>
+
+    public void setNodeAssessments(Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; values) {
+<span class="pc bpc" id="L72" title="2 of 4 branches missed.">        if (values != null &amp;&amp; values.size() &gt; 25_000)</span>
+<span class="nc" id="L73">            throw new IllegalArgumentException(&quot;Too many node assessments&quot;);</span>
+<span class="fc" id="L74">        nodeAssessments = RequirementNodeAssessment.immutableMap(values);</span>
+<span class="fc" id="L75">    }</span>
+
+<span class="fc" id="L77">    private List&lt;SiblingAssessmentReview&gt; siblingAssessmentReviews = List.of();</span>
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+<span class="fc" id="L80">    public List&lt;SiblingAssessmentReview&gt; getSiblingAssessmentReviews() { return siblingAssessmentReviews; }</span>
+
+    public void setSiblingAssessmentReviews(List&lt;SiblingAssessmentReview&gt; reviews) {
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        if (reviews == null) {</span>
+<span class="nc" id="L84">            siblingAssessmentReviews = List.of();</span>
+<span class="nc" id="L85">            return;</span>
+        }
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        for (var review : reviews) {</span>
+<span class="pc bpc" id="L88" title="2 of 4 branches missed.">            if (review == null || !validReviewCode(review.parentCode())</span>
+<span class="pc bpc" id="L89" title="2 of 4 branches missed.">                    || review.nodeCodes().stream().anyMatch(code -&gt; !validReviewCode(code)))</span>
+<span class="nc" id="L90">                throw new IllegalArgumentException(&quot;Invalid sibling assessment identity&quot;);</span>
+<span class="fc" id="L91">        }</span>
+        // Keep the recorded finding even if a later manual edit distinguishes the nodes.
+        // Reports evaluate it against the current reasons and passage evidence.
+<span class="fc" id="L94">        siblingAssessmentReviews = reviews.stream().distinct().toList();</span>
+<span class="fc" id="L95">    }</span>
+
+    private static boolean validReviewCode(String code) {
+<span class="pc bpc" id="L98" title="2 of 4 branches missed.">        return code.length() &lt;= 256 &amp;&amp; code.equals(code.strip());</span>
+    }
+
+    public void validateNodeAssessments() {
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (requirementEvidence != null) requirementEvidence.requireSource(requirement);</span>
+<span class="fc" id="L103">        nodeAssessments.forEach((code, assessments) -&gt; {</span>
+<span class="pc bpc" id="L104" title="2 of 4 branches missed.">            if (code.length() &gt; 256 || !code.equals(code.strip()))</span>
+<span class="nc" id="L105">                throw new IllegalArgumentException(&quot;Invalid node assessment identity&quot;);</span>
+<span class="fc" id="L106">            assessments.forEach(assessment -&gt; assessment.requireOriginalSource(requirement));</span>
+<span class="fc" id="L107">        });</span>
+<span class="fc" id="L108">    }</span>
+
+    /** Recorded content language; absent historical values stay unknown. */
+    private AnalysisLanguage analysisLanguage;
+<span class="fc" id="L112">    public AnalysisLanguage getAnalysisLanguage() { return analysisLanguage; }</span>
+<span class="fc" id="L113">    public void setAnalysisLanguage(AnalysisLanguage value) { analysisLanguage = value; }</span>
+
+    /** Frozen generation preference; absent for manual and legacy evidence. */
+    private AnalysisReasonLength analysisReasonLength;
+<span class="fc" id="L117">    public AnalysisReasonLength getAnalysisReasonLength() { return analysisReasonLength; }</span>
+<span class="fc" id="L118">    public void setAnalysisReasonLength(AnalysisReasonLength value) { analysisReasonLength = value; }</span>
+
+    /** Optional follow-up locator; authority is revalidated by the operation owner on every use. */
+    private String analysisOperationId;
+    private String analysisProviderId;
+<span class="fc" id="L123">    public String getAnalysisOperationId() { return analysisOperationId; }</span>
+<span class="fc" id="L124">    public void setAnalysisOperationId(String value) { analysisOperationId = value; }</span>
+<span class="fc" id="L125">    public String getAnalysisProviderId() { return analysisProviderId; }</span>
+<span class="fc" id="L126">    public void setAnalysisProviderId(String value) { analysisProviderId = value; }</span>
+
+    /** Optional frozen automatic-run provenance; manual and legacy evidence may have none. */
+    private AnalysisScope analysisScope;
+<span class="fc" id="L130">    public AnalysisScope getAnalysisScope() { return analysisScope; }</span>
+<span class="fc" id="L131">    public void setAnalysisScope(AnalysisScope value) { analysisScope = value; }</span>
+
+    /** Format version — {@code 1} for legacy, {@code 2} for provenance support. */
+<span class="fc" id="L134">    private int version = 2;</span>
+
+    /** The business requirement text that was analyzed. */
+    private String requirement;
+
+    /** ISO 8601 timestamp of when the analysis was performed or exported. */
+    private String timestamp;
+
+    /** Name of the LLM provider that generated these scores (informational). */
+    private String provider;
+
+    /**
+     * Node code → score (0–100).
+     * {@code 0} means the node was evaluated but scored zero (not relevant).
+     * An absent key means the node was not evaluated at all.
+     */
+    private Map&lt;String, Double&gt; scores;
+
+    /**
+     * Node code → reason text (optional, may be sparse).
+     */
+    private Map&lt;String, String&gt; reasons;
+
+    /** Source artifacts referenced by this analysis (optional, may be null). */
+    private List&lt;SourceArtifactDto&gt; sources;
+
+    /** Source versions (optional, may be null). */
+    private List&lt;SourceVersionDto&gt; sourceVersions;
+
+    /** Source fragments (optional, may be null). */
+    private List&lt;SourceFragmentDto&gt; sourceFragments;
+
+    /** Requirement-to-source links (optional, may be null). */
+    private List&lt;RequirementSourceLinkDto&gt; requirementSourceLinks;
+
+    private AnalysisCoverage analysisCoverage;
+    private String analysisStatus;
+    private Map&lt;String, Double&gt; rawScores;
+<span class="fc" id="L172">    public AnalysisCoverage getAnalysisCoverage() { return analysisCoverage; }</span>
+<span class="fc" id="L173">    public void setAnalysisCoverage(AnalysisCoverage value) { analysisCoverage = value; }</span>
+<span class="fc" id="L174">    public String getAnalysisStatus() { return analysisStatus; }</span>
+<span class="fc" id="L175">    public void setAnalysisStatus(String value) { analysisStatus = value; }</span>
+<span class="fc" id="L176">    public Map&lt;String, Double&gt; getRawScores() { return rawScores; }</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">    public void setRawScores(Map&lt;String, ? extends Number&gt; value) { rawScores = value == null ? null : new java.util.LinkedHashMap&lt;&gt;(AnalysisScoreSemantics.normalizeScores(value)); }</span>
+
+    /** Validate recorded coverage in versions 3 and 4 before publishing or consuming a score file. */
+    public void validateCoverageEvidence() {
+        // Version 4 also supports manual scores without fabricated automatic coverage.
+        // Version 3 retains its original mandatory coverage contract.
+<span class="fc bfc" id="L183" title="All 6 branches covered.">        if (this.getVersion() == 3 || this.getVersion() &gt;= 4 &amp;&amp; this.getAnalysisCoverage() != null) {</span>
+<span class="fc" id="L184">            var coverage = this.getAnalysisCoverage(); var raw = this.getRawScores();</span>
+<span class="pc bpc" id="L185" title="3 of 8 branches missed.">            if (coverage == null || raw == null || this.getScores() == null || this.getAnalysisStatus() == null</span>
+<span class="pc bpc" id="L186" title="2 of 4 branches missed.">                    || this.getAnalysisStatus().isBlank() || raw.size() &gt; 25000</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">                    || !raw.keySet().containsAll(this.getScores().keySet()))</span>
+<span class="fc" id="L188">                throw new IllegalArgumentException(&quot;Recorded coverage requires complete raw evidence, status and coverage metadata&quot;);</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            for (var entry : raw.entrySet()) {</span>
+<span class="fc" id="L190">                var assessment = coverage.nodes().get(entry.getKey());</span>
+<span class="pc bpc" id="L191" title="2 of 4 branches missed.">                if (assessment == null || assessment.state() == com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">                        || !java.util.Objects.equals(entry.getValue(), assessment.score()))</span>
+<span class="fc" id="L193">                    throw new IllegalArgumentException(&quot;Raw evidence disagrees with assessment coverage&quot;);</span>
+<span class="fc" id="L194">            }</span>
+<span class="fc bfc" id="L195" title="All 4 branches covered.">            for (var entry : coverage.nodes().entrySet()) if (entry.getValue().state() != com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN</span>
+<span class="pc bpc" id="L196" title="1 of 2 branches missed.">                    &amp;&amp; !raw.containsKey(entry.getKey()))</span>
+<span class="nc" id="L197">                throw new IllegalArgumentException(&quot;Coverage contains a completed assessment without its raw evidence&quot;);</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">            for (var entry : this.getScores().entrySet()) {</span>
+<span class="fc" id="L199">                var assessment = coverage.nodes().get(entry.getKey());</span>
+<span class="pc bpc" id="L200" title="2 of 4 branches missed.">                if (assessment == null || !java.util.Objects.equals(entry.getValue(), assessment.effectiveRelevance()))</span>
+<span class="nc" id="L201">                    throw new IllegalArgumentException(&quot;Effective evidence disagrees with assessment coverage&quot;);</span>
+<span class="fc" id="L202">            }</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">            if (coverage.hasOpenEvaluations()) this.setAnalysisStatus(&quot;PARTIAL&quot;);</span>
+        }
+
+<span class="fc" id="L206">    }</span>
+
+<span class="fc" id="L208">    public SavedAnalysis() {}</span>
+
+<span class="fc" id="L210">    public int getVersion() { return version; }</span>
+<span class="fc" id="L211">    public void setVersion(int version) { this.version = version; }</span>
+
+<span class="fc" id="L213">    public String getRequirement() { return requirement; }</span>
+<span class="fc" id="L214">    public void setRequirement(String requirement) { this.requirement = requirement; }</span>
+
+<span class="fc" id="L216">    public String getTimestamp() { return timestamp; }</span>
+<span class="fc" id="L217">    public void setTimestamp(String timestamp) { this.timestamp = timestamp; }</span>
+
+<span class="fc" id="L219">    public String getProvider() { return provider; }</span>
+<span class="fc" id="L220">    public void setProvider(String provider) { this.provider = provider; }</span>
+
+<span class="fc" id="L222">    public Map&lt;String, Double&gt; getScores() { return scores; }</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">    public void setScores(Map&lt;String, ? extends Number&gt; scores) { this.scores = scores == null ? null : new java.util.LinkedHashMap&lt;&gt;(AnalysisScoreSemantics.normalizeScores(scores)); }</span>
+
+<span class="fc" id="L225">    public Map&lt;String, String&gt; getReasons() { return reasons; }</span>
+<span class="fc" id="L226">    public void setReasons(Map&lt;String, String&gt; reasons) { this.reasons = reasons; }</span>
+
+<span class="fc" id="L228">    public List&lt;SourceArtifactDto&gt; getSources() { return sources; }</span>
+<span class="fc" id="L229">    public void setSources(List&lt;SourceArtifactDto&gt; sources) { this.sources = sources; }</span>
+
+<span class="fc" id="L231">    public List&lt;SourceVersionDto&gt; getSourceVersions() { return sourceVersions; }</span>
+<span class="fc" id="L232">    public void setSourceVersions(List&lt;SourceVersionDto&gt; sourceVersions) { this.sourceVersions = sourceVersions; }</span>
+
+<span class="fc" id="L234">    public List&lt;SourceFragmentDto&gt; getSourceFragments() { return sourceFragments; }</span>
+<span class="fc" id="L235">    public void setSourceFragments(List&lt;SourceFragmentDto&gt; sourceFragments) { this.sourceFragments = sourceFragments; }</span>
+
+<span class="fc" id="L237">    public List&lt;RequirementSourceLinkDto&gt; getRequirementSourceLinks() { return requirementSourceLinks; }</span>
+<span class="fc" id="L238">    public void setRequirementSourceLinks(List&lt;RequirementSourceLinkDto&gt; requirementSourceLinks) { this.requirementSourceLinks = requirementSourceLinks; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

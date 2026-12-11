@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SourceHierarchyPrompt.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">SourceHierarchyPrompt.java</span></div><h1>SourceHierarchyPrompt.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.RelationSearchModel.Node;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/** Transmits an exact shared ancestor prefix once for a batch of catalogue nodes. */
+final class SourceHierarchyPrompt {
+    private SourceHierarchyPrompt() {}
+
+    static void share(Map&lt;String, Object&gt; input, String field, List&lt;Node&gt; nodes, Function&lt;Node, Map&lt;String, Object&gt;&gt; describe) {
+<span class="fc bfc" id="L14" title="All 2 branches covered.">        if (nodes.size() &lt; 2) return;</span>
+<span class="fc" id="L15">        var ownLengths = new int[nodes.size()];</span>
+<span class="fc" id="L16">        String common = null;</span>
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        for (int i = 0; i &lt; nodes.size(); i++) {</span>
+<span class="fc" id="L18">            Node node = nodes.get(i);</span>
+<span class="pc bpc" id="L19" title="1 of 2 branches missed.">            if (node.assessedSourceDescription() == null) return;</span>
+            // Both catalogue representations begin with identical, complete node prose.
+            // Compare their actual divergence so delimiter-like text in that prose stays intact.
+<span class="fc" id="L22">            int start = commonLength(node.description(), node.assessedSourceDescription());</span>
+<span class="pc bpc" id="L23" title="1 of 2 branches missed.">            if (!node.description().startsWith(&quot;Source hierarchy context (ancestors, not additional candidates):\n&quot;, start)</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">                    || !node.assessedSourceDescription().startsWith(&quot;Assessed source hierarchy (relation-source-context-v1;&quot;, start)) return;</span>
+<span class="fc" id="L25">            ownLengths[i] = start;</span>
+<span class="fc" id="L26">            String path = node.description().substring(start);</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">            common = common == null ? path : common.substring(0, commonLength(common, path));</span>
+        }
+        // Split only at complete lines. Short common headings would cost more to reference than to repeat.
+<span class="fc" id="L30">        int sharedLength = common.lastIndexOf('\n') + 1;</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">        if (sharedLength &lt; 256) return;</span>
+<span class="fc" id="L32">        var descriptions = new ArrayList&lt;Map&lt;String, Object&gt;&gt;(nodes.size());</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (int i = 0; i &lt; nodes.size(); i++) {</span>
+<span class="fc" id="L34">            var node = nodes.get(i);</span>
+<span class="fc" id="L35">            var description = describe.apply(node);</span>
+<span class="fc" id="L36">            description.put(&quot;description&quot;, node.description().substring(0, ownLengths[i]));</span>
+<span class="fc" id="L37">            description.put(&quot;remainingAncestorContext&quot;, node.description().substring(ownLengths[i] + sharedLength));</span>
+<span class="fc" id="L38">            descriptions.add(description);</span>
+        }
+<span class="fc" id="L40">        input.put(&quot;sharedAncestorContext&quot;, common.substring(0, sharedLength));</span>
+<span class="fc" id="L41">        input.put(field, descriptions);</span>
+<span class="fc" id="L42">    }</span>
+
+    private static int commonLength(String left, String right) {
+<span class="fc" id="L45">        int limit = Math.min(left.length(), right.length());</span>
+<span class="fc" id="L46">        int i = 0;</span>
+<span class="pc bpc" id="L47" title="1 of 4 branches missed.">        while (i &lt; limit &amp;&amp; left.charAt(i) == right.charAt(i)) i++;</span>
+<span class="fc" id="L48">        return i;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

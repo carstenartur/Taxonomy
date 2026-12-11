@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureCommand.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.command</a> &gt; <span class="el_source">ArchitectureCommand.java</span></div><h1>ArchitectureCommand.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.command;
+
+import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.dsl.model.CatalogueReference;
+
+import java.util.Map;
+import java.util.Objects;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+/** Renderer- and framework-independent semantic intents. Identity is never an editable property. */
+public sealed interface ArchitectureCommand {
+    /** Internal server-composed publication. The selected graph is read from the exact editor revision. */
+    record PublishBuildingBlock(ArchitectureBuildingBlocks.Definition definition) implements ArchitectureCommand {
+<span class="fc" id="L15">        public PublishBuildingBlock { Objects.requireNonNull(definition); }</span>
+    }
+    /** Internal, re-authorized source publication; the public editor wire union cannot supply this graph. */
+    record AdoptBuildingBlock(String instanceId, ArchitectureBuildingBlocks.SourcePin source,
+                              ArchitectureBuildingBlocks.Published publication, Map&lt;String, String&gt; interfaceBindings,
+                              ArchitectureBuildingBlocks.SourcePin previousSource) implements ArchitectureCommand {
+<span class="fc" id="L21">        public AdoptBuildingBlock {</span>
+<span class="fc" id="L22">            Objects.requireNonNull(instanceId); Objects.requireNonNull(source); Objects.requireNonNull(publication);</span>
+<span class="fc" id="L23">            interfaceBindings = Map.copyOf(interfaceBindings);</span>
+<span class="fc" id="L24">        }</span>
+    }
+    /** Null removes the direct rule, restoring nearest-ancestor inheritance. */
+<span class="fc" id="L27">    record SetBuildingBlockPolicy(String organizationId, String repositoryId, String blockId,</span>
+                                  ArchitectureBuildingBlocks.Policy mode) implements ArchitectureCommand {}
+    /** The server supplies actor and time after exact-context authorization. */
+    record ReviewRequirementRealization(String requirementId,
+                                        com.taxonomy.dsl.requirements.RequirementRealization.Review review)
+            implements ArchitectureCommand {
+<span class="fc" id="L33">        public ReviewRequirementRealization { Objects.requireNonNull(requirementId); Objects.requireNonNull(review); }</span>
+    }
+    /** Internal frozen-source intent. The server builds this; it is absent from the public wire union. */
+    record SnapshotResponsibility(String unitId, String name, String sourceId) {
+<span class="fc" id="L37">        public SnapshotResponsibility {</span>
+<span class="fc" id="L38">            Objects.requireNonNull(unitId);</span>
+<span class="fc" id="L39">            Objects.requireNonNull(name);</span>
+<span class="fc" id="L40">            Objects.requireNonNull(sourceId);</span>
+<span class="fc" id="L41">        }</span>
+    }
+<span class="fc" id="L43">    record SnapshotElement(String id, String type, String title, String description, SnapshotResponsibility responsibility,</span>
+                           CatalogueReference catalogueReference) {
+        public SnapshotElement(String id, String type, String title, String description, SnapshotResponsibility responsibility) {
+<span class="fc" id="L46">            this(id, type, title, description, responsibility, null);</span>
+<span class="fc" id="L47">        }</span>
+        public SnapshotElement(String id, String type, String title, String description) {
+<span class="fc" id="L49">            this(id, type, title, description, null);</span>
+<span class="fc" id="L50">        }</span>
+    }
+    record AdoptAnalysisSnapshot(String viewId, String title, String description, String graphFingerprint,
+                                 List&lt;SnapshotElement&gt; elements, List&lt;RelationKey&gt; relations,
+                                 Map&lt;String, String&gt; provenance, List&lt;SnapshotEvidence&gt; evidence) implements ArchitectureCommand {
+        /** Original command shape for exact replay of previously retained views. */
+        public AdoptAnalysisSnapshot(String viewId, String title, String description, String graphFingerprint,
+                                    List&lt;SnapshotElement&gt; elements, List&lt;RelationKey&gt; relations, Map&lt;String, String&gt; provenance) {
+<span class="fc" id="L58">            this(viewId, title, description, graphFingerprint, elements, relations, provenance, null);</span>
+<span class="fc" id="L59">        }</span>
+<span class="fc" id="L60">        public AdoptAnalysisSnapshot {</span>
+<span class="fc" id="L61">            elements = List.copyOf(elements); relations = List.copyOf(relations); provenance = copyProperties(provenance);</span>
+<span class="fc" id="L62">            provenance.values().forEach(SnapshotEvidence::requireUtf8);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">            if (evidence == null) {</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">                if (provenance.containsKey(SnapshotEvidence.FINGERPRINT))</span>
+<span class="nc" id="L65">                    throw SnapshotEvidence.invalid(&quot;Marked snapshot requires its frozen evidence&quot;);</span>
+<span class="fc" id="L66">                evidence = List.of();</span>
+            } else {
+<span class="fc" id="L68">                evidence = List.copyOf(evidence);</span>
+<span class="fc" id="L69">                var fields = new LinkedHashMap&lt;&gt;(provenance);</span>
+<span class="fc" id="L70">                String digest = SnapshotEvidence.fingerprint(viewId, fields.get(SnapshotEvidence.SNAPSHOT), evidence);</span>
+<span class="fc" id="L71">                String prior = fields.put(SnapshotEvidence.FINGERPRINT, digest);</span>
+<span class="pc bpc" id="L72" title="3 of 4 branches missed.">                if (prior != null &amp;&amp; !prior.equals(digest)) throw SnapshotEvidence.invalid(&quot;Snapshot evidence fingerprint mismatch&quot;);</span>
+<span class="fc" id="L73">                provenance = Map.copyOf(fields);</span>
+            }
+<span class="fc" id="L75">        }</span>
+    }
+    record SetArchitectureBrief(Map&lt;String, String&gt; fields) implements ArchitectureCommand {
+<span class="fc" id="L78">        public SetArchitectureBrief { fields = copyProperties(fields); }</span>
+    }
+    record SetArchitectureReference(String id, Map&lt;String, String&gt; values) implements ArchitectureCommand {
+<span class="fc" id="L81">        public SetArchitectureReference { Objects.requireNonNull(id); values = copyProperties(values); }</span>
+    }
+<span class="nc" id="L83">    record DeleteArchitectureReference(String id) implements ArchitectureCommand {}</span>
+
+    record SetRequirementPlanning(String requirementId, com.taxonomy.dsl.planning.PlanningEntry entry)
+            implements ArchitectureCommand {
+<span class="fc" id="L87">        public SetRequirementPlanning { Objects.requireNonNull(requirementId); Objects.requireNonNull(entry); }</span>
+    }
+    /** Internal reviewed import only. Not exposed as a public editor wire command. */
+    record ImportRequirementPlanning(String requirementId, com.taxonomy.dsl.planning.PlanningEntry entry)
+            implements ArchitectureCommand {
+<span class="fc" id="L92">        public ImportRequirementPlanning { Objects.requireNonNull(requirementId); Objects.requireNonNull(entry); }</span>
+    }
+    record DeleteRequirementPlanning(String requirementId, String entryId) implements ArchitectureCommand {
+<span class="fc" id="L95">        public DeleteRequirementPlanning { Objects.requireNonNull(requirementId); Objects.requireNonNull(entryId); }</span>
+    }
+
+    record CreateArchitectureElement(String id, String type, Map&lt;String, String&gt; properties)
+            implements ArchitectureCommand {
+<span class="fc" id="L100">        public CreateArchitectureElement { properties = copyProperties(properties); }</span>
+    }
+
+    record UpdateArchitectureElement(String id, String type, Map&lt;String, String&gt; properties)
+            implements ArchitectureCommand {
+<span class="fc" id="L105">        public UpdateArchitectureElement { properties = copyProperties(properties); }</span>
+    }
+
+    record CreateArchitecturePackage(String id, Map&lt;String, String&gt; properties) implements ArchitectureCommand {
+<span class="fc" id="L109">        public CreateArchitecturePackage { properties = copyProperties(properties); }</span>
+    }
+    record UpdateArchitecturePackage(String id, Map&lt;String, String&gt; properties) implements ArchitectureCommand {
+<span class="fc" id="L112">        public UpdateArchitecturePackage { properties = copyProperties(properties); }</span>
+    }
+<span class="fc" id="L114">    enum PackageMemberKind { PACKAGE, ELEMENT }</span>
+    /** Empty parent is root; null/-1 explicitly detaches an ELEMENT. */
+<span class="fc" id="L116">    record PackagePlacement(PackageMemberKind kind, String memberId, String parentPackageId, int position) {}</span>
+    record SetArchitecturePackagePlacements(List&lt;PackagePlacement&gt; placements,
+                                           java.util.Set&lt;String&gt; completeParentScopes) implements ArchitectureCommand {
+<span class="fc" id="L119">        public SetArchitecturePackagePlacements {</span>
+<span class="fc" id="L120">            placements = List.copyOf(placements); completeParentScopes = java.util.Set.copyOf(completeParentScopes);</span>
+<span class="fc" id="L121">        }</span>
+    }
+<span class="fc" id="L123">    record DeleteArchitecturePackage(String id) implements ArchitectureCommand {}</span>
+
+    record UpsertOrganization(String id, Map&lt;String, String&gt; properties) implements ArchitectureCommand {
+<span class="fc" id="L126">        public UpsertOrganization { properties = copyProperties(properties); }</span>
+    }
+<span class="fc" id="L128">    record DeleteOrganization(String id) implements ArchitectureCommand {}</span>
+<span class="fc" id="L129">    record SetFragmentPreference(String organizationId, String fragmentId, String elementId) implements ArchitectureCommand {}</span>
+<span class="fc" id="L130">    record SetCatalogueResponsibility(String code, String organizationId) implements ArchitectureCommand {}</span>
+    /** One reviewed import. Existing directory entries are never overwritten by unit creation. */
+    record ImportCatalogueResponsibilities(List&lt;ArchitectureOrganization&gt; newOrganizations,
+                                           List&lt;SetCatalogueResponsibility&gt; assignments,
+                                           String expectedCatalogueRevision) implements ArchitectureCommand {
+        public static final int MAX_ROWS = 20_000;
+
+        public ImportCatalogueResponsibilities(List&lt;ArchitectureOrganization&gt; newOrganizations,
+                                              List&lt;SetCatalogueResponsibility&gt; assignments) {
+<span class="fc" id="L139">            this(newOrganizations, assignments, null);</span>
+<span class="fc" id="L140">        }</span>
+<span class="fc" id="L141">        public ImportCatalogueResponsibilities {</span>
+<span class="pc bpc" id="L142" title="3 of 6 branches missed.">            if (newOrganizations == null || assignments == null || newOrganizations.size() &gt; MAX_ROWS</span>
+<span class="pc bpc" id="L143" title="1 of 2 branches missed.">                    || assignments.size() &gt; MAX_ROWS)</span>
+<span class="nc" id="L144">                throw new IllegalArgumentException(&quot;A catalogue responsibility import requires bounded lists of units and assignments&quot;);</span>
+<span class="fc" id="L145">            newOrganizations = List.copyOf(newOrganizations);</span>
+<span class="fc" id="L146">            assignments = List.copyOf(assignments);</span>
+<span class="fc" id="L147">        }</span>
+    }
+    record UpsertRequirementMapping(String requirementIdentity, String elementId, String rationale,
+                                    Map&lt;String, String&gt; exchangeProperties) implements ArchitectureCommand {
+<span class="fc" id="L151">        public UpsertRequirementMapping { exchangeProperties = copyProperties(exchangeProperties); }</span>
+    }
+<span class="fc" id="L153">    record DeleteRequirementMapping(String requirementIdentity, String elementId) implements ArchitectureCommand {}</span>
+
+<span class="fc" id="L155">    record DeleteArchitectureElement(String id) implements ArchitectureCommand {}</span>
+
+    private static Map&lt;String, String&gt; copyProperties(Map&lt;String, String&gt; properties) {
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (properties == null) throw new ArchitectureDslCommands.CommandProblem(&quot;INVALID_VALUE&quot;, &quot;properties&quot;,</span>
+<span class="fc" id="L159">                &quot;Properties must be a map of non-null strings&quot;, List.of());</span>
+<span class="fc" id="L160">        Map&lt;String, String&gt; snapshot = new LinkedHashMap&lt;&gt;(properties);</span>
+<span class="fc" id="L161">        snapshot.forEach((key, value) -&gt; {</span>
+<span class="fc bfc" id="L162" title="All 4 branches covered.">            if (key == null || value == null) throw new ArchitectureDslCommands.CommandProblem(&quot;INVALID_VALUE&quot;,</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">                    key == null ? &quot;properties&quot; : key, &quot;Property names and values must be non-null strings&quot;, List.of());</span>
+<span class="fc" id="L164">        });</span>
+<span class="fc" id="L165">        return Map.copyOf(snapshot);</span>
+    }
+
+    record RelationKey(String sourceId, String relationType, String targetId) {
+<span class="fc" id="L169">        public RelationKey {</span>
+<span class="fc" id="L170">            Objects.requireNonNull(sourceId);</span>
+<span class="fc" id="L171">            Objects.requireNonNull(relationType);</span>
+<span class="fc" id="L172">            Objects.requireNonNull(targetId);</span>
+<span class="fc" id="L173">        }</span>
+<span class="fc" id="L174">        public String id() { return sourceId + &quot; &quot; + relationType + &quot; &quot; + targetId; }</span>
+    }
+
+    record CreateArchitectureRelation(RelationKey relation, String status, Map&lt;String, String&gt; properties)
+            implements ArchitectureCommand {
+<span class="fc" id="L179">        public CreateArchitectureRelation {</span>
+<span class="fc" id="L180">            properties = copyProperties(properties);</span>
+<span class="fc" id="L181">            var allowed = java.util.Set.of(&quot;provenance&quot;, &quot;x-focus-rationale&quot;, &quot;x-focus-evidence&quot;,</span>
+                    &quot;x-focus-revision&quot;, &quot;x-focus-method&quot;, &quot;x-focus-source-hash&quot;);
+<span class="fc" id="L183">            properties.forEach((key, value) -&gt; {</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">                if (!allowed.contains(key)) throw new ArchitectureDslCommands.CommandProblem(&quot;READ_ONLY_PROPERTY&quot;, key,</span>
+<span class="fc" id="L185">                        &quot;Property is not editable on a created relation&quot;, List.of());</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">                if (value.length() &gt; 8000) throw new ArchitectureDslCommands.CommandProblem(&quot;VALUE_TOO_LONG&quot;, key,</span>
+<span class="fc" id="L187">                        &quot;Property exceeds 8000 characters&quot;, List.of());</span>
+<span class="pc bpc" id="L188" title="1 of 8 branches missed.">                if (value.chars().anyMatch(character -&gt; Character.isISOControl(character)</span>
+                        || character == 0xfffe || character == 0xffff)) {
+<span class="fc" id="L190">                    throw new ArchitectureDslCommands.CommandProblem(&quot;INVALID_VALUE&quot;, key,</span>
+<span class="fc" id="L191">                            &quot;Property contains unsupported control characters&quot;, List.of());</span>
+                }
+<span class="fc" id="L193">            });</span>
+<span class="fc" id="L194">        }</span>
+
+        public CreateArchitectureRelation(RelationKey relation, String status) {
+<span class="fc" id="L197">            this(relation, status, Map.of());</span>
+<span class="fc" id="L198">        }</span>
+    }
+    record CreateArchitectureRelations(List&lt;CreateArchitectureRelation&gt; relations) implements ArchitectureCommand {
+<span class="fc" id="L201">        public CreateArchitectureRelations {</span>
+<span class="pc bpc" id="L202" title="4 of 8 branches missed.">            if (relations == null || relations.size() &lt; 2 || relations.size() &gt; 32 || relations.stream().anyMatch(Objects::isNull)) {</span>
+<span class="nc" id="L203">                throw new IllegalArgumentException(&quot;Select 2 to 32 relationships&quot;);</span>
+            }
+<span class="fc" id="L205">            relations = List.copyOf(relations);</span>
+<span class="pc bpc" id="L206" title="1 of 2 branches missed.">            if (relations.stream().map(CreateArchitectureRelation::relation).distinct().count() != relations.size()) {</span>
+<span class="nc" id="L207">                throw new IllegalArgumentException(&quot;Select each relationship only once&quot;);</span>
+            }
+<span class="fc" id="L209">        }</span>
+    }
+<span class="fc" id="L211">    record UpdateArchitectureRelation(RelationKey relation, String status) implements ArchitectureCommand {}</span>
+<span class="fc" id="L212">    record DeleteArchitectureRelation(RelationKey relation) implements ArchitectureCommand {}</span>
+
+    /** Semantic containment; visual coordinates never enter this command. Null parent means ungroup. */
+<span class="fc" id="L215">    record MoveOrGroupElement(String id, String parentId) implements ArchitectureCommand {}</span>
+
+    /** Reviewed integration metadata is a bounded extension of an existing semantic object. */
+    record SetExchangeProperties(String objectKind, String id, Map&lt;String, String&gt; properties) implements ArchitectureCommand {
+<span class="fc" id="L219">        public SetExchangeProperties { properties = copyProperties(properties); }</span>
+    }
+    record ClearArchitectureElementProperties(String id, java.util.Set&lt;String&gt; properties) implements ArchitectureCommand {
+<span class="fc" id="L222">        public ClearArchitectureElementProperties { properties = java.util.Set.copyOf(properties); }</span>
+    }
+    record UpsertArchitectureView(String id, String title, String description, List&lt;String&gt; members, Map&lt;String, String&gt; properties) implements ArchitectureCommand {
+<span class="fc" id="L225">        public UpsertArchitectureView { members = List.copyOf(members); properties = copyProperties(properties); }</span>
+    }
+<span class="fc" id="L227">    record DeleteArchitectureView(String id) implements ArchitectureCommand {}</span>
+    /** Safe, reviewed interchange evidence belongs to its explicit integration/version boundary. */
+<span class="fc" id="L229">    record StoreExchangeEvidence(String id, String profile, String profileVersion, String fingerprint, String source) implements ArchitectureCommand {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

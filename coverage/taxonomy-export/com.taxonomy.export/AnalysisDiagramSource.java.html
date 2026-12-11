@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisDiagramSource.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">AnalysisDiagramSource.java</span></div><h1>AnalysisDiagramSource.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.CatalogueSourceUuids;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.OrganizationFragmentUse;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Source information for diagrams projected directly from a server-side assessment. */
+public record AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
+                                    Map&lt;String, String&gt; germanTitles, RelationSearchReport relationSearch,
+                                    RequirementEvidenceRegister requirementEvidence,
+                                    @com.fasterxml.jackson.annotation.JsonIgnore Map&lt;String, OrganizationFragmentUse&gt; fragmentPreferences) {
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
+                                 Map&lt;String, String&gt; germanTitles, RelationSearchReport relationSearch,
+                                 RequirementEvidenceRegister requirementEvidence) {
+<span class="fc" id="L25">        this(provider, status, branch, commit, coverage, germanTitles, relationSearch, requirementEvidence, Map.of());</span>
+<span class="fc" id="L26">    }</span>
+
+<span class="fc" id="L28">    public AnalysisDiagramSource {</span>
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">        fragmentPreferences = fragmentPreferences == null ? Map.of() : Map.copyOf(fragmentPreferences);</span>
+<span class="pc bpc" id="L30" title="1 of 2 branches missed.">        germanTitles = germanTitles == null ? Map.of() : Map.copyOf(germanTitles);</span>
+<span class="fc" id="L31">    }</span>
+
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage) {
+<span class="fc" id="L34">        this(provider, status, branch, commit, coverage, Map.of(), null, null);</span>
+<span class="fc" id="L35">    }</span>
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit) {
+<span class="fc" id="L37">        this(provider, status, branch, commit, null);</span>
+<span class="fc" id="L38">    }</span>
+
+    public static AnalysisDiagramSource from(AnalysisResult result) {
+<span class="fc" id="L41">        var tree = result.getTree();</span>
+<span class="fc bfc" id="L42" title="All 4 branches covered.">        return from(result, tree == null || tree.isEmpty() ? null : CatalogueSourceUuids.retainedRows(tree));</span>
+    }
+
+    public static AnalysisDiagramSource from(AnalysisResult result, CatalogueSourceUuids.RetainedRows retained) {
+<span class="fc" id="L46">        var model = result.getModelBinding();</span>
+<span class="fc" id="L47">        var view = result.getViewContext();</span>
+<span class="pc bpc" id="L48" title="1 of 4 branches missed.">        String branch = model != null ? model.branch() : view != null ? view.basedOnBranch() : null;</span>
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">        String commit = model != null ? model.commit() : view != null ? view.basedOnCommit() : null;</span>
+<span class="fc" id="L50">        var architecture = result.getArchitectureView();</span>
+<span class="fc" id="L51">        var coverage = result.getAnalysisCoverage();</span>
+<span class="fc bfc" id="L52" title="All 4 branches covered.">        if (coverage == null &amp;&amp; architecture != null) coverage = architecture.getAnalysisCoverage();</span>
+<span class="fc" id="L53">        String status = result.getStatus();</span>
+<span class="pc bpc" id="L54" title="1 of 4 branches missed.">        if (status == null &amp;&amp; architecture != null) status = architecture.getAnalysisStatus();</span>
+<span class="pc bpc" id="L55" title="2 of 8 branches missed.">        if (coverage != null &amp;&amp; coverage.hasOpenEvaluations() &amp;&amp; (status == null || &quot;SUCCESS&quot;.equals(status))) status = &quot;PARTIAL&quot;;</span>
+<span class="fc" id="L56">        var titles = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L57" title="All 4 branches covered.">        if (architecture != null &amp;&amp; architecture.getIncludedElements() != null) {</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            for (var element : architecture.getIncludedElements()) {</span>
+<span class="pc bpc" id="L59" title="2 of 6 branches missed.">                if (element == null || element.getNodeCode() == null || element.getTitle() == null) continue;</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                var row = retained == null ? null : retained.row(element.getNodeCode(), element.getTaxonomySheet(), element.claimedCatalogueUuid());</span>
+<span class="fc bfc" id="L61" title="All 4 branches covered.">                if (retained != null &amp;&amp; row == null) continue;</span>
+<span class="fc" id="L62">                String translated = element.displayTitle(true);</span>
+<span class="fc bfc" id="L63" title="All 6 branches covered.">                if (translated.equals(element.getTitle()) &amp;&amp; row != null &amp;&amp; element.getTitle().equals(row.getNameEn())</span>
+<span class="pc bpc" id="L64" title="2 of 4 branches missed.">                        &amp;&amp; row.getNameDe() != null &amp;&amp; !row.getNameDe().isBlank()) translated = row.getNameDe();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                if (!element.getTitle().equals(translated)) titles.put(element.getNodeCode(), translated);</span>
+<span class="fc" id="L66">            }</span>
+        }
+<span class="fc" id="L68">        var search = result.getRelationSearchReport();</span>
+<span class="fc bfc" id="L69" title="All 4 branches covered.">        if (search == null &amp;&amp; architecture != null) search = architecture.getRelationSearchReport();</span>
+<span class="fc" id="L70">        return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage, titles, search, result.getRequirementEvidence(),</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">                model == null ? Map.of() : model.fragmentPreferences());</span>
+    }
+
+    /** Human-readable extent of the actual drawing and its source assessment. */
+    public List&lt;String&gt; summary(Locale locale, int elements, int relationships) {
+<span class="pc bpc" id="L76" title="2 of 6 branches missed.">        if ((status == null || status.isBlank()) &amp;&amp; coverage == null) return List.of();</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        Locale language = locale == null ? Locale.ENGLISH : locale;</span>
+<span class="fc" id="L78">        boolean de = Locale.GERMAN.getLanguage().equals(language.getLanguage());</span>
+<span class="fc" id="L79">        var count = NumberFormat.getIntegerInstance(language);</span>
+<span class="fc" id="L80">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L81" title="2 of 4 branches missed.">        if (status != null &amp;&amp; !status.isBlank()) {</span>
+<span class="pc bpc" id="L82" title="5 of 9 branches missed.">            String label = switch (status) {</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">                case &quot;PARTIAL&quot;, &quot;COMPLETED_WITH_GAPS&quot; -&gt; de ? &quot;Teilergebnis&quot; : &quot;Partial result&quot;;</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                case &quot;SUCCESS&quot;, &quot;COMPLETED&quot; -&gt; de ? &quot;Abgeschlossen&quot; : &quot;Completed&quot;;</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                case &quot;ERROR&quot;, &quot;FAILED&quot; -&gt; de ? &quot;Fehlgeschlagen&quot; : &quot;Failed&quot;;</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">                case &quot;CANCELLED&quot; -&gt; de ? &quot;Abgebrochen&quot; : &quot;Cancelled&quot;;</span>
+<span class="nc bnc" id="L87" title="All 2 branches missed.">                case &quot;IN_PROGRESS&quot;, &quot;RUNNING&quot; -&gt; de ? &quot;In Bearbeitung&quot; : &quot;In progress&quot;;</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">                case &quot;PENDING&quot;, &quot;QUEUED&quot; -&gt; de ? &quot;Ausstehend&quot; : &quot;Pending&quot;;</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">                case &quot;PAUSED&quot; -&gt; de ? &quot;Pausiert&quot; : &quot;Paused&quot;;</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">                case &quot;STOPPED&quot; -&gt; de ? &quot;Angehalten&quot; : &quot;Stopped&quot;;</span>
+<span class="fc" id="L91">                default -&gt; status;</span>
+            };
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            lines.add((de ? &quot;Analysestand: &quot; : &quot;Analysis status: &quot;) + label);</span>
+        }
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        lines.add((de ? &quot;Dargestellte Elemente: &quot; : &quot;Elements shown: &quot;) + count.format(elements)</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">                + (de ? &quot; · Beziehungen: &quot; : &quot; · Relationships: &quot;) + count.format(relationships));</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (coverage != null) {</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">            lines.add((de ? &quot;Bewertete Katalogelemente: &quot; : &quot;Catalogue elements assessed: &quot;) + count.format(coverage.assessedNodes())</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                    + (de ? &quot; von &quot; : &quot; of &quot;) + count.format(coverage.nodes().size())</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                    + (de ? &quot; · Ohne Bewertung: &quot; : &quot; · Unassessed: &quot;) + count.format(coverage.unknownNodes()));</span>
+<span class="fc bfc" id="L101" title="All 4 branches covered.">            if (coverage.hasOpenEvaluations()) lines.add((de ? &quot;Davon offen, blockiert oder fehlgeschlagen: &quot;</span>
+<span class="fc" id="L102">                    : &quot;Of these, open, blocked or failed: &quot;) + count.format(coverage.failedOrBlockedNodes()));</span>
+        }
+<span class="pc bpc" id="L104" title="1 of 6 branches missed.">        if (&quot;PARTIAL&quot;.equals(status) || &quot;COMPLETED_WITH_GAPS&quot;.equals(status)</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                || coverage != null &amp;&amp; coverage.hasOpenEvaluations()) {</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">            lines.add(de ? &quot;Welche weiteren Elemente oder Beziehungen fachlich erforderlich sind, bleibt offen.&quot;</span>
+<span class="fc" id="L107">                    : &quot;Further elements or relationships may be required.&quot;);</span>
+        }
+<span class="fc" id="L109">        return List.copyOf(lines);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

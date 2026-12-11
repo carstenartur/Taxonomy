@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureInventoryTable.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ArchitectureInventoryTable.java</span></div><h1>ArchitectureInventoryTable.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.reporting.api.document.ArchitectureInventory;
+import com.taxonomy.export.DiagramPresentation;
+import com.taxonomy.export.DiagramProjectionService;
+import com.taxonomy.export.PersistedDiagramProjection;
+import com.taxonomy.extension.api.report.ReportFormatDescriptor;
+import com.taxonomy.extension.api.report.ReportRenderContext;
+import com.taxonomy.extension.api.report.ReportRenderResult;
+import com.taxonomy.extension.api.report.ReportRendererExtension;
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+import com.taxonomy.reporting.render.decision.DecisionReportLanguage;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/** Structured exports of the selected graph, including the original per-element catalogue evidence. */
+public final class ArchitectureInventoryTable implements ReportRendererExtension {
+<span class="fc" id="L27">    private static final List&lt;String&gt; TERM = List.of(&quot;catalogue_term_id&quot;, &quot;catalogue_name_en&quot;, &quot;catalogue_name_de&quot;,</span>
+            &quot;catalogue_description_en&quot;, &quot;catalogue_description_de&quot;, &quot;catalogue_aliases_en&quot;, &quot;catalogue_aliases_de&quot;);
+    private static List&lt;String&gt; glossaryColumns(boolean german) {
+<span class="pc bpc" id="L30" title="1 of 2 branches missed.">        String suffix = german ? &quot;_de&quot; : &quot;_en&quot;;</span>
+<span class="fc" id="L31">        return joined(List.of(&quot;id&quot;, &quot;catalogue_name&quot; + suffix, &quot;catalogue_description&quot; + suffix, &quot;related_label&quot;,</span>
+                &quot;source_quote&quot;, &quot;catalogue_aliases&quot; + suffix, &quot;catalogue_source&quot;, &quot;catalogue_reference&quot;, &quot;row_kind&quot;,
+                &quot;related_kind&quot;, &quot;related_id&quot;, &quot;catalogue_edition&quot;), TERM);
+    }
+<span class="fc" id="L35">    private static final List&lt;String&gt; ELEMENTS = joined(List.of(&quot;row_kind&quot;, &quot;id&quot;, &quot;element_title&quot;, &quot;kind&quot;, &quot;parent_id&quot;, &quot;anchor&quot;,</span>
+            &quot;depth&quot;, &quot;relevance&quot;, &quot;catalogue_uuid&quot;, &quot;catalogue_source&quot;, &quot;catalogue_reference&quot;, &quot;catalogue_edition&quot;,
+            &quot;responsible&quot;, &quot;responsible_id&quot;, &quot;responsibility_source&quot;, &quot;reason&quot;), TERM);
+<span class="fc" id="L38">    private static final List&lt;String&gt; RELATIONS = List.of(&quot;row_kind&quot;, &quot;id&quot;, &quot;catalogue_from&quot;, &quot;relation&quot;, &quot;catalogue_to&quot;,</span>
+            &quot;relation_category&quot;, &quot;relation_origin&quot;, &quot;status&quot;, &quot;relevance&quot;, &quot;reason&quot;);
+<span class="fc" id="L40">    public static final List&lt;String&gt; COLUMNS = joined(joined(ELEMENTS, RELATIONS), List.of(&quot;related_kind&quot;, &quot;related_id&quot;, &quot;related_label&quot;, &quot;source_quote&quot;));</span>
+    private final boolean excel;
+
+<span class="fc" id="L43">    public ArchitectureInventoryTable(boolean excel) {</span>
+<span class="fc" id="L44">        this.excel = excel;</span>
+<span class="fc" id="L45">    }</span>
+
+    @Override public ReportFormatDescriptor descriptor() {
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        return excel ? new ReportFormatDescriptor(&quot;xlsx&quot;, &quot;Excel&quot;, &quot;xlsx&quot;,</span>
+                &quot;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet&quot;, true)
+<span class="fc" id="L50">                : new ReportFormatDescriptor(&quot;csv&quot;, &quot;CSV&quot;, &quot;csv&quot;, &quot;text/csv; charset=UTF-8&quot;, false);</span>
+    }
+
+    @Override public ReportRenderResult render(ReportRenderContext context) {
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">        if (context.payload() instanceof ArchitectureInventory inventory) {</span>
+<span class="fc" id="L55">            return new ReportRenderResult(render(inventory.graph(), inventory.nodeReasons(), inventory.relationReasons(),</span>
+<span class="fc" id="L56">                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement()));</span>
+        }
+<span class="nc" id="L58">        var report = context.report();</span>
+<span class="nc" id="L59">        var labels = new DecisionReportLabels(DecisionReportLanguage.rendererLanguage(context));</span>
+<span class="nc" id="L60">        var view = report.getArchitectureView();</span>
+<span class="nc bnc" id="L61" title="All 4 branches missed.">        var graph = view == null || view.getIncludedElements().isEmpty()</span>
+<span class="nc" id="L62">                ? new DiagramModel(labels.architectureTitle(), List.of(), List.of(), null)</span>
+<span class="nc" id="L63">                : PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german());</span>
+<span class="nc" id="L64">        return new ReportRenderResult(render(graph, DecisionReportLanguage.rendererReasons(context), Map.of(),</span>
+<span class="nc" id="L65">                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText()));</span>
+    }
+
+    /** Snapshot metadata is repeated on every logical row so filtered or detached rows remain traceable. */
+    public byte[] render(DiagramModel graph, Map&lt;String,String&gt; nodeReasons, Map&lt;String,Map&lt;String,String&gt;&gt; relationReasons,
+                         Map&lt;String,String&gt; metadata, boolean german) {
+<span class="fc" id="L71">        return render(graph, nodeReasons, relationReasons, metadata, german, null, null);</span>
+    }
+
+    public byte[] render(DiagramModel graph, Map&lt;String,String&gt; nodeReasons, Map&lt;String,Map&lt;String,String&gt;&gt; relationReasons,
+                         Map&lt;String,String&gt; metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
+                         String original) {
+<span class="fc" id="L77">        Consumer&lt;Consumer&lt;Map&lt;String,String&gt;&gt;&gt; elements = write -&gt; writeElements(graph, nodeReasons, true, write);</span>
+<span class="fc" id="L78">        Consumer&lt;Consumer&lt;Map&lt;String,String&gt;&gt;&gt; relations = write -&gt; writeRelations(graph, relationReasons, german, write);</span>
+        try {
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            if (excel) {</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                return workbookWithGlossary(List.of(table(german ? &quot;Elemente&quot; : &quot;Elements&quot;, ELEMENTS, metadata, elements),</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                        table(german ? &quot;Beziehungen&quot; : &quot;Relationships&quot;, RELATIONS, metadata, relations)), graph, german, register, original, metadata);</span>
+            }
+<span class="fc" id="L84">            return TabularReportWriter.csv(table(&quot;Architecture&quot;, COLUMNS, metadata, row -&gt; {</span>
+<span class="fc" id="L85">                elements.accept(row);</span>
+<span class="fc" id="L86">                relations.accept(row);</span>
+<span class="fc" id="L87">                writeUses(graph, register, original, german, row);</span>
+<span class="fc" id="L88">            }));</span>
+<span class="nc" id="L89">        } catch (IOException ex) {</span>
+<span class="nc" id="L90">            throw new UncheckedIOException(&quot;Cannot export architecture inventory&quot;, ex);</span>
+        }
+    }
+
+    public static byte[] workbookWithGlossary(List&lt;TabularReportWriter.Table&gt; tables, DiagramModel graph, boolean german,
+            com.taxonomy.dto.RequirementEvidenceRegister register, String original, Map&lt;String,String&gt; metadata) throws IOException {
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        var collation = java.text.Collator.getInstance(german ? java.util.Locale.GERMAN : java.util.Locale.ENGLISH);</span>
+<span class="pc bpc" id="L97" title="1 of 4 branches missed.">        var terms = graph.nodes().stream().filter(n -&gt; !n.container() &amp;&amp; n.catalogueTerm() != null)</span>
+<span class="fc" id="L98">                .sorted(java.util.Comparator.comparing((com.taxonomy.diagram.DiagramNode n) -&gt;</span>
+<span class="fc" id="L99">                        Objects.toString(n.catalogueTerm().name(german), Objects.toString(n.label(), n.id())), collation)</span>
+<span class="fc" id="L100">                        .thenComparing(com.taxonomy.diagram.DiagramNode::id)).toList();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (terms.isEmpty()) return TabularReportWriter.workbook(tables);</span>
+<span class="fc" id="L102">        var sheets = new ArrayList&lt;&gt;(tables);</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        sheets.add(table(german ? &quot;Glossar&quot; : &quot;Glossary&quot;, glossaryColumns(german), metadata, write -&gt; {</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            for (var node : terms) {</span>
+<span class="fc" id="L105">                var row = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L106">                row.put(&quot;row_kind&quot;, &quot;glossary_term&quot;);</span>
+<span class="fc" id="L107">                row.put(&quot;id&quot;, node.id());</span>
+<span class="fc" id="L108">                termFields(node, row);</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                if (node.catalogueOrigin() != null) {</span>
+<span class="nc" id="L110">                    row.put(&quot;catalogue_source&quot;, node.catalogueOrigin().source());</span>
+<span class="nc" id="L111">                    row.put(&quot;catalogue_reference&quot;, node.catalogueOrigin().reference());</span>
+<span class="nc" id="L112">                    row.put(&quot;catalogue_edition&quot;, node.catalogueOrigin().edition());</span>
+                }
+<span class="fc" id="L114">                write.accept(row);</span>
+<span class="fc" id="L115">            }</span>
+<span class="fc" id="L116">            writeUses(graph, register, original, german, write);</span>
+<span class="fc" id="L117">        }));</span>
+<span class="fc" id="L118">        return TabularReportWriter.workbook(sheets, graph.nodes().stream().map(com.taxonomy.diagram.DiagramNode::id)</span>
+<span class="fc" id="L119">                .collect(java.util.stream.Collectors.toSet()));</span>
+    }
+
+    private static void termFields(com.taxonomy.diagram.DiagramNode node, Map&lt;String,String&gt; row) {
+<span class="fc" id="L123">        var term = node.catalogueTerm();</span>
+<span class="pc bpc" id="L124" title="1 of 4 branches missed.">        if (term == null || node.container()) return;</span>
+<span class="fc" id="L125">        row.put(&quot;catalogue_term_id&quot;, node.id());</span>
+<span class="fc" id="L126">        row.put(&quot;catalogue_name_en&quot;, term.nameEn());</span>
+<span class="fc" id="L127">        row.put(&quot;catalogue_name_de&quot;, term.nameDe());</span>
+<span class="fc" id="L128">        row.put(&quot;catalogue_description_en&quot;, term.descriptionEn());</span>
+<span class="fc" id="L129">        row.put(&quot;catalogue_description_de&quot;, term.descriptionDe());</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">        if (!term.aliasesEn().isEmpty()) row.put(&quot;catalogue_aliases_en&quot;, com.taxonomy.export.CatalogueTermJson.aliases(term.aliasesEn()));</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (!term.aliasesDe().isEmpty()) row.put(&quot;catalogue_aliases_de&quot;, com.taxonomy.export.CatalogueTermJson.aliases(term.aliasesDe()));</span>
+<span class="fc" id="L132">    }</span>
+
+    public static void writeUses(DiagramModel graph, com.taxonomy.dto.RequirementEvidenceRegister register, String original, boolean german,
+                                 Consumer&lt;Map&lt;String,String&gt;&gt; write) {
+<span class="pc bpc" id="L136" title="1 of 4 branches missed.">        var ids = graph.nodes().stream().filter(n -&gt; !n.container() &amp;&amp; n.catalogueTerm() != null)</span>
+<span class="fc" id="L137">                .map(com.taxonomy.diagram.DiagramNode::id).collect(java.util.stream.Collectors.toSet());</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (ids.isEmpty()) return;</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        for (var edge : graph.edges()) {</span>
+<span class="fc" id="L140">            String label = edge.sourceId() + &quot; → &quot; + edge.targetId() + &quot; · &quot; + edge.relationType();</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">            if (ids.contains(edge.sourceId())) usage(write, edge.sourceId(), &quot;architecture_relation&quot;, edge.id(), label);</span>
+<span class="pc bpc" id="L142" title="2 of 4 branches missed.">            if (!edge.targetId().equals(edge.sourceId()) &amp;&amp; ids.contains(edge.targetId()))</span>
+<span class="fc" id="L143">                usage(write, edge.targetId(), &quot;architecture_relation&quot;, edge.id(), label);</span>
+<span class="fc" id="L144">        }</span>
+<span class="fc" id="L145">        var mapped = com.taxonomy.dto.GlossaryPassages.forText(register, original);</span>
+<span class="fc" id="L146">        var used = new java.util.TreeSet&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        for (var node : graph.nodes()) {</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">            if (!ids.contains(node.id())) continue;</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">            for (int index : mapped.getOrDefault(node.id(), List.of())) {</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">                usage(write, node.id(), &quot;glossary_passage&quot;, register.passages().get(index).id(), (german ? &quot;Textstelle &quot; : &quot;Passage &quot;) + (index + 1));</span>
+<span class="nc" id="L151">                used.add(index);</span>
+<span class="nc" id="L152">            }</span>
+<span class="fc" id="L153">        }</span>
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">        for (int index : used) {</span>
+<span class="nc" id="L155">            var passage = register.passages().get(index);</span>
+<span class="nc" id="L156">            write.accept(Map.of(&quot;row_kind&quot;, &quot;glossary_passage&quot;, &quot;id&quot;, passage.id(), &quot;source_quote&quot;, passage.span().exactText()));</span>
+<span class="nc" id="L157">        }</span>
+<span class="fc" id="L158">    }</span>
+
+    private static void usage(Consumer&lt;Map&lt;String,String&gt;&gt; write, String id, String kind, String target, String label) {
+<span class="fc" id="L161">        write.accept(Map.of(&quot;row_kind&quot;, &quot;glossary_use&quot;, &quot;id&quot;, id, &quot;related_kind&quot;, kind, &quot;related_id&quot;, target, &quot;related_label&quot;, label));</span>
+<span class="fc" id="L162">    }</span>
+
+    private static TabularReportWriter.Table table(String name, List&lt;String&gt; fields, Map&lt;String,String&gt; metadata,
+                                                    Consumer&lt;Consumer&lt;Map&lt;String,String&gt;&gt;&gt; records) {
+<span class="fc" id="L166">        var columns = joined(fields, new ArrayList&lt;&gt;(metadata.keySet()));</span>
+<span class="fc" id="L167">        return new TabularReportWriter.Table(name, columns, write -&gt; records.accept(row -&gt; write.accept(columns.stream()</span>
+<span class="fc" id="L168">                .map(key -&gt; Objects.toString(row.getOrDefault(key, metadata.get(key)), &quot;&quot;)).toList())));</span>
+    }
+
+    private static List&lt;String&gt; joined(List&lt;String&gt; first, List&lt;String&gt; second) {
+<span class="fc" id="L172">        var columns = new LinkedHashSet&lt;&gt;(first);</span>
+<span class="fc" id="L173">        columns.addAll(second);</span>
+<span class="fc" id="L174">        return List.copyOf(columns);</span>
+    }
+
+    public static void writeElements(DiagramModel graph, Map&lt;String,String&gt; reasons, boolean includeResponsibilities,
+                                     Consumer&lt;Map&lt;String,String&gt;&gt; write) {
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        for (var node : graph.nodes()) {</span>
+<span class="fc" id="L180">            var row = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="pc bpc" id="L181" title="1 of 2 branches missed.">            row.put(&quot;row_kind&quot;, node.container() ? &quot;architecture_container&quot; : &quot;architecture_element&quot;);</span>
+<span class="fc" id="L182">            row.put(&quot;id&quot;, node.id());</span>
+<span class="fc" id="L183">            row.put(&quot;element_title&quot;, node.label());</span>
+<span class="fc" id="L184">            row.put(&quot;kind&quot;, node.type());</span>
+<span class="fc" id="L185">            row.put(&quot;parent_id&quot;, node.parentId());</span>
+<span class="fc" id="L186">            row.put(&quot;anchor&quot;, Boolean.toString(node.anchor()));</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">            if (node.depthRecorded()) row.put(&quot;depth&quot;, Integer.toString(node.depth()));</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">            if (node.relevanceRecorded()) row.put(&quot;relevance&quot;, Double.toString(node.relevance()));</span>
+<span class="fc" id="L189">            row.put(&quot;catalogue_uuid&quot;, node.catalogueUuid());</span>
+<span class="fc" id="L190">            termFields(node, row);</span>
+<span class="fc" id="L191">            var origin = node.catalogueOrigin();</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            if (origin != null) {</span>
+<span class="fc" id="L193">                row.put(&quot;catalogue_source&quot;, origin.source());</span>
+<span class="fc" id="L194">                row.put(&quot;catalogue_reference&quot;, origin.reference());</span>
+<span class="fc" id="L195">                row.put(&quot;catalogue_edition&quot;, origin.edition());</span>
+            }
+<span class="pc bpc" id="L197" title="1 of 4 branches missed.">            if (includeResponsibilities &amp;&amp; node.responsibility() != null) {</span>
+<span class="nc" id="L198">                row.put(&quot;responsible&quot;, node.responsibility().name());</span>
+<span class="nc" id="L199">                row.put(&quot;responsible_id&quot;, node.responsibility().unitId());</span>
+<span class="nc" id="L200">                row.put(&quot;responsibility_source&quot;, node.responsibility().sourceId());</span>
+            }
+<span class="fc" id="L202">            row.put(&quot;reason&quot;, reasons.get(node.id()));</span>
+<span class="fc" id="L203">            write.accept(row);</span>
+<span class="fc" id="L204">        }</span>
+<span class="fc" id="L205">    }</span>
+
+    public static void writeRelations(DiagramModel graph, Map&lt;String,Map&lt;String,String&gt;&gt; reasons, boolean german,
+                                      Consumer&lt;Map&lt;String,String&gt;&gt; write) {
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        for (var edge : graph.edges()) {</span>
+<span class="fc" id="L210">            var row = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L211">            row.put(&quot;row_kind&quot;, &quot;architecture_relation&quot;);</span>
+<span class="fc" id="L212">            row.put(&quot;id&quot;, edge.id());</span>
+<span class="fc" id="L213">            row.put(&quot;catalogue_from&quot;, edge.sourceId());</span>
+<span class="fc" id="L214">            row.put(&quot;relation&quot;, edge.relationType());</span>
+<span class="fc" id="L215">            row.put(&quot;catalogue_to&quot;, edge.targetId());</span>
+<span class="fc" id="L216">            row.put(&quot;relation_category&quot;, edge.relationCategory());</span>
+<span class="fc" id="L217">            row.put(&quot;status&quot;, DiagramPresentation.relationshipStatus(edge.metadata(), german));</span>
+<span class="pc bpc" id="L218" title="3 of 4 branches missed.">            if (edge.metadata() != null &amp;&amp; edge.metadata().origin() != null)</span>
+<span class="nc" id="L219">                row.put(&quot;relation_origin&quot;, edge.metadata().origin().name());</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">            if (edge.relevanceRecorded()) row.put(&quot;relevance&quot;, Double.toString(edge.relevance()));</span>
+<span class="fc" id="L221">            row.put(&quot;reason&quot;, String.join(&quot;\n&quot;, DiagramPresentation.relationshipReportDetails(</span>
+<span class="fc" id="L222">                    edge.metadata(), reasons.get(edge.id()), german)));</span>
+<span class="fc" id="L223">            write.accept(row);</span>
+<span class="fc" id="L224">        }</span>
+<span class="fc" id="L225">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,526 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.taxonomy.tooling.JavascriptContractTest" time="235.859" tests="452" errors="0" skipped="0" failures="0" flakes="0">
+  <properties>
+    <property name="taxonomy.frontend.skip" value="true"/>
+    <property name="java.specification.version" value="25"/>
+    <property name="taxonomy.fixture.maven.compiler.version" value="3.16.0"/>
+    <property name="sun.jnu.encoding" value="UTF-8"/>
+    <property name="java.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/classes:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar"/>
+    <property name="java.vm.vendor" value="Eclipse Adoptium"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="java.vendor.url" value="https://adoptium.net/"/>
+    <property name="os.name" value="Linux"/>
+    <property name="java.vm.specification.version" value="25"/>
+    <property name="keycloak.container.image" value="quay.io/keycloak/keycloak:26.7.0"/>
+    <property name="taxonomy.test.browser.offline" value="maven:false"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="sun.boot.library.path" value="/usr/lib/jvm/temurin-25-jdk-amd64/lib"/>
+    <property name="runKeycloakTests" value="true"/>
+    <property name="sun.java.command" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/surefire/surefirebooter-20261211211412249_3.jar /home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/surefire 2026-12-11T21-14-12_183-jvmRun1 surefire-20261211211412249_1tmp surefire_0-20261211211412249_2tmp"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="test" value="JavascriptContractTest"/>
+    <property name="surefire.test.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/classes:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="/home/runner"/>
+    <property name="user.language" value="en"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2026-11-17"/>
+    <property name="java.home" value="/usr/lib/jvm/temurin-25-jdk-amd64"/>
+    <property name="file.separator" value="/"/>
+    <property name="basedir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling"/>
+    <property name="java.vm.compressedOopsMode" value="Zero based"/>
+    <property name="taxonomy.fixture.maven.failsafe.version" value="3.6.1"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="taxonomy.test.browser.cache" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/selenium"/>
+    <property name="surefire.real.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling/target/surefire/surefirebooter-20261211211412249_3.jar"/>
+    <property name="taxonomy.fixture.maven.frontend.version" value="2.0.2"/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="taxonomy.fixture.maven.surefire.version" value="3.6.1"/>
+    <property name="taxonomy.fixture.maven.jar.version" value="3.5.1"/>
+    <property name="java.runtime.version" value="25.0.5.1+2-LTS"/>
+    <property name="user.name" value="runner"/>
+    <property name="stdout.encoding" value="UTF-8"/>
+    <property name="path.separator" value=":"/>
+    <property name="os.version" value="7.0.0-1020-azure"/>
+    <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="taxonomy.test.browser.version" value="149.0.7827.55"/>
+    <property name="surefire.failIfNoSpecifiedTests" value="false"/>
+    <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
+    <property name="java.vendor.version" value="Temurin-25.0.5.1+2"/>
+    <property name="taxonomy.fixture.maven.resources.version" value="3.5.0"/>
+    <property name="localRepository" value="/home/runner/.m2/repository"/>
+    <property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/>
+    <property name="java.io.tmpdir" value="/tmp"/>
+    <property name="taxonomy.javascript.reports" value="/home/runner/work/Taxonomy/Taxonomy/target/ui-verification/forced-colors-special-and-primary-user/junit-browser-reports"/>
+    <property name="java.version" value="25.0.5.1"/>
+    <property name="taxonomy.node.executable" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/frontend/node/node"/>
+    <property name="user.dir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-tooling"/>
+    <property name="os.arch" value="amd64"/>
+    <property name="taxonomy.javascript.mode" value="browser"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="native.encoding" value="UTF-8"/>
+    <property name="java.library.path" value="/usr/java/packages/lib:/usr/lib64:/lib64:/lib:/usr/lib"/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="UTF-8"/>
+    <property name="java.vendor" value="Eclipse Adoptium"/>
+    <property name="java.vm.version" value="25.0.5.1+2-LTS"/>
+    <property name="stdin.encoding" value="UTF-8"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
+    <property name="java.class.version" value="69.0"/>
+  </properties>
+  <testcase name="javascriptContracts()[1][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.261"/>
+  <testcase name="javascriptContracts()[1][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.129"/>
+  <testcase name="javascriptContracts()[1][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.086"/>
+  <testcase name="javascriptContracts()[2][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.431"/>
+  <testcase name="javascriptContracts()[2][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.359"/>
+  <testcase name="javascriptContracts()[2][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.6"/>
+  <testcase name="javascriptContracts()[3][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.312"/>
+  <testcase name="javascriptContracts()[3][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.304"/>
+  <testcase name="javascriptContracts()[3][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.226"/>
+  <testcase name="javascriptContracts()[3][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.247"/>
+  <testcase name="javascriptContracts()[3][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.185"/>
+  <testcase name="javascriptContracts()[3][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.343"/>
+  <testcase name="javascriptContracts()[3][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.217"/>
+  <testcase name="javascriptContracts()[3][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.365"/>
+  <testcase name="javascriptContracts()[3][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.566"/>
+  <testcase name="javascriptContracts()[3][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.597"/>
+  <testcase name="javascriptContracts()[3][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.378"/>
+  <testcase name="javascriptContracts()[3][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.383"/>
+  <testcase name="javascriptContracts()[3][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.025"/>
+  <testcase name="javascriptContracts()[3][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.031"/>
+  <testcase name="javascriptContracts()[3][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.048"/>
+  <testcase name="javascriptContracts()[3][16]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.032"/>
+  <testcase name="javascriptContracts()[3][17]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.033"/>
+  <testcase name="javascriptContracts()[3][18]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.732"/>
+  <testcase name="javascriptContracts()[3][19]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.747"/>
+  <testcase name="javascriptContracts()[3][20]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.017"/>
+  <testcase name="javascriptContracts()[3][21]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.998"/>
+  <testcase name="javascriptContracts()[3][22]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.016"/>
+  <testcase name="javascriptContracts()[3][23]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.015"/>
+  <testcase name="javascriptContracts()[3][24]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.0"/>
+  <testcase name="javascriptContracts()[3][25]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.715"/>
+  <testcase name="javascriptContracts()[3][26]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.716"/>
+  <testcase name="javascriptContracts()[3][27]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.344"/>
+  <testcase name="javascriptContracts()[3][28]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.238"/>
+  <testcase name="javascriptContracts()[3][29]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.24"/>
+  <testcase name="javascriptContracts()[3][30]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.3"/>
+  <testcase name="javascriptContracts()[3][31]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.207"/>
+  <testcase name="javascriptContracts()[3][32]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.225"/>
+  <testcase name="javascriptContracts()[3][33]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.259"/>
+  <testcase name="javascriptContracts()[3][34]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.141"/>
+  <testcase name="javascriptContracts()[3][35]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.35"/>
+  <testcase name="javascriptContracts()[3][36]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.348"/>
+  <testcase name="javascriptContracts()[3][37]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.383"/>
+  <testcase name="javascriptContracts()[3][38]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.366"/>
+  <testcase name="javascriptContracts()[3][39]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.37"/>
+  <testcase name="javascriptContracts()[3][40]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.362"/>
+  <testcase name="javascriptContracts()[3][41]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.35"/>
+  <testcase name="javascriptContracts()[3][42]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.345"/>
+  <testcase name="javascriptContracts()[3][43]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.263"/>
+  <testcase name="javascriptContracts()[3][44]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.263"/>
+  <testcase name="javascriptContracts()[3][45]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.192"/>
+  <testcase name="javascriptContracts()[3][46]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.193"/>
+  <testcase name="javascriptContracts()[3][47]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.538"/>
+  <testcase name="javascriptContracts()[3][48]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.396"/>
+  <testcase name="javascriptContracts()[3][49]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.332"/>
+  <testcase name="javascriptContracts()[3][50]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.297"/>
+  <testcase name="javascriptContracts()[3][51]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.3"/>
+  <testcase name="javascriptContracts()[3][52]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.247"/>
+  <testcase name="javascriptContracts()[3][53]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.232"/>
+  <testcase name="javascriptContracts()[3][54]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.224"/>
+  <testcase name="javascriptContracts()[3][55]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.274"/>
+  <testcase name="javascriptContracts()[3][56]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.265"/>
+  <testcase name="javascriptContracts()[3][57]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.343"/>
+  <testcase name="javascriptContracts()[3][58]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.332"/>
+  <testcase name="javascriptContracts()[3][59]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.246"/>
+  <testcase name="javascriptContracts()[3][60]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.252"/>
+  <testcase name="javascriptContracts()[4][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.454"/>
+  <testcase name="javascriptContracts()[4][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.33"/>
+  <testcase name="javascriptContracts()[4][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.194"/>
+  <testcase name="javascriptContracts()[4][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.184"/>
+  <testcase name="javascriptContracts()[5][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.939"/>
+  <testcase name="javascriptContracts()[5][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.469"/>
+  <testcase name="javascriptContracts()[5][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.068"/>
+  <testcase name="javascriptContracts()[5][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.418"/>
+  <testcase name="javascriptContracts()[6][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.388"/>
+  <testcase name="javascriptContracts()[6][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.328"/>
+  <testcase name="javascriptContracts()[6][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.125"/>
+  <testcase name="javascriptContracts()[6][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.147"/>
+  <testcase name="javascriptContracts()[6][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.19"/>
+  <testcase name="javascriptContracts()[6][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.118"/>
+  <testcase name="javascriptContracts()[6][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.2"/>
+  <testcase name="javascriptContracts()[6][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.108"/>
+  <testcase name="javascriptContracts()[6][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.118"/>
+  <testcase name="javascriptContracts()[6][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.108"/>
+  <testcase name="javascriptContracts()[6][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.212"/>
+  <testcase name="javascriptContracts()[6][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.106"/>
+  <testcase name="javascriptContracts()[6][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.119"/>
+  <testcase name="javascriptContracts()[6][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.222"/>
+  <testcase name="javascriptContracts()[6][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.212"/>
+  <testcase name="javascriptContracts()[6][16]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.177"/>
+  <testcase name="javascriptContracts()[6][17]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.166"/>
+  <testcase name="javascriptContracts()[6][18]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.664"/>
+  <testcase name="javascriptContracts()[6][19]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.665"/>
+  <testcase name="javascriptContracts()[6][20]" classname="com.taxonomy.tooling.JavascriptContractTest" time="3.281"/>
+  <testcase name="javascriptContracts()[6][21]" classname="com.taxonomy.tooling.JavascriptContractTest" time="3.096"/>
+  <testcase name="javascriptContracts()[6][22]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.124"/>
+  <testcase name="javascriptContracts()[6][23]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.552"/>
+  <testcase name="javascriptContracts()[6][24]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.532"/>
+  <testcase name="javascriptContracts()[6][25]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.574"/>
+  <testcase name="javascriptContracts()[6][26]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.141"/>
+  <testcase name="javascriptContracts()[6][27]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.425"/>
+  <testcase name="javascriptContracts()[6][28]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.253"/>
+  <testcase name="javascriptContracts()[6][29]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.262"/>
+  <testcase name="javascriptContracts()[6][30]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.251"/>
+  <testcase name="javascriptContracts()[6][31]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.203"/>
+  <testcase name="javascriptContracts()[6][32]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.37"/>
+  <testcase name="javascriptContracts()[6][33]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.437"/>
+  <testcase name="javascriptContracts()[6][34]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.48"/>
+  <testcase name="javascriptContracts()[6][35]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.5"/>
+  <testcase name="javascriptContracts()[6][36]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.282"/>
+  <testcase name="javascriptContracts()[6][37]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.266"/>
+  <testcase name="javascriptContracts()[6][38]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.177"/>
+  <testcase name="javascriptContracts()[6][39]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.166"/>
+  <testcase name="javascriptContracts()[6][40]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.165"/>
+  <testcase name="javascriptContracts()[6][41]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.148"/>
+  <testcase name="javascriptContracts()[6][42]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.159"/>
+  <testcase name="javascriptContracts()[6][43]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.125"/>
+  <testcase name="javascriptContracts()[6][44]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.123"/>
+  <testcase name="javascriptContracts()[6][45]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.103"/>
+  <testcase name="javascriptContracts()[6][46]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.146"/>
+  <testcase name="javascriptContracts()[6][47]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.146"/>
+  <testcase name="javascriptContracts()[6][48]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.096"/>
+  <testcase name="javascriptContracts()[6][49]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.217"/>
+  <testcase name="javascriptContracts()[6][50]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.216"/>
+  <testcase name="javascriptContracts()[6][51]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.336"/>
+  <testcase name="javascriptContracts()[6][52]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.093"/>
+  <testcase name="javascriptContracts()[6][53]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.12"/>
+  <testcase name="javascriptContracts()[6][54]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.116"/>
+  <testcase name="javascriptContracts()[6][55]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.329"/>
+  <testcase name="javascriptContracts()[6][56]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.09"/>
+  <testcase name="javascriptContracts()[6][57]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.116"/>
+  <testcase name="javascriptContracts()[6][58]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.112"/>
+  <testcase name="javascriptContracts()[6][59]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.119"/>
+  <testcase name="javascriptContracts()[6][60]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.119"/>
+  <testcase name="javascriptContracts()[6][61]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.111"/>
+  <testcase name="javascriptContracts()[6][62]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.147"/>
+  <testcase name="javascriptContracts()[6][63]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.136"/>
+  <testcase name="javascriptContracts()[6][64]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.147"/>
+  <testcase name="javascriptContracts()[6][65]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.148"/>
+  <testcase name="javascriptContracts()[6][66]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.217"/>
+  <testcase name="javascriptContracts()[6][67]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.151"/>
+  <testcase name="javascriptContracts()[6][68]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.156"/>
+  <testcase name="javascriptContracts()[6][69]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.176"/>
+  <testcase name="javascriptContracts()[6][70]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.196"/>
+  <testcase name="javascriptContracts()[6][71]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.183"/>
+  <testcase name="javascriptContracts()[6][72]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.163"/>
+  <testcase name="javascriptContracts()[6][73]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.159"/>
+  <testcase name="javascriptContracts()[6][74]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.156"/>
+  <testcase name="javascriptContracts()[6][75]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.147"/>
+  <testcase name="javascriptContracts()[6][76]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.157"/>
+  <testcase name="javascriptContracts()[6][77]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.148"/>
+  <testcase name="javascriptContracts()[6][78]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.235"/>
+  <testcase name="javascriptContracts()[6][79]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.937"/>
+  <testcase name="javascriptContracts()[6][80]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.05"/>
+  <testcase name="javascriptContracts()[6][81]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.337"/>
+  <testcase name="javascriptContracts()[6][82]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.317"/>
+  <testcase name="javascriptContracts()[6][83]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.225"/>
+  <testcase name="javascriptContracts()[6][84]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.271"/>
+  <testcase name="javascriptContracts()[6][85]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.235"/>
+  <testcase name="javascriptContracts()[6][86]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.78"/>
+  <testcase name="javascriptContracts()[6][87]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.91"/>
+  <testcase name="javascriptContracts()[6][88]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.268"/>
+  <testcase name="javascriptContracts()[6][89]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.899"/>
+  <testcase name="javascriptContracts()[6][90]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.148"/>
+  <testcase name="javascriptContracts()[6][91]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.375"/>
+  <testcase name="javascriptContracts()[6][92]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.528"/>
+  <testcase name="javascriptContracts()[6][93]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.31"/>
+  <testcase name="javascriptContracts()[6][94]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.316"/>
+  <testcase name="javascriptContracts()[6][95]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.318"/>
+  <testcase name="javascriptContracts()[6][96]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.316"/>
+  <testcase name="javascriptContracts()[6][97]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.499"/>
+  <testcase name="javascriptContracts()[6][98]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.127"/>
+  <testcase name="javascriptContracts()[6][99]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.185"/>
+  <testcase name="javascriptContracts()[6][100]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.267"/>
+  <testcase name="javascriptContracts()[6][101]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.199"/>
+  <testcase name="javascriptContracts()[6][102]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.217"/>
+  <testcase name="javascriptContracts()[6][103]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.155"/>
+  <testcase name="javascriptContracts()[6][104]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.097"/>
+  <testcase name="javascriptContracts()[6][105]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.165"/>
+  <testcase name="javascriptContracts()[6][106]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.146"/>
+  <testcase name="javascriptContracts()[6][107]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.935"/>
+  <testcase name="javascriptContracts()[6][108]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.431"/>
+  <testcase name="javascriptContracts()[6][109]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.416"/>
+  <testcase name="javascriptContracts()[6][110]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.432"/>
+  <testcase name="javascriptContracts()[6][111]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.235"/>
+  <testcase name="javascriptContracts()[6][112]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.002"/>
+  <testcase name="javascriptContracts()[6][113]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.818"/>
+  <testcase name="javascriptContracts()[6][114]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.151"/>
+  <testcase name="javascriptContracts()[6][115]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.95"/>
+  <testcase name="javascriptContracts()[6][116]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.499"/>
+  <testcase name="javascriptContracts()[6][117]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.435"/>
+  <testcase name="javascriptContracts()[6][118]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.478"/>
+  <testcase name="javascriptContracts()[6][119]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.412"/>
+  <testcase name="javascriptContracts()[6][120]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.409"/>
+  <testcase name="javascriptContracts()[6][121]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.46"/>
+  <testcase name="javascriptContracts()[6][122]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.497"/>
+  <testcase name="javascriptContracts()[6][123]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.636"/>
+  <testcase name="javascriptContracts()[6][124]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.614"/>
+  <testcase name="javascriptContracts()[6][125]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.617"/>
+  <testcase name="javascriptContracts()[6][126]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.607"/>
+  <testcase name="javascriptContracts()[6][127]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.585"/>
+  <testcase name="javascriptContracts()[6][128]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.662"/>
+  <testcase name="javascriptContracts()[6][129]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.439"/>
+  <testcase name="javascriptContracts()[6][130]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.462"/>
+  <testcase name="javascriptContracts()[6][131]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.467"/>
+  <testcase name="javascriptContracts()[6][132]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.423"/>
+  <testcase name="javascriptContracts()[6][133]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.98"/>
+  <testcase name="javascriptContracts()[6][134]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.594"/>
+  <testcase name="javascriptContracts()[6][135]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.749"/>
+  <testcase name="javascriptContracts()[6][136]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.69"/>
+  <testcase name="javascriptContracts()[6][137]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.649"/>
+  <testcase name="javascriptContracts()[6][138]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.661"/>
+  <testcase name="javascriptContracts()[6][139]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.643"/>
+  <testcase name="javascriptContracts()[6][140]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.613"/>
+  <testcase name="javascriptContracts()[6][141]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.63"/>
+  <testcase name="javascriptContracts()[6][142]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.442"/>
+  <testcase name="javascriptContracts()[6][143]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.43"/>
+  <testcase name="javascriptContracts()[6][144]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.717"/>
+  <testcase name="javascriptContracts()[6][145]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.618"/>
+  <testcase name="javascriptContracts()[6][146]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.598"/>
+  <testcase name="javascriptContracts()[7][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.254"/>
+  <testcase name="javascriptContracts()[7][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.176"/>
+  <testcase name="javascriptContracts()[7][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.095"/>
+  <testcase name="javascriptContracts()[8][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.251"/>
+  <testcase name="javascriptContracts()[8][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.215"/>
+  <testcase name="javascriptContracts()[8][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.318"/>
+  <testcase name="javascriptContracts()[8][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.209"/>
+  <testcase name="javascriptContracts()[8][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.159"/>
+  <testcase name="javascriptContracts()[9][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.331"/>
+  <testcase name="javascriptContracts()[9][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.339"/>
+  <testcase name="javascriptContracts()[9][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.197"/>
+  <testcase name="javascriptContracts()[9][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.212"/>
+  <testcase name="javascriptContracts()[9][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.231"/>
+  <testcase name="javascriptContracts()[9][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.361"/>
+  <testcase name="javascriptContracts()[9][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.247"/>
+  <testcase name="javascriptContracts()[10][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.39"/>
+  <testcase name="javascriptContracts()[10][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.316"/>
+  <testcase name="javascriptContracts()[10][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.252"/>
+  <testcase name="javascriptContracts()[11][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.253"/>
+  <testcase name="javascriptContracts()[11][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.139"/>
+  <testcase name="javascriptContracts()[11][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.167"/>
+  <testcase name="javascriptContracts()[11][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.147"/>
+  <testcase name="javascriptContracts()[11][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.152"/>
+  <testcase name="javascriptContracts()[11][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.236"/>
+  <testcase name="javascriptContracts()[12][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.394"/>
+  <testcase name="javascriptContracts()[12][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.662"/>
+  <testcase name="javascriptContracts()[12][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.655"/>
+  <testcase name="javascriptContracts()[12][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.974"/>
+  <testcase name="javascriptContracts()[12][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.948"/>
+  <testcase name="javascriptContracts()[12][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.937"/>
+  <testcase name="javascriptContracts()[12][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.964"/>
+  <testcase name="javascriptContracts()[12][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.165"/>
+  <testcase name="javascriptContracts()[12][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.238"/>
+  <testcase name="javascriptContracts()[12][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.242"/>
+  <testcase name="javascriptContracts()[12][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.23"/>
+  <testcase name="javascriptContracts()[12][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.266"/>
+  <testcase name="javascriptContracts()[12][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.176"/>
+  <testcase name="javascriptContracts()[12][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.196"/>
+  <testcase name="javascriptContracts()[12][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.172"/>
+  <testcase name="javascriptContracts()[12][16]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.21"/>
+  <testcase name="javascriptContracts()[12][17]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.157"/>
+  <testcase name="javascriptContracts()[12][18]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.222"/>
+  <testcase name="javascriptContracts()[12][19]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.231"/>
+  <testcase name="javascriptContracts()[12][20]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.169"/>
+  <testcase name="javascriptContracts()[12][21]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.156"/>
+  <testcase name="javascriptContracts()[12][22]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.163"/>
+  <testcase name="javascriptContracts()[12][23]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.258"/>
+  <testcase name="javascriptContracts()[12][24]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.216"/>
+  <testcase name="javascriptContracts()[12][25]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.216"/>
+  <testcase name="javascriptContracts()[12][26]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.209"/>
+  <testcase name="javascriptContracts()[12][27]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.266"/>
+  <testcase name="javascriptContracts()[12][28]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.184"/>
+  <testcase name="javascriptContracts()[12][29]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.168"/>
+  <testcase name="javascriptContracts()[12][30]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.149"/>
+  <testcase name="javascriptContracts()[12][31]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.735"/>
+  <testcase name="javascriptContracts()[12][32]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.283"/>
+  <testcase name="javascriptContracts()[12][33]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.192"/>
+  <testcase name="javascriptContracts()[12][34]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.34"/>
+  <testcase name="javascriptContracts()[12][35]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.222"/>
+  <testcase name="javascriptContracts()[12][36]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.216"/>
+  <testcase name="javascriptContracts()[12][37]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.183"/>
+  <testcase name="javascriptContracts()[12][38]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.217"/>
+  <testcase name="javascriptContracts()[12][39]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.198"/>
+  <testcase name="javascriptContracts()[12][40]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.15"/>
+  <testcase name="javascriptContracts()[13][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.193"/>
+  <testcase name="javascriptContracts()[13][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.212"/>
+  <testcase name="javascriptContracts()[13][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.213"/>
+  <testcase name="javascriptContracts()[13][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.214"/>
+  <testcase name="javascriptContracts()[13][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.191"/>
+  <testcase name="javascriptContracts()[13][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.363"/>
+  <testcase name="javascriptContracts()[13][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.351"/>
+  <testcase name="javascriptContracts()[13][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.354"/>
+  <testcase name="javascriptContracts()[13][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.152"/>
+  <testcase name="javascriptContracts()[13][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.091"/>
+  <testcase name="javascriptContracts()[13][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.115"/>
+  <testcase name="javascriptContracts()[13][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.115"/>
+  <testcase name="javascriptContracts()[13][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.112"/>
+  <testcase name="javascriptContracts()[13][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.112"/>
+  <testcase name="javascriptContracts()[13][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.117"/>
+  <testcase name="javascriptContracts()[13][16]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.142"/>
+  <testcase name="javascriptContracts()[13][17]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.34"/>
+  <testcase name="javascriptContracts()[13][18]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.281"/>
+  <testcase name="javascriptContracts()[13][19]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.119"/>
+  <testcase name="javascriptContracts()[13][20]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.124"/>
+  <testcase name="javascriptContracts()[13][21]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.218"/>
+  <testcase name="javascriptContracts()[13][22]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.234"/>
+  <testcase name="javascriptContracts()[13][23]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.238"/>
+  <testcase name="javascriptContracts()[13][24]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.195"/>
+  <testcase name="javascriptContracts()[13][25]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.165"/>
+  <testcase name="javascriptContracts()[13][26]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.14"/>
+  <testcase name="javascriptContracts()[13][27]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.26"/>
+  <testcase name="javascriptContracts()[13][28]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.217"/>
+  <testcase name="javascriptContracts()[13][29]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.414"/>
+  <testcase name="javascriptContracts()[13][30]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.935"/>
+  <testcase name="javascriptContracts()[13][31]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.022"/>
+  <testcase name="javascriptContracts()[13][32]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.218"/>
+  <testcase name="javascriptContracts()[13][33]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.171"/>
+  <testcase name="javascriptContracts()[13][34]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.39"/>
+  <testcase name="javascriptContracts()[13][35]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.558"/>
+  <testcase name="javascriptContracts()[13][36]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.255"/>
+  <testcase name="javascriptContracts()[13][37]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.601"/>
+  <testcase name="javascriptContracts()[13][38]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.323"/>
+  <testcase name="javascriptContracts()[13][39]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.242"/>
+  <testcase name="javascriptContracts()[14][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.345"/>
+  <testcase name="javascriptContracts()[15][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.402"/>
+  <testcase name="javascriptContracts()[15][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.245"/>
+  <testcase name="javascriptContracts()[15][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.301"/>
+  <testcase name="javascriptContracts()[15][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.47"/>
+  <testcase name="javascriptContracts()[15][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.242"/>
+  <testcase name="javascriptContracts()[16][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.287"/>
+  <testcase name="javascriptContracts()[16][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.192"/>
+  <testcase name="javascriptContracts()[16][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.178"/>
+  <testcase name="javascriptContracts()[16][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.184"/>
+  <testcase name="javascriptContracts()[16][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.205"/>
+  <testcase name="javascriptContracts()[16][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.197"/>
+  <testcase name="javascriptContracts()[16][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.276"/>
+  <testcase name="javascriptContracts()[16][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.151"/>
+  <testcase name="javascriptContracts()[16][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.15"/>
+  <testcase name="javascriptContracts()[16][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.144"/>
+  <testcase name="javascriptContracts()[16][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.154"/>
+  <testcase name="javascriptContracts()[16][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.2"/>
+  <testcase name="javascriptContracts()[16][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.204"/>
+  <testcase name="javascriptContracts()[16][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.161"/>
+  <testcase name="javascriptContracts()[16][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.143"/>
+  <testcase name="javascriptContracts()[16][16]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.172"/>
+  <testcase name="javascriptContracts()[16][17]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.202"/>
+  <testcase name="javascriptContracts()[16][18]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.182"/>
+  <testcase name="javascriptContracts()[16][19]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.16"/>
+  <testcase name="javascriptContracts()[16][20]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.167"/>
+  <testcase name="javascriptContracts()[16][21]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.22"/>
+  <testcase name="javascriptContracts()[16][22]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.288"/>
+  <testcase name="javascriptContracts()[16][23]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.228"/>
+  <testcase name="javascriptContracts()[16][24]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.237"/>
+  <testcase name="javascriptContracts()[16][25]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.225"/>
+  <testcase name="javascriptContracts()[16][26]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.221"/>
+  <testcase name="javascriptContracts()[16][27]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.221"/>
+  <testcase name="javascriptContracts()[16][28]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.212"/>
+  <testcase name="javascriptContracts()[16][29]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.21"/>
+  <testcase name="javascriptContracts()[16][30]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.213"/>
+  <testcase name="javascriptContracts()[16][31]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.207"/>
+  <testcase name="javascriptContracts()[16][32]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.216"/>
+  <testcase name="javascriptContracts()[16][33]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.211"/>
+  <testcase name="javascriptContracts()[16][34]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.204"/>
+  <testcase name="javascriptContracts()[16][35]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.204"/>
+  <testcase name="javascriptContracts()[16][36]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.204"/>
+  <testcase name="javascriptContracts()[16][37]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.248"/>
+  <testcase name="javascriptContracts()[16][38]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.234"/>
+  <testcase name="javascriptContracts()[16][39]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.146"/>
+  <testcase name="javascriptContracts()[17][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.519"/>
+  <testcase name="javascriptContracts()[17][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.429"/>
+  <testcase name="javascriptContracts()[17][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.4"/>
+  <testcase name="javascriptContracts()[17][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.414"/>
+  <testcase name="javascriptContracts()[17][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.299"/>
+  <testcase name="javascriptContracts()[17][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.299"/>
+  <testcase name="javascriptContracts()[17][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.278"/>
+  <testcase name="javascriptContracts()[17][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.318"/>
+  <testcase name="javascriptContracts()[17][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.58"/>
+  <testcase name="javascriptContracts()[17][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.414"/>
+  <testcase name="javascriptContracts()[17][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.406"/>
+  <testcase name="javascriptContracts()[17][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.321"/>
+  <testcase name="javascriptContracts()[17][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.312"/>
+  <testcase name="javascriptContracts()[17][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.383"/>
+  <testcase name="javascriptContracts()[17][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.398"/>
+  <testcase name="javascriptContracts()[17][16]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.382"/>
+  <testcase name="javascriptContracts()[17][17]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.4"/>
+  <testcase name="javascriptContracts()[17][18]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.299"/>
+  <testcase name="javascriptContracts()[18][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.278"/>
+  <testcase name="javascriptContracts()[18][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.21"/>
+  <testcase name="javascriptContracts()[18][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.143"/>
+  <testcase name="javascriptContracts()[18][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.144"/>
+  <testcase name="javascriptContracts()[18][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.092"/>
+  <testcase name="javascriptContracts()[18][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.094"/>
+  <testcase name="javascriptContracts()[18][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.085"/>
+  <testcase name="javascriptContracts()[18][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.084"/>
+  <testcase name="javascriptContracts()[18][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.104"/>
+  <testcase name="javascriptContracts()[18][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.138"/>
+  <testcase name="javascriptContracts()[18][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.177"/>
+  <testcase name="javascriptContracts()[18][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.078"/>
+  <testcase name="javascriptContracts()[18][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.177"/>
+  <testcase name="javascriptContracts()[18][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.144"/>
+  <testcase name="javascriptContracts()[18][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.134"/>
+  <testcase name="javascriptContracts()[18][16]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.211"/>
+  <testcase name="javascriptContracts()[18][17]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.2"/>
+  <testcase name="javascriptContracts()[18][18]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.266"/>
+  <testcase name="javascriptContracts()[18][19]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.241"/>
+  <testcase name="javascriptContracts()[18][20]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.207"/>
+  <testcase name="javascriptContracts()[18][21]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.202"/>
+  <testcase name="javascriptContracts()[18][22]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.264"/>
+  <testcase name="javascriptContracts()[18][23]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.243"/>
+  <testcase name="javascriptContracts()[18][24]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.221"/>
+  <testcase name="javascriptContracts()[18][25]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.212"/>
+  <testcase name="javascriptContracts()[18][26]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.21"/>
+  <testcase name="javascriptContracts()[18][27]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.308"/>
+  <testcase name="javascriptContracts()[19][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.241"/>
+  <testcase name="javascriptContracts()[19][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.109"/>
+  <testcase name="javascriptContracts()[19][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.165"/>
+  <testcase name="javascriptContracts()[19][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.153"/>
+  <testcase name="javascriptContracts()[19][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.15"/>
+  <testcase name="javascriptContracts()[20][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.484"/>
+  <testcase name="javascriptContracts()[20][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.399"/>
+  <testcase name="javascriptContracts()[20][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.173"/>
+  <testcase name="javascriptContracts()[21][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="29.107"/>
+  <testcase name="javascriptContracts()[22][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.754"/>
+  <testcase name="javascriptContracts()[22][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.591"/>
+  <testcase name="javascriptContracts()[22][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.286"/>
+  <testcase name="javascriptContracts()[22][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.315"/>
+  <testcase name="javascriptContracts()[22][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.323"/>
+  <testcase name="javascriptContracts()[22][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.237"/>
+  <testcase name="javascriptContracts()[22][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.274"/>
+  <testcase name="javascriptContracts()[22][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.185"/>
+  <testcase name="javascriptContracts()[22][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="1.548"/>
+  <testcase name="javascriptContracts()[22][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.494"/>
+  <testcase name="javascriptContracts()[22][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.456"/>
+  <testcase name="javascriptContracts()[22][12]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.418"/>
+  <testcase name="javascriptContracts()[22][13]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.331"/>
+  <testcase name="javascriptContracts()[22][14]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.375"/>
+  <testcase name="javascriptContracts()[22][15]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.368"/>
+  <testcase name="javascriptContracts()[23][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.277"/>
+  <testcase name="javascriptContracts()[23][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.171"/>
+  <testcase name="javascriptContracts()[24][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.588"/>
+  <testcase name="javascriptContracts()[24][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="2.279"/>
+  <testcase name="javascriptContracts()[25][1]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.534"/>
+  <testcase name="javascriptContracts()[25][2]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.361"/>
+  <testcase name="javascriptContracts()[25][3]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.318"/>
+  <testcase name="javascriptContracts()[25][4]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.352"/>
+  <testcase name="javascriptContracts()[25][5]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.43"/>
+  <testcase name="javascriptContracts()[25][6]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.347"/>
+  <testcase name="javascriptContracts()[25][7]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.284"/>
+  <testcase name="javascriptContracts()[25][8]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.318"/>
+  <testcase name="javascriptContracts()[25][9]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.273"/>
+  <testcase name="javascriptContracts()[25][10]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.244"/>
+  <testcase name="javascriptContracts()[25][11]" classname="com.taxonomy.tooling.JavascriptContractTest" time="0.279"/>
+</testsuite>

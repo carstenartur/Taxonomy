@@ -1,0 +1,591 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationSearchDistribution.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">RelationSearchDistribution.java</span></div><h1>RelationSearchDistribution.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.analysis.dag.TaxonomyShardRoot;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.*;
+
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/**
+ * JSON scalar contracts and deterministic admission for distributed downwalks.
+ * Persist a Plan once, then publish only its identity and Work references. Source
+ * assessments and original requirement text belong in the authoritative store.
+ */
+public final class RelationSearchDistribution {
+<span class="fc" id="L18">    private static final Set&lt;String&gt; BUDGET_REASONS = Set.of(&quot;CALL_BUDGET&quot;, &quot;TOTAL_CALL_BUDGET&quot;, &quot;WORK_LIMIT&quot;);</span>
+
+    private RelationSearchDistribution() { }
+
+    public record Plan(int schemaVersion, String preparationId, String originalSha256,
+                       List&lt;String&gt; sourceResultIds, RequirementRelationSearch.Options options,
+                       List&lt;Node&gt; sourceNodes, List&lt;Node&gt; targetRoots, List&lt;SourceAssessment&gt; sources,
+                       List&lt;Item&gt; items, int sourceCalls, long durationMillis,
+                       List&lt;String&gt; warnings, String stopReason, boolean included, RelationSearchReport inlineReport,
+                       @JsonInclude(JsonInclude.Include.NON_NULL)
+                       CatalogueDefinition.Spec catalogueDefinition) {
+        public Plan(int schemaVersion, String preparationId, String originalSha256,
+                List&lt;String&gt; sourceResultIds, RequirementRelationSearch.Options options,
+                List&lt;Node&gt; sourceNodes, List&lt;Node&gt; targetRoots, List&lt;SourceAssessment&gt; sources,
+                List&lt;Item&gt; items, int sourceCalls, long durationMillis,
+                List&lt;String&gt; warnings, String stopReason, boolean included, RelationSearchReport inlineReport) {
+<span class="fc" id="L34">            this(schemaVersion, preparationId, originalSha256, sourceResultIds, options, sourceNodes, targetRoots, sources, items,</span>
+                    sourceCalls, durationMillis, warnings, stopReason, included, inlineReport, null);
+<span class="fc" id="L36">        }</span>
+        public Plan(int schemaVersion, String preparationId, String originalSha256,
+                List&lt;String&gt; sourceResultIds, RequirementRelationSearch.Options options,
+                List&lt;Node&gt; sourceNodes, List&lt;Node&gt; targetRoots, List&lt;SourceAssessment&gt; sources,
+                List&lt;Item&gt; items, int sourceCalls, long durationMillis,
+                List&lt;String&gt; warnings, String stopReason, boolean included) {
+<span class="fc" id="L42">            this(schemaVersion, preparationId, originalSha256, sourceResultIds, options, sourceNodes, targetRoots,</span>
+                    sources, items, sourceCalls, durationMillis, warnings, stopReason, included, null);
+<span class="fc" id="L44">        }</span>
+        CatalogueDefinition definition() {
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            return catalogueDefinition == null ? CatalogueDefinition.standard() : catalogueDefinition.definition();</span>
+        }
+
+<span class="fc" id="L49">        public Plan {</span>
+<span class="pc bpc" id="L50" title="1 of 4 branches missed.">            if (schemaVersion != (catalogueDefinition == null ? 1 : 2))</span>
+<span class="nc" id="L51">                throw new IllegalArgumentException(&quot;Unsupported relation preparation schema&quot;);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            var definition = catalogueDefinition == null ? CatalogueDefinition.standard() : catalogueDefinition.definition();</span>
+<span class="fc" id="L53">            required(preparationId); required(originalSha256); Objects.requireNonNull(options);</span>
+<span class="fc" id="L54">            sourceResultIds = List.copyOf(sourceResultIds);</span>
+<span class="fc" id="L55">            sourceResultIds.forEach(RelationSearchDistribution::required);</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">            if (new HashSet&lt;&gt;(sourceResultIds).size() != sourceResultIds.size())</span>
+<span class="nc" id="L57">                throw new IllegalArgumentException(&quot;Duplicate source result reference&quot;);</span>
+<span class="fc" id="L58">            sourceNodes = List.copyOf(sourceNodes); targetRoots = List.copyOf(targetRoots);</span>
+<span class="fc" id="L59">            sources = List.copyOf(sources); items = List.copyOf(items); warnings = List.copyOf(warnings);</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">            stopReason = stopReason == null ? &quot;&quot; : stopReason;</span>
+<span class="pc bpc" id="L61" title="3 of 6 branches missed.">            if (sourceCalls &lt; 0 || sourceCalls &gt; options.limits().maxCalls() || durationMillis &lt; 0)</span>
+<span class="nc" id="L62">                throw new IllegalArgumentException(&quot;Invalid preparation budget&quot;);</span>
+<span class="pc bpc" id="L63" title="1 of 4 branches missed.">            if (sources.size() &gt; (options.budget() == null ? options.maxSources() : sourceNodes.size()))</span>
+<span class="nc" id="L64">                throw new IllegalArgumentException(&quot;Source limit exceeded&quot;);</span>
+<span class="pc bpc" id="L65" title="1 of 4 branches missed.">            if (!sources.isEmpty() &amp;&amp; sourceResultIds.isEmpty())</span>
+<span class="nc" id="L66">                throw new IllegalArgumentException(&quot;Assessed sources require persisted source references&quot;);</span>
+<span class="fc" id="L67">            Set&lt;TaxonomyShardRoot&gt; roots = new HashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">            for (Node node : targetRoots) if (!roots.add(TaxonomyShardRoot.of(node.root())))</span>
+<span class="nc" id="L69">                throw new IllegalArgumentException(&quot;Duplicate target root&quot;);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            for (int n = 0; n &lt; items.size(); n++) {</span>
+<span class="fc" id="L71">                Item item = items.get(n);</span>
+<span class="pc bpc" id="L72" title="2 of 4 branches missed.">                if (item.ordinal() != n || item.sourceIndex() &gt;= sources.size()</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                        || item.contributionIndex() &gt;= sources.get(item.sourceIndex()).contributions().size()</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                        || !roots.contains(item.targetRoot()))</span>
+<span class="nc" id="L75">                    throw new IllegalArgumentException(&quot;Invalid prepared relation reference&quot;);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">                if (item.directPeer() != null) {</span>
+<span class="fc" id="L77">                    var source = sources.get(item.sourceIndex()).contributions().get(item.contributionIndex());</span>
+<span class="pc bpc" id="L78" title="2 of 4 branches missed.">                    if (options.templates() == null || !Boolean.TRUE.equals(options.templates().functionalHandoffs())</span>
+<span class="pc bpc" id="L79" title="2 of 4 branches missed.">                            || source.handoff() == null || !source.handoff().matches(item.directPeer(), item.type(), item.direction())</span>
+<span class="pc bpc" id="L80" title="2 of 6 branches missed.">                            || sourceNodes.stream().noneMatch(node -&gt; !node.container() &amp;&amp; item.directPeer().equals(node.id())</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                                    &amp;&amp; item.targetRoot().code().equals(node.root())))</span>
+<span class="nc" id="L82">                        throw new IllegalArgumentException(&quot;Foreign functional handoff&quot;);</span>
+                }
+<span class="pc bpc" id="L84" title="1 of 6 branches missed.">                if (item.directPeer() != null || catalogueDefinition != null || options.admittedDirections() != null) {</span>
+<span class="fc" id="L85">                    String source = sources.get(item.sourceIndex()).node().root();</span>
+<span class="fc" id="L86">                    String target = item.targetRoot().code();</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">                    boolean allowed = item.direction() == Direction.OUTGOING</span>
+<span class="pc" id="L88">                            ? definition.allows(source, item.type(), target) : definition.allows(target, item.type(), source);</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                    var canonical = item.direction() == Direction.OUTGOING</span>
+<span class="fc" id="L90">                            ? new CatalogueDefinition.Direction(source, item.type(), target)</span>
+<span class="pc" id="L91">                            : new CatalogueDefinition.Direction(target, item.type(), source);</span>
+<span class="pc bpc" id="L92" title="4 of 6 branches missed.">                    if (!allowed || options.admittedDirections() != null &amp;&amp; !options.admittedDirections().contains(canonical))</span>
+<span class="nc" id="L93">                        throw new IllegalArgumentException(&quot;Prepared direction is absent from the saved catalogue or profile&quot;);</span>
+                }
+            }
+<span class="pc bpc" id="L96" title="4 of 10 branches missed.">            if (!included &amp;&amp; (!sourceNodes.isEmpty() || !sources.isEmpty() || !items.isEmpty() || sourceCalls != 0))</span>
+<span class="nc" id="L97">                throw new IllegalArgumentException(&quot;Disabled relations cannot contain work&quot;);</span>
+<span class="pc bpc" id="L98" title="2 of 6 branches missed.">            if (inlineReport != null &amp;&amp; (!included || options.budget() == null</span>
+<span class="pc bpc" id="L99" title="1 of 4 branches missed.">                    || !options.budget().automatic() &amp;&amp; sourceCalls != options.limits().maxCalls()</span>
+<span class="pc bpc" id="L100" title="2 of 4 branches missed.">                    || !items.isEmpty() || !inlineReport.originalSha256().equals(originalSha256)</span>
+<span class="pc bpc" id="L101" title="2 of 4 branches missed.">                    || !inlineReport.sources().equals(sources) || !inlineReport.warnings().equals(warnings)</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">                    || !inlineReport.stopReason().equals(stopReason)</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">                    || inlineReport.maxCalls() != options.limits().maxCalls()</span>
+<span class="pc bpc" id="L104" title="2 of 4 branches missed.">                    || inlineReport.totalCalls() &lt; sourceCalls || inlineReport.totalCalls() &gt; options.limits().maxCalls()</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">                    || inlineReport.budget() == null</span>
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">                    || inlineReport.budget().callsPerSlice() != options.budget().callsPerSlice()</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">                    || inlineReport.budget().maxTotalCalls() != options.budget().maxTotalCalls()</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">                    || inlineReport.budget().automatic() != options.budget().automatic()</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                    || inlineReport.budget().sourcesPerSlice() != options.budget().sourcesPerSlice()</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                    || inlineReport.budget().workItemsPerSlice() != options.budget().workItemsPerSlice()</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">                    || inlineReport.budget().sourceCohortSize() != options.budget().sourceCohortSize()</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                    || inlineReport.budget().newCalls() != inlineReport.totalCalls()</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                    || inlineReport.budget().spentCalls() != (long) options.budget().callsBeforeExecution() + inlineReport.totalCalls()))</span>
+<span class="fc" id="L114">                throw new IllegalArgumentException(&quot;Invalid inline relation continuation&quot;);</span>
+<span class="pc bpc" id="L115" title="2 of 4 branches missed.">            if (sourceNodes.stream().anyMatch(node -&gt; !definition.rootCodes().contains(node.root()))</span>
+<span class="pc bpc" id="L116" title="2 of 4 branches missed.">                    || targetRoots.stream().anyMatch(node -&gt; !definition.rootCodes().contains(node.root())))</span>
+<span class="nc" id="L117">                throw new IllegalArgumentException(&quot;Source or target root is absent from the saved catalogue definition&quot;);</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">            if (inlineReport != null) validateInlineEvidence(sourceNodes, targetRoots, sources, inlineReport, definition);</span>
+<span class="fc" id="L119">        }</span>
+    }
+
+    /** Inline preparation must retain the same contribution and route authority as target grants. */
+    private static void validateInlineEvidence(List&lt;Node&gt; sourceNodes, List&lt;Node&gt; targetRoots,
+            List&lt;SourceAssessment&gt; sources, RelationSearchReport report, CatalogueDefinition rules) {
+<span class="fc" id="L125">        Set&lt;Node&gt; frozenSources = new HashSet&lt;&gt;(sourceNodes);</span>
+<span class="fc" id="L126">        Set&lt;String&gt; sourceIds = new HashSet&lt;&gt;(), roots = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L127">        sourceNodes.forEach(node -&gt; sourceIds.add(node.id()));</span>
+<span class="fc" id="L128">        targetRoots.forEach(node -&gt; roots.add(node.root()));</span>
+<span class="fc" id="L129">        var contributions = new HashMap&lt;String, List&lt;Contribution&gt;&gt;();</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        for (SourceAssessment source : sources) {</span>
+<span class="pc bpc" id="L131" title="1 of 4 branches missed.">            if (!frozenSources.contains(source.node()) || source.node().container()</span>
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">                    || contributions.putIfAbsent(source.node().id(), source.contributions()) != null</span>
+<span class="fc bfc" id="L133" title="All 4 branches covered.">                    || source.contributions().stream().anyMatch(value -&gt; !source.node().equals(value.source())))</span>
+<span class="fc" id="L134">                throw new IllegalArgumentException(&quot;Foreign inline source assessment&quot;);</span>
+<span class="fc" id="L135">        }</span>
+<span class="fc" id="L136">        Set&lt;Contribution&gt; accepted = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L137">        contributions.values().forEach(accepted::addAll);</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        for (Edge edge : report.result().edges()) {</span>
+<span class="pc bpc" id="L139" title="2 of 6 branches missed.">            if (!accepted.contains(edge.contribution()) || edge.target() == null || edge.target().container()</span>
+<span class="pc bpc" id="L140" title="1 of 4 branches missed.">                    || !roots.contains(edge.target().root()) || edge.evidence() == null</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                    || edge.evidence().outcome() != Outcome.VERIFIED</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">                    || !edge.target().id().equals(edge.evidence().targetId())</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                    || !inlineRoute(contributions, roots, rules, edge.contribution().source().id(),</span>
+<span class="fc" id="L144">                            edge.type(), edge.direction(), null, edge.target().root()))</span>
+<span class="fc" id="L145">                throw new IllegalArgumentException(&quot;Foreign inline relation evidence&quot;);</span>
+<span class="fc" id="L146">        }</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        for (Trace trace : report.result().trace()) {</span>
+<span class="pc bpc" id="L148" title="4 of 8 branches missed.">            if (trace.phase() == null || trace.outcome() == null || trace.targetId() == null || trace.targetId().isBlank()</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">                    || !inlineRoute(contributions, roots, rules, trace.sourceId(), trace.type(), trace.direction(),</span>
+<span class="fc" id="L150">                            trace.contributionKey(), null))</span>
+<span class="fc" id="L151">                throw new IllegalArgumentException(&quot;Foreign inline relation trace&quot;);</span>
+<span class="fc" id="L152">        }</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        for (Unfinished unfinished : report.result().unfinished()) {</span>
+<span class="pc bpc" id="L154" title="4 of 8 branches missed.">            if (unfinished.targets().isEmpty() || unfinished.targets().stream().anyMatch(id -&gt; id == null || id.isBlank())</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">                    || !inlineRoute(contributions, roots, rules, unfinished.sourceId(), unfinished.type(), unfinished.direction(),</span>
+<span class="fc" id="L156">                            unfinished.contributionKey(), unfinished.targetRoot()))</span>
+<span class="fc" id="L157">                throw new IllegalArgumentException(&quot;Foreign inline unfinished relation&quot;);</span>
+<span class="fc" id="L158">        }</span>
+<span class="fc" id="L159">        var result = report.result();</span>
+<span class="pc bpc" id="L160" title="3 of 6 branches missed.">        if (result.calls() &lt; 0 || result.visitedBatches() &lt; 0 || result.visitedBatches() &gt; result.calls()</span>
+<span class="pc bpc" id="L161" title="2 of 4 branches missed.">                || result.durationMillis() &lt; 0 || report.durationMillis() &lt; 0)</span>
+<span class="nc" id="L162">            throw new IllegalArgumentException(&quot;Invalid inline relation diagnostics&quot;);</span>
+<span class="fc" id="L163">        var progress = report.progress();</span>
+<span class="pc bpc" id="L164" title="2 of 6 branches missed.">        if (progress != null &amp;&amp; (progress.calls() != report.totalCalls() || progress.maxCalls() != report.maxCalls()</span>
+<span class="pc bpc" id="L165" title="1 of 2 branches missed.">                || !Objects.equals(progress.budget(), report.budget())</span>
+<span class="pc bpc" id="L166" title="2 of 4 branches missed.">                || progress.totalSources() != sourceNodes.size() || progress.assessedSources() != sources.size()</span>
+<span class="pc bpc" id="L167" title="2 of 4 branches missed.">                || progress.taxonomies().stream().anyMatch(taxonomy -&gt; !roots.contains(taxonomy.root()))))</span>
+<span class="nc" id="L168">            throw new IllegalArgumentException(&quot;Invalid inline relation progress&quot;);</span>
+<span class="pc bpc" id="L169" title="3 of 6 branches missed.">        if (report.tasks().stream().anyMatch(task -&gt; !sourceIds.contains(task.sourceId()) || !roots.contains(task.targetRoot())))</span>
+<span class="nc" id="L170">            throw new IllegalArgumentException(&quot;Foreign inline relation task&quot;);</span>
+<span class="fc" id="L171">    }</span>
+
+    private static boolean inlineRoute(Map&lt;String, List&lt;Contribution&gt;&gt; contributions, Set&lt;String&gt; roots,
+            CatalogueDefinition rules, String sourceId, String type, Direction direction,
+            String contributionKey, String targetRoot) {
+<span class="pc bpc" id="L176" title="2 of 8 branches missed.">        if (type == null || direction == null || targetRoot != null &amp;&amp; !roots.contains(targetRoot)) return false;</span>
+<span class="fc" id="L177">        var relation = com.taxonomy.model.RelationType.valueOf(type);</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">        if (!RelationDiscoveryPolicy.automatic(relation)) return false;</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        for (Contribution contribution : contributions.getOrDefault(sourceId, List.of())) {</span>
+            // A missing key in legacy retained reports stays unspecified; a
+            // supplied key must identify this exact contribution and route.
+<span class="fc bfc" id="L182" title="All 4 branches covered.">            if (contributionKey != null &amp;&amp; !contributionKey.equals(RelationSearchEngine.contributionKey(contribution, type, direction))) continue;</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">            for (String root : roots) {</span>
+<span class="fc bfc" id="L184" title="All 4 branches covered.">                if (targetRoot != null &amp;&amp; !targetRoot.equals(root)) continue;</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">                String origin = direction == Direction.OUTGOING ? contribution.source().root() : root;</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">                String destination = direction == Direction.OUTGOING ? root : contribution.source().root();</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                if (rules.targetDomain(origin, relation.name()).allows(destination)) return true;</span>
+<span class="fc" id="L188">            }</span>
+<span class="fc" id="L189">        }</span>
+<span class="fc" id="L190">        return false;</span>
+    }
+
+    /** One ordered intent, referring to the immutable assessment rather than copying it. */
+    public record Item(int ordinal, int sourceIndex, int contributionIndex, String type,
+                       Direction direction, TaxonomyShardRoot targetRoot, int maxQueries,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String directPeer) {
+        public Item(int ordinal, int sourceIndex, int contributionIndex, String type, Direction direction,
+                    TaxonomyShardRoot targetRoot, int maxQueries) {
+<span class="fc" id="L199">            this(ordinal, sourceIndex, contributionIndex, type, direction, targetRoot, maxQueries, null);</span>
+<span class="fc" id="L200">        }</span>
+<span class="fc" id="L201">        public Item {</span>
+<span class="pc bpc" id="L202" title="4 of 8 branches missed.">            if (ordinal &lt; 0 || sourceIndex &lt; 0 || contributionIndex &lt; 0 || maxQueries &lt; 1)</span>
+<span class="nc" id="L203">                throw new IllegalArgumentException(&quot;Invalid relation item&quot;);</span>
+<span class="fc" id="L204">            required(type); com.taxonomy.model.RelationType.valueOf(type);</span>
+<span class="fc" id="L205">            Objects.requireNonNull(direction); Objects.requireNonNull(targetRoot);</span>
+<span class="fc" id="L206">        }</span>
+    }
+
+    /** A durable grant: both allowances are part of the identity checked at aggregation. */
+    public record Work(String preparationId, int ordinal, TaxonomyShardRoot targetRoot,
+                       int maxCalls, int maxWorkItems) {
+<span class="fc" id="L212">        public Work {</span>
+<span class="fc" id="L213">            required(preparationId); Objects.requireNonNull(targetRoot);</span>
+<span class="pc bpc" id="L214" title="3 of 6 branches missed.">            if (ordinal &lt; 0 || maxCalls &lt; 1 || maxWorkItems &lt; 1)</span>
+<span class="nc" id="L215">                throw new IllegalArgumentException(&quot;Invalid relation work grant&quot;);</span>
+<span class="fc" id="L216">        }</span>
+    }
+
+    /** Operation budget charges retain already spent exchanges during checkpoint replay. */
+    public record WorkResult(Work work, Result result, int calls, String stopReason) {
+<span class="fc" id="L221">        public WorkResult {</span>
+<span class="fc" id="L222">            Objects.requireNonNull(work); Objects.requireNonNull(result);</span>
+<span class="pc bpc" id="L223" title="1 of 2 branches missed.">            stopReason = stopReason == null ? &quot;&quot; : stopReason;</span>
+<span class="pc bpc" id="L224" title="2 of 6 branches missed.">            if (calls &lt; 0 || calls &gt; work.maxCalls() || calls &gt; work.maxWorkItems())</span>
+<span class="fc" id="L225">                throw new IllegalArgumentException(&quot;Relation grant exceeded&quot;);</span>
+<span class="fc" id="L226">        }</span>
+    }
+
+    /**
+     * A terminal worker failure settles the EXISTING grant with no semantic finding.
+     * Consumption is unknown, so reserve its entire allowance rather than inventing
+     * a zero-cost failure. Aggregation still verifies the deterministic grant identity.
+     */
+    public static WorkResult failed(Plan plan, Work grant) {
+<span class="fc" id="L235">        return failed(plan, grant, &quot;RELATION_EVALUATION_FAILED&quot;);</span>
+    }
+
+    /** Preserve actual stop codes: only ordinary evaluation failures permit independent work. */
+    public static WorkResult failed(Plan plan, Work grant, String reason) {
+<span class="pc bpc" id="L240" title="2 of 4 branches missed.">        if (reason == null || !reason.matches(&quot;[A-Z_]{1,64}&quot;))</span>
+<span class="nc" id="L241">            throw new IllegalArgumentException(&quot;Invalid relation failure code&quot;);</span>
+<span class="pc bpc" id="L242" title="1 of 4 branches missed.">        if (!grant.preparationId().equals(plan.preparationId()) || grant.ordinal() &gt;= plan.items().size())</span>
+<span class="fc" id="L243">            throw new IllegalArgumentException(&quot;Foreign failed relation grant&quot;);</span>
+<span class="fc" id="L244">        Item item = plan.items().get(grant.ordinal());</span>
+<span class="pc bpc" id="L245" title="2 of 4 branches missed.">        if (!item.targetRoot().equals(grant.targetRoot()) || grant.maxCalls() &gt; item.maxQueries()</span>
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">                || grant.maxWorkItems() &gt; item.maxQueries()) throw new IllegalArgumentException(&quot;Invalid failed relation grant&quot;);</span>
+<span class="fc" id="L247">        Intent intent = intent(plan, item);</span>
+<span class="fc" id="L248">        var unfinished = new Unfinished(intent.contribution().source().id(), item.type(), item.direction(),</span>
+<span class="fc" id="L249">                intent.roots().stream().map(Node::id).toList(), reason, &quot;&quot;,</span>
+<span class="fc" id="L250">                RelationSearchEngine.contributionKey(intent.contribution(), item.type(), item.direction()), item.targetRoot().code());</span>
+<span class="fc" id="L251">        return new WorkResult(grant, new Result(List.of(), List.of(unfinished), List.of(), 0, 0, 0),</span>
+<span class="fc" id="L252">                Math.min(grant.maxCalls(), grant.maxWorkItems()), reason);</span>
+    }
+
+    /**
+     * Return missing members of the current deterministic wave. Do not release
+     * unused reservations until every member has a persisted result. This makes
+     * reverse delivery equivalent and prevents completion races inflating quotas.
+     * Fully funded independent branches may overlap. A constrained first branch
+     * receives the remaining allowance and retains the sequential budget prefix.
+     */
+    public static List&lt;Work&gt; ready(Plan plan, List&lt;WorkResult&gt; persisted) {
+<span class="fc" id="L263">        return schedule(plan, persisted).ready();</span>
+    }
+
+    /** Binds a prepared candidate review to its ordered, admitted catalogue cohort. */
+    public static void validateCandidatePlan(Plan plan, com.taxonomy.dto.CandidateCohort cohort,
+            com.taxonomy.dto.AnalysisScope scope) {
+<span class="pc bpc" id="L269" title="1 of 4 branches missed.">        if (RequirementRelationSearch.reviewsCandidates(plan.options()) != (cohort != null))</span>
+<span class="nc" id="L270">            throw new IllegalArgumentException(&quot;Prepared source strategy differs from the admitted operation&quot;);</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">        if (cohort == null) return;</span>
+<span class="fc" id="L272">        var codes = plan.sourceNodes().stream().map(Node::id).toList();</span>
+<span class="fc" id="L273">        var nodes = Set.copyOf(plan.sourceNodes());</span>
+<span class="pc bpc" id="L274" title="1 of 2 branches missed.">        if (!plan.options().rejectedRelations().equals(cohort.rejectedRelations())</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">                || !RequirementRelationSearch.reportPolicy(plan.options()).equals(cohort.reviewPolicy())</span>
+<span class="pc bpc" id="L276" title="1 of 2 branches missed.">                || !Objects.equals(plan.options().dutyReview(),</span>
+<span class="fc bfc" id="L277" title="All 4 branches covered.">                        cohort.retrievalPlan() != null &amp;&amp; cohort.retrievalPlan().reviewsDuties() ? cohort.retrievalPlan() : null)</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">                || !Objects.equals(plan.options().preparedFocus(), cohort.preparedFocus())</span>
+<span class="pc bpc" id="L279" title="5 of 6 branches missed.">                || (!codes.equals(cohort.codes()) &amp;&amp; !(codes.isEmpty() &amp;&amp; !plan.stopReason().isEmpty()))</span>
+<span class="pc bpc" id="L280" title="3 of 6 branches missed.">                || plan.sourceNodes().stream().anyMatch(node -&gt; node.container() || !scope.selects(node.root()))</span>
+<span class="pc bpc" id="L281" title="2 of 4 branches missed.">                || plan.sources().stream().anyMatch(source -&gt; !nodes.contains(source.node())</span>
+<span class="pc bpc" id="L282" title="2 of 4 branches missed.">                        || source.contributions().stream().anyMatch(value -&gt; !source.node().equals(value.source())))</span>
+<span class="pc bpc" id="L283" title="2 of 4 branches missed.">                || plan.targetRoots().stream().anyMatch(root -&gt; !scope.selects(root.root()))</span>
+<span class="pc bpc" id="L284" title="2 of 6 branches missed.">                || !scope.includesRelations() &amp;&amp; (!plan.targetRoots().isEmpty() || !plan.items().isEmpty()))</span>
+<span class="fc" id="L285">            throw new IllegalArgumentException(&quot;Prepared candidates differ from the admitted catalogue or scope&quot;);</span>
+<span class="fc" id="L286">        var inline = plan.inlineReport();</span>
+<span class="pc bpc" id="L287" title="3 of 4 branches missed.">        if (inline != null &amp;&amp; (!cohort.reviewPolicy().equals(inline.policy())</span>
+<span class="nc bnc" id="L288" title="All 6 branches missed.">                || inline.result().edges().stream().anyMatch(edge -&gt; !nodes.contains(edge.target()) || !matchesPreparedEvidence(plan, edge))</span>
+<span class="nc bnc" id="L289" title="All 4 branches missed.">                || inline.result().trace().stream().anyMatch(trace -&gt; !codes.contains(trace.targetId()))</span>
+<span class="nc bnc" id="L290" title="All 4 branches missed.">                || inline.result().unfinished().stream().anyMatch(work -&gt; !codes.containsAll(work.targets()))))</span>
+<span class="nc" id="L291">            throw new IllegalArgumentException(&quot;Inline candidate evidence escaped the admitted cohort&quot;);</span>
+<span class="pc bpc" id="L292" title="7 of 8 branches missed.">        if (inline != null &amp;&amp; (cohort.preparedFocus() != null || !cohort.rejectedRelations().isEmpty() || plan.options().admittedDirections() != null)) {</span>
+<span class="nc" id="L293">            var routes = new RelationTargetRoutes(plan.sourceNodes(), plan.targetRoots(),</span>
+<span class="nc" id="L294">                    new com.taxonomy.relations.service.RelationCompatibilityMatrix(plan.definition()), true, cohort.preparedFocus(), cohort.rejectedRelations(), plan.options().admittedDirections(), plan.options().completesPreparedRoutes());</span>
+<span class="nc" id="L295">            var result = inline.result();</span>
+<span class="nc bnc" id="L296" title="All 4 branches missed.">            if (result.edges().stream().anyMatch(e -&gt; !routes.offers(e.contribution().source().id(), e.type(), e.direction(), e.target().id()))</span>
+<span class="nc bnc" id="L297" title="All 4 branches missed.">                    || result.trace().stream().anyMatch(t -&gt; !routes.offers(t.sourceId(), t.type(), t.direction(), t.targetId()))</span>
+<span class="nc bnc" id="L298" title="All 2 branches missed.">                    || result.unfinished().stream().anyMatch(u -&gt; u.targets().stream()</span>
+<span class="nc bnc" id="L299" title="All 2 branches missed.">                            .anyMatch(target -&gt; !routes.offers(u.sourceId(), u.type(), u.direction(), target))))</span>
+<span class="nc" id="L300">                throw new IllegalArgumentException(&quot;Inline relation evidence escaped the frozen typed routes&quot;);</span>
+        }
+<span class="fc" id="L302">    }</span>
+
+    /** Verify persisted evidence and exact grants against the deterministic schedule. */
+    public static void validateResults(Plan plan, List&lt;WorkResult&gt; persisted) {
+<span class="fc" id="L306">        Schedule schedule = schedule(plan, persisted);</span>
+<span class="pc bpc" id="L307" title="1 of 2 branches missed.">        if (plan.inlineReport() == null) validateReportInputs(plan, schedule);</span>
+<span class="fc" id="L308">    }</span>
+
+    /** Aggregate in original intent order, irrespective of broker completion order. */
+    public static RelationSearchReport combine(Plan plan, List&lt;WorkResult&gt; persisted) {
+<span class="fc" id="L312">        return combine(plan, persisted, null);</span>
+    }
+
+    /** Saved progress and questions remain visible before the new grants replay their evidence. */
+    public static RelationSearchReport combine(Plan plan, List&lt;WorkResult&gt; persisted, RelationSearchReport previous) {
+<span class="fc" id="L317">        Schedule schedule = schedule(plan, persisted);</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        if (plan.inlineReport() != null) return retainAcceptedRelations(plan.inlineReport(), previous);</span>
+<span class="pc bpc" id="L319" title="1 of 4 branches missed.">        if (previous != null &amp;&amp; !plan.originalSha256().equals(previous.originalSha256()))</span>
+<span class="nc" id="L320">            throw new IllegalArgumentException(&quot;Saved relation evidence belongs to another requirement&quot;);</span>
+<span class="fc" id="L321">        boolean deniedFrontier = validateReportInputs(plan, schedule);</span>
+<span class="fc" id="L322">        var routes = new RelationTargetRoutes(plan.sourceNodes(), plan.targetRoots(),</span>
+<span class="fc" id="L323">                new com.taxonomy.relations.service.RelationCompatibilityMatrix(plan.definition()),</span>
+<span class="fc" id="L324">                RequirementRelationSearch.reviewsCandidates(plan.options()), plan.options().preparedFocus(), plan.options().rejectedRelations(),</span>
+<span class="fc" id="L325">                plan.options().admittedDirections(), plan.options().completesPreparedRoutes());</span>
+<span class="fc" id="L326">        var progress = new RelationWorkPlan(plan.sourceNodes(), routes, plan.options().limits().maxCalls(), false);</span>
+<span class="fc" id="L327">        progress.restore(previous);</span>
+<span class="fc" id="L328">        plan.sources().forEach(progress::assessed);</span>
+<span class="fc" id="L329">        progress.expect(plan.items().stream().map(i -&gt; intent(plan, i)).toList());</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        if (previous != null) progress.replayUnresolved(previous.tasks(), previous.result().unfinished(),</span>
+<span class="fc" id="L331">                schedule.results().values().stream()</span>
+<span class="fc" id="L332">                        .map(result -&gt; intent(plan, plan.items().get(result.work().ordinal()))).toList());</span>
+<span class="fc" id="L333">        Set&lt;Edge&gt; edges = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L334">        List&lt;Trace&gt; trace = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L335">        List&lt;Unfinished&gt; unfinished = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L336">        int calls = schedule.totalCalls(), engineCalls = 0, visited = 0;</span>
+<span class="fc" id="L337">        long duration = plan.durationMillis();</span>
+<span class="fc" id="L338">        String stop = plan.stopReason();</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">        for (Item item : plan.items()) {</span>
+<span class="fc" id="L340">            WorkResult completed = schedule.results().get(item.ordinal());</span>
+<span class="fc" id="L341">            Intent intent = intent(plan, item);</span>
+<span class="fc bfc" id="L342" title="All 2 branches covered.">            if (completed == null) {</span>
+<span class="fc bfc" id="L343" title="All 2 branches covered.">                if (progress.previouslyCompleted(intent, item.targetRoot().code())) continue;</span>
+<span class="fc" id="L344">                unfinished.add(new Unfinished(intent.contribution().source().id(), item.type(), item.direction(),</span>
+<span class="fc" id="L345">                        intent.roots().stream().map(Node::id).toList(), schedule.pendingReason(), &quot;&quot;,</span>
+<span class="fc" id="L346">                        RelationSearchEngine.contributionKey(intent.contribution(), item.type(), item.direction()), item.targetRoot().code()));</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">                if (deniedFrontier) {</span>
+<span class="fc" id="L348">                    engineCalls++; progress.finished(intent, false); deniedFrontier = false;</span>
+                }
+                continue;
+            }
+<span class="fc" id="L352">            Result result = completed.result();</span>
+<span class="fc" id="L353">            edges.addAll(result.edges()); trace.addAll(result.trace()); unfinished.addAll(result.unfinished());</span>
+<span class="fc" id="L354">            engineCalls += result.calls(); visited += result.visitedBatches();</span>
+<span class="fc" id="L355">            duration += result.durationMillis();</span>
+<span class="fc bfc" id="L356" title="All 4 branches covered.">            progress.finished(intent, completed.stopReason().isEmpty() &amp;&amp; result.searchExhausted());</span>
+<span class="fc" id="L357">            result.edges().forEach(progress::verified);</span>
+            // An earlier non-blocking assessment failure must never hide a later execution stop.
+<span class="fc bfc" id="L359" title="All 4 branches covered.">            if (!completed.stopReason().isEmpty() &amp;&amp; (stop.isEmpty()</span>
+<span class="pc bpc" id="L360" title="2 of 4 branches missed.">                    || !blocksFurtherWork(stop) &amp;&amp; blocksFurtherWork(completed.stopReason()))) stop = completed.stopReason();</span>
+<span class="fc" id="L361">        }</span>
+<span class="fc" id="L362">        progress.calls(calls);</span>
+<span class="fc" id="L363">        var sources = new LinkedHashMap&lt;String, SourceAssessment&gt;();</span>
+<span class="fc bfc" id="L364" title="All 2 branches covered.">        if (previous != null) {</span>
+<span class="fc" id="L365">            previous.sources().forEach(source -&gt; sources.put(source.node().id(), source));</span>
+<span class="fc" id="L366">            Set&lt;List&lt;String&gt;&gt; completedTasks = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L367">            Set&lt;String&gt; completedSources = new HashSet&lt;&gt;(), retainedLegacySources = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L368">            progress.tasks().forEach(task -&gt; completedSources.add(task.sourceId()));</span>
+<span class="fc" id="L369">            progress.tasks().forEach(task -&gt; {</span>
+<span class="fc bfc" id="L370" title="All 2 branches covered.">                if (task.state() == com.taxonomy.dto.RelationSearchProgress.State.COMPLETED)</span>
+<span class="fc" id="L371">                    completedTasks.add(List.of(task.sourceId(), task.targetRoot()));</span>
+<span class="fc" id="L372">                else completedSources.remove(task.sourceId());</span>
+<span class="fc" id="L373">            });</span>
+<span class="fc" id="L374">            unfinished = RequirementRelationSearch.retainedUnfinished(previous.result(),</span>
+<span class="fc" id="L375">                    new Result(List.copyOf(edges), unfinished, trace, engineCalls, visited, duration),</span>
+                    completedTasks, completedSources, retainedLegacySources);
+<span class="fc" id="L377">            progress.retainUnresolved(previous.tasks(), retainedLegacySources);</span>
+<span class="fc" id="L378">            var accepted = new LinkedHashSet&lt;&gt;(previous.result().edges()); accepted.addAll(edges); edges = accepted;</span>
+<span class="fc" id="L379">            var observations = new LinkedHashSet&lt;&gt;(previous.result().trace()); observations.addAll(trace); trace = List.copyOf(observations);</span>
+        }
+<span class="fc" id="L381">        plan.sources().forEach(source -&gt; sources.put(source.node().id(), source));</span>
+<span class="fc bfc" id="L382" title="All 6 branches covered.">        progress.finish(plan.warnings().isEmpty() &amp;&amp; stop.isEmpty() &amp;&amp; unfinished.isEmpty());</span>
+<span class="fc" id="L383">        var report = new RelationSearchReport(2, plan.originalSha256(),</span>
+<span class="fc" id="L384">                RequirementRelationSearch.reportPolicy(plan.options()),</span>
+<span class="fc" id="L385">                List.copyOf(sources.values()), new Result(List.copyOf(edges), unfinished, trace, engineCalls, visited, duration),</span>
+<span class="fc" id="L386">                calls, plan.options().limits().maxCalls(), duration, plan.warnings(), stop,</span>
+<span class="fc" id="L387">                progress.snapshot(), progress.tasks());</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">        return plan.options().budget() == null ? report : report.withBudget(</span>
+<span class="fc" id="L389">                plan.options().budget().usage(calls, plan.sources().size(), Math.max(0, calls - plan.sourceCalls())));</span>
+    }
+
+    /** Carry accepted findings across attempts without crediting the current plan for prior work or calls. */
+    public static RelationSearchReport retainAcceptedRelations(RelationSearchReport current, RelationSearchReport retained) {
+<span class="pc bpc" id="L394" title="1 of 2 branches missed.">        if (current == null) return retained;</span>
+<span class="fc bfc" id="L395" title="All 2 branches covered.">        if (retained == null) return current;</span>
+<span class="fc bfc" id="L396" title="All 2 branches covered.">        if (!current.originalSha256().equals(retained.originalSha256()))</span>
+<span class="fc" id="L397">            throw new IllegalArgumentException(&quot;Saved relation evidence belongs to another requirement&quot;);</span>
+<span class="fc" id="L398">        var edges = new LinkedHashSet&lt;Edge&gt;();</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        retained.result().edges().stream().filter(edge -&gt; edge.evidence().outcome() == Outcome.VERIFIED).forEach(edges::add);</span>
+<span class="fc" id="L400">        edges.addAll(current.result().edges());</span>
+<span class="fc" id="L401">        var result = current.result();</span>
+<span class="fc" id="L402">        var progress = current.progress();</span>
+<span class="pc bpc" id="L403" title="1 of 2 branches missed.">        if (progress != null) progress = new com.taxonomy.dto.RelationSearchProgress(progress.totalSources(), progress.assessedSources(),</span>
+<span class="fc" id="L404">                progress.totalSearches(), progress.completedSearches(), progress.unresolvedSearches(), progress.pendingSearches(),</span>
+<span class="pc bpc" id="L405" title="1 of 2 branches missed.">                progress.calls(), progress.maxCalls(), (int) edges.stream().filter(edge -&gt; edge.evidence().outcome() == Outcome.VERIFIED).count(),</span>
+<span class="fc" id="L406">                progress.step(), progress.current(), progress.taxonomies(), progress.sourceTaxonomies());</span>
+<span class="fc" id="L407">        return new RelationSearchReport(current.schemaVersion(), current.originalSha256(), current.policy(), current.sources(),</span>
+<span class="fc" id="L408">                new Result(List.copyOf(edges), result.unfinished(), result.trace(), result.calls(), result.visitedBatches(), result.durationMillis()),</span>
+<span class="fc" id="L409">                current.totalCalls(), current.maxCalls(), current.durationMillis(), current.warnings(), current.stopReason(), progress,</span>
+<span class="fc" id="L410">                current.tasks(), current.budget()).withBudget(current.budget());</span>
+    }
+
+    static Intent intent(Plan plan, Item item) {
+<span class="fc" id="L414">        Contribution contribution = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex());</span>
+<span class="fc" id="L415">        Node root = plan.targetRoots().stream().filter(n -&gt; n.root().equals(item.targetRoot().code()))</span>
+<span class="pc" id="L416">                .findFirst().orElseThrow(() -&gt; new IllegalArgumentException(&quot;Missing prepared target root&quot;));</span>
+<span class="fc" id="L417">        var targets = RelationTargetRoutes.resolve(contribution.source(), root, item.type(), item.direction(),</span>
+<span class="fc" id="L418">                plan.sourceNodes(), RequirementRelationSearch.reviewsCandidates(plan.options()), plan.options().preparedFocus(),</span>
+<span class="fc" id="L419">                plan.options().rejectedRelations(), plan.options().completesPreparedRoutes()).targets();</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">        if (item.directPeer() != null) {</span>
+<span class="pc bpc" id="L421" title="1 of 2 branches missed.">            var pool = RequirementRelationSearch.reviewsCandidates(plan.options()) ? targets : plan.sourceNodes();</span>
+<span class="pc bpc" id="L422" title="1 of 4 branches missed.">            targets = pool.stream().filter(node -&gt; !node.container() &amp;&amp; node.root().equals(root.root())</span>
+<span class="fc bfc" id="L423" title="All 2 branches covered.">                    &amp;&amp; node.id().equals(item.directPeer())).toList();</span>
+        }
+<span class="pc bpc" id="L425" title="1 of 2 branches missed.">        if (targets.isEmpty()) throw new IllegalArgumentException(&quot;Missing prepared target candidates&quot;);</span>
+<span class="fc" id="L426">        return new Intent(contribution, item.type(), item.direction(), targets);</span>
+    }
+
+    private static boolean blocksFurtherWork(String reason) {
+<span class="fc bfc" id="L430" title="All 4 branches covered.">        return !reason.isEmpty() &amp;&amp; !reason.equals(&quot;RELATION_EVALUATION_FAILED&quot;);</span>
+    }
+
+    /** Check report prerequisites and return whether aggregation should record a denied frontier. */
+    private static boolean validateReportInputs(Plan plan, Schedule schedule) {
+<span class="fc bfc" id="L435" title="All 2 branches covered.">        for (SourceAssessment source : plan.sources()) {</span>
+<span class="fc" id="L436">            Objects.requireNonNull(source.node());</span>
+<span class="fc" id="L437">            Objects.requireNonNull(source.question());</span>
+<span class="fc" id="L438">        }</span>
+        // The sequential engine records the first denied frontier query as an
+        // attempted batch. Keep the short-circuit order when consulting saved reasons.
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        boolean deniedFrontier = BUDGET_REASONS.contains(schedule.pendingReason())</span>
+<span class="fc" id="L442">                &amp;&amp; schedule.results().values().stream().flatMap(r -&gt; r.result().unfinished().stream())</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">                .noneMatch(u -&gt; BUDGET_REASONS.contains(u.reason()));</span>
+<span class="fc" id="L444">        var budget = plan.options().budget();</span>
+<span class="fc bfc" id="L445" title="All 4 branches covered.">        if (budget != null &amp;&amp; (long) budget.callsBeforeExecution() + schedule.totalCalls() &gt; Integer.MAX_VALUE)</span>
+<span class="fc" id="L446">            throw new IllegalArgumentException(&quot;Invalid relation execution budget&quot;);</span>
+<span class="fc" id="L447">        return deniedFrontier;</span>
+    }
+
+<span class="fc" id="L450">    private record Schedule(List&lt;Work&gt; ready, Map&lt;Integer, WorkResult&gt; results, String pendingReason, int totalCalls) { }</span>
+
+    private static Schedule schedule(Plan plan, List&lt;WorkResult&gt; persisted) {
+<span class="fc" id="L453">        Objects.requireNonNull(plan); Objects.requireNonNull(persisted);</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">        if (plan.inlineReport() != null) {</span>
+<span class="pc bpc" id="L455" title="1 of 2 branches missed.">            if (!persisted.isEmpty()) throw new IllegalArgumentException(&quot;Inline relations cannot also contain worker results&quot;);</span>
+<span class="fc" id="L456">            return new Schedule(List.of(), Map.of(), &quot;&quot;, plan.sourceCalls());</span>
+        }
+<span class="fc" id="L458">        Map&lt;Integer, WorkResult&gt; byOrdinal = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">        for (WorkResult result : persisted) {</span>
+<span class="fc" id="L460">            Work work = result.work();</span>
+<span class="pc bpc" id="L461" title="1 of 4 branches missed.">            if (!work.preparationId().equals(plan.preparationId()) || work.ordinal() &gt;= plan.items().size())</span>
+<span class="fc" id="L462">                throw new IllegalArgumentException(&quot;Foreign relation result&quot;);</span>
+<span class="fc" id="L463">            WorkResult previous = byOrdinal.putIfAbsent(work.ordinal(), result);</span>
+<span class="fc bfc" id="L464" title="All 4 branches covered.">            if (previous != null &amp;&amp; !previous.equals(result)) throw new IllegalArgumentException(&quot;Conflicting relation result&quot;);</span>
+<span class="fc" id="L465">        }</span>
+<span class="fc" id="L466">        Map&lt;Integer, WorkResult&gt; checked = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L467">        Set&lt;String&gt; reached = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L468">        int calls = plan.options().limits().maxCalls() - plan.sourceCalls();</span>
+<span class="fc" id="L469">        int totalCalls = plan.sourceCalls();</span>
+<span class="fc" id="L470">        int workItems = plan.options().limits().maxWorkItems();</span>
+        // Ordinals identify all intents, including free accepted replay. The
+        // configured work allowance is debited below by actual grant charges.
+<span class="fc" id="L473">        int taskLimit = Math.min(plan.items().size(), 100_000);</span>
+<span class="fc" id="L474">        int[] order = java.util.stream.IntStream.range(0, taskLimit).toArray();</span>
+<span class="fc" id="L475">        int focused = 0;</span>
+<span class="fc bfc" id="L476" title="All 4 branches covered.">        while (focused &lt; taskLimit &amp;&amp; plan.items().get(focused).directPeer() != null) focused++;</span>
+<span class="fc" id="L477">        int next = 0;</span>
+<span class="fc bfc" id="L478" title="All 2 branches covered.">        String reason = plan.stopReason().isEmpty() ? &quot;PENDING&quot; : &quot;INTERRUPTED&quot;;</span>
+<span class="fc" id="L479">        List&lt;Work&gt; ready = List.of();</span>
+<span class="pc bpc" id="L480" title="1 of 4 branches missed.">        while (next &lt; taskLimit &amp;&amp; plan.stopReason().isEmpty()) {</span>
+<span class="fc bfc" id="L481" title="All 6 branches covered.">            if (calls == 0 || workItems == 0) { reason = calls == 0 ? RequirementRelationSearch.callBudgetReason(plan.options()) : &quot;WORK_LIMIT&quot;; break; }</span>
+<span class="fc" id="L482">            int reserved = 0;</span>
+<span class="fc" id="L483">            List&lt;Work&gt; wave = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">            while (next &lt; taskLimit) {</span>
+                // A small focused wave can consume its predecessor's result before widening.
+<span class="pc bpc" id="L486" title="1 of 8 branches missed.">                if (!wave.isEmpty() &amp;&amp; next &lt;= focused &amp;&amp; plan.items().get(wave.getFirst().ordinal()).directPeer() != null</span>
+<span class="fc bfc" id="L487" title="All 2 branches covered.">                        &amp;&amp; (next == focused || wave.size() &gt;= 2)) break;</span>
+<span class="fc" id="L488">                Item item = plan.items().get(order[next]);</span>
+<span class="fc" id="L489">                String prerequisite = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex()).gapPredecessorKey();</span>
+<span class="fc bfc" id="L490" title="All 4 branches covered.">                if (prerequisite != null &amp;&amp; !reached.contains(prerequisite)) {</span>
+                    // A result-side hypothesis can use only the verified boundary that triggered its preparation.
+                    // Wait for ordinary work already in this wave before deciding an orphan lead remains open.
+<span class="fc bfc" id="L493" title="All 2 branches covered.">                    if (!wave.isEmpty()) break;</span>
+<span class="fc" id="L494">                    next++;</span>
+<span class="fc" id="L495">                    continue;</span>
+                }
+<span class="fc" id="L497">                int callQuota = Math.min(item.maxQueries(), calls - reserved);</span>
+<span class="fc" id="L498">                int workQuota = Math.min(item.maxQueries(), workItems - reserved);</span>
+<span class="fc" id="L499">                int quota = Math.min(callQuota, workQuota);</span>
+<span class="fc bfc" id="L500" title="All 6 branches covered.">                if (quota &lt; 1 || (!wave.isEmpty() &amp;&amp; quota &lt; item.maxQueries())) break;</span>
+<span class="fc" id="L501">                wave.add(new Work(plan.preparationId(), order[next++], item.targetRoot(), callQuota, workQuota));</span>
+<span class="fc" id="L502">                reserved += quota;</span>
+<span class="fc bfc" id="L503" title="All 2 branches covered.">                if (quota &lt; item.maxQueries()) break;</span>
+<span class="fc" id="L504">            }</span>
+<span class="fc" id="L505">            List&lt;Work&gt; missing = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L506">            boolean stopped = false;</span>
+<span class="fc bfc" id="L507" title="All 2 branches covered.">            for (Work grant : wave) {</span>
+<span class="fc" id="L508">                WorkResult result = byOrdinal.get(grant.ordinal());</span>
+<span class="fc bfc" id="L509" title="All 2 branches covered.">                if (result == null) { missing.add(grant); continue; }</span>
+<span class="fc bfc" id="L510" title="All 2 branches covered.">                if (!grant.equals(result.work())) throw new IllegalArgumentException(&quot;Result does not match its deterministic grant&quot;);</span>
+<span class="fc" id="L511">                validateEvidence(plan, result);</span>
+<span class="fc" id="L512">                checked.put(grant.ordinal(), result);</span>
+<span class="fc" id="L513">                totalCalls += result.calls();</span>
+                // A settled branch failure consumes its allowance, not the right of
+                // independently admitted branches to finish. Unknown stop kinds remain conservative.
+<span class="fc" id="L516">                stopped |= blocksFurtherWork(result.stopReason());</span>
+<span class="fc" id="L517">            }</span>
+<span class="fc bfc" id="L518" title="All 2 branches covered.">            if (stopped) { reason = &quot;INTERRUPTED&quot;; break; }</span>
+<span class="fc bfc" id="L519" title="All 2 branches covered.">            if (!missing.isEmpty()) { ready = List.copyOf(missing); break; }</span>
+<span class="fc" id="L520">            var frontier = new LinkedHashMap&lt;FunctionalHandoffPlanner.Boundary, List&lt;Edge&gt;&gt;();</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">            for (Work grant : wave) {</span>
+<span class="fc" id="L522">                var delivered = byOrdinal.get(grant.ordinal());</span>
+<span class="fc" id="L523">                int spent = delivered.calls(); calls -= spent; workItems -= spent;</span>
+<span class="fc bfc" id="L524" title="All 2 branches covered.">                for (var edge : delivered.result().edges())</span>
+<span class="fc bfc" id="L525" title="All 4 branches covered.">                    if (FunctionalHandoffPlanner.eligiblePredecessor(edge, plan.options().templates() != null</span>
+<span class="fc bfc" id="L526" title="All 2 branches covered.">                            &amp;&amp; plan.options().templates().searchesGaps())) {</span>
+<span class="fc bfc" id="L527" title="All 2 branches covered.">                        if (next &lt; focused) frontier.computeIfAbsent(FunctionalHandoffPlanner.boundary(edge.contribution(), false),</span>
+<span class="fc" id="L528">                                ignored -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+<span class="pc bpc" id="L529" title="2 of 4 branches missed.">                        if (plan.options().templates() != null &amp;&amp; plan.options().templates().searchesGaps()) reached.add(FunctionalHandoffPlanner.key(edge.contribution()));</span>
+                    }
+<span class="fc" id="L531">            }</span>
+<span class="fc bfc" id="L532" title="All 2 branches covered.">            if (!frontier.isEmpty()) {</span>
+                // Stable partition of unissued concrete work. Frozen ordinal and grant ownership never change.
+<span class="fc" id="L534">                var pending = Arrays.copyOfRange(order, next, focused);</span>
+<span class="fc" id="L535">                int first = next;</span>
+<span class="fc bfc" id="L536" title="All 4 branches covered.">                for (int id : pending) if (continuesFrontier(plan, id, frontier)) order[first++] = id;</span>
+<span class="fc bfc" id="L537" title="All 4 branches covered.">                for (int id : pending) if (!continuesFrontier(plan, id, frontier)) order[first++] = id;</span>
+            }
+<span class="fc" id="L539">        }</span>
+<span class="pc bpc" id="L540" title="3 of 8 branches missed.">        if (ready.isEmpty() &amp;&amp; next == taskLimit &amp;&amp; taskLimit &lt; plan.items().size() &amp;&amp; reason.equals(&quot;PENDING&quot;))</span>
+<span class="nc" id="L541">            reason = &quot;WORK_LIMIT&quot;;</span>
+<span class="pc bpc" id="L542" title="1 of 2 branches missed.">        if (checked.size() != byOrdinal.size()) throw new IllegalArgumentException(&quot;Result precedes its admitted work wave&quot;);</span>
+<span class="fc" id="L543">        return new Schedule(ready, Map.copyOf(checked), reason, totalCalls);</span>
+    }
+
+    private static boolean continuesFrontier(Plan plan, int ordinal, Map&lt;FunctionalHandoffPlanner.Boundary, List&lt;Edge&gt;&gt; frontier) {
+<span class="fc" id="L547">        Item item = plan.items().get(ordinal);</span>
+<span class="fc" id="L548">        var source = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex());</span>
+<span class="fc" id="L549">        var predecessors = frontier.get(FunctionalHandoffPlanner.boundary(source, true));</span>
+<span class="fc bfc" id="L550" title="All 4 branches covered.">        return predecessors != null &amp;&amp; predecessors.stream().anyMatch(edge -&gt; FunctionalHandoffPlanner.compatible(edge, source));</span>
+    }
+
+    private static boolean matchesPreparedEvidence(Plan plan, Edge edge) {
+<span class="fc" id="L554">        var origins = edge.evidence().preparedEvidence();</span>
+<span class="fc" id="L555">        var offered = RelationSearchProtocol.scopedHints(plan.options().preparedFocus(), edge.contribution().source().id(),</span>
+<span class="fc" id="L556">                edge.type(), edge.direction(), Set.of(edge.target().id()));</span>
+<span class="pc bpc" id="L557" title="1 of 2 branches missed.">        return offered.equals(origins.stream().map(PreparedEvidence::hypothesis).toList())</span>
+<span class="pc bpc" id="L558" title="1 of 2 branches missed.">                &amp;&amp; origins.stream().flatMap(origin -&gt; origin.applicability().stream()).allMatch(</span>
+<span class="pc bpc" id="L559" title="1 of 2 branches missed.">                        condition -&gt; condition.disposition() == Applicability.SATISFIED);</span>
+    }
+
+    private static void validateEvidence(Plan plan, WorkResult result) {
+<span class="fc" id="L563">        Item item = plan.items().get(result.work().ordinal());</span>
+<span class="fc" id="L564">        Intent intent = intent(plan, item);</span>
+<span class="fc bfc" id="L565" title="All 4 branches covered.">        Set&lt;Node&gt; candidates = item.directPeer() != null || RequirementRelationSearch.reviewsCandidates(plan.options()) ? Set.copyOf(intent.roots()) : null;</span>
+<span class="fc bfc" id="L566" title="All 2 branches covered.">        Set&lt;String&gt; candidateIds = candidates == null ? Set.of()</span>
+<span class="fc" id="L567">                : candidates.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());</span>
+<span class="fc bfc" id="L568" title="All 2 branches covered.">        for (Edge edge : result.result().edges()) {</span>
+<span class="pc bpc" id="L569" title="1 of 4 branches missed.">            if (candidates != null &amp;&amp; !candidates.contains(edge.target())</span>
+<span class="pc bpc" id="L570" title="2 of 4 branches missed.">                    || !edge.contribution().equals(intent.contribution()) || !edge.type().equals(item.type())</span>
+<span class="pc bpc" id="L571" title="1 of 4 branches missed.">                    || edge.direction() != item.direction() || !edge.target().root().equals(item.targetRoot().code())</span>
+<span class="pc bpc" id="L572" title="2 of 4 branches missed.">                    || edge.evidence().outcome() != Outcome.VERIFIED || !matchesPreparedEvidence(plan, edge))</span>
+<span class="fc" id="L573">                throw new IllegalArgumentException(&quot;Foreign relation evidence&quot;);</span>
+<span class="fc" id="L574">        }</span>
+<span class="fc bfc" id="L575" title="All 2 branches covered.">        for (Trace trace : result.result().trace()) {</span>
+<span class="pc bpc" id="L576" title="1 of 4 branches missed.">            if (candidates != null &amp;&amp; !candidateIds.contains(trace.targetId())</span>
+<span class="pc bpc" id="L577" title="1 of 4 branches missed.">                    || !trace.sourceId().equals(intent.contribution().source().id()) || !trace.type().equals(item.type())</span>
+<span class="pc bpc" id="L578" title="1 of 2 branches missed.">                    || trace.direction() != item.direction()) throw new IllegalArgumentException(&quot;Foreign relation trace&quot;);</span>
+<span class="fc" id="L579">        }</span>
+<span class="fc bfc" id="L580" title="All 2 branches covered.">        for (Unfinished unfinished : result.result().unfinished()) {</span>
+<span class="pc bpc" id="L581" title="1 of 4 branches missed.">            if (candidates != null &amp;&amp; !candidateIds.containsAll(unfinished.targets())</span>
+<span class="pc bpc" id="L582" title="1 of 4 branches missed.">                    || !unfinished.sourceId().equals(intent.contribution().source().id()) || !unfinished.type().equals(item.type())</span>
+<span class="pc bpc" id="L583" title="1 of 2 branches missed.">                    || unfinished.direction() != item.direction()) throw new IllegalArgumentException(&quot;Foreign unfinished relation&quot;);</span>
+<span class="fc" id="L584">        }</span>
+<span class="fc" id="L585">    }</span>
+
+    private static void required(String value) {
+<span class="pc bpc" id="L588" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) throw new IllegalArgumentException(&quot;Missing relation preparation identity&quot;);</span>
+<span class="fc" id="L589">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

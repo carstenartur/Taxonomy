@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GitAdministrativeEditionArchive.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.storage</a> &gt; <span class="el_source">GitAdministrativeEditionArchive.java</span></div><h1>GitAdministrativeEditionArchive.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.storage;
+
+import com.taxonomy.dto.AdministrativeEditionArchive;
+import com.taxonomy.dto.AdministrativeSourceLookup.Scope;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.eclipse.jgit.lib.*;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.treewalk.TreeWalk;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+import java.io.*;
+import java.util.*;
+
+/** Immutable imported records live on a dedicated ref in the selected repository/workspace/branch. */
+@Component
+public class GitAdministrativeEditionArchive implements AdministrativeEditionArchive {
+    private final DslGitRepositoryFactory repositories;
+    private final ObjectMapper mapper;
+    // Cache only immutable parsed content. Every read still checks current repository/ref reachability.
+<span class="fc" id="L23">    private final Map&lt;String,Edition&gt; snapshots = Collections.synchronizedMap(new LinkedHashMap&lt;&gt;(16,0.75f,true) {</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">        @Override protected boolean removeEldestEntry(Map.Entry&lt;String,Edition&gt; oldest) { return size() &gt; 8; }</span>
+    });
+    private static final String INDEX = &quot;catalogue.json&quot;;
+    private static final int MAX_INDEX_BYTES = 4 * 1024 * 1024;
+<span class="fc" id="L28">    public GitAdministrativeEditionArchive(DslGitRepositoryFactory repositories, ObjectMapper mapper) {</span>
+<span class="fc" id="L29">        this.repositories = repositories;</span>
+<span class="fc" id="L30">        this.mapper = mapper;</span>
+<span class="fc" id="L31">    }</span>
+
+    private DslGitRepository repository(Scope scope) {
+<span class="fc" id="L34">        return repositories.resolveRepository(new WorkspaceContext(scope.username(), scope.workspaceId(),</span>
+<span class="fc" id="L35">                scope.currentBranch(), scope.repositoryId()));</span>
+    }
+
+    private String ref(Scope context) {
+<span class="fc" id="L39">        return &quot;refs/administration/fim/&quot; + StableIdentityHash.sha256(mapper.writeValueAsString(</span>
+<span class="fc" id="L40">                Arrays.asList(context.repositoryId(), context.workspaceId(), context.currentBranch())));</span>
+    }
+
+    private ObjectId current(DslGitRepository storage, Scope context) throws IOException {
+<span class="fc" id="L44">        var ref = storage.readFreshRef(ref(context));</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        return ref == null ? ObjectId.zeroId() : ref.getObjectId();</span>
+    }
+
+    public String head(Scope context) throws IOException {
+<span class="fc" id="L49">        return current(repository(context), context).name();</span>
+    }
+
+    /** Recent source editions for interactive selection, newest first. Exact older pins remain readable. */
+    public List&lt;String&gt; recent(Scope context) throws IOException {
+<span class="fc" id="L54">        var storage = repository(context);</span>
+<span class="fc" id="L55">        var head = current(storage, context);</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        if (head.equals(ObjectId.zeroId())) return List.of();</span>
+<span class="fc" id="L57">        try (var walk = new RevWalk(storage.getGitRepository())) {</span>
+<span class="fc" id="L58">            var revisions = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L59">            var commit = walk.parseCommit(head);</span>
+<span class="pc bpc" id="L60" title="1 of 4 branches missed.">            while (commit != null &amp;&amp; revisions.size() &lt; 50) {</span>
+<span class="fc" id="L61">                revisions.add(commit.name());</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                commit = commit.getParentCount() == 0 ? null : walk.parseCommit(commit.getParent(0));</span>
+            }
+<span class="fc" id="L64">            return List.copyOf(revisions);</span>
+        }
+    }
+
+    public Edition read(String revision, Scope context) throws IOException {
+<span class="pc bpc" id="L69" title="2 of 4 branches missed.">        if (revision == null || !ObjectId.isId(revision)) throw unavailable();</span>
+<span class="fc" id="L70">        var storage = repository(context);</span>
+<span class="fc" id="L71">        var head = current(storage, context);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (head.equals(ObjectId.zeroId())) throw unavailable();</span>
+<span class="fc" id="L73">        var selected = ObjectId.fromString(revision);</span>
+<span class="fc" id="L74">        try (var walk = new RevWalk(storage.getGitRepository())) {</span>
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">            if (!head.equals(selected) &amp;&amp; !walk.isMergedInto(walk.parseCommit(selected), walk.parseCommit(head)))</span>
+<span class="nc" id="L76">                throw unavailable();</span>
+<span class="fc" id="L77">            storage.verifySnapshot(revision);</span>
+<span class="fc" id="L78">            var cached = snapshots.get(revision);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            if (cached != null) return cached;</span>
+<span class="fc" id="L80">            var commit = walk.parseCommit(selected);</span>
+<span class="fc" id="L81">            try (var path = TreeWalk.forPath(storage.getGitRepository(), INDEX, commit.getTree())) {</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                if (path == null) throw unavailable();</span>
+<span class="fc" id="L83">                var snapshot = mapper.readValue(storage.getGitRepository().open(path.getObjectId(0), Constants.OBJ_BLOB)</span>
+<span class="fc" id="L84">                        .getBytes(MAX_INDEX_BYTES), Snapshot.class);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                String previous = commit.getParentCount() == 0 ? ObjectId.zeroId().name() : commit.getParent(0).name();</span>
+<span class="fc" id="L86">                var edition = new Edition(previous, snapshot);</span>
+<span class="fc" id="L87">                snapshots.put(revision, edition);</span>
+<span class="fc" id="L88">                return edition;</span>
+            }
+<span class="pc" id="L90">        } catch (org.eclipse.jgit.errors.MissingObjectException | org.eclipse.jgit.errors.IncorrectObjectTypeException absent) {</span>
+<span class="nc" id="L91">            throw unavailable();</span>
+        }
+    }
+
+    @Override
+    public String append(String expectedHead, byte[] raw, Snapshot snapshot, Scope context) throws IOException {
+<span class="fc" id="L97">        var storage = repository(context);</span>
+<span class="fc" id="L98">        var repo = storage.getGitRepository();</span>
+<span class="fc" id="L99">        var head = ObjectId.fromString(expectedHead);</span>
+<span class="fc" id="L100">        var index = mapper.writeValueAsBytes(snapshot);</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (index.length &gt; MAX_INDEX_BYTES) throw new IllegalArgumentException(&quot;Administrative catalogue too large&quot;);</span>
+<span class="fc" id="L102">        try (var objects = repo.newObjectInserter()) {</span>
+<span class="fc" id="L103">            var tree = new TreeFormatter();</span>
+<span class="fc" id="L104">            tree.append(INDEX, FileMode.REGULAR_FILE, objects.insert(Constants.OBJ_BLOB, index));</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            var eira = snapshot.uploadFormat() == AdministrativeEditionArchive.UploadFormat.EIRA_XML;</span>
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">            tree.append(eira ? &quot;eira.xml&quot; : &quot;fim.json&quot;, FileMode.REGULAR_FILE, objects.insert(Constants.OBJ_BLOB, raw));</span>
+<span class="fc" id="L107">            var commit = new CommitBuilder();</span>
+<span class="fc" id="L108">            commit.setTreeId(objects.insert(tree));</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            if (!head.equals(ObjectId.zeroId())) commit.setParentId(head);</span>
+<span class="fc" id="L110">            var author = new PersonIdent(context.username(), &quot;catalogue-import@localhost&quot;);</span>
+<span class="fc" id="L111">            commit.setAuthor(author);</span>
+<span class="fc" id="L112">            commit.setCommitter(author);</span>
+<span class="fc" id="L113">            commit.setMessage(&quot;Import &quot; + snapshot.uploadFormat() + &quot; reference metadata &quot; + snapshot.uploadSha256());</span>
+<span class="fc" id="L114">            String ref = ref(context);</span>
+<span class="fc" id="L115">            storage.signCommit(commit, ref);</span>
+<span class="fc" id="L116">            var saved = objects.insert(commit);</span>
+<span class="fc" id="L117">            objects.flush();</span>
+<span class="fc" id="L118">            var update = repo.updateRef(ref);</span>
+<span class="fc" id="L119">            update.setExpectedOldObjectId(head);</span>
+<span class="fc" id="L120">            update.setNewObjectId(saved);</span>
+<span class="fc" id="L121">            var result = update.update();</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">            if (result != RefUpdate.Result.NEW &amp;&amp; result != RefUpdate.Result.FAST_FORWARD) throw conflict();</span>
+<span class="fc" id="L123">            return saved.name();</span>
+        }
+    }
+
+    private static ResponseStatusException conflict() {
+<span class="fc" id="L128">        return new ResponseStatusException(HttpStatus.CONFLICT, &quot;The administrative catalogue head changed&quot;);</span>
+    }
+    private static ResponseStatusException unavailable() {
+<span class="fc" id="L131">        return new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;Unknown administrative revision in the selected source&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

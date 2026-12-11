@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PdfReportLayout.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">PdfReportLayout.java</span></div><h1>PdfReportLayout.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
+
+import java.awt.Color;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Flowing A4 text with measured glyphs, grouped headings and deferred physical page numbers. */
+final class PdfReportLayout implements AutoCloseable {
+<span class="fc" id="L20">    static final float LEFT = 49, RIGHT = PDRectangle.A4.getWidth() - LEFT, WIDTH = RIGHT - LEFT;</span>
+<span class="fc" id="L21">    private static final float TOP = PDRectangle.A4.getHeight() - 64, BOTTOM = 64;</span>
+    private final Color background, ink, muted, accent;
+<span class="fc" id="L23">    private static final Color RULE = new Color(196, 209, 209);</span>
+    final PDDocument document;
+    private final PDFont regular, bold;
+    private final DiagramLanguage language;
+    private final String reference;
+<span class="fc" id="L28">    private final PDDocumentOutline outline = new PDDocumentOutline();</span>
+    private PDPage page;
+    private PDPageContentStream stream;
+    private float y;
+<span class="fc" id="L32">    private record Measure(String value, PDFont font, float size, float width) {}</span>
+    // Measured groups usually print immediately. Consume their line plans instead of wrapping twice.
+<span class="fc" id="L34">    private final Map&lt;Measure, List&lt;String&gt;&gt; pendingLines = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L35">    private record Section(String title, boolean fresh, float minimumRoom) {}</span>
+    private Section nextSection;
+    private PDPage sectionPage;
+    private String runningSection;
+    private String continued;
+
+<span class="fc" id="L41">    PdfReportLayout(PDDocument doc, PDFont regular, PDFont bold, DiagramLanguage language, String reference, ExportTheme theme) {</span>
+<span class="fc" id="L42">        background = Color.decode(theme.canvasBackground());</span>
+<span class="fc" id="L43">        ink = Color.decode(theme.canvasText(&quot;#1b2d36&quot;));</span>
+<span class="fc" id="L44">        muted = Color.decode(theme.canvasText(&quot;#425560&quot;));</span>
+<span class="fc" id="L45">        accent = Color.decode(theme.canvasText(&quot;#116264&quot;));</span>
+<span class="fc" id="L46">        this.document = doc;</span>
+<span class="fc" id="L47">        this.regular = regular;</span>
+<span class="fc" id="L48">        this.bold = bold;</span>
+<span class="fc" id="L49">        this.language = language;</span>
+<span class="fc" id="L50">        this.reference = reference;</span>
+<span class="fc" id="L51">        doc.getDocumentCatalog().setDocumentOutline(outline);</span>
+<span class="fc" id="L52">    }</span>
+
+    void newPage() throws IOException {
+<span class="fc" id="L55">        close();</span>
+<span class="fc" id="L56">        page = new PDPage(PDRectangle.A4);</span>
+<span class="fc" id="L57">        document.addPage(page);</span>
+<span class="fc" id="L58">        stream = new PDPageContentStream(document, page);</span>
+<span class="fc" id="L59">        stream.setNonStrokingColor(background);</span>
+<span class="fc" id="L60">        stream.addRect(0, 0, PDRectangle.A4.getWidth(), PDRectangle.A4.getHeight());</span>
+<span class="fc" id="L61">        stream.fill();</span>
+<span class="fc" id="L62">        label(LEFT, TOP + 28, &quot;Taxonomy&quot;, bold, 9.2f, accent);</span>
+<span class="pc bpc" id="L63" title="1 of 4 branches missed.">        if (reference != null &amp;&amp; !reference.isBlank()) {</span>
+<span class="fc" id="L64">            String head = PdfDiagramText.wrap(reference, regular, 9.2f, WIDTH - 125, 1).getFirst();</span>
+<span class="fc" id="L65">            label(RIGHT - PdfDiagramText.width(regular, 9.2f, head), TOP + 28, head, regular, 9.2f, muted);</span>
+        }
+<span class="fc" id="L67">        line(LEFT, TOP + 17, RIGHT, TOP + 17, RULE, .7f);</span>
+<span class="fc" id="L68">        y = TOP;</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (continued != null) {</span>
+<span class="fc" id="L70">            String marker = continued + language.text(&quot; (continued)&quot;, &quot; (Fortsetzung)&quot;);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            for (String part : PdfDiagramText.wrap(marker, bold, 10, WIDTH, 2)) {</span>
+<span class="fc" id="L72">                label(LEFT, y - 10, part, bold, 10, muted);</span>
+<span class="fc" id="L73">                y -= 14;</span>
+<span class="fc" id="L74">            }</span>
+<span class="fc" id="L75">            y -= 5;</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        } else if (runningSection != null) {</span>
+<span class="fc" id="L77">            label(LEFT, y - 10, runningSection + language.text(&quot; (continued)&quot;, &quot; (Fortsetzung)&quot;), bold, 10, accent);</span>
+<span class="fc" id="L78">            y -= 23;</span>
+        }
+<span class="fc" id="L80">    }</span>
+
+<span class="fc" id="L82">    void space(float height) { y -= height; }</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">    float remaining() { return stream == null ? 0 : y - BOTTOM; }</span>
+<span class="fc" id="L84">    float y() { return y; }</span>
+<span class="fc" id="L85">    PDPage page() { return page; }</span>
+<span class="fc" id="L86">    PDPageContentStream stream() { return stream; }</span>
+
+    void ensure(float amount) throws IOException {
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (nextSection != null) {</span>
+            // The first content block supplies its real keep-together height before we paint the heading.
+<span class="fc" id="L91">            var section = nextSection;</span>
+<span class="fc" id="L92">            nextSection = null;</span>
+<span class="fc" id="L93">            float heading = 9 + 24 * measure(section.title(), bold, 18, WIDTH).size() + 7;</span>
+<span class="fc bfc" id="L94" title="All 6 branches covered.">            if (section.fresh() || stream == null || remaining() &lt; Math.max(section.minimumRoom(), heading + amount))</span>
+<span class="fc" id="L95">                newPage();</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            if (!section.fresh()) space(9);</span>
+<span class="fc" id="L97">            sectionPage = page;</span>
+<span class="fc" id="L98">            bookmark(section.title());</span>
+<span class="fc" id="L99">            wrapped(section.title(), bold, 18, 24, ink, LEFT, WIDTH);</span>
+<span class="fc" id="L100">            runningSection = section.title();</span>
+<span class="fc" id="L101">            space(7);</span>
+        }
+<span class="pc bpc" id="L103" title="1 of 4 branches missed.">        if (stream == null || remaining() &lt; amount) newPage();</span>
+<span class="fc" id="L104">    }</span>
+
+    private List&lt;String&gt; measure(String value, PDFont font, float size, float width) throws IOException {
+<span class="fc" id="L107">        var key = new Measure(value, font, size, width);</span>
+<span class="fc" id="L108">        var lines = pendingLines.get(key);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        if (lines == null) {</span>
+<span class="fc" id="L110">            lines = PdfDiagramText.wrapParagraphs(value, font, size, width);</span>
+<span class="fc" id="L111">            pendingLines.put(key, lines);</span>
+        }
+<span class="fc" id="L113">        return lines;</span>
+    }
+    private List&lt;String&gt; takeLines(String value, PDFont font, float size, float width) throws IOException {
+<span class="fc" id="L116">        var planned = pendingLines.remove(new Measure(value, font, size, width));</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        return planned == null ? PdfDiagramText.wrapParagraphs(value, font, size, width) : planned;</span>
+    }
+
+<span class="fc" id="L120">    void primary(String value) throws IOException { wrapped(value, bold, 26, 33, ink, LEFT, WIDTH); space(5); }</span>
+
+<span class="fc" id="L122">    void eyebrow(String value) throws IOException { wrapped(value, bold, 10, 15, accent, LEFT, WIDTH); space(3); }</span>
+
+    private void section(Section section) throws IOException {
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">        if (nextSection != null) ensure(0);</span>
+<span class="fc" id="L126">        continued = null;</span>
+<span class="fc" id="L127">        runningSection = null;</span>
+<span class="fc" id="L128">        nextSection = section;</span>
+<span class="fc" id="L129">    }</span>
+
+<span class="fc" id="L131">    void section(String title, boolean fresh) throws IOException { section(new Section(title, fresh, 86)); }</span>
+
+<span class="fc" id="L133">    void section(String title, float minimumRoom) throws IOException { section(new Section(title, false, minimumRoom)); }</span>
+
+<span class="fc" id="L135">    PDPage sectionPage() { return sectionPage; }</span>
+
+<span class="fc" id="L137">    record PrintedLine(PDPage page, int pageNumber, float x, float top, float size, PDFont font, String text) {</span>
+<span class="fc" id="L138">        float width(String value) throws IOException { return PdfDiagramText.width(font, size, value); }</span>
+    }
+    @FunctionalInterface
+    interface LineAction { void accept(PrintedLine line) throws IOException; }
+
+    void entry(String title, String identifier, LineAction action) throws IOException {
+<span class="fc" id="L144">        entry(title, identifier, 0, action);</span>
+<span class="fc" id="L145">    }</span>
+
+    void entry(String title, String identifier, float groupRoom, LineAction action) throws IOException {
+<span class="fc" id="L148">        continued = null;</span>
+<span class="fc" id="L149">        int titleLines = measure(title, bold, 13.2f, WIDTH).size();</span>
+<span class="fc" id="L150">        ensure(Math.max(groupRoom, Math.min(165, 57 + titleLines * 18)));</span>
+<span class="fc" id="L151">        line(LEFT, y - 2, RIGHT, y - 2, RULE, .55f);</span>
+<span class="fc" id="L152">        space(11);</span>
+<span class="fc" id="L153">        wrapped(title, bold, 13.2f, 18, ink, LEFT, WIDTH, action);</span>
+<span class="fc" id="L154">        continued = identifier;</span>
+<span class="fc" id="L155">    }</span>
+
+<span class="fc" id="L157">    void finishEntry() { continued = null; space(9); }</span>
+
+<span class="fc" id="L159">    void body(String value) throws IOException { paragraph(value, false); }</span>
+    void body(String value, LineAction action) throws IOException {
+<span class="fc" id="L161">        wrapped(value, regular, 10.5f, 15.5f, ink, LEFT, WIDTH, action);</span>
+<span class="fc" id="L162">        space(6);</span>
+<span class="fc" id="L163">    }</span>
+
+<span class="fc" id="L165">    void caption(String value) throws IOException { caption(value, null); }</span>
+
+    void caption(String value, LineAction action) throws IOException {
+<span class="pc bpc" id="L168" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) return;</span>
+<span class="fc" id="L169">        wrapped(value, regular, 9.4f, 14, muted, LEFT, WIDTH, action);</span>
+<span class="fc" id="L170">        space(3);</span>
+<span class="fc" id="L171">    }</span>
+    void field(String name, String value) throws IOException {
+<span class="pc bpc" id="L173" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) return;</span>
+<span class="fc" id="L174">        ensure(32);</span>
+<span class="fc" id="L175">        wrapped(name, bold, 9.4f, 13.8f, accent, LEFT, WIDTH);</span>
+<span class="fc" id="L176">        paragraph(value, false);</span>
+<span class="fc" id="L177">    }</span>
+    float itemHeight(PdfSnapshotEvidence.Item item) throws IOException {
+<span class="pc bpc" id="L179" title="2 of 4 branches missed.">        float label = item.label() == null || item.label().isBlank() ? 0</span>
+<span class="fc" id="L180">                : 13.8f * measure(item.label(), bold, 9.4f, WIDTH).size();</span>
+<span class="fc" id="L181">        return label + 15.5f * measure(item.text(), regular, 10.5f,</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">                WIDTH - (item.quotation() ? 13 : 0)).size() + 6;</span>
+    }
+    float captionHeight(String value) throws IOException {
+<span class="fc" id="L185">        return 14 * measure(value, regular, 9.4f, WIDTH).size() + 3;</span>
+    }
+    void item(PdfSnapshotEvidence.Item item) throws IOException {
+<span class="pc bpc" id="L188" title="2 of 4 branches missed.">        if (item.text() == null || item.text().isBlank()) return;</span>
+<span class="pc bpc" id="L189" title="2 of 4 branches missed.">        if (item.label() != null &amp;&amp; !item.label().isBlank()) {</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">            int bodyLines = measure(item.text(), regular, 10.5f, WIDTH - (item.quotation() ? 13 : 0)).size();</span>
+<span class="fc" id="L191">            ensure(17 + Math.min(bodyLines, 6) * 15.5f);</span>
+<span class="fc" id="L192">            wrapped(item.label(), bold, 9.4f, 13.8f, accent, LEFT, WIDTH);</span>
+        }
+<span class="fc" id="L194">        paragraph(item.text(), item.quotation());</span>
+<span class="fc" id="L195">    }</span>
+    float pairHeight(String name, String value) throws IOException {
+<span class="fc bfc" id="L197" title="All 4 branches covered.">        if (value == null || value.isBlank()) return 0;</span>
+<span class="fc" id="L198">        return 4 + 15 * Math.max(measure(name, bold, 9.5f, 134).size(),</span>
+<span class="fc" id="L199">                measure(value, regular, 10, WIDTH - 146).size());</span>
+    }
+    void paired(String name, String value) throws IOException {
+<span class="fc bfc" id="L202" title="All 4 branches covered.">        if (value == null || value.isBlank()) return;</span>
+<span class="fc" id="L203">        float column = 146;</span>
+<span class="fc" id="L204">        var key = takeLines(name, bold, 9.5f, column - 12);</span>
+<span class="fc" id="L205">        var vals = takeLines(value, regular, 10, WIDTH - column);</span>
+<span class="fc" id="L206">        int count = Math.max(key.size(), vals.size());</span>
+<span class="fc" id="L207">        ensure(Math.min(count, 2) * 15 + 4);</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        for (int i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L209">            ensure(15);</span>
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">            if (i &lt; key.size()) label(LEFT, y - 10, key.get(i), bold, 9.5f, muted);</span>
+<span class="pc bpc" id="L211" title="1 of 4 branches missed.">            if (i &lt; vals.size() &amp;&amp; !vals.get(i).isBlank()) label(LEFT + column, y - 10, vals.get(i), regular, 10, ink);</span>
+<span class="fc" id="L212">            space(15);</span>
+        }
+<span class="fc" id="L214">        space(4);</span>
+<span class="fc" id="L215">    }</span>
+
+    private void paragraph(String value, boolean quote) throws IOException {
+<span class="pc bpc" id="L218" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) return;</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        float start = quote ? LEFT + 13 : LEFT;</span>
+<span class="fc" id="L220">        wrapped(value, regular, 10.5f, 15.5f, ink, start, RIGHT - start);</span>
+<span class="fc" id="L221">        space(6);</span>
+<span class="fc" id="L222">    }</span>
+
+    private void wrapped(String value, PDFont font, float size, float leading, Color color,
+                         float x, float width) throws IOException {
+<span class="fc" id="L226">        wrapped(value, font, size, leading, color, x, width, null);</span>
+<span class="fc" id="L227">    }</span>
+
+    private void wrapped(String value, PDFont font, float size, float leading, Color color,
+                         float x, float width, LineAction action) throws IOException {
+<span class="fc" id="L231">        List&lt;String&gt; lines = takeLines(value, font, size, width);</span>
+<span class="fc" id="L232">        int i = 0;</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        while (i &lt; lines.size()) {</span>
+<span class="fc" id="L234">            int left = lines.size() - i;</span>
+<span class="fc" id="L235">            ensure(Math.min(left, 2) * leading);</span>
+<span class="fc" id="L236">            int count = Math.min(left, (int)(remaining() / leading));</span>
+<span class="pc bpc" id="L237" title="1 of 4 branches missed.">            if (left - count == 1 &amp;&amp; count &gt;= 3) count--;</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">            if (x &gt; LEFT) line(LEFT + 2, y - 1, LEFT + 2, y - count * leading + 2, RULE, 1.8f);</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">            for (int last = i + count; i &lt; last; i++) {</span>
+<span class="fc" id="L240">                String text = lines.get(i);</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">                if (!text.isBlank()) {</span>
+<span class="fc" id="L242">                    label(x, y - size, text, font, size, color);</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">                    if (action != null) action.accept(new PrintedLine(page, document.getNumberOfPages(), x, y, size, font, text));</span>
+                }
+<span class="fc" id="L245">                space(leading);</span>
+            }
+<span class="fc" id="L247">        }</span>
+<span class="fc" id="L248">    }</span>
+    void underline(float start, float end, PrintedLine text) throws IOException {
+<span class="fc" id="L250">        float baseline = text.top() - text.size() - 1.8f;</span>
+<span class="fc" id="L251">        line(start, baseline, end, baseline, accent, .55f);</span>
+<span class="fc" id="L252">    }</span>
+
+<span class="fc" id="L254">    PDFont regularFont() { return regular; }</span>
+
+    private void bookmark(String name) {
+<span class="fc" id="L257">        var dest = new PDPageFitDestination();</span>
+<span class="fc" id="L258">        dest.setPage(page);</span>
+<span class="fc" id="L259">        var item = new PDOutlineItem();</span>
+<span class="fc" id="L260">        item.setTitle(name);</span>
+<span class="fc" id="L261">        item.setDestination(dest);</span>
+<span class="fc" id="L262">        outline.addLast(item);</span>
+<span class="fc" id="L263">    }</span>
+    private void line(float x, float ya, float x2, float y2, Color color, float weight) throws IOException {
+<span class="fc" id="L265">        stream.setStrokingColor(color);</span>
+<span class="fc" id="L266">        stream.setLineWidth(weight);</span>
+<span class="fc" id="L267">        stream.moveTo(x, ya); stream.lineTo(x2, y2); stream.stroke();</span>
+<span class="fc" id="L268">    }</span>
+    private void label(float x, float baseline, String value, PDFont font, float size, Color color) throws IOException {
+<span class="pc bpc" id="L270" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) return;</span>
+<span class="fc" id="L271">        stream.beginText(); stream.setNonStrokingColor(color); stream.setFont(font, size);</span>
+<span class="fc" id="L272">        stream.newLineAtOffset(x, baseline);</span>
+<span class="fc" id="L273">        stream.showText(PdfDiagramText.printable(value, font));</span>
+<span class="fc" id="L274">        stream.endText();</span>
+<span class="fc" id="L275">    }</span>
+    void numberPages() throws IOException {
+<span class="fc" id="L277">        close();</span>
+<span class="fc" id="L278">        int number = 0, total = document.getNumberOfPages();</span>
+<span class="fc bfc" id="L279" title="All 2 branches covered.">        for (PDPage sheet : document.getPages()) {</span>
+<span class="fc" id="L280">            stream = new PDPageContentStream(document, sheet, PDPageContentStream.AppendMode.APPEND, true, true);</span>
+<span class="fc" id="L281">            float end = sheet.getMediaBox().getWidth() - LEFT;</span>
+<span class="fc" id="L282">            line(LEFT, 49, end, 49, RULE, .55f);</span>
+<span class="fc" id="L283">            String folio = language.text(&quot;Page &quot;, &quot;Seite &quot;) + (++number) + language.text(&quot; of &quot;, &quot; von &quot;) + total;</span>
+<span class="fc" id="L284">            label(LEFT, 34, language.text(&quot;Architecture report&quot;, &quot;Architekturbericht&quot;), regular, 9.2f, muted);</span>
+<span class="fc" id="L285">            label(end - PdfDiagramText.width(regular, 9.2f, folio), 34, folio, regular, 9.2f, muted);</span>
+<span class="fc" id="L286">            close();</span>
+<span class="fc" id="L287">        }</span>
+<span class="fc" id="L288">    }</span>
+    @Override public void close() throws IOException {
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        if (stream != null) { stream.close(); stream = null; }</span>
+<span class="fc" id="L291">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureReport.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">ArchitectureReport.java</span></div><h1>ArchitectureReport.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Bundles all architecture analysis results into a single exportable report.
+ * This DTO aggregates data from existing services:
+ * {@link RequirementArchitectureView}, {@link GapAnalysisView},
+ * {@link PatternDetectionView}, {@link ArchitectureRecommendation},
+ * and provisional {@link RelationProposalDto}s.
+ */
+public class ArchitectureReport {
+    private RequirementEvidenceRegister requirementEvidence;
+<span class="fc" id="L19">    public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }</span>
+<span class="fc" id="L20">    public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }</span>
+
+
+    /** Model, catalogue, scope and profile recorded by the retained analysis. */
+    private AnalysisModelBinding modelBinding;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L26">    public AnalysisModelBinding getModelBinding() { return modelBinding; }</span>
+<span class="fc" id="L27">    public void setModelBinding(AnalysisModelBinding value) { modelBinding = value; }</span>
+
+    private Long requirementVersionId;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L31">    public Long getRequirementVersionId() { return requirementVersionId; }</span>
+<span class="fc" id="L32">    public void setRequirementVersionId(Long value) { requirementVersionId = value; }</span>
+
+    private AnalysisScope analysisScope;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L36">    public AnalysisScope getAnalysisScope() { return analysisScope; }</span>
+<span class="fc" id="L37">    public void setAnalysisScope(AnalysisScope value) { analysisScope = value; }</span>
+
+    private String businessText;
+    private Instant generatedAt;
+    private Map&lt;String, Double&gt; scores;
+    private Map&lt;String, String&gt; nodeReasons;
+    private String languageTag;
+<span class="fc" id="L44">    private List&lt;String&gt; analysisNotes = List.of();</span>
+
+    /** Qualifications and open questions supplied with a retained partial report. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+<span class="fc" id="L48">    public List&lt;String&gt; getAnalysisNotes() { return analysisNotes; }</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">    public void setAnalysisNotes(List&lt;String&gt; value) { analysisNotes = value == null ? List.of() : List.copyOf(value); }</span>
+<span class="fc" id="L50">    private Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments = Map.of();</span>
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+<span class="fc" id="L53">    public Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; getNodeAssessments() { return nodeAssessments; }</span>
+
+    public void setNodeAssessments(Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; values) {
+<span class="fc" id="L56">        nodeAssessments = RequirementNodeAssessment.immutableMap(values);</span>
+<span class="fc" id="L57">    }</span>
+
+<span class="fc" id="L59">    private List&lt;SiblingAssessmentReview&gt; siblingAssessmentReviews = List.of();</span>
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+<span class="fc" id="L61">    public List&lt;SiblingAssessmentReview&gt; getSiblingAssessmentReviews() { return siblingAssessmentReviews; }</span>
+    public void setSiblingAssessmentReviews(List&lt;SiblingAssessmentReview&gt; reviews) {
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        siblingAssessmentReviews = reviews == null ? List.of() : reviews.stream().distinct().toList();</span>
+<span class="fc" id="L64">    }</span>
+
+    private AnalysisCoverage analysisCoverage;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public AnalysisCoverage getAnalysisCoverage() {
+<span class="fc bfc" id="L69" title="All 4 branches covered.">        return analysisCoverage != null || architectureView == null ? analysisCoverage : architectureView.getAnalysisCoverage();</span>
+    }
+<span class="fc" id="L71">    public void setAnalysisCoverage(AnalysisCoverage value) { analysisCoverage = value; }</span>
+
+    private RequirementArchitectureView architectureView;
+    private GapAnalysisView gapAnalysis;
+    private PatternDetectionView patternDetection;
+    private ArchitectureRecommendation recommendation;
+    /** Retained completion/partial/skipped semantics, absent for a legacy recomputed report. */
+    private AnalysisCopilotResult copilot;
+<span class="fc" id="L79">    private List&lt;RelationProposalDto&gt; pendingProposals = new ArrayList&lt;&gt;();</span>
+    private String mermaidDiagram;
+
+    /** Git commit provenance and projection/index freshness metadata. */
+    private ViewContext viewContext;
+
+<span class="fc" id="L85">    public ArchitectureReport() {</span>
+<span class="fc" id="L86">        this.generatedAt = Instant.now();</span>
+<span class="fc" id="L87">    }</span>
+
+    // ── Getters / Setters ─────────────────────────────────────────────────────
+
+<span class="fc" id="L91">    public String getBusinessText() { return businessText; }</span>
+<span class="fc" id="L92">    public void setBusinessText(String businessText) { this.businessText = businessText; }</span>
+
+<span class="fc" id="L94">    public Instant getGeneratedAt() { return generatedAt; }</span>
+<span class="fc" id="L95">    public void setGeneratedAt(Instant generatedAt) { this.generatedAt = generatedAt; }</span>
+
+<span class="fc" id="L97">    public Map&lt;String, Double&gt; getScores() { return scores; }</span>
+<span class="fc" id="L98">    public void setScores(Map&lt;String, Double&gt; scores) { this.scores = scores; }</span>
+
+    /** Recorded explanations, keyed by original node code. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+<span class="fc" id="L102">    public Map&lt;String, String&gt; getNodeReasons() { return nodeReasons; }</span>
+    public void setNodeReasons(Map&lt;String, String&gt; value) {
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        nodeReasons = value == null ? null : Collections.unmodifiableMap(new LinkedHashMap&lt;&gt;(value));</span>
+<span class="fc" id="L105">    }</span>
+
+    /** Recorded analysis content language. Missing historical language stays absent. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+<span class="fc" id="L109">    public String getLanguageTag() { return languageTag; }</span>
+<span class="fc" id="L110">    public void setLanguageTag(String value) { languageTag = value; }</span>
+
+    private boolean candidateReview;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+<span class="fc" id="L115">    public boolean isCandidateReview() { return candidateReview; }</span>
+<span class="fc" id="L116">    public void setCandidateReview(boolean candidateReview) { this.candidateReview = candidateReview; }</span>
+
+<span class="fc" id="L118">    public RequirementArchitectureView getArchitectureView() { return architectureView; }</span>
+<span class="fc" id="L119">    public void setArchitectureView(RequirementArchitectureView architectureView) { this.architectureView = architectureView; }</span>
+
+<span class="fc" id="L121">    public GapAnalysisView getGapAnalysis() { return gapAnalysis; }</span>
+<span class="fc" id="L122">    public void setGapAnalysis(GapAnalysisView gapAnalysis) { this.gapAnalysis = gapAnalysis; }</span>
+
+<span class="fc" id="L124">    public PatternDetectionView getPatternDetection() { return patternDetection; }</span>
+<span class="fc" id="L125">    public void setPatternDetection(PatternDetectionView patternDetection) { this.patternDetection = patternDetection; }</span>
+
+<span class="fc" id="L127">    public ArchitectureRecommendation getRecommendation() { return recommendation; }</span>
+<span class="fc" id="L128">    public void setRecommendation(ArchitectureRecommendation recommendation) { this.recommendation = recommendation; }</span>
+
+<span class="fc" id="L130">    public AnalysisCopilotResult getCopilot() { return copilot; }</span>
+<span class="fc" id="L131">    public void setCopilot(AnalysisCopilotResult copilot) { this.copilot = copilot; }</span>
+
+<span class="fc" id="L133">    public List&lt;RelationProposalDto&gt; getPendingProposals() { return pendingProposals; }</span>
+<span class="fc" id="L134">    public void setPendingProposals(List&lt;RelationProposalDto&gt; pendingProposals) { this.pendingProposals = pendingProposals; }</span>
+
+<span class="fc" id="L136">    public String getMermaidDiagram() { return mermaidDiagram; }</span>
+<span class="fc" id="L137">    public void setMermaidDiagram(String mermaidDiagram) { this.mermaidDiagram = mermaidDiagram; }</span>
+
+<span class="fc" id="L139">    public ViewContext getViewContext() { return viewContext; }</span>
+<span class="fc" id="L140">    public void setViewContext(ViewContext viewContext) { this.viewContext = viewContext; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

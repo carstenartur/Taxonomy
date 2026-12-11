@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PreviewRequirementUseCase.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">PreviewRequirementUseCase.java</span></div><h1>PreviewRequirementUseCase.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
+import com.taxonomy.analysis.service.AnalysisRuntimeSettings;
+import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex;
+import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
+import com.taxonomy.dto.AnalysisMode;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.CatalogueAnalysisPreview;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Request;
+import com.taxonomy.workspace.service.WorkspaceResolver;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Set;
+
+/** The host exposes this use case only when both analysis and architecture admission are installed. */
+@Service
+@Lazy
+public class PreviewRequirementUseCase {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
+
+    private final AnalysisAdmissionModelPort models;
+    private final WorkspaceResolver workspaces;
+    private final AnalysisRuntimeSettings settings;
+    private final RetainedCataloguePreview catalogues;
+    private final CataloguePreviewRelationIndex relationships;
+
+    public PreviewRequirementUseCase(AnalysisAdmissionModelPort models, WorkspaceResolver workspaces,
+                                     AnalysisRuntimeSettings settings, RetainedCataloguePreview catalogues,
+<span class="fc" id="L35">                                     CataloguePreviewRelationIndex relationships) {</span>
+<span class="fc" id="L36">        this.models = models;</span>
+<span class="fc" id="L37">        this.workspaces = workspaces;</span>
+<span class="fc" id="L38">        this.settings = settings;</span>
+<span class="fc" id="L39">        this.catalogues = catalogues;</span>
+<span class="fc" id="L40">        this.relationships = relationships;</span>
+<span class="fc" id="L41">    }</span>
+
+    public CatalogueAnalysisPreview preview(Request request) {
+<span class="fc" id="L44">        requireText(request);</span>
+<span class="fc" id="L45">        var selection = admit(request);</span>
+<span class="fc" id="L46">        String text = request.businessText();</span>
+<span class="fc" id="L47">        var ranking = com.taxonomy.dto.RequirementDutyHints.scope(text).call(() -&gt; {</span>
+<span class="fc" id="L48">            var retrieve = selection.catalogue().interactiveQueries(text, selection.roots());</span>
+<span class="fc" id="L49">            if (com.taxonomy.dto.CandidateRetrievalPlan.sourceSpans(text,</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                    com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY).size() &lt;= 1) return retrieve.apply(text);</span>
+<span class="fc" id="L51">            return PassageCandidateRanking.capture(text, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT,</span>
+<span class="fc" id="L52">                    retrieve).ranking();</span>
+        });
+<span class="fc" id="L54">        var binding = selection.binding();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        var fragments = request.architectureFragments() ? selection.catalogue().prepareFragments(text, binding) : null;</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        var seeds = fragments != null ? fragments.augmentForFragments(</span>
+<span class="fc" id="L57">                ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT) : ranking;</span>
+<span class="fc" id="L58">        var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)</span>
+<span class="fc" id="L59">                .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());</span>
+<span class="fc" id="L60">        String edition = com.taxonomy.dto.CatalogueElementOrigin.revision(binding);</span>
+<span class="fc" id="L61">        preview = preview.withCatalogueTerms(node -&gt; selection.catalogue().catalogueOrigin(node.code(), node.taxonomyRoot(), edition),</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                node -&gt; node.architectureCandidate() ? selection.catalogue().catalogueTerm(node.code(), node.taxonomyRoot()) : null)</span>
+<span class="fc" id="L63">                .withResponsibilities(binding.responsibilities());</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if (request.publicAdministrationRevision() != null)</span>
+<span class="fc" id="L65">            preview = preview.withAdministrativeSources(request.publicAdministrationRevision(),</span>
+<span class="fc" id="L66">                    administrativeCatalogue.search(request.publicAdministrationRevision(), text, selection.workspace()));</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (fragments == null) return preview;</span>
+<span class="fc" id="L68">        var codes = preview.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)</span>
+<span class="fc" id="L69">                .map(CatalogueAnalysisPreview.Node::code).collect(java.util.stream.Collectors.toSet());</span>
+<span class="fc" id="L70">        return preview.withArchitectureFragments(fragments.architectureFragments(codes, preview.relationships()));</span>
+    }
+
+    public void prepare(Request request) {
+<span class="fc" id="L74">        admit(request).catalogue().prepare();</span>
+<span class="fc" id="L75">    }</span>
+
+    private void requireText(Request request) {
+<span class="pc bpc" id="L78" title="2 of 6 branches missed.">        if (request == null || request.businessText() == null || request.businessText().isBlank()</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">                || request.businessText().length() &gt; AiPromptBudgetPolicy.businessTextLimit(settings)) {</span>
+<span class="fc" id="L80">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;A requirement within the configured length limit is required&quot;);</span>
+        }
+<span class="fc" id="L82">    }</span>
+
+<span class="fc" id="L84">    record ExplanationSource(AnalysisModelBinding binding, com.taxonomy.workspace.service.WorkspaceContext workspace,</span>
+                             java.util.List&lt;com.taxonomy.catalog.model.TaxonomyNode&gt; path) { }
+
+    /** Resolve every path element from the exact preview generation; no current global catalogue fallback. */
+    ExplanationSource explanationSource(Request request, String expectedCatalogueRevision, String nodeCode) {
+<span class="fc" id="L89">        requireText(request);</span>
+<span class="pc bpc" id="L90" title="3 of 6 branches missed.">        if (expectedCatalogueRevision == null || expectedCatalogueRevision.isBlank()</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                || nodeCode == null || nodeCode.isBlank()</span>
+<span class="pc bpc" id="L92" title="3 of 4 branches missed.">                || request.expectedCommit() == null &amp;&amp; request.expectedSemanticRevision() == null)</span>
+<span class="nc" id="L93">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;The preview node and its source revision are required&quot;);</span>
+<span class="fc" id="L94">        var selection = admit(request);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        if (!expectedCatalogueRevision.equals(selection.binding().analysisCatalogueRevision()))</span>
+<span class="fc" id="L96">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;The preview catalogue has changed&quot;);</span>
+<span class="fc" id="L97">        var nodes = new java.util.HashMap&lt;String, com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node&gt;();</span>
+<span class="fc" id="L98">        selection.catalogue().snapshots().stream().filter(root -&gt; selection.roots().contains(root.rootCode()))</span>
+<span class="fc" id="L99">                .forEach(root -&gt; root.nodes().forEach(node -&gt; nodes.put(node.code(), node)));</span>
+<span class="fc" id="L100">        var node = nodes.get(nodeCode);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (node == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;The node is outside the preview scope&quot;);</span>
+<span class="fc" id="L102">        var path = new java.util.ArrayList&lt;com.taxonomy.catalog.model.TaxonomyNode&gt;();</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        while (node != null) {</span>
+<span class="fc" id="L104">            path.addFirst(node.detached());</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">            node = node.parentCode() == null ? null : nodes.get(node.parentCode());</span>
+        }
+<span class="fc" id="L107">        return new ExplanationSource(selection.binding(), selection.workspace(), java.util.List.copyOf(path));</span>
+    }
+
+<span class="fc" id="L110">    private record Selection(AnalysisModelBinding binding, Set&lt;String&gt; roots, RetainedCataloguePreview.Selection catalogue,</span>
+                             CataloguePreviewRelationIndex.Selection relationships, boolean publishedCheckpoint,
+                             com.taxonomy.workspace.service.WorkspaceContext workspace) { }
+
+    private Selection admit(Request request) {
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">        if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;A preview selection is required&quot;);</span>
+<span class="fc" id="L116">        var workspace = workspaces.resolveUnambiguousContextForRead();</span>
+<span class="fc" id="L117">        var modelScope = new AnalysisScope(Set.of(), AnalysisMode.FULL, request.architectureFragments());</span>
+<span class="fc" id="L118">        var admitted = models.capturePreview(workspace, request.expectedCommit(), request.expectedSemanticRevision(), modelScope);</span>
+<span class="fc" id="L119">        var binding = AnalysisRequestModelAdmission.requireExpected(admitted.binding(), request.expectedCommit(),</span>
+<span class="fc" id="L120">                request.expectedSemanticRevision());</span>
+<span class="fc" id="L121">        String revision = AdmittedCatalogue.revision(binding);</span>
+<span class="fc" id="L122">        var source = AdmittedCatalogue.previewSource(binding, workspace);</span>
+        AnalysisScope scope;
+        try {
+<span class="fc" id="L125">            scope = new AnalysisScope(request.taxonomyRoots(), AnalysisMode.TAXONOMIES_ONLY);</span>
+<span class="fc" id="L126">            scope.validateRoots(binding.rootCodes());</span>
+<span class="fc" id="L127">        } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L128">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);</span>
+<span class="fc" id="L129">        }</span>
+        try {
+<span class="fc" id="L131">            var catalogue = catalogues.open(source, revision);</span>
+<span class="fc" id="L132">            var relationIndex = relationships.open(binding, catalogue.snapshots(), admitted.projectRelations());</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            return new Selection(binding, scope.taxonomyRoots().isEmpty() ? binding.rootCodes() : scope.taxonomyRoots(), catalogue, relationIndex, admitted.publishedCheckpoint(), workspace);</span>
+<span class="fc" id="L134">        } catch (IllegalArgumentException | IllegalStateException unavailable) {</span>
+<span class="fc" id="L135">            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, &quot;The retained catalogue is unavailable&quot;, unavailable);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReportGlossary.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ReportGlossary.java</span></div><h1>ReportGlossary.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.ArchitectureReport;
+import com.taxonomy.dto.CatalogueElementOrigin;
+import com.taxonomy.dto.CatalogueTerm;
+import com.taxonomy.dto.GlossaryPassages;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTHyperlink;
+import org.springframework.web.util.HtmlUtils;
+
+import java.text.Collator;
+import java.util.*;
+
+/** Glossary references are registered by the renderer when the corresponding passage is actually written. */
+public final class ReportGlossary {
+<span class="fc" id="L20">    private record Reference(String anchor, String label) {}</span>
+<span class="fc" id="L21">    private record Entry(String code, String title, CatalogueTerm term, CatalogueElementOrigin origin,</span>
+                         String anchor, List&lt;Reference&gt; uses) {}
+
+    private final DecisionReportLabels labels;
+<span class="fc" id="L25">    private final Map&lt;String, Entry&gt; terms = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L26">    private final Map&lt;Integer, List&lt;Entry&gt;&gt; passages = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L27">    private final Map&lt;String, XWPFParagraph&gt; wordTargets = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L28">    private final List&lt;CTHyperlink&gt; wordLinks = new ArrayList&lt;&gt;();</span>
+    private int nextUse;
+
+<span class="fc" id="L31">    private ReportGlossary(DecisionReportLabels labels) { this.labels = labels; }</span>
+
+    public static ReportGlossary from(ArchitectureReportDocument report, DecisionReportLabels labels) {
+<span class="fc" id="L34">        var glossary = new ReportGlossary(labels);</span>
+<span class="pc bpc" id="L35" title="1 of 4 branches missed.">        if (report != null &amp;&amp; report.diagram() != null) {</span>
+<span class="fc" id="L36">            report.diagram().nodes().forEach(n -&gt; glossary.add(n.id(), n.label(), n.catalogueTerm(), n.catalogueOrigin()));</span>
+        }
+<span class="fc" id="L38">        return glossary;</span>
+    }
+
+    static ReportGlossary from(ArchitectureReport report, DecisionReportLabels labels) {
+<span class="fc" id="L42">        var glossary = new ReportGlossary(labels);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (report.getArchitectureView() != null) report.getArchitectureView().getIncludedElements()</span>
+<span class="fc" id="L44">                .forEach(n -&gt; glossary.add(n.getNodeCode(), n.displayTitle(labels.german()), n.getCatalogueTerm(), n.getCatalogueOrigin()));</span>
+<span class="fc" id="L45">        return glossary;</span>
+    }
+
+    private void add(String code, String label, CatalogueTerm term, CatalogueElementOrigin origin) {
+<span class="pc bpc" id="L49" title="3 of 8 branches missed.">        if (code == null || code.isBlank() || term == null || !term.hasExplanation(labels.german())) return;</span>
+<span class="fc" id="L50">        String title = term.name(labels.german());</span>
+<span class="pc bpc" id="L51" title="6 of 8 branches missed.">        if (title == null || title.isBlank()) title = label == null || label.isBlank() ? code : label;</span>
+<span class="fc" id="L52">        terms.putIfAbsent(code, new Entry(code, title, term, origin, &quot;gl_term_&quot; + terms.size(), new ArrayList&lt;&gt;()));</span>
+<span class="fc" id="L53">    }</span>
+
+    public void selectPassages(RequirementEvidenceRegister register, String original) {
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        if (terms.isEmpty()) return;</span>
+<span class="fc" id="L57">        var byCode = GlossaryPassages.forText(register, original);</span>
+<span class="fc" id="L58">        terms.values().forEach(term -&gt; byCode.getOrDefault(term.code(), List.of())</span>
+<span class="fc" id="L59">                .forEach(i -&gt; passages.computeIfAbsent(i, k -&gt; new ArrayList&lt;&gt;()).add(term)));</span>
+<span class="fc" id="L60">        passages.values().forEach(entries -&gt; entries.sort(Comparator.comparing(Entry::code)));</span>
+<span class="fc" id="L61">    }</span>
+
+<span class="fc bfc" id="L63" title="All 2 branches covered.">    public String title() { return labels.german() ? &quot;Glossar&quot; : &quot;Glossary&quot;; }</span>
+<span class="fc" id="L64">    boolean contains(String code) { return terms.containsKey(code); }</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">    public boolean hasEntries() { return !terms.isEmpty(); }</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">    public String elementCaption() { return labels.german() ? &quot;Elementbeschreibung&quot; : &quot;Element description&quot;; }</span>
+    public String relationCaption(String source, String target, String type) {
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        return (labels.german() ? &quot;Beziehung &quot; : &quot;Relationship &quot;) + source + &quot; → &quot; + target + &quot; · &quot; + com.taxonomy.export.DiagramPresentation.relationshipLabel(type, labels.german());</span>
+    }
+
+    private List&lt;Entry&gt; sorted() {
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        var order = Collator.getInstance(labels.german() ? Locale.GERMAN : Locale.ENGLISH);</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        return terms.values().stream().filter(e -&gt; !e.uses().isEmpty())</span>
+<span class="fc" id="L74">                .sorted(Comparator.comparing(Entry::title, order).thenComparing(Entry::code)).toList();</span>
+    }
+
+    private Reference use(Entry term, String label) {
+<span class="fc" id="L78">        var ref = new Reference(&quot;gl_use_&quot; + nextUse++, label);</span>
+<span class="fc" id="L79">        term.uses().add(ref);</span>
+<span class="fc" id="L80">        return ref;</span>
+    }
+
+    private Map&lt;String, String&gt; details(Entry entry) {
+<span class="fc" id="L84">        var result = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (entry.term() != null) {</span>
+<span class="fc" id="L86">            String description = entry.term().description(labels.german());</span>
+<span class="pc bpc" id="L87" title="2 of 4 branches missed.">            if (description != null &amp;&amp; !description.isBlank())</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                result.put(labels.german() ? &quot;Katalogbeschreibung&quot; : &quot;Catalogue description&quot;, description);</span>
+<span class="fc" id="L89">            var aliases = entry.term().aliases(labels.german());</span>
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">            if (!aliases.isEmpty()) result.put(labels.german() ? &quot;Suchbegriffe&quot; : &quot;Search terms&quot;, String.join(&quot; · &quot;, aliases));</span>
+        }
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (entry.origin() != null) {</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            if (entry.origin().source() != null) result.put(labels.catalogueSource(), entry.origin().source());</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            if (entry.origin().reference() != null) result.put(labels.catalogueReference(), entry.origin().reference());</span>
+        }
+<span class="fc" id="L96">        return result;</span>
+    }
+
+    void wordCell(WordDocumentWriter writer, XWPFTable table, int row, int column, String code, String caption) {
+<span class="fc" id="L100">        Entry entry = terms.get(code);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (entry == null) return;</span>
+<span class="fc" id="L102">        var paragraph = table.getRow(row).getCell(column).getParagraphs().getFirst();</span>
+<span class="fc" id="L103">        var ref = use(entry, caption);</span>
+<span class="fc" id="L104">        wordTargets.put(ref.anchor(), paragraph);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        while (!paragraph.getRuns().isEmpty()) paragraph.removeRun(0);</span>
+<span class="fc" id="L106">        wordLink(writer, paragraph, entry.anchor(), code);</span>
+<span class="fc" id="L107">    }</span>
+
+    void wordPassage(WordDocumentWriter writer, XWPFParagraph paragraph, int index) {
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        for (var term : passages.getOrDefault(index, List.of())) {</span>
+<span class="fc" id="L111">            var ref = use(term, &quot;Passage &quot; + (index + 1));</span>
+<span class="fc" id="L112">            wordTargets.put(ref.anchor(), paragraph);</span>
+<span class="fc" id="L113">            paragraph.createRun().setText(&quot; · &quot;);</span>
+<span class="fc" id="L114">            wordLink(writer, paragraph, term.anchor(), term.code());</span>
+<span class="fc" id="L115">        }</span>
+<span class="fc" id="L116">    }</span>
+
+    private void wordLink(WordDocumentWriter writer, XWPFParagraph paragraph, String anchor, String text) {
+<span class="fc" id="L119">        writer.appendLink(paragraph, anchor, text, 10);</span>
+<span class="fc" id="L120">        wordLinks.add(paragraph.getCTP().getHyperlinkList().getLast());</span>
+<span class="fc" id="L121">    }</span>
+
+    public void writeWord(WordDocumentWriter writer) {
+<span class="fc" id="L124">        var entries = sorted();</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (entries.isEmpty()) return;</span>
+        // Continue the report without forcing a mostly empty page before the glossary.
+<span class="fc" id="L127">        writer.heading(title(), 1, null);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        for (Entry entry : entries) {</span>
+<span class="fc" id="L129">            var title = writer.paragraph(entry.title() + &quot; · &quot; + entry.code());</span>
+<span class="fc" id="L130">            title.setSpacingBefore(80);</span>
+<span class="fc" id="L131">            title.setSpacingAfter(40);</span>
+<span class="fc" id="L132">            title.setKeepNext(true);</span>
+<span class="fc" id="L133">            title.getRuns().forEach(run -&gt; { run.setBold(true); run.setFontSize(12); });</span>
+<span class="fc" id="L134">            wordTargets.put(entry.anchor(), title);</span>
+<span class="fc" id="L135">            var fields = details(entry);</span>
+<span class="fc" id="L136">            fields.forEach((label, value) -&gt; {</span>
+<span class="fc" id="L137">                var field = writer.paragraph(&quot;&quot;);</span>
+                // Keep the entry heading with its first field, but allow long entries to flow.
+<span class="fc" id="L139">                field.setKeepNext(false);</span>
+<span class="fc" id="L140">                field.setSpacingAfter(40);</span>
+<span class="fc" id="L141">                var key = field.createRun();</span>
+<span class="fc" id="L142">                key.setBold(true);</span>
+<span class="fc" id="L143">                key.setText(label + &quot;: &quot;);</span>
+<span class="fc" id="L144">                WordDocumentWriter.writeLines(field.createRun(), value);</span>
+<span class="fc" id="L145">            });</span>
+<span class="fc" id="L146">            var references = writer.paragraph(&quot;&quot;);</span>
+<span class="fc" id="L147">            references.setSpacingAfter(40);</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">            for (Reference ref : entry.uses()) {</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">                if (!references.getCTP().getHyperlinkList().isEmpty()) references.createRun().setText(&quot; · &quot;);</span>
+<span class="fc" id="L150">                wordLink(writer, references, ref.anchor(), ref.label());</span>
+<span class="fc" id="L151">            }</span>
+<span class="fc" id="L152">        }</span>
+<span class="fc" id="L153">        var allocated = writer.glossaryBookmarks(wordTargets);</span>
+<span class="fc" id="L154">        wordLinks.forEach(link -&gt; link.setAnchor(allocated.get(link.getAnchor())));</span>
+<span class="fc" id="L155">    }</span>
+
+    public String htmlUse(String code, String caption) {
+<span class="fc" id="L158">        var term = terms.get(code);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (term == null) return html(code);</span>
+<span class="fc" id="L160">        var ref = use(term, caption);</span>
+<span class="fc" id="L161">        return &quot;&lt;a id=\&quot;&quot; + ref.anchor() + &quot;\&quot; href=\&quot;#&quot; + term.anchor() + &quot;\&quot;&gt;&quot; + html(code) + &quot;&lt;/a&gt;&quot;;</span>
+    }
+
+    String htmlPassage(int index) {
+<span class="fc" id="L165">        var links = new StringBuilder();</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        for (var term : passages.getOrDefault(index, List.of()))</span>
+<span class="fc" id="L167">            links.append(&quot; · &quot;).append(htmlUse(term.code(), &quot;Passage &quot; + (index + 1)));</span>
+<span class="fc" id="L168">        return links.toString();</span>
+    }
+
+    public void writeHtml(StringBuilder out) {
+<span class="fc" id="L172">        var entries = sorted();</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        if (entries.isEmpty()) return;</span>
+<span class="fc" id="L174">        out.append(&quot;&lt;section class=\&quot;report-glossary\&quot; id=\&quot;report_architecture_glossary\&quot;&gt;&lt;h2&gt;&quot;).append(title()).append(&quot;&lt;/h2&gt;&quot;);</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        for (var entry : entries) {</span>
+<span class="fc" id="L176">            out.append(&quot;&lt;article&gt;&lt;h3 id=\&quot;&quot;).append(entry.anchor()).append(&quot;\&quot;&gt;&quot;)</span>
+<span class="fc" id="L177">                    .append(html(entry.title())).append(&quot; · &quot;).append(html(entry.code())).append(&quot;&lt;/h3&gt;&quot;);</span>
+<span class="fc" id="L178">            details(entry).forEach((key, value) -&gt; out.append(&quot;&lt;p&gt;&lt;strong&gt;&quot;).append(html(key)).append(&quot;: &lt;/strong&gt;&quot;)</span>
+<span class="fc" id="L179">                    .append(html(value)).append(&quot;&lt;/p&gt;&quot;));</span>
+<span class="fc" id="L180">            var links = new StringJoiner(&quot; · &quot;);</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">            for (var ref : entry.uses()) links.add(&quot;&lt;a href=\&quot;#&quot; + ref.anchor() + &quot;\&quot;&gt;&quot; + html(ref.label()) + &quot;&lt;/a&gt;&quot;);</span>
+<span class="fc" id="L182">            out.append(&quot;&lt;p&gt;&quot;).append(links).append(&quot;&lt;/p&gt;&lt;/article&gt;&quot;);</span>
+<span class="fc" id="L183">        }</span>
+<span class="fc" id="L184">        out.append(&quot;&lt;/section&gt;&quot;);</span>
+<span class="fc" id="L185">    }</span>
+
+<span class="fc" id="L187">    private static String html(String value) { return HtmlUtils.htmlEscape(Objects.toString(value, &quot;&quot;), &quot;UTF-8&quot;); }</span>
+
+    String markdownUse(String code, String caption, String formattedCode) {
+<span class="fc" id="L190">        var entry = terms.get(code);</span>
+<span class="pc bpc" id="L191" title="1 of 2 branches missed.">        if (entry == null) return formattedCode;</span>
+<span class="fc" id="L192">        var ref = use(entry, caption);</span>
+<span class="fc" id="L193">        return &quot;&lt;a id=\&quot;&quot; + ref.anchor() + &quot;\&quot;&gt;&lt;/a&gt;[&quot; + formattedCode + &quot;](#&quot; + entry.anchor() + &quot;)&quot;;</span>
+    }
+
+    void writeMarkdown(StringBuilder out, RequirementEvidenceRegister register) {
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        if (!passages.isEmpty()) {</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">            out.append(&quot;## &quot;).append(labels.german() ? &quot;Zugeordnete Textstellen&quot; : &quot;Attributed passages&quot;).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L199">            passages.forEach((index, entries) -&gt; {</span>
+<span class="fc" id="L200">                out.append(&quot;**Passage &quot;).append(index + 1).append(&quot;** · &quot;).append(markdownText(register.passages().get(index).span().exactText()));</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">                for (Entry e : entries) out.append(&quot; · &quot;).append(markdownUse(e.code(), &quot;Passage &quot; + (index + 1), html(e.code())));</span>
+<span class="fc" id="L202">                out.append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L203">            });</span>
+        }
+<span class="fc" id="L205">        var entries = sorted();</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        if (entries.isEmpty()) return;</span>
+<span class="fc" id="L207">        out.append(&quot;## &quot;).append(title()).append(&quot;\n\n&quot;);</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        for (var entry : entries) {</span>
+<span class="fc" id="L209">            out.append(&quot;&lt;a id=\&quot;&quot;).append(entry.anchor()).append(&quot;\&quot;&gt;&lt;/a&gt;\n\n### &quot;)</span>
+<span class="fc" id="L210">                    .append(markdownText(entry.title())).append(&quot; · &quot;).append(markdownText(entry.code())).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L211">            details(entry).forEach((key, value) -&gt; out.append(&quot;**&quot;).append(markdownText(key)).append(&quot;:** &quot;)</span>
+<span class="fc" id="L212">                    .append(markdownText(value)).append(&quot;\n\n&quot;));</span>
+<span class="fc" id="L213">            var links = new StringJoiner(&quot; · &quot;);</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">            for (var ref : entry.uses()) links.add(&quot;[&quot; + markdownText(ref.label()) + &quot;](#&quot; + ref.anchor() + &quot;)&quot;);</span>
+<span class="fc" id="L215">            out.append(links).append(&quot;\n\n&quot;);</span>
+<span class="fc" id="L216">        }</span>
+<span class="fc" id="L217">    }</span>
+
+    private static String markdownText(String value) {
+<span class="fc" id="L220">        return html(value).replace(&quot;\\&quot;, &quot;\\\\&quot;).replace(&quot;[&quot;, &quot;\\[&quot;).replace(&quot;]&quot;, &quot;\\]&quot;)</span>
+<span class="fc" id="L221">                .replace(&quot;*&quot;, &quot;\\*&quot;).replace(&quot;_&quot;, &quot;\\_&quot;).replace(&quot;`&quot;, &quot;\\`&quot;).replaceAll(&quot;\\R&quot;, &quot; &quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

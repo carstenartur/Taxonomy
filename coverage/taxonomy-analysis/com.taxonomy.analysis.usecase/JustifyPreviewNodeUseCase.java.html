@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>JustifyPreviewNodeUseCase.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">JustifyPreviewNodeUseCase.java</span></div><h1>JustifyPreviewNodeUseCase.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.analysis.service.AnalysisFollowUpProviders;
+import com.taxonomy.analysis.service.AnalysisLanguageContext;
+import com.taxonomy.analysis.service.AnalysisReasonContext;
+import com.taxonomy.analysis.service.AnalysisRuntimeSettings;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.CatalogueAnalysisPreview;
+import org.springframework.stereotype.Service;
+
+import java.util.Map;
+
+/** One explicit LLM explanation for a live preview node, without starting or replacing a full analysis. */
+@Service
+@org.springframework.context.annotation.Lazy
+public class JustifyPreviewNodeUseCase {
+<span class="fc" id="L17">    public record Request(CatalogueAnalysisPreview.Request preview, String nodeCode, String expectedCatalogueRevision,</span>
+                          String provider, AnalysisLanguage analysisLanguage) { }
+
+    private final PreviewRequirementUseCase previews;
+    private final JustifyLeafUseCase explanations;
+    private final AnalysisFollowUpProviders providers;
+    private final AnalysisRuntimeSettings settings;
+
+    public JustifyPreviewNodeUseCase(PreviewRequirementUseCase previews, JustifyLeafUseCase explanations,
+<span class="fc" id="L26">                                    AnalysisFollowUpProviders providers, AnalysisRuntimeSettings settings) {</span>
+<span class="fc" id="L27">        this.previews = previews;</span>
+<span class="fc" id="L28">        this.explanations = explanations;</span>
+<span class="fc" id="L29">        this.providers = providers;</span>
+<span class="fc" id="L30">        this.settings = settings;</span>
+<span class="fc" id="L31">    }</span>
+
+    public JustifyLeafResult justify(Request request) {
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        if (request == null) throw new org.springframework.web.server.ResponseStatusException(</span>
+                org.springframework.http.HttpStatus.BAD_REQUEST, &quot;A preview explanation request is required&quot;);
+<span class="fc" id="L36">        var source = previews.explanationSource(request.preview(), request.expectedCatalogueRevision(), request.nodeCode());</span>
+<span class="fc" id="L37">        var workspace = source.workspace();</span>
+<span class="fc" id="L38">        var provider = providers.bind(null, request.provider(), request.preview().businessText(), workspace.username(), workspace,</span>
+<span class="fc" id="L39">                AnalysisReasonContext.resolve(null, settings), AnalysisLanguageContext.resolveCurrentRequest(request.analysisLanguage()));</span>
+        // Retrieval ranking is not assessed relevance. Let the model assess suitability from the real path and requirement.
+<span class="fc" id="L41">        var command = new JustifyLeafCommand(request.nodeCode(), request.preview().businessText(), Map.of(), Map.of());</span>
+<span class="fc" id="L42">        var result = providers.execute(provider, () -&gt; explanations.require(command, source.path()));</span>
+        // A result from a changed model must not be presented as an explanation of the new preview.
+<span class="fc" id="L44">        var current = previews.explanationSource(request.preview(), request.expectedCatalogueRevision(), request.nodeCode());</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (!source.binding().modelSha256().equals(current.binding().modelSha256()))</span>
+<span class="fc" id="L46">            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,</span>
+                    &quot;The preview model has changed&quot;);
+<span class="fc" id="L48">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,899 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureDslCommands.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.command</a> &gt; <span class="el_source">ArchitectureDslCommands.java</span></div><h1>ArchitectureDslCommands.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.command;
+
+import com.taxonomy.dsl.planning.ArchitectureBrief;
+
+import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.PropertyAst;
+import com.taxonomy.dsl.command.ArchitectureCommand.*;
+import com.taxonomy.dsl.mapper.AstToModelMapper;
+import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.dsl.model.OrganizationFragmentPreferences;
+import com.taxonomy.dsl.model.CanonicalArchitectureModel;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueDefinitionResolver.AssignmentTarget;
+import com.taxonomy.dsl.model.CatalogueResponsibility;
+import com.taxonomy.dsl.parser.TaxDslParser;
+import com.taxonomy.dsl.validation.DslValidator;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+
+/** Strict commands layered over the tolerant import parser. No persistence or renderer dependencies. */
+public final class ArchitectureDslCommands {
+    private final com.taxonomy.dsl.planning.PlanningInformation planning;
+    private final CatalogueDefinition catalogue;
+    private final Function&lt;String, AssignmentTarget&gt; catalogueNodes;
+<span class="fc" id="L33">    public ArchitectureDslCommands() { this(new com.taxonomy.dsl.planning.PlanningInformation()); }</span>
+    public ArchitectureDslCommands(com.taxonomy.dsl.planning.PlanningInformation planning) {
+<span class="fc" id="L35">        this(planning, CatalogueDefinition.standard());</span>
+<span class="fc" id="L36">    }</span>
+    public ArchitectureDslCommands(CatalogueDefinition catalogue) {
+<span class="nc" id="L38">        this(new com.taxonomy.dsl.planning.PlanningInformation(), catalogue);</span>
+<span class="nc" id="L39">    }</span>
+    public ArchitectureDslCommands(com.taxonomy.dsl.planning.PlanningInformation planning, CatalogueDefinition catalogue) {
+<span class="fc" id="L41">        this(planning, catalogue, code -&gt; new AssignmentTarget(catalogue.rootCodes().contains(catalogue.rootFromId(code)), null));</span>
+<span class="fc" id="L42">    }</span>
+    public ArchitectureDslCommands(CatalogueDefinition catalogue, Function&lt;String, AssignmentTarget&gt; catalogueNodes) {
+<span class="fc" id="L44">        this(new com.taxonomy.dsl.planning.PlanningInformation(), catalogue, catalogueNodes);</span>
+<span class="fc" id="L45">    }</span>
+    private ArchitectureDslCommands(com.taxonomy.dsl.planning.PlanningInformation planning, CatalogueDefinition catalogue,
+<span class="fc" id="L47">                                    Function&lt;String, AssignmentTarget&gt; catalogueNodes) {</span>
+<span class="fc" id="L48">        this.planning = Objects.requireNonNull(planning);</span>
+<span class="fc" id="L49">        this.catalogue = Objects.requireNonNull(catalogue);</span>
+<span class="fc" id="L50">        this.catalogueNodes = Objects.requireNonNull(catalogueNodes);</span>
+<span class="fc" id="L51">    }</span>
+
+<span class="fc" id="L53">    public static final Set&lt;String&gt; ELEMENT_PROPERTIES = Set.of(&quot;title&quot;, &quot;description&quot;,</span>
+            &quot;x-editor-status&quot;, &quot;x-owner&quot;, &quot;x-responsible-organization&quot;, ArchitectureOrganization.RESPONSIBLE_ID, &quot;x-product-reference&quot;, &quot;x-system-reference&quot;,
+            AdmbwFffmlvProfile.TYPE, AdmbwFffmlvProfile.CATALOGUE_GUID, AdmbwFffmlvProfile.CATALOGUE_REFERENCE);
+
+    public record Change(String dsl, List&lt;ArchitectureSemanticPatch.BlockChange&gt; changes) {
+<span class="fc" id="L58">        public Change { changes = List.copyOf(changes); }</span>
+<span class="fc" id="L59">        public List&lt;String&gt; changedIds() { return changes.stream().map(ArchitectureSemanticPatch.BlockChange::id).toList(); }</span>
+<span class="fc" id="L60">        public List&lt;String&gt; getChangedIds() { return changedIds(); }</span>
+    }
+
+    public static final class CommandProblem extends IllegalArgumentException {
+        private final String code;
+        private final String field;
+        private final List&lt;String&gt; dependencies;
+        public CommandProblem(String code, String field, String message, List&lt;String&gt; dependencies) {
+<span class="fc" id="L68">            super(message);</span>
+<span class="fc" id="L69">            this.code = code;</span>
+<span class="fc" id="L70">            this.field = field;</span>
+<span class="fc" id="L71">            this.dependencies = List.copyOf(dependencies);</span>
+<span class="fc" id="L72">        }</span>
+<span class="fc" id="L73">        public String code() { return code; }</span>
+<span class="fc" id="L74">        public String field() { return field; }</span>
+<span class="fc" id="L75">        public List&lt;String&gt; dependencies() { return dependencies; }</span>
+    }
+
+    public CanonicalArchitectureModel model(String source) {
+<span class="fc" id="L79">        return new AstToModelMapper().map(new TaxDslParser().parse(source));</span>
+    }
+
+    /** Validate a reconciled final state with the strict semantic command invariants. */
+    public void validateReconciledSource(String source) {
+<span class="fc" id="L84">        validateReconciledSource(null, source);</span>
+<span class="fc" id="L85">    }</span>
+
+    /** With a destination baseline, enforce the active profile on new or semantically changed relations. */
+    public void validateReconciledSource(String previous, String source) {
+        // The import parser is tolerant; source ranges enforce complete, unambiguous edited blocks.
+<span class="fc" id="L90">        ArchitectureSemanticPatch.between(&quot;&quot;, source);</span>
+<span class="fc" id="L91">        Map&lt;String, BlockAst&gt; blocks = ArchitectureSemanticPatch.index(source);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        var brief = previous == null ? null : relationBrief(source, blocks);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        var baseline = brief == null ? null : ArchitectureSemanticPatch.index(previous);</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        for (BlockAst block : blocks.values()) {</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">            if (&quot;relation&quot;.equals(block.getKind())) {</span>
+<span class="fc" id="L96">                var relation = relationKey(block);</span>
+<span class="fc bfc" id="L97" title="All 4 branches covered.">                validateRelation(blocks, relation, baseline != null &amp;&amp; relationSemanticsChanged(baseline, blocks, relation)</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                        &amp;&amp; requiresAdmbwDirections(brief));</span>
+<span class="fc" id="L99">                requireStatus(block.property(&quot;status&quot;));</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">            } else if (&quot;mapping&quot;.equals(block.getKind())) validateMappingReferences(blocks, block);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">            else if (&quot;view&quot;.equals(block.getKind())) {</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                for (String member : block.propertyValues(&quot;include&quot;)) require(blocks, &quot;element:&quot; + member);</span>
+            }
+            // These are the same retained references that prevent unsafe relation deletion and undo.
+<span class="fc bfc" id="L105" title="All 2 branches covered.">            if (block.property(&quot;for-relation&quot;) != null) require(blocks, &quot;relation:&quot; + block.property(&quot;for-relation&quot;));</span>
+<span class="pc bpc" id="L106" title="1 of 4 branches missed.">            if (&quot;evidence&quot;.equals(block.getKind()) &amp;&amp; block.property(SnapshotEvidence.VIEW) != null)</span>
+<span class="nc" id="L107">                require(blocks, &quot;view:&quot; + block.property(SnapshotEvidence.VIEW));</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">            for (String member : AnalysisSnapshotAdoption.relationMembers(block)) require(blocks, &quot;relation:&quot; + member);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            for (String member : ArchitectureBuildingBlocks.relationMembers(block)) require(blocks, &quot;relation:&quot; + member);</span>
+<span class="fc" id="L110">        }</span>
+<span class="fc" id="L111">        validateContainment(blocks);</span>
+<span class="fc" id="L112">        validatePackages(source);</span>
+<span class="fc" id="L113">        validateOrganizations(source);</span>
+<span class="fc" id="L114">        ArchitectureBuildingBlocks.validate(source);</span>
+<span class="fc" id="L115">        try { com.taxonomy.dsl.planning.PlanningInformation.validateReferences(source); }</span>
+<span class="fc" id="L116">        catch (IllegalArgumentException invalid) { throw problem(&quot;INVALID_REFERENCE&quot;, &quot;source&quot;, invalid.getMessage()); }</span>
+<span class="fc" id="L117">    }</span>
+
+    public Change apply(String source, ArchitectureCommand command) {
+<span class="fc" id="L120">        String next = transformDsl(source, command);</span>
+<span class="fc" id="L121">        return new Change(next, ArchitectureSemanticPatch.between(source, next));</span>
+    }
+
+    /** Applies commands in order with their normal validation and one complete before/after patch. */
+    public Change applyAll(String source, List&lt;? extends ArchitectureCommand&gt; commands) {
+<span class="fc" id="L126">        Objects.requireNonNull(source, &quot;source&quot;);</span>
+<span class="fc" id="L127">        Objects.requireNonNull(commands, &quot;commands&quot;);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        if (commands.isEmpty()) return new Change(source, List.of());</span>
+<span class="fc" id="L129">        String next = transformAll(source, commands);</span>
+<span class="fc" id="L130">        return new Change(next, ArchitectureSemanticPatch.between(source, next));</span>
+    }
+
+    private String transformAll(String source, List&lt;? extends ArchitectureCommand&gt; commands) {
+<span class="fc" id="L134">        String next = source;</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        for (ArchitectureCommand command : commands) next = transformDsl(next, command);</span>
+<span class="fc" id="L136">        return next;</span>
+    }
+
+    private String transformDsl(String source, ArchitectureCommand command) {
+<span class="fc" id="L140">        Objects.requireNonNull(source, &quot;source&quot;);</span>
+<span class="fc" id="L141">        Map&lt;String, BlockAst&gt; blocks = ArchitectureSemanticPatch.index(source);</span>
+<span class="pc bpc" id="L142" title="1 of 35 branches missed.">        return switch (command) {</span>
+<span class="fc" id="L143">            case PublishBuildingBlock publication -&gt; ArchitectureBuildingBlocks.publish(this, source, publication);</span>
+<span class="fc" id="L144">            case AdoptBuildingBlock installation -&gt; ArchitectureBuildingBlocks.adopt(this, source, installation);</span>
+<span class="fc" id="L145">            case SetBuildingBlockPolicy policy -&gt; ArchitectureBuildingBlocks.policy(this, source, policy);</span>
+<span class="fc" id="L146">            case ReviewRequirementRealization review -&gt; com.taxonomy.dsl.requirements.RequirementRealization.record(</span>
+<span class="fc" id="L147">                    source, review.requirementId(), review.review());</span>
+<span class="fc" id="L148">            case AdoptAnalysisSnapshot adoption -&gt; AnalysisSnapshotAdoption.apply(this, source, adoption);</span>
+<span class="fc" id="L149">            case SetArchitectureBrief brief -&gt; ArchitectureBrief.store(source, brief.fields());</span>
+<span class="fc" id="L150">            case SetArchitectureReference reference -&gt; ArchitectureBrief.putReference(source, reference.id(), reference.values());</span>
+<span class="nc" id="L151">            case DeleteArchitectureReference reference -&gt; ArchitectureBrief.removeReference(source, reference.id());</span>
+<span class="fc" id="L152">            case SetRequirementPlanning p -&gt; planning.upsert(source, p.requirementId(), p.entry(), false);</span>
+<span class="fc" id="L153">            case ImportRequirementPlanning p -&gt; planning.upsert(source, p.requirementId(), p.entry(), true);</span>
+<span class="fc" id="L154">            case DeleteRequirementPlanning p -&gt; planning.remove(source, p.requirementId(), p.entryId());</span>
+<span class="fc" id="L155">            case CreateArchitecturePackage create -&gt; createPackage(source, blocks, create);</span>
+<span class="fc" id="L156">            case UpdateArchitecturePackage update -&gt; updatePackage(source, blocks, update);</span>
+<span class="fc" id="L157">            case SetArchitecturePackagePlacements placements -&gt; placePackages(source, blocks, placements);</span>
+<span class="fc" id="L158">            case UpsertOrganization organization -&gt; upsertOrganization(source, blocks, organization);</span>
+<span class="fc" id="L159">            case DeleteOrganization organization -&gt; deleteOrganization(source, blocks, organization.id());</span>
+<span class="fc" id="L160">            case SetFragmentPreference preference -&gt; setFragmentPreference(source, blocks, preference);</span>
+<span class="fc" id="L161">            case ImportCatalogueResponsibilities batch -&gt; importCatalogueResponsibilities(source, blocks, batch);</span>
+<span class="fc" id="L162">            case SetCatalogueResponsibility assignment -&gt; setCatalogueResponsibility(source, blocks, assignment);</span>
+<span class="fc" id="L163">            case DeleteArchitecturePackage delete -&gt; deletePackage(source, blocks, delete.id());</span>
+<span class="fc" id="L164">            case UpsertRequirementMapping mapping -&gt; upsertMapping(source, blocks, mapping);</span>
+<span class="fc" id="L165">            case DeleteRequirementMapping mapping -&gt; deleteMapping(source, blocks, mapping);</span>
+<span class="fc" id="L166">            case CreateArchitectureElement create -&gt; createElement(source, blocks, create);</span>
+<span class="fc" id="L167">            case UpdateArchitectureElement update -&gt; updateElement(source, blocks, update);</span>
+<span class="fc" id="L168">            case DeleteArchitectureElement delete -&gt; deleteElement(source, blocks, delete.id());</span>
+<span class="fc" id="L169">            case CreateArchitectureRelation create -&gt; createRelation(source, blocks, create.relation(), create.status(), create.properties());</span>
+<span class="fc" id="L170">            case CreateArchitectureRelations create -&gt; transformAll(source, create.relations());</span>
+<span class="fc" id="L171">            case UpdateArchitectureRelation update -&gt; updateRelation(source, blocks, update.relation(), update.status());</span>
+<span class="fc" id="L172">            case DeleteArchitectureRelation delete -&gt; deleteRelation(source, blocks, delete.relation());</span>
+<span class="fc" id="L173">            case MoveOrGroupElement move -&gt; move(source, blocks, move);</span>
+<span class="fc" id="L174">            case SetExchangeProperties exchange -&gt; exchangeProperties(source, blocks, exchange);</span>
+<span class="fc" id="L175">            case ClearArchitectureElementProperties clear -&gt; clearElementProperties(source, blocks, clear);</span>
+<span class="fc" id="L176">            case UpsertArchitectureView view -&gt; exchangeView(source, blocks, view);</span>
+<span class="fc" id="L177">            case DeleteArchitectureView view -&gt; {</span>
+<span class="fc" id="L178">                var existing = require(blocks, &quot;view:&quot; + view.id());</span>
+<span class="fc" id="L179">                requireOrdinaryView(existing);</span>
+<span class="fc" id="L180">                requireNoDependencies(view.id(), dependencies(blocks, existing));</span>
+<span class="fc" id="L181">                yield ArchitectureSemanticPatch.replace(source, existing, null);</span>
+            }
+<span class="fc" id="L183">            case StoreExchangeEvidence evidence -&gt; exchangeEvidence(source, blocks, evidence);</span>
+        };
+    }
+
+    /** Rechecks inverse preconditions and the resulting model, never restores a whole document. */
+    public Change inverse(String current, String before, String after) {
+<span class="fc" id="L189">        List&lt;ArchitectureSemanticPatch.BlockChange&gt; original = ArchitectureSemanticPatch.between(before, after);</span>
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">        if (original.isEmpty()) throw problem(&quot;NOT_UNDOABLE&quot;, &quot;targetOperationId&quot;, &quot;Target has no semantic changes&quot;);</span>
+<span class="fc" id="L191">        Set&lt;String&gt; ownedEvidence = AnalysisSnapshotAdoption.ownedEvidence(original);</span>
+<span class="fc bfc" id="L192" title="All 4 branches covered.">        if (original.stream().anyMatch(change -&gt; !change.id().startsWith(&quot;element:&quot;)</span>
+<span class="fc bfc" id="L193" title="All 4 branches covered.">                &amp;&amp; !change.id().startsWith(&quot;relation:&quot;) &amp;&amp; !change.id().startsWith(&quot;package:&quot;)</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                &amp;&amp; !change.id().startsWith(&quot;organization:&quot;)</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">                &amp;&amp; !change.id().startsWith(CatalogueResponsibility.KIND + &quot;:&quot;)</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">                &amp;&amp; !change.id().startsWith(&quot;mapping:&quot;)</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                &amp;&amp; !ArchitectureBrief.ownsChange(before, after, change.id())</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">                &amp;&amp; !ownedEvidence.contains(change.id())</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">                &amp;&amp; !AnalysisSnapshotAdoption.isAdoptionView(change)</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">                &amp;&amp; !ArchitectureBuildingBlocks.ownsView(change)</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">                &amp;&amp; !com.taxonomy.dsl.requirements.RequirementRealization.reviewOnlyChange(before, after, change.id())</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">                &amp;&amp; !com.taxonomy.dsl.planning.PlanningInformation.planningOnlyChange(before, after, change.id()))) {</span>
+<span class="fc" id="L203">            throw problem(&quot;NOT_UNDOABLE&quot;, &quot;targetOperationId&quot;, &quot;Target contains unsupported semantic objects&quot;);</span>
+        }
+<span class="fc" id="L205">        String next = ArchitectureSemanticPatch.inverse(current, before, original);</span>
+<span class="fc" id="L206">        Map&lt;String, BlockAst&gt; blocks = ArchitectureSemanticPatch.index(next);</span>
+        // Deletion inverses must not silently strand mappings, views or evidence added later.
+<span class="fc" id="L208">        Map&lt;String, BlockAst&gt; currentBlocks = ArchitectureSemanticPatch.index(current);</span>
+<span class="fc" id="L209">        var inverseChanges = ArchitectureSemanticPatch.between(current, next);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        for (var change : inverseChanges) {</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">            if (change.after() == null) {</span>
+<span class="fc" id="L212">                BlockAst removed = currentBlocks.get(change.id());</span>
+<span class="fc" id="L213">                List&lt;String&gt; dependencies = dependencies(blocks, removed);</span>
+<span class="fc" id="L214">                requireNoDependencies(change.id(), dependencies);</span>
+            }
+<span class="fc" id="L216">        }</span>
+<span class="fc" id="L217">        Set&lt;String&gt; changed = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L218">        original.forEach(change -&gt; changed.add(change.id()));</span>
+<span class="fc" id="L219">        var brief = relationBrief(next, blocks);</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        for (BlockAst block : blocks.values()) {</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">            if (ownedEvidence.contains(ArchitectureSemanticPatch.key(block))) {</span>
+<span class="fc" id="L222">                require(blocks, &quot;relation:&quot; + block.property(&quot;for-relation&quot;));</span>
+<span class="fc" id="L223">                require(blocks, &quot;view:&quot; + block.property(SnapshotEvidence.VIEW));</span>
+            }
+<span class="fc bfc" id="L225" title="All 4 branches covered.">            if (changed.contains(ArchitectureSemanticPatch.key(block)) &amp;&amp; &quot;view&quot;.equals(block.getKind())) {</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">                for (String member : block.propertyValues(&quot;include&quot;)) require(blocks, &quot;element:&quot; + member);</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">                for (String member : AnalysisSnapshotAdoption.relationMembers(block)) require(blocks, &quot;relation:&quot; + member);</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">                for (String member : ArchitectureBuildingBlocks.relationMembers(block)) require(blocks, &quot;relation:&quot; + member);</span>
+            }
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            if (!&quot;relation&quot;.equals(block.getKind())) continue;</span>
+<span class="fc" id="L231">            RelationKey key = relationKey(block);</span>
+<span class="pc bpc" id="L232" title="1 of 4 branches missed.">            if (changed.contains(ArchitectureSemanticPatch.key(block)) || changed.contains(&quot;element:&quot; + key.sourceId())</span>
+<span class="pc bpc" id="L233" title="1 of 2 branches missed.">                    || changed.contains(&quot;element:&quot; + key.targetId())) {</span>
+<span class="pc bpc" id="L234" title="1 of 4 branches missed.">                validateRelation(blocks, key, brief != null &amp;&amp; relationSemanticsChanged(currentBlocks, blocks, key)</span>
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">                        &amp;&amp; requiresAdmbwDirections(brief));</span>
+            }
+<span class="fc" id="L237">        }</span>
+<span class="pc bpc" id="L238" title="3 of 6 branches missed.">        for (BlockAst mapping : blocks.values()) if (&quot;mapping&quot;.equals(mapping.getKind()) &amp;&amp; changed.contains(ArchitectureSemanticPatch.key(mapping))) {</span>
+<span class="nc" id="L239">            validateMappingReferences(blocks, mapping);</span>
+        }
+<span class="fc" id="L241">        validateContainment(blocks);</span>
+<span class="fc" id="L242">        validatePackages(next);</span>
+<span class="fc" id="L243">        validateOrganizations(next);</span>
+<span class="fc" id="L244">        ArchitectureBuildingBlocks.validate(next);</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        if (ArchitectureBrief.presentIn(blocks)</span>
+<span class="fc bfc" id="L246" title="All 4 branches covered.">                &amp;&amp; original.stream().anyMatch(change -&gt; change.id().startsWith(&quot;source:&quot;)</span>
+<span class="pc bpc" id="L247" title="2 of 4 branches missed.">                        || change.id().startsWith(&quot;sourceVersion:&quot;) || change.id().startsWith(&quot;sourceFragment:&quot;))</span>
+<span class="pc bpc" id="L248" title="1 of 2 branches missed.">                &amp;&amp; &quot;INVALID_ARCHITECTURE_BRIEF&quot;.equals(ArchitectureBrief.read(model(next)).problem()))</span>
+<span class="nc" id="L249">            throw problem(&quot;INVALID_ARCHITECTURE_BRIEF&quot;, ArchitectureBrief.ID, &quot;Undo would strand a cited source&quot;);</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">        if (original.stream().anyMatch(c -&gt; com.taxonomy.dsl.planning.PlanningInformation.planningOnlyChange(before, after, c.id())))</span>
+<span class="fc" id="L251">            com.taxonomy.dsl.planning.PlanningInformation.validateReferences(next);</span>
+<span class="fc" id="L252">        return new Change(next, inverseChanges);</span>
+    }
+
+    private static void validateMappingReferences(Map&lt;String, BlockAst&gt; blocks, BlockAst mapping) {
+<span class="fc" id="L256">        List&lt;String&gt; header = mapping.getHeaderTokens();</span>
+<span class="pc bpc" id="L257" title="1 of 4 branches missed.">        if (header.size() != 3 || !&quot;-&gt;&quot;.equals(header.get(1))) throw problem(&quot;INVALID_HEADER&quot;, &quot;mapping&quot;, &quot;Malformed requirement mapping&quot;);</span>
+<span class="fc" id="L258">        require(blocks, &quot;requirement:&quot; + header.get(0)); require(blocks, &quot;element:&quot; + header.get(2));</span>
+<span class="fc" id="L259">    }</span>
+
+    private void validatePackages(String dsl) {
+<span class="fc" id="L262">        com.taxonomy.dsl.model.ArchitecturePackageHierarchy.validate(model(dsl),</span>
+<span class="fc" id="L263">                (code, message) -&gt; { throw problem(code, &quot;placements&quot;, message); });</span>
+<span class="fc" id="L264">    }</span>
+
+    private CanonicalArchitectureModel validateOrganizations(String source) {
+<span class="fc" id="L267">        var ast = new TaxDslParser().parse(source);</span>
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        for (BlockAst block : ast.getBlocks()) {</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">            if (&quot;organization&quot;.equals(block.getKind())) {</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                for (String property : block.getExtensions().keySet())</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">                    if (property.startsWith(OrganizationFragmentPreferences.PREFIX)) requireSingleProperty(block, property);</span>
+<span class="fc" id="L272">                requireSingleProperty(block, &quot;parentId&quot;);</span>
+<span class="fc" id="L273">                requireSingleProperty(block, &quot;title&quot;);</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">            } else if (&quot;element&quot;.equals(block.getKind())) {</span>
+<span class="fc" id="L275">                requireSingleProperty(block, ArchitectureOrganization.RESPONSIBLE_ID);</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">            } else if (CatalogueResponsibility.KIND.equals(block.getKind())) {</span>
+<span class="fc" id="L277">                requireSingleProperty(block, CatalogueResponsibility.ORGANIZATION);</span>
+<span class="fc" id="L278">                requireSingleProperty(block, CatalogueResponsibility.REVISION);</span>
+            }
+<span class="fc" id="L280">        }</span>
+<span class="fc" id="L281">        var model = new AstToModelMapper().map(ast);</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">        for (BlockAst block : ast.getBlocks()) {</span>
+<span class="fc bfc" id="L283" title="All 4 branches covered.">            if (!&quot;source&quot;.equals(block.getKind()) || block.property(ArchitectureBrief.TARGET_ORGANIZATION_PROPERTY) == null) continue;</span>
+<span class="fc" id="L284">            requireSingleProperty(block, ArchitectureBrief.TARGET_ORGANIZATION_PROPERTY);</span>
+<span class="fc" id="L285">            String target = block.property(ArchitectureBrief.TARGET_ORGANIZATION_PROPERTY);</span>
+<span class="pc bpc" id="L286" title="1 of 2 branches missed.">            if (ArchitectureBrief.isTargetOrganizationReference(block, target)</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">                    &amp;&amp; model.getOrganizations().stream().noneMatch(unit -&gt; target.equals(unit.id())))</span>
+<span class="fc" id="L288">                throw problem(&quot;UNKNOWN_ORGANIZATION&quot;, ArchitectureBrief.TARGET_ORGANIZATION, &quot;Unknown target organization&quot;);</span>
+<span class="fc" id="L289">        }</span>
+<span class="fc" id="L290">        ArchitectureOrganization.validate(model, (code, message) -&gt; { throw problem(code, &quot;organization&quot;, message); });</span>
+<span class="fc" id="L291">        return model;</span>
+    }
+
+    private static void requireSingleProperty(BlockAst block, String key) {
+<span class="fc bfc" id="L295" title="All 2 branches covered.">        if (block.propertyValues(key).size() &gt; 1)</span>
+<span class="fc" id="L296">            throw problem(&quot;DUPLICATE_PROPERTY&quot;, key, &quot;Ambiguous &quot; + key + &quot; on &quot; + ArchitectureSemanticPatch.key(block));</span>
+<span class="fc" id="L297">    }</span>
+
+    private String setFragmentPreference(String source, Map&lt;String, BlockAst&gt; blocks, SetFragmentPreference command) {
+<span class="fc" id="L300">        var unit = require(blocks, &quot;organization:&quot; + command.organizationId());</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">        if (!OrganizationFragmentPreferences.knownFamily(command.fragmentId()))</span>
+<span class="fc" id="L302">            throw problem(&quot;UNKNOWN_FRAGMENT_FAMILY&quot;, &quot;fragmentId&quot;, &quot;Unknown reusable fragment family&quot;);</span>
+<span class="pc bpc" id="L303" title="1 of 2 branches missed.">        if (command.elementId() == null)</span>
+<span class="nc" id="L304">            throw problem(&quot;INVALID_ELEMENT_ID&quot;, &quot;elementId&quot;, &quot;Specify a model element or an empty value to remove the preference&quot;);</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        if (!command.elementId().isEmpty()) require(blocks, &quot;element:&quot; + command.elementId());</span>
+<span class="fc" id="L306">        String key = OrganizationFragmentPreferences.PREFIX + command.fragmentId();</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        if (command.elementId().equals(Objects.toString(unit.property(key), &quot;&quot;))) return source;</span>
+<span class="fc" id="L308">        var replacement = block(&quot;organization&quot;, unit.getHeaderTokens(), Map.of(key, command.elementId()), unit);</span>
+<span class="fc" id="L309">        String next = ArchitectureSemanticPatch.replace(source, unit, replacement);</span>
+<span class="fc" id="L310">        validateOrganizations(next);</span>
+<span class="fc" id="L311">        return next;</span>
+    }
+
+    private String upsertOrganization(String source, Map&lt;String, BlockAst&gt; blocks, UpsertOrganization command) {
+<span class="fc" id="L315">        token(command.id(), &quot;id&quot;);</span>
+<span class="pc bpc" id="L316" title="1 of 2 branches missed.">        if (!Set.of(&quot;title&quot;, &quot;parentId&quot;).containsAll(command.properties().keySet()))</span>
+<span class="nc" id="L317">            throw problem(&quot;READ_ONLY_PROPERTY&quot;, &quot;properties&quot;, &quot;Only the organization title and parent can be edited&quot;);</span>
+<span class="fc" id="L318">        BlockAst existing = blocks.get(&quot;organization:&quot; + command.id());</span>
+<span class="pc bpc" id="L319" title="1 of 4 branches missed.">        if (existing != null &amp;&amp; existing.getHeaderTokens().size() != 1)</span>
+<span class="nc" id="L320">            throw problem(&quot;INVALID_HEADER&quot;, &quot;id&quot;, &quot;An organization has exactly one identifier&quot;);</span>
+<span class="fc" id="L321">        var replacement = block(&quot;organization&quot;, List.of(command.id()), command.properties(), existing);</span>
+<span class="fc" id="L322">        String next = ArchitectureSemanticPatch.replace(source, existing, replacement);</span>
+<span class="fc" id="L323">        validateOrganizations(next);</span>
+<span class="fc" id="L324">        return next;</span>
+    }
+
+    private static String deleteOrganization(String source, Map&lt;String, BlockAst&gt; blocks, String id) {
+<span class="fc" id="L328">        token(id, &quot;id&quot;);</span>
+<span class="fc" id="L329">        BlockAst existing = require(blocks, &quot;organization:&quot; + id);</span>
+<span class="fc" id="L330">        requireNoDependencies(id, dependencies(blocks, existing));</span>
+<span class="fc" id="L331">        return ArchitectureSemanticPatch.replace(source, existing, null);</span>
+    }
+
+    private String setCatalogueResponsibility(String source, Map&lt;String, BlockAst&gt; blocks, SetCatalogueResponsibility command) {
+<span class="fc" id="L335">        token(command.code(), &quot;code&quot;);</span>
+<span class="fc" id="L336">        var existing = blocks.get(CatalogueResponsibility.KIND + &quot;:&quot; + command.code());</span>
+<span class="fc" id="L337">        String organization = command.organizationId();</span>
+<span class="pc bpc" id="L338" title="1 of 4 branches missed.">        if (organization == null || organization.isEmpty())</span>
+<span class="pc bpc" id="L339" title="1 of 2 branches missed.">            return existing == null ? source : ArchitectureSemanticPatch.replace(source, existing, null);</span>
+<span class="fc" id="L340">        requireOrganization(blocks, organization);</span>
+<span class="fc" id="L341">        var replacement = catalogueAssignment(command, existing, requireCatalogueNode(command.code()));</span>
+<span class="fc" id="L342">        String next = ArchitectureSemanticPatch.replace(source, existing, replacement);</span>
+<span class="fc" id="L343">        validateOrganizations(next);</span>
+<span class="fc" id="L344">        return next;</span>
+    }
+
+    private AssignmentTarget requireCatalogueNode(String code) {
+<span class="fc" id="L348">        var target = catalogueNodes.apply(code);</span>
+<span class="fc bfc" id="L349" title="All 2 branches covered.">        if (!target.known()) throw problem(&quot;UNKNOWN_CATALOGUE_NODE&quot;, &quot;code&quot;, &quot;Unknown catalogue element: &quot; + code);</span>
+<span class="fc" id="L350">        return target;</span>
+    }
+
+    private static BlockAst catalogueAssignment(SetCatalogueResponsibility command, BlockAst existing, AssignmentTarget target) {
+<span class="fc" id="L354">        var properties = new LinkedHashMap&lt;&gt;(Map.of(CatalogueResponsibility.ORGANIZATION, command.organizationId()));</span>
+<span class="fc bfc" id="L355" title="All 2 branches covered.">        if (target.catalogueRevision() != null) properties.put(CatalogueResponsibility.REVISION, target.catalogueRevision());</span>
+<span class="fc" id="L356">        return block(CatalogueResponsibility.KIND, List.of(command.code()), properties, existing);</span>
+    }
+
+    private String importCatalogueResponsibilities(String source, Map&lt;String, BlockAst&gt; blocks, ImportCatalogueResponsibilities batch) {
+<span class="fc" id="L360">        Map&lt;String, BlockAst&gt; edits = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L361" title="All 2 branches covered.">        for (var unit : batch.newOrganizations()) {</span>
+<span class="fc" id="L362">            token(unit.id(), &quot;id&quot;);</span>
+<span class="fc" id="L363">            String key = &quot;organization:&quot; + unit.id();</span>
+<span class="pc bpc" id="L364" title="1 of 4 branches missed.">            if (blocks.containsKey(key) || edits.containsKey(key))</span>
+<span class="fc" id="L365">                throw problem(&quot;DUPLICATE_ORGANIZATION&quot;, &quot;id&quot;, &quot;An organization already exists with ID &quot; + unit.id());</span>
+<span class="pc bpc" id="L366" title="1 of 2 branches missed.">            if (!ArchitectureOrganization.validTitle(unit.title()))</span>
+<span class="nc" id="L367">                throw problem(&quot;INVALID_ORGANIZATION_TITLE&quot;, &quot;title&quot;, &quot;Organization &quot; + unit.id() + &quot; needs a valid title&quot;);</span>
+<span class="fc" id="L368">            Map&lt;String, String&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L369">            properties.put(&quot;title&quot;, unit.title());</span>
+<span class="fc bfc" id="L370" title="All 2 branches covered.">            if (unit.parentId() != null) properties.put(&quot;parentId&quot;, unit.parentId());</span>
+<span class="fc" id="L371">            edits.put(key, block(&quot;organization&quot;, List.of(unit.id()), properties, null));</span>
+<span class="fc" id="L372">        }</span>
+<span class="fc bfc" id="L373" title="All 2 branches covered.">        for (var assignment : batch.assignments()) {</span>
+<span class="fc" id="L374">            token(assignment.code(), &quot;code&quot;);</span>
+<span class="fc" id="L375">            String key = CatalogueResponsibility.KIND + &quot;:&quot; + assignment.code();</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">            if (edits.containsKey(key)) throw problem(&quot;DUPLICATE_CATALOGUE_RESPONSIBILITY&quot;, &quot;code&quot;,</span>
+<span class="fc" id="L377">                    &quot;Choose one organization for catalogue element &quot; + assignment.code());</span>
+<span class="fc" id="L378">            var target = requireCatalogueNode(assignment.code());</span>
+<span class="pc bpc" id="L379" title="2 of 4 branches missed.">            boolean clear = assignment.organizationId() == null || assignment.organizationId().isEmpty();</span>
+<span class="pc bpc" id="L380" title="1 of 2 branches missed.">            edits.put(key, clear ? null : catalogueAssignment(assignment, blocks.get(key), target));</span>
+<span class="fc" id="L381">        }</span>
+<span class="fc" id="L382">        String next = ArchitectureSemanticPatch.replaceAll(source, blocks, edits);</span>
+<span class="fc" id="L383">        var model = validateOrganizations(next);</span>
+<span class="fc bfc" id="L384" title="All 2 branches covered.">        if (batch.expectedCatalogueRevision() != null</span>
+<span class="fc bfc" id="L385" title="All 2 branches covered.">                &amp;&amp; !batch.expectedCatalogueRevision().equals(model.responsibilityCatalogueRevision()))</span>
+<span class="fc" id="L386">            throw problem(&quot;CATALOGUE_REVISION_CHANGED&quot;, &quot;expectedCatalogueRevision&quot;,</span>
+                    &quot;The catalogue has changed. Review the import again.&quot;);
+<span class="fc" id="L388">        return next;</span>
+    }
+
+    private static void requireOrganization(Map&lt;String, BlockAst&gt; blocks, String id) {
+<span class="pc bpc" id="L392" title="1 of 6 branches missed.">        if (id != null &amp;&amp; !id.isEmpty() &amp;&amp; !blocks.containsKey(&quot;organization:&quot; + id))</span>
+<span class="fc" id="L393">            throw problem(&quot;UNKNOWN_ORGANIZATION&quot;, ArchitectureOrganization.RESPONSIBLE_ID, &quot;Unknown organization: &quot; + id);</span>
+<span class="fc" id="L394">    }</span>
+
+    String retainSnapshotResponsibility(String source, BlockAst element, SnapshotResponsibility responsibility) {
+<span class="fc bfc" id="L397" title="All 2 branches covered.">        if (present(element.property(ArchitectureOrganization.RESPONSIBLE_ID))</span>
+<span class="pc bpc" id="L398" title="1 of 2 branches missed.">                || present(element.property(&quot;x-responsible-organization&quot;))</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">                || present(element.property(ArchitectureOrganization.CAPTURED_NAME))) return source;</span>
+<span class="fc" id="L400">        var properties = Map.of(ArchitectureOrganization.CAPTURED_UNIT, responsibility.unitId(),</span>
+<span class="fc" id="L401">                ArchitectureOrganization.CAPTURED_NAME, responsibility.name(),</span>
+<span class="fc" id="L402">                ArchitectureOrganization.CAPTURED_SOURCE, responsibility.sourceId());</span>
+<span class="fc" id="L403">        return ArchitectureSemanticPatch.replace(source, element, block(&quot;element&quot;, element.getHeaderTokens(), properties, element));</span>
+    }
+
+<span class="pc bpc" id="L406" title="1 of 4 branches missed.">    private static boolean present(String value) { return value != null &amp;&amp; !value.isBlank(); }</span>
+
+    private String createPackage(String source, Map&lt;String, BlockAst&gt; blocks, CreateArchitecturePackage command) {
+<span class="fc" id="L409">        token(command.id(), &quot;id&quot;);</span>
+<span class="pc bpc" id="L410" title="1 of 2 branches missed.">        if (blocks.containsKey(&quot;package:&quot; + command.id())) throw problem(&quot;DUPLICATE_ID&quot;, &quot;id&quot;, &quot;Package already exists&quot;);</span>
+<span class="fc" id="L411">        packageProperties(command.properties(), true);</span>
+<span class="pc bpc" id="L412" title="1 of 4 branches missed.">        int position = (int) blocks.values().stream().filter(b -&gt; &quot;package&quot;.equals(b.getKind()) &amp;&amp; &quot;&quot;.equals(b.property(&quot;parent&quot;))</span>
+<span class="pc bpc" id="L413" title="1 of 4 branches missed.">                || &quot;element&quot;.equals(b.getKind()) &amp;&amp; &quot;&quot;.equals(b.property(&quot;package&quot;))).count();</span>
+<span class="fc" id="L414">        Map&lt;String, String&gt; values = new LinkedHashMap&lt;&gt;(command.properties());</span>
+<span class="fc" id="L415">        values.put(&quot;parent&quot;, &quot;&quot;); values.put(&quot;position&quot;, Integer.toString(position));</span>
+<span class="fc" id="L416">        String next = ArchitectureSemanticPatch.replace(source, null, block(&quot;package&quot;, List.of(command.id()), values, null));</span>
+<span class="fc" id="L417">        validatePackages(next);</span>
+<span class="fc" id="L418">        return next;</span>
+    }
+
+    private String updatePackage(String source, Map&lt;String, BlockAst&gt; blocks, UpdateArchitecturePackage command) {
+<span class="fc" id="L422">        packageProperties(command.properties(), false);</span>
+<span class="fc" id="L423">        BlockAst existing = require(blocks, &quot;package:&quot; + command.id());</span>
+<span class="fc" id="L424">        return ArchitectureSemanticPatch.replace(source, existing, block(&quot;package&quot;, existing.getHeaderTokens(), command.properties(), existing));</span>
+    }
+
+    private static void packageProperties(Map&lt;String, String&gt; values, boolean creating) {
+<span class="fc bfc" id="L428" title="All 2 branches covered.">        if (!Set.of(&quot;title&quot;, &quot;description&quot;).containsAll(values.keySet())) throw problem(&quot;READ_ONLY_PROPERTY&quot;, &quot;properties&quot;, &quot;Package placement requires the atomic placement command&quot;);</span>
+<span class="fc" id="L429">        requireProperties(values, creating);</span>
+<span class="fc" id="L430">    }</span>
+
+    private String deletePackage(String source, Map&lt;String, BlockAst&gt; blocks, String id) {
+<span class="fc" id="L433">        BlockAst existing = require(blocks, &quot;package:&quot; + id);</span>
+<span class="fc" id="L434">        requireNoDependencies(id, dependencies(blocks, existing));</span>
+<span class="fc" id="L435">        String parent = existing.property(&quot;parent&quot;);</span>
+<span class="fc" id="L436">        int position = Integer.parseInt(existing.property(&quot;position&quot;));</span>
+<span class="fc" id="L437">        String next = ArchitectureSemanticPatch.replace(source, existing, null);</span>
+<span class="fc bfc" id="L438" title="All 2 branches covered.">        for (BlockAst sibling : ArchitectureSemanticPatch.index(next).values()) {</span>
+<span class="pc bpc" id="L439" title="1 of 4 branches missed.">            String property = &quot;package&quot;.equals(sibling.getKind()) ? &quot;parent&quot; : &quot;element&quot;.equals(sibling.getKind()) ? &quot;package&quot; : null;</span>
+<span class="pc bpc" id="L440" title="3 of 6 branches missed.">            if (property != null &amp;&amp; Objects.equals(parent, sibling.property(property)) &amp;&amp; Integer.parseInt(sibling.property(&quot;position&quot;)) &gt; position)</span>
+<span class="nc" id="L441">                next = ArchitectureSemanticPatch.replace(next, require(ArchitectureSemanticPatch.index(next), ArchitectureSemanticPatch.key(sibling)),</span>
+<span class="nc" id="L442">                        block(sibling.getKind(), sibling.getHeaderTokens(), Map.of(&quot;position&quot;, Integer.toString(Integer.parseInt(sibling.property(&quot;position&quot;)) - 1)), sibling));</span>
+<span class="fc" id="L443">        }</span>
+<span class="fc" id="L444">        validatePackages(next);</span>
+<span class="fc" id="L445">        return next;</span>
+    }
+
+    private String placePackages(String source, Map&lt;String, BlockAst&gt; blocks, SetArchitecturePackagePlacements command) {
+<span class="fc" id="L449">        Map&lt;String, PackagePlacement&gt; requested = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L450" title="All 4 branches covered.">        for (String scope : command.completeParentScopes()) if (!scope.isEmpty()) require(blocks, &quot;package:&quot; + scope);</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">        for (PackagePlacement placement : command.placements()) {</span>
+<span class="fc bfc" id="L452" title="All 2 branches covered.">            if (placement.kind() == null) throw problem(&quot;INVALID_VALUE&quot;, &quot;kind&quot;, &quot;Package member kind is required&quot;);</span>
+<span class="fc" id="L453">            token(placement.memberId(), &quot;memberId&quot;);</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">            String key = placement.kind() == PackageMemberKind.PACKAGE ? &quot;package:&quot; : &quot;element:&quot;;</span>
+<span class="fc" id="L455">            BlockAst existing = require(blocks, key + placement.memberId());</span>
+<span class="pc bpc" id="L456" title="1 of 2 branches missed.">            if (requested.putIfAbsent(key + placement.memberId(), placement) != null) throw problem(&quot;DUPLICATE_ID&quot;, &quot;memberId&quot;, &quot;Member placed more than once&quot;);</span>
+<span class="fc bfc" id="L457" title="All 2 branches covered.">            String oldParent = existing.property(placement.kind() == PackageMemberKind.PACKAGE ? &quot;parent&quot; : &quot;package&quot;);</span>
+<span class="fc" id="L458">            String newParent = placement.parentPackageId();</span>
+<span class="pc bpc" id="L459" title="1 of 8 branches missed.">            if (newParent == null &amp;&amp; (placement.kind() != PackageMemberKind.ELEMENT || placement.position() != -1)</span>
+<span class="pc bpc" id="L460" title="1 of 2 branches missed.">                    || newParent != null &amp;&amp; placement.position() &lt; 0) throw problem(&quot;PACKAGE_POSITION&quot;, &quot;position&quot;, &quot;Only an element may detach using null parent and position -1&quot;);</span>
+<span class="fc bfc" id="L461" title="All 6 branches covered.">            if (oldParent != null &amp;&amp; !command.completeParentScopes().contains(oldParent)</span>
+<span class="pc bpc" id="L462" title="1 of 2 branches missed.">                    || newParent != null &amp;&amp; !command.completeParentScopes().contains(newParent))</span>
+<span class="fc" id="L463">                throw problem(&quot;INCOMPLETE_PACKAGE_SCOPE&quot;, &quot;completeParentScopes&quot;, &quot;Both old and new parent scopes must be complete&quot;);</span>
+<span class="fc" id="L464">        }</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">        for (var entry : blocks.entrySet()) {</span>
+<span class="fc" id="L466">            BlockAst b = entry.getValue();</span>
+<span class="fc bfc" id="L467" title="All 4 branches covered.">            String parent = &quot;package&quot;.equals(b.getKind()) ? b.property(&quot;parent&quot;) : &quot;element&quot;.equals(b.getKind()) ? b.property(&quot;package&quot;) : null;</span>
+<span class="fc bfc" id="L468" title="All 6 branches covered.">            if (parent != null &amp;&amp; command.completeParentScopes().contains(parent) &amp;&amp; !requested.containsKey(entry.getKey()))</span>
+<span class="fc" id="L469">                throw problem(&quot;INCOMPLETE_PACKAGE_SCOPE&quot;, &quot;placements&quot;, &quot;Retain every sibling or detach it explicitly&quot;);</span>
+<span class="fc" id="L470">        }</span>
+<span class="fc" id="L471">        String next = source;</span>
+<span class="fc bfc" id="L472" title="All 2 branches covered.">        for (var entry : requested.entrySet()) {</span>
+<span class="fc" id="L473">            PackagePlacement placement = entry.getValue();</span>
+<span class="fc" id="L474">            BlockAst existing = require(ArchitectureSemanticPatch.index(next), entry.getKey());</span>
+<span class="fc bfc" id="L475" title="All 2 branches covered.">            String parentProperty = placement.kind() == PackageMemberKind.PACKAGE ? &quot;parent&quot; : &quot;package&quot;;</span>
+<span class="fc" id="L476">            List&lt;PropertyAst&gt; values = new ArrayList&lt;&gt;(existing.getProperties().stream()</span>
+<span class="fc bfc" id="L477" title="All 4 branches covered.">                    .filter(p -&gt; !p.key().equals(parentProperty) &amp;&amp; !p.key().equals(&quot;position&quot;)).toList());</span>
+<span class="fc bfc" id="L478" title="All 2 branches covered.">            if (placement.parentPackageId() != null) {</span>
+<span class="fc" id="L479">                values.add(new PropertyAst(parentProperty, placement.parentPackageId(), null));</span>
+<span class="fc" id="L480">                values.add(new PropertyAst(&quot;position&quot;, Integer.toString(placement.position()), null));</span>
+            }
+<span class="fc" id="L482">            next = ArchitectureSemanticPatch.replace(next, existing, new BlockAst(existing.getKind(), existing.getHeaderTokens(), values, existing.getChildren(), existing.getExtensions(), null));</span>
+<span class="fc" id="L483">        }</span>
+<span class="fc" id="L484">        validatePackages(next);</span>
+<span class="fc" id="L485">        return next;</span>
+    }
+
+    private static void mappingOwnership(BlockAst existing) {
+<span class="fc bfc" id="L489" title="All 6 branches covered.">        if (existing != null &amp;&amp; (existing.property(&quot;x-project-key&quot;) != null || existing.property(&quot;x-exchange-id&quot;) == null))</span>
+<span class="fc" id="L490">            throw problem(&quot;REQUIREMENT_MAPPING_OWNERSHIP_CONFLICT&quot;, &quot;mapping&quot;, &quot;An exchange mapping cannot overwrite an analysis-owned mapping&quot;);</span>
+<span class="fc" id="L491">    }</span>
+    /** Pure forward-plan validation; this never supplies a synthetic requirement to application. */
+    public void validatePlannedRequirementMapping(String source, UpsertRequirementMapping command, Set&lt;String&gt; plannedRequirements) {
+<span class="fc" id="L494">        validateMapping(ArchitectureSemanticPatch.index(source), command, plannedRequirements);</span>
+<span class="fc" id="L495">    }</span>
+    private static void validateMapping(Map&lt;String, BlockAst&gt; blocks, UpsertRequirementMapping command, Set&lt;String&gt; plannedRequirements) {
+<span class="fc" id="L497">        token(command.requirementIdentity(), &quot;requirementIdentity&quot;); token(command.elementId(), &quot;elementId&quot;);</span>
+<span class="fc bfc" id="L498" title="All 2 branches covered.">        if (!plannedRequirements.contains(command.requirementIdentity())) require(blocks, &quot;requirement:&quot; + command.requirementIdentity());</span>
+<span class="fc" id="L499">        require(blocks, &quot;element:&quot; + command.elementId());</span>
+<span class="fc" id="L500">        requireExchangeProperties(command.exchangeProperties());</span>
+<span class="pc bpc" id="L501" title="2 of 4 branches missed.">        if (command.rationale() == null || command.rationale().length() &gt; 8000) throw problem(&quot;INVALID_VALUE&quot;, &quot;rationale&quot;, &quot;A bounded rationale is required&quot;);</span>
+<span class="fc" id="L502">        mappingOwnership(blocks.get(&quot;mapping:&quot; + command.requirementIdentity() + &quot; -&gt; &quot; + command.elementId()));</span>
+<span class="fc" id="L503">    }</span>
+    private static String upsertMapping(String source, Map&lt;String, BlockAst&gt; blocks, UpsertRequirementMapping command) {
+<span class="fc" id="L505">        validateMapping(blocks, command, Set.of());</span>
+<span class="fc" id="L506">        BlockAst existing = blocks.get(&quot;mapping:&quot; + command.requirementIdentity() + &quot; -&gt; &quot; + command.elementId());</span>
+<span class="fc" id="L507">        Map&lt;String, String&gt; properties = new LinkedHashMap&lt;&gt;(command.exchangeProperties());</span>
+<span class="fc" id="L508">        properties.put(&quot;source&quot;, &quot;exchange&quot;); properties.put(&quot;x-exchange-rationale&quot;, command.rationale());</span>
+<span class="fc bfc" id="L509" title="All 2 branches covered.">        if (!properties.containsKey(&quot;x-exchange-id&quot;)) properties.put(&quot;x-exchange-id&quot;, command.requirementIdentity() + &quot; -&gt; &quot; + command.elementId());</span>
+<span class="fc" id="L510">        return ArchitectureSemanticPatch.replace(source, existing, block(&quot;mapping&quot;, List.of(command.requirementIdentity(), &quot;-&gt;&quot;, command.elementId()), properties, existing));</span>
+    }
+    private static String deleteMapping(String source, Map&lt;String, BlockAst&gt; blocks, DeleteRequirementMapping command) {
+<span class="fc" id="L513">        BlockAst existing = require(blocks, &quot;mapping:&quot; + command.requirementIdentity() + &quot; -&gt; &quot; + command.elementId());</span>
+<span class="fc" id="L514">        mappingOwnership(existing);</span>
+<span class="fc" id="L515">        return ArchitectureSemanticPatch.replace(source, existing, null);</span>
+    }
+
+    private String createElement(String source, Map&lt;String, BlockAst&gt; blocks, CreateArchitectureElement command) {
+<span class="fc" id="L519">        token(command.id(), &quot;id&quot;);</span>
+<span class="fc" id="L520">        requireType(command.type());</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">        if (blocks.containsKey(&quot;element:&quot; + command.id())) throw problem(&quot;DUPLICATE_ID&quot;, &quot;id&quot;, &quot;Element already exists&quot;);</span>
+<span class="fc" id="L522">        requireProperties(command.properties(), true);</span>
+<span class="fc" id="L523">        requireOrganization(blocks, command.properties().get(ArchitectureOrganization.RESPONSIBLE_ID));</span>
+<span class="fc" id="L524">        return ArchitectureSemanticPatch.replace(source, null,</span>
+<span class="fc" id="L525">                block(&quot;element&quot;, List.of(command.id(), &quot;type&quot;, command.type()), command.properties(), null));</span>
+    }
+
+    private static String exchangeProperties(String source, Map&lt;String, BlockAst&gt; blocks, SetExchangeProperties command) {
+<span class="pc bpc" id="L529" title="1 of 2 branches missed.">        if (!Set.of(&quot;element&quot;, &quot;relation&quot;, &quot;view&quot;, &quot;package&quot;, &quot;mapping&quot;).contains(command.objectKind()))</span>
+<span class="nc" id="L530">            throw problem(&quot;INVALID_EXCHANGE_TARGET&quot;, &quot;objectKind&quot;, &quot;Exchange metadata requires a semantic target&quot;);</span>
+<span class="fc" id="L531">        requireExchangeProperties(command.properties());</span>
+<span class="fc" id="L532">        BlockAst existing = require(blocks, command.objectKind() + &quot;:&quot; + command.id());</span>
+<span class="fc bfc" id="L533" title="All 2 branches covered.">        BlockAst replacement = &quot;view&quot;.equals(existing.getKind())</span>
+<span class="fc" id="L534">                ? viewWithExchangeProperties(existing, command.properties())</span>
+<span class="fc" id="L535">                : block(existing.getKind(), existing.getHeaderTokens(), command.properties(), existing);</span>
+<span class="fc" id="L536">        return ArchitectureSemanticPatch.replace(source, existing, replacement);</span>
+    }
+
+    private static BlockAst viewWithExchangeProperties(BlockAst existing, Map&lt;String, String&gt; changes) {
+<span class="fc" id="L540">        requireUnambiguousViewProperties(existing);</span>
+<span class="fc" id="L541">        List&lt;PropertyAst&gt; values = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L542" title="All 2 branches covered.">        for (PropertyAst property : existing.getProperties()) {</span>
+<span class="fc bfc" id="L543" title="All 2 branches covered.">            if (!changes.containsKey(property.key())) values.add(property);</span>
+<span class="fc" id="L544">        }</span>
+<span class="fc" id="L545">        changes.entrySet().stream().sorted(Map.Entry.comparingByKey())</span>
+<span class="fc" id="L546">                .forEach(entry -&gt; values.add(new PropertyAst(entry.getKey(), entry.getValue(), null)));</span>
+<span class="fc" id="L547">        Map&lt;String, String&gt; extensions = new LinkedHashMap&lt;&gt;(existing.getExtensions());</span>
+<span class="fc" id="L548">        extensions.putAll(changes);</span>
+<span class="fc" id="L549">        return new BlockAst(existing.getKind(), existing.getHeaderTokens(), values,</span>
+<span class="fc" id="L550">                existing.getChildren(), extensions, null);</span>
+    }
+
+    private static void requireUnambiguousViewProperties(BlockAst view) {
+<span class="fc" id="L554">        Set&lt;String&gt; seen = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L555" title="All 2 branches covered.">        for (PropertyAst property : view.getProperties()) {</span>
+<span class="fc bfc" id="L556" title="All 4 branches covered.">            if (!&quot;include&quot;.equals(property.key()) &amp;&amp; !seen.add(property.key())) {</span>
+<span class="fc" id="L557">                throw problem(&quot;DUPLICATE_PROPERTY&quot;, property.key(), &quot;Ambiguous property on edited object&quot;);</span>
+            }
+<span class="fc" id="L559">        }</span>
+<span class="fc" id="L560">    }</span>
+
+    private static String exchangeView(String source, Map&lt;String, BlockAst&gt; blocks, UpsertArchitectureView command) {
+<span class="fc" id="L563">        token(command.id(), &quot;viewId&quot;);</span>
+<span class="pc bpc" id="L564" title="3 of 6 branches missed.">        if (command.title() == null || command.title().isBlank() || command.title().length() &gt; 8000)</span>
+<span class="nc" id="L565">            throw problem(&quot;INVALID_VALUE&quot;, &quot;title&quot;, &quot;View title must be bounded and nonempty&quot;);</span>
+<span class="fc" id="L566">        requireExchangeProperties(command.properties());</span>
+<span class="pc bpc" id="L567" title="2 of 4 branches missed.">        if (command.description() == null || command.description().length() &gt; 8000)</span>
+<span class="nc" id="L568">            throw problem(&quot;INVALID_VALUE&quot;, &quot;description&quot;, &quot;View description must be bounded&quot;);</span>
+<span class="pc bpc" id="L569" title="1 of 2 branches missed.">        if (command.members().size() &gt; 10000) throw problem(&quot;ITEM_LIMIT&quot;, &quot;members&quot;, &quot;View has too many members&quot;);</span>
+<span class="fc" id="L570">        command.members().forEach(id -&gt; require(blocks, &quot;element:&quot; + id));</span>
+<span class="fc" id="L571">        BlockAst existing = blocks.get(&quot;view:&quot; + command.id());</span>
+<span class="fc bfc" id="L572" title="All 2 branches covered.">        if (existing != null) requireOrdinaryView(existing);</span>
+<span class="fc" id="L573">        List&lt;PropertyAst&gt; values = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L574" title="All 2 branches covered.">        if (existing != null) {</span>
+<span class="fc" id="L575">            requireUnambiguousViewProperties(existing);</span>
+<span class="fc" id="L576">            existing.getProperties().stream()</span>
+<span class="fc bfc" id="L577" title="All 2 branches covered.">                    .filter(p -&gt; !Set.of(&quot;title&quot;, &quot;description&quot;, &quot;include&quot;).contains(p.key())</span>
+<span class="fc bfc" id="L578" title="All 2 branches covered.">                            &amp;&amp; !command.properties().containsKey(p.key()))</span>
+<span class="fc" id="L579">                    .forEach(values::add);</span>
+        }
+<span class="fc" id="L581">        values.add(new PropertyAst(&quot;title&quot;, command.title(), null));</span>
+<span class="fc" id="L582">        values.add(new PropertyAst(&quot;description&quot;, command.description(), null));</span>
+<span class="fc" id="L583">        command.members().stream().distinct().forEach(id -&gt; values.add(new PropertyAst(&quot;include&quot;, id, null)));</span>
+<span class="fc" id="L584">        command.properties().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -&gt; values.add(new PropertyAst(e.getKey(), e.getValue(), null)));</span>
+<span class="fc" id="L585">        return ArchitectureSemanticPatch.replace(source, existing, new BlockAst(&quot;view&quot;, List.of(command.id()), values, List.of(), command.properties(), null));</span>
+    }
+
+    private static void requireOrdinaryView(BlockAst view) {
+<span class="pc bpc" id="L589" title="1 of 2 branches missed.">        if (view.property(ArchitectureBuildingBlocks.KIND) != null)</span>
+<span class="nc" id="L590">            throw problem(&quot;READ_ONLY_PROPERTY&quot;, &quot;view&quot;, &quot;A building block manifest requires its publication or installation command&quot;);</span>
+<span class="fc" id="L591">    }</span>
+
+    private static String clearElementProperties(String source, Map&lt;String, BlockAst&gt; blocks, ClearArchitectureElementProperties command) {
+<span class="fc" id="L594">        BlockAst existing = require(blocks, &quot;element:&quot; + command.id());</span>
+<span class="pc bpc" id="L595" title="2 of 4 branches missed.">        if (command.properties().contains(&quot;title&quot;) || !ELEMENT_PROPERTIES.containsAll(command.properties()))</span>
+<span class="nc" id="L596">            throw problem(&quot;READ_ONLY_PROPERTY&quot;, &quot;properties&quot;, &quot;Only optional editable properties can be cleared&quot;);</span>
+<span class="fc bfc" id="L597" title="All 2 branches covered.">        List&lt;PropertyAst&gt; values = existing.getProperties().stream().filter(p -&gt; !command.properties().contains(p.key())).toList();</span>
+<span class="fc" id="L598">        Map&lt;String, String&gt; extensions = new LinkedHashMap&lt;&gt;(existing.getExtensions()); command.properties().forEach(extensions::remove);</span>
+<span class="fc" id="L599">        return ArchitectureSemanticPatch.replace(source, existing, new BlockAst(existing.getKind(), existing.getHeaderTokens(), values, existing.getChildren(), extensions, null));</span>
+    }
+
+    private static String exchangeEvidence(String source, Map&lt;String, BlockAst&gt; blocks, StoreExchangeEvidence command) {
+<span class="fc" id="L603">        token(command.id(), &quot;exchangeId&quot;); token(command.profile(), &quot;profile&quot;); token(command.profileVersion(), &quot;profileVersion&quot;);</span>
+<span class="pc bpc" id="L604" title="4 of 8 branches missed.">        if (command.source() == null || command.source().length() &gt; 16 * 1024 * 1024 || command.fingerprint() == null || !command.fingerprint().matches(&quot;[a-f0-9]{64}&quot;))</span>
+<span class="nc" id="L605">            throw problem(&quot;INVALID_EXCHANGE_EVIDENCE&quot;, &quot;source&quot;, &quot;Exchange evidence must be bounded and fingerprinted&quot;);</span>
+<span class="fc" id="L606">        BlockAst existing = blocks.get(&quot;exchange:&quot; + command.id());</span>
+<span class="fc" id="L607">        return ArchitectureSemanticPatch.replace(source, existing, block(&quot;exchange&quot;, List.of(command.id()),</span>
+<span class="fc" id="L608">                Map.of(&quot;profile&quot;, command.profile(), &quot;profileVersion&quot;, command.profileVersion(), &quot;fingerprint&quot;, command.fingerprint(), &quot;source&quot;, command.source()), existing));</span>
+    }
+
+    private static void requireExchangeProperties(Map&lt;String, String&gt; properties) {
+<span class="pc bpc" id="L612" title="1 of 2 branches missed.">        if (properties.size() &gt; 128) throw problem(&quot;ITEM_LIMIT&quot;, &quot;properties&quot;, &quot;Too many exchange properties&quot;);</span>
+<span class="fc" id="L613">        properties.forEach((key, value) -&gt; {</span>
+<span class="pc bpc" id="L614" title="2 of 4 branches missed.">            if (!key.matches(&quot;x-exchange-[A-Za-z0-9_.-]{1,100}&quot;) || value.length() &gt; 500000)</span>
+<span class="nc" id="L615">                throw problem(&quot;INVALID_EXCHANGE_PROPERTY&quot;, &quot;properties&quot;, &quot;Only bounded exchange extension properties are permitted&quot;);</span>
+<span class="fc" id="L616">        });</span>
+<span class="fc" id="L617">    }</span>
+
+    private String updateElement(String source, Map&lt;String, BlockAst&gt; blocks, UpdateArchitectureElement command) {
+<span class="fc" id="L620">        BlockAst existing = require(blocks, &quot;element:&quot; + command.id());</span>
+<span class="fc bfc" id="L621" title="All 2 branches covered.">        String type = command.type() == null ? elementType(existing) : command.type();</span>
+<span class="fc" id="L622">        requireType(type);</span>
+<span class="fc" id="L623">        requireProperties(command.properties(), false);</span>
+<span class="fc" id="L624">        BlockAst replacement = block(&quot;element&quot;, List.of(command.id(), &quot;type&quot;, type), command.properties(), existing);</span>
+<span class="fc" id="L625">        requireOrganization(blocks, replacement.property(ArchitectureOrganization.RESPONSIBLE_ID));</span>
+<span class="fc" id="L626">        Map&lt;String, BlockAst&gt; changed = new LinkedHashMap&lt;&gt;(blocks);</span>
+<span class="fc" id="L627">        changed.put(&quot;element:&quot; + command.id(), replacement);</span>
+<span class="fc bfc" id="L628" title="All 2 branches covered.">        var brief = type.equals(elementType(existing)) ? null : relationBrief(source, blocks);</span>
+<span class="fc bfc" id="L629" title="All 2 branches covered.">        for (BlockAst candidate : changed.values()) {</span>
+<span class="fc bfc" id="L630" title="All 2 branches covered.">            if (&quot;relation&quot;.equals(candidate.getKind())) {</span>
+<span class="fc" id="L631">                RelationKey relation = relationKey(candidate);</span>
+<span class="fc bfc" id="L632" title="All 4 branches covered.">                if (relation.sourceId().equals(command.id()) || relation.targetId().equals(command.id())) {</span>
+<span class="pc bpc" id="L633" title="1 of 4 branches missed.">                    validateRelation(changed, relation, !&quot;rejected&quot;.equals(candidate.property(&quot;status&quot;)) &amp;&amp; requiresAdmbwDirections(brief));</span>
+                }
+            }
+<span class="fc" id="L636">        }</span>
+<span class="fc" id="L637">        return ArchitectureSemanticPatch.replace(source, existing, replacement);</span>
+    }
+
+    private String deleteElement(String source, Map&lt;String, BlockAst&gt; blocks, String id) {
+<span class="fc" id="L641">        BlockAst existing = require(blocks, &quot;element:&quot; + id);</span>
+<span class="pc bpc" id="L642" title="1 of 2 branches missed.">        if (existing.property(&quot;package&quot;) != null) throw new CommandProblem(&quot;DEPENDENCIES_EXIST&quot;, id,</span>
+<span class="nc" id="L643">                &quot;Detach the element from its package before deletion&quot;, List.of(&quot;package:&quot; + existing.property(&quot;package&quot;)));</span>
+<span class="fc" id="L644">        requireNoDependencies(id, dependencies(blocks, existing));</span>
+<span class="fc" id="L645">        return ArchitectureSemanticPatch.replace(source, existing, null);</span>
+    }
+
+    String createRelation(String source, Map&lt;String, BlockAst&gt; blocks, RelationKey relation, String status,
+                                  Map&lt;String, String&gt; properties) {
+<span class="fc" id="L650">        String key = &quot;relation:&quot; + relation.id();</span>
+<span class="fc bfc" id="L651" title="All 2 branches covered.">        if (blocks.containsKey(key)) throw problem(&quot;DUPLICATE_RELATION&quot;, &quot;relation&quot;, &quot;Relation already exists&quot;);</span>
+<span class="fc" id="L652">        validateNewRelation(source, blocks, relation);</span>
+<span class="fc" id="L653">        requireStatus(status);</span>
+<span class="fc" id="L654">        Map&lt;String, String&gt; values = new LinkedHashMap&lt;&gt;(properties);</span>
+<span class="fc bfc" id="L655" title="All 2 branches covered.">        values.put(&quot;status&quot;, status == null ? &quot;proposed&quot; : status);</span>
+<span class="fc" id="L656">        BlockAst created = block(&quot;relation&quot;, List.of(relation.sourceId(), relation.relationType(), relation.targetId()), values, null);</span>
+<span class="fc" id="L657">        Map&lt;String, BlockAst&gt; changed = new LinkedHashMap&lt;&gt;(blocks);</span>
+<span class="fc" id="L658">        changed.put(key, created);</span>
+<span class="fc" id="L659">        validateContainment(changed);</span>
+<span class="fc" id="L660">        return ArchitectureSemanticPatch.replace(source, null, created);</span>
+    }
+
+    private String updateRelation(String source, Map&lt;String, BlockAst&gt; blocks, RelationKey relation, String status) {
+<span class="fc" id="L664">        BlockAst existing = require(blocks, &quot;relation:&quot; + relation.id());</span>
+<span class="pc bpc" id="L665" title="1 of 4 branches missed.">        boolean requireAdmbw = status != null &amp;&amp; !&quot;rejected&quot;.equals(status)</span>
+<span class="pc bpc" id="L666" title="1 of 4 branches missed.">                &amp;&amp; !status.equals(existing.property(&quot;status&quot;)) &amp;&amp; requiresAdmbwDirections(relationBrief(source, blocks));</span>
+<span class="fc" id="L667">        validateRelation(blocks, relation, requireAdmbw);</span>
+<span class="fc" id="L668">        requireStatus(status);</span>
+<span class="fc" id="L669">        return ArchitectureSemanticPatch.replace(source, existing,</span>
+<span class="pc bpc" id="L670" title="1 of 2 branches missed.">                block(&quot;relation&quot;, existing.getHeaderTokens(), status == null ? Map.of() : Map.of(&quot;status&quot;, status), existing));</span>
+    }
+
+    private String deleteRelation(String source, Map&lt;String, BlockAst&gt; blocks, RelationKey relation) {
+<span class="fc" id="L674">        BlockAst existing = require(blocks, &quot;relation:&quot; + relation.id());</span>
+<span class="fc" id="L675">        requireNoDependencies(relation.id(), dependencies(blocks, existing));</span>
+<span class="fc" id="L676">        return ArchitectureSemanticPatch.replace(source, existing, null);</span>
+    }
+
+    private String move(String source, Map&lt;String, BlockAst&gt; blocks, MoveOrGroupElement command) {
+<span class="fc" id="L680">        require(blocks, &quot;element:&quot; + command.id());</span>
+<span class="fc" id="L681">        long existingParents = blocks.values().stream().filter(block -&gt; &quot;relation&quot;.equals(block.getKind()))</span>
+<span class="fc" id="L682">                .map(ArchitectureDslCommands::relationKey)</span>
+<span class="pc bpc" id="L683" title="1 of 4 branches missed.">                .filter(key -&gt; &quot;CONTAINS&quot;.equals(key.relationType()) &amp;&amp; key.targetId().equals(command.id())).count();</span>
+<span class="fc bfc" id="L684" title="All 2 branches covered.">        if (existingParents &gt; 1) throw problem(&quot;MULTIPLE_PARENTS&quot;, command.id(),</span>
+                &quot;Resolve multiple existing containment parents before moving this element&quot;);
+<span class="fc" id="L686">        String next = source;</span>
+<span class="fc bfc" id="L687" title="All 2 branches covered.">        for (BlockAst candidate : blocks.values()) {</span>
+<span class="fc bfc" id="L688" title="All 2 branches covered.">            if (&quot;relation&quot;.equals(candidate.getKind())) {</span>
+<span class="fc" id="L689">                RelationKey key = relationKey(candidate);</span>
+<span class="pc bpc" id="L690" title="1 of 4 branches missed.">                if (&quot;CONTAINS&quot;.equals(key.relationType()) &amp;&amp; key.targetId().equals(command.id())) {</span>
+<span class="pc bpc" id="L691" title="1 of 2 branches missed.">                    if (key.sourceId().equals(command.parentId())) return source;</span>
+<span class="fc" id="L692">                    next = deleteRelation(next, ArchitectureSemanticPatch.index(next), key);</span>
+                }
+            }
+<span class="fc" id="L695">        }</span>
+<span class="fc bfc" id="L696" title="All 2 branches covered.">        return command.parentId() == null ? next : createRelation(next, ArchitectureSemanticPatch.index(next),</span>
+<span class="fc" id="L697">                new RelationKey(command.parentId(), &quot;CONTAINS&quot;, command.id()), &quot;proposed&quot;, Map.of());</span>
+    }
+
+    private ArchitectureBrief.Snapshot relationBrief(String source, Map&lt;String, BlockAst&gt; blocks) {
+<span class="fc bfc" id="L701" title="All 2 branches covered.">        return ArchitectureBrief.presentIn(blocks) ? ArchitectureBrief.read(model(source)) : null;</span>
+    }
+
+    private static boolean requiresAdmbwDirections(ArchitectureBrief.Snapshot brief) {
+<span class="fc bfc" id="L705" title="All 2 branches covered.">        if (brief == null) return false;</span>
+<span class="fc bfc" id="L706" title="All 2 branches covered.">        if (brief.problem() != null)</span>
+<span class="fc" id="L707">            throw problem(brief.problem(), ArchitectureBrief.ID, &quot;Resolve the architecture brief before changing a relation&quot;);</span>
+<span class="fc" id="L708">        return brief.requiresAdmbwRelationDirections();</span>
+    }
+
+    private static boolean relationSemanticsChanged(Map&lt;String, BlockAst&gt; before, Map&lt;String, BlockAst&gt; after, RelationKey key) {
+<span class="fc" id="L712">        String id = &quot;relation:&quot; + key.id();</span>
+<span class="fc" id="L713">        var prior = before.get(id);</span>
+<span class="fc bfc" id="L714" title="All 2 branches covered.">        if (prior == null) return true;</span>
+<span class="fc" id="L715">        String status = after.get(id).property(&quot;status&quot;);</span>
+<span class="fc bfc" id="L716" title="All 2 branches covered.">        if (&quot;rejected&quot;.equals(status)) return false;</span>
+<span class="fc bfc" id="L717" title="All 2 branches covered.">        if (!Objects.equals(prior.property(&quot;status&quot;), status)) return true;</span>
+<span class="fc bfc" id="L718" title="All 2 branches covered.">        for (String endpoint : List.of(&quot;element:&quot; + key.sourceId(), &quot;element:&quot; + key.targetId())) {</span>
+<span class="pc bpc" id="L719" title="2 of 4 branches missed.">            if (before.get(endpoint) == null || after.get(endpoint) == null</span>
+<span class="fc bfc" id="L720" title="All 2 branches covered.">                    || !elementType(before.get(endpoint)).equals(elementType(after.get(endpoint)))) return true;</span>
+<span class="fc" id="L721">        }</span>
+<span class="fc" id="L722">        return false;</span>
+    }
+
+    private void validateNewRelation(String source, Map&lt;String, BlockAst&gt; blocks, RelationKey relation) {
+<span class="fc" id="L726">        var brief = relationBrief(source, blocks);</span>
+<span class="fc" id="L727">        boolean requireAdmbw = requiresAdmbwDirections(brief);</span>
+<span class="fc bfc" id="L728" title="All 4 branches covered.">        if (brief != null &amp;&amp; brief.excludedRelationTypes().contains(relation.relationType()))</span>
+<span class="fc" id="L729">            throw problem(&quot;ARCHITECTURE_BRIEF_RULE&quot;, &quot;relationType&quot;, &quot;The selected architecture brief excludes this relation type&quot;);</span>
+<span class="fc" id="L730">        validateRelation(blocks, relation, requireAdmbw);</span>
+<span class="fc" id="L731">    }</span>
+
+    void validateRelation(Map&lt;String, BlockAst&gt; blocks, RelationKey relation) {
+<span class="fc" id="L734">        validateRelation(blocks, relation, false);</span>
+<span class="fc" id="L735">    }</span>
+
+    private void validateRelation(Map&lt;String, BlockAst&gt; blocks, RelationKey relation, boolean requireAdmbw) {
+<span class="fc" id="L738">        token(relation.sourceId(), &quot;sourceId&quot;);</span>
+<span class="fc" id="L739">        token(relation.targetId(), &quot;targetId&quot;);</span>
+<span class="fc bfc" id="L740" title="All 2 branches covered.">        if (relation.sourceId().equals(relation.targetId())) throw problem(&quot;SELF_RELATION&quot;, &quot;targetId&quot;, &quot;Self-relations are not permitted&quot;);</span>
+<span class="fc bfc" id="L741" title="All 2 branches covered.">        if (!DslValidator.relationTypes().contains(relation.relationType())) throw problem(&quot;UNKNOWN_RELATION_TYPE&quot;, &quot;relationType&quot;, &quot;Unknown relation type&quot;);</span>
+<span class="fc" id="L742">        String sourceType = elementType(require(blocks, &quot;element:&quot; + relation.sourceId()));</span>
+<span class="fc" id="L743">        String targetType = elementType(require(blocks, &quot;element:&quot; + relation.targetId()));</span>
+<span class="fc" id="L744">        String sourceRoot = catalogue.rootFor(sourceType);</span>
+<span class="fc" id="L745">        String targetRoot = catalogue.rootFor(targetType);</span>
+<span class="fc bfc" id="L746" title="All 2 branches covered.">        if (!catalogue.allows(sourceRoot, relation.relationType(), targetRoot)) {</span>
+<span class="fc" id="L747">            throw problem(&quot;INCOMPATIBLE_RELATION&quot;, &quot;relationType&quot;, &quot;Relation direction or endpoint types are incompatible&quot;);</span>
+        }
+<span class="fc bfc" id="L749" title="All 4 branches covered.">        if (requireAdmbw &amp;&amp; !AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, sourceRoot, relation.relationType(), targetRoot))</span>
+<span class="fc" id="L750">            throw problem(&quot;ARCHITECTURE_BRIEF_RULE&quot;, &quot;relationType&quot;,</span>
+<span class="fc" id="L751">                    &quot;The binding ADMBw profile has no directed mapping for &quot; + relation.id());</span>
+<span class="fc" id="L752">    }</span>
+
+    private static void validateContainment(Map&lt;String, BlockAst&gt; blocks) {
+<span class="fc" id="L755">        Map&lt;String, String&gt; parents = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L756" title="All 2 branches covered.">        for (BlockAst block : blocks.values()) {</span>
+<span class="fc bfc" id="L757" title="All 2 branches covered.">            if (!&quot;relation&quot;.equals(block.getKind())) continue;</span>
+<span class="fc" id="L758">            RelationKey key = relationKey(block);</span>
+<span class="fc bfc" id="L759" title="All 4 branches covered.">            if (&quot;CONTAINS&quot;.equals(key.relationType()) &amp;&amp; parents.putIfAbsent(key.targetId(), key.sourceId()) != null) {</span>
+<span class="fc" id="L760">                throw problem(&quot;MULTIPLE_PARENTS&quot;, key.targetId(), &quot;An element can have at most one containment parent&quot;);</span>
+            }
+<span class="fc" id="L762">        }</span>
+<span class="fc bfc" id="L763" title="All 2 branches covered.">        for (String id : parents.keySet()) {</span>
+<span class="fc" id="L764">            Set&lt;String&gt; visited = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L765" title="All 2 branches covered.">            for (String cursor = id; cursor != null; cursor = parents.get(cursor)) {</span>
+<span class="fc bfc" id="L766" title="All 2 branches covered.">                if (!visited.add(cursor)) throw problem(&quot;CONTAINMENT_CYCLE&quot;, id, &quot;Containment must be acyclic&quot;);</span>
+            }
+<span class="fc" id="L768">        }</span>
+<span class="fc" id="L769">    }</span>
+
+    private static List&lt;String&gt; dependencies(Map&lt;String, BlockAst&gt; blocks, BlockAst removed) {
+        // No architecture or directory object references a catalogue responsibility block.
+<span class="fc bfc" id="L773" title="All 2 branches covered.">        if (CatalogueResponsibility.KIND.equals(removed.getKind())) return List.of();</span>
+<span class="fc" id="L774">        List&lt;String&gt; dependencies = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L775">        String id = removed.getHeaderTokens().getFirst();</span>
+<span class="fc bfc" id="L776" title="All 2 branches covered.">        for (BlockAst candidate : blocks.values()) {</span>
+<span class="fc bfc" id="L777" title="All 2 branches covered.">            if (ArchitectureSemanticPatch.key(candidate).equals(ArchitectureSemanticPatch.key(removed))) continue;</span>
+<span class="fc" id="L778">            boolean references = false;</span>
+<span class="fc bfc" id="L779" title="All 2 branches covered.">            if (&quot;element&quot;.equals(removed.getKind())) {</span>
+<span class="pc bpc" id="L780" title="1 of 7 branches missed.">                references = switch (candidate.getKind()) {</span>
+                    case &quot;relation&quot; -&gt; {
+<span class="fc" id="L782">                        RelationKey key = relationKey(candidate);</span>
+<span class="pc bpc" id="L783" title="1 of 4 branches missed.">                        yield key.sourceId().equals(id) || key.targetId().equals(id);</span>
+                    }
+<span class="nc" id="L785">                    case &quot;mapping&quot; -&gt; candidate.getHeaderTokens().contains(id);</span>
+<span class="fc" id="L786">                    case &quot;organization&quot; -&gt; candidate.getProperties().stream().anyMatch(property -&gt;</span>
+<span class="pc bpc" id="L787" title="1 of 4 branches missed.">                            property.key().startsWith(OrganizationFragmentPreferences.PREFIX) &amp;&amp; id.equals(property.value()));</span>
+<span class="fc" id="L788">                    case &quot;view&quot; -&gt; candidate.propertyValues(&quot;include&quot;).contains(id);</span>
+<span class="pc bpc" id="L789" title="2 of 4 branches missed.">                    case &quot;element&quot; -&gt; id.equals(candidate.property(&quot;x-system-reference&quot;)) || id.equals(candidate.property(&quot;x-product-reference&quot;));</span>
+<span class="fc" id="L790">                    case &quot;evidence&quot; -&gt; referencesElement(candidate.property(&quot;for-relation&quot;), id);</span>
+<span class="fc" id="L791">                    default -&gt; false;</span>
+                };
+<span class="fc bfc" id="L793" title="All 2 branches covered.">            } else if (&quot;organization&quot;.equals(removed.getKind())) {</span>
+<span class="fc bfc" id="L794" title="All 2 branches covered.">                references = ArchitectureBrief.isTargetOrganizationReference(candidate, id)</span>
+<span class="fc bfc" id="L795" title="All 4 branches covered.">                        || &quot;organization&quot;.equals(candidate.getKind()) &amp;&amp; candidate.propertyValues(&quot;parentId&quot;).contains(id)</span>
+<span class="fc bfc" id="L796" title="All 4 branches covered.">                        || &quot;element&quot;.equals(candidate.getKind()) &amp;&amp; candidate.propertyValues(ArchitectureOrganization.RESPONSIBLE_ID).contains(id)</span>
+<span class="fc bfc" id="L797" title="All 2 branches covered.">                        || CatalogueResponsibility.KIND.equals(candidate.getKind())</span>
+<span class="fc bfc" id="L798" title="All 2 branches covered.">                            &amp;&amp; candidate.propertyValues(CatalogueResponsibility.ORGANIZATION).contains(id);</span>
+<span class="fc bfc" id="L799" title="All 2 branches covered.">            } else if (&quot;package&quot;.equals(removed.getKind())) {</span>
+<span class="pc bpc" id="L800" title="1 of 4 branches missed.">                references = &quot;package&quot;.equals(candidate.getKind()) &amp;&amp; id.equals(candidate.property(&quot;parent&quot;))</span>
+<span class="fc bfc" id="L801" title="All 4 branches covered.">                        || &quot;element&quot;.equals(candidate.getKind()) &amp;&amp; id.equals(candidate.property(&quot;package&quot;));</span>
+<span class="fc bfc" id="L802" title="All 2 branches covered.">            } else if (&quot;view&quot;.equals(removed.getKind())) {</span>
+<span class="fc bfc" id="L803" title="All 4 branches covered.">                references = &quot;evidence&quot;.equals(candidate.getKind()) &amp;&amp; id.equals(candidate.property(SnapshotEvidence.VIEW));</span>
+<span class="fc bfc" id="L804" title="All 2 branches covered.">            } else if (&quot;relation&quot;.equals(removed.getKind())) {</span>
+<span class="fc bfc" id="L805" title="All 2 branches covered.">                references = relationKey(removed).id().equals(candidate.property(&quot;for-relation&quot;))</span>
+<span class="pc bpc" id="L806" title="1 of 2 branches missed.">                        || AnalysisSnapshotAdoption.relationMembers(candidate).contains(relationKey(removed).id())</span>
+<span class="fc bfc" id="L807" title="All 2 branches covered.">                        || ArchitectureBuildingBlocks.relationMembers(candidate).contains(relationKey(removed).id());</span>
+            }
+<span class="fc bfc" id="L809" title="All 2 branches covered.">            if (references) dependencies.add(ArchitectureSemanticPatch.key(candidate));</span>
+<span class="fc" id="L810">        }</span>
+<span class="fc" id="L811">        return List.copyOf(dependencies);</span>
+    }
+
+    private static boolean referencesElement(String relation, String id) {
+<span class="pc bpc" id="L815" title="2 of 4 branches missed.">        return relation != null &amp;&amp; List.of(relation.split(&quot;\\s+&quot;)).contains(id);</span>
+    }
+
+    private static void requireNoDependencies(String id, List&lt;String&gt; dependencies) {
+<span class="fc bfc" id="L819" title="All 2 branches covered.">        if (!dependencies.isEmpty()) throw new CommandProblem(&quot;DEPENDENCIES_EXIST&quot;, id,</span>
+                &quot;Remove or reassign dependent objects before deletion&quot;, dependencies);
+<span class="fc" id="L821">    }</span>
+
+    static BlockAst block(String kind, List&lt;String&gt; header, Map&lt;String, String&gt; changes, BlockAst existing) {
+<span class="fc" id="L824">        Map&lt;String, String&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L825" title="All 2 branches covered.">        if (existing != null) {</span>
+<span class="fc bfc" id="L826" title="All 2 branches covered.">            for (PropertyAst property : existing.getProperties()) {</span>
+<span class="fc bfc" id="L827" title="All 2 branches covered.">                if (properties.putIfAbsent(property.key(), property.value()) != null) {</span>
+<span class="fc" id="L828">                    throw problem(&quot;DUPLICATE_PROPERTY&quot;, property.key(), &quot;Ambiguous property on edited object&quot;);</span>
+                }
+<span class="fc" id="L830">            }</span>
+        }
+<span class="fc" id="L832">        properties.putAll(changes);</span>
+        // The form sends an empty selection to detach. Keep the canonical absence of a reference.
+<span class="fc bfc" id="L834" title="All 4 branches covered.">        if (&quot;element&quot;.equals(kind) &amp;&amp; &quot;&quot;.equals(changes.get(ArchitectureOrganization.RESPONSIBLE_ID)))</span>
+<span class="fc" id="L835">            properties.remove(ArchitectureOrganization.RESPONSIBLE_ID);</span>
+<span class="fc bfc" id="L836" title="All 2 branches covered.">        if (&quot;organization&quot;.equals(kind)) properties.entrySet().removeIf(entry -&gt;</span>
+<span class="fc bfc" id="L837" title="All 4 branches covered.">                entry.getKey().startsWith(OrganizationFragmentPreferences.PREFIX) &amp;&amp; &quot;&quot;.equals(changes.get(entry.getKey())));</span>
+<span class="pc bpc" id="L838" title="1 of 4 branches missed.">        if (&quot;organization&quot;.equals(kind) &amp;&amp; &quot;&quot;.equals(changes.get(&quot;parentId&quot;)))</span>
+<span class="nc" id="L839">            properties.remove(&quot;parentId&quot;);</span>
+<span class="fc" id="L840">        List&lt;PropertyAst&gt; values = properties.entrySet().stream().map(e -&gt; new PropertyAst(e.getKey(), e.getValue(), null)).toList();</span>
+<span class="fc" id="L841">        Map&lt;String, String&gt; extensions = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L842" title="All 2 branches covered.">        properties.forEach((key, value) -&gt; { if (key.startsWith(&quot;x-&quot;)) extensions.put(key, value); });</span>
+<span class="fc" id="L843">        return new BlockAst(kind, header, values, List.of(), extensions, null);</span>
+    }
+
+    private static BlockAst require(Map&lt;String, BlockAst&gt; blocks, String id) {
+<span class="fc" id="L847">        BlockAst block = blocks.get(id);</span>
+<span class="fc bfc" id="L848" title="All 2 branches covered.">        if (block == null) throw problem(&quot;NOT_FOUND&quot;, id, &quot;Object is not present in this context and commit&quot;);</span>
+<span class="fc" id="L849">        return block;</span>
+    }
+
+    private static String elementType(BlockAst block) {
+<span class="fc" id="L853">        List&lt;String&gt; header = block.getHeaderTokens();</span>
+<span class="pc bpc" id="L854" title="2 of 4 branches missed.">        if (header.size() != 3 || !&quot;type&quot;.equals(header.get(1))) throw problem(&quot;INVALID_HEADER&quot;, &quot;type&quot;, &quot;Malformed element header&quot;);</span>
+<span class="fc" id="L855">        return header.get(2);</span>
+    }
+
+    private static RelationKey relationKey(BlockAst block) {
+<span class="fc" id="L859">        List&lt;String&gt; header = block.getHeaderTokens();</span>
+<span class="pc bpc" id="L860" title="1 of 2 branches missed.">        if (header.size() != 3) throw problem(&quot;INVALID_HEADER&quot;, &quot;relation&quot;, &quot;Malformed relation header&quot;);</span>
+<span class="fc" id="L861">        return new RelationKey(header.get(0), header.get(1), header.get(2));</span>
+    }
+
+    void requireType(String type) {
+<span class="pc bpc" id="L865" title="1 of 4 branches missed.">        if (type == null || !catalogue.typeRoots().containsKey(type)) throw problem(&quot;UNKNOWN_ELEMENT_TYPE&quot;, &quot;type&quot;, &quot;Choose a metamodel element type&quot;);</span>
+<span class="fc" id="L866">    }</span>
+
+    private static void requireStatus(String status) {
+<span class="fc bfc" id="L869" title="All 4 branches covered.">        if (status != null &amp;&amp; !DslValidator.relationStatuses().contains(status)) throw problem(&quot;INVALID_STATUS&quot;, &quot;status&quot;, &quot;Choose a permitted relation status&quot;);</span>
+<span class="fc" id="L870">    }</span>
+
+    private static void requireProperties(Map&lt;String, String&gt; properties, boolean creating) {
+<span class="fc bfc" id="L873" title="All 2 branches covered.">        for (var entry : properties.entrySet()) {</span>
+<span class="pc bpc" id="L874" title="1 of 2 branches missed.">            if (entry.getValue() == null) throw problem(&quot;INVALID_VALUE&quot;, entry.getKey(), &quot;Property value must be a non-null string&quot;);</span>
+<span class="fc bfc" id="L875" title="All 2 branches covered.">            if (!ELEMENT_PROPERTIES.contains(entry.getKey())) throw problem(&quot;READ_ONLY_PROPERTY&quot;, entry.getKey(), &quot;Property is not editable&quot;);</span>
+<span class="pc bpc" id="L876" title="1 of 2 branches missed.">            if (entry.getValue().length() &gt; 8000) throw problem(&quot;VALUE_TOO_LONG&quot;, entry.getKey(), &quot;Property exceeds 8000 characters&quot;);</span>
+<span class="pc bpc" id="L877" title="8 of 14 branches missed.">            if (entry.getValue().chars().anyMatch(value -&gt; (value &lt; 32 &amp;&amp; value != '\n' &amp;&amp; value != '\r' &amp;&amp; value != '\t')</span>
+<span class="nc" id="L878">                    || value == 0xfffe || value == 0xffff)) throw problem(&quot;INVALID_VALUE&quot;, entry.getKey(), &quot;Property contains unsupported control characters&quot;);</span>
+<span class="fc" id="L879">        }</span>
+<span class="pc bpc" id="L880" title="1 of 8 branches missed.">        if ((creating || properties.containsKey(&quot;title&quot;)) &amp;&amp; (properties.get(&quot;title&quot;) == null || properties.get(&quot;title&quot;).isBlank())) {</span>
+<span class="fc" id="L881">            throw problem(&quot;REQUIRED_PROPERTY&quot;, &quot;title&quot;, &quot;Title is required&quot;);</span>
+        }
+<span class="fc" id="L883">        String stereotype = properties.get(AdmbwFffmlvProfile.TYPE);</span>
+<span class="pc bpc" id="L884" title="2 of 6 branches missed.">        if (stereotype != null &amp;&amp; !stereotype.isEmpty() &amp;&amp; !AdmbwFffmlvProfile.ELEMENT_STEREOTYPES.contains(stereotype)) {</span>
+<span class="nc" id="L885">            throw problem(&quot;INVALID_VALUE&quot;, AdmbwFffmlvProfile.TYPE, &quot;Choose a supported ADMBw stereotype&quot;);</span>
+        }
+<span class="fc" id="L887">        String status = properties.get(&quot;x-editor-status&quot;);</span>
+<span class="pc bpc" id="L888" title="3 of 4 branches missed.">        if (status != null &amp;&amp; !Set.of(&quot;draft&quot;, &quot;active&quot;, &quot;retired&quot;).contains(status)) throw problem(&quot;INVALID_STATUS&quot;, &quot;x-editor-status&quot;, &quot;Choose draft, active or retired&quot;);</span>
+<span class="fc" id="L889">    }</span>
+
+    private static void token(String value, String field) {
+<span class="pc bpc" id="L892" title="1 of 4 branches missed.">        if (value == null || !value.matches(&quot;[A-Za-z0-9][A-Za-z0-9_.-]{0,127}&quot;)) throw problem(&quot;INVALID_ID&quot;, field, &quot;Identity must be a bounded DSL identifier&quot;);</span>
+<span class="fc" id="L893">    }</span>
+
+    private static CommandProblem problem(String code, String field, String message) {
+<span class="fc" id="L896">        return new CommandProblem(code, field, message, List.of());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

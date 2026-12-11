@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AssessmentSourceSpans.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.assessment</a> &gt; <span class="el_source">AssessmentSourceSpans.java</span></div><h1>AssessmentSourceSpans.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.assessment;
+
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementDutyHints;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import com.taxonomy.identity.StableIdentityHash;
+import java.text.BreakIterator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/** A bounded offer of whole source sentences and numbered token boundaries on the exact request text. */
+public final class AssessmentSourceSpans {
+<span class="fc" id="L16">    private static final Pattern TOKEN = Pattern.compile(&quot;[\\p{L}\\p{M}\\p{N}]+|[^\\p{javaWhitespace}]&quot;);</span>
+    private static final int MAX_TOKENS = 320;
+<span class="fc" id="L18">    private static final Pattern TOKEN_RANGE = Pattern.compile(&quot;\\[([1-9][0-9]{0,2}),([1-9][0-9]{0,2})\\]&quot;);</span>
+<span class="fc" id="L19">    private static final ScopedValue&lt;Input&gt; CURRENT = ScopedValue.newInstance();</span>
+    private final String source;
+    private String prompt;
+
+    private static final class Input {
+        final String source;
+        boolean prepared;
+        AssessmentSourceSpans offer;
+<span class="fc" id="L27">        Input(String source) { this.source = source; }</span>
+        synchronized AssessmentSourceSpans get() {
+<span class="fc bfc" id="L29" title="All 2 branches covered.">            if (!prepared) {</span>
+<span class="fc" id="L30">                offer = index(source);</span>
+<span class="fc" id="L31">                prepared = true;</span>
+            }
+<span class="fc" id="L33">            return offer;</span>
+        }
+    }
+
+    /** Reuse both the wire selection table and its prompt guide for this traversal. */
+    public static ScopedValue.Carrier bind(String source, ScopedValue.Carrier carrier) {
+<span class="fc" id="L39">        return carrier.where(CURRENT, new Input(source));</span>
+    }
+
+    private final String selectionId;
+    private final List&lt;Span&gt; sentences;
+    private final List&lt;Span&gt; tokens;
+    private final List&lt;String&gt; labels;
+
+<span class="fc" id="L47">    private record Span(int start, int end) {</span>
+<span class="fc" id="L48">        String text(String source) { return source.substring(start, end); }</span>
+    }
+
+<span class="fc" id="L51">    private AssessmentSourceSpans(String source, List&lt;Span&gt; sentences, List&lt;Span&gt; tokens) {</span>
+<span class="fc" id="L52">        this.source = source;</span>
+<span class="fc" id="L53">        this.selectionId = StableIdentityHash.sha256(&quot;assessment-source-selection-v1\0&quot; + source);</span>
+<span class="fc" id="L54">        this.sentences = List.copyOf(sentences);</span>
+<span class="fc" id="L55">        this.tokens = List.copyOf(tokens);</span>
+<span class="fc" id="L56">        this.labels = java.util.stream.IntStream.rangeClosed(1, sentences.size()).mapToObj(i -&gt; &quot;S&quot; + i).toList();</span>
+<span class="fc" id="L57">    }</span>
+
+    public static AssessmentSourceSpans offer(String source) {
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        var current = CURRENT.isBound() ? CURRENT.get() : null;</span>
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">        return current != null &amp;&amp; java.util.Objects.equals(source, current.source) ? current.get() : index(source);</span>
+    }
+
+    private static AssessmentSourceSpans index(String source) {
+<span class="pc bpc" id="L65" title="2 of 6 branches missed.">        if (source == null || source.isBlank() || source.length() &gt; 4096) return null;</span>
+<span class="fc" id="L66">        var sentences = new ArrayList&lt;Span&gt;();</span>
+<span class="fc" id="L67">        var tokens = new ArrayList&lt;Span&gt;();</span>
+<span class="fc" id="L68">        var breaks = BreakIterator.getSentenceInstance(Locale.ROOT);</span>
+<span class="fc" id="L69">        breaks.setText(source);</span>
+<span class="fc" id="L70">        var matcher = TOKEN.matcher(source);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        for (int start = breaks.first(), end = breaks.next(); end != BreakIterator.DONE; start = end, end = breaks.next()) {</span>
+<span class="fc" id="L72">            matcher.region(start, end);</span>
+<span class="fc" id="L73">            int first = tokens.size();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            while (matcher.find()) {</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                if (tokens.size() == MAX_TOKENS) return null;</span>
+<span class="fc" id="L76">                tokens.add(new Span(matcher.start(), matcher.end()));</span>
+            }
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">            if (first &lt; tokens.size()) sentences.add(new Span(tokens.get(first).start(), tokens.getLast().end()));</span>
+        }
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        return sentences.isEmpty() ? null : new AssessmentSourceSpans(source, sentences, tokens);</span>
+    }
+
+<span class="fc" id="L83">    public String selectionId() { return selectionId; }</span>
+<span class="fc" id="L84">    public List&lt;String&gt; sentenceLabels() { return labels; }</span>
+
+    public static String prompt(String original) {
+<span class="fc" id="L87">        var offer = offer(original);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        return offer == null ? &quot;&quot; : offer.prompt();</span>
+    }
+
+    private synchronized String prompt() {
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (prompt != null) return prompt;</span>
+<span class="fc" id="L93">        var table = new StringBuilder(&quot;\nSource selections for this requirement. sourceId=&quot;).append(selectionId);</span>
+<span class="fc" id="L94">        int token = 0;</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        for (int i = 0; i &lt; sentences.size(); i++) {</span>
+<span class="fc" id="L96">            var sentence = sentences.get(i);</span>
+<span class="fc" id="L97">            table.append('\n').append(labels.get(i)).append(&quot;:&quot;);</span>
+<span class="fc bfc" id="L98" title="All 4 branches covered.">            while (token &lt; tokens.size() &amp;&amp; tokens.get(token).start() &lt; sentence.end()) {</span>
+<span class="fc" id="L99">                var span = tokens.get(token++);</span>
+<span class="fc" id="L100">                table.append(' ').append(token).append('=').append(span.text(source));</span>
+<span class="fc" id="L101">            }</span>
+        }
+<span class="fc" id="L103">        var fragments = RequirementDutyHints.analyze(source).fragments();</span>
+<span class="fc" id="L104">        var guide = new StringBuilder();</span>
+        // Coordinated predicates take precedence over individual condition and polarity markers when space is tight.
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        for (var fragment : fragments) {</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (!fragment.span().equals(fragment.sentence())) appendCue(guide, fragment);</span>
+<span class="fc" id="L108">        }</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        for (var fragment : fragments) {</span>
+<span class="fc bfc" id="L110" title="All 4 branches covered.">            if (fragment.span().equals(fragment.sentence()) &amp;&amp; (fragment.previousContext() != null</span>
+<span class="fc bfc" id="L111" title="All 4 branches covered.">                    || !fragment.conditionCues().isEmpty() || !fragment.negationCues().isEmpty())) appendCue(guide, fragment);</span>
+<span class="fc" id="L112">        }</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (!guide.isEmpty()) {</span>
+<span class="fc" id="L114">            table.append(&quot;\nPossible actions (token ranges, partial). Read each in its full sentence. &quot;</span>
+<span class="fc" id="L115">                    + &quot;Check condition, negation and references against the original. Use original quotes as evidence.&quot;).append(guide);</span>
+        }
+<span class="fc" id="L117">        prompt = table.append('\n').toString();</span>
+<span class="fc" id="L118">        return prompt;</span>
+    }
+
+    private void appendCue(StringBuilder guide, RequirementDutyHints.Fragment fragment) {
+<span class="fc" id="L122">        var row = new StringBuilder(&quot;\n&quot;).append(tokenRange(fragment.span()));</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (fragment.action() != null) row.append(&quot; action=&quot;).append(fragment.action().exactText());</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        for (var cue : fragment.conditionCues()) row.append(&quot; condition cue=&quot;).append(tokenRange(cue));</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        for (var cue : fragment.negationCues()) row.append(&quot; negation cue=&quot;).append(tokenRange(cue));</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (fragment.previousContext() != null) row.append(&quot; read with &quot;).append(tokenRange(fragment.previousContext()));</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (fragment.ambiguous()) row.append(&quot; check scope&quot;);</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (guide.length() + row.length() &lt;= 960) guide.append(row);</span>
+<span class="fc" id="L129">    }</span>
+
+    private String tokenRange(SourceSpan span) {
+<span class="fc" id="L132">        int first = 0;</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        while (tokens.get(first).end() &lt;= span.start()) first++;</span>
+<span class="fc" id="L134">        int last = first;</span>
+<span class="fc bfc" id="L135" title="All 4 branches covered.">        while (last + 1 &lt; tokens.size() &amp;&amp; tokens.get(last + 1).start() &lt; span.end()) last++;</span>
+<span class="fc" id="L136">        return &quot;[&quot; + (first + 1) + &quot;,&quot; + (last + 1) + &quot;]&quot;;</span>
+    }
+
+    public RequirementDuty.Claim claim(Map&lt;?, ?&gt; fields, RequirementDuty.Kind kind, String requiredEvidence) {
+<span class="fc" id="L140">        var quote = offeredQuote(fields.get(&quot;sourceId&quot;), fields.get(&quot;quote&quot;));</span>
+<span class="fc" id="L141">        var actor = range(fields.get(&quot;actor&quot;), quote);</span>
+<span class="fc" id="L142">        var object = range(fields.get(&quot;object&quot;), quote);</span>
+<span class="fc" id="L143">        var condition = range(fields.get(&quot;condition&quot;), quote);</span>
+<span class="fc" id="L144">        var selection = new RequirementDuty.Selection(StableIdentityHash.sha256(source), quote.start(),</span>
+<span class="fc" id="L145">                offset(actor), offset(object), offset(condition));</span>
+<span class="fc" id="L146">        return new RequirementDuty.Claim(quote.text(source), kind, text(actor), text(object), text(condition),</span>
+                requiredEvidence, selection);
+    }
+
+    /** Resolve an offered quote independently of other, possibly invalid duty fields; never infer a source span. */
+    public SourceSpan selectedQuote(Object sourceId, Object selection) {
+<span class="fc" id="L152">        var quote = offeredQuote(sourceId, selection);</span>
+<span class="fc" id="L153">        return new SourceSpan(quote.start(), quote.end(), quote.text(source));</span>
+    }
+
+    /** Resolve one field independently, retaining the exact selected occurrence within its offered quote. */
+    public SourceSpan selectedField(Object sourceId, Object quoteSelection, Object selection) {
+<span class="fc" id="L158">        var field = range(selection, offeredQuote(sourceId, quoteSelection));</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        return field == null ? null : new SourceSpan(field.start(), field.end(), field.text(source));</span>
+    }
+
+    private Span offeredQuote(Object sourceId, Object selection) {
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        if (!selectionId.equals(sourceId)) throw new IllegalArgumentException(&quot;Wrong duty source revision&quot;);</span>
+<span class="fc" id="L164">        return quote(selection);</span>
+    }
+
+    private Span quote(Object label) {
+<span class="fc bfc" id="L168" title="All 4 branches covered.">        if (label instanceof String text &amp;&amp; TOKEN_RANGE.matcher(text).matches()) {</span>
+<span class="fc" id="L169">            var selected = range(text, new Span(0, source.length()));</span>
+<span class="fc bfc" id="L170" title="All 4 branches covered.">            if (sentences.stream().noneMatch(sentence -&gt; selected.start() &gt;= sentence.start()</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">                    &amp;&amp; selected.end() &lt;= sentence.end()))</span>
+<span class="fc" id="L172">                throw new IllegalArgumentException(&quot;A selected duty clause must stay within one offered sentence&quot;);</span>
+<span class="fc" id="L173">            return selected;</span>
+        }
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        int sentence = label instanceof String text ? labels.indexOf(text) : index(label, sentences.size());</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        if (sentence &lt; 0) throw new IllegalArgumentException(&quot;Unoffered sentence label&quot;);</span>
+<span class="fc" id="L177">        return sentences.get(sentence);</span>
+    }
+
+    private Span range(Object value, Span sentence) {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (value == null) return null;</span>
+        int first;
+        int last;
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (value instanceof String text) {</span>
+<span class="fc" id="L185">            var range = TOKEN_RANGE.matcher(text);</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">            if (!range.matches()) return exactField(text, sentence);</span>
+<span class="fc" id="L187">            first = index(Integer.valueOf(range.group(1)), tokens.size());</span>
+<span class="fc" id="L188">            last = index(Integer.valueOf(range.group(2)), tokens.size());</span>
+<span class="pc bpc" id="L189" title="2 of 4 branches missed.">        } else if (value instanceof List&lt;?&gt; ends &amp;&amp; ends.size() == 2) {</span>
+            // Previous prompts supplied a two-integer JSON array.
+<span class="fc" id="L191">            first = index(ends.getFirst(), tokens.size());</span>
+<span class="fc" id="L192">            last = index(ends.getLast(), tokens.size());</span>
+<span class="nc" id="L193">        } else throw new IllegalArgumentException(&quot;Expected a source token range, exact source text or null&quot;);</span>
+<span class="fc" id="L194">        var span = new Span(tokens.get(first).start(), tokens.get(last).end());</span>
+<span class="pc bpc" id="L195" title="1 of 6 branches missed.">        if (last &lt; first || span.start() &lt; sentence.start() || span.end() &gt; sentence.end())</span>
+<span class="fc" id="L196">            throw new IllegalArgumentException(&quot;Range does not select ordered tokens in the offered sentence&quot;);</span>
+<span class="fc" id="L197">        return span;</span>
+    }
+
+    private Span exactField(String text, Span sentence) {
+<span class="pc bpc" id="L201" title="2 of 4 branches missed.">        if (text.isBlank() || text.length() &gt; com.taxonomy.dto.RequirementNodeAssessment.MAX_CONDITION_LENGTH</span>
+<span class="pc bpc" id="L202" title="1 of 4 branches missed.">                || text.startsWith(&quot;[&quot;) || text.endsWith(&quot;]&quot;))</span>
+<span class="fc" id="L203">            throw new IllegalArgumentException(&quot;Malformed source field selection&quot;);</span>
+<span class="fc" id="L204">        int start = source.indexOf(text, sentence.start(), sentence.end());</span>
+<span class="fc bfc" id="L205" title="All 4 branches covered.">        if (start &lt; 0 || source.indexOf(text, start + 1, sentence.end()) &gt;= 0)</span>
+<span class="fc" id="L206">            throw new IllegalArgumentException(&quot;Field wording must occur exactly once within the selected sentence&quot;);</span>
+<span class="fc" id="L207">        int end = start + text.length();</span>
+<span class="pc bpc" id="L208" title="1 of 4 branches missed.">        if (tokens.stream().noneMatch(token -&gt; token.start() == start)</span>
+<span class="fc bfc" id="L209" title="All 4 branches covered.">                || tokens.stream().noneMatch(token -&gt; token.end() == end))</span>
+<span class="fc" id="L210">            throw new IllegalArgumentException(&quot;Field wording must start and end at offered token boundaries&quot;);</span>
+<span class="fc" id="L211">        return new Span(start, end);</span>
+    }
+
+    private static int index(Object value, int size) {
+<span class="pc bpc" id="L215" title="1 of 6 branches missed.">        if (!(value instanceof Integer number) || number &lt; 1 || number &gt; size)</span>
+<span class="fc" id="L216">            throw new IllegalArgumentException(&quot;Invalid or unoffered source selection&quot;);</span>
+<span class="fc" id="L217">        return number - 1;</span>
+    }
+
+<span class="fc bfc" id="L220" title="All 2 branches covered.">    private String text(Span span) { return span == null ? &quot;&quot; : span.text(source); }</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">    private static Integer offset(Span span) { return span == null ? null : span.start(); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
