@@ -19,11 +19,21 @@ public final class RequirementAssessmentContract {
 
     private RequirementAssessmentContract() { }
 
+    /** A provider may correct this wire evidence once; the accepted evidence contract stays strict. */
+    public static final class InvalidEvidence extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+        private InvalidEvidence(IllegalArgumentException cause) { super(cause.getMessage(), cause); }
+    }
+
     public static List<RequirementNodeAssessment> decode(Map<?, ?> node, String originalRequirement) {
         if (!node.containsKey("assessments")) return List.of();
-        var assessments = decodeValues(node.get("assessments"), originalRequirement, false);
-        assessments.forEach(assessment -> assessment.requireOriginalSource(originalRequirement));
-        return assessments;
+        try {
+            var assessments = decodeValues(node.get("assessments"), originalRequirement, false);
+            assessments.forEach(assessment -> assessment.requireOriginalSource(originalRequirement));
+            return assessments;
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidEvidence(invalid);
+        }
     }
 
     /** Revalidates the shape of retained evidence at a boundary that only has the source fingerprint. */

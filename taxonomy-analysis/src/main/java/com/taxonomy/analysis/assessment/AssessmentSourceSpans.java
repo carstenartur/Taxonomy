@@ -138,10 +138,7 @@ public final class AssessmentSourceSpans {
 
     public RequirementDuty.Claim claim(Map<?, ?> fields, RequirementDuty.Kind kind, String requiredEvidence) {
         if (!selectionId.equals(fields.get("sourceId"))) throw new IllegalArgumentException("Wrong duty source revision");
-        Object label = fields.get("quote");
-        int sentence = label instanceof String text ? labels.indexOf(text) : index(label, sentences.size());
-        if (sentence < 0) throw new IllegalArgumentException("Unoffered sentence label");
-        var quote = sentences.get(sentence);
+        var quote = quote(fields.get("quote"));
         var actor = range(fields.get("actor"), quote);
         var object = range(fields.get("object"), quote);
         var condition = range(fields.get("condition"), quote);
@@ -149,6 +146,19 @@ public final class AssessmentSourceSpans {
                 offset(actor), offset(object), offset(condition));
         return new RequirementDuty.Claim(quote.text(source), kind, text(actor), text(object), text(condition),
                 requiredEvidence, selection);
+    }
+
+    private Span quote(Object label) {
+        if (label instanceof String text && TOKEN_RANGE.matcher(text).matches()) {
+            var selected = range(text, new Span(0, source.length()));
+            if (sentences.stream().noneMatch(sentence -> selected.start() >= sentence.start()
+                    && selected.end() <= sentence.end()))
+                throw new IllegalArgumentException("A selected duty clause must stay within one offered sentence");
+            return selected;
+        }
+        int sentence = label instanceof String text ? labels.indexOf(text) : index(label, sentences.size());
+        if (sentence < 0) throw new IllegalArgumentException("Unoffered sentence label");
+        return sentences.get(sentence);
     }
 
     private Span range(Object value, Span sentence) {

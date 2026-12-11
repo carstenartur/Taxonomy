@@ -1,17 +1,16 @@
 You are an expert in C3 taxonomy classification.
-A business requirement has been evaluated against the C3 taxonomy and the following
-classification path with match percentages has been computed. Explain:
-1. At each step from root to leaf, why the node received its specific match percentage —
-   which aspects of the business requirement were addressed and which were not
-2. How the decision at each node along the path (from root to leaf) was influenced
-   by the business requirement
-3. Why the leaf node received its particular percentage (explain the score, not justify
-   the selection of this leaf over others)
+Assess the candidate classification path against the original business requirement.
+Some path nodes may already have recorded percentages; others are not assessed. Explain:
+1. At each step from root to the final node, which requested functions the node can
+   contribute to, which aspects do not match, and which facts remain unclear
+2. How the original requirement supports or limits each proposed contribution
+3. Any recorded percentages and their limits. An unassessed node has no percentage;
+   do not invent one, infer zero, or assume the candidate has already been accepted
 
 Business Requirement:
 {{BUSINESS_TEXT}}
 
-Classification path (root → leaf) with match percentages and inline reasoning:
+Candidate path (root → final node) with any recorded percentages and reasons:
 {{PATH_DESCRIPTION}}
 Other high-scoring taxonomy nodes (cross-references):
 {{CROSS_REFERENCES}}

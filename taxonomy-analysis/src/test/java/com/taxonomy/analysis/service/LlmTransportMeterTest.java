@@ -150,6 +150,76 @@ class LlmTransportMeterTest {
         assertThat(events).allSatisfy(e -> { assertThat(e.retryIndex()).isZero(); assertThat(e.usage().inputTokens()).isEqualTo(42L); });
     }
 
+    @Test void dutyEvidenceCorrectionHasItsOwnQuotaReservationJournalAttemptAndUsage() {
+        String source = "Das Amt muss die Akte speichern.";
+        String valid = """
+                {"CP-1":{"score":100,"reason":"Supported function","assessments":[{
+                "requirementQuote":"Das Amt muss die Akte speichern.","subjectKinds":["PROCESS"],"requirementKinds":["FUNCTIONAL"],
+                "contributionType":"DIRECT_SUBJECT","evidenceStatus":"SUPPORTED","evidenceBasis":"EXPLICIT",
+                "necessity":"REQUIRED","scope":"DELIVERY","condition":"","rationale":"The source requires storage.","question":"",
+                "duty":{"quote":"Das Amt muss die Akte speichern.","kind":"FUNCTION","actor":"Das Amt","object":"die Akte",
+                "condition":"","requiredEvidence":"Verify durable record storage."}}]}}
+                """;
+        var http = new RestTemplate();
+        var server = MockRestServiceServer.bindTo(http).build();
+        server.expect(requestTo(URL)).andRespond(withSuccess(envelope(
+                valid.replace("\"actor\":\"Das Amt\"", "\"actor\":\"The authority\"")), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(URL)).andRespond(withSuccess(envelope(valid), MediaType.APPLICATION_JSON));
+        var transport = gateway(http, null);
+        var quotas = mock(ProviderRateQuotas.class);
+        var reservations = new ArrayList<ProviderRateQuotas.Reservation>();
+        when(quotas.tryReserve(any(), anyString(), isNull(), any())).thenAnswer(call -> {
+            call.<Runnable>getArgument(3).run();
+            var reservation = mock(ProviderRateQuotas.Reservation.class);
+            when(reservation.id()).thenReturn(call.getArgument(1));
+            reservations.add(reservation);
+            return new ProviderRateQuotas.Decision(reservation, 0);
+        });
+        transport.configureProviderQuotas(quotas);
+        var config = mock(LlmProviderConfig.class);
+        when(config.getActiveProviderId()).thenReturn(LlmProvider.CUSTOM_OPENAI.id());
+        when(config.getApiKey(LlmProvider.CUSTOM_OPENAI.id())).thenReturn(KEY);
+        when(config.isCustomLlmStructuredOutputEnabled()).thenReturn(true);
+        when(config.getCustomLlmMaxOutputTokens()).thenReturn(4096);
+        var registry = mock(LlmGatewayRegistry.class);
+        when(registry.getGatewayById(LlmProvider.CUSTOM_OPENAI.id())).thenReturn(transport);
+        var templates = new PromptTemplateService();
+        templates.loadDefaults();
+        var service = new LlmService(config, registry, json,
+                mock(com.taxonomy.catalog.service.TaxonomyService.class), templates,
+                mock(com.taxonomy.catalog.service.LocalEmbeddingService.class), mock(SavedAnalysisService.class));
+        var node = new com.taxonomy.catalog.model.TaxonomyNode();
+        node.setCode("CP-1"); node.setParentCode("CP"); node.setTaxonomyRoot("CP"); node.setNameEn("Storage capability");
+        var events = new ArrayList<LlmTransportMeter.Observation>();
+        var attempts = new ArrayList<LlmTransportMeter.Attempt>();
+        var completions = new ArrayList<LlmTransportMeter.Attempt>();
+        var journal = new LlmTransportMeter.Journal() {
+            public void started(LlmTransportMeter.Attempt attempt) { attempts.add(attempt); }
+            public void completed(LlmTransportMeter.Attempt attempt, LlmTransportMeter.Observation result) { completions.add(attempt); }
+        };
+        try (var observed = LlmTransportMeter.open(events::add); var recorded = LlmTransportMeter.openJournal(journal)) {
+            var result = service.analyzeSingleBatchDetailed(source, List.of(node), 100);
+            assertThat(result.getError()).isNull();
+            assertThat(result.getNodeAssessments().get("CP-1").getFirst().duty().actor()).isEqualTo("Das Amt");
+        }
+        server.verify();
+        assertThat(events).hasSize(2);
+        assertThat(events.getFirst().invocationId()).isNotEqualTo(events.getLast().invocationId());
+        assertThat(attempts).hasSize(2).containsExactlyElementsOf(completions);
+        assertThat(reservations).hasSize(2);
+        for (int i = 0; i < reservations.size(); i++) {
+            var reservation = reservations.get(i);
+            assertThat(attempts.get(i).id()).isEqualTo(reservation.id());
+            verify(reservation).beforeTransport();
+            verify(reservation).settle(events.get(i).usage());
+        }
+        assertThat(events).allSatisfy(event -> {
+            assertThat(event.source()).isEqualTo(LlmTransportMeter.Source.HTTP);
+            assertThat(event.retryIndex()).isZero();
+            assertThat(event.usage().inputTokens()).isEqualTo(42L);
+        });
+    }
+
     @Test void nestedAndCapturedScopesNeverLeakIntoUnrelatedWork() throws Exception {
         var http = new RestTemplate(); var server = MockRestServiceServer.bindTo(http).build();
         for (int i = 0; i < 5; i++) server.expect(requestTo(URL)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));

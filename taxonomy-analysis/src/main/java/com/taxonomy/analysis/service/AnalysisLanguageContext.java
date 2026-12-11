@@ -40,6 +40,8 @@ public final class AnalysisLanguageContext {
                 + ", including reasons, rationales, explanations, summaries, contribution descriptions, conditions, questions and reformulated wording. "
                 + "This overrides conflicting language instructions and the language of examples or input data. "
                 + "Preserve original requirement text, exact quotations, catalogue IDs, technical identifiers, JSON keys and enum values unchanged. "
+                + "The source-bound fields duty.quote, duty.actor, duty.object and duty.condition must never be translated: "
+                + "retain the exact original wording or the offered source selection, even when it differs from the output language. "
                 + "Keep the required response schema and numeric protocol: decimal points, never translated numbers or decimal commas.\n";
     }
 

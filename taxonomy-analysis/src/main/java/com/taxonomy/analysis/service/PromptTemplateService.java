@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 @Service
 public class PromptTemplateService {
 
-    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v9";
+    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v10";
     public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v3";
     public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v5";
 
@@ -328,17 +328,20 @@ public class PromptTemplateService {
                   or use "" if unspecified. requiredEvidence describes the specific design or test evidence needed
                   to establish the effect, including the appropriate failure, duplicate or threshold case. It is a
                   proposed acceptance criterion, never a claim that a system or design already passes.
-                  When a numbered source selection table follows, prefer its selection form for an atomic whole
-                  sentence: {sourceId,kind,quote,actor,object,condition,requiredEvidence}. Copy sourceId exactly.
-                  For duty.quote copy the printed sentence label as a JSON string, for example "S3". Keep
+                  When a numbered source selection table follows, prefer its selection form for a sentence or
+                  an atomic clause: {sourceId,kind,quote,actor,object,condition,requiredEvidence}. Copy sourceId exactly.
+                  For duty.quote use a printed sentence label such as "S3", or a quoted token range such as
+                  "[23,31]" for one contiguous clause within a sentence. The server resolves the original text.
+                  Keep
                   requirementQuote verbatim: use the selected sentence or a larger original passage that
                   unambiguously contains that exact occurrence, preserving its spelling, punctuation and whitespace.
                   For duty.actor, duty.object and duty.condition
-                  use a quoted range such as "[23,24]" for tokens 23 through 24 of that sentence, or null if
-                  unspecified. A verbatim phrase occurring exactly once in that sentence at token boundaries is
-                  also accepted. When a field depends on another sentence, use the verbatim form above.
-                  Keep negation, exceptions, limits and units. For a sentence containing several distinct duties,
-                  a finer clause or an unavailable selection, use the verbatim form above. Leave an unsupported
+                  use a quoted range such as "[23,24]" within the selected duty quote, or null if unspecified.
+                  A verbatim phrase occurring exactly once within that quote at token boundaries is also accepted.
+                  When a field depends on text outside the selected duty, select enough contiguous original
+                  context or use the verbatim form above. Keep negation, exceptions, limits and units.
+                  For a sentence containing several distinct duties, select their separate clauses where the
+                  necessary context is retained. For an unavailable selection, use the verbatim form. Leave an unsupported
                   interpretation open. The table indexes original text only; its numeric labels are not evidence.
                 - subjectKinds: one or more distinct values from PRODUCT, SERVICE, PROCESS, INFORMATION, ROLE, CAPABILITY, UNSPECIFIED.
                   Classify what the original passage is about. Its subject may differ from the offered catalogue node's kind.
@@ -474,20 +477,25 @@ public class PromptTemplateService {
         if (template.isBlank()) {
             // Fallback inline template if the file is missing
             template = "You are an expert in C3 taxonomy classification.\n"
-                    + "Explain why the taxonomy path ending at {{LEAF_CODE}} "
-                    + "best matches the following business requirement.\n\n"
+                    + "Assess how the taxonomy path ending at {{LEAF_CODE}} "
+                    + "relates to the following business requirement, including mismatches and uncertainty.\n\n"
                     + "Business Requirement: {{BUSINESS_TEXT}}\n\n"
                     + "Selected path (root → leaf) with scores:\n{{PATH_DESCRIPTION}}\n"
                     + "Other high-scoring nodes for cross-reference:\n{{CROSS_REFERENCES}}\n\n"
-                    + "Provide a coherent justification that explains why this path was chosen, "
-                    + "how the leaf node relates to the requirement, and note any relevant "
+                    + "Explain the contribution and limits at every level, including the final node, "
+                    + "and note any relevant "
                     + "connections to the cross-referenced nodes.";
         }
         return substitute(template, Map.of(
                 "{{BUSINESS_TEXT}}", businessText,
                 "{{LEAF_CODE}}", leafCode,
                 "{{PATH_DESCRIPTION}}", pathDescription,
-                "{{CROSS_REFERENCES}}", crossRefs)) + reasonContract() + AnalysisLanguageContext.promptContract();
+                "{{CROSS_REFERENCES}}", crossRefs))
+                + "\nEvaluate suitability critically; the supplied path is a candidate, not an accepted decision. "
+                + "A path entry marked not assessed has no recorded percentage. Do not invent a score or treat it as zero. "
+                + "Explain supported contributions, exclusions and missing facts from the original requirement and catalogue context. "
+                + "Do not assert that a candidate was selected or that a match is established merely because it was offered.\n"
+                + reasonContract() + AnalysisLanguageContext.promptContract();
     }
 
     /**

@@ -1304,14 +1304,19 @@ public class LlmService {
         }
 
         try {
-            ScoreParseResult parsed = responseParser.parseIndependentScoreParseResult(
-                    rawText, products, 0, businessText);
+            ScoreParseResult parsed = SourceEvidenceCorrection.decode(detail, rawText,
+                    new SourceEvidenceCorrection.Context(prompt, businessText,
+                            products.stream().map(TaxonomyNode::getCode).toList()),
+                    correction -> {
+                        String body = gateway.sendHttpRequest(correction, apiKey);
+                        return body == null ? null : gateway.extractResponseText(body);
+                    }, reply -> responseParser.parseIndependentScoreParseResult(reply, products, 0, businessText));
             recordProductScores(detail, parsed.scores(), products, minimumScore);
             detail.setReasons(parsed.reasons());
             detail.setNodeAssessments(parsed.nodeAssessments());
             detail.setSiblingAssessmentReviews(parsed.siblingReviews(products));
             recordSuccess();
-        } catch (AnalysisStoppedException stopped) {
+        } catch (AnalysisStoppedException | LlmRateLimitException stopped) {
             throw stopped;
         } catch (Exception exception) {
             AnalysisExecutionFailures.rethrow(exception);
@@ -1735,7 +1740,13 @@ public class LlmService {
 
         if (rawText != null) {
             try {
-                ScoreParseResult parsed = responseParser.parseScoreParseResult(rawText, nodes, parentScore, kind, businessText);
+                ScoreParseResult parsed = SourceEvidenceCorrection.decode(detail, rawText,
+                        new SourceEvidenceCorrection.Context(prompt, businessText,
+                                nodes.stream().map(TaxonomyNode::getCode).toList()),
+                        correction -> {
+                            String body = sendAssessment(gateway, provider, correction, apiKey, nodes, kind, businessText);
+                            return body == null ? null : gateway.extractResponseText(body);
+                        }, reply -> responseParser.parseScoreParseResult(reply, nodes, parentScore, kind, businessText));
                 detail.setScores(parsed.scores());
                 detail.setReasons(parsed.reasons());
                 detail.setNodeAssessments(parsed.nodeAssessments());
@@ -1747,7 +1758,7 @@ public class LlmService {
                         .ifPresent(assessment -> detail.setError("ROOT_UNRESOLVED: "
                                 + assessment.reason() + " " + assessment.question()));
                 recordSuccess();
-            } catch (AnalysisStoppedException stopped) {
+            } catch (AnalysisStoppedException | LlmRateLimitException stopped) {
             throw stopped;
         } catch (Exception e) {
             AnalysisExecutionFailures.rethrow(e);
@@ -2049,13 +2060,16 @@ public class LlmService {
         StringBuilder pathDesc = new StringBuilder();
         for (TaxonomyNode n : pathNodes) {
             pathDesc.append("  ").append(n.getCode()).append(": ").append(n.getName());
-            double score = allScores.getOrDefault(n.getCode(), 0d);
-            pathDesc.append(" [").append(score).append("%]");
+            Double score = allScores.get(n.getCode());
+            if (score == null) pathDesc.append(" [not assessed]");
+            else pathDesc.append(" [").append(score).append("%]");
             String reason = allReasons.get(n.getCode());
             if (reason != null && !reason.isBlank()) {
                 pathDesc.append(" — ").append(reason);
             }
             pathDesc.append("\n");
+            if (n.getDescription() != null && !n.getDescription().isBlank())
+                pathDesc.append("    Catalogue description: ").append(n.getDescription()).append('\n');
         }
 
         // Collect cross-references: other nodes with high scores (>= 50) not on the current path

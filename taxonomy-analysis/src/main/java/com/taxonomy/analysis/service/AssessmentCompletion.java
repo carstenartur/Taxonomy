@@ -16,8 +16,8 @@ import static com.taxonomy.dto.RequirementNodeAssessment.*;
 
 /** Constrains the generated decision shape without supplying any application scores. */
 final class AssessmentCompletion {
-    static final String ROOT_SCHEMA = "root_assessment_v9";
-    static final String CHILD_SCHEMA = "child_assessments_v9";
+    static final String ROOT_SCHEMA = "root_assessment_v10";
+    static final String CHILD_SCHEMA = "child_assessments_v10";
 
     private static final int MAX_ENUMERATED_SOURCE_LENGTH = 1024;
     private static final int MAX_ENUMERATED_SENTENCES = 12;
@@ -81,7 +81,9 @@ final class AssessmentCompletion {
         if (offer != null) {
             var selected = new LinkedHashMap<>(duty);
             selected.put("sourceId", Map.of("type", "string", "enum", List.of(offer.selectionId())));
-            selected.put("quote", Map.of("type", "string", "enum", offer.sentenceLabels()));
+            selected.put("quote", Map.of("anyOf", List.of(
+                    Map.of("type", "string", "enum", offer.sentenceLabels()),
+                    Map.of("type", "string", "pattern", "^\\[[1-9][0-9]{0,2},[1-9][0-9]{0,2}\\]$"))));
             definitions.put("sourceRange", Map.of("anyOf", List.of(text(1, MAX_CONDITION_LENGTH), Map.of("type", "null"))));
             for (String field : List.of("actor", "object", "condition")) selected.put(field, ref("sourceRange"));
             dutyChoices.add(object(selected));
