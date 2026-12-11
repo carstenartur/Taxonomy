@@ -336,27 +336,38 @@ public class ProjectAnalysisContinuationService {
         if (!"STOPPED".equals(recovery.state()) || recovery.openQuestions().stream().anyMatch(question -> !recordedClarification(question)))
             return "Failed, unassessed or cancelled assessments require their own decision; budget continuation is unavailable";
         var report = analysis.relation();
+        // The local deadline stops before further work. Its typed report cause must accompany
+        // deferred batches; a provider timeout or an isolated display message cannot grant calls.
+        boolean timeBudgetStop = report != null && Reason.TIME_LIMIT.matches(report.stopReason())
+                && report.unfinished().stream().anyMatch(ProjectAnalysisContinuationService::interruptedWorkWithoutQuestion);
         boolean clarifications = !recovery.openQuestions().isEmpty();
         if (analysis.errorMessage() != null && !analysis.errorMessage().isBlank()
-                && !analysis.errorMessage().startsWith("RELATION_SEARCH_PARTIAL:"))
+                && !analysis.errorMessage().startsWith("RELATION_SEARCH_PARTIAL:")
+                && !(timeBudgetStop && Reason.TIME_LIMIT.matches(analysis.errorMessage())))
             return "The analysis has another partial-result cause; budget continuation cannot replace that recovery decision";
         if (analysis.warnings() != null && analysis.warnings().stream().anyMatch(warning ->
                 warning.startsWith("ARCHITECTURE_VIEW_INCOMPLETE:") || warning.startsWith("RELATION_EVALUATION_FAILED:")
                         || java.util.Arrays.stream(Reason.values())
+                                .filter(reason -> !timeBudgetStop || reason != Reason.TIME_LIMIT)
                                 .anyMatch(reason -> warning.startsWith(reason.name() + ":"))))
             return "The analysis contains an interruption or projection failure in addition to its budget stop";
-        if (report == null || !report.stopReason().isBlank() && !budgetReason(report.stopReason())
+        if (report == null || !report.stopReason().isBlank() && !budgetReason(report.stopReason()) && !timeBudgetStop
                 || !clarifications && report.sources().stream().anyMatch(source -> hasText(source.question()))
                 || report.unfinished().stream().anyMatch(work -> !budgetReason(work.reason())
+                        && !(timeBudgetStop && interruptedWorkWithoutQuestion(work))
                         && !(clarifications && "UNRESOLVED".equals(work.reason()) && hasText(work.question())))
                 || report.warnings().stream().anyMatch(warning -> !budgetWarning(warning)
                         && !preparedSubsetWarning(report, warning)
                         && !(clarifications && sourceClarificationWarning(report, warning))))
             return "This partial result contains an interruption or unaccepted evidence that needs a separate recovery decision";
-        boolean stopped = budgetReason(report.stopReason())
+        boolean stopped = timeBudgetStop || budgetReason(report.stopReason())
                 || report.unfinished().stream().anyMatch(work -> budgetReason(work.reason()))
                 || report.warnings().stream().anyMatch(ProjectAnalysisContinuationService::budgetWarning);
         return stopped ? null : "No resumable execution budget stop is recorded";
+    }
+
+    private static boolean interruptedWorkWithoutQuestion(ContinuationPolicyInputs.Unfinished work) {
+        return "INTERRUPTED".equals(work.reason()) && !hasText(work.question());
     }
 
     private static boolean recordedClarification(ContinuationPolicyInputs.OpenQuestion question) {

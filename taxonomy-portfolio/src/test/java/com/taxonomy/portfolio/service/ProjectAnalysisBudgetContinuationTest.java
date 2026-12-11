@@ -65,6 +65,71 @@ class ProjectAnalysisBudgetContinuationTest {
     @TempDir Path database;
 
     @Test
+    void explicitContinuationAfterTheRunDeadlineReusesAnswersAndPreservesOpenQuestions() throws Exception {
+        try (var f = new Fixture(database)) {
+            f.clarifySource = true;
+            f.clarifyRelation = true;
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(128, 256, false, 128, 512));
+            var policy = new AnalysisMemoryGuard.Policy(85, 95, 16L * 1024 * 1024, 0, 1800);
+            var sample = new AnalysisMemoryGuard.Sample(32L * 1024 * 1024, 512L * 1024 * 1024);
+            AnalysisJobView first;
+            // Advance only the real guard's clock. Provider replies and journal transitions use the ordinary path.
+            try (var control = AnalysisRunControl.worker("time-budget-reference", () -> false,
+                    new AnalysisMemoryGuard(policy, () -> sample, () -> f.prompts.size() * 100L))) {
+                first = f.start("time-budget-reference");
+            }
+            assertThat(first.status()).isEqualTo(AnalysisStatus.PARTIAL);
+            var original = f.snapshot(first).analysis();
+            var report = original.getRelationSearchReport();
+            var recovery = original.getRecovery();
+            assertThat(report.stopReason()).startsWith("TIME_LIMIT:");
+            assertThat(report.totalCalls()).isEqualTo(18);
+            assertThat(report.budget().spentCalls()).isEqualTo(18);
+            assertThat(report.progress().assessedSources()).isEqualTo(33);
+            assertThat(report.result().unfinished()).anyMatch(work -> work.reason().equals("INTERRUPTED") && work.question().isEmpty());
+            assertThat(recovery.state()).isEqualTo("STOPPED");
+            assertThat(recovery.openQuestions()).isNotEmpty().allMatch(question ->
+                    question.error().startsWith("RELATION_UNRESOLVED:") && !question.outcomeUncertain() && !question.skipped());
+            var acceptedQueries = List.copyOf(f.prompts);
+            var acceptedQuestions = recovery.openQuestions();
+            var acceptedEvidence = new LinkedHashMap<String, String>();
+            for (var question : acceptedQuestions)
+                acceptedEvidence.put(question.key(), f.questionEvidence(recovery.id(), question.key()));
+
+            var eligibility = f.eligibility(first);
+            assertThat(eligibility.available()).as(eligibility.reason()).isTrue();
+            assertThat(f.prompts).containsExactlyElementsOf(acceptedQueries);
+            assertThat(f.queue).isEmpty();
+            assertThatThrownBy(() -> f.continueWith(first, new ContinueAnalysisRequest(
+                    first.items().getFirst().snapshotId(), recovery.version() - 1))).isInstanceOf(PortfolioException.class);
+            assertThat(f.queue).isEmpty();
+            f.continueWith(first, new ContinueAnalysisRequest(eligibility.snapshotId(), eligibility.continuationVersion()));
+            // A user-authorized cycle receives a fresh deadline; accumulated provider spend is retained.
+            try (var control = AnalysisRunControl.worker("time-budget-reference-resumed", () -> false,
+                    new AnalysisMemoryGuard(policy, () -> sample, () -> f.prompts.size() * 100L))) {
+                f.runQueued();
+            }
+            var completed = f.current(first);
+            var latest = f.snapshot(completed).analysis();
+            assertThat(completed.status()).isEqualTo(AnalysisStatus.PARTIAL);
+            assertThat(latest.getRecovery().id()).isEqualTo(recovery.id());
+            assertThat(latest.getRecovery().state()).isEqualTo("COMPLETED_WITH_GAPS");
+            assertThat(latest.getRecovery().openQuestions()).containsAll(acceptedQuestions);
+            for (var question : acceptedQuestions) {
+                assertThat(f.questionState(recovery.id(), question.key())).isEqualTo("CLARIFICATION");
+                assertThat(f.questionEvidence(recovery.id(), question.key())).isEqualTo(acceptedEvidence.get(question.key()));
+            }
+            assertThat(latest.getRelationSearchReport().result().unfinished()).noneMatch(work -> work.reason().equals("INTERRUPTED"));
+            assertThat(latest.getRelationSearchReport().budget().spentCalls()).isEqualTo(f.prompts.size()).isLessThanOrEqualTo(256);
+            assertThat(f.prompts).startsWith(acceptedQueries.toArray(String[]::new)).doesNotHaveDuplicates();
+            assertThat(f.classifications.get()).isEqualTo(1);
+            assertThat(f.eligibility(completed).available()).isFalse();
+            assertThat(f.snapshot(first).analysis().getRecovery().openQuestions()).containsExactlyElementsOf(acceptedQuestions);
+            assertThat(f.snapshot(first).analysis().getRelationSearchReport()).isEqualTo(report);
+        }
+    }
+
+    @Test
     void exhaustedTotalRefusesReadAndEnqueueUntilTheConfiguredLimitIsRaised() throws Exception {
         try (var f = new Fixture(database)) {
             when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, 1, false, 32, 512));
