@@ -207,26 +207,58 @@
                 return true;
             }
             var done = false, cleanupTimer = null, cleanupRequest = null, readTimeout = null;
+            var paused = false, writing = false;
             var cleanupSeen = seen;
+            var expiresAt = Date.now() + 30000;
             var deadline = options.setTimeout(function () { endCleanup('UNCONFIRMED'); }, 30000);
+            // This detached observer outlives the displayed monitor, but not its
+            // document. WebKit rejects reads started between beforeunload and
+            // pagehide. Only an actual bfcache return can resume these reads;
+            // a delayed pagehide cannot prove that navigation was cancelled.
+            // Otherwise the original deadline reports the cancellation unconfirmed.
+            function pauseCleanup() {
+                paused = true;
+                if (cleanupTimer !== null) options.clearTimeout(cleanupTimer);
+                cleanupTimer = null;
+                if (cleanupRequest && !writing) cleanupRequest.abort();
+            }
+            function leavePage(event) {
+                pauseCleanup();
+                if (!event.persisted) endCleanup('UNCONFIRMED');
+            }
+            function returnToPage(event) {
+                if (!event.persisted || done) return;
+                if (Date.now() >= expiresAt) { endCleanup('UNCONFIRMED'); return; }
+                paused = false;
+                if (!cleanupRequest && cleanupTimer === null) cleanupTimer = options.setTimeout(cleanupPoll, 0);
+            }
+            window.addEventListener?.('beforeunload', pauseCleanup);
+            window.addEventListener?.('pagehide', leavePage);
+            window.addEventListener?.('pageshow', returnToPage);
             function endCleanup(status) {
                 if (done) return;
                 done = true;
                 if (status) cleanupOutcome(status);
+                window.removeEventListener?.('beforeunload', pauseCleanup);
+                window.removeEventListener?.('pagehide', leavePage);
+                window.removeEventListener?.('pageshow', returnToPage);
                 options.clearTimeout(deadline);
                 if (cleanupTimer !== null) options.clearTimeout(cleanupTimer);
                 if (readTimeout !== null) options.clearTimeout(readTimeout);
-                if (cleanupRequest) cleanupRequest.abort();
+                // A keepalive cancellation may already have reached the server;
+                // departure must not revoke delivery or trigger another write.
+                if (cleanupRequest && !writing) cleanupRequest.abort();
                 cleanupTimer = readTimeout = cleanupRequest = null;
             }
             async function cleanupPoll() {
-                if (done) return;
+                cleanupTimer = null;
+                if (done || paused) return;
                 if (cancelAcknowledged || cancelUncertain) { endCleanup(); return; }
                 if (cancelInFlight) {
                     cleanupTimer = options.setTimeout(cleanupPoll, 1000);
                     return;
                 }
-                var writing = false;
+                writing = false;
                 cleanupRequest = new AbortController();
                 readTimeout = options.setTimeout(function () {
                     if (cleanupRequest) cleanupRequest.abort();
@@ -236,10 +268,10 @@
                         workspaceId: initial.workspaceId, waitForRegistration: !cleanupSeen,
                         signal: cleanupRequest.signal
                     });
-                    if (done) return;
+                    if (done || paused) return;
                     if (response.status === 202 && !cleanupSeen) return;
                     var data = await response.json();
-                    if (done || data.operationId !== id) return;
+                    if (done || paused || data.operationId !== id) return;
                     cleanupSeen = true;
                     if (['COMPLETED', 'PARTIAL', 'ERROR', 'CANCELLED', 'CANCELLING'].indexOf(data.status) >= 0) {
                         endCleanup(data.status); return;
@@ -260,7 +292,8 @@
                     if (readTimeout !== null) options.clearTimeout(readTimeout);
                     readTimeout = null;
                     cleanupRequest = null;
-                    if (!done) cleanupTimer = options.setTimeout(cleanupPoll, 1000);
+                    writing = false;
+                    if (!done && !paused) cleanupTimer = options.setTimeout(cleanupPoll, 1000);
                 }
             }
             cleanupTimer = options.setTimeout(cleanupPoll, 0);

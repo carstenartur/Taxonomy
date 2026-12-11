@@ -22,7 +22,7 @@ function fixture(fetcher, workspaceId = 'workspace-a', withView = false) {
     // canonical transport owns a distinct deadline through the VM globals.
     const transportSchedule = (fn, delay) => {const key = ++serial; transportTimers.set(key, {fn, delay}); return key;};
     const transportUnschedule = key => transportTimers.delete(key);
-    const elements = new Map(), listeners = new Map();
+    const elements = new Map(), listeners = new Map(), pageListeners = new Map();
     class Element {
         constructor(tag) { this.tag = tag; this.children = []; this.ownText = ''; this.attributes = {}; this.isConnected = true; }
         set id(value) { this.identifier = value; elements.set(value, this); }
@@ -59,6 +59,14 @@ function fixture(fetcher, workspaceId = 'workspace-a', withView = false) {
         }
     };
     const window = {
+        addEventListener(name, listener) {
+            if (!pageListeners.has(name)) pageListeners.set(name, new Set());
+            pageListeners.get(name).add(listener);
+        },
+        removeEventListener(name, listener) { pageListeners.get(name)?.delete(listener); },
+        dispatchEvent(event) {
+            for (const listener of pageListeners.get(event.type) || []) listener(event);
+        },
         EventSource: class {
             constructor(url) { this.url = url; this.listeners = new Map(); this.readyState = 0; streams.push(this); }
             addEventListener(name, listener) { this.listeners.set(name, listener); }
@@ -108,7 +116,8 @@ function fixture(fetcher, workspaceId = 'workspace-a', withView = false) {
         window.TaxonomyState = state;
         vm.runInContext(statisticsSource, sandbox);
     }
-    return { window, document, scope, timers, transportTimers, transportStep, calls, snapshots, unavailable, authFailures, elements, streams, results, api: window.TaxonomyAnalysisSessionApi, monitor, step, statistics };
+    const advanceClock = milliseconds => vm.runInContext('Date.now = () => ' + (Date.now() + milliseconds), sandbox);
+    return { window, document, scope, timers, transportTimers, transportStep, calls, snapshots, unavailable, authFailures, elements, streams, results, api: window.TaxonomyAnalysisSessionApi, monitor, step, statistics, advanceClock };
 }
 function descendants(element) { return element.children.flatMap(child => [child, ...descendants(child)]); }
 function workBar(fixture, kind, root = '') {
@@ -1475,6 +1484,117 @@ test('cleanup aborts a stalled status read at the bounded deadline', async () =>
     await f.step(30000); await read;
     assert.equal(f.calls[0].options.signal.aborted, true);
     assert.equal(f.timers.size, 0);
+});
+
+test('departing cleanup cannot start a queued read even when pagehide is delayed beyond one second', async () => {
+    const f = fixture(async () => response(null, 202));
+    f.monitor.cancelAndStop();
+    const queued = [...f.timers.values()].find(timer => timer.delay === 0).fn;
+    f.window.dispatchEvent({type:'beforeunload'});
+    await queued(); // Even a timer already placed in the browser's task queue is fenced.
+    assert.equal(f.calls.length, 0, 'No status fetch may start in a departing document');
+    f.advanceClock(1500);
+    assert.deepEqual([...f.timers.values()].map(timer => timer.delay), [30000],
+        'Waiting longer cannot schedule a resume: a delayed pagehide is not cancelled navigation');
+    await queued();
+    assert.equal(f.calls.length, 0);
+    f.window.dispatchEvent({type:'pagehide',persisted:false});
+    await queued();
+    f.window.dispatchEvent({type:'pageshow',persisted:true});
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.timers.size, 0, 'A discarded document retains neither cleanup nor resume timers');
+});
+
+test('beforeunload aborts the detached read without converting navigation into a cancellation write', async () => {
+    const f = fixture((url, options) => new Promise((resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(new DOMException('aborted','AbortError')), {once:true});
+    }));
+    f.monitor.cancelAndStop();
+    const read = f.step(0);
+    f.window.dispatchEvent({type:'beforeunload'});
+    assert.equal(f.calls[0].options.signal.aborted, true);
+    await read;
+    assert.equal(f.calls.length, 1);
+    f.window.dispatchEvent({type:'pagehide',persisted:false});
+    assert.equal(f.timers.size, 0);
+});
+
+test('cancelled navigation leaves detached cancellation explicitly unconfirmed at its original deadline', async () => {
+    const outcomes = [];
+    const f = fixture(async () => response(null,202));
+    f.monitor.cancelAndStop(value => outcomes.push(value)); await f.step(0);
+    const deadline = [...f.timers].find(([,timer]) => timer.delay === 30000)[0];
+    f.window.dispatchEvent({type:'beforeunload'});
+    f.scope.workspaceId = 'workspace-b';
+    f.advanceClock(1500); // No pagehide: the attempted navigation was cancelled or is still delayed.
+    assert.equal(f.timers.has(deadline), true, 'Navigation must not renew the bounded cleanup budget');
+    assert.deepEqual([...f.timers.values()].map(timer => timer.delay), [30000]);
+    await f.step(30000);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls.filter(call => call.options.method === 'POST').length, 0);
+    assert.ok(f.calls.every(call => call.url.includes('workspaceId=workspace-a')));
+    assert.deepEqual(outcomes, ['DETACHED','UNCONFIRMED']);
+    assert.equal(f.snapshots.length, 0);
+    assert.equal(f.timers.size, 0);
+});
+
+test('persisted page return resumes cleanup but never reads while the document is hidden', async () => {
+    let reads = 0;
+    const f = fixture(async (url, options) => options.method === 'POST'
+        ? response(snapshot(3,'CANCELLING')) : ++reads === 1 ? response(null,202) : response(snapshot(2)));
+    f.monitor.cancelAndStop(); await f.step(0);
+    const queued = [...f.timers.values()].find(timer => timer.delay === 1000).fn;
+    f.window.dispatchEvent({type:'beforeunload'});
+    f.window.dispatchEvent({type:'pagehide',persisted:true});
+    await queued();
+    assert.equal(f.calls.length, 1);
+    assert.deepEqual([...f.timers.values()].map(timer => timer.delay), [30000]);
+    f.scope.workspaceId = 'workspace-b';
+    f.window.dispatchEvent({type:'pageshow',persisted:true});
+    await f.step(0);
+    assert.equal(f.calls.filter(call => call.options.method === 'POST').length, 1);
+    assert.ok(f.calls.every(call => call.url.includes('workspaceId=workspace-a')));
+    assert.equal(f.timers.size, 0);
+});
+
+test('returning after the original cleanup deadline cannot restart observation', async () => {
+    const outcomes = [];
+    const f = fixture(async () => response(null,202));
+    f.monitor.cancelAndStop(value => outcomes.push(value)); await f.step(0);
+    f.window.dispatchEvent({type:'beforeunload'});
+    f.window.dispatchEvent({type:'pagehide',persisted:true});
+    f.advanceClock(31000); // A bfcache page can return before its frozen timer callback is delivered.
+    f.window.dispatchEvent({type:'pageshow',persisted:true});
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.timers.size, 0);
+    assert.deepEqual(outcomes, ['DETACHED','UNCONFIRMED']);
+});
+
+test('departure retains an already dispatched keepalive cancellation without retrying its write', async () => {
+    let acknowledge;
+    const f = fixture(async (url, options) => options.method === 'POST'
+        ? new Promise(resolve => { acknowledge = resolve; }) : response(snapshot(2)));
+    f.monitor.cancelAndStop();
+    const read = f.step(0);
+    await flush();
+    const cancel = f.calls.find(call => call.options.method === 'POST');
+    assert.ok(cancel);
+    assert.equal(cancel.options.keepalive, true);
+    f.window.dispatchEvent({type:'beforeunload'});
+    f.window.dispatchEvent({type:'pagehide',persisted:false});
+    assert.equal(cancel.options.signal.aborted, false, 'Departure cannot revoke an already sent cancellation');
+    acknowledge(response(snapshot(3,'CANCELLING'))); await read;
+    assert.equal(f.calls.filter(call => call.options.method === 'POST').length, 1);
+    assert.equal(f.timers.size, 0);
+});
+
+test('a cancelled navigation does not disable an initialized ordinary progress monitor', async () => {
+    const f = fixture(async () => response(snapshot()));
+    f.window.dispatchEvent({type:'beforeunload'});
+    await f.step(0);
+    assert.equal(f.snapshots.length, 1);
+    assert.equal(f.monitor.isCurrent(), true);
+    f.monitor.stop();
 });
 
 test('cleanup stops at authorization failure without attempting a cancellation write', async () => {
