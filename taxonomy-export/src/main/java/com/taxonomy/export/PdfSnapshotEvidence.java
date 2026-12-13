@@ -26,7 +26,7 @@ final class PdfSnapshotEvidence {
     private static final String SOURCE_ONLY = "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. ";
     private static final String PROPOSALS = "Requirement-scoped contribution proposals: ";
     private static final Pattern GENERATED_CODE = Pattern.compile("^(?:RELATION_SEARCH_PARTIAL|ROOT_SOURCE_UNRESOLVED|SOURCE_LIMIT|SOURCE_ONLY|GENERIC_RELATION_CONTEXT|DECISIONS_PENDING|NODE_LIMIT|RELATION_PROFILE):\\s*");
-    private static final Pattern UNRESOLVED_SOURCE = Pattern.compile("^SOURCE_UNRESOLVED ([^\\s:]+):\\s*(.+)$", Pattern.DOTALL);
+    private static final Pattern UNRESOLVED_SOURCE = Pattern.compile("^(?:(?:Hinweis aus der Kandidatenprüfung|Candidate review warning): )?SOURCE_UNRESOLVED ([^\\s:]+):\\s*(.+)$", Pattern.DOTALL);
     private static final Pattern SEARCH_BUDGET = Pattern.compile(
             "RELATION_SEARCH_PARTIAL: (\\d+)/(\\d+) evaluation attempts; (\\d+) unfinished search batches\\. "
                     + "(\\d+) unassessed sources; (\\d+) pending and (\\d+) unresolved source/target searches\\.");

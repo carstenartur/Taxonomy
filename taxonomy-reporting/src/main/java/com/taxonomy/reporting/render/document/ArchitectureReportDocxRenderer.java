@@ -37,7 +37,7 @@ public final class ArchitectureReportDocxRenderer {
             if (profile == FunctionalDesignSections.Profile.BRIEF) {
                 writeBrief(writer, report, labels);
             } else {
-                if (report.functionalDesign() != null) writeFunctionalSections(writer, report, labels);
+                if (report.functionalDesign() != null) writeFunctionalSections(writer, report, labels, FunctionalDesignSections.Profile.FULL);
                 writer.beginContentsScope();
                 var evidenceTexts = new WordEvidenceTexts();
                 var glossary = ReportGlossary.from(report, labels);
@@ -69,8 +69,9 @@ public final class ArchitectureReportDocxRenderer {
         }
     }
 
-    private static void writeFunctionalSections(WordDocumentWriter writer, ArchitectureReportDocument report, DecisionReportLabels labels) {
-        for (var section : FunctionalDesignSections.from(report.functionalDesign(), report.requirement(), report.requirementEvidence(), labels.german())) {
+    private static void writeFunctionalSections(WordDocumentWriter writer, ArchitectureReportDocument report, DecisionReportLabels labels,
+                                                FunctionalDesignSections.Profile profile) {
+        for (var section : FunctionalDesignSections.from(report.functionalDesign(), report.requirement(), report.requirementEvidence(), labels.german(), profile)) {
             writer.heading(section.title(), 2, null);
             section.lines().forEach(writer::paragraph);
         }
@@ -79,7 +80,7 @@ public final class ArchitectureReportDocxRenderer {
     private static void writeBrief(WordDocumentWriter writer, ArchitectureReportDocument report, DecisionReportLabels labels) throws Exception {
         boolean de = labels.german();
         writer.properties(report);
-        writeFunctionalSections(writer, report, labels);
+        writeFunctionalSections(writer, report, labels, FunctionalDesignSections.Profile.BRIEF);
         writer.heading(labels.architectureOverview(), 1, "architecture_figures");
         var graph = FunctionalDesignSections.catalogue(report.scene(), report.requirement(), report.requirementEvidence(), de);
         graph.lines().forEach(writer::paragraph);

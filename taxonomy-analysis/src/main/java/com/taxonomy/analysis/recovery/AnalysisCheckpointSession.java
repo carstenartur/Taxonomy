@@ -37,6 +37,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
             supersedeEvidence(kind, provider, covered);
         }
         default com.taxonomy.dto.RelationSearchReport previousRelations() { return null; }
+        default com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return null; }
         default int sourceCohortSize() { return 0; }
         default com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return null; }
         /** Cumulative admitted relation calls; accepted answer replay does not spend again. */
@@ -63,6 +64,11 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
     public static com.taxonomy.dto.RelationSearchReport previousRelations() {
         var current = CURRENT.get();
         return current == null ? null : current.store.previousRelations();
+    }
+    /** A design completed by this same admitted operation before it ran out of relation budget. */
+    public static com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() {
+        var current = CURRENT.get();
+        return current == null ? null : current.store.previousFunctionalDesign();
     }
     public static int relationCallsSpent() {
         var current = CURRENT.get();
@@ -107,6 +113,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
                 delegate.supersedeEvidence(kind, provider, singletonCodes, covered);
             }
             public com.taxonomy.dto.RelationSearchReport previousRelations() { return previousRelations.get(); }
+            public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return delegate.previousFunctionalDesign(); }
             public int sourceCohortSize() { return delegate.sourceCohortSize(); }
             public com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return delegate.relationBudget(); }
             public int relationCallsSpent() { return delegate.relationCallsSpent(); }

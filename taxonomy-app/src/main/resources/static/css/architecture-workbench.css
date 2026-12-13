@@ -154,7 +154,7 @@
 
 .architecture-snapshot-surface .architecture-workbench {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(var(--snapshot-canvas-min-height, 0px), 1fr);
     min-height: 0;
     overflow: hidden;
     background: #fff;
@@ -762,7 +762,7 @@
 @media screen and (min-width: 901px) {
     .architecture-snapshot-surface .workbench-context { flex: 0 1 auto; min-height: 0; }
     .architecture-snapshot-surface .workbench-grid { min-height: min-content; }
-    .architecture-snapshot-surface .architecture-workbench { grid-template-rows: auto minmax(50dvh, 1fr); }
+    .architecture-snapshot-surface .architecture-workbench { --snapshot-canvas-min-height: 50dvh; }
 }
 
 @media screen and (max-width: 900px) {
@@ -804,7 +804,7 @@
 .functional-design mark:focus { outline: 2px solid var(--workbench-focus); }
 @media screen {
     .architecture-snapshot-surface .architecture-workbench:has(> .functional-design:not([hidden])) {
-        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(var(--snapshot-canvas-min-height, 0px), 1fr);
     }
     .functional-design[open] { max-height: 48dvh; overflow-y: auto; }
     .architecture-workbench[data-design-only="true"] { align-content: start; }

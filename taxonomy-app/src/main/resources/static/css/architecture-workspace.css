@@ -70,8 +70,12 @@
 }
 @media screen and (min-width: 901px) {
     #architectureSnapshotSource .workbench-grid { height: var(--architecture-snapshot-height, auto); }
-    /* The shared header and wrapped controls already consume part of this height. */
-    #architectureSnapshotSource .architecture-workbench { grid-template-rows: auto minmax(0, 1fr); }
+    /* Keep the canvas in the remaining space whether or not a design precedes the controls. */
+    #architectureSnapshotSource .architecture-workbench { --snapshot-canvas-min-height: 0px; }
+    #architectureSnapshotSource .functional-design[open] {
+        max-height: min(48dvh, calc(var(--architecture-snapshot-height, 100dvh) * .4));
+    }
+    #architectureSnapshotSource [data-design-only="true"] > .functional-design { max-height: 100%; }
 }
 @media screen and (max-width: 900px) {
     #architectureWorkspace:has(> #architectureSnapshotSource:not([hidden])) {

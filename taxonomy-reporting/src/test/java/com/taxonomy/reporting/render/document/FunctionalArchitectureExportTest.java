@@ -87,11 +87,33 @@ class FunctionalArchitectureExportTest {
 
     @Test
     void openSourceQuestionsKeepTheirIdentifierAndAuthoredText() {
-        var notes = List.of("SOURCE_UNRESOLVED ID-3: Wer bestätigt den Eingang?");
+        var notes = List.of("SOURCE_UNRESOLVED ID-3: Wer bestätigt den Eingang?",
+                "Hinweis aus der Kandidatenprüfung: SOURCE_UNRESOLVED ID-3: Wer bestätigt den Eingang?",
+                "Candidate review warning: SOURCE_UNRESOLVED ID-3: Wer bestätigt den Eingang?");
         assertThat(FunctionalDesignSections.reviewNotes(notes, true).lines())
                 .containsExactly("Offene Frage zu ID-3: Wer bestätigt den Eingang?");
         assertThat(FunctionalDesignSections.reviewNotes(notes, false).lines())
                 .containsExactly("Open question on ID-3: Wer bestätigt den Eingang?");
+    }
+
+    @Test
+    void largerBriefPrioritisesSavedHandoffsAndReviewsAndIndexesEveryStep() {
+        var base = example().functionalDesign();
+        var steps = new java.util.ArrayList<>(base.steps());
+        var first = steps.getFirst();
+        for (int i = 3; i <= 8; i++) steps.add(new FunctionalDesign.Step("S" + i, "Annahme", "", "Nachdruck sperren",
+                "Beleg", "", "", "", RequirementDuty.Kind.PROHIBITION, first.source()));
+        var design = new FunctionalDesign(base.sourceSha256(), base.status(), steps, base.transfers(), base.gaps(), List.of());
+        var brief = FunctionalDesignSections.from(design, ORIGINAL, null, true, FunctionalDesignSections.Profile.BRIEF);
+        assertThat(brief).extracting(FunctionalDesignSections.Section::title).containsExactly("Fachlicher Ablauf",
+                "Fachliche Übergaben", "Offene Entscheidungen und Belegstand", "Verbote und Gegenfälle", "Verzeichnis aller Schritte");
+        assertThat(brief.getFirst().lines().getFirst()).contains("1 gerichtete fachliche Übergabe.").doesNotContain("1 gerichtete fachliche Übergaben");
+        assertThat(brief.get(1).lines().getFirst()).contains("S1", "Absender", "→ S2", "Empfänger", "Beleg", "zugestellt", "Q3 [");
+        assertThat(brief.get(2).lines()).contains("Die Zustellbestätigung ist offen.");
+        assertThat(brief.getLast().lines().toString()).contains("S1 ", "S2 ", "S3 ", "S4 ", "S5 ", "S6 ", "S7 ", "S8 ");
+        var full = FunctionalDesignSections.from(design, ORIGINAL, null, true, FunctionalDesignSections.Profile.FULL);
+        assertThat(full).extracting(FunctionalDesignSections.Section::title).contains("S8 · Verbot · Nachdruck sperren", "Belegstellen im Anforderungstext");
+        assertThat(full.getLast().lines().toString()).contains(first.source().exactText());
     }
 
     @Test

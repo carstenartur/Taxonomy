@@ -119,6 +119,52 @@ public final class RecoveryCheckpointPersistenceProbe {
         if (!value) throw new AssertionError(message);
     }
 
+    /** A real START → stopped relation budget → CONTINUE cycle, using the public analysis result and its frozen payload. */
+    static com.taxonomy.dto.FunctionalDesign resumedDesign(String original, com.taxonomy.dto.FunctionalDesign design) {
+        try (var db = new Database(true)) {
+            var scope = new WorkspaceContext("owner","workspace","draft","repository");
+            var request = new com.taxonomy.dto.AnalysisRequest(original);
+            request.setContinuationId(UUID.randomUUID().toString());
+            request.setIncludeArchitectureView(true); request.setMaxArchitectureNodes(20);
+            request.setProvider("CUSTOM_OPENAI");
+            var node = new com.taxonomy.dto.TaxonomyNodeDto(); node.setCode("BP");
+            var tree = List.of(node);
+            var first = db.transaction(em -> db.store(em).begin(request,scope,"same-authority",tree));
+            check(first.firstClaim() && first.previousFunctionalDesign() == null, "A fresh request must start without prior design");
+            var partial = new AnalysisResult(Map.of("BP",80d),tree);
+            partial.setStatus("PARTIAL");
+            partial.setFunctionalDesign(design);
+            partial.setRelationSearchReport(new com.taxonomy.dto.RelationSearchReport(2,design.sourceSha256(),"test",List.of(),
+                    new com.taxonomy.dto.RelationSearchModel.Result(List.of(),List.of(
+                            new com.taxonomy.dto.RelationSearchModel.Unfinished("BP","USES",
+                                    com.taxonomy.dto.RelationSearchModel.Direction.OUTGOING,List.of("IP"),"CALL_BUDGET","")),
+                            List.of(),1,0,0),1,1,0,List.of(),""));
+            var stopped = db.transaction(em -> db.store(em).complete(first,partial,tree));
+            request.setContinuationVersion(stopped.getRecovery().version());
+            request.setContinuationAction("CONTINUE");
+            var resume = db.transaction(em -> db.store(em).begin(request,scope,"same-authority",tree));
+            check(!resume.firstClaim() && resume.retainedAnalysis() == null, "Only the relation budget was extended");
+            return db.transaction(em -> {
+                var store = db.store(em);
+                var coordinator = new AnalysisContinuationService(store,null,null,null,db.mapper);
+                var provider = org.mockito.Mockito.mock(com.taxonomy.analysis.service.LlmService.class);
+                var budget = org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+                var stage = new com.taxonomy.analysis.usecase.FunctionalDesignAnalysis(provider,budget);
+                var command = new com.taxonomy.analysis.usecase.AnalyzeRequirementCommand(original,true,20,"CUSTOM_OPENAI","owner",scope);
+                try (var execution = coordinator.new Execution(resume)) {
+                    var next = new AnalysisResult(Map.of("BP",80d),tree);
+                    next.setStatus("SUCCESS");
+                    stage.completeBound(command,next);
+                    org.mockito.Mockito.verifyNoInteractions(provider,budget);
+                    check(design.equals(next.getFunctionalDesign()), "Functional design drifted during continuation");
+                    var completed = execution.complete(next);
+                    check(design.equals(completed.getFunctionalDesign()), "Completion discarded the restored design");
+                }
+                return store.read(request.getContinuationId(),scope).result().getFunctionalDesign();
+            });
+        }
+    }
+
     private static final class Database implements AutoCloseable {
         final List<String> statements = new ArrayList<>();
         final String id = UUID.randomUUID().toString();

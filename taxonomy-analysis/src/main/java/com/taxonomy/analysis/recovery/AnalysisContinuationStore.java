@@ -58,7 +58,11 @@ public class AnalysisContinuationStore {
         this.claimMillis = maximumDurationSeconds * 1000L + SETTLEMENT_GRACE_MILLIS;
     }
     public record Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
-                        AnalysisResult retainedAnalysis, boolean renewable, boolean firstClaim) {
+                        AnalysisResult retainedAnalysis, boolean renewable, boolean firstClaim, com.taxonomy.dto.FunctionalDesign previousFunctionalDesign) {
+        public Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
+                     AnalysisResult retainedAnalysis, boolean renewable, boolean firstClaim) {
+            this(id, token, completedResult, previousRelations, retainedAnalysis, renewable, firstClaim, null);
+        }
         public Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
                      AnalysisResult retainedAnalysis, boolean renewable) {
             this(id, token, completedResult, previousRelations, retainedAnalysis, renewable, false);
@@ -253,7 +257,8 @@ public class AnalysisContinuationStore {
         var previousRelations = previous == null ? null : previous.getRelationSearchReport();
         if (savedRequest.getRelationSourceContinuationId() != null && previous != null) resetRelationAttempt(previous, savedRequest);
         return new Claim(id, run.claimToken, null, previousRelations,
-                savedRequest.getRelationSourceContinuationId() == null ? null : previous, renewable, firstClaim);
+                savedRequest.getRelationSourceContinuationId() == null ? null : previous, renewable, firstClaim,
+                !firstClaim && previous != null ? previous.getFunctionalDesign() : null);
     }
 
     /** Renews a live local token without changing the revision of evidence inspected by users. */
@@ -1158,6 +1163,9 @@ public class AnalysisContinuationStore {
         result.setAnalysisReasonLength(frozenRequest.getAnalysisReasonLength());
         result.setAnalysisLanguage(frozenRequest.getAnalysisLanguage());
         result.setModelBinding(frozenRequest.getModelBinding());
+        // The authorized grant opens relation questions. It cannot replace the already published functional design.
+        if (claim.previousFunctionalDesign() != null && claim.previousFunctionalDesign().matches(frozenRequest.getBusinessText()))
+            result.setFunctionalDesign(claim.previousFunctionalDesign());
         if (previous != null && result.getRelationSearchReport() == null)
             result.setRelationSearchReport(previous.getRelationSearchReport());
         if (!relationBudgetRetained)

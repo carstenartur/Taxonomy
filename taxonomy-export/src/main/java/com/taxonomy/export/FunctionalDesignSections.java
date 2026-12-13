@@ -22,6 +22,15 @@ public final class FunctionalDesignSections {
     private FunctionalDesignSections() {}
 
     public static List<Section> from(FunctionalDesign design, String original, RequirementEvidenceRegister register,
+                                     boolean de, Profile profile) {
+        if (profile == Profile.BRIEF && design != null && design.steps().size() >= 8 && design.matches(original)) {
+            var evidence = register != null && design.sourceSha256().equals(register.sourceSha256()) ? register : null;
+            return FunctionalWorkflowBrief.sections(design, evidence, de);
+        }
+        return from(design, original, register, de);
+    }
+
+    public static List<Section> from(FunctionalDesign design, String original, RequirementEvidenceRegister register,
                                      boolean de) {
         var sections = new ArrayList<Section>();
         var duties = register != null && original != null && register.sourceSha256().equals(StableIdentityHash.sha256(original))

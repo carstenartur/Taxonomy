@@ -90,6 +90,17 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
             assert.match(await page.locator('#functionalStatus').textContent(), /keine Katalogelemente|no catalogue elements/);
             await page.evaluate(() => window.TaxonomyFunctionalDesign.render(document.getElementById('functionalDesign'), {scene:{nodes:[]}}));
             assert.equal(await panel.isVisible(), false, 'a legacy snapshot must not inherit the previous design');
+            await page.evaluate(() => {
+                const data = window.designFixture;
+                const withoutQuestions = {...data.functionalDesign, status:'PROPOSED', gaps:[], unassessedSources:[]};
+                window.TaxonomyFunctionalDesign.render(document.getElementById('functionalDesign'), {...data, functionalDesign:withoutQuestions}, () => {});
+            });
+            assert.equal(await page.locator('#functionalGaps').isVisible(), false);
+            const clarify = panel.getByRole('link', {name:locale === 'de' ? 'Ablauf in der Anforderung klären' : 'Clarify the workflow in the requirement'});
+            assert.equal(await clarify.isVisible(), true);
+            await clarify.focus();
+            await Promise.all([page.waitForURL(href.href), page.keyboard.press('Enter')]);
+            assert.equal(new URL(page.url()).searchParams.get('workspaceId'), 'blue');
             assert.deepEqual(errors, []);
         } finally { await browser.close(); }
     });

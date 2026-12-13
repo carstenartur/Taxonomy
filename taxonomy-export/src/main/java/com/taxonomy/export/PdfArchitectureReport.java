@@ -110,7 +110,7 @@ final class PdfArchitectureReport {
         if (brief) paper.caption(tr("Full report available with the complete catalogue inventory, detail diagrams and individual evidence.",
                 "Der Vollbericht enthält das vollständige Kataloginventar, Detaildiagramme und Einzelbelege."));
         if (brief || d.functionalDesign() != null) {
-            for (var section : FunctionalDesignSections.from(d.functionalDesign(), source.requirement(), d.requirementEvidence(), language.german())) {
+            for (var section : FunctionalDesignSections.from(d.functionalDesign(), source.requirement(), d.requirementEvidence(), language.german(), d.profile())) {
                 paper.section(section.title(), false);
                 for (String line : section.lines()) paper.body(line);
             }

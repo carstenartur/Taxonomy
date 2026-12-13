@@ -50,6 +50,28 @@ class FunctionalDesignAnalysisTest {
     }
 
     @Test
+    void newOperationsAndChangedInputsGenerateTheirOwnDesign() {
+        var llm = org.mockito.Mockito.mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        org.mockito.Mockito.when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        org.mockito.Mockito.when(llm.callLlmRaw(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.any()))
+                .thenReturn(packet(ORIGINAL,false,"die Akte. Die Prüferin liest sie"));
+        var service = new FunctionalDesignAnalysis(llm,budget);
+        var context = new com.taxonomy.workspace.service.WorkspaceContext("editor","review","draft");
+        var command = new AnalyzeRequirementCommand(ORIGINAL,true,20,"CUSTOM_OPENAI","editor",context);
+        service.completeBound(command,new AnalysisResult());
+        var another = new AnalysisResult();
+        service.completeBound(command,another);
+        var initial = another.getFunctionalDesign();
+        String changed = ORIGINAL + " Ein Eintrag wird archiviert.";
+        service.completeBound(new AnalyzeRequirementCommand(changed,true,20,"CUSTOM_OPENAI","editor",context),another);
+        assertThat(another.getFunctionalDesign().matches(changed)).isTrue();
+        assertThat(another.getFunctionalDesign().sourceSha256()).isNotEqualTo(initial.sourceSha256());
+        org.mockito.Mockito.verify(llm,org.mockito.Mockito.times(3)).callLlmRaw(
+                org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void distinctRolesAndPronounRequireAQuotedObjectHandoffAndNeverAuthoriseTheNegativeCase() {
         var model = FunctionalDesignAnalysis.propose(ORIGINAL,Locale.GERMAN,null,
                 prompt -> packet(ORIGINAL,false,"die Akte. Die Prüferin liest sie"));
@@ -63,6 +85,21 @@ class FunctionalDesignAnalysisTest {
         var result = new AnalysisResult(); result.setFunctionalDesign(model);
         assertThat(JSON.readValue(JSON.writeValueAsBytes(result),AnalysisResult.class).getFunctionalDesign()).isEqualTo(model);
     }
+    @Test
+    void aNamedTransferCanRecoverAnOmittedStateOnlyWhenItsTwoExplicitEndpointStatesAgree() {
+        var packet = JSON.readTree(packet(ORIGINAL, false, "die Akte. Die Prüferin liest sie"));
+        var transfer = (tools.jackson.databind.node.ObjectNode) packet.path("transfers").get(0);
+        transfer.remove("state");
+        var recovered = FunctionalDesignAnalysis.propose(ORIGINAL, Locale.GERMAN, null, prompt -> packet.toString());
+        assertThat(recovered.transfers()).singleElement().satisfies(link -> assertThat(link.state()).isEqualTo("Akte übergeben"));
+        transfer.put("state", "unbekannt");
+        assertThat(FunctionalDesignAnalysis.propose(ORIGINAL, Locale.GERMAN, null, prompt -> packet.toString()).transfers()).isEmpty();
+        transfer.remove("state");
+        var consumer = (tools.jackson.databind.node.ObjectNode) packet.path("steps").get(1);
+        consumer.put("inputState", "anderer Zustand");
+        assertThat(FunctionalDesignAnalysis.propose(ORIGINAL, Locale.GERMAN, null, prompt -> packet.toString()).transfers()).isEmpty();
+    }
+
     @Test
     void ambiguousOrInventedReferenceRemainsOpenWithBothFunctionsAvailable() {
         var omitted = FunctionalDesignAnalysis.propose(ORIGINAL,Locale.GERMAN,null,
