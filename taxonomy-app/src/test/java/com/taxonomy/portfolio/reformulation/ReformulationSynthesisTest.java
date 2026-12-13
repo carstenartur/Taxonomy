@@ -127,6 +127,63 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
         assertThat(resumed.currentRevision().answers()).isEqualTo(revised.currentRevision().answers());
     }
 
+    @Test void architectureQuestionsStayScopedThroughAnswerReopenAndExplicitSynthesis() throws Exception {
+        var gaps = List.of("Passage 1: Welches Protokoll nutzt das Terminal?", "Passage 1: Welche Version?",
+                "Passage 1: Welcher Zeichensatz?", "Passage 2: Wo beginnt die Messung?", "Passage 2: Wo endet sie?");
+        String source = snapshot(requirement, result -> {
+            result.setAnalysisLanguage(com.taxonomy.dto.AnalysisLanguage.GERMAN);
+            result.setFunctionalDesign(new com.taxonomy.dto.FunctionalDesign(
+                    com.taxonomy.identity.StableIdentityHash.sha256(ORIGINAL), com.taxonomy.dto.FunctionalDesign.Status.PARTIAL,
+                    List.of(), List.of(), gaps, List.of()));
+            result.setAnalysisCoverage(new com.taxonomy.dto.AnalysisCoverage(Map.of("BP",
+                    new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN, null,
+                            null, com.taxonomy.dto.AnalysisCoverage.Descendants.UNASSESSED, "CLARIFICATION:Wer genehmigt?")), 0, 1, 1));
+        });
+        var request = Map.of("sourceVersionId", requirement.currentVersionId(), "snapshotId", source,
+                "includeArchitectureQuestions", true);
+        String body = json.writeValueAsString(request);
+        var mixed = new HashMap<String, Object>(request);
+        mixed.put("includeAnalysisQuestions", true);
+        mvc.perform(post(base()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(mixed)))
+                .andExpect(status().isBadRequest());
+        var proposal = json.readTree(mvc.perform(post(base()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\""))
+                .andExpect(jsonPath("$.baseline.frozenContext.questionSource").value("ARCHITECTURE_REVIEW"))
+                .andReturn().getResponse().getContentAsString());
+        String id = proposal.path("id").asText();
+        var initial = reformulations.get(project.id(), requirement.id(), id, "architect", context).currentRevision();
+        assertThat(initial.questions()).extracting(com.taxonomy.reformulation.DecisionQuestion::wording).containsExactlyElementsOf(gaps);
+        assertThat(initial.questions()).allMatch(q -> q.discoveries().getFirst().sourceSpans().getFirst().matches(ORIGINAL));
+        var question = initial.questions().getFirst();
+        var author = reformulations.create(project.id(), requirement.id(), new ReformulationDtos.CreateRequest(
+                requirement.currentVersionId(), source, "de", true), "architect", context);
+        assertThat(author.id()).isNotEqualTo(id);
+        assertThat(author.currentRevision().questions()).extracting(com.taxonomy.reformulation.DecisionQuestion::wording)
+                .containsExactly("Wer genehmigt?");
+        String answer = json.writeValueAsString(new ReformulationDtos.AnswerRequest(
+                question.id(), "ANSWER", List.of("Das Terminal nutzt SSH."), "", "Architekturentscheidung"));
+        mvc.perform(post(base()+"/"+id+"/answers").with(csrf()).header("If-Match", "\"1\"")
+                        .contentType(MediaType.APPLICATION_JSON).content(answer))
+                .andExpect(status().isCreated()).andExpect(header().string("ETag", "\"2\""));
+        mvc.perform(post(base()+"/"+id+"/answers").with(csrf()).header("If-Match", "\"1\"")
+                .contentType(MediaType.APPLICATION_JSON).content(answer)).andExpect(status().isPreconditionFailed());
+        mvc.perform(post(base()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(header().string("ETag", "\"2\""))
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.currentRevision.answers[0].values[0]").value("Das Terminal nutzt SSH."));
+        assertThat(reformulations.runs(project.id(), requirement.id(), id, "architect", context)).isEmpty();
+        var revised = synthesizeAnswer(id, question, "Das Terminal nutzt SSH.", "Das Terminal nutzt SSH.",
+                gaps.getLast(), "Wer genehmigt?");
+        assertThat(revised.text().replace("\n\n", " ")).startsWith(ORIGINAL)
+                .contains("[Beantwortet] " + gaps.getFirst() + " — Fachentscheidung: Das Terminal nutzt SSH.", "[Offen] " + gaps.getLast())
+                .doesNotContain("SSH. —", "Human decision:", "[ANSWERED]");
+        assertThat(revised.sections().getLast()).isEqualTo(initial.sections().getLast());
+        assertThat(projects.getRequirement(project.id(), requirement.id(), "architect", context).currentVersion().text()).isEqualTo(ORIGINAL);
+        String authorPayload = jdbc.queryForObject("select baseline_payload from reformulation_proposal where id=?", String.class, author.id());
+        jdbc.update("update reformulation_proposal set baseline_payload=? where id=?", authorPayload, id);
+        mvc.perform(post(base()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+    }
+
     @Test void answersRecordedSnapshotQuestionAndRewordsOnlyItsAffectedSection() throws Exception {
         var node = new com.taxonomy.dto.RelationSearchModel.Node("BP-1", "BP", "Time capture", "", false);
         var independent = new com.taxonomy.dto.RelationSearchModel.Node("BP-2", "BP", "Billing", "", false);
@@ -157,23 +214,8 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
                 requirement.currentVersionId(), source, "de", true), "architect", context);
         assertThat(resumed.id()).isEqualTo(id);
         assertThat(resumed.currentRevision()).isEqualTo(answered);
-        var server = org.springframework.test.web.client.MockRestServiceServer.bindTo(restTemplate).build();
-        server.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.anything()).andRespond(request -> {
-            String prompt = json.readTree(((org.springframework.mock.http.client.MockClientHttpRequest) request).getBodyAsString())
-                    .at("/messages/0/content").asText();
-            assertThat(prompt).contains("Wer bestätigt die Erfassung?", "Die Schichtleitung").doesNotContain("Wer prüft Rechnungen?");
-            var reply = Map.of("summary", "Die Schichtleitung bestätigt die Erfassung.", "statementProposals", List.of(),
-                    "preservedStatementIds", List.of(), "questionProposals", List.of(), "preservedQuestionIds", List.of(question.id()),
-                    "uncoveredSourceRefs", List.of(), "conflictCandidates", List.of());
-            return org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(json.writeValueAsString(
-                    Map.of("choices", List.of(Map.of("message", Map.of("content", json.writeValueAsString(reply)))))),
-                    MediaType.APPLICATION_JSON).createResponse(request);
-        });
-        mvc.perform(post(base()+"/"+id+"/synthesis-runs").with(csrf()).header("If-Match", "\"2\""))
-                .andExpect(status().isAccepted());
-        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(30)).untilAsserted(() ->
-                assertThat(reformulations.get(project.id(),requirement.id(),id,"architect",context).currentRevision().number()).isEqualTo(3));
-        var revised = reformulations.get(project.id(), requirement.id(), id, "architect", context).currentRevision();
+        var revised = synthesizeAnswer(id, question, "Die Schichtleitung", "Die Schichtleitung bestätigt die Erfassung.",
+                "Wer prüft Rechnungen?");
         assertThat(revised.text()).contains("Die Schichtleitung", "Wer prüft Rechnungen?");
         assertThat(revised.sections().get(1)).isEqualTo(initial.sections().get(1));
         assertThat(projects.getRequirement(project.id(), requirement.id(), "architect", context).currentVersion().text()).isEqualTo(ORIGINAL);
@@ -189,7 +231,29 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
         assertThat(projects.getRequirement(project.id(), requirement.id(), "architect", context).currentVersion().text()).isEqualTo(revised.text());
         assertThat(analyses.getSnapshot(project.id(), source, "architect", context).summary().requirementVersionId())
                 .isEqualTo(requirement.currentVersionId());
+    }
+
+    private ReformulationDtos.Revision synthesizeAnswer(String id, com.taxonomy.reformulation.DecisionQuestion question,
+            String answer, String summary, String... unrelated) throws Exception {
+        var server = org.springframework.test.web.client.MockRestServiceServer.bindTo(restTemplate).build();
+        server.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.anything()).andRespond(requestMessage -> {
+            String prompt = json.readTree(((org.springframework.mock.http.client.MockClientHttpRequest) requestMessage)
+                    .getBodyAsString()).at("/messages/0/content").asText();
+            assertThat(prompt).contains(question.wording(), answer).doesNotContain(unrelated);
+            var reply = Map.of("summary", summary, "statementProposals", List.of(),
+                    "preservedStatementIds", List.of(), "questionProposals", List.of(), "preservedQuestionIds", List.of(question.id()),
+                    "uncoveredSourceRefs", List.of(), "conflictCandidates", List.of());
+            return org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(json.writeValueAsString(
+                    Map.of("choices", List.of(Map.of("message", Map.of("content", json.writeValueAsString(reply)))))),
+                    MediaType.APPLICATION_JSON).createResponse(requestMessage);
+        });
+        mvc.perform(post(base()+"/"+id+"/synthesis-runs").with(csrf()).header("If-Match", "\"2\""))
+                .andExpect(status().isAccepted());
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(reformulations.get(project.id(),requirement.id(),id,"architect",context).currentRevision().number()).isEqualTo(3));
+        var revised = reformulations.get(project.id(), requirement.id(), id, "architect", context).currentRevision();
         server.verify();
+        return revised;
     }
 
     private tools.jackson.databind.JsonNode choiceSchema(String... options) {
@@ -258,7 +322,7 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
         assertThat(generated.currentRevision().text()).contains("keine Browseroberfläche","2 Sekunden","Das System erfasst Arbeitsbeginn und Arbeitsende am Terminal.");
         assertThat(generated.currentRevision().questions()).hasSize(1);
         assertThat(generated.currentRevision().sections()).isNotEmpty();
-        assertThat(generated.currentRevision().text()).contains("[MODEL_ADDITION]", "Bedingung: Korrekturverfahren noch offen")
+        assertThat(generated.currentRevision().text()).contains("[Vorschlag des Modells]", "Bedingung: Korrekturverfahren noch offen")
                 .doesNotContain("Arbeitszeiten werden ausschließlich am Terminal erfasst.", "Schnittstellen");
         assertThat(generated.currentRevision().sections()).extracting(com.taxonomy.reformulation.Section::summary)
                 .contains("Arbeitszeiten werden ausschließlich am Terminal erfasst.");

@@ -5,7 +5,6 @@ import com.taxonomy.dto.*;
 import com.taxonomy.dto.FunctionalDesign.*;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reformulation.Statement.SourceSpan;
-import java.text.BreakIterator;
 import java.util.*;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
@@ -30,7 +29,11 @@ public class FunctionalDesignAnalysis {
             checks or work on the business object, and delivering the observable result to its intended participant.
             An implicit functional role may be named as a proposal; leave actor empty unless stated. Do not prescribe products,
             protocols, approvals or service availability. Keep discretionary choices in gaps. A simple atomic goal can stay atomic.
-            Preserve prohibitions, prerequisites, scope and counterexamples. Technical dependencies are outside this model.
+            Preserve prohibitions, prerequisites, scope and counterexamples. For a required dependency map, show
+            the business function relying on each named prerequisite and the observable effect of its loss or recovery.
+            Leave missing implementations or failure boundaries open. Keep tests and proposed outcomes distinct from measured facts.
+            For multiple protected objects and forbidden operations, check every stated object/operation combination,
+            tie each denial to its permission check and preserve the object without disclosing or modifying its contents.
             For a reciprocal exchange, model producing/sending and receiving the same object by its stated participants.
             Role can distinguish sender and recipient within an unnamed group; never invent named parties or identifiers for them.
             Never turn observation into a state change, an unavailable resource into a prerequisite, or a prohibition into a successful operation.
@@ -47,6 +50,8 @@ public class FunctionalDesignAnalysis {
             must never produce the allowed result. For alternatives with insufficient evidence, identify the unresolved decision.
             Propose only source-supported dependencies; independent actions in a list do not require a transfer.
             Before returning, trace each multi-step goal from the triggering participant to the observable end state.
+            Carry the shared scope (e.g. the same conversation or case) through both ends of a transfer.
+            If one step reads a value and the next compares it, pass the same value before changing the subject to the decision.
             If a return path is required, show both directions or specify how the participants interchange roles.
             If a needed link cannot be justified, identify the missing information in a specific question for that passage.
             Its fromStep and toStep must be distinct FUNCTION steps. Reuse exactly the same object on both steps,
@@ -56,9 +61,12 @@ public class FunctionalDesignAnalysis {
             firstPassage..passage identifies the inclusive range containing BOTH endpoint steps and their handoff. With identical objects use reference="".
             If several antecedents are plausible, leave the transfer out and add a question. Never guess a referent.
             gaps are objects with passage (number) and question. Prior steps are proposed context only.
-            The current passage numbers refer to the displayed original source units.
+            contextPassages, if provided, contain earlier original text for scope and quoted references only.
+            Only the current passages may receive new steps and questions. Never reissue a prior step.
+            A transfer may refer back at most three passages. Keep its final passage in the current packet.
             Adjacency, catalogue similarity and the order of sentences alone never justify a transfer.
-            Include all supported actions in each passage. Empty arrays are valid. Return only the requested JSON.
+            Fit the response within 4096 tokens. Aim for 12 concise steps per packet. Do not repeat a long source
+            quotation for every state. Include all supported actions. Empty arrays are valid. Return only the requested JSON.
             INPUT
             """;
 
@@ -94,14 +102,14 @@ public class FunctionalDesignAnalysis {
         var language = command.analysisLanguage() == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH;
         Function<String, String> ask = prompt -> {
             AnalysisRunControl.checkpoint();
-            var provider = llm.getActiveProviderId().value();
-            budget.requireWithinBudget(OPTIONS.budgetText(prompt), provider);
             return llm.callLlmRaw(prompt, OPTIONS);
         };
         // Fixtures without an authored functional response can still expose already assessed duties and complete sources.
         boolean stopped = Arrays.stream(AnalysisStoppedException.Reason.values())
                 .anyMatch(reason -> reason.matches(result.getErrorMessage()) || reason.matches(result.getStatus()));
-        result.setFunctionalDesign(propose(original, language, result.getRequirementEvidence(), llm.isMockMode() || stopped ? null : ask));
+        result.setFunctionalDesign(propose(original, language, result.getRequirementEvidence(),
+                llm.isMockMode() || stopped ? null : ask,
+                prompt -> budget.requireWithinBudget(OPTIONS.budgetText(prompt), llm.getActiveProviderId().value())));
     }
 
     private static final Map<String, Object> STRING = Map.of("type", "string");
@@ -119,7 +127,12 @@ public class FunctionalDesignAnalysis {
             "gaps", rows(Map.of("passage", NUMBER, "question", STRING)))), 4096);
 
     static FunctionalDesign propose(String original, Locale language, RequirementEvidenceRegister register, Function<String, String> ask) {
-        var spans = passages(original, language);
+        return propose(original, language, register, ask, prompt -> { });
+    }
+
+    private static FunctionalDesign propose(String original, Locale language, RequirementEvidenceRegister register,
+            Function<String, String> ask, java.util.function.Consumer<String> preflight) {
+        var spans = FunctionalDesign.passages(original, language);
         var draft = new Draft(original, language, spans);
         int start = 0, calls = 0;
         while (ask != null && start < spans.size() && calls < MAX_CALLS) {
@@ -130,13 +143,20 @@ public class FunctionalDesignAnalysis {
             var selected = new LinkedHashMap<String,String>();
             for (int i = start; i < end; i++) selected.put(String.valueOf(i + 1), spans.get(i).exactText());
             input.put("passages", selected);
+            // Preserve the opening scope and the exact boundary quotations available to a transfer.
+            if (start > 0) {
+                var context = new LinkedHashMap<String,String>();
+                context.put("1", spans.getFirst().exactText());
+                for (int i = Math.max(1, start - 3); i < start; i++) context.put(String.valueOf(i + 1), spans.get(i).exactText());
+                input.put("contextPassages", context);
+            }
             // Give the model prior boundary states for an explicitly referenced handoff in a later passage.
             var prior = draft.steps.values().stream().filter(s -> s.kind() == RequirementDuty.Kind.FUNCTION)
                     .toList().reversed().stream().limit(8).map(s -> Map.of("id", s.id(), "object", s.object(),
                             "inputState", s.inputState(), "outputState", s.outputState())).toList();
             input.put("priorSteps", prior);
-            String prompt = INSTRUCTIONS + JSON.writeValueAsString(input);
             try {
+                String prompt = checkedPrompt(input, preflight);
                 String raw = ask.apply(prompt);
                 if (raw != null && !raw.isBlank()) draft.accept(JSON.readTree(raw), start, end);
             } catch (AnalysisStoppedException stopped) {
@@ -152,24 +172,19 @@ public class FunctionalDesignAnalysis {
         return draft.finish();
     }
 
-    private static List<SourceSpan> passages(String original, Locale language) {
-        var spans = new ArrayList<SourceSpan>();
-        var sentences = BreakIterator.getSentenceInstance(language);
-        sentences.setText(original);
-        int start = sentences.first();
-        for (int end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {
-            int line = start;
-            while (line < end) {
-                int next = original.indexOf('\n', line);
-                if (next < 0 || next >= end) next = end;
-                int left = line, right = next;
-                while (left < right && Character.isWhitespace(original.charAt(left))) left++;
-                while (right > left && Character.isWhitespace(original.charAt(right - 1))) right--;
-                if (right > left) spans.add(new SourceSpan(left,right,original.substring(left,right)));
-                line = next + 1;
+    /** Shed optional context before dispatch. Never shorten the source being assessed or retry an actual model call. */
+    private static String checkedPrompt(Map<String, Object> input, java.util.function.Consumer<String> preflight) {
+        while (true) {
+            String prompt = INSTRUCTIONS + JSON.writeValueAsString(input);
+            try {
+                preflight.accept(prompt);
+                return prompt;
+            } catch (PromptBudgetExceededException tooLong) {
+                if (input.remove("contextPassages") != null) continue;
+                if (!(input.get("priorSteps") instanceof List<?> prior) || prior.isEmpty()) throw tooLong;
+                input.put("priorSteps", prior.subList(0, prior.size() / 2));
             }
         }
-        return List.copyOf(spans);
     }
 
     private static final class Draft {
@@ -194,9 +209,19 @@ public class FunctionalDesignAnalysis {
             var ambiguousIds = new HashSet<String>();
             for (var entry : data.path("steps")) {
                 int n = passage(entry, start, end);
-                if (n < 0 || steps.size() >= MAX_STEPS) continue;
+                if (n < 0) continue;
+                if (steps.size() >= MAX_STEPS) {
+                    gaps.add(text("The step limit was reached. Review the remaining passages separately.",
+                            "Die Höchstzahl an Schritten ist erreicht. Bitte weitere Textstellen getrennt prüfen."));
+                    continue;
+                }
                 try {
-                    var step = new Step(field(entry,"id"), field(entry,"actor"), field(entry,"role"), field(entry,"action"),
+                    String id = field(entry,"id");
+                    // A rejected step can leave a hole before retained siblings. Reusing its number would
+                    // let the next packet collide with those siblings or revive a rejected reference.
+                    if (id.matches("S[1-9][0-9]{0,4}"))
+                        nextId = Math.max(nextId, Integer.parseInt(id.substring(1)) + 1);
+                    var step = new Step(id, field(entry,"actor"), field(entry,"role"), field(entry,"action"),
                             field(entry,"object"), field(entry,"inputState"), field(entry,"outputState"), field(entry,"condition"),
                             RequirementDuty.Kind.valueOf(field(entry,"kind")), spans.get(n));
                     if (!preservesPolarity(step)) throw new IllegalArgumentException("Positive function conflicts with an explicit prohibition");

@@ -80,6 +80,7 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
             const href = new URL(await page.locator('#functionalClarify').getAttribute('href'), page.url());
             assert.equal(href.pathname, '/tenant/projects/3/requirements/8');
             assert.equal(href.searchParams.get('snapshot'), 'saved-a');
+            assert.equal(href.searchParams.get('clarify'), 'architecture');
             assert.equal(href.searchParams.get('branch'), 'review/A');
             assert.equal(href.hash, '#reformulationOffers');
             await page.evaluate(() => {

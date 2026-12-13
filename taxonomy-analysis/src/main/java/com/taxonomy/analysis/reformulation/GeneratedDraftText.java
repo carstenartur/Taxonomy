@@ -2,6 +2,7 @@ package com.taxonomy.analysis.reformulation;
 
 import com.taxonomy.reformulation.DecisionAnswer;
 import com.taxonomy.reformulation.DecisionQuestion;
+import com.taxonomy.reformulation.DraftMarkers;
 import com.taxonomy.reformulation.ReformulationBaseline;
 import com.taxonomy.reformulation.Statement;
 import com.taxonomy.reformulation.ValidationReport;
@@ -47,7 +48,7 @@ final class GeneratedDraftText {
             if (!sourceRejected && automatic && statement.provenance() == provenance
                     && ("UNREVIEWED".equals(statement.reviewState()) || statement.wording().equals(original))
                     && exactQuote(statement, original)) continue;
-            var text = new StringBuilder("[").append(statement.provenance()).append("] ").append(statement.wording());
+            var text = new StringBuilder("[").append(DraftMarkers.provenance(statement.provenance(), german)).append("] ").append(statement.wording());
             if (statement.conditionalValidity() != null)
                 text.append(german ? "\nBedingung: " : "\nCondition: ").append(statement.conditionalValidity());
             var addition = ModelAddition.from(statement, decisions, ambiguousReferences);
@@ -78,24 +79,27 @@ final class GeneratedDraftText {
         var positionsByReference = new HashMap<String, List<Integer>>();
         for (int position = 0; position < activeAnswers.size(); position++) {
             var answer = activeAnswers.get(position);
-            if (!answer.values().isEmpty() || answer.otherText() != null)
+            if (!answer.values().isEmpty() || answer.otherText() != null && !answer.otherText().isBlank())
                 positionsByReference.computeIfAbsent(answer.questionId(), id -> new ArrayList<>()).add(position);
         }
         for (var question : questions) {
-            var text = new StringBuilder("[").append(question.state()).append("] ").append(question.wording());
+            var text = new StringBuilder("[").append(DraftMarkers.state(question.state(), german)).append("] ").append(question.wording());
             if (question.state() == DecisionQuestion.State.OPEN && !question.answerSchema().options().isEmpty())
                 text.append(" — ").append(String.join(" / ", question.answerSchema().options()));
             for (var resolution : question.sourceResolutions())
                 text.append(" — Original: ").append(String.join(", ", resolution.values())).append(" (").append(resolution.rationale()).append(")");
             for (int position : answerPositions(question, positionsByReference)) {
                 var answer = activeAnswers.get(position);
-                text.append(" — Human decision: ").append(String.join(", ", answer.values()));
-                if (answer.otherText() != null) text.append(" — ").append(answer.otherText());
+                text.append(german ? " — Fachentscheidung: " : " — Human decision: ").append(String.join(", ", answer.values()));
+                if (answer.otherText() != null && !answer.otherText().isBlank()) {
+                    if (!answer.values().isEmpty()) text.append(" — ");
+                    text.append(answer.otherText());
+                }
             }
             parts.add(text.toString());
         }
         findings.stream().filter(f -> f.kind() == ValidationReport.Kind.CONFLICT).distinct()
-                .forEach(f -> parts.add("[CONFLICT] " + f.message()));
+                .forEach(f -> parts.add("[" + DraftMarkers.state(DecisionQuestion.State.CONFLICT, german) + "] " + f.message()));
         return String.join("\n\n", parts);
     }
 

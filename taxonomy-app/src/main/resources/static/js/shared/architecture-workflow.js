@@ -133,6 +133,7 @@
         return {
             requirement: pathUrl(detail, Object.assign({snapshot: snapshot}, common)),
             clarify: pathUrl(detail, Object.assign({snapshot: snapshot}, common), 'reformulationOffers'),
+            architectureQuestions: pathUrl(detail, Object.assign({snapshot: snapshot, clarify: 'architecture'}, common), 'reformulationOffers'),
             portfolio: pathUrl('/projects', Object.assign({projectId: project}, common)),
             snapshot: pathUrl('/architecture/workbench', Object.assign({projectId: project, snapshotId: snapshot}, common))
         };

@@ -90,7 +90,7 @@ async function fixture(width, {currentSnapshot, mayChange = false, ownerUsername
         const currentVersion = {id: 22, versionNumber: 2, contentHash: 'version-two', text: 'Current requirement'};
         const bodies = new Map([
             [projectApi, {id: 4, projectKey: 'PROJECT', title: 'Portfolio'}],
-            [requirementApi, {id: 12, requirementKey: 'REQ', title: 'Architecture request', currentVersion, ownerUsername,
+            [requirementApi, {id: 12, projectId: 4, requirementKey: 'REQ', title: 'Architecture request', currentVersion, ownerUsername,
                 currentVersionId: currentVersion.id, currentAnalysisSnapshotId: currentSnapshot}],
             [requirementApi + '/versions', [currentVersion, {id: 21, versionNumber: 1, text: 'Older requirement',
                 decisionSectionPresent: true}]],
@@ -495,6 +495,87 @@ for (const [locale, question, compareLabel, unchanged, basisHeading, changedBasi
             const text = await result.innerText();
             assert.match(text, changedBasis);
             assert.match(text, unchanged);
+        } finally { await cleanup(); }
+    });
+}
+
+for (const [locale, width] of [['de', 390], ['en', 1366]]) {
+    test(locale + ' saved architecture questions retain their source, answers and next action', async () => {
+        const {page, open, writes, cleanup} = await fixture(width, {mayChange:true});
+        try {
+            const gaps = Array.from({length:5}, (_, i) => 'Passage ' + (i + 1) + ': Who owns record ' + (i + 1) + '?');
+            const proposal = {id:'design', baseline:{sourceVersionId:22, snapshotId:selected.id, originalText:'Original',
+                frozenContext:{questionSource:'ARCHITECTURE_REVIEW'}}, currentRevision:{
+                    number:1, text:'Original', statements:[], answers:[], validation:{findings:[]},
+                    questions:gaps.map((wording, i) => ({id:'q'+i, wording, state:'OPEN', discoveries:[{
+                        nodeIds:[], edgeIds:[], sourceSpans:[{exactText:'Record '+(i+1)}]}],
+                        affectedStatementIds:[], answerSchema:{kind:'TEXT'}}))}};
+            const rev = proposal.currentRevision, submissions = [];
+            await page.route('**/snapshots/selected*', route => route.fulfill({json:{summary:selected,
+                elementMappings:[], relationMappings:[], analysis:{functionalDesign:{gaps}}}}));
+            await page.route('**/reformulations**', route => {
+                const req = route.request(), path = new URL(req.url()).pathname;
+                if (req.method() === 'GET') return route.fulfill({json:path.endsWith('/status')
+                    ? {proposal:{id:'design', sourceVersionId:22, snapshotId:selected.id, currentRevision:rev.number}, runs:[]}
+                    : []});
+                const body = req.postDataJSON();
+                submissions.push({path, body, revision:req.headers()['if-match']});
+                if (path.endsWith('/answers')) {
+                    rev.number++;
+                    rev.answers.push({...body, id:'decision', state:'ANSWERED'});
+                    rev.questions[0].state='ANSWERED';
+                    rev.impact = {sectionIds:['section'], statementIds:[], boundaryEdgeIds:[]};
+                }
+                return route.fulfill({json:proposal});
+            });
+            await open(detailPath + sourceQuery.replace('lang=en', 'lang='+locale) + '&snapshot=selected&clarify=architecture#reformulationOffers');
+            await page.evaluate(() => TaxonomyRequirementDetail.whenReady());
+            const fragment = await readFile(path.join(resources, 'templates/fragments/requirement-reformulation.html'), 'utf8');
+            await page.evaluate(html => document.body.append(new DOMParser().parseFromString(html, 'text/html')
+                .getElementById('reformulationOffers')), fragment);
+            await page.addStyleTag({path:path.join(resources, 'static/css/requirement-reformulation.css')});
+            for (const script of ['core/taxonomy-requirement-evidence.js', 'portfolio/requirement-reformulation.js'])
+                await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+            await page.locator('#reformulationOffers[aria-busy=false]').waitFor();
+            const action = page.locator('#architectureClarification');
+            assert.equal(await action.isVisible(), true);
+            assert.deepEqual(submissions, [], 'following the saved link must never create a proposal');
+            await page.locator('#reformulationSnapshot').selectOption(first.id);
+            assert.equal(await action.isVisible(), false);
+            await page.locator('#reformulationSnapshot').selectOption(selected.id);
+            assert.equal(await action.isVisible(), true);
+            await page.locator('[data-snapshot-id=first]').click();
+            await page.locator('[data-snapshot-id=first][aria-current=true]').waitFor();
+            assert.equal(await action.isVisible(), false);
+            assert.equal(await page.locator('#snapshotClarification').isVisible(), true);
+            await page.locator('[data-snapshot-id=selected]').click();
+            await page.locator('#snapshotArchitectureClarification').waitFor();
+            assert.equal(await page.locator('#snapshotClarification').count(), 0);
+            assert.equal(await action.isVisible(), true);
+            await action.press('Enter');
+            const questions = page.locator('.reformulation-question');
+            await page.locator('[data-panel=questions]:focus').waitFor();
+            assert.match(await page.locator('[data-panel=questions] > p').innerText(), /Übernahme prüfen|review adoption/);
+            assert.deepEqual(submissions.map(row => row.body), [{snapshotId:'selected',sourceVersionId:22,includeArchitectureQuestions:true}]);
+            assert.deepEqual(await questions.locator('h4').allInnerTexts(), gaps);
+            await questions.first().locator('details summary').first().click();
+            assert.equal(await questions.first().locator('pre').innerText(), 'Record 1');
+            await questions.first().locator('textarea').fill('Case worker');
+            await questions.first().getByRole('button', {name:locale==='de'?'Antwort speichern':'Save answer'}).click();
+            const run = page.locator('#reformulationStartRun');
+            await page.locator('#question-q0:focus').waitFor();
+            await page.locator('#reformulationStartRun:enabled').waitFor();
+            assert.match(await run.innerText(), /Betroffene Abschnitte|Reword affected sections/);
+            assert.equal(await questions.first().locator('textarea').inputValue(), 'Case worker');
+            assert.match(await page.locator('#reformulationStatus').innerText(), /Gespeichert|Saved/);
+            assert.equal(await page.locator('#reformulationOffers').evaluate(e => e.scrollWidth <= e.clientWidth), true);
+            await Promise.all([page.waitForResponse(r => r.url().includes('/status')), run.click()]);
+            assert.equal(submissions.length, 3);
+            assert.equal(submissions[1].revision, '"1"');
+            assert.equal(submissions[1].body.questionId, 'q0');
+            assert.match(submissions[2].path, /\/design\/synthesis-runs$/);
+            assert.equal(submissions[2].revision, '"2"');
+            assert.deepEqual(writes, []);
         } finally { await cleanup(); }
     });
 }

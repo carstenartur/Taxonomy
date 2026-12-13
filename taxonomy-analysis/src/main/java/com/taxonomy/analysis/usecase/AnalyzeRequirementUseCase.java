@@ -99,6 +99,13 @@ public class AnalyzeRequirementUseCase {
         return execute(command, command.provenance() == null ? Submission.AD_HOC : Submission.QUEUED, null);
     }
 
+    /** Finish a locally scored project snapshot under its captured provider, after the worker rechecks ownership. */
+    public void completeProjectDesign(AnalyzeRequirementCommand command, AnalysisResult result) {
+        if (functionalDesign != null && command.provenance() != null && !"ERROR".equals(result.getStatus())) {
+            functionalDesign.completeBound(command, result);
+        }
+    }
+
     /** Resume the accepted delivery's durable analysis, or capture its input for first admission. */
     public AnalyzeRequirementResult analyzeUnpublished(String operationId, WorkspaceContext scope, String requirementText,
                                                         Supplier<AnalyzeRequirementCommand> admission) {

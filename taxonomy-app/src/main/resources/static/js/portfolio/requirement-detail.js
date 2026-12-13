@@ -98,6 +98,7 @@
             recommendation: 'Recommendation', proposedElements: 'Proposed elements',
             suggestedRelations: 'Suggested relationships', reasoning: 'Reasoning',
             technicalData: 'Technical snapshot data', clarifyAnalysis: 'Answer analysis questions…',
+            clarifyArchitecture: 'Answer architecture questions…',
             modelEvidence: 'Model and catalogue used for analysis', projectCatalogue: 'Catalogue assigned to the project',
             executedCatalogue: 'Catalogue used for analysis', definitionVersion: 'Catalogue definition version',
             modelRevision: 'Architecture model revision', briefVersion: 'Architecture brief version',
@@ -215,6 +216,7 @@
             recommendation: 'Empfehlung', proposedElements: 'Vorgeschlagene Elemente',
             suggestedRelations: 'Vorgeschlagene Beziehungen', reasoning: 'Begründung',
             technicalData: 'Technische Snapshot-Daten', clarifyAnalysis: 'Analysefragen beantworten…',
+            clarifyArchitecture: 'Architekturfragen beantworten…',
             modelEvidence: 'Modell und Katalog der Analyse', projectCatalogue: 'Katalogzuordnung im Projekt',
             executedCatalogue: 'Ausgeführte Kataloggeneration', definitionVersion: 'Version der Katalogdefinition',
             modelRevision: 'Revision des Architekturmodells', briefVersion: 'Version des Architekturauftrags',
@@ -318,6 +320,12 @@
             if (!pageActive || window.location.pathname !== pathname || !readinessContext?.()) throw superseded();
             return route;
         }),
+        architectureQuestionsFor: (id, version) => {
+            const selected = state.snapshotDetail?.summary;
+            if (!state.account?.architectureMutationAllowed || state.loadingSnapshot || !state.snapshotContext?.()
+                    || selected?.id !== id || selected.requirementVersionId !== version) return null;
+            return window.TaxonomyRequirementEvidence.hasArchitectureQuestions(state.snapshotDetail.analysis);
+        },
         refreshAfterAdoption: () => loadAll(true),
         setCopilotBusy: busy => {
             state.copilotBusy = Boolean(busy);
@@ -806,7 +814,10 @@
             if (!state.affectedElement) url.searchParams.delete('element');
             url.searchParams.set('lang', locale);
             history.replaceState(null, '', window.TaxonomyArchitectureWorkflow?.scopeUrl?.(url.href) || url);
+            // Only our own admitted snapshot switch may renew the add-ons' context.
+            const previouslyReady = readinessContext?.();
             renderSnapshotDetail();
+            if (previouslyReady && state.snapshotContext?.()) readinessContext = state.snapshotContext;
             renderSnapshots();
             renderDecisions();
             renderTasks();
@@ -866,10 +877,16 @@
     }
 
     function renderClarificationAction(detail) {
-        if (!state.account?.architectureMutationAllowed || !snapshotHasQuestions(detail)) return '';
-        return '<button id="snapshotClarification" type="button" class="btn btn-primary" data-clarify-snapshot="'
-            + escapeHtml(String(detail.summary.id)) + '" data-source-version="' + escapeHtml(String(detail.summary.requirementVersionId))
-            + '">' + escapeHtml(t('clarifyAnalysis')) + '</button>';
+        if (!state.account?.architectureMutationAllowed) return '';
+        const source = ' data-clarify-snapshot="' + escapeHtml(String(detail.summary.id))
+            + '" data-source-version="' + escapeHtml(String(detail.summary.requirementVersionId)) + '"';
+        const author = snapshotHasQuestions(detail)
+            ? '<button id="snapshotClarification" type="button" class="btn btn-primary"' + source
+                + '>' + escapeHtml(t('clarifyAnalysis')) + '</button>' : '';
+        const architecture = window.TaxonomyRequirementEvidence?.hasArchitectureQuestions?.(detail.analysis)
+            ? '<button id="snapshotArchitectureClarification" type="button" class="btn btn-outline-primary"'
+                + source + ' data-architecture-review="true">' + escapeHtml(t('clarifyArchitecture')) + '</button>' : '';
+        return author || architecture ? '<div class="d-flex flex-wrap gap-2">' + author + architecture + '</div>' : '';
     }
 
     function renderDecisionReportActions(summary) {

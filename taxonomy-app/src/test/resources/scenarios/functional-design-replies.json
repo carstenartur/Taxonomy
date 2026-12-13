@@ -1,0 +1,160 @@
+{
+  "FLOOD-001 — Flood information and subscriptions.": {
+    "steps": [],
+    "en": "Which detailed passages define the scope of this title?",
+    "de": "Welche nachfolgenden Quellstellen legen den Umfang dieses Titels fest?"
+  },
+  "F1: Give residents and public authorities an understandable view of published flood warnings, affected areas and water observations, including source and observation time.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "published flood warnings",
+        "en": "Present published warnings",
+        "de": "Veröffentlichte Warnungen darstellen"
+      }
+    ]
+  },
+  "F2: Support administrative oversight of the service.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "administrative oversight",
+        "en": "Support oversight",
+        "de": "Aufsicht unterstützen"
+      }
+    ]
+  },
+  "F3: Support area subscriptions and user-selected text, phone or email notification channels.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "area subscriptions",
+        "en": "Maintain area subscriptions",
+        "de": "Gebietsabonnements verwalten"
+      }
+    ]
+  },
+  "F4: Let users update contact details, remove areas and delete accounts; state that surface-water flooding is outside scope.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "contact details",
+        "en": "Update contact details",
+        "de": "Kontaktdaten aktualisieren"
+      }
+    ]
+  },
+  "F5: Consume the latest observation batch at most every 15 minutes; show stale or unavailable data and retain the official warning channels.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "latest observation batch",
+        "en": "Consume the latest observation batch",
+        "de": "Aktuelle Beobachtungsdaten übernehmen"
+      }
+    ]
+  },
+  "A1 (test design assumption): use a durable delivery queue, idempotent retries, protected subscriber details and an auditable delivery history.": {
+    "steps": [],
+    "en": "Which of these design assumptions have been reviewed?",
+    "de": "Welche dieser Entwurfsannahmen wurden geprüft?"
+  },
+  "This supplementary information service is not a safety-critical replacement for official alerts.": {
+    "steps": [
+      {
+        "kind": "PROHIBITION",
+        "object": "safety-critical replacement",
+        "en": "Exclude replacement of official alerts",
+        "de": "Ersatz amtlicher Warnungen ausschließen"
+      }
+    ]
+  },
+  "Record working time at electronic terminals only; no browser entry.": {
+    "steps": [
+      {
+        "kind": "CONSTRAINT",
+        "object": "electronic terminals",
+        "en": "Limit recording to electronic terminals",
+        "de": "Erfassung auf elektronische Terminals beschränken"
+      },
+      {
+        "kind": "PROHIBITION",
+        "object": "browser entry",
+        "en": "Exclude browser entry",
+        "de": "Browsereingabe ausschließen"
+      }
+    ]
+  },
+  "Retain entries for 30 days even when this constraint receives a weak architecture score.": {
+    "steps": [
+      {
+        "kind": "CONSTRAINT",
+        "object": "30 days",
+        "en": "Retain entries for the specified period",
+        "de": "Einträge für die angegebene Frist aufbewahren"
+      }
+    ]
+  },
+  "Keep the original paper consent note visible although it has no taxonomy mapping.": {
+    "steps": [
+      {
+        "kind": "CONSTRAINT",
+        "object": "original paper consent note",
+        "en": "Keep the original paper consent note visible",
+        "de": "Originalen Einwilligungsvermerk sichtbar halten"
+      }
+    ]
+  },
+  "Acquire observations and deliver user-selected text notices.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "observations",
+        "en": "Acquire observations",
+        "de": "Beobachtungen erfassen"
+      },
+      {
+        "kind": "FUNCTION",
+        "object": "user-selected text notices",
+        "en": "Deliver user-selected notices",
+        "de": "Gewählte Textmeldungen zustellen"
+      }
+    ]
+  },
+  "Delivery must take no more than 5 minutes; preserve the handwritten meeting note as unmapped original content.": {
+    "steps": [
+      {
+        "kind": "QUALITY",
+        "object": "5 minutes",
+        "en": "Respect the delivery time limit",
+        "de": "Zustellfrist einhalten"
+      },
+      {
+        "kind": "CONSTRAINT",
+        "object": "handwritten meeting note",
+        "en": "Preserve the handwritten note as unmapped evidence",
+        "de": "Handschriftlichen Vermerk als offenen Beleg erhalten"
+      }
+    ]
+  },
+  "Arbeitsbeginn und Ende erfassen.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "Arbeitsbeginn und Ende",
+        "en": "Record the start and end of work",
+        "de": "Arbeitsbeginn und Ende erfassen"
+      }
+    ]
+  },
+  "Unabhängige Abrechnung.": {
+    "steps": [
+      {
+        "kind": "FUNCTION",
+        "object": "Abrechnung",
+        "en": "Settle independently",
+        "de": "Unabhängig abrechnen"
+      }
+    ]
+  }
+}

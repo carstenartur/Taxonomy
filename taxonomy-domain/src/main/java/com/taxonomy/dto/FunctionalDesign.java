@@ -2,8 +2,11 @@ package com.taxonomy.dto;
 
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.text.BreakIterator;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /** Proposed requirement-level behaviour. These statements neither select catalogue components nor verify deployment. */
@@ -52,6 +55,27 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         for (var transfer : transfers)
             if (!transfer.connects(byId.get(transfer.fromStep()), byId.get(transfer.toStep())))
                 throw new IllegalArgumentException("Unconnected functional transfer");
+    }
+
+    /** The numbered source passages used both during extraction and in the saved design questionnaire. */
+    public static List<SourceSpan> passages(String original, Locale language) {
+        var spans = new ArrayList<SourceSpan>();
+        var sentences = BreakIterator.getSentenceInstance(language);
+        sentences.setText(original);
+        int start = sentences.first();
+        for (int end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {
+            int line = start;
+            while (line < end) {
+                int next = original.indexOf('\n', line, end);
+                if (next < 0) next = end;
+                int left = line, right = next;
+                while (left < right && Character.isWhitespace(original.charAt(left))) left++;
+                while (right > left && Character.isWhitespace(original.charAt(right - 1))) right--;
+                if (right > left) spans.add(new SourceSpan(left,right,original.substring(left,right)));
+                line = next + 1;
+            }
+        }
+        return List.copyOf(spans);
     }
 
     public boolean matches(String original) {

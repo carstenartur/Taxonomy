@@ -511,7 +511,10 @@ class AutomaticCatalogueWorkloadTest {
             assertThat(search.path("stopReason").asText()).isEmpty();
             assertThat(search.path("warnings").size()).isZero();
             var physical = playback.acceptedCalls();
-            assertThat(physical.stream().filter(call -> !call.ruleId().startsWith("relation:")).map(ScenarioLlmPlayback.AcceptedCall::ruleId))
+            var ruleIds = physical.stream().map(ScenarioLlmPlayback.AcceptedCall::ruleId).toList();
+            assertThat(ruleIds.stream().filter(id -> id.startsWith("functional-design:")))
+                    .as("Initial architecture analysis assesses its source packets once").isNotEmpty().doesNotHaveDuplicates();
+            assertThat(ruleIds.stream().filter(id -> !id.startsWith("relation:") && !id.startsWith("functional-design:")))
                     .containsExactlyInAnyOrderElementsOf(scoringRules);
             assertThat(physical.stream().filter(call -> call.ruleId().startsWith("relation:"))).hasSize(2);
         }

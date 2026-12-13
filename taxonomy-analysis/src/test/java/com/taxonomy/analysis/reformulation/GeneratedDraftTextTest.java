@@ -26,7 +26,7 @@ class GeneratedDraftTextTest {
 
         var result = reconcile(fixture, records, decisions, List.of(), List.of());
 
-        assertThat(result.text()).isEqualTo(String.join("\n\n", FIRST, SECOND, THIRD, "[OPEN] Wer darf die Protokolle einsehen?"));
+        assertThat(result.text()).isEqualTo(String.join("\n\n", FIRST, SECOND, THIRD, "[Offen] Wer darf die Protokolle einsehen?"));
         assertThat(result.statements()).containsExactlyElementsOf(records);
         assertThat(result.sections()).anySatisfy(s -> {
             assertThat(s.title()).isEqualTo("Technical taxonomy title");
@@ -69,11 +69,11 @@ class GeneratedDraftTextTest {
 
         var result = reconcile(fixture, records, decisions, answers, List.of(finding));
 
-        assertThat(result.text()).contains("[ORIGINAL] " + FIRST, "The duty officer may access the confirmed export.",
-                "After written authorization", "[MODEL_ADDITION] " + shared, "During the local pilot", "During the remote pilot",
-                "[MODEL_ADDITION] Use the selected log role.\nAbhängig von: Who can view the log?",
-                "[ANSWERED] What is the approved format? — Human decision: PDF", "[CONFLICT] Which role owns review?",
-                "Human decision: Role A", "Human decision: Role B", "[OPEN] Who can view the log?", "[CONFLICT] The owners disagree.")
+        assertThat(result.text()).contains("[Originalanforderung] " + FIRST, "The duty officer may access the confirmed export.",
+                "After written authorization", "[Vorschlag des Modells] " + shared, "During the local pilot", "During the remote pilot",
+                "[Vorschlag des Modells] Use the selected log role.\nAbhängig von: Who can view the log?",
+                "[Beantwortet] What is the approved format? — Fachentscheidung: PDF", "[Konflikt] Which role owns review?",
+                "Fachentscheidung: Role A", "Fachentscheidung: Role B", "[Offen] Who can view the log?", "[Konflikt] The owners disagree.")
                 .doesNotContain("Unrestricted access was rejected.", "Technical taxonomy title", "Unreviewed roll-up", "Obsolete format");
         assertThat(result.text().split(Pattern.quote(shared), -1)).hasSize(3);
         assertThat(result.statements()).containsExactlyElementsOf(records);
@@ -147,10 +147,10 @@ class GeneratedDraftTextTest {
         var text = GeneratedDraftText.render(baseline, List.of(), questions, history, List.of(finding));
 
         assertThat(text).isEqualTo(String.join("\n\n", GeneratedDraftText.render(baseline, List.of(), List.of(), List.of(), List.of()),
-                "[CONFLICT] Who approves? — Human decision: either team — Human decision: owner — Human decision:  — night shift",
-                "[ANSWERED] Who approves? — Human decision: either team — Human decision: deputy",
-                "[OPEN] Who approves?",
-                "[CONFLICT] Still disputed."));
+                "[Konflikt] Who approves? — Fachentscheidung: either team — Fachentscheidung: owner — Fachentscheidung: night shift",
+                "[Beantwortet] Who approves? — Fachentscheidung: either team — Fachentscheidung: deputy",
+                "[Offen] Who approves?",
+                "[Konflikt] Still disputed."));
     }
 
     private static DecisionQuestion withAliases(DecisionQuestion question, String... aliases) {
@@ -173,7 +173,7 @@ class GeneratedDraftTextTest {
 
         var result = reconcile(fixture, records, decisions, List.of(), List.of());
 
-        assertThat(result.text()).isEqualTo("[OPEN] Who can view the log?");
+        assertThat(result.text()).isEqualTo("[Offen] Who can view the log?");
         assertThat(result.statements()).containsExactlyElementsOf(records);
         assertThat(result.validation().findings()).anyMatch(f -> f.code().equals("ORIGINAL_NOT_VISIBLE"));
         var legacy = new ReformulationDocument("Legacy text", result.sections(), result.statements(), result.questions(),
@@ -194,7 +194,7 @@ class GeneratedDraftTextTest {
 
         var result = reconcile(fixture, records, List.of(), List.of(), List.of());
 
-        assertThat(result.text()).isEqualTo(text + "\n\n[ORIGINAL] Only here.");
+        assertThat(result.text()).isEqualTo(text + "\n\n[Originalanforderung] Only here.");
         assertThat(result.statements()).containsExactlyElementsOf(records);
     }
 
@@ -211,6 +211,18 @@ class GeneratedDraftTextTest {
             assertThat(GeneratedDraftText.render(selected, List.of(), List.of(), List.of(), List.of()))
                     .isEqualTo(first + "\n\n" + second);
         }
+    }
+
+    @Test
+    void englishDraftUsesTheOriginalMarkersAndOmitsEmptySupplementaryText() {
+        var base = fixture("Adopted text").baseline();
+        var english = new ReformulationBaseline(base.scope(), base.sourceVersionId(), base.originalText(),
+                base.originalTextHash(), base.snapshotId(), base.snapshotPayload(), base.frozenContext(), "en", base.algorithmVersion());
+        var answered = question("log", "Who can see it?", DecisionQuestion.State.ANSWERED);
+        var decision = new DecisionAnswer("a", "log", "offer", 1, List.of("Reviewer"), DecisionQuestion.State.ANSWERED,
+                "architect", Instant.EPOCH, "Agreed", " ", "ANSWER", List.of());
+        assertThat(GeneratedDraftText.render(english, List.of(), List.of(answered), List.of(decision), List.of()))
+                .isEqualTo("Adopted text\n\n[ANSWERED] Who can see it? — Human decision: Reviewer");
     }
 
     private static CrossTaxonomyReconciliationTest fixture(String source) {

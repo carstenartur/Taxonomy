@@ -150,7 +150,7 @@
             list.append(row);
         }
         const clarify = get('functionalClarify');
-        const link = window.TaxonomyArchitectureWorkflow?.snapshotLinks(data)?.clarify;
+        const link = window.TaxonomyArchitectureWorkflow?.snapshotLinks(data)?.architectureQuestions;
         clarify.hidden = !link;
         if (link) clarify.href = link;
         else clarify.removeAttribute('href');

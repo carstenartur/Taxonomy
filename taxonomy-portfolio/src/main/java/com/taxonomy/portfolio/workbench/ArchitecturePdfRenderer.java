@@ -4,6 +4,7 @@ import com.taxonomy.diagram.DiagramSceneNode;
 import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
 import com.taxonomy.export.ArchitecturePdfRenderer.SnapshotMetadata;
 import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
+import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
@@ -57,7 +58,8 @@ public class ArchitecturePdfRenderer {
                 source == null || source.analysisLanguage() == null ? null : source.analysisLanguage().value(),
                 DocumentSource.index(assessment == null ? null : assessment.relationSearch(), projection.requirementText(), ids),
                 DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(), projection.requirementText(), ids),
-                projection.functionalDesign(), profile, com.taxonomy.reporting.api.document.ArchitectureReportDocument.graphSha256(projection.diagram()));
+                projection.functionalDesign(), profile,
+                projection.diagram() == null ? null : ArchitectureReportDocument.graphSha256(projection.diagram()));
     }
 
     private static SnapshotMetadata metadata(Projection projection, DocumentSource document) {

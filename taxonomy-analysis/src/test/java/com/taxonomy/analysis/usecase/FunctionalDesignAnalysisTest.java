@@ -28,6 +28,52 @@ class FunctionalDesignAnalysisTest {
     }
 
     @Test
+    void laterPacketKeepsOpeningScopeAndBoundarySourcesWithoutReissuingEarlierSteps() {
+        String source = "Für dieselbe Akte. Zwei. Drei. Vier. Fünf. Die Kanzlei sendet die Akte. Die Prüferin liest sie.";
+        var prompts = new java.util.ArrayList<String>();
+        var draft = FunctionalDesignAnalysis.propose(source, Locale.GERMAN, null, prompt -> {
+            prompts.add(prompt);
+            var step = step("S1", 6, "Die Kanzlei", "die Akte", "", "Übergeben", "FUNCTION");
+            if (prompts.size() == 1) {
+                var invalid = step("S2", 6, "Unbelegter Akteur", "die Akte", "", "", "FUNCTION");
+                var kept = step("S3", 5, "", "", "", "", "CONSTRAINT");
+                return JSON.writeValueAsString(Map.of("steps",List.of(step, invalid, kept)));
+            }
+            var prior = step("S2", 6, "Die Kanzlei", "die Akte", "", "Geändert", "FUNCTION");
+            var recipient = step("S4", 7, "Die Prüferin", "sie", "Übergeben", "Gelesen", "FUNCTION");
+            var transfer = Map.of("fromStep", "S1", "toStep", "S4", "object", "die Akte", "state", "Übergeben",
+                    "firstPassage", 6, "passage", 7, "reference", "die Akte. Die Prüferin liest sie");
+            return JSON.writeValueAsString(Map.of("steps", List.of(prior,recipient), "transfers", List.of(transfer)));
+        });
+        assertThat(prompts).hasSize(2);
+        var second = JSON.readTree(prompts.getLast().split("\nINPUT\n", 2)[1]);
+        assertThat(second.path("nextStepId").asText()).isEqualTo("S4");
+        assertThat(second.path("contextPassages").propertyNames()).containsExactlyInAnyOrder("1","4","5","6");
+        assertThat(second.at("/contextPassages/1").asText()).isEqualTo("Für dieselbe Akte.");
+        assertThat(second.path("passages").propertyNames()).containsExactly("7");
+        assertThat(draft.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1", "S3", "S4");
+        assertThat(draft.transfers()).hasSize(1);
+    }
+
+    @Test
+    void contextThatExceedsTheProviderLimitIsRemovedBeforeDispatchWithoutLosingCurrentSource() {
+        String source = "Erstens. Zweitens. Drittens. Viertens. Fünftens. Sechstens. Vollständiger Schlusssatz.";
+        var llm = org.mockito.Mockito.mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        org.mockito.Mockito.when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        org.mockito.Mockito.when(budget.requireWithinBudget(org.mockito.ArgumentMatchers.contains("\"contextPassages\":"),
+                org.mockito.ArgumentMatchers.anyString())).thenThrow(com.taxonomy.analysis.service.PromptBudgetExceededException.class);
+        var service = new FunctionalDesignAnalysis(llm, budget);
+        var context = new com.taxonomy.workspace.service.WorkspaceContext("editor","review","draft");
+        var result = new AnalysisResult();
+        service.complete(new AnalyzeRequirementCommand(source,true,20,"CUSTOM_OPENAI","editor",context)
+                .withAnalysisLanguage(AnalysisLanguage.GERMAN), result);
+        var sent = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(llm,org.mockito.Mockito.times(2)).callLlmRaw(sent.capture(), org.mockito.ArgumentMatchers.any());
+        assertThat(sent.getValue()).contains("Vollständiger Schlusssatz.").doesNotContain("\"contextPassages\":");
+    }
+
+    @Test
     void explicitArchitectureDispatchUsesTheSelectedProviderOnceAndSkipsTheCheapScoringRequest() {
         var llm = org.mockito.Mockito.mock(com.taxonomy.analysis.service.LlmService.class);
         var budget = org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);

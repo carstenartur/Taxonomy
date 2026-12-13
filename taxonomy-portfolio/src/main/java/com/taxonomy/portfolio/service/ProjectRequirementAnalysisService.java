@@ -58,8 +58,6 @@ public class ProjectRequirementAnalysisService {
     private final AnalyzeRequirementUseCase analyzeRequirementUseCase;
     private final AnalysisCopilotService copilotService;
     private final PortfolioFingerprintService fingerprintService;
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign;
     private final LlmService llmService;
     private final AsyncTaskExecutor analysisExecutor;
     private final int maximumArchitectureNodes;
@@ -500,9 +498,9 @@ public class ProjectRequirementAnalysisService {
                     analysis = analyzeRequirementUseCase.analyze(execution == null
                             ? command : execution.bind(command)).analysisResult();
                     // The enriched analysis is part of the same frozen result and is reused on completed replay.
-                    if (functionalDesign != null && analysis != null && !"ERROR".equals(analysis.getStatus())) {
+                    if (analysis != null && !"ERROR".equals(analysis.getStatus())) {
                         if (owner != null && budgetContinuations != null) budgetContinuations.checkOwner(owner, username, context);
-                        functionalDesign.completeBound(command, analysis);
+                        analyzeRequirementUseCase.completeProjectDesign(command, analysis);
                     }
                     if (execution != null) {
                         if (owner != null) budgetContinuations.checkOwner(owner, username, context);

@@ -1,5 +1,6 @@
 package com.taxonomy.reporting.render.decision;
 
+import com.taxonomy.export.FunctionalDesignSections;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.reporting.api.document.DecisionTreeOverview;
@@ -111,6 +112,15 @@ public final class DecisionReportPresentation {
             }
         }
         return List.copyOf(lines);
+    }
+
+    /** Full architecture detail, without duplicating the decision report's own evidence register. */
+    static List<FunctionalDesignSections.Section> functionalDetails(DecisionRationaleReport report, boolean german) {
+        var architecture = report.architecture();
+        if (architecture == null || !report.scope().options().includes(DecisionReportOptions.Section.ARCHITECTURE)
+                || architecture.functionalDesign() == null || !architecture.functionalDesign().matches(report.requirement()))
+            return List.of();
+        return FunctionalDesignSections.from(architecture.functionalDesign(), report.requirement(), null, german);
     }
 
     static List<String> sourceDetails(DecisionRationaleReport report) {

@@ -2,6 +2,7 @@ package com.taxonomy.portfolio.reformulation;
 
 import org.junit.jupiter.api.Tag;
 
+import com.taxonomy.acceptance.ScenarioFunctionalDesignPlayback;
 import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.portfolio.dto.CopilotDtos.CopilotRunRequest;
 import com.taxonomy.portfolio.model.AnalysisAutomationProfile;
@@ -47,10 +48,14 @@ class AdoptedLineageRealReanalysisTest {
             var server = MockRestServiceServer.bindTo(transport).build();
             server.expect(ExpectedCount.manyTimes(), MockRestRequestMatchers.anything()).andRespond(request -> {
                 String body = ((org.springframework.mock.http.client.MockClientHttpRequest) request).getBodyAsString();
-                String prompt = json.readTree(body).at("/messages/0/content").asText();
+                var payload = json.readTree(body);
+                String prompt = payload.at("/messages/0/content").asText();
                 calls.add(prompt);
                 String response;
-                if (RelationSearchProtocol.hasRelationPromptHeader(prompt)) {
+                var functional = ScenarioFunctionalDesignPlayback.replyFor(payload, requirement.currentVersion().text());
+                if (functional.isPresent()) {
+                    response = functional.get();
+                } else if (RelationSearchProtocol.hasRelationPromptHeader(prompt)) {
                     int inputAt = prompt.lastIndexOf("INPUT\n");
                     assertThat(inputAt).isGreaterThanOrEqualTo(0);
                     var relation = json.readTree(prompt.substring(inputAt + "INPUT\n".length()));
@@ -122,6 +127,10 @@ class AdoptedLineageRealReanalysisTest {
                     .isEqualTo(AnalysisStatus.SUCCESS);
             assertThat(completed.selectedSnapshotId()).isNotBlank().isNotEqualTo(snapshot);
             assertThat(completed.jobs()).isNotEmpty();
+            var design = terminalSnapshot.analysis().getFunctionalDesign();
+            assertThat(design.matches(requirement.currentVersion().text())).isTrue();
+            assertThat(design.steps()).extracting(step -> step.source().exactText())
+                    .contains("Arbeitsbeginn und Ende erfassen.", "Unabhängige Abrechnung.");
             var next = reformulations.create(project.id(), requirement.id(),
                     new ReformulationDtos.CreateRequest(requirement.currentVersionId(),
                             completed.selectedSnapshotId(), "de"), "architect", context);

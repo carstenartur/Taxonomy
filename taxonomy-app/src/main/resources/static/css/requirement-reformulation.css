@@ -4,7 +4,7 @@
 #reformulationOffers textarea { width: 100%; min-height: 14rem; }
 #reformulationOffers .reformulation-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 1.25rem; }
 #reformulationOffers .reformulation-panel { min-width: 0; border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: 1rem; }
-#reformulationOffers .reformulation-questions { grid-column: 1/-1; }
+#reformulationOffers .reformulation-questions { grid-column: 1/-1; scroll-margin-top: 5rem; overflow-wrap: anywhere; }
 #reformulationOffers .reformulation-question { padding: 1rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; margin: .75rem 0; }
 #reformulationOffers .reformulation-question textarea { min-height: 5rem; }
 #reformulationOffers .reformulation-controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }

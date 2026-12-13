@@ -6,6 +6,7 @@ import com.taxonomy.diagram.DiagramNode;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.reporting.render.document.ArchitectureReportDocuments;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.OrganizationFragmentUse;
@@ -51,6 +52,55 @@ class DecisionRequirementEvidenceReportTest {
                     .doesNotContain("Recorded node reasons");
             assertThat(extractor.getText().split(java.util.regex.Pattern.quote(QUESTION), -1)).hasSize(2);
         }
+    }
+
+    @Test
+    void decisionReportsKeepSourceBoundHandoffsAndOutstandingQuestionsWithinTheSelectedScope() throws Exception {
+        var base = ReportPresentationRegressionTest.report("de");
+        var source = new SourceSpan(0, base.requirement().length(), base.requirement());
+        var first = new FunctionalDesign.Step("S1", "", "Antragsteller", "Entscheidung beantragen", "decision",
+                "", "beantragt", "", RequirementDuty.Kind.FUNCTION, source);
+        var second = new FunctionalDesign.Step("S2", "", "Prüfstelle", "Antrag prüfen", "decision",
+                "beantragt", "", "", RequirementDuty.Kind.FUNCTION, source);
+        var transfer = new FunctionalDesign.Transfer("S1", "S2", "decision", "beantragt", source);
+        var design = new FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(base.requirement()),
+                FunctionalDesign.Status.PARTIAL, List.of(first, second), List.of(transfer), List.of("Wer erteilt die Freigabe?"), List.of());
+        var report = base.withArchitecture(base.architecture().withFunctionalDesign(design));
+        var diagram = new DecisionChapterDiagramRenderer();
+        var summaryOnly = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, null, null,
+                java.util.Set.of(DecisionReportOptions.Section.SUMMARY));
+        var withoutCover = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, null, null,
+                java.util.Set.of(DecisionReportOptions.Section.SUMMARY, DecisionReportOptions.Section.ARCHITECTURE));
+        for (var options : List.of(DecisionReportOptions.brief(), withoutCover, summaryOnly, base.scope().options())) {
+            var selected = report.withScope(report.scope().withOptions(options));
+            var html = new DecisionRationaleHtmlRenderer(diagram).render(selected);
+            try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(selected)));
+                 var word = new XWPFWordExtractor(docx)) {
+                for (String text : List.of(html, word.getText())) {
+                    if (options == summaryOnly) {
+                        assertThat(text).doesNotContain("Wer erteilt die Freigabe?", "S1 → S2");
+                    } else {
+                        assertThat(text).contains("S1 → S2", "Antragsteller", "Prüfstelle", "Wer erteilt die Freigabe?");
+                        if (options.usesBriefLayout()) {
+                            assertThat(text).containsSubsequence("Kurzfassung", "S1 → S2", "Wer erteilt die Freigabe?", base.requirement());
+                            assertThat(text).containsOnlyOnce(base.requirement());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void generatedContributionIsLocalizedAndItsIdenticalSecondCopyIsOmitted() {
+        String generated = "Requirement-scoped contribution: Inhalt abrufen.";
+        var labels = new DecisionReportLabels("de");
+        assertThat(DecisionReportPresentation.nodeReason(generated + "\n\nInhalt abrufen.", labels))
+                .isEqualTo("Beitrag zur Anforderung: Inhalt abrufen.");
+        assertThat(DecisionReportPresentation.nodeReason(generated + "\n\nAnderer Hinweis.", labels))
+                .isEqualTo("Beitrag zur Anforderung: Inhalt abrufen.\n\nAnderer Hinweis.");
+        String authored = "Quellzitat: " + generated;
+        assertThat(DecisionReportPresentation.nodeReason(authored, labels)).isEqualTo(authored);
     }
 
     @Test

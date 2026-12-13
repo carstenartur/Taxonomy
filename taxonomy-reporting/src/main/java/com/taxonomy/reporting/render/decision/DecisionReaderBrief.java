@@ -1,7 +1,10 @@
 package com.taxonomy.reporting.render.decision;
 
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
+import com.taxonomy.export.FunctionalDesignSections;
 import com.taxonomy.export.GeneratedDiagnosticText;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.render.document.RequirementEvidenceSection;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions.Section;
@@ -14,7 +17,9 @@ import java.util.List;
 
 /** Shared reading order for the decision brief. Detailed profiles retain the complete evidence inventories. */
 final class DecisionReaderBrief {
-    record ParagraphGroup(String title, List<String> lines) {}
+    record ParagraphGroup(String title, List<String> lines, List<FunctionalDesignSections.Section> subsections) {
+        ParagraphGroup(String title, List<String> lines) { this(title, lines, List.of()); }
+    }
 
     private static final java.util.regex.Pattern SOURCE_QUESTION = java.util.regex.Pattern.compile(
             "^(?:(?:Hinweis aus der Kandidatenprüfung|Candidate review warning): )?SOURCE_UNRESOLVED [A-Za-z0-9_-]+: (.+)$",
@@ -37,7 +42,10 @@ final class DecisionReaderBrief {
             status.add(report.executiveSummary().conciseConclusion());
         status.add(de ? "Katalogwerte beschreiben die fachliche Relevanz eines Elements. Die Nachweise für die Erfüllung der Anforderung stehen gesondert."
                 : "Catalogue scores describe an element’s relevance. Evidence of requirement fulfilment is recorded separately.");
-        result.add(new ParagraphGroup(labels.executiveSummary(), List.copyOf(status)));
+        var architecture = report.scope().options().includes(Section.ARCHITECTURE) ? report.architecture() : null;
+        var design = architecture == null ? null : architecture.functionalDesign();
+        result.add(new ParagraphGroup(labels.executiveSummary(), List.copyOf(status),
+                design != null && design.matches(report.requirement()) ? workflow(design, de) : List.of()));
 
         var register = report.requirementEvidence();
         if (register != null) {
@@ -90,7 +98,6 @@ final class DecisionReaderBrief {
         });
         addGroup(result, de ? "Vorgeschlagene Katalogbeiträge" : "Proposed catalogue contributions", contributions, de);
 
-        var architecture = report.scope().options().includes(Section.ARCHITECTURE) ? report.architecture() : null;
         if (architecture != null) {
             var elements = new LinkedHashSet<String>();
             architecture.elements().stream().filter(element -> !element.container())
@@ -159,6 +166,37 @@ final class DecisionReaderBrief {
                 : "The Full export profile contains the detailed decisions and evidence. JSON contains the machine-readable data for the selection.");
         result.add(new ParagraphGroup(labels.reportProvenance(), provenance));
         return List.copyOf(result);
+    }
+
+    /** One saved transfer per source passage keeps a multi-step chain from crowding out other workflows. */
+    private static List<FunctionalDesignSections.Section> workflow(FunctionalDesign design, boolean de) {
+        var lines = new ArrayList<String>();
+        String status = design.status() == FunctionalDesign.Status.PARTIAL
+                ? (de ? "Teilentwurf" : "Partial design") : (de ? "Entwurf zur Prüfung" : "Proposed design");
+        lines.add(status + (de ? " · Fachschritte: " : " · Functional steps: ") + design.steps().size()
+                + (de ? " · Fachliche Übergaben: " : " · Functional handoffs: ") + design.transfers().size()
+                + (de ? " · Offene Punkte: " : " · Outstanding issues: ") + (design.gaps().size() + design.unassessedSources().size()));
+        var roles = new LinkedHashMap<String, String>();
+        for (var step : design.steps()) roles.put(step.id(), step.role().isBlank() ? step.actor() : step.role());
+        var examples = new LinkedHashMap<SourceSpan, FunctionalDesign.Transfer>();
+        for (var transfer : design.transfers()) examples.putIfAbsent(transfer.source(), transfer);
+        for (var transfer : examples.values().stream().limit(5).toList()) {
+            String from = roles.get(transfer.fromStep()), to = roles.get(transfer.toStep());
+            lines.add(transfer.fromStep() + " → " + transfer.toStep()
+                    + (from.isBlank() || to.isBlank() ? "" : " · " + from + (from.equals(to) ? "" : " → " + to))
+                    + " · " + transfer.state()
+                    + (de ? " · Quelle [" : " · Source [") + transfer.source().start() + ", " + transfer.source().end() + ")");
+        }
+        int remaining = design.transfers().size() - Math.min(5, examples.size());
+        if (remaining > 0) lines.add((de ? "Weitere Übergaben im Vollbericht: " : "Further handoffs in the full report: ") + remaining);
+        var issues = new ArrayList<>(design.gaps());
+        for (var source : design.unassessedSources()) issues.add((de ? "Ungeprüfte Quellstelle" : "Unassessed source")
+                + " [" + source.start() + ", " + source.end() + ")");
+        var workflow = new FunctionalDesignSections.Section(de ? "Fachlicher Ablauf" : "Functional workflow", lines);
+        if (issues.isEmpty()) return List.of(workflow);
+        var selected = new ArrayList<>(issues.stream().limit(5).toList());
+        if (issues.size() > 5) selected.add((de ? "Weitere offene Punkte im Vollbericht: " : "Further issues in the full report: ") + (issues.size() - 5));
+        return List.of(workflow, new FunctionalDesignSections.Section(de ? "Offene Punkte im Fachentwurf" : "Open design questions", selected));
     }
 
     private static void addQuestion(LinkedHashSet<String> questions, String question) {

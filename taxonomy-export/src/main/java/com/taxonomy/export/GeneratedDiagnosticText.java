@@ -54,6 +54,7 @@ public final class GeneratedDiagnosticText {
         }
     }
 
+    private static final String CONTRIBUTION = "Requirement-scoped contribution: ";
     private static final String SCOPED = "Requirement-scoped contribution proposals: ";
     private static final String SOURCE_ONLY = "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. ";
     private static final Pattern TECHNICAL = Pattern.compile("^(?:[A-Za-z0-9_-]+: )?TECHNICAL_ASSESSMENT_FAILURE: (.*)$", Pattern.DOTALL);
@@ -79,6 +80,14 @@ public final class GeneratedDiagnosticText {
 
     public static String nodeReason(String value, String source, List<ContributionText> contributions, boolean de) {
         if (value == null) return null;
+        if (value.startsWith(CONTRIBUTION)) {
+            // The projection records the same statement as both presence reason and inclusion reason.
+            String statement = value.substring(CONTRIBUTION.length());
+            int separator = statement.indexOf("\n\n");
+            if (separator > 0 && statement.substring(0, separator).equals(statement.substring(separator + 2)))
+                statement = statement.substring(0, separator);
+            return (de ? "Beitrag zur Anforderung: " : CONTRIBUTION) + statement;
+        }
         for (String heading : List.of(RequirementElementView.CONDITIONAL_HEADING, SCOPED, SOURCE_ONLY)) {
             int boundary = value.indexOf("\n\n" + heading);
             if (!value.startsWith(heading) && boundary < 0) continue;
