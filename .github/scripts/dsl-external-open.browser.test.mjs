@@ -106,9 +106,18 @@ for (const locale of ['en', 'de']) test(`${locale}: native preview and replaceme
         await page.locator('#dslExternalReplace').check();
         await page.locator('#dslExternalAcceptBtn').click();
         await page.locator('#dslExternalDialog').waitFor({state: 'hidden'});
+        // close() removes open synchronously; its close event runs in a later
+        // task. Wait for that listener's complete preview cleanup.
+        await page.waitForFunction(() => !document.getElementById('dslExternalDialog').open
+            && ['Text', 'Url', 'Ref', 'Path'].every(suffix => document.getElementById('dslExternal' + suffix).value === '')
+            && document.getElementById('dslExternalDetails').childElementCount === 0
+            && document.getElementById('dslExternalPreview').hidden
+            && document.getElementById('dslExternalAcceptBtn').disabled);
         assert.equal(await page.evaluate(() => window.dslCmView.state.doc.toString()), preview.dsl);
         assert.equal(await page.locator('#dslExternalProvenance').isVisible(), true);
         assert.equal(await page.locator('#dslExternalText').inputValue(), '');
+        assert.deepEqual(await page.locator('#dslExternalUrl, #dslExternalRef, #dslExternalPath')
+            .evaluateAll(inputs => inputs.map(input => input.value)), ['', '', '']);
         const calls = await page.evaluate(() => window.externalSmokeCalls);
         const external = calls.filter(call => call.url.endsWith('/external/document/preview'));
         assert.equal(external.length, 1);
