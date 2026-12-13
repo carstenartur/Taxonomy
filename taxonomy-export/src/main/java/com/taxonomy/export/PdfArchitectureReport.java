@@ -107,6 +107,8 @@ final class PdfArchitectureReport {
             if (!ids.isEmpty()) paper.caption(String.join(" · ", ids));
         }
         boolean brief = d.profile() == FunctionalDesignSections.Profile.BRIEF;
+        if (brief) paper.caption(tr("Full report available with the complete catalogue inventory, detail diagrams and individual evidence.",
+                "Der Vollbericht enthält das vollständige Kataloginventar, Detaildiagramme und Einzelbelege."));
         if (brief || d.functionalDesign() != null) {
             for (var section : FunctionalDesignSections.from(d.functionalDesign(), source.requirement(), d.requirementEvidence(), language.german())) {
                 paper.section(section.title(), false);
@@ -119,13 +121,15 @@ final class PdfArchitectureReport {
             paper.section(inventory.title(), false);
             for (String line : inventory.lines()) paper.body(line);
             PDPage relationshipIndex = paper.sectionPage();
+            var notes = FunctionalDesignSections.reviewNotes(source.warnings(), language.german());
+            if (!notes.lines().isEmpty()) {
+                paper.section(notes.title(), false);
+                for (String line : notes.lines()) paper.body(line);
+            }
             paper.section(tr("Source requirement", "Ausgangsanforderung"), false);
             if (present(source.requirement())) paper.body(source.requirement());
-            paper.section(tr("Document provenance", "Dokumentherkunft"), false);
-            provenance();
-            if (present(d.graphSha256())) paper.paired("SHA-256", d.graphSha256());
-            paper.body(tr("The full report contains the catalogue inventory, detail diagrams and individual evidence records.",
-                    "Der vollständige Bericht enthält das Kataloginventar, die Detaildiagramme und die Einzelbelege."));
+            paper.section(tr("Document provenance", "Dokumentherkunft"), 185);
+            briefProvenance();
             completeDiagrams(panels, relationshipIndex);
             paper.numberPages();
             return;
@@ -170,6 +174,7 @@ final class PdfArchitectureReport {
     }
 
     private List<PDPage> diagram() throws IOException {
+        if (scene.nodes().isEmpty()) return List.of();
         var full = scene;
         double x = full.nodes().stream().mapToDouble(DiagramSceneNode::x).min().orElse(0);
         double y = full.nodes().stream().mapToDouble(DiagramSceneNode::y).min().orElse(0);
@@ -313,6 +318,33 @@ final class PdfArchitectureReport {
             }
         }
         return null;
+    }
+
+    private void briefProvenance() throws IOException {
+        var d = source.document();
+        var context = new ArrayList<String>();
+        context.add(source.scope());
+        if (d.recordedReplay()) context.add(tr("Replay of saved analysis responses", "Wiedergabe gespeicherter Analyseantworten"));
+        if (present(d.analysisLanguage())) context.add(Locale.forLanguageTag(d.analysisLanguage())
+                .getDisplayLanguage(Locale.forLanguageTag(language.tag())));
+        paper.body(String.join(" · ", context));
+        if (source.snapshot() != null) paper.paired(tr("Snapshot", "Analysestand"), source.snapshot().snapshotId());
+        var dates = new ArrayList<String>();
+        if (d.requirementVersionCreatedAt() != null || present(d.requirementVersionCreatedBy()))
+            dates.add(tr("Requirement version", "Anforderungsversion") + " · " + recorded(d.requirementVersionCreatedAt(), d.requirementVersionCreatedBy()));
+        if (d.snapshotCreatedAt() != null || present(d.snapshotCreatedBy()))
+            dates.add(tr("Analysis saved", "Analyse gespeichert") + " · " + recorded(d.snapshotCreatedAt(), d.snapshotCreatedBy()));
+        if (!dates.isEmpty()) paper.body(String.join(" / ", dates));
+        var model = java.util.stream.Stream.of(source.provider(), source.model(), source.branch(), source.commit())
+                .filter(PdfArchitectureReport::present).collect(Collectors.joining(" · "));
+        if (present(model)) paper.paired(tr("Model and revision", "Modell und Revision"), model);
+        if (editions.size() == 1) paper.paired(tr("Catalogue revision", "Katalogstand"), editions.iterator().next());
+        if (present(d.graphSha256())) paper.paired(tr("Graph SHA-256", "Graph-SHA-256"), d.graphSha256());
+    }
+
+    private String recorded(Instant time, String account) {
+        return java.util.stream.Stream.of(time == null ? null : date(time), account)
+                .filter(PdfArchitectureReport::present).collect(Collectors.joining(" · "));
     }
 
     private void provenance() throws IOException {

@@ -96,6 +96,12 @@ public final class ArchitecturePdfRenderer {
                     index(report, requirement, nodes), select(register, requirement, nodes));
         }
 
+        public DocumentSource withFunctionalDesign(com.taxonomy.dto.FunctionalDesign value) {
+            return new DocumentSource(projectTitle, requirementTitle, requirementVersion, requirementVersionCreatedBy,
+                    requirementVersionCreatedAt, snapshotCreatedAt, snapshotCreatedBy, exportedBy, recordedReplay,
+                    analysisLanguage, contributions, requirementEvidence, value, profile, graphSha256);
+        }
+
         public static RequirementEvidenceRegister select(RequirementEvidenceRegister register, String original, Set<String> nodes) {
             return original == null || register == null || !register.sourceSha256().equals(StableIdentityHash.sha256(original))
                     ? null : register.select(nodes);
@@ -176,7 +182,6 @@ public final class ArchitecturePdfRenderer {
 
     public byte[] render(DiagramScene scene, SnapshotMetadata metadata, Map<String, String> nodeReasons,
                          Map<String, Map<String, String>> relationReasons, Locale locale) {
-        requireScene(scene);
         var language = DiagramLanguage.from(locale);
         if (metadata == null) throw new IllegalArgumentException("Architecture snapshot metadata is required");
         var source = new PdfArchitectureReport.Source(metadata,
@@ -268,14 +273,15 @@ public final class ArchitecturePdfRenderer {
 
     public byte[] renderAnalysis(DiagramScene scene, AnalysisDiagramSource source, Map<String, String> reasons,
                                  Locale locale, String requirement) {
-        requireScene(scene);
+        if (scene == null) throw new IllegalArgumentException("Architecture scene is required");
         var language = DiagramLanguage.from(locale);
         String origin = language.text("Server-side requirement analysis", "Serverseitige Anforderungsanalyse");
         var notices = source.coverage() != null && source.coverage().hasOpenEvaluations()
                 ? source.summary(locale, scene.nodes().size(), scene.edges().size()) : List.<String>of();
         var input = new PdfArchitectureReport.Source(null, origin, requirement, source.status(), source.provider(),
                 null, source.branch(), source.commit(), notices, DocumentSource.analysis(null, source.relationSearch(),
-                        source.requirementEvidence(), requirement, scene.nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet())));
+                        source.requirementEvidence(), requirement, scene.nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet()))
+                        .withFunctionalDesign(source.functionalDesign()));
         var displayed = language.german() && !source.germanTitles().isEmpty()
                 ? new DiagramScene(scene.title(), scene.width(), scene.height(), scene.direction(), scene.nodes().stream()
                 .map(n -> source.germanTitles().containsKey(n.id()) ? n.withLabel(source.germanTitles().get(n.id())) : n).toList(), scene.edges())
@@ -286,8 +292,10 @@ public final class ArchitecturePdfRenderer {
     private byte[] renderReport(DiagramScene scene, PdfArchitectureReport.Source source,
                                 Map<String, String> reasons, Map<String, Map<String, String>> relationReasons,
                                 DiagramLanguage language, Consumer<PDDocument> metadata) {
-        requireScene(scene);
-        var plan = PdfDiagramPages.plan(scene);
+        boolean functionalOnly = scene != null && scene.nodes().isEmpty() && scene.edges().isEmpty()
+                && source.document().functionalDesign() != null && source.document().functionalDesign().matches(source.requirement());
+        if (!functionalOnly) requireScene(scene);
+        var plan = functionalOnly ? new PdfDiagramPages.Plan(List.of(), Map.of()) : PdfDiagramPages.plan(scene);
         var exported = clock.instant();
         try (var document = new PDDocument(); var output = new ByteArrayOutputStream()) {
             var fonts = new Fonts(PdfDiagramText.loadFont(document, false), PdfDiagramText.loadFont(document, true));

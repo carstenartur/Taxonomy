@@ -9,10 +9,15 @@ public final class ArchitectureEvidence {
     private ArchitectureEvidence() {}
 
     public static void validateEvidence(DiagramModel model, DiagramScene scene) {
+        validateEvidence(model, scene, false);
+    }
+
+    /** A source-bound functional design may accompany a genuinely empty catalogue graph. */
+    public static void validateEvidence(DiagramModel model, DiagramScene scene, boolean allowEmpty) {
         if (model == null
                 || scene == null
                 || model.nodes() == null
-                || model.nodes().isEmpty()
+                || !allowEmpty && model.nodes().isEmpty()
                 || model.edges() == null)
             throw new IllegalArgumentException("Missing frozen architecture graph");
         var nodeIds = new HashSet<String>();

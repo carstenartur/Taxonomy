@@ -87,7 +87,9 @@ public final class FunctionalDesignSections {
         if (!residual.isEmpty()) sections.add(new Section(de ? "Prüfkriterien und Belegstand" : "Acceptance criteria and evidence", residual));
         if (!sources.isEmpty()) sections.add(new Section(de ? "Belegstellen im Anforderungstext" : "Sources in the requirement",
                 sources.entrySet().stream().map(entry -> entry.getValue() + " [" + entry.getKey().start() + ", "
-                        + entry.getKey().end() + ") · " + entry.getKey().exactText().strip()).toList()));
+                        + entry.getKey().end() + ") · " + (entry.getKey().exactText().equals(original)
+                                ? (de ? "Gesamter Originaltext der Anforderung." : "Complete original requirement.")
+                                : entry.getKey().exactText())).toList()));
         return List.copyOf(sections);
     }
 
@@ -125,6 +127,16 @@ public final class FunctionalDesignSections {
         if (nodes.size() > 12 || scene.edges().size() > 12)
             lines.add(de ? "Das vollständige Inventar ist im Vollbericht enthalten." : "The full report contains the complete inventory.");
         return new Section(de ? "Elemente und gerichtete Katalogbeziehungen" : "Catalogue elements and directed relationships", lines);
+    }
+
+    public static Section reviewNotes(List<String> warnings, boolean de) {
+        var items = PdfSnapshotEvidence.warnings(warnings, de ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH);
+        var notes = items.stream().map(PdfSnapshotEvidence.Item::text).distinct()
+                .sorted(java.util.Comparator.comparing(note -> !note.contains("?"))).toList();
+        var lines = new ArrayList<>(notes.stream().limit(4).toList());
+        if (notes.size() > lines.size()) lines.add((de ? "Weitere Prüfhinweise im Vollbericht: " : "Additional review notes in the full report: ")
+                + (notes.size() - lines.size()));
+        return new Section(de ? "Offene Fragen und Prüfhinweise" : "Open questions and review notes", lines);
     }
 
     private static String duty(RequirementDuty duty, Map<SourceSpan, String> sources, boolean de) {

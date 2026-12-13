@@ -10,6 +10,20 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 class NativeReferenceCaptureOptionsTest {
     @Test
+    void captureRecognizesSourceBoundDesignWithoutCatalogueNodes() {
+        String original = "A receiver checks the serial number.";
+        var design = new com.taxonomy.dto.FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(original),
+                com.taxonomy.dto.FunctionalDesign.Status.PARTIAL, List.of(), List.of(),
+                List.of("Which receiver is responsible?"), List.of());
+        var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+        var analysis = mapper.createObjectNode();
+        assertThat(NativeReferencePortfolioSessionTest.hasSourceBoundDesign(analysis, original)).isFalse();
+        analysis.set("functionalDesign", mapper.valueToTree(design));
+        assertThat(NativeReferencePortfolioSessionTest.hasSourceBoundDesign(analysis, original)).isTrue();
+        assertThat(NativeReferencePortfolioSessionTest.hasSourceBoundDesign(analysis, original + " A changed requirement.")).isFalse();
+    }
+
+    @Test
     void versionCountAndSliceCountCanBeSelectedIndependently() {
         assertThat(NativeReferencePortfolioSessionTest.sliceLimit(null, true)).isOne();
         assertThat(NativeReferencePortfolioSessionTest.sliceLimit(null, false)).isEqualTo(4);

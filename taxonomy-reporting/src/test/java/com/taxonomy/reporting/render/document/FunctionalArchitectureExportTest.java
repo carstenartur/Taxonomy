@@ -30,7 +30,7 @@ class FunctionalArchitectureExportTest {
                 "eingegangen", "zugestellt", "", RequirementDuty.Kind.FUNCTION, spans.getFirst());
         var second = new FunctionalDesign.Step("S2", "Registratur", "Empfänger", "Beleg prüfen", "Beleg",
                 "zugestellt", "geprüft", "", RequirementDuty.Kind.FUNCTION, spans.getLast());
-        var transfer = new FunctionalDesign.Transfer("S1", "S2", "Beleg", "zugestellt", spans.getFirst());
+        var transfer = new FunctionalDesign.Transfer("S1", "S2", "Beleg", "zugestellt", new SourceSpan(0, ORIGINAL.length(), ORIGINAL));
         var design = new FunctionalDesign(StableIdentityHash.sha256(ORIGINAL), FunctionalDesign.Status.PARTIAL,
                 List.of(first, second), List.of(transfer), List.of("Die Zustellbestätigung ist offen."), List.of());
         var graph = new DiagramModel("Belegprüfung", List.of(new DiagramNode("A", "Ablage", "Service", .5, false, 1)),
@@ -63,8 +63,35 @@ class FunctionalArchitectureExportTest {
                 assertThat(text.replaceAll("\\s+", "")).contains(report.evidence().graphSha256());
             }
             assertThat(docx.getAllPictures()).hasSize(1);
-            assertThat(pdf.getNumberOfPages()).isLessThanOrEqualTo(4);
+            assertThat(pdf.getNumberOfPages()).isLessThanOrEqualTo(2);
         }
+    }
+
+    @Test
+    void designWithoutCatalogueElementsRemainsReadableInBothProfiles() throws Exception {
+        var base = example();
+        var graph = new DiagramModel("Belegprüfung", List.of(), List.of(), new DiagramLayout("LR", false));
+        var evidence = new ArchitectureReportDocument.SnapshotEvidence(1L, 2L, 3L, 1, SNAPSHOT, "repository",
+                "workspace", "main", "commit", "provider", "model", "catalogue", ArchitectureReportDocument.graphSha256(graph));
+        var report = ArchitectureReportDocuments.from(base.title(), "de", ORIGINAL, "", "", List.of(), graph,
+                new LayeredDiagramLayoutService().layout(graph), null, evidence, base.functionalDesign());
+        for (var profile : FunctionalDesignSections.Profile.values()) {
+            try (var docx = new XWPFDocument(new ByteArrayInputStream(new ArchitectureReportDocxRenderer().render(report, profile)));
+                 var word = new XWPFWordExtractor(docx); var pdf = Loader.loadPDF(pdf(report, profile))) {
+                assertThat(word.getText()).contains("S1 → S2", SNAPSHOT);
+                assertThat(new PDFTextStripper().getText(pdf)).contains("S1 → S2", SNAPSHOT);
+                assertThat(docx.getAllPictures()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void openSourceQuestionsKeepTheirIdentifierAndAuthoredText() {
+        var notes = List.of("SOURCE_UNRESOLVED ID-3: Wer bestätigt den Eingang?");
+        assertThat(FunctionalDesignSections.reviewNotes(notes, true).lines())
+                .containsExactly("Offene Frage zu ID-3: Wer bestätigt den Eingang?");
+        assertThat(FunctionalDesignSections.reviewNotes(notes, false).lines())
+                .containsExactly("Open question on ID-3: Wer bestätigt den Eingang?");
     }
 
     @Test

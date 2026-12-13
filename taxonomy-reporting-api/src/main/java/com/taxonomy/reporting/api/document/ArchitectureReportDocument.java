@@ -248,7 +248,7 @@ public record ArchitectureReportDocument(
             String graphSha256) {}
 
     public ArchitectureReportDocument {
-        ArchitectureEvidence.validateEvidence(diagram, scene);
+        ArchitectureEvidence.validateEvidence(diagram, scene, functionalDesign != null);
         diagram =
                 new DiagramModel(
                         diagram.title(),

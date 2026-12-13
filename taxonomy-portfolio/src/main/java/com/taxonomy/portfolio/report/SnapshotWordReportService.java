@@ -127,7 +127,7 @@ public class SnapshotWordReportService {
         if (!m.hierarchyFromImmutableSnapshot())
             throw new IllegalArgumentException(
                     "Decision hierarchy is not frozen snapshot evidence");
-        ArchitectureFigurePlanner.validateEvidence(p.diagram(), p.scene());
+        com.taxonomy.reporting.api.document.ArchitectureEvidence.validateEvidence(p.diagram(), p.scene(), p.functionalDesign() != null);
         var labels = new DecisionReportLabels(locale.toLanguageTag());
         // Explicit saved titles are evidence, including values that collide with a live fallback.
         // Policy keys and missing titles use a stable localized snapshot title.
@@ -204,7 +204,7 @@ public class SnapshotWordReportService {
                         graph,
                         scene,
                         decision.scope().decisionTree(),
-                        evidence);
+                        evidence, p.functionalDesign());
         var nodeReasons = new LinkedHashMap<String, String>();
         for (var node : graph.nodes()) {
             var reasons = new LinkedHashSet<String>();
@@ -223,9 +223,9 @@ public class SnapshotWordReportService {
         }
         document = document.withNodeReasons(nodeReasons).withRelationReasons(relationReasons)
                 .withNodeAssessments(decision.nodeAssessments()).withAnalysisCoverage(coverage)
-                .withSiblingAssessmentReviews(decision.siblingAssessmentReviews()).withRequirementEvidence(decision.requirementEvidence()).withFunctionalDesign(p.functionalDesign());
+                .withSiblingAssessmentReviews(decision.siblingAssessmentReviews()).withRequirementEvidence(decision.requirementEvidence());
         // Enforce the complete document ceiling before allocating any PNG or DOCX buffers.
-        if (wordLayout) new ArchitectureFigurePlanner().plan(graph, scene);
+        if (wordLayout && !graph.nodes().isEmpty()) new ArchitectureFigurePlanner().plan(graph, scene);
         return document;
     }
 

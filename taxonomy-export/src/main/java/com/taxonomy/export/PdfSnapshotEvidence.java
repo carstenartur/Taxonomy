@@ -26,6 +26,7 @@ final class PdfSnapshotEvidence {
     private static final String SOURCE_ONLY = "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. ";
     private static final String PROPOSALS = "Requirement-scoped contribution proposals: ";
     private static final Pattern GENERATED_CODE = Pattern.compile("^(?:RELATION_SEARCH_PARTIAL|ROOT_SOURCE_UNRESOLVED|SOURCE_LIMIT|SOURCE_ONLY|GENERIC_RELATION_CONTEXT|DECISIONS_PENDING|NODE_LIMIT|RELATION_PROFILE):\\s*");
+    private static final Pattern UNRESOLVED_SOURCE = Pattern.compile("^SOURCE_UNRESOLVED ([^\\s:]+):\\s*(.+)$", Pattern.DOTALL);
     private static final Pattern SEARCH_BUDGET = Pattern.compile(
             "RELATION_SEARCH_PARTIAL: (\\d+)/(\\d+) evaluation attempts; (\\d+) unfinished search batches\\. "
                     + "(\\d+) unassessed sources; (\\d+) pending and (\\d+) unresolved source/target searches\\.");
@@ -338,6 +339,12 @@ final class PdfSnapshotEvidence {
                                 + "Bei der Prüfung von Elementpaaren lag die Zahl der ausstehenden Suchen bei %s, die der ungeklärten Ergebnisse bei %s.");
                 add(out, lang.text("Search coverage", "Umfang der Beziehungssuche"),
                         text.formatted(counts.group(1), counts.group(2), counts.group(3), counts.group(4), counts.group(5), counts.group(6)));
+                continue;
+            }
+            var open = UNRESOLVED_SOURCE.matcher(warning);
+            if (open.matches()) {
+                add(out, lang.text("Open question", "Offene Frage"), lang.text("Open question on ", "Offene Frage zu ")
+                        + open.group(1) + ": " + open.group(2));
                 continue;
             }
             String text = GeneratedDiagnosticText.display(warning, lang.german());

@@ -89,7 +89,12 @@ public final class ArchitectureReportDocxRenderer {
             writer.architecturePicture(figure, true);
             writer.caption(figure.caption(), true);
         }
-        writer.heading(labels.requirement(), 2, null);
+        var notes = FunctionalDesignSections.reviewNotes(report.unresolvedGaps(), de);
+        if (!notes.lines().isEmpty()) {
+            writer.heading(notes.title(), 2, null);
+            notes.lines().forEach(writer::paragraph);
+        }
+        writer.heading(de ? "Ausgangsanforderung" : "Source requirement", 2, null);
         writer.requirementParagraphs(report.requirement());
         var evidence = report.evidence();
         writer.heading(labels.provenance(), 2, null);

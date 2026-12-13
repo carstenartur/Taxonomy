@@ -33,7 +33,7 @@ public class ArchitecturePdfRenderer {
     }
 
     public byte[] render(Projection projection, Locale locale, String exportedBy, com.taxonomy.export.FunctionalDesignSections.Profile profile) {
-        if (projection == null || projection.scene() == null || projection.scene().isEmpty()) {
+        if (projection == null || projection.scene() == null || projection.scene().isEmpty() && projection.functionalDesign() == null) {
             throw new IllegalArgumentException("Architecture projection must contain a renderable scene");
         }
         return delegate.render(projection.displayScene(locale), metadata(projection, documentSource(projection, exportedBy, profile)),
