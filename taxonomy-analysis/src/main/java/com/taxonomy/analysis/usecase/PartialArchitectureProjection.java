@@ -96,6 +96,12 @@ public final class PartialArchitectureProjection {
             element.setAnchor(false);
             element.setSelectedForImpact(false);
         }
+        // A tentative source must not take the last place of an independently supported direct assessment.
+        var conditional = new LinkedHashMap<String, RequirementElementView>();
+        for (var element : elements) {
+            if (element.getOrigin() == NodeOrigin.CONDITIONAL_CONTRIBUTION) conditional.put(element.getNodeCode(), element);
+        }
+        elements.removeIf(e -> e.getOrigin() == NodeOrigin.CONDITIONAL_CONTRIBUTION);
         var included = new HashSet<String>();
         elements.forEach(element -> included.add(element.getNodeCode()));
         // Typed score interpretation belongs to AnalysisResult, not to rendering.
@@ -115,17 +121,34 @@ public final class PartialArchitectureProjection {
             if (elements.size() >= limit) { notes.add("NODE_LIMIT: complete assessments remain in the analysis result."); break; }
             var node = index.get(entry.getKey());
             var detail = details.get(node.getCode());
-            var element = new RequirementElementView();
-            element.setNodeCode(node.getCode());
-            element.setTitle(node.getNameEn() == null || node.getNameEn().isBlank() ? node.getCode() : node.getNameEn());
-            element.setTaxonomySheet(node.getTaxonomyRoot()); element.setScoreDetail(detail);
+            // Relevance is independent of applicability. Preserve a same-code proposal's
+            // quotation, condition and pending status when attaching its measured score.
+            var element = conditional.remove(node.getCode());
+            if (element == null) {
+                element = new RequirementElementView();
+                element.setNodeCode(node.getCode());
+                element.setTitle(node.getNameEn() == null || node.getNameEn().isBlank() ? node.getCode() : node.getNameEn());
+                element.setTaxonomySheet(node.getTaxonomyRoot());
+                element.setOrigin(NodeOrigin.DIRECT_SCORED);
+                element.setAnchor(true);
+                element.setPresenceReason("Directly assessed relevance; this alone does not establish a relationship or required implementation.");
+                element.setIncludedBecause(element.getPresenceReason());
+                element.setSelectedForImpact(true);
+                added++;
+            }
+            element.setScoreDetail(detail);
             element.setDirectLlmScore(detail.rawScore());
             element.setRelevance(detail.effectiveRelevance() / 100.0);
-            element.setOrigin(NodeOrigin.DIRECT_SCORED); element.setAnchor(true);
-            element.setPresenceReason("Directly assessed relevance; this alone does not establish a relationship or required implementation.");
-            element.setIncludedBecause(element.getPresenceReason());
-            element.setSelectedForImpact(true);
-            elements.add(element); included.add(node.getCode()); added++;
+            elements.add(element);
+            included.add(node.getCode());
+        }
+        for (var proposal : conditional.values()) {
+            if (elements.size() >= limit) {
+                notes.add("NODE_LIMIT: complete assessments remain in the analysis result.");
+                break;
+            }
+            elements.add(proposal);
+            included.add(proposal.getNodeCode());
         }
         var uuids = truncated || !pending.isEmpty() ? Map.<String, String>of()
                 : CatalogueSourceUuids.fromTree(result.getTree());

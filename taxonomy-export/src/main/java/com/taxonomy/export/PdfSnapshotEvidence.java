@@ -62,12 +62,17 @@ final class PdfSnapshotEvidence {
     static List<Item> node(String raw, List<Contribution> retained, DiagramLanguage lang) {
         var out = new ArrayList<Item>();
         boolean sourceOnly = raw != null && (raw.startsWith(SOURCE_ONLY) || raw.contains("\n\n" + SOURCE_ONLY));
+        String heading = RequirementElementView.CONDITIONAL_HEADING;
+        boolean conditional = raw != null && (raw.startsWith(heading) || raw.contains("\n\n" + heading));
+        if (conditional) add(out, lang.text("Status", "Einordnung"), lang.text(
+                "Conditional proposal. Check the stated conditions before selecting this component.",
+                "Bedingter Vorschlag. Vor Auswahl dieser Komponente die genannten Voraussetzungen prüfen."));
         if (sourceOnly) add(out, lang.text("Status", "Einordnung"), lang.text(
                 "A contribution was proposed for this element. A required link to another element has yet to be established.",
                 "Für dieses Element wurde ein Beitrag vorgeschlagen. Eine erforderliche Verbindung zu einem anderen Element ist offen."));
         if (retained != null && !retained.isEmpty()) {
             var selected = sourceOnly ? retained.stream().filter(c -> c.condition().isBlank()).toList() : retained;
-            String projected = RequirementElementView.projectedContributionSummary(selected, sourceOnly);
+            String projected = RequirementElementView.projectedContributionSummary(selected, sourceOnly || conditional);
             // Historic workbench snapshots may join an authored rationale and the generated
             // projection with a blank line. Replace only the exact, complete projection.
             String framed = "\n\n" + (raw == null ? "" : raw) + "\n\n";
@@ -82,10 +87,11 @@ final class PdfSnapshotEvidence {
                 return List.copyOf(out);
             }
         }
-        if (raw != null && (raw.startsWith(PROPOSALS) || raw.startsWith(SOURCE_ONLY))) {
+        if (raw != null && (raw.startsWith(PROPOSALS) || raw.startsWith(SOURCE_ONLY) || raw.startsWith(heading))) {
             // This legacy field is a single flattened string. Without its typed counterpart,
             // preserve the free text, including pipes and field-like words inside quotations.
-            String original = raw.substring(raw.startsWith(SOURCE_ONLY) ? SOURCE_ONLY.length() : PROPOSALS.length());
+            String prefix = conditional ? heading : sourceOnly ? SOURCE_ONLY : PROPOSALS;
+            String original = raw.substring(prefix.length());
             add(out, lang.text("Archived contribution (original wording)", "Archivierter Beitrag im Originalwortlaut"), original);
         } else {
             add(out, lang.text("Recorded reason", "Gespeicherte Begründung"), GeneratedDiagnosticText.nodeReason(raw, lang.german()));
@@ -160,6 +166,21 @@ final class PdfSnapshotEvidence {
             add(result, lang.text("Condition", "Bedingung"), duty.condition());
             add(result, lang.text("Expected evidence", "Vorgesehener Nachweis"), duty.requiredEvidence());
         }
+        // A question is a design decision to review. Never draw it as a verified edge.
+        var open = new LinkedHashSet<Item>();
+        for (var witness : register.witnesses()) {
+            if (witness.kind() != RequirementEvidenceRegister.Kind.OPEN_RELATION
+                    || witness.question().isBlank() || witness.counterparts().isEmpty()) continue;
+            String peers = String.join(", ", witness.counterparts());
+            boolean incoming = witness.direction() == Direction.INCOMING;
+            String link = witness.direction() == null ? witness.nodeCode() + " · " + peers
+                    : (incoming ? peers : witness.nodeCode()) + " → " + (incoming ? witness.nodeCode() : peers);
+            open.add(new Item(lang.text("Open relationship question", "Offene Beziehungsfrage"),
+                    link + " · " + relation(witness.relationType(), lang) + " · " + witness.question(), false));
+        }
+        result.addAll(open.stream().limit(5).toList());
+        if (open.size() > 5) add(result, lang.text("Further questions", "Weitere Fragen"),
+                lang.text("See the decision report for all ", "Alle Fragen stehen im Entscheidungsbericht: ") + open.size() + ".");
         return List.copyOf(result);
     }
 

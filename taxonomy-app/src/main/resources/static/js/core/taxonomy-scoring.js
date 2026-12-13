@@ -1702,6 +1702,7 @@
     function originBadgeColor(origin) {
         if (!origin) return 'light';
         switch (origin) {
+            case 'CONDITIONAL_CONTRIBUTION': return 'warning';
             case 'DIRECT_SCORED': return 'success';
             case 'TRACE_INTERMEDIATE': return 'secondary';
             case 'PROPAGATED': return 'info';
@@ -1722,7 +1723,7 @@
      * Shared between the Architecture Impact and Scoring Trace sections.
      */
     function relevanceUnrecorded(element, candidate) {
-        return !element.scoreDetail && (candidate || element.origin === 'RELATION_EVIDENCE' || element.origin === 'REQUIREMENT_EVIDENCE');
+        return !element.scoreDetail && (candidate || element.origin === 'RELATION_EVIDENCE' || element.origin === 'REQUIREMENT_EVIDENCE' || element.origin === 'CONDITIONAL_CONTRIBUTION');
     }
 
     function catalogueOriginDetails(origin) {
@@ -1746,7 +1747,7 @@
             var originKey = e.origin ? 'node.origin.' + e.origin.replace(/_/g, '.').toLowerCase() : '';
             var originLabel = originKey ? t(originKey) : (e.includedBecause || '');
             var originBadge = e.origin ? '<span class="badge bg-' + originBadgeColor(e.origin) + ' text-dark">' + escapeHtml(originLabel) + '</span>' : escapeHtml(e.includedBecause || '');
-            var scoped = candidate || e.origin === 'RELATION_EVIDENCE' || e.origin === 'REQUIREMENT_EVIDENCE';
+            var scoped = candidate || e.origin === 'RELATION_EVIDENCE' || e.origin === 'REQUIREMENT_EVIDENCE' || e.origin === 'CONDITIONAL_CONTRIBUTION';
             var detail = e.scoreDetail;
             var relevanceLabel = scoped
                 ? (detail && Number.isFinite(detail.effectiveRelevance) ? scoreText(detail.effectiveRelevance) + '%' : '—')
@@ -1811,8 +1812,20 @@
             h += ' <span class="impact-badge impact-badge-hotspot">⚠️ ' +
                 escapeHtml((hotspotReasons[el.nodeCode] || 'hotspot').substring(0, 40)) + '</span>';
         }
+        if (el.origin === 'CONDITIONAL_CONTRIBUTION') {
+            h += ' <span class="badge bg-warning text-dark">' + escapeHtml(t('node.origin.conditional.contribution')) + '</span>';
+        }
         h += responsibilityLabel(el) + '</span>';
         return h;
+    }
+
+    function renderSwimlaneRelations(layerRelations, upperSheet, lowerSheet) {
+        function labels(from, to, arrow) {
+            return Array.from(layerRelations[from + '→' + to] || [], type =>
+                '<span class="impact-edge-label">' + arrow + ' ' + escapeHtml(type) + '</span>');
+        }
+        const captions = labels(upperSheet, lowerSheet, '↓').concat(labels(lowerSheet, upperSheet, '↑'));
+        return captions.length ? '<div class="impact-edge">' + captions.join(' ') + '</div>' : '';
     }
 
     function relationSearchReportFrom(evidence) {
@@ -1920,8 +1933,10 @@
         const hasQuestion = item => item.reason === 'UNRESOLVED' && Boolean(item.question?.trim());
         unfinished.sort((left, right) => Number(hasQuestion(right)) - Number(hasQuestion(left)));
         section('relation.search.questions', unfinished, function (item) {
-            return escapeHtml((item.sourceId || '') + ' · ' + (item.type || '') + ' · '
-                + (item.reason || '') + ': ' + (item.question || ''));
+            const peers = (item.targets || []).join(', ');
+            const endpoints = peers && item.direction ? (item.direction === 'INCOMING'
+                ? peers + ' → ' + item.sourceId : item.sourceId + ' → ' + peers) : item.sourceId;
+            return escapeHtml([endpoints, item.type, item.reason, item.question].filter(Boolean).join(' · '));
         }, true);
         section('relation.search.sources', report.sources, function (source) {
             var node = source.node || {};
@@ -1965,6 +1980,8 @@
 
     function displayArchitectureNote(note) {
         switch (note) {
+        case 'Review the stated conditions before selecting any conditional component proposal.':
+            return t('impactmap.note.conditional');
         case 'Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.':
             return t('impactmap.note.proposals');
         case 'No verified required relationships available; no score-product or catalogue-seed fallback was used.':
@@ -2192,17 +2209,7 @@
 
                 // Edge between swimlanes
                 if (i > 0) {
-                    const prevSheet = sortedSheets[i - 1];
-                    const key = prevSheet + '→' + sheet;
-                    const rKey = sheet + '→' + prevSheet;
-                    const relTypes = layerRelations[key] || layerRelations[rKey] || new Set();
-                    html += '<div class="impact-edge">│';
-                    if (relTypes.size > 0) {
-                        Array.from(relTypes).forEach(rt => {
-                            html += ' <span class="impact-edge-label">' + escapeHtml(rt) + '</span>';
-                        });
-                    }
-                    html += '<br>▼</div>';
+                    html += renderSwimlaneRelations(layerRelations, sortedSheets[i - 1], sheet);
                 }
 
                 html += '<div class="impact-swimlane ' + cfg.cls + '">';

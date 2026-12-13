@@ -98,6 +98,26 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 .append("</span></footer>");
 
         var options = report.scope().options();
+        if (options.usesBriefLayout()) {
+            html.append("<main class=\"report-section\"><h1>").append(text(report.title()))
+                    .append("</h1><h2>").append(text(labels.requirement())).append("</h2><div class=\"requirement-text\">")
+                    .append(RequirementReportText.html(report.requirement())).append("</div>");
+            var groups = DecisionReaderBrief.sections(report, labels);
+            if (options.contents() != DecisionReportOptions.Contents.NONE) {
+                html.append("<nav aria-label=\"").append(attr(labels.contents())).append("\"><h2>")
+                        .append(text(labels.contents())).append("</h2><ul>");
+                DecisionReaderBrief.navigation(groups).forEach((anchor, title) -> html.append("<li><a href=\"#")
+                        .append(anchor).append("\">").append(text(title)).append("</a></li>"));
+                html.append("</ul></nav>");
+            }
+            for (int i = 0; i < groups.size(); i++) {
+                var section = groups.get(i);
+                html.append("<h2 id=\"").append(DecisionReaderBrief.anchor(i)).append("\">")
+                        .append(text(section.title())).append("</h2>");
+                section.lines().forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
+            }
+            return html.append("</main></body></html>").toString();
+        }
         var glossary = com.taxonomy.reporting.render.document.ReportGlossary.from(
                 options.includes(DecisionReportOptions.Section.ARCHITECTURE) ? report.architecture() : null, labels);
         glossary.selectPassages(report.requirementEvidence(), report.requirement());

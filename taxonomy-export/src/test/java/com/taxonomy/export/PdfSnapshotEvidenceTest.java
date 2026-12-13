@@ -31,6 +31,35 @@ class PdfSnapshotEvidenceTest {
                 .extracting(PdfSnapshotEvidence.Item::text).containsExactly(authored);
     }
 
+    @Test void rendersTentativeComponentsWithExactConditionAndSource() {
+        var conditional = new Contribution(A, "Separate service", QUOTE, "while the provider is offline");
+        var retained = List.of(conditional);
+        String description = com.taxonomy.dto.RequirementElementView.projectedContributionSummary(retained, true);
+        assertThat(PdfSnapshotEvidence.node(description, retained, DiagramLanguage.GERMAN))
+                .contains(new PdfSnapshotEvidence.Item("Bedingung", conditional.condition(), false),
+                        new PdfSnapshotEvidence.Item("Beitrag zur Anforderung", conditional.text(), false),
+                        new PdfSnapshotEvidence.Item("Beleg im Anforderungstext", conditional.quote(), true))
+                .anySatisfy(item -> assertThat(item.text()).startsWith("Bedingter Vorschlag"));
+    }
+
+    @Test void incomingOpenQuestionKeepsTheConsumerAndProviderInOrderWithoutBecomingAClaim() {
+        var original = "Record the dependencies.";
+        var witness = new com.taxonomy.dto.RequirementEvidenceRegister.Witness(
+                com.taxonomy.dto.RequirementEvidenceRegister.Kind.OPEN_RELATION, "provider", List.of("consumer"),
+                "DEPENDS_ON", Direction.INCOMING, "", new com.taxonomy.dto.RequirementEvidenceRegister.Location(
+                    com.taxonomy.dto.RequirementEvidenceRegister.Attribution.NO_QUOTE, null, null, null),
+                com.taxonomy.dto.RequirementEvidenceRegister.State.UNRESOLVED, null, null, "", "Unresolved",
+                "Does the consumer require the provider?", null, List.of());
+        var base = com.taxonomy.dto.RequirementEvidenceRegister.freeze(original, Map.of(), null, "");
+        var register = new com.taxonomy.dto.RequirementEvidenceRegister(base.version(), base.sourceSha256(), base.passages(),
+                List.of(witness), "", base.duties());
+        assertThat(PdfSnapshotEvidence.duties(register, original, DiagramLanguage.ENGLISH))
+                .anySatisfy(item -> {
+                    assertThat(item.label()).isEqualTo("Open relationship question");
+                    assertThat(item.text()).startsWith("consumer → provider").endsWith(witness.question());
+                });
+    }
+
     @Test void distinguishesAnUnreviewedAwardClauseFromAnOpenDesignDuty() {
         String obligation = "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.";
         String original = obligation + "\n";

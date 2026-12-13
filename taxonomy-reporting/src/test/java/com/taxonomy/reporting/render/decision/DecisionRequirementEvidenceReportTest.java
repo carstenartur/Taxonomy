@@ -36,6 +36,42 @@ class DecisionRequirementEvidenceReportTest {
     private static final String QUESTION = "What recovery target applies?";
 
     @Test
+    void readerBriefUsesTheSameSourceAndOpenDecisionAcrossRecipientFormats() throws Exception {
+        var full = assessedReport();
+        var report = full.withScope(full.scope().withOptions(DecisionReportOptions.brief()));
+        var diagram = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagram).render(report);
+        assertThat(html).contains("Open questions", QUESTION, "Full export profile", "Retain &lt;archive&gt; copies.",
+                "If archive copies are required", "Source text [0,", "Optional");
+        assertThat(html).doesNotContain("requirement-evidence\"><h2>", "<section class=\"report-section recorded-reasons");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)));
+             var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains("Open questions", QUESTION, "Full export profile", "Retain <archive> copies.",
+                            "If archive copies are required", "Source text [0,", "Optional")
+                    .doesNotContain("Recorded node reasons");
+            assertThat(extractor.getText().split(java.util.regex.Pattern.quote(QUESTION), -1)).hasSize(2);
+        }
+    }
+
+    @Test
+    void readerBriefSuppliesRequestedNavigationAndOmitsItByDefault() throws Exception {
+        var full = assessedReport();
+        var diagram = new DecisionChapterDiagramRenderer();
+        for (var choice : DecisionReportOptions.Contents.values()) {
+            var options = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, choice, null, null);
+            var report = full.withScope(full.scope().withOptions(options));
+            var html = new DecisionRationaleHtmlRenderer(diagram).render(report);
+            assertThat(html.contains("href=\"#brief_section_1\"")).isEqualTo(choice != DecisionReportOptions.Contents.NONE);
+            try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)))) {
+                assertThat(docx.getDocument().xmlText().contains("anchor=\"brief_section_1\""))
+                        .isEqualTo(choice != DecisionReportOptions.Contents.NONE);
+            }
+        }
+        assertThat(new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, null, null, null).contents())
+                .isEqualTo(DecisionReportOptions.Contents.NONE);
+    }
+
+    @Test
     void jsonKeepsTheUneditedSourceAndEveryClaim() {
         var mapper = JsonMapper.builder().build();
         var bytes = new DecisionRationaleJsonRenderer(mapper)

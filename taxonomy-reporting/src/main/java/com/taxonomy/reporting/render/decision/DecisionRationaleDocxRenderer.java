@@ -156,6 +156,23 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         WordDocumentWriter writer = new WordDocumentWriter(document, labels);
         configureCoreProperties(document, report);
         var options = report.scope().options();
+        if (options.usesBriefLayout()) {
+            if (!options.includes(DecisionReportOptions.Section.TITLE_PAGE)) {
+                writer.heading(report.title(), 0, null);
+                writer.requirementParagraphs(report.requirement());
+            }
+            var groups = DecisionReaderBrief.sections(report, labels);
+            var contents = DecisionReaderBrief.navigation(groups);
+            writer.beginContentsScope();
+            if (options.contents() != DecisionReportOptions.Contents.NONE) writer.contents(contents, 2);
+            int index = 0;
+            for (var section : groups) {
+                writer.heading(section.title(), 2, DecisionReaderBrief.anchor(index++));
+                section.lines().forEach(writer::paragraph);
+            }
+            writer.completeContents();
+            return;
+        }
         var navigation = new LinkedHashMap<String,String>();
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) navigation.put("decision_summary", labels.executiveSummary());
         if (options.includes(DecisionReportOptions.Section.TREE)) navigation.put("decision_tree", labels.treeOverview());
@@ -470,7 +487,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             root.setFontFamily(FONT);
             root.setFontSize(9);
             root.setColor("DCE7EF");
-            setCellText(scoreCell, leading.score() + " %", 24, true, "FFFFFF",
+            setCellText(scoreCell, labels.score() + ": " + score(leading.score()), 14, true, "FFFFFF",
                     ParagraphAlignment.CENTER);
             scoreCell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
         }

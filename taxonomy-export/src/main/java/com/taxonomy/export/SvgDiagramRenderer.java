@@ -110,7 +110,44 @@ public class SvgDiagramRenderer {
         var warningLines = new ArrayList<String>();
         for (String warning : context.warnings()) warningLines.addAll(
                 DiagramTextWrapper.wrapMeasured(warning, font(EVIDENCE_FONT_SIZE, false), width - 28, Integer.MAX_VALUE, ""));
+        var captions = new SvgEdgeCaptions(scene, detours, font(11, false));
+        var edgeLabels = new LinkedHashMap<DiagramSceneEdge, List<SvgEdgeCaptions.Label>>();
+        var descriptions = new LinkedHashMap<DiagramSceneEdge, String>();
+        for (var edge : sortedEdges) {
+            String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())
+                    : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
+            String kind = edge.relationType() == null || edge.relationType().isBlank()
+                    ? language.text("Relationship", "Beziehung") : language.german()
+                    ? DiagramPresentation.relationshipLabel(edge.relationType(), true) : edge.relationType();
+            descriptions.put(edge, kind + " · " + status);
+            if (!captions.needsKey()) edgeLabels.put(edge, captions.place(edge, detours.get(edge), kind, status));
+        }
         double footer = graphOffset + Math.max(scene.height(), scene.nodes().stream().mapToDouble(n -> n.y() + n.height() + 24).max().orElse(0));
+        var markersByEdge = new LinkedHashMap<DiagramSceneEdge, SvgEdgeCaptions.Marker>();
+        var keyLines = new ArrayList<List<String>>();
+        int keyColumns = Math.max(1, (int) (width / 520));
+        double keyColumnWidth = width / keyColumns;
+        double keyTop = footer;
+        var keyRows = new ArrayList<Double>();
+        if (captions.needsKey()) {
+            var keyedCaptions = new SvgEdgeCaptions(scene, detours, font(11, false));
+            for (int i = 0; i < sortedEdges.size(); i++) {
+                var edge = sortedEdges.get(i);
+                String number = Integer.toString(i + 1);
+                var marker = keyedCaptions.marker(edge, detours.get(edge), number);
+                markersByEdge.put(edge, marker);
+                keyLines.add(DiagramTextWrapper.wrapMeasured(number + "   " + edge.sourceId() + " → "
+                        + edge.targetId() + " · " + descriptions.get(edge), font(12, false),
+                        keyColumnWidth - 28, Integer.MAX_VALUE, ""));
+            }
+            footer += 32;
+            for (int i = 0; i < keyLines.size(); i += keyColumns) {
+                keyRows.add(footer);
+                int maxLines = keyLines.subList(i, Math.min(i + keyColumns, keyLines.size())).stream()
+                        .mapToInt(List::size).max().orElseThrow();
+                footer += 16 * maxLines + 6;
+            }
+        }
         double warningTop = footer + summary.size() * 16 + 32;
         double evidenceTitleY = footer + summary.size() * 16 + 40
                 + (warningLines.isEmpty() ? 0 : 36 + warningLines.size() * EVIDENCE_LINE_HEIGHT);
@@ -159,16 +196,6 @@ public class SvgDiagramRenderer {
                     theme.canvasText("#334155"), headerLinesText.get(line));
         // Keep all node/edge coordinates and routing unchanged inside one translated graph group.
         svg.append("<g class=\"architecture-graph\" transform=\"translate(0,").append(number(graphOffset)).append(")\">\n");
-        var captions = new SvgEdgeCaptions(scene, detours, font(11, false));
-        var edgeLabels = new LinkedHashMap<DiagramSceneEdge, List<SvgEdgeCaptions.Label>>();
-        for (var edge : sortedEdges) {
-            String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())
-                    : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
-            String kind = edge.relationType() == null || edge.relationType().isBlank()
-                    ? language.text("Relationship", "Beziehung") : language.german()
-                    ? DiagramPresentation.relationshipLabel(edge.relationType(), true) : edge.relationType();
-            edgeLabels.put(edge, captions.place(edge, detours.get(edge), kind, status));
-        }
         for (var edge : scene.edges()) {
             double strokeWidth = SvgEdgeCaptions.strokeWidth(edge);
             var details = canonical == null ? DiagramPresentation.relationshipDetails(edge.metadata(), language.german())
@@ -199,9 +226,16 @@ public class SvgDiagramRenderer {
             svg.append("<metadata><relationship xmlns=\"urn:taxonomy:diagram\">");
             metadataValue(svg, "provenance", canonical == null ? edge.metadata() : canonical.relationships().get(edge.id()));
             svg.append("</relationship></metadata>\n");
-            for (var label : edgeLabels.get(edge))
+            if (!captions.needsKey()) for (var label : edgeLabels.get(edge)) {
                 text(svg, label.x(), label.baseline(), "middle", 11, false, theme.canvasText("#394150"), label.text());
+            }
             svg.append("</g></a>\n");
+        }
+        // Draw reference badges after all connectors, so another connector cannot strike their text.
+        for (int i = 0; i < keyLines.size(); i++) {
+            var edge = sortedEdges.get(i);
+            var marker = markersByEdge.get(edge);
+            if (marker != null) appendMarker(svg, marker, i + 1, edge, descriptions.get(edge), edgeReferences.get(edge.id()), theme);
         }
         for (var node : scene.nodes()) {
             String nodeTitle = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), language.german());
@@ -239,6 +273,22 @@ public class SvgDiagramRenderer {
             svg.append("</g></a>\n");
         }
         svg.append("</g>\n");
+        if (captions.needsKey()) {
+            text(svg, 14, keyTop + 12, "start", 14, true, theme.canvasText("#0f172a"),
+                    language.text("Directed relationships", "Gerichtete Beziehungen"));
+            for (int i = 0; i < keyLines.size(); i++) {
+                var edge = sortedEdges.get(i);
+                double x = 14 + (i % keyColumns) * keyColumnWidth;
+                double y = keyRows.get(i / keyColumns);
+                svg.append("<a id=\"key-").append(i + 1).append("\" xlink:href=\"#")
+                        .append(edgeReferences.get(edge.id())).append("\" data-edge-id=\"").append(xml(edge.id())).append("\">");
+                for (String line : keyLines.get(i)) {
+                    text(svg, x, y, "start", 12, false, theme.canvasText("#175b91"), line);
+                    y += 16;
+                }
+                svg.append("</a>\n");
+            }
+        }
         for (int i = 0; i < summary.size(); i++) text(svg, 14, footer + 16 + i * 16, "start", 11, false, theme.canvasText("#334155"),
                 summary.get(i));
         if (!warningLines.isEmpty()) {
@@ -274,6 +324,25 @@ public class SvgDiagramRenderer {
             }
         }
         return svg.append("</svg>\n").toString();
+    }
+
+    private static void appendMarker(StringBuilder svg, SvgEdgeCaptions.Marker marker, int reference,
+                                     DiagramSceneEdge edge, String description, String evidenceRef, ExportTheme theme) {
+        String color = theme.canvasText("#394150");
+        svg.append("<a xlink:href=\"#").append(evidenceRef).append("\"><g class=\"edge-marker\" data-edge-id=\"")
+                .append(xml(edge.id())).append("\"><title>").append(xml(edge.sourceId() + " → " + edge.targetId()
+                + " · " + description)).append("</title>");
+        if (marker.x() != marker.anchor().x() || marker.y() != marker.anchor().y()) {
+            svg.append("<line x1=\"").append(number(marker.anchor().x())).append("\" y1=\"").append(number(marker.anchor().y()))
+                .append("\" x2=\"").append(number(marker.x())).append("\" y2=\"").append(number(marker.y()))
+                .append("\" stroke=\"").append(color).append("\" stroke-dasharray=\"2 2\"/>");
+        }
+        svg.append("<rect x=\"").append(number(marker.x() - marker.width() / 2))
+                .append("\" y=\"").append(number(marker.y() - 8)).append("\" width=\"").append(number(marker.width()))
+                .append("\" height=\"16\" rx=\"4\" fill=\"").append(theme.canvasBackground())
+                .append("\" stroke=\"").append(color).append("\"/>");
+        text(svg, marker.x(), marker.y() + 4, "middle", 11, false, color, Integer.toString(reference));
+        svg.append("</g></a>\n");
     }
 
     private static boolean proposed(com.taxonomy.diagram.DiagramSceneEdge edge, DiagramCanonicalEvidence canonical) {

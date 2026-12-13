@@ -154,6 +154,9 @@ public final class RequirementReportText {
     }
 
     private static String text(Node node) {
+        // The HTML renderer escapes markup supplied by the author. Preserve the same literal text in Word.
+        if (node instanceof com.vladsch.flexmark.ast.HtmlInlineBase || node instanceof com.vladsch.flexmark.ast.HtmlBlockBase)
+            return node.getChars().toString();
         return new TextCollectingVisitor().collectAndGetText(node);
     }
 }

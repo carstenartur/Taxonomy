@@ -7,11 +7,15 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 
 public class RequirementElementView {
 
+    public static final String CONDITIONAL_HEADING = "Conditional contribution proposal. Confirm applicability before adoption. ";
+
     /** The bounded legacy display value that accompanies the retained contributions. */
     public static String projectedContributionSummary(java.util.List<RelationSearchModel.Contribution> contributions,
                                                        boolean sourceOnly) {
         String heading = sourceOnly ? "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. "
                 : "Requirement-scoped contribution proposals: ";
+        if (sourceOnly && !contributions.isEmpty() && contributions.stream().noneMatch(c -> c.condition().isBlank()))
+            heading = CONDITIONAL_HEADING;
         return boundedReason(heading + contributions.stream().map(c -> (c.condition().isBlank() ? "" : "Condition: " + c.condition() + " | ")
                 + c.text() + " | Original: " + c.quote()).collect(java.util.stream.Collectors.joining(" | ")));
     }
@@ -115,7 +119,7 @@ public class RequirementElementView {
     /** A retained numeric relevance takes precedence over the typed assessment fallback. */
     public Double recordedRelevance() {
         if (scoreDetail != null) return getRelevance();
-        if (origin == NodeOrigin.RELATION_EVIDENCE || origin == NodeOrigin.REQUIREMENT_EVIDENCE) return null;
+        if (NodeOrigin.isRequirementEvidence(origin)) return null;
         return relevance;
     }
 

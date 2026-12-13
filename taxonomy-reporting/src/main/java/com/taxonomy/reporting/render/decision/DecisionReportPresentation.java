@@ -98,7 +98,9 @@ public final class DecisionReportPresentation {
         if (scope.options().includes(DecisionReportOptions.Section.ARCHITECTURE)) {
             var architecture = report.architecture();
             if (architecture == null) {
-                lines.add(de ? "Keine gespeicherte Architektur für diese Berichtsauswahl." : "No saved architecture for this report selection.");
+                lines.add(report.scope().options().usesBriefLayout() && report.metadata().hierarchyFromImmutableSnapshot()
+                        ? labels.noSnapshotArchitecture()
+                        : de ? "Keine gespeicherte Architektur für diese Berichtsauswahl." : "No saved architecture for this report selection.");
             } else {
                 long elements = architecture.elements().stream().filter(row -> !row.container())
                         .map(row -> row.id()).distinct().count();

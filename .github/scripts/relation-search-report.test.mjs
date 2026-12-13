@@ -47,6 +47,12 @@ test('final report retains the complete task denominator and makes open work ins
 });
 test('partial is not presented as complete', () => { assert.match(render(base()), /relation.search.partial/); const r = base(); r.searchExhausted = true; assert.match(render(r), /relation.search.exhausted/); });
 test('unresolved questions are shown with source and reason', () => { const r = base(); r.result.unfinished = [{ sourceId: 'reader', reason: 'UNRESOLVED', question: 'Which channel?' }]; assert.match(render(r), /reader/); assert.match(render(r), /Which channel\?/); });
+test('incoming open dependency questions show the named consumer before the proposed provider', () => {
+  const r = base();
+  r.result.unfinished = [{ sourceId: 'clock', targets: ['service'], type: 'DEPENDS_ON', direction: 'INCOMING',
+    reason: 'UNRESOLVED', question: 'Does the service need the clock?' }];
+  assert.match(render(r), /service → clock · DEPENDS_ON · UNRESOLVED · Does the service need the clock/);
+});
 test('optional and alternative evidence is visible without adoption controls', () => { const r = base(); r.result.edges = [edge('OPTIONAL'), edge('ALTERNATIVE')]; const html = render(r); assert.match(html, /OPTIONAL/); assert.match(html, /ALTERNATIVE/); assert.match(html, /channel/); assert.match(html, /authorized role/); assert.doesNotMatch(html, /<button|onclick=/); });
 test('provider and requirement strings cannot inject markup', () => { const r = base(); r.warnings = ['<script>alert(1)</script>']; r.result.edges = [edge('REQUIRED')]; r.result.edges[0].evidence.rationale = '<img src=x onerror="alert(1)">'; const html = render(r); assert.doesNotMatch(html, /<script|<img/); assert.match(html, /&lt;script/); assert.match(html, /&lt;img/); });
 test('bounded rendering states omissions explicitly', () => { const r = base(); r.result.unfinished = Array.from({ length: 81 }, (_, i) => ({ sourceId: `n${i}`, reason: 'CALL_BUDGET', question: 'Pending' })); const html = render(r); assert.match(html, /relation.search.omitted/); assert.doesNotMatch(html, /n80/); });
@@ -94,7 +100,7 @@ function elementTable(element) {
     formatPercentage: local.TaxonomyScoring.formatPercentage };
 }
 test('scoped source and target proposals never display absent scores as assessed zeros', () => {
-  for (const origin of ['REQUIREMENT_EVIDENCE', 'RELATION_EVIDENCE']) {
+  for (const origin of ['REQUIREMENT_EVIDENCE', 'RELATION_EVIDENCE', 'CONDITIONAL_CONTRIBUTION']) {
     const { html } = elementTable({ nodeCode: 'reader', origin, relevance: 0, directLlmScore: 0 });
     assert.doesNotMatch(html, /<td>0\.0%<\/td>|<td>0<\/td>/);
     assert.match(html, /<td>—<\/td><td>—<\/td>/);
@@ -106,4 +112,16 @@ test('scoped raw and effective assessment values remain distinct, including expl
       directLlmScore: 95, scoreDetail: { rawScore, effectiveRelevance } });
     assert.ok(html.includes(`<td>${formatPercentage(effectiveRelevance)}</td><td>${rawScore}</td>`));
   }
+});
+test('swimlanes show only recorded cross-layer relationships, in their original directions', () => {
+  const local = { TaxonomyState: {} };
+  vm.runInNewContext(source.replace('window.TaxonomyScoring = {',
+    'window.captionProbe = renderSwimlaneRelations; window.TaxonomyScoring = {'),
+    { window: local, TaxonomyI18n: { t: key => key }, TaxonomyUtils: { escapeHtml } });
+  assert.equal(local.captionProbe({}, 'A', 'B'), '');
+  const relations = { 'A→B': new Set(['CONSUMES']), 'B→A': new Set(['<SUPPORTS>']) };
+  const html = local.captionProbe(relations, 'A', 'B');
+  assert.match(html, /↓ CONSUMES/);
+  assert.match(html, /↑ &lt;SUPPORTS&gt;/);
+  assert.equal(local.captionProbe(relations, 'A', 'C'), '');
 });

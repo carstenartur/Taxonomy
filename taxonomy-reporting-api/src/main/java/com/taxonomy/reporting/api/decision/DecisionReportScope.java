@@ -73,6 +73,12 @@ public record DecisionReportScope(AnalysisScope analysisScope, AnalysisCoverage 
                 selectedNodeCodes, decisionTree, options, analysisComplete, selectionComplete, scoreSemanticsFingerprint, reasons, analysisReasonLength, modelBinding);
     }
 
+    public DecisionReportScope withOptions(DecisionReportOptions presentation) {
+        return new DecisionReportScope(analysisScope, analysisCoverage, availableRoots, reportRoots,
+                selectedNodeCodes, decisionTree, presentation, analysisComplete, selectionComplete,
+                scoreSemanticsFingerprint, recordedReasons, analysisReasonLength, modelBinding);
+    }
+
     public DecisionReportScope withAnalysisReasonLength(AnalysisReasonLength length) {
         return new DecisionReportScope(analysisScope, analysisCoverage, availableRoots, reportRoots,
                 selectedNodeCodes, decisionTree, options, analysisComplete, selectionComplete,

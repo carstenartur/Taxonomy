@@ -60,8 +60,7 @@ final class FrozenReformulationArchitectureAssembler {
         var assignments = new HashMap<String, TaxonomyResponsibilityLookup.Assignment>();
         if (view != null && view.getIncludedElements() != null) {
             for (var element : view.getIncludedElements()) {
-                if (element.getScoreDetail() == null && (element.getOrigin() == com.taxonomy.dto.NodeOrigin.RELATION_EVIDENCE
-                        || element.getOrigin() == com.taxonomy.dto.NodeOrigin.REQUIREMENT_EVIDENCE))
+                if (element.getScoreDetail() == null && com.taxonomy.dto.NodeOrigin.isRequirementEvidence(element.getOrigin()))
                     unscoredElements.add(element.getNodeCode());
                 String explicit = element.claimedCatalogueUuid();
                 declaredUuids.put(element.getNodeCode(), explicit);

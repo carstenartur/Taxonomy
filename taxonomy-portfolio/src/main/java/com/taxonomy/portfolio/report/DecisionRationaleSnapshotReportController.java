@@ -98,7 +98,7 @@ public class DecisionRationaleSnapshotReportController {
                 recorded == null ? null : recorded.value(), report.languageTag()));
     }
 
-    /** Existing Java callers and unconfigured links retain their established full-report behavior. */
+    /** Uses the same default presentation as a download without explicit report settings. */
     public ResponseEntity<byte[]> export(Long projectId, String snapshotId, String formatId, String language) {
         return export(projectId, snapshotId, formatId, language, null, null, null, null, null, null, null, null, false, false);
     }
@@ -167,6 +167,9 @@ public class DecisionRationaleSnapshotReportController {
         var label = SnapshotExportLabel.forReplay(providerBinding.isRecordedReplay(report.metadata().analysisProvider()));
         if (label == SnapshotExportLabel.DEMO) {
             report = report.withTitle(label.title(report.title()));
+        }
+        if (useDefault && (word || "html".equals(format.id()))) {
+            report = report.withScope(report.scope().withOptions(DecisionReportOptions.brief()));
         }
         ReportRenderResult rendered = renderer.render(ReportRenderContext.ofPayload(report));
         String filename = label.fileName(DecisionRationaleReportPlugin.BASE_FILENAME)

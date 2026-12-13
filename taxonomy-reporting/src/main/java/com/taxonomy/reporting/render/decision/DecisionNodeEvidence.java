@@ -53,7 +53,12 @@ public final class DecisionNodeEvidence {
     private Evidence evidence(DecisionTreeRow row) {
         String code = row.code();
         if (row.finding() != null) {
-            String text = row.finding().evidenceText(report.languageTag().startsWith("de"));
+            var finding = row.finding();
+            // The claim section owns these exact typed records; retain any other finding details here.
+            if (!finding.assessments().isEmpty() && finding.assessments().equals(report.nodeAssessments().get(code))) {
+                finding = finding.withAssessments(List.of());
+            }
+            String text = finding.evidenceText(report.languageTag().startsWith("de"));
             if (!text.isBlank()) {
                 var reason = report.scope().recordedReasons().get(code);
                 if (reason != null && !reason.isBlank()) text = reason + "\n" + text;

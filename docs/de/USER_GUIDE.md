@@ -1165,6 +1165,8 @@ Jeder Bericht enthält:
 
 Öffnen Sie **Entscheidungsbericht …** im Exportbereich unter **Decision Evidence**, auf der Detailseite einer gespeicherten Anforderung oder in deren Architekturansicht. Alle drei Einstiege verwenden denselben Dialog. Aus einer einzelnen Baumansicht wird die aktuelle Teil-Taxonomie vorausgewählt. Bei einem gespeicherten Ergebnis beziehen sich Auswahl und Bericht auf den ausgewählten Analysesnapshot.
 
+Die Voreinstellung **Entscheidungsvorlage** für Word und HTML enthält die Ausgangsanforderung, belegte und bedingte Beiträge, offene Fragen und den Quellstand. Große Ergebnislisten zeigen bis zu fünf Einträge je Abschnitt und die Zahl der weiteren Einträge. **Vollständig** öffnet den detaillierten Bericht mit Baum, Einzelnachweisen und Bewertungsbegründungen. Bei direkten Snapshot-Downloads lässt sich diese Fassung mit `profile=FULL` auswählen.
+
 #### Eine Visio-Zeichnung erkunden oder als Wandplan drucken
 
 Wählen Sie **Visio (.vsdx)**, um einzelne Shapes und Verbinder zu bearbeiten. Markieren Sie in Visio einen Knoten und öffnen Sie die **Shape-Daten**. Dort stehen seine gespeicherte Bewertung und Begründung, soweit vorhanden. **Visio PDF (.pdf)** liefert feste Zeichnungsseiten zum Lesen, Weitergeben oder Drucken. Das PDF-Format erscheint, wenn die PDF-Erzeugung aktiviert ist.

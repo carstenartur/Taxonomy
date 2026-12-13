@@ -61,8 +61,27 @@ public final class SourceContributionProjectionContract {
     }
     public static void testConditionalSourceIsNotSilentlyAdoptedAsRequired() {
         var conditional = new Contribution(SOURCE, "Optional email evidence", "Read evidence.", "only if email is selected");
-        check(project(report(List.of(assessment(SOURCE, conditional)), List.of()), 20).getElements().isEmpty(),
-                "A condition with no verified required relationship remains a decision, not a required node");
+        var view = project(report(List.of(assessment(SOURCE, conditional)), List.of()), 20).getView();
+        var element = view.getIncludedElements().getFirst();
+        check(element.getOrigin() == NodeOrigin.CONDITIONAL_CONTRIBUTION, "The condition remains a proposal");
+        check(element.getPresenceReason().contains(conditional.condition()) && element.getPresenceReason().contains(conditional.quote()),
+                "The reviewer must see the exact condition and the source quotation");
+        check(!element.isAnchor() && !element.isSelectedForImpact() && view.getIncludedRelationships().isEmpty(),
+                "A conditional source cannot authorize impact or create edges");
+        check(element.recordedRelevance() == null, "A proposal must not manufacture a numeric assessment");
+        var json = JsonMapper.builder().build();
+        var reopened = json.readValue(json.writeValueAsString(view), RequirementArchitectureView.class);
+        check(reopened.getIncludedElements().getFirst().getOrigin() == NodeOrigin.CONDITIONAL_CONTRIBUTION
+                && reopened.getRelationSearchReport().equals(view.getRelationSearchReport()), "Review evidence survives reopening");
+    }
+    public static void testUnconditionalSourceTakesPriorityUnderNodeLimit() {
+        var other = new Node("optional", "UA", "Optional application", "", false);
+        var conditional = new Contribution(other, "Display recorded evidence", "Read evidence.", "if the application is selected");
+        var report = report(List.of(assessment(other, conditional), assessment(SOURCE, PART)), List.of());
+        var view = project(report, 1).getView();
+        check(view.getIncludedElements().size() == 1 && view.getIncludedElements().getFirst().getNodeCode().equals(SOURCE.id()),
+                "A conditional source must not displace a required source");
+        check(view.getNotes().stream().anyMatch(note -> note.startsWith("NODE_LIMIT")), "Truncation remains visible");
     }
     public static void testContainerSourceCannotEnterArchitecture() {
         var root = new Node("UA", "UA", "Applications", "", true);

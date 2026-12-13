@@ -1130,6 +1130,8 @@ Each report includes:
 
 Open **Decision report …** under **Decision Evidence** in the Export tab, on a saved requirement's detail page or in its architecture view. These entry points share the same dialog. Opening it from a single-tree view preselects that taxonomy. For a saved result, both the choices and the report belong to the selected analysis snapshot.
 
+The **Decision brief** is the default for Word and HTML. It includes the original requirement, recorded and conditional contributions, open questions and provenance. Long lists show up to five entries per section and the number of additional entries. Select **Full** for the decision tree, individual assessments and detailed evidence. Direct snapshot downloads accept `profile=FULL` for the detailed report.
+
 #### Explore a Visio drawing or print a wall chart
 
 Choose **Visio (.vsdx)** to work with individual shapes and connectors. Select a node and open **Shape Data** in Visio to read its recorded score and reason, where available. Choose **Visio PDF (.pdf)** to read, share or print fixed drawing pages. The PDF option appears when this renderer is enabled.

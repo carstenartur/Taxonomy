@@ -72,12 +72,18 @@ public final class EvidenceRelationProjection {
             // Numeric confidence remains its legacy layout/index default, not measured evidence.
             relationships.add(relation);
         }
-        // Source evidence and relation evidence are different claims. Keep a
-        // concrete unconditional contribution visible even when its edges remain
-        // open. Verified edges take priority under a view-only node cap.
-        int sourceOnly = 0, omittedSources = 0;
+        // Verified relationships take precedence over source-only proposals under the node cap.
+        int sourceOnly = 0, conditionalSources = 0, omittedSources = 0;
         Set<String> seenSources = new HashSet<>();
-        for (SourceAssessment assessment : report.sources()) {
+        // Keep required components ahead of proposals awaiting a decision when the view is capped.
+        var assessments = new ArrayList<SourceAssessment>();
+        var conditionalAssessments = new ArrayList<SourceAssessment>();
+        for (var assessment : report.sources()) {
+            if (assessment.contributions().stream().anyMatch(c -> c.condition().isBlank())) assessments.add(assessment);
+            else conditionalAssessments.add(assessment);
+        }
+        assessments.addAll(conditionalAssessments);
+        for (SourceAssessment assessment : assessments) {
             Node node = assessment.node();
             if (!seenSources.add(node.id())) throw new IllegalArgumentException("Duplicate source assessment");
             Node prior = identities.putIfAbsent(node.id(), node);
@@ -98,18 +104,20 @@ public final class EvidenceRelationProjection {
             }
             List<Contribution> unconditional = assessment.contributions().stream()
                     .filter(c -> c.condition().isBlank()).toList();
-            if (unconditional.isEmpty()) continue;
+            boolean conditional = unconditional.isEmpty();
+            if (conditional && assessment.contributions().isEmpty()) continue;
             if (context.getMaxArchitectureNodes() > 0 && elements.size() >= context.getMaxArchitectureNodes()) {
                 omittedSources++; continue;
             }
-            String explanation = RequirementElementView.projectedContributionSummary(unconditional, true);
+            String explanation = RequirementElementView.projectedContributionSummary(conditional ? assessment.contributions() : unconditional, true);
             RequirementElementView source = element(node, context.getScores(), details, explanation);
-            source.setOrigin(NodeOrigin.REQUIREMENT_EVIDENCE);
+            source.setOrigin(conditional ? NodeOrigin.CONDITIONAL_CONTRIBUTION : NodeOrigin.REQUIREMENT_EVIDENCE);
             source.setSelectedForImpact(false);
             source.setPresenceReason(explanation);
             source.setIncludedBecause(source.getPresenceReason());
             elements.put(node.id(), source);
-            sourceOnly++;
+            if (conditional) conditionalSources++;
+            else sourceOnly++;
         }
         context.setAnchors(new ArrayList<>());
         context.getElements().clear(); context.getElements().addAll(elements.values());
@@ -128,6 +136,7 @@ public final class EvidenceRelationProjection {
         if (omitted > 0) notes.add("NODE_LIMIT: " + omitted + " relations omitted from this view; complete evidence is unchanged in the analysis report.");
         if (sourceOnly > 0) notes.add("SOURCE_ONLY: " + sourceOnly
                 + " quoted contribution proposals retained without verified required relationships; review their open dependencies.");
+        if (conditionalSources > 0) notes.add("Review the stated conditions before selecting any conditional component proposal.");
         if (omittedSources > 0) notes.add("NODE_LIMIT: " + omittedSources
                 + " source contribution proposals omitted from this view; full source evidence is retained in the report.");
         if (!report.isSearchExhausted()) notes.add("RELATION_SEARCH_PARTIAL: see the analysis report for unassessed work, questions and budget limits.");

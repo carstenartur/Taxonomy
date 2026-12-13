@@ -404,6 +404,9 @@ public class DecisionRationaleReportController {
             options = (options == null ? DecisionReportOptions.full() : options).forVisioDrawing();
         }
         DecisionRationaleReport report = generate(request, selected, source, options);
+        if (options == null && ("docx".equals(format.id()) || "html".equals(format.id()))) {
+            report = report.withScope(report.scope().withOptions(DecisionReportOptions.brief()));
+        }
         ReportRenderResult rendered = renderer.render(ReportRenderContext.ofPayload(report));
         byte[] bytes = rendered.bytes();
         ResponseEntity.BodyBuilder response = ResponseEntity.ok()

@@ -106,6 +106,58 @@ class DiagramEdgeRoutingTest {
         }
     }
 
+    @Test void crowdedConnectorsGetDistinctReadableReferencesAndADirectedKey() throws Exception {
+        var nodes = new ArrayList<DiagramSceneNode>();
+        var edges = new ArrayList<DiagramSceneEdge>();
+        for (int i = 0; i < 3; i++) {
+            nodes.add(card("from-" + i, 52, 52 + i * 116));
+            nodes.add(card("to-" + i, 326, 52 + i * 116));
+        }
+        for (int from = 0; from < 3; from++) {
+            for (int to = 0; to < 3; to++) {
+                var source = nodes.get(2 * from);
+                var target = nodes.get(2 * to + 1);
+                edges.add(new DiagramSceneEdge(source.id() + "-" + target.id(), source.id(), target.id(),
+                        "REQUIRES", .6, "impact", source.x() + source.width(), source.y() + 41, target.x(), target.y() + 41));
+            }
+        }
+        for (var order : List.of(edges, edges.reversed())) {
+            var scene = new DiagramScene("Services", 760, 420, "LR", nodes, order);
+            var svg = new SvgDiagramRenderer().render(scene);
+            var doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new InputSource(new StringReader(svg)));
+            var paths = svgPaths(svg);
+            var xpath = javax.xml.xpath.XPathFactory.newInstance().newXPath();
+            var boxes = new ArrayList<Rectangle2D>();
+            var markedEdges = new java.util.HashSet<String>();
+            var groups = doc.getElementsByTagName("g");
+            for (int i = 0; i < groups.getLength(); i++) {
+                var group = (Element) groups.item(i);
+                if (!"edge-marker".equals(group.getAttribute("class"))) continue;
+                var ref = Integer.parseInt(group.getElementsByTagName("text").item(0).getTextContent());
+                var edge = edges.get(ref - 1);
+                assertThat(group.getAttribute("data-edge-id")).isEqualTo(edge.id());
+                assertThat(markedEdges.add(edge.id())).isTrue();
+                var key = (Element) xpath.evaluate("//*[@id='key-" + ref + "']", doc, javax.xml.xpath.XPathConstants.NODE);
+                assertThat(key).isNotNull();
+                assertThat(key.getTextContent()).contains(edge.sourceId() + " → " + edge.targetId(), "REQUIRES");
+                var rect = (Element) group.getElementsByTagName("rect").item(0);
+                var box = new Rectangle2D.Double(Double.parseDouble(rect.getAttribute("x")), Double.parseDouble(rect.getAttribute("y")),
+                        Double.parseDouble(rect.getAttribute("width")), Double.parseDouble(rect.getAttribute("height")));
+                assertCaptionClearsCards(scene, box);
+                assertThat(boxes).noneMatch(box::intersects);
+                boxes.add(box);
+                for (int other = 0; other < order.size(); other++) {
+                    if (edge.equals(order.get(other))) continue;
+                    var path = paths.get(other);
+                    for (int k = 1; k < path.size(); k++) {
+                        assertThat(box.intersectsLine(new java.awt.geom.Line2D.Double(path.get(k - 1), path.get(k)))).isFalse();
+                    }
+                }
+            }
+            assertThat(markedEdges).containsExactlyInAnyOrderElementsOf(edges.stream().map(DiagramSceneEdge::id).toList());
+        }
+    }
+
     @Test void retainedA1SvgShowsTheDirectedConnectorInFrontOfNoCard() throws Exception {
         var scene = a1(0, 1458);
         var svg = new SvgDiagramRenderer().render(scene);

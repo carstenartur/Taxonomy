@@ -24,6 +24,8 @@ public final class GeneratedDiagnosticText {
                     "RELATION_PROFILE: Die Relevanz wird entlang der im Architekturauftrag zugelassenen Beziehungsrichtungen weitergegeben."),
             Map.entry("RELATION_SEARCH_PARTIAL: see the analysis report for unassessed work, questions and budget limits.",
                     "RELATION_SEARCH_PARTIAL: Unbewertete Arbeit, offene Fragen und Budgetgrenzen sind im Analysebericht dokumentiert."),
+            Map.entry("Review the stated conditions before selecting any conditional component proposal.",
+                    "Bei bedingten Komponentenvorschlägen sind vor der Auswahl die genannten Voraussetzungen zu prüfen."),
             Map.entry("The underlying relational projection was marked stale when the report was generated.",
                     "Die zugrunde liegende relationale Projektion war bei der Berichterzeugung als veraltet markiert."));
     private static final Map<Pattern, String> FORMATS = formats();
@@ -46,6 +48,9 @@ public final class GeneratedDiagnosticText {
         if (!german || value == null) return value;
         String localized = DIRECT_ASSESSMENT_NOTICE.matcher(value).replaceAll(
                 "Diese Bewertung betrifft ausschließlich die Relevanz. Beziehungen und Umsetzungsbedarf erfordern eigene Nachweise.");
+        if (localized.startsWith(com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING))
+            return "Bedingter Beitragsvorschlag. Voraussetzungen vor einer Übernahme prüfen. "
+                    + localized.substring(com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING.length());
         return SCOPED_CONTRIBUTION_HEADING.matcher(localized).replaceAll("Beitragsvorschläge zur Anforderung:");
     }
 
