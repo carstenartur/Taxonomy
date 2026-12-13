@@ -54,6 +54,22 @@ class DecisionRequirementEvidenceReportTest {
     }
 
     @Test
+    void briefIdentifiesTheDisplayedGraphInHtmlWordAndDocumentProperties() throws Exception {
+        var base = ReportPresentationRegressionTest.report("en");
+        var diagram = new DecisionChapterDiagramRenderer();
+        var report = base.withScope(base.scope().withOptions(DecisionReportOptions.brief()));
+        var saved = report.architecture().evidence();
+        assertThat(new DecisionRationaleHtmlRenderer(diagram).render(report)).contains(saved.graphSha256());
+        try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)));
+             var text = new XWPFWordExtractor(docx)) {
+            assertThat(text.getText()).contains(saved.graphSha256());
+            var properties = docx.getProperties().getCustomProperties();
+            assertThat(properties.getProperty("taxonomy.snapshot.id").getLpwstr()).isEqualTo(saved.snapshotId());
+            assertThat(properties.getProperty("taxonomy.graph.sha256").getLpwstr()).isEqualTo(saved.graphSha256());
+        }
+    }
+
+    @Test
     void readerBriefLocalizesAnEmbeddedConditionalProposalAndReferencesTheVerbatimSource() throws Exception {
         var base = ReportPresentationRegressionTest.report("de");
         var element = base.architecture().elements().stream().filter(row -> !row.container()).findFirst().orElseThrow();

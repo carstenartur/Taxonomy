@@ -45,6 +45,18 @@ public final class ScenarioExportQa {
         return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
     }
 
+    public static void verifyDecisionBrief(byte[] word, byte[] html, String snapshot, DiagramModel graph) throws Exception {
+        String digest = com.taxonomy.reporting.api.document.ArchitectureReportDocument.graphSha256(graph);
+        assertThat(new String(html, StandardCharsets.UTF_8)).contains(snapshot, digest);
+        try (var document = new XWPFDocument(new ByteArrayInputStream(word));
+             var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains(snapshot, digest);
+            var properties = document.getProperties().getCustomProperties();
+            assertThat(properties.getProperty("taxonomy.snapshot.id").getLpwstr()).isEqualTo(snapshot);
+            assertThat(properties.getProperty("taxonomy.graph.sha256").getLpwstr()).isEqualTo(digest);
+        }
+    }
+
     public static Map<String, Object> verify(JsonNode projection, Map<String, byte[]> artifacts,
                                             Path output, boolean render) throws Exception {
         String snapshot = projection.path("snapshotId").asText();

@@ -157,6 +157,8 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         configureCoreProperties(document, report);
         var options = report.scope().options();
         if (options.usesBriefLayout()) {
+            if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null)
+                writer.properties(report.architecture());
             if (!options.includes(DecisionReportOptions.Section.TITLE_PAGE)) {
                 writer.heading(report.title(), 0, null);
                 writer.requirementParagraphs(report.requirement());

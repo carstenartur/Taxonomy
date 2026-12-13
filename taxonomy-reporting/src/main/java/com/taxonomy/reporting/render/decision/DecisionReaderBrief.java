@@ -90,8 +90,8 @@ final class DecisionReaderBrief {
         });
         addGroup(result, de ? "Vorgeschlagene Katalogbeiträge" : "Proposed catalogue contributions", contributions, de);
 
-        if (report.scope().options().includes(Section.ARCHITECTURE) && report.architecture() != null) {
-            var architecture = report.architecture();
+        var architecture = report.scope().options().includes(Section.ARCHITECTURE) ? report.architecture() : null;
+        if (architecture != null) {
             var elements = new LinkedHashSet<String>();
             architecture.elements().stream().filter(element -> !element.container())
                     .forEach(element -> {
@@ -151,6 +151,7 @@ final class DecisionReaderBrief {
         var meta = report.metadata();
         provenance.add(labels.generatedAt() + ": " + meta.generatedAt() + " · " + labels.generatedBy() + ": " + meta.generatedBy());
         if (meta.analysisSnapshotId() != null) provenance.add(labels.analysisSnapshot() + ": " + meta.analysisSnapshotId());
+        if (architecture != null) provenance.add(labels.graphDigest() + ": " + architecture.evidence().graphSha256());
         if (meta.requirementVersionNumber() != null) provenance.add(labels.requirementVersion() + ": " + meta.requirementVersionNumber());
         if (meta.analysisModel() != null) provenance.add(labels.analysisModel() + ": " + labels.modelName(meta.analysisModel()));
         if (meta.taxonomyBuildCommit() != null) provenance.add(labels.buildCommit() + ": " + meta.taxonomyBuildCommit());

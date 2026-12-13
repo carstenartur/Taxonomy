@@ -361,7 +361,7 @@ class ScenarioArchitectureAcceptanceTest {
             var artifacts = new LinkedHashMap<String, byte[]>();
             var graphHashes = new HashSet<String>();
             for (String format : List.of("svg", "pdf", "archimate.xml", "archimate.zip", "vsdx", "visio.zip")) {
-                var response = request("GET", workbenchPath + "." + format, null, 200);
+                var response = request("GET", workbenchPath + "." + format + (format.equals("pdf") ? "?profile=FULL" : ""), null, 200);
                 String file = "architecture." + format;
                 artifacts.put(file, response.body());
                 Files.write(output.resolve(file), response.body());
@@ -375,7 +375,7 @@ class ScenarioArchitectureAcceptanceTest {
             assertThat(graphHashes).hasSize(1);
             var wordHashes = new HashSet<String>();
             for (String format : List.of("html", "docx", "json")) {
-                var response = request("GET", snapshotPath + "/decision-report/" + format + "?language=en", null, 200);
+                var response = request("GET", snapshotPath + "/decision-report/" + format + "?language=en&profile=FULL", null, 200);
                 if (format.equals("docx")) {
                     assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(snapshotId);
                     wordHashes.add(response.headers().firstValue("X-Taxonomy-Graph-SHA256").orElseThrow());
@@ -387,6 +387,10 @@ class ScenarioArchitectureAcceptanceTest {
             // Exercise every registered diagram adapter with the same real generated graph.
             // These SPI calls avoid the legacy endpoints' deliberate re-analysis of a requirement.
             var diagram = json.treeToValue(projection.get("diagram"), DiagramModel.class);
+            // The unconfigured recipient download must identify the same snapshot and graph as the full report.
+            var briefWord = request("GET", snapshotPath + "/decision-report/docx?language=en", null, 200);
+            var briefHtml = request("GET", snapshotPath + "/decision-report/html?language=en", null, 200);
+            ScenarioExportQa.verifyDecisionBrief(briefWord.body(), briefHtml.body(), snapshotId, diagram);
             assertThat(exportFormats.listDescriptors()).extracting(descriptor -> descriptor.id())
                     .containsExactlyInAnyOrder("archimate", "visio", "svg", "mermaid", "structurizr", "sparx");
             for (var descriptor : exportFormats.listDescriptors()) {
@@ -403,7 +407,7 @@ class ScenarioArchitectureAcceptanceTest {
                 artifacts.put(file, response.body());
                 Files.write(output.resolve(file), response.body());
             }
-            var wordResponse = request("GET", snapshotPath + "/architecture-report/docx?language=en", null, 200);
+            var wordResponse = request("GET", snapshotPath + "/architecture-report/docx?language=en&profile=FULL", null, 200);
             assertThat(wordResponse.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(snapshotId);
             wordHashes.add(wordResponse.headers().firstValue("X-Taxonomy-Graph-SHA256").orElseThrow());
             assertThat(wordHashes).hasSize(1);
