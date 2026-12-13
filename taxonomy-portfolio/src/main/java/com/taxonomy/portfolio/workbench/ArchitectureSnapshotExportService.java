@@ -135,7 +135,7 @@ public class ArchitectureSnapshotExportService {
                 context);
         verifyExactCoordinates(projectId, requestedSnapshotId, projection);
 
-        DiagramModel canonicalDiagram = freeze(projection.diagram(), FunctionalExchange.available(projection.functionalDesign(), projection.requirementText()));
+        DiagramModel canonicalDiagram = freeze(projection, ArchitectureWorkbenchService.diagramLocale(projection, language));
         String graphFingerprint = fingerprint(canonicalDiagram);
         byte[] content = serialize(canonicalDiagram, format, projection, graphFingerprint, username, language);
         if (content == null || content.length == 0) {
@@ -290,7 +290,8 @@ public class ArchitectureSnapshotExportService {
         }
     }
 
-    private static DiagramModel freeze(DiagramModel diagram, boolean hasDesign) {
+    private static DiagramModel freeze(Projection projection, java.util.Locale locale) {
+        DiagramModel diagram = projection.diagram();
         if (diagram == null
                 || diagram.nodes() == null
                 || diagram.edges() == null
@@ -298,7 +299,7 @@ public class ArchitectureSnapshotExportService {
             throw PortfolioException.conflict(
                     "The selected snapshot has no complete canonical diagram");
         }
-        if (diagram.nodes().isEmpty() && !hasDesign) {
+        if (diagram.nodes().isEmpty() && !FunctionalExchange.available(projection.functionalDesign(), projection.requirementText())) {
             throw PortfolioException.conflict(
                     "The selected snapshot has no exportable architecture elements");
         }
@@ -308,7 +309,7 @@ public class ArchitectureSnapshotExportService {
                     "The selected snapshot contains an incomplete canonical graph");
         }
         return new DiagramModel(
-                diagram.title(),
+                projection.displayTitle(diagram.title(), locale),
                 List.copyOf(diagram.nodes()),
                 List.copyOf(diagram.edges()),
                 diagram.layout());

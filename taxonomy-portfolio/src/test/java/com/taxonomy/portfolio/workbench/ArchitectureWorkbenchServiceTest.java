@@ -340,8 +340,9 @@ class ArchitectureWorkbenchServiceTest {
     }
 
     @Test
-    void frozenPartialCoverageIsLocalizedForSvgAndPdfWithoutChangingTheCanonicalGraph() throws Exception {
+    void frozenPartialCoverageIsLocalizedForSvgPdfAndNativeExchangeWithoutChangingTheCanonicalGraph() throws Exception {
         var snapshot = snapshotWithArchitecture();
+        snapshot.analysis().getArchitectureView().getIncludedRelationships().getFirst().setRelationType("REALIZES");
         snapshot.analysis().setStatus("PARTIAL");
         var assessment = new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(
                 com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN, (Double) null, null,
@@ -360,6 +361,26 @@ class ArchitectureWorkbenchServiceTest {
         try (var document = Loader.loadPDF(service.renderPdf(projection, java.util.Locale.GERMAN))) {
             assertThat(document.getDocumentInformation().getTitle()).isEqualTo(projection.requirementTitle());
             assertThat(new PDFTextStripper().getText(document).replaceAll("\\s+", " ")).contains(german.title());
+        }
+        var exports = new ArchitectureSnapshotExportService(service,
+                new com.taxonomy.architecture.export.CanonicalDiagramExportService(
+                        new com.taxonomy.export.VisioDiagramService(), new com.taxonomy.export.VisioPackageBuilder(),
+                        new com.taxonomy.export.ArchiMateDiagramService(), new com.taxonomy.archimate.exchange.ArchiMateXmlExporter()));
+        var xml = exports.exportArchiMate(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT, java.util.Locale.GERMAN);
+        var vsdx = exports.exportVisio(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT, java.util.Locale.GERMAN);
+        var original = exports.exportArchiMate(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT, java.util.Locale.ENGLISH);
+        assertThat(xml.canonicalGraphSha256()).isEqualTo(vsdx.canonicalGraphSha256()).isEqualTo(original.canonicalGraphSha256());
+        assertThat(new String(xml.content(), java.nio.charset.StandardCharsets.UTF_8)).contains(german.title());
+        assertThat(new String(original.content(), java.nio.charset.StandardCharsets.UTF_8)).contains(english);
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(vsdx.content()))) {
+            String pages = null;
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if ("visio/pages/pages.xml".equals(entry.getName())) {
+                    pages = new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                    break;
+                }
+            }
+            assertThat(pages).contains(german.title()).doesNotContain("unassessed, including");
         }
         assertThat(projection.diagram().title()).isEqualTo(english);
     }

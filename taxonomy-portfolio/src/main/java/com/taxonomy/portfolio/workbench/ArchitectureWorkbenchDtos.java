@@ -149,15 +149,21 @@ public final class ArchitectureWorkbenchDtos {
                     exportProvenance == null ? null : exportProvenance.repositoryId());
         }
 
-        DiagramScene displayScene(java.util.Locale locale) {
-            if (scene == null || assessmentSource == null || locale == null || !"de".equals(locale.getLanguage())) return scene;
-            String title = scene.title();
+        /** Only translate the generated coverage suffix. The author's title belongs to the saved graph. */
+        String displayTitle(String title, java.util.Locale locale) {
+            if (assessmentSource == null || locale == null || !"de".equals(locale.getLanguage())) return title;
             var coverage = assessmentSource.coverage();
             if (title != null && coverage != null && coverage.hasOpenEvaluations()) {
                 String generated = com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, false);
                 if (title.endsWith(generated)) title = title.substring(0, title.length() - generated.length())
                         + com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, true);
             }
+            return title;
+        }
+
+        DiagramScene displayScene(java.util.Locale locale) {
+            if (scene == null || assessmentSource == null || locale == null || !"de".equals(locale.getLanguage())) return scene;
+            String title = displayTitle(scene.title(), locale);
             var titles = assessmentSource.germanTitles();
             if (titles.isEmpty() && java.util.Objects.equals(title, scene.title())) return scene;
             var nodes = titles.isEmpty() ? scene.nodes() : scene.nodes().stream()
