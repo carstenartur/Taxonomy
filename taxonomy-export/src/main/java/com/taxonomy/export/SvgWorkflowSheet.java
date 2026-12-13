@@ -146,13 +146,21 @@ final class SvgWorkflowSheet {
             text(svg, x + 16, baseline, "start", SIZE, true, accent, line);
             baseline += LEADING;
         }
+        // A multiline handoff is one tab stop. On step cards only the source citation is a link.
+        boolean handoff = card.target() != null && card.title().isEmpty();
+        if (handoff) link(svg, card.target());
         for (String line : card.lines()) {
-            boolean link = card.target() != null && (card.title().isEmpty() || line.startsWith(language.text("Source Q", "Quelle Q")));
-            if (link) svg.append("<a xlink:href=\"#").append(card.target()).append("\" text-decoration=\"underline\">");
-            text(svg, x + 16, baseline, "start", SIZE, false, link ? accent : theme.canvasText(INK), line);
-            if (link) svg.append("</a>");
+            boolean citation = !handoff && card.target() != null && line.startsWith(language.text("Source Q", "Quelle Q"));
+            if (citation) link(svg, card.target());
+            text(svg, x + 16, baseline, "start", SIZE, false, handoff || citation ? accent : theme.canvasText(INK), line);
+            if (citation) svg.append("</a>");
             baseline += LEADING;
         }
+        if (handoff) svg.append("</a>");
         svg.append("</g>\n");
+    }
+
+    private static void link(StringBuilder svg, String target) {
+        svg.append("<a xlink:href=\"#").append(target).append("\" text-decoration=\"underline\">");
     }
 }
