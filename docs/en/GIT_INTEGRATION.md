@@ -7,6 +7,7 @@ The Taxonomy Architecture Analyzer uses **JGit** to provide full Git version con
 ## Table of Contents
 
 - [Overview](#overview)
+- [Open an architecture file from GitHub](#open-an-architecture-file-from-github)
 - [Data Model Layers](#data-model-layers)
 - [Repository Architecture](#repository-architecture)
 - [Branching](#branching)
@@ -48,6 +49,59 @@ The Git state is exposed through the UI status bar and REST API, allowing you to
 ![Context bar](../images/44-context-bar.png)
 
 ---
+
+## Open an architecture file from GitHub
+
+Select the local architecture you want to work with, open **View → Model source
+(DSL)**, and choose **Open from GitHub…**. You need owner or maintainer access to
+that local architecture. The dialog reads one file without configuring repository
+synchronization or creating a local version.
+
+Enter the source as three separate values:
+
+| Field | Example | Meaning |
+|---|---|---|
+| Repository URL | `https://github.com/example/architecture-reference` | The GitHub repository, without `/blob/`, credentials, query parameters or a filename. |
+| Branch, tag or full commit SHA | `refs/heads/feature/review` | The complete ref. Branch names containing `/` stay in this field. Use `refs/heads/` or `refs/tags/` to disambiguate a name. |
+| File path within the repository | `architecture/architecture.taxdsl` | The exact relative path, including any directories below the repository root. |
+
+The example URL is illustrative. Choose **Preview file**, then review the contents,
+resolved source commit and SHA-256. A moved branch does not change this already
+downloaded preview. **Load into editor** copies that preview into the DSL editor.
+If the editor already contains text, first select the explicit replacement
+confirmation. A changed editor document or selected architecture invalidates the
+preview; load another preview before accepting it. Closing the dialog discards its
+downloaded contents.
+
+After loading, the source commit, path and hash remain visible as provenance **at
+load time**. They describe the original source file, not later edits. Use **Parse**
+or **Validate** to check the loaded DSL. The existing **Commit** and
+**Materialize** commands remain separate, explicit operations with their existing
+scope and access rules. This workflow does not push changes back to GitHub.
+
+Only a regular UTF-8 file of up to 4 MiB is loaded. Includes, companion files,
+submodules and symbolic links are not followed. Select a self-contained `.taxdsl`
+document; opening a repository's README does not turn it into an architecture.
+
+### Private repositories
+
+Access uses the existing **server-side credentials of the selected local
+architecture**. Ask the administrator to configure the repository-specific
+`taxonomy.dsl.git.remotes.<repositoryId>.username` and `.token` secrets and bind
+them to the intended GitHub repository with `.url` (or its existing `externalUrl`
+metadata). Keep secrets in the deployment's secret configuration. There is no
+token field in the dialog, and credentials must not be put into a URL.
+
+Opening a file does not configure a whole-repository remote or change its topology.
+Unconfigured public repositories can be read anonymously. For a private repository,
+an unavailable file may indicate missing credentials or insufficient GitHub access
+as well as an incorrect repository, ref or path. The dialog reports these cases
+without revealing upstream responses or credential values.
+
+The read-only API is `POST /api/workspace/external/document/preview`, with JSON
+`{repositoryId, remoteUrl, ref, path}`. Its result includes `dsl`, the source
+selection, `resolvedCommit`, `sha256`, `bytes` and `credentialConfigured`. It does
+not create a commit or materialize the document.
 
 ## Data Model Layers
 

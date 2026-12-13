@@ -34,6 +34,7 @@
 
     function setEditorContent(text, preserveReadingState) {
         var view = window.dslCmView;
+        window.TaxonomyDslExternal?.clearProvenance();
         if (view && window.dslReadingTools) {
             window.dslReadingTools.replaceDocument(text, { preserve: preserveReadingState === true });
         } else if (view) {
@@ -173,6 +174,34 @@
         return JSON.stringify([runtime?.workspaceId, runtime?.analysisGeneration,
             context?.branch, context?.commitId, branchSelect?.value, selectedProject()]);
     }
+
+    // An external preview is a read. Its explicit acceptance may replace only
+    // the same editor document in the same selected architecture. Existing
+    // in-flight reads must not replace the accepted text afterwards.
+    function externalTarget() {
+        var view = window.dslCmView, project = selectedProject();
+        if (!view || textSuspended || !project.repositoryId) return null;
+        return {repositoryId: project.repositoryId, branch: project.branch,
+            view: view, document: view.state.doc, scope: editorScope(), request: textRequest};
+    }
+    function externalTargetCurrent(target) {
+        return Boolean(target && !textSuspended && target.view === window.dslCmView
+            && target.document === target.view.state.doc && target.scope === editorScope()
+            && target.request === textRequest);
+    }
+    window.TaxonomyDslEditor = Object.freeze({
+        externalTarget: externalTarget,
+        externalTargetCurrent: externalTargetCurrent,
+        acceptExternal: function (target, text) {
+            if (!externalTargetCurrent(target) || typeof text !== 'string' || !text.trim()) return false;
+            textRequest++;
+            if (textAbort) textAbort.abort();
+            textAbort = null;
+            setEditorContent(text, false);
+            showStatus(t('dsl.external.loaded'), 'success');
+            return true;
+        }
+    });
 
     function sessionInitialization() {
         if (window.TaxonomyAnalysisSession?.whenInitialized) return window.TaxonomyAnalysisSession.whenInitialized();

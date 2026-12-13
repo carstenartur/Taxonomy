@@ -113,4 +113,25 @@ class ExternalGitCredentialsTest {
         ExternalGitCredentials.none().configure(transport);
         verifyNoInteractions(transport);
     }
+
+    @Test
+    void githubHttpCredentialsStayRepositoryScopedAndRejectOtherDestinations() {
+        var credentials = new ExternalGitCredentials("oauth2", "fixture-primary",
+                new MockEnvironment().withProperty("taxonomy.dsl.git.remotes.secondary.token", "fixture-secondary"));
+        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://api.github.com/repos/example/fixture/git/ref/heads/main"));
+        credentials.configureGitHub(request, "secondary", false);
+        assertEquals("Bearer fixture-secondary", request.build().headers().firstValue("Authorization").orElseThrow());
+        var other = java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://other.invalid/repos/example/fixture"));
+        assertThrows(IllegalArgumentException.class, () -> credentials.configureGitHub(other, "secondary", false));
+        assertTrue(other.build().headers().firstValue("Authorization").isEmpty());
+    }
+
+    @Test
+    void invalidHttpTokenIsRejectedWithoutIncludingItsValueInTheException() {
+        var credentials = new ExternalGitCredentials("oauth2", "fixture-secret\r\n");
+        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://api.github.com/repos/example/fixture/git/ref/heads/main"));
+        var failure = assertThrows(IllegalArgumentException.class, () -> credentials.configureGitHub(request, "primary", true));
+        assertFalse(failure.getMessage().contains("fixture-secret"));
+        assertTrue(request.build().headers().firstValue("Authorization").isEmpty());
+    }
 }

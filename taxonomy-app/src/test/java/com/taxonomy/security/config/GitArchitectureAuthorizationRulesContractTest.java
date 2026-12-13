@@ -55,6 +55,17 @@ class GitArchitectureAuthorizationRulesContractTest {
         }
     }
 
+    @Test
+    void githubDocumentPreviewUsesReadCapabilityWhileRepositoryMaintenanceIsCheckedByTheService() {
+        var rule = ApiAccessPolicy.resolve("POST", "/api/workspace/external/document/preview");
+        assertThat(ApiAccessPolicy.authorize(local("ROLE_USER"), rule)).isTrue();
+        assertThat(ApiAccessPolicy.authorize(local("ROLE_ARCHITECT"), rule)).isTrue();
+        assertThat(ApiAccessPolicy.authorize(null, rule)).isFalse();
+        assertThat(ApiAccessPolicy.authorize(bearer("ROLE_USER"), rule)).isFalse();
+        assertThat(ApiAccessPolicy.authorize(bearer("ROLE_USER", "SCOPE_architecture:read"), rule)).isTrue();
+        assertThat(ApiAccessPolicy.authorize(local("ROLE_USER"), ApiAccessPolicy.resolve("PUT", "/api/workspace/external/document/preview"))).isFalse();
+    }
+
     private static UsernamePasswordAuthenticationToken local(String... authorities) {
         return UsernamePasswordAuthenticationToken.authenticated("architect", "unused", authorities(authorities));
     }

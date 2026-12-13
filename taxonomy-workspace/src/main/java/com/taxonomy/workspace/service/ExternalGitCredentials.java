@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+import java.net.http.HttpRequest;
+
 /**
  * Write-only deployment credentials scoped to configured external Git repositories.
  *
@@ -56,6 +58,33 @@ public class ExternalGitCredentials {
 
     public boolean isConfigured(String repositoryId, boolean primary) {
         return scoped(repositoryId, primary).isConfigured();
+    }
+
+    /** Optional deployment binding for document reads, independent of whole-repository sync. */
+    public String documentRemoteUrl(String repositoryId) {
+        return environment == null || repositoryId == null ? null
+                : environment.getProperty("taxonomy.dsl.git.remotes." + repositoryId + ".url");
+    }
+
+    /**
+     * Attach a selected repository's secret to the fixed GitHub API transport only.
+     * The caller must first verify the repository URL binding. No token accessor is exposed.
+     */
+    void configureGitHub(HttpRequest.Builder request, String repositoryId, boolean primary) {
+        var uri = request.build().uri();
+        if (!"https".equals(uri.getScheme()) || !"api.github.com".equals(uri.getHost())
+                || uri.getRawUserInfo() != null || uri.getPort() != -1) {
+            throw new IllegalArgumentException("GitHub credentials require the fixed HTTPS API endpoint");
+        }
+        var selected = scoped(repositoryId, primary);
+        if (selected.isConfigured()) {
+            // Header values cannot contain whitespace/control characters. Never put the bad
+            // value (or HttpRequest.Builder's exception containing it) into diagnostics.
+            if (selected.token.codePoints().anyMatch(c -> c <= 32 || c >= 127)) {
+                throw new IllegalArgumentException("The configured GitHub credential is not a valid HTTP token");
+            }
+            request.header("Authorization", "Bearer " + selected.token);
+        }
     }
 
     private ExternalGitCredentials scoped(String repositoryId, boolean primary) {
