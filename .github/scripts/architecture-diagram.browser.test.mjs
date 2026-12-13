@@ -510,34 +510,38 @@ async function bootstrapStyles() {
     return execFileSync('unzip', ['-p', archive, 'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'], {encoding:'utf8'});
 }
 
+async function prepareEmbeddedDesign(page) {
+    await (await page.addStyleTag({content:await bootstrapStyles()})).evaluate(style => document.head.prepend(style));
+    await page.addScriptTag({path:path.join(resources, 'static/js/functional-design.js')});
+    await page.evaluate(() => {
+        const workspace = document.getElementById('architectureWorkspace');
+        const source = document.createElement('section');
+        source.id = 'architectureSnapshotSource';
+        source.className = 'architecture-snapshot-surface';
+        workspace.append(source);
+        source.append(document.querySelector('.architecture-snapshot-content'));
+        const grid = source.querySelector('.workbench-grid');
+        grid.style.setProperty('--architecture-snapshot-height', '60vh');
+        source.querySelector('.workbench-detail-panel').append(document.getElementById('architectureStatus'));
+        const original = window.snapshotData;
+        window.snapshotData = context => {
+            const data = original(context);
+            if (context.snapshotId === 'legacy') return data;
+            const text = 'The office receives the document.';
+            data.requirementText = text;
+            data.functionalDesign = {status:'PARTIAL', steps:[{id:'S1', actor:'office', action:'Receive', object:'document',
+                kind:'FUNCTION', source:{start:0,end:text.length,exactText:text}}], transfers:[], gaps:['Name the sender.']};
+            return data;
+        };
+    });
+}
+
 test('embedded snapshot fits every header and node with an expanded design, a collapsed design and a legacy snapshot', async () => {
     const page = await snapshotFixture('en', null, false);
     try {
-        await (await page.addStyleTag({content:await bootstrapStyles()})).evaluate(style => document.head.prepend(style));
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.addScriptTag({path:path.join(resources, 'static/js/functional-design.js')});
-        await page.evaluate(() => {
-            const workspace = document.getElementById('architectureWorkspace');
-            const source = document.createElement('section');
-            source.id = 'architectureSnapshotSource';
-            source.className = 'architecture-snapshot-surface';
-            workspace.append(source);
-            source.append(document.querySelector('.architecture-snapshot-content'));
-            const grid = source.querySelector('.workbench-grid');
-            grid.style.setProperty('--architecture-snapshot-height', '60vh');
-            source.querySelector('.workbench-detail-panel').append(document.getElementById('architectureStatus'));
-            const original = window.snapshotData;
-            window.snapshotData = context => {
-                const data = original(context);
-                if (context.snapshotId === 'legacy') return data;
-                const text = 'The office receives the document.';
-                data.requirementText = text;
-                data.functionalDesign = {status:'PARTIAL', steps:[{id:'S1', actor:'office', action:'Receive', object:'document',
-                    kind:'FUNCTION', source:{start:0,end:text.length,exactText:text}}], transfers:[], gaps:['Name the sender.']};
-                return data;
-            };
-        });
+        await prepareEmbeddedDesign(page);
         for (const width of [1366, 1024, 390]) {
             await page.setViewportSize({width,height:768});
             for (const state of ['expanded','collapsed','legacy']) {
@@ -894,6 +898,44 @@ test('responsive panel reordering preserves native input selection in the refere
             start: node.selectionStart, end: node.selectionEnd })), { focused: true, start: 0, end: 6 });
         await page.keyboard.type('new');
         assert.equal(await input.inputValue(), 'new search query');
+    } finally { await page.close(); }
+});
+
+test('native fullscreen leaves the diagram and exit control reachable with the functional design open', async () => {
+    const page = await snapshotFixture('en', null, false);
+    try {
+        await page.setViewportSize({width:1600, height:957});
+        await prepareEmbeddedDesign(page);
+        await snapshotInResponsivePanels(page);
+        await page.evaluate(async () => {
+            await snapshotAdapter.activate(sourceA);
+            window.changes = [];
+            document.addEventListener('fullscreenchange', event => changes.push({
+                trusted:event.isTrusted, active:document.fullscreenElement?.id || null
+            }));
+        });
+        const design = page.locator('#functionalDesign');
+        assert.equal(await design.evaluate(el => el.open), true);
+        const toggle = page.locator('#fullscreenArchitecture');
+        await toggle.click();
+        await page.waitForFunction(() => changes.length && document.fullscreenElement?.id === 'architectureWorkbench');
+        // Real fullscreen changed a 1600 × 957 content area to 800 × 544 in the browser walkthrough.
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setDeviceMetricsOverride', {width:800, height:544, deviceScaleFactor:1, mobile:false});
+        await page.waitForFunction(() => innerWidth === 800 && innerHeight === 544);
+        for (const id of ['fullscreenArchitecture', 'architectureCanvasShell']) {
+            const box = await page.locator('#' + id).boundingBox();
+            assert.ok(box && box.width > 0 && box.height > 0 && box.x >= 0 && box.y >= 0
+                && box.x + box.width <= 800 && box.y + box.height <= 544, id + ' is clipped: ' + JSON.stringify(box));
+        }
+        await toggle.click();
+        await page.waitForFunction(() => changes.length >= 2 && !document.fullscreenElement);
+        assert.deepEqual(await page.evaluate(() => changes), [
+            {trusted:true, active:'architectureWorkbench'}, {trusted:true, active:null}
+        ]);
+        assert.equal(await design.isVisible(), true);
+        assert.equal(await design.evaluate(el => el.open), true);
+        assert.equal(await page.locator('#functionalStep').inputValue(), 'S1');
     } finally { await page.close(); }
 });
 

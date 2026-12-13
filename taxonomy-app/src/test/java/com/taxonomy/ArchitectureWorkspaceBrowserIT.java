@@ -455,9 +455,12 @@ class ArchitectureWorkspaceBrowserIT {
                 const r=document.querySelector('#architectureExportOptions .workbench-export-content').getBoundingClientRect();
                 return r.left>=0 && r.right<=innerWidth;
                 """)).as("Embedded snapshot exports stay inside the viewport").isEqualTo(true);
+        var profile = disclosure.findElement(By.id("workbenchReportProfile"));
+        assertThat(profile.findElements(By.tagName("option"))).extracting(option -> option.getDomAttribute("value"))
+                .containsExactly("STANDARD", "FULL");
         var controls = disclosure.findElements(By.cssSelector(":is(select, input, button):enabled"));
         assertThat(controls).extracting(control -> control.getDomAttribute("id")).containsExactly(
-                "workbenchDocumentLanguage", "downloadArchitectureSvg", "downloadArchitecturePdf",
+                "workbenchDocumentLanguage", "workbenchReportProfile", "downloadArchitectureSvg", "downloadArchitecturePdf",
                 "downloadArchitectureExcel", "downloadArchitectureCsv", "downloadArchitectureWord",
                 "downloadDecisionWord", "sourceCoverageCheckpoint", "downloadSourceCoverage",
                 "downloadArchitectureArchiMate", "downloadArchitectureVisio");

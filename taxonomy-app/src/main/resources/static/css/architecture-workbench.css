@@ -803,7 +803,14 @@
 .functional-links li > * { margin-inline-end: .5rem; margin-block-end: .25rem; }
 .functional-design mark:focus { outline: 2px solid var(--workbench-focus); }
 @media screen {
-    .architecture-snapshot-surface .architecture-workbench:has(> .functional-design:not([hidden])) {
+    /* Fullscreen is for the diagram. A narrow, expanded design would push the
+       toolbar beyond the viewport. Keep its selection and disclosure state for exit. */
+    .architecture-snapshot-surface .architecture-workbench:fullscreen > .functional-design { display: none; }
+    .architecture-snapshot-surface .architecture-workbench:fullscreen {
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    .architecture-snapshot-surface .architecture-workbench:fullscreen > .architecture-canvas-shell { min-height: 0; }
+    .architecture-snapshot-surface .architecture-workbench:not(:fullscreen):has(> .functional-design:not([hidden])) {
         grid-template-rows: auto auto minmax(var(--snapshot-canvas-min-height, 0px), 1fr);
     }
     .functional-design[open] { max-height: 48dvh; overflow-y: auto; }
