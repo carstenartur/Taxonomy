@@ -66,7 +66,7 @@ class FunctionalExchangeAcceptanceTest {
             assertThat(text(bundle, "functional-design.taxdsl")).isEqualTo(FunctionalDesignDsl.render(
                     p.functionalDesign(), ORIGINAL, "abc", "R-1", p.requirementTitle()));
             assertThat(text(bundle, "index.html")).contains("Fachliche Übergaben", "Verbot", "S3", "href=\"#S2\"",
-                    "Quelle Q1", "href=\"#Q1\"", "&lt;script&gt;", ORIGINAL).doesNotContain("<script>", "PRIVATE_WARNING");
+                    "Quelle Q1", "href=\"#Q1\"", "&lt;script&gt;", ORIGINAL).doesNotContain("<script>", "PRIVATE_WARNING", "R-1 · R-1");
         }
         assertThat(text(xml, "index.html")).contains("href=\"model.archimate.xml\"");
         assertThat(text(drawing, "index.html")).contains("href=\"diagram.vsdx\"");
@@ -92,7 +92,7 @@ class FunctionalExchangeAcceptanceTest {
                 List.of("Review <script>alert(1)</script> & others"), List.of(spans.get(2)));
         var graph = new DiagramModel("File", List.of(), List.of(), new DiagramLayout("LR", false));
         var scene = new DiagramScene("File", 0, 0, "LR", List.of(), List.of());
-        return new Projection(4L, "P", "Project", 1L, "R-1", "File & receipt", text, "abc", AnalysisStatus.PARTIAL,
+        return new Projection(4L, "P", "Project", 1L, "R-1", "R-1", text, "abc", AnalysisStatus.PARTIAL,
                 Instant.EPOCH, "local", "model", "w", "review", "abcd1234", graph, scene, Map.of(), Map.of(),
                 List.of("PRIVATE_WARNING"), null, null, null, Map.of(), null, Map.of(), design);
     }

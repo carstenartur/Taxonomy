@@ -92,6 +92,50 @@ class DecisionRequirementEvidenceReportTest {
     }
 
     @Test
+    void explicitCatalogueSelectionRetainsTheRequirementWorkflowInBothDecisionTables() throws Exception {
+        var base = ReportPresentationRegressionTest.report("de");
+        var source = new SourceSpan(0, base.requirement().length(), base.requirement());
+        var design = new FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(base.requirement()),
+                FunctionalDesign.Status.PROPOSED, List.of(
+                        new FunctionalDesign.Step("S1", "", "Antragsteller", "Entscheidung beantragen", "decision",
+                                "", "beantragt", "", RequirementDuty.Kind.FUNCTION, source),
+                        new FunctionalDesign.Step("S2", "", "Prüfstelle", "Antrag prüfen", "decision",
+                                "beantragt", "", "", RequirementDuty.Kind.FUNCTION, source)),
+                List.of(new FunctionalDesign.Transfer("S1", "S2", "decision", "beantragt", source)), List.of(), List.of());
+        var graph = new DiagramModel("Auswahl", List.of(new DiagramNode("CP-1", "Auswahl", "CP", 1, true, 1)),
+                List.of(), new com.taxonomy.diagram.DiagramLayout("LR", false));
+        var evidence = new ArchitectureReportDocument.SnapshotEvidence(1L, 2L, 3L, 4, "fixture-snapshot",
+                "fixture-repository", "fixture-workspace", "fixture-branch", "a".repeat(40), "MOCK", "fixture-model",
+                "fixture-taxonomy", ArchitectureReportDocument.graphSha256(graph));
+        var architecture = ArchitectureReportDocuments.from("Auswahl", "de", base.requirement(), "", "", List.of(),
+                graph, new LayeredDiagramLayoutService().layout(graph), null, evidence, design);
+        var options = new DecisionReportOptions(DecisionReportOptions.Profile.FULL, java.util.Set.of("CP"), null, null, null);
+        var report = base.withArchitecture(architecture).withScope(base.scope().withOptions(options));
+        var context = ReportRenderContext.ofPayload(report);
+        var csv = new String(new DecisionEvidenceTable(false).render(context).bytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).contains("functional_transfer", "source_requirement", "CP-1", "Antrag prüfen", design.sourceSha256())
+                .doesNotContain("CI-1151");
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new ByteArrayInputStream(new DecisionEvidenceTable(true).render(context).bytes()))) {
+            var review = workbook.getSheetAt(workbook.getActiveSheetIndex());
+            assertThat(review.getSheetName()).isEqualTo("Prüfübersicht");
+            assertThat(review.getRow(2).getCell(1).toString()).isEqualTo("CP");
+            var transfer = review.getRow(3);
+            assertThat(transfer.getCell(0).toString()).contains("S1 → S2");
+            var link = new org.apache.poi.ss.util.CellReference(transfer.getCell(3).getHyperlink().getAddress());
+            assertThat(link.getSheetName()).isEqualTo("Requirement trace");
+            var row = workbook.getSheet(link.getSheetName()).getRow(link.getRow());
+            assertThat(row.getCell(0).toString()).isEqualTo("functional_transfer");
+            assertThat(row.getCell(link.getCol()).toString()).isEqualTo(base.requirement());
+        }
+        var summary = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, java.util.Set.of("CP"), null, null,
+                java.util.Set.of(DecisionReportOptions.Section.SUMMARY));
+        var restricted = ReportRenderContext.ofPayload(report.withScope(report.scope().withOptions(summary)));
+        assertThat(new String(new DecisionEvidenceTable(false).render(restricted).bytes(), java.nio.charset.StandardCharsets.UTF_8))
+                .doesNotContain("functional_transfer", "source_requirement", "Antrag prüfen");
+    }
+
+    @Test
     void generatedContributionIsLocalizedAndItsIdenticalSecondCopyIsOmitted() {
         String generated = "Requirement-scoped contribution: Inhalt abrufen.";
         var labels = new DecisionReportLabels("de");

@@ -5,6 +5,10 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.taxonomy.diagram.DiagramLayout;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.export.VisioDiagramService;
 import com.taxonomy.export.VisioPackageBuilder;
@@ -34,6 +38,37 @@ class DecisionRationaleVisioCompletenessTest {
     private static final String SNAPSHOT = "3fdc9743-6db0-4147-b59c-cb59e531292b";
     private static final String RECORDED_STOP = "RELATION_SEARCH_PARTIAL: 837/3722 evaluation attempts; "
             + "483 unfinished search batches. TIME_LIMIT: completed evidence retained; no further model evaluations.";
+
+    @Test
+    void workflowAppearsOnlyWithAnExplicitArchitectureAppendixForTheWholeRequirement() throws Exception {
+        var base = report("de", "SUCCESS", ReportStatus.FINAL, true, true, true, List.of());
+        var original = base.requirement();
+        var design = new FunctionalDesign(StableIdentityHash.sha256(original), FunctionalDesign.Status.PROPOSED,
+                List.of(new FunctionalDesign.Step("S1", "", "", "Fachschritt prüfen", "", "", "", "",
+                        RequirementDuty.Kind.FUNCTION, new SourceSpan(0, original.length(), original))),
+                List.of(), List.of(), List.of());
+        var report = base.withArchitecture(base.architecture().withFunctionalDesign(design));
+        var included = render(report);
+        assertThat(String.join("\n", included.pageText())).contains("Fachentwurf und Belegstellen im Anhang",
+                "S1 · Funktion · Fachschritt prüfen");
+        assertThat(included.manifest().at("/authority/taxonomy.functionalSourceSha256/value").asText())
+                .isEqualTo(design.sourceSha256());
+        var withoutAppendix = new DecisionReportOptions(null, null, null, null, null, null,
+                new DecisionReportOptions.Visio(null, null, false, false));
+        var compact = render(report.withScope(report.scope().withOptions(withoutAppendix)));
+        assertThat(compact.pageText()).hasSize(2).allSatisfy(text ->
+                assertThat(text).contains("Anhang beim Export auswählen").doesNotContain("Fachschritt prüfen"));
+        assertThat(compact.manifest().toString()).doesNotContain("taxonomy.functionalCard", "Fachschritt prüfen");
+
+        var appendix = report.scope().options().visio();
+        var explicit = new DecisionReportOptions(null, java.util.Set.of("CP"), null, null, null, null, appendix);
+        var selected = render(report.withScope(report.scope().withOptions(explicit)));
+        assertThat(String.join("\n", selected.pageText())).contains("Fachschritt prüfen", "gesamte Anforderung");
+        var excluded = new DecisionReportOptions(null, null, null, null,
+                java.util.Set.of(DecisionReportOptions.Section.TREE), null, appendix);
+        var archive = render(report.withScope(report.scope().withOptions(excluded)));
+        assertThat(archive.manifest().toString()).doesNotContain("taxonomy.functionalCard", "Fachschritt prüfen", "Fachentwurf");
+    }
 
     @Test
     void defaultOpeningViewportContainsTheStatusBlockAndTheDrawing() throws Exception {

@@ -29,6 +29,8 @@ final class ArchitectureReviewSheet {
     private final DiagramModel graph;
     private final String snapshot;
     private final boolean de;
+    private final boolean showResponsibilities;
+    private final String reportRoots;
     private final Map<String, ArrayDeque<String>> addresses = new HashMap<>();
     private final Map<SourceSpan, String> sources = new HashMap<>();
     private final Map<String, CellStyle[]> styles = new HashMap<>();
@@ -37,7 +39,9 @@ final class ArchitectureReviewSheet {
     private int links;
 
     ArchitectureReviewSheet(FunctionalDesign design, List<RequirementDuty> duties, DiagramModel graph,
-                            String snapshot, boolean german) {
+                            String snapshot, boolean german, boolean showResponsibilities, String reportRoots) {
+        this.showResponsibilities = showResponsibilities;
+        this.reportRoots = reportRoots;
         this.design = design;
         this.duties = duties;
         this.graph = graph;
@@ -82,6 +86,9 @@ final class ArchitectureReviewSheet {
                 de ? "Vorgesehenes Verhalten. Betriebsnachweise gesondert prüfen. Quellen verlinken auf die Daten. [Beginn, Ende) zählt ab 0 in UTF-16."
                         : "Proposed behaviour. Verify operational evidence separately. Source links open the data. [Start, end) counts UTF-16 units from 0.",
                 de ? "Originaltext" : "Original text");
+        if (!reportRoots.isBlank()) entry(null, de ? "Berichtsauswahl" : "Report selection", reportRoots,
+                de ? "Die Auswahl begrenzt die Katalogelemente. Der Fachentwurf gilt für die gesamte Anforderung."
+                        : "The selection limits catalogue elements. The design covers the entire requirement.", "");
         for (String gap : design.gaps())
             entry("functional_gap", de ? "Offene Frage" : "Open question", gap, "", de ? "Fachentwurf" : "Functional design");
         for (var span : design.unassessedSources())
@@ -122,7 +129,7 @@ final class ArchitectureReviewSheet {
                 (de ? "Gerichtete Beziehungen · " : "Directed relationships · ") + graph.edges().size(), "");
         for (var node : nodes)
             entry("architecture_element", "Element", CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), de),
-                    node.responsibility() == null ? "" : label(de ? "Zuständig" : "Responsible", node.responsibility().name()), node.id());
+                    !showResponsibilities || node.responsibility() == null ? "" : label(de ? "Zuständig" : "Responsible", node.responsibility().name()), node.id());
         for (var edge : graph.edges())
             entry("architecture_relation", de ? "Beziehung" : "Relationship", edge.sourceId() + " → " + edge.targetId(),
                     join(DiagramPresentation.relationshipLabel(edge.relationType(), de),

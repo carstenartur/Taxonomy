@@ -95,7 +95,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                 if (hasDesign) tables.add(table(german ? "Quellen" : "Sources", FunctionalDesignTable.SOURCE_COLUMNS,
                         metadata, rows -> FunctionalDesignTable.sources(design, original, duties, rows)));
                 return workbookWithGlossary(tables, graph, german, register, original, metadata, hasDesign
-                        ? new ArchitectureReviewSheet(design, duties, graph, metadata.get("snapshot_id"), german) : null);
+                        ? new ArchitectureReviewSheet(design, duties, graph, metadata.get("snapshot_id"), german, true, "") : null);
             }
             var columns = hasDesign ? joined(joined(COLUMNS, FunctionalDesignTable.COLUMNS),
                     FunctionalDesignTable.SOURCE_COLUMNS) : COLUMNS;
@@ -114,6 +114,18 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     public static byte[] workbookWithGlossary(List<TabularReportWriter.Table> tables, DiagramModel graph, boolean german,
             com.taxonomy.dto.RequirementEvidenceRegister register, String original, Map<String,String> metadata) throws IOException {
         return workbookWithGlossary(tables, graph, german, register, original, metadata, null);
+    }
+
+    /** The decision report supplies its already-scoped graph and evidence, never the unfiltered snapshot. */
+    public static byte[] decisionWorkbook(TabularReportWriter.Table table,
+            com.taxonomy.reporting.api.decision.DecisionRationaleReport report, boolean german,
+            com.taxonomy.dto.RequirementEvidenceRegister evidence, FunctionalDesign design) throws IOException {
+        var graph = report.architecture().diagram();
+        var review = design == null ? null : new ArchitectureReviewSheet(design,
+                FunctionalDesignTable.duties(design, report.requirement(), evidence), graph,
+                report.metadata() == null ? null : report.metadata().analysisSnapshotId(), german,
+                report.scope().options().showResponsibilities(), String.join(", ", report.scope().reportRoots()));
+        return workbookWithGlossary(List.of(table), graph, german, evidence, report.requirement(), Map.of(), review);
     }
 
     private static byte[] workbookWithGlossary(List<TabularReportWriter.Table> tables, DiagramModel graph, boolean german,

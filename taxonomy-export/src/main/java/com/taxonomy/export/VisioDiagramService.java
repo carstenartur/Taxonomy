@@ -60,9 +60,10 @@ public class VisioDiagramService {
         doc.getProperties().put("taxonomy.exportProfile", VisioProperty.text(VisioHandoffProfile.ID));
         doc.getProperties().put("taxonomy.scoreSemantics", VisioProperty.text("relevance is a normalized selection score in [0,1], not a probability"));
         doc.getLosses().addAll(metadata.losses());
-        if (metadata.functionalDesign() != null && options == null && decisionTree == null) {
+        boolean functionalAppendix = metadata.functionalDesign() != null && (options == null || options.appendix());
+        if (functionalAppendix) {
             VisioFunctionalPages.describe(doc, metadata.functionalDesign(), model.nodes().isEmpty());
-            if (model.nodes().isEmpty()) {
+            if (model.nodes().isEmpty() && (decisionTree == null || decisionTree.nodes().isEmpty())) {
                 VisioContextPages.append(doc, false);
                 VisioFunctionalPages.append(doc, metadata);
                 return doc;
@@ -72,6 +73,7 @@ public class VisioDiagramService {
             decisionTree.appendTo(doc, options);
             if (options == null || options.appendix()) VisioContextPages.append(doc, false);
             if (options != null) VisioContextPages.addRequirementShape(doc, options.german());
+            if (functionalAppendix) VisioFunctionalPages.append(doc, metadata);
             return doc;
         }
         doc.getLosses().add(new VisioLoss("document", "", "layout", "MAPPED",
@@ -229,8 +231,7 @@ public class VisioDiagramService {
             VisioContextPages.addRequirementShape(doc, options.german());
         }
         VisioScopedEvidence.compactOverflow(doc, model.edges());
-        if (options == null && decisionTree == null && metadata.functionalDesign() != null)
-            VisioFunctionalPages.append(doc, metadata);
+        if (functionalAppendix) VisioFunctionalPages.append(doc, metadata);
         if (options == null || options.appendix()) VisioGlossaryPages.append(doc, page);
         return doc;
     }

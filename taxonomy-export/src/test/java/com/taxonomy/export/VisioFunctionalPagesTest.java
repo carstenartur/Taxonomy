@@ -112,6 +112,19 @@ class VisioFunctionalPagesTest {
     }
 
     @Test
+    void decisionTreeWithoutCatalogueRetainsItsHierarchyBeforeTheOptionalWorkflow() {
+        var tree = new VisioDecisionTree(List.of(new VisioDecisionTree.Node(0, "R", "Root", 90d, null, null)), true);
+        var input = metadata("Datei übergeben");
+        var options = new com.taxonomy.diagram.VisioDrawingOptions(com.taxonomy.diagram.VisioDrawingOptions.Mode.SCREEN,
+                com.taxonomy.diagram.VisioDrawingOptions.Paper.A4, true, false, true);
+        var document = new VisioDiagramService().convert(EMPTY, input, tree, options);
+        assertThat(document.getPages().getFirst().getName()).startsWith("Entscheidungsbaum");
+        assertThat(cards(document, "STEP")).hasSize(3);
+        assertThat(cards(new VisioDiagramService().convert(EMPTY, input, tree,
+                com.taxonomy.diagram.VisioDrawingOptions.screen(true)), "STEP")).isEmpty();
+    }
+
+    @Test
     void staleOrMissingRequirementCannotAuthorizeFunctionalContent() {
         var design = metadata("Send").functionalDesign();
         assertThatThrownBy(() -> new VisioExportMetadata(Map.of(), Map.of(), Map.of(), List.of(), false, design, List.of()))

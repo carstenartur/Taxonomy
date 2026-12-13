@@ -64,9 +64,9 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
         var report = context.payloadAs(DecisionRationaleReport.class);
         var table = new TabularReportWriter.Table("Requirement trace", columns(report), write -> rows(report, write, !excel));
         try {
-            if (excel && includesArchitecture(report)) return new ReportRenderResult(ArchitectureInventoryTable.workbookWithGlossary(
-                    List.of(table), report.architecture().diagram(), DecisionReportLabels.forReport(report).german(),
-                    glossaryEvidence(report), report.requirement(), Map.of()));
+            if (excel && includesArchitecture(report)) return new ReportRenderResult(ArchitectureInventoryTable.decisionWorkbook(
+                    table, report, DecisionReportLabels.forReport(report).german(), glossaryEvidence(report),
+                    includesDesign(report) ? report.architecture().functionalDesign() : null));
             return new ReportRenderResult(excel ? TabularReportWriter.workbook(List.of(table)) : TabularReportWriter.csv(table));
         }
         catch (IOException ex) { throw new UncheckedIOException("Cannot export the requirement evidence table", ex); }
@@ -244,13 +244,18 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
 
     private static boolean includesDesign(DecisionRationaleReport report) {
         var design = report.architecture().functionalDesign();
-        return design != null && design.matches(report.requirement()) && report.scope().options().taxonomyRoots().isEmpty();
+        // The authorized architecture already projects the selected catalogue roots. The workflow belongs
+        // to the requirement revision, including when the caller explicitly selected all recorded roots.
+        return design != null && design.matches(report.requirement());
     }
 
     private static void writeArchitecture(DecisionRationaleReport report, Consumer<Map<String,String>> row) {
         var architecture = report.architecture();
         if (!includesArchitecture(report)) return;
-        if (includesDesign(report)) FunctionalDesignTable.write(architecture.functionalDesign(), row);
+        if (includesDesign(report)) {
+            FunctionalDesignTable.write(architecture.functionalDesign(), row);
+            row.accept(FunctionalDesignTable.source(architecture.functionalDesign(), report.requirement()));
+        }
         ArchitectureInventoryTable.writeElements(architecture.diagram(), architecture.nodeReasons(), report.scope().options().showResponsibilities(), row);
         ArchitectureInventoryTable.writeRelations(architecture.diagram(), architecture.relationReasons(),
                 DecisionReportLabels.forReport(report).german(), row);

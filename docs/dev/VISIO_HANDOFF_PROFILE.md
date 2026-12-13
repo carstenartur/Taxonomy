@@ -27,6 +27,11 @@ step IDs. These cards are presentation objects. They do not contribute catalogue
 When the catalogue is empty the first page identifies this explicitly. A missing or mismatched design cannot
 enable an empty diagram. The shared evidence page limit still applies.
 
+For a decision drawing, enable the report appendix and include Architecture to retain the proposed
+workflow. Drawing-only exports keep the decision tree and selected catalogue elements compact. The root
+selection governs those elements. As in the Word report and decision tables, a bound functional design
+describes the entire recorded requirement. Omitting Architecture also excludes the workflow cards.
+
 Both the Visio and ArchiMate bundles list companion checksums under `functionalDesign.files` in the outer manifest.
 Extract the entire ZIP before opening the HTML guide. It loads no remote resources and uses no scripts.
 The guide and native review pages distinguish design statements from operational acceptance.

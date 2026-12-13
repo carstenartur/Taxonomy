@@ -30,12 +30,7 @@ public final class FunctionalDesignTable {
     /** Offsets on the functional rows can be replayed against this complete, unmodified revision. */
     static void sources(FunctionalDesign design, String original, List<RequirementDuty> duties,
                         Consumer<Map<String, String>> write) {
-        var source = row("source_requirement", design, null);
-        source.remove("status");
-        source.put("source_quote", original);
-        source.put("start_utf16", "0");
-        source.put("end_utf16_exclusive", Integer.toString(original.length()));
-        write.accept(source);
+        write.accept(source(design, original));
         for (var duty : duties) {
             var row = row("duty", design, duty.span());
             row.put("id", duty.id());
@@ -48,6 +43,11 @@ public final class FunctionalDesignTable {
             row.put("condition", duty.condition());
             write.accept(row);
         }
+    }
+
+    public static Map<String, String> source(FunctionalDesign design, String original) {
+        return Map.of("row_kind", "source_requirement", "source_sha256", design.sourceSha256(),
+                "source_quote", original, "start_utf16", "0", "end_utf16_exclusive", Integer.toString(original.length()));
     }
 
     public static void write(FunctionalDesign design, Consumer<Map<String, String>> write) {

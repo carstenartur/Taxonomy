@@ -39,7 +39,9 @@ final class FunctionalReviewHtml {
         var sections = FunctionalDesignSections.details(design, original, register, de);
         sources.putAll(sections.sourceIds());
         String nativeFile = target == FunctionalExchange.Target.VISIO ? "diagram.vsdx" : "model.archimate.xml";
-        String heading = escape(key) + " · " + escape(title);
+        String heading = key == null || key.isBlank() ? escape(title)
+                : title == null || title.isBlank() || key.equalsIgnoreCase(title.strip()) ? escape(key)
+                : escape(key) + " · " + escape(title);
         html.append("<!doctype html><html lang=\"").append(de ? "de" : "en").append("\"><meta charset=utf-8>")
                 .append("<meta name=viewport content=\"width=device-width,initial-scale=1\">")
                 .append("<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">")

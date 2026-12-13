@@ -143,7 +143,8 @@
             t('Show responsibilities', 'Zuständigkeiten anzeigen'));
         drawingResponsibilities.checked = true;
         const appendix = choice(drawing, 'checkbox', 'visioAppendix', 'true',
-            t('Include report appendix', 'Berichtsanhang hinzufügen'));
+            t('Include report appendix and any recorded functional design',
+                'Berichtsanhang mit vorhandenem Fachentwurf hinzufügen'));
         const previewArea = el('div'); drawing.append(previewArea);
         const paperSummary = el('p'); previewArea.append(paperSummary);
         const preview = el('button', t('Generate print preview', 'Druckvorschau erstellen'), {type:'button'});
