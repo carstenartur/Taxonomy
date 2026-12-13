@@ -6,12 +6,29 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PdfSectionPaginationTest {
+    @Test
+    void threeLineDecisionCannotLeaveASingleLineOnTheNextPage() throws Exception {
+        try (var doc = new PDDocument();
+             var paper = new PdfReportLayout(doc, PdfDiagramText.loadFont(doc, false), PdfDiagramText.loadFont(doc, true),
+                     DiagramLanguage.GERMAN, "QA", ExportTheme.defaults())) {
+            paper.newPage();
+            paper.body("Vorherige Entscheidung");
+            paper.space(paper.remaining() - 34);
+            paper.body("Freigabe\nBedingung\nVerantwortung");
+            paper.numberPages();
+            var reader = new PDFTextStripper();
+            reader.setStartPage(2);
+            assertThat(reader.getText(doc)).contains("Freigabe", "Bedingung", "Verantwortung");
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"GERMAN, (Fortsetzung)", "ENGLISH, (continued)"})
     void repeatedLongHeadingsKeepIdentifierAndMarkerInsideThePrintMargins(DiagramLanguage language, String marker) throws Exception {

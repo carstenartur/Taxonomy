@@ -1,6 +1,7 @@
 package com.taxonomy.export;
 
 import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.dto.CatalogueTerm;
 import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementEvidenceRegister;
@@ -110,7 +111,7 @@ public final class FunctionalDesignSections {
         lines.add((de ? "Elemente: " : "Elements: ") + nodes.size() + (de ? " · Gerichtete Beziehungen: " : " · Directed relationships: ") + scene.edges().size());
         for (var node : nodes.stream().limit(12).toList()) {
             var fields = new ArrayList<String>();
-            fields.add(node.id() + " · " + node.label());
+            fields.add(node.id() + " · " + CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), de));
             var origin = node.catalogueOrigin();
             if (origin != null) {
                 String citation = java.util.stream.Stream.of(origin.source(), origin.reference(), origin.edition())

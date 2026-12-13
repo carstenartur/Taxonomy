@@ -243,7 +243,7 @@ final class PdfReportLayout implements AutoCloseable {
         int i = 0;
         while (i < lines.size()) {
             int left = lines.size() - i;
-            ensure(Math.min(left, 2) * leading);
+            ensure((left == 3 ? 3 : Math.min(left, 2)) * leading);
             int count = Math.min(left, (int)(remaining() / leading));
             if (left - count == 1 && count >= 3) count--;
             if (x > LEFT) line(LEFT + 2, y - 1, LEFT + 2, y - count * leading + 2, RULE, 1.8f);

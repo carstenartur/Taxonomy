@@ -51,7 +51,6 @@ final class FunctionalWorkflowBrief {
                               : "The design describes intended behaviour. Operational evidence requires separate verification."))));
         if (transfers.isEmpty()) transfers.add(de ? "Keine gerichtete fachliche Übergabe zwischen Schritten aufgezeichnet."
                 : "No directed functional handoff between steps was recorded.");
-        sections.add(new FunctionalDesignSections.Section(de ? "Fachliche Übergaben" : "Functional handoffs", first(transfers, 5, de)));
 
         var gaps = new ArrayList<>(design.gaps());
         for (var span : design.unassessedSources()) gaps.add((de ? "Quellstelle noch offen: " : "Passage awaiting assessment: ") + cite(span, references));
@@ -70,6 +69,7 @@ final class FunctionalWorkflowBrief {
             gaps.add((de ? "Prüfkriterien · " : "Acceptance criteria · ") + String.join(" · ", tally));
         }
         sections.add(new FunctionalDesignSections.Section(de ? "Offene Entscheidungen und Belegstand" : "Open decisions and evidence", gaps));
+        sections.add(new FunctionalDesignSections.Section(de ? "Fachliche Übergaben" : "Functional handoffs", first(transfers, 5, de)));
 
         var controls = new ArrayList<String>();
         var actions = new ArrayList<String>();

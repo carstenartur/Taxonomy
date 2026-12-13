@@ -106,14 +106,45 @@ class FunctionalArchitectureExportTest {
         var design = new FunctionalDesign(base.sourceSha256(), base.status(), steps, base.transfers(), base.gaps(), List.of());
         var brief = FunctionalDesignSections.from(design, ORIGINAL, null, true, FunctionalDesignSections.Profile.BRIEF);
         assertThat(brief).extracting(FunctionalDesignSections.Section::title).containsExactly("Fachlicher Ablauf",
-                "Fachliche Übergaben", "Offene Entscheidungen und Belegstand", "Verbote und Gegenfälle", "Verzeichnis aller Schritte");
+                "Offene Entscheidungen und Belegstand", "Fachliche Übergaben", "Verbote und Gegenfälle", "Verzeichnis aller Schritte");
         assertThat(brief.getFirst().lines().getFirst()).contains("1 gerichtete fachliche Übergabe.").doesNotContain("1 gerichtete fachliche Übergaben");
-        assertThat(brief.get(1).lines().getFirst()).contains("S1", "Absender", "→ S2", "Empfänger", "Beleg", "zugestellt", "Q3 [");
-        assertThat(brief.get(2).lines()).contains("Die Zustellbestätigung ist offen.");
+        assertThat(brief.get(2).lines().getFirst()).contains("S1", "Absender", "→ S2", "Empfänger", "Beleg", "zugestellt", "Q3 [");
+        assertThat(brief.get(1).lines()).contains("Die Zustellbestätigung ist offen.");
         assertThat(brief.getLast().lines().toString()).contains("S1 ", "S2 ", "S3 ", "S4 ", "S5 ", "S6 ", "S7 ", "S8 ");
         var full = FunctionalDesignSections.from(design, ORIGINAL, null, true, FunctionalDesignSections.Profile.FULL);
         assertThat(full).extracting(FunctionalDesignSections.Section::title).contains("S8 · Verbot · Nachdruck sperren", "Belegstellen im Anforderungstext");
         assertThat(full.getLast().lines().toString()).contains(first.source().exactText());
+    }
+
+    @Test
+    void firstPdfPageKeepsAllFiveDecisionsBeforeLengthyHandoffs() throws Exception {
+        var report = example();
+        var base = report.functionalDesign();
+        var steps = new java.util.ArrayList<FunctionalDesign.Step>();
+        var transfers = new java.util.ArrayList<FunctionalDesign.Transfer>();
+        String state = "Die Annahme hat den Beleg zugestellt und die Freigabe mit dem aktuellen Bearbeitungsstand dokumentiert. "
+                + "Die Registratur hat den Eingang bestätigt und kann die übergebene Fassung jetzt prüfen.";
+        for (int i = 1; i <= 5; i++) {
+            var from = "S" + (2 * i - 1);
+            var to = "S" + (2 * i);
+            steps.add(new FunctionalDesign.Step(from, "Annahme", "Absender", "Beleg übergeben", "Beleg",
+                    "eingegangen", state, "",
+                    RequirementDuty.Kind.FUNCTION, base.steps().getFirst().source()));
+            steps.add(new FunctionalDesign.Step(to, "Registratur", "Empfänger", "Beleg prüfen", "Beleg",
+                    state, "geprüft", "",
+                    RequirementDuty.Kind.FUNCTION, base.steps().getLast().source()));
+            transfers.add(new FunctionalDesign.Transfer(from, to, "Beleg", state, base.transfers().getFirst().source()));
+        }
+        var questions = List.of("Wer entscheidet über die Freigabe?", "Wer dokumentiert die Übergabe?",
+                "Welcher Stand ist freigegeben?", "Welche Frist gilt?", "Wer bestätigt den Empfang?");
+        var design = new FunctionalDesign(base.sourceSha256(), base.status(), steps, transfers, questions, List.of());
+        try (var document = Loader.loadPDF(pdf(report.withFunctionalDesign(design), FunctionalDesignSections.Profile.BRIEF))) {
+            var reader = new PDFTextStripper();
+            reader.setEndPage(1);
+            assertThat(reader.getText(document)).containsSubsequence(questions.toArray(String[]::new))
+                    .contains("S1", "→ S2");
+            assertThat(new PDFTextStripper().getText(document)).contains("S9", "→ S10", "zugestellt");
+        }
     }
 
     @Test
