@@ -550,8 +550,9 @@ async function downloadDecisionReport(target, reportPath) {
   await dialog.locator('[name="format"]').selectOption('docx');
   const initialProfile = await dialog.locator('[name="profile"]').inputValue();
   const initialLayout = await dialog.locator('[name="treeLayout"]').inputValue();
-  if (initialProfile !== 'STANDARD' || initialLayout !== 'AUTO') {
-    throw new Error(`Unexpected initial report presentation: ${initialProfile}/${initialLayout}`);
+  const initialContents = await dialog.locator('[name="contents"]').inputValue();
+  if (initialProfile !== 'BRIEF' || initialLayout !== 'AUTO' || initialContents !== 'NONE') {
+    throw new Error(`Unexpected initial report presentation: ${initialProfile}/${initialLayout}/${initialContents}`);
   }
   // Exercise complete template-backed output with independently chosen contents and layout.
   await dialog.locator('[name="profile"]').selectOption('FULL');

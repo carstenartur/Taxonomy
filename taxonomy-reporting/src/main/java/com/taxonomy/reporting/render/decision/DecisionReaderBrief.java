@@ -1,6 +1,8 @@
 package com.taxonomy.reporting.render.decision;
 
+import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
+import com.taxonomy.export.GeneratedDiagnosticText;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.render.document.RequirementEvidenceSection;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions.Section;
@@ -90,7 +92,7 @@ final class DecisionReaderBrief {
                         String line = element.id() + " · " + element.title();
                         String reason = architecture.nodeReasons().get(element.id());
                         if (reason != null && !reason.isBlank())
-                            line += " · " + com.taxonomy.export.GeneratedDiagnosticText.nodeReason(reason, de);
+                            line += " · " + architectureReason(reason, report.requirement(), de);
                         var origin = element.catalogueOrigin();
                         if (origin != null)
                             line += " · " + (de ? "Katalogquelle: " : "Catalogue source: ")
@@ -136,6 +138,28 @@ final class DecisionReaderBrief {
                 : "The Full export profile contains the detailed decisions and evidence. JSON contains the machine-readable data for the selection.");
         result.add(new ParagraphGroup(labels.reportProvenance(), provenance));
         return List.copyOf(result);
+    }
+
+    private static String architectureReason(String reason, String source, boolean de) {
+        String heading = RequirementElementView.CONDITIONAL_HEADING;
+        int line = reason.indexOf("\n\n" + heading);
+        int start = reason.startsWith(heading) ? 0 : line < 0 ? -1 : line + 2;
+        if (start < 0) return GeneratedDiagnosticText.nodeReason(reason, de);
+
+        // Only the generated paragraph has field labels. Preserve any preceding authored text
+        // and reference a quote only when its entire remaining value occurs in the requirement.
+        String payload = reason.substring(start + heading.length());
+        String marker = " | Original: ";
+        for (int i = payload.indexOf(marker); i >= 0; i = payload.indexOf(marker, i + marker.length())) {
+            String quote = payload.substring(i + marker.length());
+            if (!quote.isBlank() && source != null && source.contains(quote)) {
+                payload = payload.substring(0, i) + sourceReference(source, quote, de);
+                break;
+            }
+        }
+        if (de && payload.startsWith("Condition: ")) payload = "Bedingung: " + payload.substring("Condition: ".length());
+        return GeneratedDiagnosticText.nodeReason(reason.substring(0, start), de)
+                + (de ? "Bedingter Beitragsvorschlag. Voraussetzungen vor einer Übernahme prüfen. " : heading) + payload;
     }
 
     private static String sourceReference(String source, String quote, boolean de) {

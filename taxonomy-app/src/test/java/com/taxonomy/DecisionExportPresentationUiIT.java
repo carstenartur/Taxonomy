@@ -82,16 +82,19 @@ class DecisionExportPresentationUiIT {
                 browser.findElement(By.cssSelector(".decision-export-dialog [type=submit]")).isEnabled());
     }
 
-    @Test void startsWithGraphicalOverviewAndDetailedReasons() {
-        assertThat(select("profile").getFirstSelectedOption().getDomAttribute("value")).isEqualTo("STANDARD");
+    @Test void startsWithRecipientBriefAndAvailableSummary() {
+        assertThat(select("profile").getFirstSelectedOption().getDomAttribute("value")).isEqualTo("BRIEF");
         assertThat(select("treeLayout").getFirstSelectedOption().getDomAttribute("value")).isEqualTo("AUTO");
-        assertThat(browser.findElement(By.cssSelector("[name=section][value=CHAPTERS]")).isSelected()).isTrue();
+        assertThat(select("contents").getFirstSelectedOption().getDomAttribute("value")).isEqualTo("NONE");
+        assertThat(browser.findElement(By.cssSelector("[name=section][value=SUMMARY]")).isSelected()).isTrue();
+        assertThat(browser.findElement(By.cssSelector("[name=section][value=CHAPTERS]")).isSelected()).isFalse();
         assertThat(browser.findElement(By.cssSelector("[name=section][value=ARCHITECTURE]")).isEnabled()).isFalse();
     }
 
     @Test void changingContentDepthRetainsChosenGraphicLayoutAndContents() {
         browser.findElement(By.cssSelector(".decision-export-dialog summary")).click();
         select("treeLayout").selectByValue("A4_LANDSCAPE");
+        select("profile").selectByValue("STANDARD");
         select("contents").selectByValue("NONE");
         select("profile").selectByValue("FULL");
         assertThat(select("treeLayout").getFirstSelectedOption().getDomAttribute("value")).isEqualTo("A4_LANDSCAPE");
@@ -107,7 +110,7 @@ class DecisionExportPresentationUiIT {
         browser.findElement(By.cssSelector(".decision-export-dialog [type=submit]")).click();
         new WebDriverWait(browser, Duration.ofSeconds(10)).until(ignored ->
                 browser.executeScript("return !!window.submittedOptions").equals(true));
-        assertThat(browser.executeScript("return submittedOptions.profile")).isEqualTo("STANDARD");
+        assertThat(browser.executeScript("return submittedOptions.profile")).isEqualTo("BRIEF");
         assertThat(browser.executeScript("return submittedOptions.treeLayout")).isEqualTo("AUTO");
         assertThat(browser.executeScript("return submittedOptions.taxonomyRoots")).isEqualTo(List.of("BP", "BR"));
         assertThat(browser.executeScript("return submittedLanguage")).isEqualTo("en");

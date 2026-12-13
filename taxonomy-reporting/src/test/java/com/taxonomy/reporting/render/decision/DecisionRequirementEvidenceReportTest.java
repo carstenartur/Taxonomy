@@ -54,6 +54,27 @@ class DecisionRequirementEvidenceReportTest {
     }
 
     @Test
+    void readerBriefLocalizesAnEmbeddedConditionalProposalAndReferencesTheVerbatimSource() throws Exception {
+        var base = ReportPresentationRegressionTest.report("de");
+        var element = base.architecture().elements().stream().filter(row -> !row.container()).findFirst().orElseThrow();
+        String authored = "Die Fachstelle zitiert den Feldnamen Condition: in ihrer Notiz.";
+        String raw = authored + "\n\n" + com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING
+                + "Condition: Nur im Ausfall | Sitzung eröffnen. | Original: " + base.requirement();
+        var report = base.withArchitecture(base.architecture().withNodeReasons(Map.of(element.id(), raw)))
+                .withScope(base.scope().withOptions(DecisionReportOptions.brief()));
+        var diagram = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagram).render(report);
+        try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)));
+             var extractor = new XWPFWordExtractor(docx)) {
+            for (String output : List.of(html, extractor.getText())) {
+                assertThat(output).contains(authored, "Bedingter Beitragsvorschlag", "Bedingung: Nur im Ausfall",
+                                "Sitzung eröffnen.", "Quelltext [0, " + base.requirement().length() + ")")
+                        .doesNotContain("Conditional contribution proposal.", "Condition: Nur im Ausfall", "Original: " + base.requirement());
+            }
+        }
+    }
+
+    @Test
     void readerBriefSuppliesRequestedNavigationAndOmitsItByDefault() throws Exception {
         var full = assessedReport();
         var diagram = new DecisionChapterDiagramRenderer();
