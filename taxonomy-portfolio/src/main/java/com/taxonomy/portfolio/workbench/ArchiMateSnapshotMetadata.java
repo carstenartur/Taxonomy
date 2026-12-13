@@ -30,9 +30,14 @@ final class ArchiMateSnapshotMetadata {
     static ArchiMateExportMetadata from(Projection projection, DiagramModel graph, String graphSha256, Locale requestedLanguage) {
         Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
         List<ArchiMateLoss> losses = new ArrayList<>();
-        var language = ArchitectureWorkbenchService.diagramLocale(projection, requestedLanguage);
+        var design = projection.functionalDesign();
+        boolean bound = design != null && design.matches(projection.requirementText());
+        // Keep legacy catalogue-only exchanges independent of the exporting JVM's locale.
+        boolean legacy = requestedLanguage == null && !bound && projection.assessmentSource() == null
+                && (projection.exportProvenance() == null || projection.exportProvenance().analysisLanguage() == null);
+        var language = legacy ? Locale.ENGLISH : ArchitectureWorkbenchService.diagramLocale(projection, requestedLanguage);
         boolean de = "de".equals(language.getLanguage());
-        put(properties, "displayLanguage", de ? "de" : "en");
+        if (de || bound) put(properties, "displayLanguage", de ? "de" : "en");
         var summary = projection.assessmentSummary(language, graph);
         if (!summary.isEmpty()) {
             put(properties, "analysisSummary", String.join("\n", summary));
@@ -46,10 +51,12 @@ final class ArchiMateSnapshotMetadata {
         }
         put(properties, "snapshotCreatedAt", projection.snapshotCreatedAt());
         put(properties, "projectId", projection.projectId());
-        put(properties, "projectKey", projection.projectKey());
-        put(properties, "projectTitle", projection.projectTitle());
-        put(properties, "requirementKey", projection.requirementKey());
-        put(properties, "requirementTitle", projection.requirementTitle());
+        if (bound) {
+            put(properties, "projectKey", projection.projectKey());
+            put(properties, "projectTitle", projection.projectTitle());
+            put(properties, "requirementKey", projection.requirementKey());
+            put(properties, "requirementTitle", projection.requirementTitle());
+        }
         put(properties, "requirementId", projection.requirementId());
         put(properties, "workspaceId", projection.workspaceId());
         put(properties, "branch", projection.branchName());
@@ -132,8 +139,7 @@ final class ArchiMateSnapshotMetadata {
             }
         }
         List<ArchiMateView> review = List.of();
-        var design = projection.functionalDesign();
-        if (design != null && design.matches(projection.requirementText())) {
+        if (bound) {
             var assessment = projection.assessmentSource();
             var register = DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(),
                     projection.requirementText(), graph.nodes().stream().filter(n -> !n.container())
