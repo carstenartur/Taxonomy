@@ -75,6 +75,24 @@ class DecisionRequirementEvidenceReportTest {
     }
 
     @Test
+    void budgetFailuresAppearInReviewNotesAndLeaveTheBusinessQuestionVisible() {
+        var base = ReportPresentationRegressionTest.report("de");
+        var arch = base.architecture();
+        String error = "TECHNICAL_ASSESSMENT_FAILURE: PROMPT_BUDGET: prompt/schema input size 19000 exceeds 16000"
+                + " (characters and UTF-8 bytes checked); catalogue evidence was not truncated";
+        String question = "Welcher Dienst gibt die Freigabe?";
+        var selected = ArchitectureReportDocuments.from(arch.title(), "de", base.requirement(), arch.scope(),
+                arch.recommendation(), List.of("CP-1: " + error, question, "SOURCE_UNRESOLVED CP-1: " + question,
+                        "Hinweis aus der Kandidatenprüfung: SOURCE_UNRESOLVED CP-1: " + question), arch.diagram(), arch.scene(), null, arch.evidence());
+        var report = base.withArchitecture(selected).withScope(base.scope().withOptions(DecisionReportOptions.brief()));
+        var groups = DecisionReaderBrief.sections(report, DecisionReportLabels.forReport(report));
+        assertThat(groups.stream().filter(group -> group.title().equals("Offene Fragen")).findFirst().orElseThrow().lines())
+                .contains(question).noneMatch(line -> line.contains("16000") || line.contains("SOURCE_UNRESOLVED"));
+        assertThat(groups.stream().filter(group -> group.title().equals("Prüfhinweise")).findFirst().orElseThrow().lines())
+                .anyMatch(line -> line.contains("Eingabegrenze von 16000")).noneMatch(line -> line.contains("PROMPT_BUDGET"));
+    }
+
+    @Test
     void readerBriefSuppliesRequestedNavigationAndOmitsItByDefault() throws Exception {
         var full = assessedReport();
         var diagram = new DecisionChapterDiagramRenderer();

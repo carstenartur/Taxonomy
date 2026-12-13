@@ -168,7 +168,14 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             int index = 0;
             for (var section : groups) {
                 writer.heading(section.title(), 2, DecisionReaderBrief.anchor(index++));
-                section.lines().forEach(writer::paragraph);
+                if (section.title().equals(labels.reportProvenance())) {
+                    // Keep the short source record and its reference to the full report on one page.
+                    for (int line = 0; line < section.lines().size(); line++) {
+                        var paragraph = writer.paragraph(section.lines().get(line));
+                        paragraph.setSpacingAfter(35);
+                        paragraph.setKeepNext(line + 1 < section.lines().size());
+                    }
+                } else section.lines().forEach(writer::paragraph);
             }
             writer.completeContents();
             return;

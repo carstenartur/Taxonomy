@@ -1,6 +1,5 @@
 package com.taxonomy.reporting.render.decision;
 
-import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
 import com.taxonomy.export.GeneratedDiagnosticText;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
@@ -17,6 +16,9 @@ import java.util.List;
 final class DecisionReaderBrief {
     record ParagraphGroup(String title, List<String> lines) {}
 
+    private static final java.util.regex.Pattern SOURCE_QUESTION = java.util.regex.Pattern.compile(
+            "^(?:(?:Hinweis aus der Kandidatenprüfung|Candidate review warning): )?SOURCE_UNRESOLVED [A-Za-z0-9_-]+: (.+)$",
+            java.util.regex.Pattern.DOTALL);
     private DecisionReaderBrief() {}
 
     static String anchor(int index) { return "brief_section_" + (index + 1); }
@@ -54,17 +56,21 @@ final class DecisionReaderBrief {
         }
 
         var contributions = new LinkedHashSet<String>();
-        var findingCodes = new LinkedHashSet<String>();
         var questions = new LinkedHashSet<String>();
+        var diagnostics = new LinkedHashSet<String>();
+        var typedByCode = new LinkedHashMap<String, List<GeneratedDiagnosticText.ContributionText>>();
         for (var row : report.scope().decisionTree().rows()) {
             var finding = row.finding();
             if (finding == null) continue;
-            if (!finding.contributions().isEmpty()) findingCodes.add(row.code());
+            if (!finding.contributions().isEmpty()) {
+                typedByCode.put(row.code(), finding.contributions().stream().map(c ->
+                        new GeneratedDiagnosticText.ContributionText(c.text(), c.quote(), c.condition())).toList());
+            }
             for (var contribution : finding.contributions()) {
                 String condition = contribution.condition();
                 contributions.add(row.code() + " · " + row.title() + " · " + contribution.text()
                         + (condition == null || condition.isBlank() ? "" : (de ? " · Bedingung: " : " · Condition: ") + condition)
-                        + sourceReference(report.requirement(), contribution.quote(), de));
+                        + GeneratedDiagnosticText.sourceReference(report.requirement(), contribution.quote(), de));
             }
             addQuestion(questions, finding.question());
             finding.openRelationships().forEach(open -> addQuestion(questions, open.question()));
@@ -74,12 +80,12 @@ final class DecisionReaderBrief {
             // The report service already selects these claims. Historical reports may lack a tree index.
             for (var claim : claims) {
                 addQuestion(questions, claim.question());
-                if (claim.evidenceStatus() != EvidenceStatus.SUPPORTED || findingCodes.contains(code)) continue;
+                if (claim.evidenceStatus() != EvidenceStatus.SUPPORTED || typedByCode.containsKey(code)) continue;
                 contributions.add(code + " · " + RequirementEvidenceSection.label(claim.contributionType(), de)
                         + " · " + RequirementEvidenceSection.label(claim.necessity(), de)
                         + " · " + claim.rationale()
                         + (claim.condition().isBlank() ? "" : (de ? " · Bedingung: " : " · Condition: ") + claim.condition())
-                        + sourceReference(report.requirement(), claim.requirementQuote(), de));
+                        + GeneratedDiagnosticText.sourceReference(report.requirement(), claim.requirementQuote(), de));
             }
         });
         addGroup(result, de ? "Vorgeschlagene Katalogbeiträge" : "Proposed catalogue contributions", contributions, de);
@@ -92,7 +98,8 @@ final class DecisionReaderBrief {
                         String line = element.id() + " · " + element.title();
                         String reason = architecture.nodeReasons().get(element.id());
                         if (reason != null && !reason.isBlank())
-                            line += " · " + architectureReason(reason, report.requirement(), de);
+                            line += " · " + GeneratedDiagnosticText.nodeReason(reason, report.requirement(),
+                                    typedByCode.getOrDefault(element.id(), List.of()), de);
                         var origin = element.catalogueOrigin();
                         if (origin != null)
                             line += " · " + (de ? "Katalogquelle: " : "Catalogue source: ")
@@ -101,13 +108,24 @@ final class DecisionReaderBrief {
                         elements.add(line);
                     });
             addGroup(result, de ? "Elemente des Architekturentwurfs" : "Elements in the architecture design", elements, de);
-            architecture.unresolvedGaps().forEach(gap -> addQuestion(questions,
-                    com.taxonomy.export.GeneratedDiagnosticText.display(gap, de)));
+            architecture.unresolvedGaps().forEach(gap -> {
+                String technical = GeneratedDiagnosticText.technicalReviewNote(gap, de);
+                if (technical != null) diagnostics.add(technical);
+                else if (gap.contains("?")) addQuestion(questions, GeneratedDiagnosticText.display(gap, de));
+                else diagnostics.add(GeneratedDiagnosticText.display(gap, de));
+            });
             var relations = new LinkedHashSet<String>();
             architecture.relations().forEach(relation -> relations.add(relation.sourceId() + " → "
                     + relation.type() + " → " + relation.targetId()));
             addGroup(result, de ? "Gerichtete Beziehungen" : "Directed relationships", relations, de);
         }
+        var modelFailures = new LinkedHashSet<String>();
+        questions.removeIf(question -> {
+            String technical = GeneratedDiagnosticText.technicalReviewNote(question, de);
+            if (technical == null) return false;
+            modelFailures.add(technical);
+            return true;
+        });
         addGroup(result, de ? "Offene Fragen" : "Open questions", questions, de);
         if (report.scope().options().showResponsibilities()) {
             var assignments = new LinkedHashSet<String>();
@@ -116,7 +134,9 @@ final class DecisionReaderBrief {
             if (assignments.isEmpty()) assignments.add(labels.noResponsibilities());
             addGroup(result, de ? "Zuständigkeiten" : "Responsibilities", assignments, de);
         }
-        var warnings = new LinkedHashSet<>(report.warnings());
+        var warnings = new LinkedHashSet<>(modelFailures);
+        warnings.addAll(report.warnings());
+        warnings.addAll(diagnostics);
         var review = report.scope().decisionTree().candidateReview();
         if (review != null) {
             // Diagnostics may repeat the same model question in several technical search batches.
@@ -140,38 +160,11 @@ final class DecisionReaderBrief {
         return List.copyOf(result);
     }
 
-    private static String architectureReason(String reason, String source, boolean de) {
-        String heading = RequirementElementView.CONDITIONAL_HEADING;
-        int line = reason.indexOf("\n\n" + heading);
-        int start = reason.startsWith(heading) ? 0 : line < 0 ? -1 : line + 2;
-        if (start < 0) return GeneratedDiagnosticText.nodeReason(reason, de);
-
-        // Only the generated paragraph has field labels. Preserve any preceding authored text
-        // and reference a quote only when its entire remaining value occurs in the requirement.
-        String payload = reason.substring(start + heading.length());
-        String marker = " | Original: ";
-        for (int i = payload.indexOf(marker); i >= 0; i = payload.indexOf(marker, i + marker.length())) {
-            String quote = payload.substring(i + marker.length());
-            if (!quote.isBlank() && source != null && source.contains(quote)) {
-                payload = payload.substring(0, i) + sourceReference(source, quote, de);
-                break;
-            }
-        }
-        if (de && payload.startsWith("Condition: ")) payload = "Bedingung: " + payload.substring("Condition: ".length());
-        return GeneratedDiagnosticText.nodeReason(reason.substring(0, start), de)
-                + (de ? "Bedingter Beitragsvorschlag. Voraussetzungen vor einer Übernahme prüfen. " : heading) + payload;
-    }
-
-    private static String sourceReference(String source, String quote, boolean de) {
-        if (quote == null || quote.isBlank()) return "";
-        int start = source == null ? -1 : source.indexOf(quote);
-        if (start >= 0 && source.indexOf(quote, start + 1) < 0)
-            return (de ? " · Quelltext [%d, %d)" : " · Source text [%d, %d)").formatted(start, start + quote.length());
-        return (de ? " · Quellzitat: " : " · Source quote: ") + quote;
-    }
-
     private static void addQuestion(LinkedHashSet<String> questions, String question) {
-        if (question != null && !question.isBlank()) questions.add(question.strip());
+        if (question == null || question.isBlank()) return;
+        // The same pending question may occur as a finding and as two generated search diagnostics.
+        var generated = SOURCE_QUESTION.matcher(question.strip());
+        questions.add(generated.matches() ? generated.group(1).strip() : question.strip());
     }
 
     private static void addGroup(List<ParagraphGroup> groups, String title, LinkedHashSet<String> values, boolean de) {

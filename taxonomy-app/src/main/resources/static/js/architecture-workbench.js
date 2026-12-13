@@ -43,12 +43,26 @@
                 }
             });
         }
-        scene.nodes.forEach(function (node) {
-            if (!distances.has(node.id)) {
-                distances.set(node.id, node.anchor ? 0 : Math.max(1, node.depth || 1));
-            }
-        });
         return distances;
+    }
+
+    function nodeOriginLabel(origin, t) {
+        return t('node.origin.' + origin.toLowerCase().replace(/_/g, '.'));
+    }
+
+    function nodeEvidenceRows(evidence, metadata, t) {
+        const rows = [];
+        const reason = evidence?.rationale ?? metadata.presenceReason;
+        if (reason) rows.push([t('workbench.ui.detail.reason'), reason]);
+        for (const [index, contribution] of (evidence?.contributions || []).entries()) {
+            rows.push([t('workbench.ui.detail.witness'), String(index + 1)]);
+            rows.push([t('workbench.ui.detail.sourceContribution'), contribution.text]);
+            if (contribution.actor) rows.push([t('workbench.ui.detail.actor'), contribution.actor]);
+            if (contribution.condition) rows.push([t('workbench.ui.detail.sourceCondition'), contribution.condition]);
+            rows.push([t('workbench.ui.detail.sourceQuote'), contribution.quote]);
+        }
+        if (metadata.actionEvidence) rows.push([t('workbench.ui.detail.actionEvidence'), metadata.actionEvidence]);
+        return rows;
     }
 
     function buildLayerGroups(nodes, palette) {
@@ -122,6 +136,13 @@
             const color = palette.layer(node.type);
             const textColor = common.readableTextColor(color);
             const metadata = (data.elements || {})[node.id] || {};
+            const evidence = data.nodeEvidence?.[node.id];
+            const origin = evidence?.origin ? nodeOriginLabel(evidence.origin, t) : '';
+            const reason = evidence?.rationale ?? metadata.presenceReason;
+            let position = '';
+            if (evidence?.origin === 'CONDITIONAL_CONTRIBUTION') position = t('workbench.ui.conditionalProposal');
+            else if (node.anchor) position = t('workbench.ui.directMatch');
+            else if (hops.has(node.id)) position = t('workbench.ui.hop', hops.get(node.id));
             const unit = node.responsibility && window.TaxonomyResponsibilityDisplay?.unit?.(node.responsibility);
             const responsibilityLabel = unit ? t('views.diagram.responsibleUnit', unit.name) : '';
             const relevance = nodeRelevanceText(node, t);
@@ -134,6 +155,7 @@
                 color: color,
                 textColor: textColor,
                 ariaLabel: t('workbench.ui.nodeLabel', node.id, node.label, node.type, relevance)
+                    + (origin ? ' · ' + origin : '')
                     + (unit ? ' · ' + responsibilityLabel : ''),
                 score: (node.anchor ? '★ ' : '') + relevance,
                 scoreWidth: node.missingMeasurements?.relevance ? node.width / 2 : undefined,
@@ -141,10 +163,10 @@
                 titleFontSize: 13,
                 titleLines: common.wrapLabel(node.label, 32, unit ? 1 : 2),
                 responsibleUnit: unit,
-                meta: (node.anchor ? t('workbench.ui.directMatch') : t('workbench.ui.hop', hops.get(node.id))) + ' · ' + node.type,
+                meta: position ? position + ' · ' + node.type : node.type,
                 tooltip: node.id + ' — ' + node.label + '\n' + node.type + '\n' + relevance
                     + (unit ? '\n' + responsibilityLabel + '\n' + t('responsibility.source', unit.sourceId) : '')
-                    + (metadata.presenceReason ? '\n' + metadata.presenceReason : '')
+                    + (origin ? '\n' + origin : '') + (reason ? '\n' + reason : '')
             });
         });
         return Object.assign({}, source, {
@@ -413,6 +435,7 @@
 
     function renderNodeDetails(node) {
         const metadata = projection.elements[node.id] || {};
+        const evidence = projection.nodeEvidence?.[node.id];
         const unit = node.responsibility;
         const rows = [
             [t('workbench.ui.detail.element'), node.id],
@@ -421,11 +444,10 @@
             [t('workbench.ui.detail.relevance'), nodeRelevanceText(node, t)],
             [t('workbench.ui.detail.direct_score'), node.missingMeasurements?.relevance ? t('workbench.ui.unrecorded') : metadata.directScore],
             [t('workbench.ui.detail.anchor'), node.anchor ? t('ui.yes') : t('ui.no')],
-            [t('workbench.ui.detail.origin'), window.TaxonomyI18n.formatEnum(metadata.mappingOrigin)],
+            [t('workbench.ui.detail.origin'), evidence?.origin ? nodeOriginLabel(evidence.origin, t) : window.TaxonomyI18n.formatEnum(metadata.mappingOrigin)],
             [t('workbench.ui.detail.review'), window.TaxonomyI18n.formatEnum(metadata.reviewStatus)],
             [t('workbench.ui.detail.action'), window.TaxonomyI18n.formatEnum(metadata.actionStatus)],
-            [t('workbench.ui.detail.reason'), metadata.presenceReason],
-            [t('workbench.ui.detail.evidence'), metadata.actionEvidence],
+            ...nodeEvidenceRows(evidence, metadata, t),
             [t('workbench.ui.detail.hierarchy'), metadata.hierarchyPath],
             [t('workbench.ui.detail.decision'), metadata.decisionComment]
         ];

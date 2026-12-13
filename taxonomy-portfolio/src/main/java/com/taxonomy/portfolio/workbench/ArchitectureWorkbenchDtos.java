@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.taxonomy.export.AnalysisDiagramSource;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.NodeOrigin;
 import com.taxonomy.diagram.DiagramScene;
 import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
@@ -21,6 +22,11 @@ public final class ArchitectureWorkbenchDtos {
     }
 
     public record PreferredFragment(String fragmentId, String fragmentVersion, com.taxonomy.dto.OrganizationFragmentUse implementation) {}
+
+    /** A component's stated function and its exact passage in the frozen requirement. */
+    public record NodeContribution(String text, String quote, String condition, String actor) {}
+
+    public record NodeEvidence(NodeOrigin origin, String rationale, List<NodeContribution> contributions) {}
 
     public record ElementMetadata(
             String nodeCode,
@@ -85,7 +91,23 @@ public final class ArchitectureWorkbenchDtos {
             String policyTitleKey,
             String persistedViewTitle,
             Map<String, String> nodeReasons,
-            @JsonIgnore AnalysisDiagramSource assessmentSource) {
+            @JsonIgnore AnalysisDiagramSource assessmentSource,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+            Map<String, NodeEvidence> nodeEvidence) {
+
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                DiagramModel diagram, DiagramScene scene, Map<String, ElementMetadata> elements,
+                Map<String, RelationMetadata> relations, List<String> warnings, SnapshotProvenance exportProvenance,
+                String policyTitleKey, String persistedViewTitle, Map<String, String> nodeReasons,
+                AnalysisDiagramSource assessmentSource) {
+            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+                    diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle,
+                    nodeReasons, assessmentSource, Map.of());
+        }
 
         /** Older views have no separately retained assessment source. */
         public Projection(Long projectId, String projectKey, String projectTitle,
@@ -175,6 +197,7 @@ public final class ArchitectureWorkbenchDtos {
         }
 
         public Projection {
+            nodeEvidence = nodeEvidence == null ? Map.of() : Map.copyOf(nodeEvidence);
             elements = elements == null ? Map.of() : Map.copyOf(elements);
             relations = relations == null ? Map.of() : Map.copyOf(relations);
             warnings = warnings == null ? List.of() : List.copyOf(warnings);

@@ -185,6 +185,40 @@ class ArchitectureWorkbenchServiceTest {
     }
 
     @Test
+    void inspectorUsesFrozenNodeOriginAndQuotedContributionsFromTheSelectedRequirementVersion() {
+        var snapshot = snapshotWithArchitecture();
+        var element = snapshot.analysis().getArchitectureView().getIncludedElements().getFirst();
+        var origin = com.taxonomy.dto.NodeOrigin.CONDITIONAL_CONTRIBUTION;
+        element.setOrigin(origin);
+        var source = new Node(element.getNodeCode(), "CP", "Reader", "", false);
+        var contribution = new Contribution(source, "Deliver the authorised record", version().text(), "On request");
+        element.setPresenceReason(RequirementElementView.projectedContributionSummary(List.of(contribution), true));
+        element.setIncludedBecause(element.getPresenceReason());
+        snapshot.analysis().setReasons(Map.of(element.getNodeCode(), "Separate scoring rationale."));
+        var assessment = new com.taxonomy.dto.RelationSearchModel.SourceAssessment(source,
+                List.of(contribution), "The stated result is conditional.", "");
+        var hash = com.taxonomy.identity.StableIdentityHash.sha256(version().text());
+        var result = new Result(List.of(), List.of(), List.of(), 0, 0, 0);
+        snapshot.analysis().setRelationSearchReport(new RelationSearchReport(1, hash, "test",
+                List.of(assessment), result, 1, 1, 0, List.of(), ""));
+        prepareSnapshot(snapshot);
+        var projection = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        var evidence = projection.nodeEvidence().get(element.getNodeCode());
+        assertThat(evidence.origin()).isEqualTo(origin);
+        assertThat(evidence.rationale()).contains("Separate scoring rationale.", assessment.rationale())
+                .doesNotContain(RequirementElementView.CONDITIONAL_HEADING);
+        assertThat(evidence.contributions()).containsExactly(new ArchitectureWorkbenchDtos.NodeContribution(
+                contribution.text(), version().text(), "On request", null));
+        assertThat(new ObjectMapper().writeValueAsString(projection)).contains("\"nodeEvidence\"", "\"CONDITIONAL_CONTRIBUTION\"");
+        snapshot.analysis().setRelationSearchReport(new RelationSearchReport(1, "b".repeat(64), "test",
+                List.of(assessment), result, 1, 1, 0, List.of(), ""));
+        var older = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT).nodeEvidence().get(element.getNodeCode());
+        assertThat(older.origin()).isEqualTo(origin);
+        assertThat(older.contributions()).isEmpty();
+        assertThat(older.rationale()).contains(element.getPresenceReason());
+    }
+
+    @Test
     void frozenExportsRetainScoringAndInclusionExplanationsTogether() throws Exception {
         var snapshot = snapshotWithArchitecture();
         String scoringReason = "The recorded assessment retains the original rationale. ".repeat(70) + "SCORING-REASON-END-927";

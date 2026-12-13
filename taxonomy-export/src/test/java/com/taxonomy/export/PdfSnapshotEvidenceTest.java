@@ -19,6 +19,25 @@ class PdfSnapshotEvidenceTest {
     private static final String QUOTE = "Im Original stehen „Quelle | Ziel“ und Condition: X.";
     private static final Contribution C = new Contribution(A, "Das Gremium begründet seine Empfehlung.", QUOTE, "");
 
+    @Test
+    void readerUsesEachTypedContributionAndPreservesFieldLikeWordsInTheSource() {
+        var items = List.of(new GeneratedDiagnosticText.ContributionText("Beitrag A", "Passage | Original: A", "Phase 1"),
+                new GeneratedDiagnosticText.ContributionText("Beitrag B", "Condition: B", "Phase 2"));
+        var source = "Passage | Original: A / Condition: B";
+        for (String heading : List.of(com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING,
+                "Requirement-scoped contribution proposals: ")) {
+            String generated = heading + "Condition: Phase 1 | Beitrag A | Original: Passage | Original: A"
+                    + " | Condition: Phase 2 | Beitrag B | Original: Condition: B";
+            String raw = "Autorentext: Condition: beibehalten.\n\n" + generated;
+            var german = GeneratedDiagnosticText.nodeReason(raw, source, items, true);
+            assertThat(german).contains("Autorentext: Condition: beibehalten.", "Beitrag A · Bedingung: Phase 1 · Quelltext [0, 21)",
+                    "Beitrag B · Bedingung: Phase 2 · Quelltext [24, 36)")
+                    .doesNotContain("Condition: Phase", "Original: Passage");
+            assertThat(GeneratedDiagnosticText.nodeReason(raw, source, items, false))
+                    .contains("Beitrag A · Condition: Phase 1 · Source text [0, 21)", "Beitrag B · Condition: Phase 2");
+        }
+    }
+
     @Test void rendersTypedContributionsWithoutAlteringVerbatimQuotesOrAuthoredNotes() {
         String raw = RequirementElementView.projectedContributionSummary(List.of(C), false);
         var result = PdfSnapshotEvidence.node(raw, List.of(C), DiagramLanguage.GERMAN);

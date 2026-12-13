@@ -2,6 +2,9 @@ package com.taxonomy.export;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.stream.Collectors;
+import com.taxonomy.dto.RequirementElementView;
 import java.util.regex.Pattern;
 
 /** Display translations for recognized generated diagnostics, never for original reasons or quotes. */
@@ -43,15 +46,88 @@ public final class GeneratedDiagnosticText {
         return value;
     }
 
-    /** Localize the generated notices while preserving the stored contribution and quotes. */
+    /** The three authored fields retained by a contribution. None are parsed or translated. */
+    public record ContributionText(String text, String quote, String condition) {
+        String stored() {
+            return (condition == null || condition.isBlank() ? "" : "Condition: " + condition + " | ")
+                    + text + " | Original: " + quote;
+        }
+    }
+
+    private static final String SCOPED = "Requirement-scoped contribution proposals: ";
+    private static final String SOURCE_ONLY = "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. ";
+    private static final Pattern TECHNICAL = Pattern.compile("^(?:[A-Za-z0-9_-]+: )?TECHNICAL_ASSESSMENT_FAILURE: (.*)$", Pattern.DOTALL);
+    private static final Pattern BUDGET = Pattern.compile("PROMPT_BUDGET: prompt/schema input size [0-9]+ exceeds ([0-9]+) "
+            + Pattern.quote("(characters and UTF-8 bytes checked); catalogue evidence was not truncated"));
+
+    /** Null identifies a business question. Equivalent budget failures form one review note in a brief. */
+    public static String technicalReviewNote(String message, boolean de) {
+        if (message == null) return null;
+        var technical = TECHNICAL.matcher(message);
+        if (!technical.matches()) return null;
+        var budget = BUDGET.matcher(technical.group(1));
+        if (budget.matches()) return (de
+                ? "Die Modellanfrage überschritt die Eingabegrenze von %s (Zeichen und UTF-8-Bytes). Die Katalogbelege blieben vollständig. Die betroffenen Beziehungen sind ungeprüft."
+                : "The model request exceeded the input limit of %s (characters and UTF-8 bytes). Catalogue evidence was retained. The affected relationships remain unassessed.").formatted(budget.group(1));
+        return (de ? "Technischer Prüfhinweis: " : "Technical review note: ") + technical.group(1);
+    }
+
+    /** Localize generated notices while preserving original statements and their punctuation. */
     public static String nodeReason(String value, boolean german) {
-        if (!german || value == null) return value;
+        return nodeReason(value, null, List.of(), german);
+    }
+
+    public static String nodeReason(String value, String source, List<ContributionText> contributions, boolean de) {
+        if (value == null) return null;
+        for (String heading : List.of(RequirementElementView.CONDITIONAL_HEADING, SCOPED, SOURCE_ONLY)) {
+            int boundary = value.indexOf("\n\n" + heading);
+            if (!value.startsWith(heading) && boundary < 0) continue;
+            int start = value.startsWith(heading) ? 0 : boundary + 2;
+            String introduction = localizedNotice(value.substring(0, start), de);
+            String title = !de ? heading : heading.equals(RequirementElementView.CONDITIONAL_HEADING)
+                    ? "Bedingter Beitragsvorschlag. Voraussetzungen vor einer Übernahme prüfen. "
+                    : heading.equals(SCOPED) ? "Beitragsvorschläge zur Anforderung: "
+                    : "Vorgeschlagener Beitrag aus der Anforderung. Eine erforderliche Verbindung ist noch offen. ";
+            // Match the complete generated projection (including its legacy length limit) before
+            // replacing it. Pipes and field-like text inside original quotes are ordinary text.
+            if (!contributions.isEmpty()) {
+                String stored = heading + contributions.stream().map(ContributionText::stored).collect(Collectors.joining(" | "));
+                if (RequirementElementView.boundedReason(stored).equals(value.substring(start))) {
+                    return introduction + title + contributions.stream().map(c -> c.text()
+                            + (c.condition() == null || c.condition().isBlank() ? "" : (de ? " · Bedingung: " : " · Condition: ") + c.condition())
+                            + sourceReference(source, c.quote(), de)).collect(Collectors.joining("\n"));
+                }
+            }
+            String body = value.substring(start + heading.length());
+            // Historical reports may lack the typed list. Only a verifiable terminal quotation
+            // can be abbreviated. Unrecognised or ambiguous prose is preserved.
+            String marker = " | Original: ";
+            for (int i = body.indexOf(marker); source != null && i >= 0; i = body.indexOf(marker, i + marker.length())) {
+                String quote = body.substring(i + marker.length());
+                if (!quote.isBlank() && source.contains(quote)) {
+                    body = body.substring(0, i) + sourceReference(source, quote, de);
+                    break;
+                }
+            }
+            if (de && body.startsWith("Condition: ")) body = "Bedingung: " + body.substring("Condition: ".length());
+            return introduction + title + body;
+        }
+        return localizedNotice(value, de);
+    }
+
+    private static String localizedNotice(String value, boolean de) {
+        if (!de) return value;
         String localized = DIRECT_ASSESSMENT_NOTICE.matcher(value).replaceAll(
                 "Diese Bewertung betrifft ausschließlich die Relevanz. Beziehungen und Umsetzungsbedarf erfordern eigene Nachweise.");
-        if (localized.startsWith(com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING))
-            return "Bedingter Beitragsvorschlag. Voraussetzungen vor einer Übernahme prüfen. "
-                    + localized.substring(com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING.length());
         return SCOPED_CONTRIBUTION_HEADING.matcher(localized).replaceAll("Beitragsvorschläge zur Anforderung:");
+    }
+
+    public static String sourceReference(String source, String quote, boolean de) {
+        if (quote == null || quote.isBlank()) return "";
+        int start = source == null ? -1 : source.indexOf(quote);
+        if (start >= 0 && source.indexOf(quote, start + 1) < 0)
+            return (de ? " · Quelltext [%d, %d)" : " · Source text [%d, %d)").formatted(start, start + quote.length());
+        return (de ? " · Quellzitat: " : " · Source quote: ") + quote;
     }
 
     /** Call only when the source explicitly identifies a deterministic fallback reason. */
