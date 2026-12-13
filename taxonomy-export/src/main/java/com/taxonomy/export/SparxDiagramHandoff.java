@@ -64,7 +64,7 @@ public final class SparxDiagramHandoff {
             attributes.put("tag:taxonomy.anchor", Boolean.toString(node.anchor()));
             attributes.put("tag:taxonomy.selectedForImpact", Boolean.toString(node.selectedForImpact()));
             attributes.put("tag:taxonomy.layer", Integer.toString(node.layer()));
-            attributes.put("tag:taxonomy.depth", Integer.toString(node.depth()));
+            if (node.depthRecorded()) attributes.put("tag:taxonomy.depth", Integer.toString(node.depth()));
             if (node.parentId() != null) attributes.put("tag:taxonomy.sourceParentId", node.parentId());
             if (node.container()) {
                 attributes.put("tag:taxonomy.displayOnly", "true");

@@ -3,7 +3,12 @@ package com.taxonomy.portfolio.workbench;
 import com.taxonomy.archimate.ArchiMateExportMetadata;
 import com.taxonomy.archimate.ArchiMateLoss;
 import com.taxonomy.archimate.ArchiMateProperty;
+import com.taxonomy.archimate.ArchiMateView;
 import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.dto.CatalogueTerm;
+import com.taxonomy.export.ArchiMateFunctionalViews;
+import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
 import com.taxonomy.portfolio.service.SnapshotExportLabel;
 import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
 
@@ -11,15 +16,23 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 /** Allowlisted immutable requirement, scoped contributions and review data for an inspectable handoff. */
 final class ArchiMateSnapshotMetadata {
     private ArchiMateSnapshotMetadata() { }
 
     static ArchiMateExportMetadata from(Projection projection, DiagramModel graph, String graphSha256) {
+        return from(projection, graph, graphSha256, null);
+    }
+
+    static ArchiMateExportMetadata from(Projection projection, DiagramModel graph, String graphSha256, Locale requestedLanguage) {
         Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
         List<ArchiMateLoss> losses = new ArrayList<>();
-        var language = ArchitectureWorkbenchService.diagramLocale(projection, null);
+        var language = ArchitectureWorkbenchService.diagramLocale(projection, requestedLanguage);
+        boolean de = "de".equals(language.getLanguage());
+        put(properties, "displayLanguage", de ? "de" : "en");
         var summary = projection.assessmentSummary(language, graph);
         if (!summary.isEmpty()) {
             put(properties, "analysisSummary", String.join("\n", summary));
@@ -33,6 +46,10 @@ final class ArchiMateSnapshotMetadata {
         }
         put(properties, "snapshotCreatedAt", projection.snapshotCreatedAt());
         put(properties, "projectId", projection.projectId());
+        put(properties, "projectKey", projection.projectKey());
+        put(properties, "projectTitle", projection.projectTitle());
+        put(properties, "requirementKey", projection.requirementKey());
+        put(properties, "requirementTitle", projection.requirementTitle());
         put(properties, "requirementId", projection.requirementId());
         put(properties, "workspaceId", projection.workspaceId());
         put(properties, "branch", projection.branchName());
@@ -67,6 +84,12 @@ final class ArchiMateSnapshotMetadata {
         for (var node : graph.nodes()) {
             if (node.container()) continue;
             Map<String, ArchiMateProperty> values = new LinkedHashMap<>();
+            if (de) {
+                String title = CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), true);
+                if (projection.assessmentSource() != null)
+                    title = projection.assessmentSource().germanTitles().getOrDefault(node.id(), title);
+                if (title != null && !title.isBlank() && !title.equals(node.label())) put(values, "displayLabelDe", title);
+            }
             put(values, "preferredFragmentImplementations", SnapshotFragmentImplementations.property(implementations.get(node.id())));
             var metadata = projection.elements().get(node.id());
             if (metadata != null) {
@@ -108,7 +131,22 @@ final class ArchiMateSnapshotMetadata {
                         "No recorded neutral relationship presence reason is exported; reviewed human rationale is retained."));
             }
         }
-        return new ArchiMateExportMetadata("snapshot-" + id, properties, elements, relations, losses);
+        List<ArchiMateView> review = List.of();
+        var design = projection.functionalDesign();
+        if (design != null && design.matches(projection.requirementText())) {
+            var assessment = projection.assessmentSource();
+            var register = DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(),
+                    projection.requirementText(), graph.nodes().stream().filter(n -> !n.container())
+                            .map(DiagramNode::id).collect(Collectors.toSet()));
+            review = ArchiMateFunctionalViews.from(design, projection.requirementText(), register, de);
+            put(properties, "reviewViewProfile", "taxonomy-functional-notes-v1");
+            put(properties, "functionalDesignSourceSha256", design.sourceSha256());
+            put(properties, "functionalDesignStatus", design.status());
+        } else if (design != null) {
+            losses.add(new ArchiMateLoss("model", id, "functionalDesign", "OMITTED",
+                    "The saved design does not match the authorized requirement revision."));
+        }
+        return new ArchiMateExportMetadata("snapshot-" + id, properties, elements, relations, losses, review);
     }
 
     private static void put(Map<String, ArchiMateProperty> properties, String name, Object value) {

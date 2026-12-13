@@ -1,6 +1,8 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 
 import java.util.LinkedHashMap;
@@ -15,6 +17,38 @@ public final class FunctionalDesignTable {
     public static final List<String> COLUMNS = List.of("row_kind", "id", "status", "kind", "actor", "role",
             "action", "object", "input_state", "output_state", "condition", "from_step", "to_step", "state",
             "reference", "source_quote", "start_utf16", "end_utf16_exclusive", "reason", "source_sha256");
+
+    static final List<String> SOURCE_COLUMNS = List.of("row_kind", "id", "status", "kind", "duty_origin",
+            "required_evidence", "actor", "object", "condition", "source_quote", "start_utf16",
+            "end_utf16_exclusive", "source_sha256");
+
+    static List<RequirementDuty> duties(FunctionalDesign design, String original, RequirementEvidenceRegister register) {
+        if (register == null || !design.sourceSha256().equals(register.sourceSha256())) return List.of();
+        return register.duties().stream().filter(duty -> duty.span().matches(original)).toList();
+    }
+
+    /** Offsets on the functional rows can be replayed against this complete, unmodified revision. */
+    static void sources(FunctionalDesign design, String original, List<RequirementDuty> duties,
+                        Consumer<Map<String, String>> write) {
+        var source = row("source_requirement", design, null);
+        source.remove("status");
+        source.put("source_quote", original);
+        source.put("start_utf16", "0");
+        source.put("end_utf16_exclusive", Integer.toString(original.length()));
+        write.accept(source);
+        for (var duty : duties) {
+            var row = row("duty", design, duty.span());
+            row.put("id", duty.id());
+            row.put("status", duty.state().name());
+            row.put("kind", duty.kind().name());
+            row.put("duty_origin", duty.origin().name());
+            row.put("required_evidence", duty.requiredEvidence());
+            row.put("actor", duty.actor());
+            row.put("object", duty.object());
+            row.put("condition", duty.condition());
+            write.accept(row);
+        }
+    }
 
     public static void write(FunctionalDesign design, Consumer<Map<String, String>> write) {
         write.accept(row("functional_design", design, null));

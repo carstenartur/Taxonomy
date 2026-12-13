@@ -6,6 +6,7 @@ import com.taxonomy.diagram.DiagramEdge;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
 import com.taxonomy.export.ArchiMateDiagramService;
+import com.taxonomy.export.FunctionalExchange;
 import com.taxonomy.archimate.exchange.ArchiMateXmlExporter;
 import com.taxonomy.export.VisioDiagramService;
 import com.taxonomy.export.VisioPackageBuilder;
@@ -49,7 +50,7 @@ public class CanonicalDiagramExportService {
     }
 
     public ArchiMateModel prepareArchiMate(DiagramModel canonicalDiagram, ArchiMateExportMetadata metadata) {
-        return metadata.apply(archiMateDiagramService.convert(requireCanonicalDiagram(canonicalDiagram)));
+        return archiMateDiagramService.convert(requireCanonicalDiagram(canonicalDiagram), metadata);
     }
 
     public byte[] exportAsArchiMate(DiagramModel canonicalDiagram, ArchiMateExportMetadata metadata) {
@@ -66,18 +67,24 @@ public class CanonicalDiagramExportService {
     }
 
     public byte[] exportAsVisio(DiagramModel canonicalDiagram, VisioExportMetadata metadata) {
-        return serializeVisio(canonicalDiagram, metadata, false);
+        return serializeVisio(canonicalDiagram, metadata, false, null);
     }
 
     public byte[] exportAsVisioBundle(DiagramModel canonicalDiagram, VisioExportMetadata metadata) {
-        return serializeVisio(canonicalDiagram, metadata, true);
+        return exportAsVisioBundle(canonicalDiagram, metadata, null);
     }
 
-    private byte[] serializeVisio(DiagramModel canonicalDiagram, VisioExportMetadata metadata, boolean bundle) {
+    public byte[] exportAsVisioBundle(DiagramModel canonicalDiagram, VisioExportMetadata metadata, FunctionalExchange companion) {
+        return serializeVisio(canonicalDiagram, metadata, true, companion);
+    }
+
+    private byte[] serializeVisio(DiagramModel canonicalDiagram, VisioExportMetadata metadata, boolean bundle, FunctionalExchange companion) {
         DiagramModel diagram = requireCanonicalDiagram(canonicalDiagram);
         VisioDocument document = visioDiagramService.convert(diagram, metadata);
         try {
-            return bundle ? visioPackageBuilder.buildBundle(document) : visioPackageBuilder.build(document);
+            if (!bundle) return visioPackageBuilder.build(document);
+            return companion == null ? visioPackageBuilder.buildBundle(document)
+                    : visioPackageBuilder.buildBundle(document, companion);
         } catch (IOException exception) {
             throw new UncheckedIOException(
                     "Could not serialize the canonical diagram as VSDX",

@@ -68,9 +68,10 @@ public class SvgDiagramRenderer {
                           Map<String, Map<String, String>> relationReasons, Locale locale,
                           DiagramCanonicalEvidence canonical, DiagramExportContext context) {
         var language = DiagramLanguage.from(locale);
-        if (scene == null || scene.isEmpty())
+        if (scene == null || scene.isEmpty() && (context.workflow() == null || !scene.edges().isEmpty()))
             throw new IllegalArgumentException("Architecture scene must contain at least one node");
         ExportTheme theme = Objects.requireNonNull(themes.current(), "export theme");
+        var workflow = context.workflow() == null ? null : new SvgWorkflowSheet(context.workflow(), language, theme);
         var markers = new LinkedHashMap<String, String>();
         var detours = new LinkedHashMap<DiagramSceneEdge, DiagramEdgeRouting.Detour>();
         var routedColors = new HashSet<String>();
@@ -97,9 +98,13 @@ public class SvgDiagramRenderer {
         int columns = Math.max(1, (int) Math.ceil(Math.sqrt(
                 evidence.size() * EVIDENCE_LINE_HEIGHT * Math.sqrt(2) / EVIDENCE_COLUMN_WIDTH)));
         int linesPerColumn = (evidence.size() + columns - 1) / columns;
+        if (evidence.isEmpty()) columns = 0;
         double width = Math.max(scene.width(), columns * EVIDENCE_COLUMN_WIDTH);
+        if (workflow != null) width = Math.max(width, workflow.preferredWidth());
         var summary = new ArrayList<String>();
-        for (String line : DiagramPresentation.inventorySummary(scene, language, canonical)) summary.addAll(
+        if (scene.isEmpty()) summary.add(language.text("No catalogue elements were recorded for this snapshot.",
+                "Für diesen Stand wurden keine Katalogelemente aufgezeichnet."));
+        else for (String line : DiagramPresentation.inventorySummary(scene, language, canonical)) summary.addAll(
                 DiagramTextWrapper.wrapMeasured(line, font(11, false), width - 28, Integer.MAX_VALUE, ""));
         String title = DiagramExportContext.title(scene.title(), locale);
         var titleLines = DiagramTextWrapper.wrapMeasured(title, font(18, true), width - 28, Integer.MAX_VALUE, "");
@@ -107,6 +112,7 @@ public class SvgDiagramRenderer {
         for (String line : context.header()) headerLinesText.addAll(
                 DiagramTextWrapper.wrapMeasured(line, font(12, false), width - 28, Integer.MAX_VALUE, ""));
         double graphOffset = 24 + titleLines.size() * 24 + headerLinesText.size() * 18;
+        if (workflow != null && !scene.isEmpty()) graphOffset += 26;
         var warningLines = new ArrayList<String>();
         for (String warning : context.warnings()) warningLines.addAll(
                 DiagramTextWrapper.wrapMeasured(warning, font(EVIDENCE_FONT_SIZE, false), width - 28, Integer.MAX_VALUE, ""));
@@ -166,14 +172,19 @@ public class SvgDiagramRenderer {
             headerLines = Math.max(headerLines, header.size());
         }
         double evidenceTop = evidenceTitleY + 36 + headerLines * EVIDENCE_LINE_HEIGHT;
-        double height = evidenceTop + linesPerColumn * EVIDENCE_LINE_HEIGHT + 20;
+        double height = scene.isEmpty() ? evidenceTitleY : evidenceTop + linesPerColumn * EVIDENCE_LINE_HEIGHT + 20;
+        var workflowContent = new StringBuilder();
+        if (workflow != null) height = workflow.append(workflowContent, width, height);
         StringBuilder svg = new StringBuilder(16_384);
         svg.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
             .append("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" role=\"img\" xml:lang=\"").append(language.tag()).append("\" viewBox=\"0 0 ")
             .append(number(width)).append(' ').append(number(height)).append("\" width=\"")
             .append(number(width)).append("\" height=\"").append(number(height)).append("\">\n")
             .append("<title>").append(xml(title)).append("</title>\n")
-            .append("<desc>").append(canonical != null
+            .append("<desc>").append(scene.isEmpty()
+                    ? language.text("Source-bound functional design without catalogue elements.",
+                            "Quellengebundener Fachentwurf ohne Katalogelemente.")
+                    : canonical != null
                     ? language.text("Canonical architecture diagram. Shapes link to the visible inventory of complete labels and saved model states.", "Kanonisches Architekturdiagramm. Die Elemente verweisen auf das Inventar mit vollständigen Beschriftungen und gespeicherten Modellzuständen.")
                     : language.text(
                     "Requirement-derived architecture diagram. Shapes link to the visible inventory of complete labels, scores and recorded explanations below. AI verification is not human approval.",
@@ -194,8 +205,13 @@ public class SvgDiagramRenderer {
         for (int line = 0; line < headerLinesText.size(); line++)
             text(svg, 14, 28 + titleLines.size() * 24 + line * 18, "start", 12, false,
                     theme.canvasText("#334155"), headerLinesText.get(line));
+        if (workflow != null && !scene.isEmpty()) {
+            svg.append("<a xlink:href=\"#functional-design\" text-decoration=\"underline\">");
+            text(svg, 14, graphOffset - 14, "start", 14, true, theme.canvasText("#175b91"), workflow.linkTitle());
+            svg.append("</a>\n");
+        }
         // Keep all node/edge coordinates and routing unchanged inside one translated graph group.
-        svg.append("<g class=\"architecture-graph\" transform=\"translate(0,").append(number(graphOffset)).append(")\">\n");
+        if (!scene.isEmpty()) svg.append("<g class=\"architecture-graph\" transform=\"translate(0,").append(number(graphOffset)).append(")\">\n");
         for (var edge : scene.edges()) {
             double strokeWidth = SvgEdgeCaptions.strokeWidth(edge);
             var details = canonical == null ? DiagramPresentation.relationshipDetails(edge.metadata(), language.german())
@@ -272,7 +288,7 @@ public class SvgDiagramRenderer {
                     canonical == null ? layer + " · " + language.score(node) : layer, font(10, false), nodeTextWidth, 1, language.text("Unclassified", "Nicht klassifiziert")).getFirst());
             svg.append("</g></a>\n");
         }
-        svg.append("</g>\n");
+        if (!scene.isEmpty()) svg.append("</g>\n");
         if (captions.needsKey()) {
             text(svg, 14, keyTop + 12, "start", 14, true, theme.canvasText("#0f172a"),
                     language.text("Directed relationships", "Gerichtete Beziehungen"));
@@ -298,7 +314,7 @@ public class SvgDiagramRenderer {
                     warningTop + 24 + line * EVIDENCE_LINE_HEIGHT, "start", EVIDENCE_FONT_SIZE, false,
                     theme.canvasText("#334155"), warningLines.get(line));
         }
-        text(svg, 14, evidenceTitleY, "start", 16, true, theme.canvasText("#0f172a"), canonical == null ? language.text("Scores and complete explanations", "Bewertungen und vollständige Begründungen") : language.text("Canonical inventory", "Kanonisches Inventar"));
+        if (!evidence.isEmpty()) text(svg, 14, evidenceTitleY, "start", 16, true, theme.canvasText("#0f172a"), canonical == null ? language.text("Scores and complete explanations", "Bewertungen und vollständige Begründungen") : language.text("Canonical inventory", "Kanonisches Inventar"));
         for (int column = 0; column < columns; column++) {
             double x = 14 + column * EVIDENCE_COLUMN_WIDTH;
             var header = columnHeaders.get(column);
@@ -322,6 +338,12 @@ public class SvgDiagramRenderer {
                 } while (index < end && evidence.get(index).reference().equals(first.reference()));
                 svg.append("</g>\n");
             }
+        }
+        if (workflow != null) {
+            svg.append("<metadata><workflow xmlns=\"urn:taxonomy:diagram\">");
+            metadataValue(svg, "original", context.workflow().original());
+            metadataValue(svg, "design", context.workflow().design());
+            svg.append("</workflow></metadata>\n").append(workflowContent);
         }
         return svg.append("</svg>\n").toString();
     }
@@ -434,8 +456,8 @@ public class SvgDiagramRenderer {
         }
     }
 
-    private static Font font(int size, boolean bold) { return new Font("Arial", bold ? Font.BOLD : Font.PLAIN, size); }
-    private static void text(StringBuilder svg, double x, double y, String anchor, int size, boolean bold, String color, String value) {
+    static Font font(int size, boolean bold) { return new Font("Arial", bold ? Font.BOLD : Font.PLAIN, size); }
+    static void text(StringBuilder svg, double x, double y, String anchor, int size, boolean bold, String color, String value) {
         svg.append("<text x=\"").append(number(x)).append("\" y=\"").append(number(y)).append("\" text-anchor=\"").append(anchor)
             .append("\" font-family=\"Arial, sans-serif\" font-size=\"").append(size).append('"');
         if (bold) svg.append(" font-weight=\"bold\"");
@@ -455,11 +477,11 @@ public class SvgDiagramRenderer {
                 try { metadataValue(xml, component.getName(), component.getAccessor().invoke(value)); }
                 catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot serialize recorded provenance", error); }
             }
-        } else xml.append(xml(value instanceof Enum<?> e ? e.name() : value.toString()));
+        } else xml.append(xml(value instanceof Enum<?> e ? e.name() : value.toString()).replace("\r", "&#13;"));
         xml.append("</").append(name).append('>');
     }
     private static String xml(String value) {
         return value == null ? "" : StringEscapeUtils.escapeXml10(value);
     }
-    private static String number(double value) { return String.format(Locale.ROOT, "%.2f", value); }
+    static String number(double value) { return String.format(Locale.ROOT, "%.2f", value); }
 }

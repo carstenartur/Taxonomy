@@ -82,6 +82,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                           Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
                           String original, FunctionalDesign design) {
         boolean hasDesign = design != null && design.matches(original);
+        var duties = hasDesign ? FunctionalDesignTable.duties(design, original, register) : List.<com.taxonomy.dto.RequirementDuty>of();
         Consumer<Consumer<Map<String,String>>> elements = write -> writeElements(graph, nodeReasons, true, write);
         Consumer<Consumer<Map<String,String>>> relations = write -> writeRelations(graph, relationReasons, german, write);
         try {
@@ -91,14 +92,19 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                         FunctionalDesignTable.COLUMNS, metadata, rows -> FunctionalDesignTable.write(design, rows)));
                 tables.add(table(german ? "Elemente" : "Elements", ELEMENTS, metadata, elements));
                 tables.add(table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations));
-                return workbookWithGlossary(tables, graph, german, register, original, metadata);
+                if (hasDesign) tables.add(table(german ? "Quellen" : "Sources", FunctionalDesignTable.SOURCE_COLUMNS,
+                        metadata, rows -> FunctionalDesignTable.sources(design, original, duties, rows)));
+                return workbookWithGlossary(tables, graph, german, register, original, metadata, hasDesign
+                        ? new ArchitectureReviewSheet(design, duties, graph, metadata.get("snapshot_id"), german) : null);
             }
-            var columns = hasDesign ? joined(COLUMNS, FunctionalDesignTable.COLUMNS) : COLUMNS;
+            var columns = hasDesign ? joined(joined(COLUMNS, FunctionalDesignTable.COLUMNS),
+                    FunctionalDesignTable.SOURCE_COLUMNS) : COLUMNS;
             return TabularReportWriter.csv(table("Architecture", columns, metadata, row -> {
                 if (hasDesign) FunctionalDesignTable.write(design, row);
                 elements.accept(row);
                 relations.accept(row);
                 writeUses(graph, register, original, german, row);
+                if (hasDesign) FunctionalDesignTable.sources(design, original, duties, row);
             }));
         } catch (IOException ex) {
             throw new UncheckedIOException("Cannot export architecture inventory", ex);
@@ -107,12 +113,18 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
 
     public static byte[] workbookWithGlossary(List<TabularReportWriter.Table> tables, DiagramModel graph, boolean german,
             com.taxonomy.dto.RequirementEvidenceRegister register, String original, Map<String,String> metadata) throws IOException {
+        return workbookWithGlossary(tables, graph, german, register, original, metadata, null);
+    }
+
+    private static byte[] workbookWithGlossary(List<TabularReportWriter.Table> tables, DiagramModel graph, boolean german,
+            com.taxonomy.dto.RequirementEvidenceRegister register, String original, Map<String,String> metadata,
+            ArchitectureReviewSheet review) throws IOException {
         var collation = java.text.Collator.getInstance(german ? java.util.Locale.GERMAN : java.util.Locale.ENGLISH);
         var terms = graph.nodes().stream().filter(n -> !n.container() && n.catalogueTerm() != null)
                 .sorted(java.util.Comparator.comparing((com.taxonomy.diagram.DiagramNode n) ->
                         Objects.toString(n.catalogueTerm().name(german), Objects.toString(n.label(), n.id())), collation)
                         .thenComparing(com.taxonomy.diagram.DiagramNode::id)).toList();
-        if (terms.isEmpty()) return TabularReportWriter.workbook(tables);
+        if (terms.isEmpty()) return TabularReportWriter.workbook(tables, java.util.Set.of(), review);
         var sheets = new ArrayList<>(tables);
         sheets.add(table(german ? "Glossar" : "Glossary", glossaryColumns(german), metadata, write -> {
             for (var node : terms) {
@@ -130,7 +142,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
             writeUses(graph, register, original, german, write);
         }));
         return TabularReportWriter.workbook(sheets, graph.nodes().stream().map(com.taxonomy.diagram.DiagramNode::id)
-                .collect(java.util.stream.Collectors.toSet()));
+                .collect(java.util.stream.Collectors.toSet()), review);
     }
 
     private static void termFields(com.taxonomy.diagram.DiagramNode node, Map<String,String> row) {

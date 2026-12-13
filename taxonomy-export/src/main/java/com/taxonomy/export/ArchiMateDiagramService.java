@@ -5,6 +5,7 @@ import com.taxonomy.archimate.exchange.ArchiMateIds;
 import com.taxonomy.archimate.exchange.ArchiMateSchema;
 
 import com.taxonomy.archimate.ArchiMateElement;
+import com.taxonomy.archimate.ArchiMateExportMetadata;
 import com.taxonomy.archimate.ArchiMateProperty;
 import com.taxonomy.archimate.ArchiMateLoss;
 import com.taxonomy.archimate.ArchiMateModel;
@@ -56,6 +57,18 @@ public class ArchiMateDiagramService {
      * Converts a {@link DiagramModel} to an {@link ArchiMateModel}.
      */
     public ArchiMateModel convert(DiagramModel model) {
+        return convert(model, DiagramLanguage.ENGLISH, Map.of());
+    }
+
+    /** Size and route the actual labels the recipient will see, keeping the frozen names for re-import. */
+    public ArchiMateModel convert(DiagramModel model, ArchiMateExportMetadata metadata) {
+        var language = ArchiMateProperty.text("de").equals(metadata.properties().get("taxonomy.displayLanguage"))
+                ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH;
+        return metadata.apply(convert(model, language, metadata.elements()));
+    }
+
+    private ArchiMateModel convert(DiagramModel model, DiagramLanguage language,
+                                   Map<String, Map<String, ArchiMateProperty>> metadata) {
         if (model.nodes().size() > ArchiMateSchema.MAX_ELEMENTS || model.edges().size() > ArchiMateSchema.MAX_RELATIONSHIPS) {
             throw new IllegalArgumentException("Model exceeds bounded exchange profile");
         }
@@ -71,7 +84,7 @@ public class ArchiMateDiagramService {
             }
         }
         List<ArchiMateLoss> losses = new ArrayList<>();
-        List<ArchiMateElement> elements = buildElements(model.nodes(), losses);
+        List<ArchiMateElement> elements = buildElements(model.nodes(), losses, language, metadata);
         Map<String, ArchiMateExchangeProfile.Mapping> elementMappings = elements.stream().collect(Collectors.toMap(
                 ArchiMateElement::id, e -> ArchiMateExchangeProfile.element(e.properties().get("taxonomy.type").value())));
         Set<String> elementIds = elementMappings.keySet();
@@ -79,7 +92,9 @@ public class ArchiMateDiagramService {
         Map<String, List<String>> organizations = buildOrganizations(model.nodes());
         Set<String> reversed = relationships.stream().filter(r -> ArchiMateExchangeProfile.reversedEndpoints(ArchiMateExchangeProfile.VERSION, r))
                 .map(ArchiMateRelationship::id).collect(Collectors.toSet());
-        ArchiMateView view = buildView(model, elementIds, reversed, losses);
+        var names = new HashMap<String, String>();
+        elements.forEach(element -> names.put(element.id(), element.label()));
+        ArchiMateView view = buildView(model, names, reversed, losses);
         Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
         properties.put("taxonomy.mappingProfile", ArchiMateProperty.text(ArchiMateExchangeProfile.VERSION));
         properties.put("taxonomy.exporterVersion", ArchiMateProperty.text("archimate-writer-v4"));
@@ -119,7 +134,8 @@ public class ArchiMateDiagramService {
                 relationships, organizations, views, properties, losses);
     }
 
-    private List<ArchiMateElement> buildElements(List<DiagramNode> nodes, List<ArchiMateLoss> losses) {
+    private List<ArchiMateElement> buildElements(List<DiagramNode> nodes, List<ArchiMateLoss> losses,
+                                                 DiagramLanguage language, Map<String, Map<String, ArchiMateProperty>> metadata) {
         List<ArchiMateElement> elements = new ArrayList<>();
         Set<String> identities = new java.util.HashSet<>();
         for (DiagramNode node : nodes) {
@@ -154,9 +170,15 @@ public class ArchiMateDiagramService {
             if (node.parentId() != null) properties.put("taxonomy.parentId", ArchiMateProperty.text(node.parentId()));
             losses.add(new ArchiMateLoss("element", node.id(), "type", mapping.kind(), mapping.rationale()));
             var documentation = new ArrayList<String>();
-            documentation.addAll(CatalogueGlossaryProperties.lines(node.catalogueTerm(), DiagramLanguage.ENGLISH));
-            documentation.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), DiagramLanguage.ENGLISH));
-            elements.add(new ArchiMateElement(node.id(), node.label(), mapping.targetType(),
+            documentation.addAll(CatalogueGlossaryProperties.lines(node.catalogueTerm(), language));
+            documentation.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));
+            String label = node.label();
+            var translated = metadata.getOrDefault(node.id(), Map.of()).get("taxonomy.displayLabelDe");
+            if (language.german() && translated != null && !translated.value().equals(label)) {
+                properties.put("taxonomy.canonicalLabel", ArchiMateProperty.text(label));
+                label = translated.value();
+            }
+            elements.add(new ArchiMateElement(node.id(), label, mapping.targetType(),
                     documentation.isEmpty() ? null : node.id() + "\n" + String.join("\n", documentation), properties));
         }
         return elements;
@@ -206,7 +228,7 @@ public class ArchiMateDiagramService {
         return organizations;
     }
 
-    private ArchiMateView buildView(DiagramModel model, Set<String> elementIds, Set<String> reversed,
+    private ArchiMateView buildView(DiagramModel model, Map<String, String> names, Set<String> reversed,
                                     List<ArchiMateLoss> losses) {
         Map<Integer, List<DiagramNode>> layerGroups = new TreeMap<>();
         for (DiagramNode node : model.nodes()) {
@@ -222,9 +244,9 @@ public class ArchiMateDiagramService {
             // One outside corridor per column. A narrow card's port must not route
             // vertically through a wider neighbour in the same native column.
             int layerWidth = layerNodes.stream().mapToInt(node ->
-                    nodeWidth(Objects.requireNonNullElse(node.label(), node.id()))).max().orElse(MIN_NODE_WIDTH);
+                    nodeWidth(Objects.requireNonNullElse(names.get(node.id()), node.id()))).max().orElse(MIN_NODE_WIDTH);
             for (DiagramNode node : layerNodes) {
-                String sizingLabel = Objects.requireNonNullElse(node.label(), node.id());
+                String sizingLabel = Objects.requireNonNullElse(names.get(node.id()), node.id());
                 int width = layerWidth;
                 int height = nodeHeight(sizingLabel, width);
                 int[] color = toColor(node.type());
@@ -235,7 +257,7 @@ public class ArchiMateDiagramService {
                         node.id(),
                         x, y,
                         width, height,
-                        node.label(),
+                        names.get(node.id()),
                         color[0], color[1], color[2],
                         lineWidth));
                 y += height + ROW_GAP;
@@ -245,7 +267,7 @@ public class ArchiMateDiagramService {
 
         List<ArchiMateViewConnection> viewConnections = new ArrayList<>();
         for (DiagramEdge edge : model.edges()) {
-            if (elementIds.contains(edge.sourceId()) && elementIds.contains(edge.targetId())) {
+            if (names.containsKey(edge.sourceId()) && names.containsKey(edge.targetId())) {
                 viewConnections.add(new ArchiMateViewConnection(
                         edge.id(),
                         edge.id(),
@@ -341,6 +363,10 @@ public class ArchiMateDiagramService {
         // Allow for the native ArchiMate symbol and conservatively budget glyph widths
         // so geometry is the same on exporter hosts with different system fonts.
         int columns = (width - LABEL_HORIZONTAL_INSET) / LABEL_CHARACTER_WIDTH;
+        return Math.max(MIN_NODE_HEIGHT, LABEL_VERTICAL_INSET + labelLines(label, columns) * LABEL_LINE_HEIGHT);
+    }
+
+    static int labelLines(String label, int columns) {
         int lines = 1;
         int usedColumns = 0;
         var words = LABEL_WORD.matcher(label);
@@ -357,7 +383,7 @@ public class ArchiMateDiagramService {
                 usedColumns += 1 + wordLength;
             }
         }
-        return Math.max(MIN_NODE_HEIGHT, LABEL_VERTICAL_INSET + lines * LABEL_LINE_HEIGHT);
+        return lines;
     }
 
     // ── Type mappings ─────────────────────────────────────────────────────────

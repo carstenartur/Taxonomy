@@ -111,13 +111,13 @@ window.ArchitectureWorkbenchApi = (function () {
             return url.pathname + url.search;
         },
         archiMateUrl: function (projectId, snapshotId, source) {
-            return base(projectId, snapshotId, '.archimate.xml', source);
+            return base(projectId, snapshotId, '.archimate.xml', source, true);
         },
         visioBundleUrl: function (projectId, snapshotId, source) {
             return base(projectId, snapshotId, '.visio.zip', source, true);
         },
         archiMateBundleUrl: function (projectId, snapshotId, source) {
-            return base(projectId, snapshotId, '.archimate.zip', source);
+            return base(projectId, snapshotId, '.archimate.zip', source, true);
         },
         visioUrl: function (projectId, snapshotId, source) {
             return base(projectId, snapshotId, '.vsdx', source, true);

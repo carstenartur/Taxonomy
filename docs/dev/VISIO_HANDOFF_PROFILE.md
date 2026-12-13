@@ -18,6 +18,20 @@ The bundle contains:
 | `diagram.vsdx` | Validated OPC package with literal typed Shape Data, core/extended/custom document properties and embedded handoff/profile JSON |
 | `mapping-profile.json` | Exact executable profile `visio-2012-opc-supported-subset-v3` |
 | `manifest.json` | SHA-256 of the VSDX and profile, the same embedded handoff manifest, page/object mapping and explicit losses |
+| `index.html` | Offline review with links to steps, original passages, handoffs and open questions, when a matching functional design is available |
+| `functional-design.taxdsl` | Editable companion for the same design, with source ranges, proposed relations and open questions |
+
+For a saved design with steps bound to the exact original requirement, the VSDX also contains editable cards.
+Each step carries its identifier, kind, literal source and UTF-16 offsets. Handoffs reference the two recorded
+step IDs. These cards are presentation objects. They do not contribute catalogue nodes or edges to the graph hash.
+When the catalogue is empty the first page identifies this explicitly. A missing or mismatched design cannot
+enable an empty diagram. The shared evidence page limit still applies.
+
+Both the Visio and ArchiMate bundles list companion checksums under `functionalDesign.files` in the outer manifest.
+Extract the entire ZIP before opening the HTML guide. It loads no remote resources and uses no scripts.
+The guide and native review pages distinguish design statements from operational acceptance.
+The companion DSL uses the independent requirement-level model. Never merge its proposed relationships into the
+catalogue graph when checking the native handoff.
 
 The VSDX embeds `taxonomy/manifest.json` and `taxonomy/mapping-profile.json` through declared OPC relationships and content types. The inner manifest does not hash its enclosing VSDX, avoiding a recursive checksum. Keep the original outer bundle when saving edits in another application: preservation of custom parts by third-party writers is not certified, and its checksum describes the original file only.
 

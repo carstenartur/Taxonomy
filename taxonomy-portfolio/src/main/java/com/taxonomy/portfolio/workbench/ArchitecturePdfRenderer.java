@@ -43,7 +43,7 @@ public class ArchitecturePdfRenderer {
 
     /** Both standalone formats use the same frozen snapshot fields, never the current editor state. */
     static SnapshotMetadata metadata(Projection projection) {
-        return metadata(projection, DocumentSource.empty());
+        return metadata(projection, documentSource(projection, null, com.taxonomy.export.FunctionalDesignSections.Profile.FULL));
     }
 
     private static DocumentSource documentSource(Projection projection, String exportedBy, com.taxonomy.export.FunctionalDesignSections.Profile profile) {

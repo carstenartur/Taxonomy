@@ -625,8 +625,6 @@
     }
 
     function renderProvenance(data) {
-        const visioButton = el('downloadArchitectureVisio');
-        if (visioButton) visioButton.disabled = false;
         const model = data.modelName ? '/' + data.modelName : '';
         const created = data.snapshotCreatedAt
             ? ' · ' + new Date(data.snapshotCreatedAt).toLocaleString(window.TaxonomyI18n.getLocale())
@@ -837,12 +835,15 @@
         // The print adapter observes Fit readiness before cloning the source SVG.
         exportsReady = enabled;
         const designDownload = el('downloadFunctionalDesign');
-        if (designDownload) designDownload.disabled = !enabled || !projection?.functionalDesign?.steps?.length;
+        const hasDesign = enabled && Boolean(projection?.functionalDesign?.steps?.length);
+        if (designDownload) designDownload.disabled = !hasDesign;
+        const help = el('functionalExchangeHelp');
+        if (help) help.hidden = !hasDesign;
         const hasGraph = enabled && Boolean(projection?.scene.nodes.length);
         fitButton.disabled = !hasGraph;
         layerSelect.disabled = !enabled || layerSelect.options.length < 2;
         ['downloadArchitectureSvg','downloadArchitectureArchiMate','downloadArchitectureVisio']
-            .forEach(function(id) { if(el(id))el(id).disabled=!hasGraph; });
+            .forEach(function(id) { if(el(id))el(id).disabled=!(hasGraph || hasDesign); });
         ['downloadArchitecturePdf','downloadArchitectureCsv','downloadArchitectureExcel','downloadArchitectureWord','downloadDecisionWord']
             .forEach(function(id) { if(el(id))el(id).disabled=!enabled; });
         updateEvidenceAvailability();

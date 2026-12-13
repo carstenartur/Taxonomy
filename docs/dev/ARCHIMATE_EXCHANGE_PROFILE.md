@@ -18,8 +18,12 @@ GET /api/projects/{projectId}/architecture-workbench/{snapshotId}.archimate.zip
 ```
 
 The package contains `model.archimate.xml`, `mapping-profile.tsv`, `manifest.json`,
-`ORIGIN.md` and `LICENSE-EPL-2.0.txt`. The existing `.archimate.xml` route remains available; its XML
-also embeds the original identities, provenance and complete mapping/loss report
+`ORIGIN.md` and `LICENSE-EPL-2.0.txt`. When the saved design contains steps
+bound to this requirement revision, the ZIP also includes `index.html` for offline
+review and `functional-design.taxdsl` for editing. The manifest binds both files
+by SHA-256. The ZIP and standalone `.archimate.xml` endpoints accept the same
+optional `?language=de` or `?language=en` parameter. Both XML representations
+embed the original identities, provenance and complete mapping/loss report
 as standard ArchiMate properties. All authorization and exact-snapshot checks
 run before serialization. No LLM, current catalogue lookup, or selection-policy
 rerun is part of this export.
@@ -131,13 +135,15 @@ consumer acceptance; that remains a separate validation step.
 | Confidence, direct score, mapping origin | Typed, allowlisted snapshot properties where available |
 | Human review, action status, actor/time, rationale, action evidence | Authorized decision properties where available |
 | View membership and supported layout | Concrete element-backed nodes and relationship-backed connections |
+| Functional review pages | Separate diagram-only `Label` nodes with step identifiers and source references |
+| Original requirement | `taxonomy.requirementText` and `taxonomy.requirementSha256` when retained |
 
 ArchiMate property definitions use `string`, `number` and `boolean`; values are
 validated against the declared Taxonomy type when read. Properties are allowlisted
 at the application boundary. Recorded neutral relationship origins, confidence,
 reasons and scoped evidence are retained in versioned typed relationship properties;
 absence stays distinct from explicit zero or an empty string. Raw prompt text,
-provider/model response payloads, raw requirement text, warnings and unscoped
+provider/model response payloads, warnings and unscoped
 model-level source evidence are not copied into exchange metadata. Omitted fields
 are named in the report. Human decision comments and action evidence are intentionally part
 of the authorized handoff.
@@ -148,6 +154,37 @@ loss report. Visual-only containers and connections touching those containers ar
 remain properties even when they point to an omitted visual container. The
 manifest's field policy explains that properties extend the target model while
 native type projections transform its semantics.
+
+## Reading a functional design
+
+Open the catalogue views for model concepts and directed relationships. The
+separate review views use native ArchiMate Exchange 3.1 `Label` notes. The
+model identifies this extension as `taxonomy.reviewViewProfile` =
+`taxonomy-functional-notes-v1` and records `taxonomy.functionalDesignStatus`
+and `taxonomy.functionalDesignSourceSha256`. A saved design must match both
+the requirement hash and the cited passages. A mismatched design is omitted
+and identified in the loss report. A design with steps can be exported even
+when no catalogue elements were selected. In this case only review pages
+appear and the exchange contains zero catalogue concepts and relationships.
+
+- `functional-steps-*` lists proposed actions, participants, conditions, states
+  and controls, including prohibitions. Position on a page conveys reading order.
+- `functional-handoffs-*` groups each recorded source step, transfer and
+  receiving step in one row. An arrow in the text identifies the direction.
+  A handoff adds no ArchiMate relationship to the catalogue.
+- `functional-questions-*` and `functional-criteria-*` identify outstanding
+  questions and the evidence status of recorded criteria, when available.
+- `functional-sources-*` resolves Q references to passages in the saved
+  requirement. Offsets count UTF-16 code units from zero, with the end excluded.
+
+Each group can use up to six views. Longer lists increase the canvas height.
+The manifest identifies every note within its view. The strict reader preserves
+note text, language, geometry and fill colour. The generic exchange codec keeps
+the notes as visual extensions. Neither route turns note text back into an
+approved requirement or an executable workflow. The paired return review
+reports a removed note language marker and rejects missing or changed note text.
+These are schema and software round-trip checks. Installed-product evidence
+from earlier catalogue fixtures does not cover the new review pages.
 
 ## Identity, layout and validation
 
@@ -167,8 +204,14 @@ The typed model supports up to 32 views. Conversion creates a layered view and,
 when it selects a nonempty proper subset, an anchor/impact view. Flat organization
 groups organize elements by their original type. Supported layout includes node
 position, size, fill color, line width, labels, connection membership and ordered
-bendpoints. Nested view nodes, arbitrary vendor extensions, multilingual value lists, language tags other than the emitted `en`, and
-foreign view constructs are outside this declared reader profile.
+bendpoints. The German workbench export uses available recorded catalogue
+translations when sizing and routing the diagram. `taxonomy.canonicalLabel`
+retains the original name alongside `taxonomy.displayLabelDe` for exact
+graph reconstruction. Missing translations keep the original label. The
+reader supports the emitted German and English view names, notes, assessment
+text and catalogue names and descriptions. Nested view nodes, arbitrary
+vendor extensions, multilingual value lists and foreign view constructs
+remain outside this profile.
 
 Native routing reserves a conservative envelope for the consumer's middle-segment
 relationship label. Later paths avoid earlier labels, and later labels avoid

@@ -101,6 +101,10 @@ public class VisioPackageBuilder {
 
     /** VSDX plus a directly readable, checksum-bound handoff manifest and mapping profile. */
     public byte[] buildBundle(VisioDocument doc) throws IOException {
+        return buildBundle(doc, null);
+    }
+
+    public byte[] buildBundle(VisioDocument doc, FunctionalExchange companion) throws IOException {
         byte[] vsdx = build(doc);
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
@@ -109,7 +113,8 @@ public class VisioPackageBuilder {
             entry.setTimeLocal(ZIP_EPOCH);
             zip.putNextEntry(entry); zip.write(vsdx); zip.closeEntry();
             writeEntry(zip, "mapping-profile.json", VisioHandoffProfile.profileJson());
-            writeEntry(zip, "manifest.json", VisioHandoffProfile.bundleManifest(vsdx, VisioHandoffProfile.manifest(doc)));
+            if (companion != null) companion.writeTo(zip);
+            writeEntry(zip, "manifest.json", VisioHandoffProfile.bundleManifest(vsdx, VisioHandoffProfile.manifest(doc), companion));
         }
         return output.toByteArray();
     }

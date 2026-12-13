@@ -33,7 +33,25 @@ public final class FunctionalDesignSections {
 
     public static List<Section> from(FunctionalDesign design, String original, RequirementEvidenceRegister register,
                                      boolean de) {
+        var details = details(design, original, register, de);
         var sections = new ArrayList<Section>();
+        sections.add(details.summary());
+        sections.addAll(details.steps());
+        if (details.handoffs() != null) sections.add(details.handoffs());
+        if (details.questions() != null) sections.add(details.questions());
+        if (details.criteria() != null) sections.add(details.criteria());
+        if (details.sources() != null) sections.add(details.sources());
+        return List.copyOf(sections);
+    }
+
+    /** Named sections let diagram pages reuse the exact same citations without parsing translated headings. */
+    record Details(Section summary, List<Section> steps, Section handoffs, Section questions, Section criteria, Section sources,
+                   Map<SourceSpan, String> sourceIds) {}
+
+    static Details details(FunctionalDesign design, String original, RequirementEvidenceRegister register, boolean de) {
+        Section summary;
+        var steps = new ArrayList<Section>();
+        Section handoffs = null, questions = null;
         var duties = register != null && original != null && register.sourceSha256().equals(StableIdentityHash.sha256(original))
                 ? register.duties() : List.<RequirementDuty>of();
         var sources = new LinkedHashMap<SourceSpan, String>();
@@ -45,7 +63,7 @@ public final class FunctionalDesignSections {
             });
             intro.add(de ? "Die Schritte beschreiben vorgesehenes Verhalten. Betriebs- oder Abnahmebelege sind gesondert zu prüfen."
                     : "The steps describe the proposed behaviour. Operational and acceptance evidence require separate verification.");
-            sections.add(new Section(de ? "Fachlicher Ablauf" : "Functional workflow", intro));
+            summary = new Section(de ? "Fachlicher Ablauf" : "Functional workflow", intro);
             for (var step : design.steps()) {
                 var lines = new ArrayList<String>();
                 var participants = new ArrayList<String>();
@@ -67,7 +85,7 @@ public final class FunctionalDesignSections {
                         .map(RequirementDuty::id).toList();
                 if (!criteria.isEmpty()) lines.add((de ? "Prüfkriterien derselben Quellstelle: " : "Criteria from the same passage: ")
                         + String.join(", ", criteria));
-                sections.add(new Section(step.id() + " · " + kind(step.kind(), de) + " · " + step.action(), lines));
+                steps.add(new Section(step.id() + " · " + kind(step.kind(), de) + " · " + step.action(), lines));
             }
             var transfers = new ArrayList<String>();
             for (var transfer : design.transfers()) {
@@ -81,26 +99,26 @@ public final class FunctionalDesignSections {
             }
             if (transfers.isEmpty()) transfers.add(de ? "Keine fachliche Übergabe zwischen Schritten aufgezeichnet."
                     : "No handoff between functional steps was recorded.");
-            sections.add(new Section(de ? "Fachliche Übergaben" : "Functional handoffs", transfers));
+            handoffs = new Section(de ? "Fachliche Übergaben" : "Functional handoffs", transfers);
             var gaps = new ArrayList<>(design.gaps());
             for (var span : design.unassessedSources()) gaps.add((de ? "Fachlich noch offen · " : "Not yet assessed · ") + cite(span, sources, de));
-            if (!gaps.isEmpty()) sections.add(new Section(de ? "Offene Punkte im Fachentwurf" : "Open design questions", gaps));
+            if (!gaps.isEmpty()) questions = new Section(de ? "Offene Punkte im Fachentwurf" : "Open design questions", gaps);
         } else {
-            sections.add(new Section(de ? "Fachlicher Ablauf" : "Functional workflow", List.of(de
+            summary = new Section(de ? "Fachlicher Ablauf" : "Functional workflow", List.of(de
                     ? "Für diese Anforderungsfassung ist kein quellengebundener fachlicher Ablauf aufgezeichnet."
-                    : "No source-bound functional workflow was recorded for this requirement revision.")));
+                    : "No source-bound functional workflow was recorded for this requirement revision."));
         }
         var residual = new ArrayList<String>();
         for (var duty : duties) {
-            residual.add(duty(duty, sources, de));
+            residual.add(dutySummary(duty, de) + " · " + cite(duty.span(), sources, de));
         }
-        if (!residual.isEmpty()) sections.add(new Section(de ? "Prüfkriterien und Belegstand" : "Acceptance criteria and evidence", residual));
-        if (!sources.isEmpty()) sections.add(new Section(de ? "Belegstellen im Anforderungstext" : "Sources in the requirement",
+        Section criteria = residual.isEmpty() ? null : new Section(de ? "Prüfkriterien und Belegstand" : "Acceptance criteria and evidence", residual);
+        Section passages = sources.isEmpty() ? null : new Section(de ? "Belegstellen im Anforderungstext" : "Sources in the requirement",
                 sources.entrySet().stream().map(entry -> entry.getValue() + " [" + entry.getKey().start() + ", "
                         + entry.getKey().end() + ") · " + (entry.getKey().exactText().equals(original)
                                 ? (de ? "Gesamter Originaltext der Anforderung." : "Complete original requirement.")
-                                : entry.getKey().exactText())).toList()));
-        return List.copyOf(sections);
+                                : entry.getKey().exactText())).toList());
+        return new Details(summary, List.copyOf(steps), handoffs, questions, criteria, passages, java.util.Collections.unmodifiableMap(sources));
     }
 
     public static Section catalogue(DiagramScene scene, String original, RequirementEvidenceRegister register, boolean de) {
@@ -149,7 +167,7 @@ public final class FunctionalDesignSections {
         return new Section(de ? "Offene Fragen und Prüfhinweise" : "Open questions and review notes", lines);
     }
 
-    private static String duty(RequirementDuty duty, Map<SourceSpan, String> sources, boolean de) {
+    static String dutySummary(RequirementDuty duty, boolean de) {
         String status = switch (duty.state()) {
             case OPEN -> de ? "Offen" : "Open";
             case CONDITIONAL -> de ? "Bedingt" : "Conditional";
@@ -160,11 +178,10 @@ public final class FunctionalDesignSections {
         parts.add(duty.id() + " · " + status);
         if (!duty.requiredEvidence().isBlank()) parts.add(duty.requiredEvidence());
         labeled(parts, de ? "Bedingung" : "Condition", duty.condition());
-        parts.add(cite(duty.span(), sources, de));
         return String.join(" · ", parts);
     }
 
-    private static String kind(RequirementDuty.Kind kind, boolean de) {
+    static String kind(RequirementDuty.Kind kind, boolean de) {
         return switch (kind) {
             case FUNCTION -> de ? "Funktion" : "Function";
             case PROHIBITION -> de ? "Verbot" : "Prohibition";

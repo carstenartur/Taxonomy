@@ -2959,27 +2959,32 @@
     function buildDotExport(data, scores) {
         var lines = ['digraph Taxonomy {'];
         lines.push('    rankdir=LR;');
-        lines.push('    node [shape=box, style="rounded,filled", fontname="Arial", fontsize=11];');
-        lines.push('    edge [color="#999999"];');
+        lines.push('    graph [fontname="Arial", fontcolor="#172b42", color="#a8bac9"];');
+        lines.push('    node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, fontcolor="#172b42", color="#567287", margin="0.14,0.10"];');
+        lines.push('    edge [color="#567287", arrowsize=0.75];');
         lines.push('');
 
         function dotId(code) {
-            return '"' + code.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+            return '"' + dotEscape(code) + '"';
         }
 
         function dotEscape(text) {
-            return text.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            // Escape literals before inserting Graphviz line breaks, including in review notes.
+            return String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+                .replace(/\r\n|[\r\n\u2028\u2029]/g, '\\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '\ufffd');
         }
 
         function walk(node) {
             var label = node.name ? dotEscape(node.code) + '\\n' + dotEscape(node.name) : dotEscape(node.code);
+            var score = scores && Object.prototype.hasOwnProperty.call(scores, node.code) ? scores[node.code] : null;
+            if (Number.isFinite(score)) label += '\\n' + dotEscape(scoreText(node.code, score));
             if (node.decisionReview) label += '\\n' + dotEscape(node.decisionReview.label);
-            var fillColor = '#e8e8e8';
-            if (scores && scores[node.code] > 0) {
-                var pct = Math.min(scores[node.code] / 100, 1);
-                var r = Math.round(255 * (1 - pct));
-                var g = Math.round(200 + 55 * pct);
-                var b = Math.round(255 * (1 - pct));
+            var fillColor = '#f1f5f9';
+            if (Number.isFinite(score) && score > 0) {
+                var pct = Math.min(score / 100, 1);
+                var r = Math.round(228 - 109 * pct);
+                var g = Math.round(246 - 39 * pct);
+                var b = Math.round(244 - 47 * pct);
                 fillColor = '#' + ('0' + r.toString(16)).slice(-2) + ('0' + g.toString(16)).slice(-2) + ('0' + b.toString(16)).slice(-2);
             }
             lines.push('    ' + dotId(node.code) + ' [label="' + label + '", fillcolor="' + fillColor + '"];');

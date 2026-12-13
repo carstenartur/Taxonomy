@@ -1,11 +1,16 @@
 package com.taxonomy.export;
 
+import com.taxonomy.archimate.exchange.ArchiMateRelationProvenance;
 import com.taxonomy.diagram.DiagramEdge;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Exports a {@link DiagramModel} as Structurizr DSL text.
@@ -38,41 +43,28 @@ public class StructurizrExportService {
         sb.append("    model {\n");
 
         Map<String, String> idMap = new HashMap<>();
+        Set<String> aliases = new HashSet<>();
+        Map<String, String> palette = new LinkedHashMap<>();
         int counter = 1;
 
         for (DiagramNode node : model.nodes()) {
             // Container-only nodes are visual grouping constructs — skip them
             // so that they do not become false architecture semantics in the export.
             if (node.container()) continue;
-            // Use node.id() to guarantee uniqueness; fall back to label for readability
+            // Keep aliases unique in the native reader, independent of case and removed punctuation.
             String id = sanitizeId(node.id(), counter++);
-            // Ensure uniqueness even after sanitization
             String baseId = id;
-            while (idMap.containsValue(id)) id = baseId + "_" + counter++;
+            while (!aliases.add(id.toLowerCase(Locale.ROOT))) id = baseId + "_" + counter++;
             idMap.put(node.id(), id);
-            // The neutral graph has no C4 system/container hierarchy. Custom elements
-            // preserve its taxonomy semantics without inventing software boundaries.
-            String c4Type = "element";
-            sb.append("        ").append(id).append(" = ").append(c4Type)
-                    .append(" \"").append(escapeQuotes(node.label() + " [" + node.id() + "]")).append("\"");
-            if (node.type() != null && !node.type().isEmpty()) {
-                sb.append(" \"").append(escapeQuotes(node.type())).append("\"");
-            }
-            sb.append(" {\n            properties {\n");
-            sb.append("                \"taxonomy.id\" \"").append(escapeQuotes(node.id())).append("\"\n");
-            sb.append("                \"taxonomy.label\" \"").append(escapeQuotes(node.label())).append("\"\n");
-            CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) -> appendCatalogueProperty(sb, key, value));
-            CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) -> appendCatalogueProperty(sb, key, value));
-            if (node.catalogueUuid() != null) {
-                sb.append("                \"taxonomy.catalogueUuid\" \"").append(escapeQuotes(node.catalogueUuid())).append("\"\n");
-            }
-            sb.append("            }\n        }\n");
+            appendElement(sb, node, id, palette);
         }
 
         if (!model.nodes().isEmpty() && !model.edges().isEmpty()) {
             sb.append('\n');
         }
 
+        Map<Connector, Integer> descriptions = new HashMap<>();
+        boolean hasProposals = false;
         for (DiagramEdge edge : model.edges()) {
             // Skip edges referencing nodes not declared in the model
             if (!idMap.containsKey(edge.sourceId()) || !idMap.containsKey(edge.targetId())) {
@@ -80,22 +72,91 @@ public class StructurizrExportService {
             }
             String src = idMap.get(edge.sourceId());
             String tgt = idMap.get(edge.targetId());
-            String desc = edge.relationType() != null ? edge.relationType() : "";
+            String desc = uniqueDescription(src, tgt, edge.relationType(), descriptions);
             sb.append("        ").append(src).append(" -> ").append(tgt)
-                    .append(" \"").append(escapeQuotes(desc)).append("\"")
-                    .append('\n');
+                    .append(" \"").append(desc).append("\" {\n");
+            if (edge.metadata() != null && edge.metadata().proposed()) {
+                sb.append("            tags \"Taxonomy.proposed\"\n");
+                hasProposals = true;
+            }
+            appendRelationshipProperties(sb, edge);
         }
 
         sb.append("    }\n\n");
-        sb.append("    views {\n");
-        sb.append("        custom \"overview\" {\n");
-        sb.append("            include *\n");
-        sb.append("            autoLayout\n");
-        sb.append("        }\n");
-        sb.append("    }\n");
+        appendViews(sb, model, palette, hasProposals);
         sb.append("}\n");
 
         return sb.toString();
+    }
+
+    private void appendElement(StringBuilder sb, DiagramNode node, String id, Map<String, String> palette) {
+        // The neutral graph has no C4 system/container hierarchy. Custom elements
+        // preserve its taxonomy semantics without inventing software boundaries.
+        String tag = "Taxonomy." + DiagramPresentation.layer(node.type());
+        palette.putIfAbsent(tag, DiagramPresentation.fill(node.type()));
+        String name = node.label() == null || node.label().isBlank() ? node.id() : node.label() + " [" + node.id() + "]";
+        sb.append("        ").append(id).append(" = element \"").append(inline(name)).append("\"");
+        if (node.type() != null && !node.type().isEmpty()) {
+            sb.append(" \"").append(inline(node.type())).append("\"");
+        }
+        sb.append(" {\n            tags \"").append(tag).append("\"\n            properties {\n");
+        property(sb, "taxonomy.id", node.id());
+        property(sb, "taxonomy.label", node.label());
+        property(sb, "taxonomy.sourceType", node.type());
+        property(sb, "taxonomy.sourceParentId", node.parentId());
+        property(sb, "taxonomy.anchor", Boolean.toString(node.anchor()));
+        property(sb, "taxonomy.selectedForImpact", Boolean.toString(node.selectedForImpact()));
+        property(sb, "taxonomy.layer", Integer.toString(node.layer()));
+        if (node.depthRecorded()) property(sb, "taxonomy.depth", Integer.toString(node.depth()));
+        if (node.relevanceRecorded()) property(sb, "taxonomy.relevance", Double.toString(node.relevance()));
+        if (node.responsibility() != null) {
+            var owner = node.responsibility();
+            property(sb, "taxonomy.responsibilityUnitId", owner.unitId());
+            property(sb, "taxonomy.responsibilityName", owner.name());
+            property(sb, "taxonomy.responsibilitySourceId", owner.sourceId());
+        }
+        CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) -> property(sb, key, value));
+        CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) -> property(sb, key, value));
+        property(sb, "taxonomy.catalogueUuid", node.catalogueUuid());
+        sb.append("            }\n        }\n");
+    }
+
+    private void appendRelationshipProperties(StringBuilder sb, DiagramEdge edge) {
+        sb.append("            properties {\n");
+        property(sb, "taxonomy.id", edge.id());
+        property(sb, "taxonomy.relationType", edge.relationType());
+        property(sb, "taxonomy.relationCategory", edge.relationCategory());
+        property(sb, "taxonomy.provenanceStatus", DiagramPresentation.relationshipStatus(edge.metadata()));
+        if (edge.relevanceRecorded()) property(sb, "taxonomy.relevance", Double.toString(edge.relevance()));
+        ArchiMateRelationProvenance.write(edge.metadata())
+                .forEach((key, value) -> property(sb, key, value.value()));
+        sb.append("            }\n        }\n");
+    }
+
+    private static void appendViews(StringBuilder sb, DiagramModel model, Map<String, String> palette, boolean hasProposals) {
+        sb.append("    views {\n");
+        sb.append("        custom \"overview\" {\n");
+        sb.append("            include *\n");
+        String direction = switch (model.layout() == null ? null : model.layout().direction()) {
+            case "LR" -> "lr";
+            case "RL" -> "rl";
+            case "BT" -> "bt";
+            case null, default -> "tb";
+        };
+        sb.append("            autoLayout ").append(direction).append('\n');
+        sb.append("        }\n");
+        if (!palette.isEmpty()) {
+            sb.append("        styles {\n");
+            palette.forEach((tag, fill) -> sb.append("            element \"").append(tag).append("\" {\n")
+                    .append("                background \"").append(fill).append("\"\n")
+                    .append("                color \"#172033\"\n                stroke \"#64748B\"\n            }\n"));
+            if (hasProposals) {
+                sb.append("            relationship \"Taxonomy.proposed\" {\n")
+                        .append("                style dashed\n                color \"#92400E\"\n            }\n");
+            }
+            sb.append("        }\n");
+        }
+        sb.append("    }\n");
     }
 
     String sanitizeId(String label, int counter) {
@@ -109,7 +170,28 @@ public class StructurizrExportService {
         return Character.toLowerCase(id.charAt(0)) + id.substring(1);
     }
 
-    private void appendCatalogueProperty(StringBuilder sb, String key, String raw) {
+    private record Connector(String source, String target, String caption) { }
+
+    // Structurizr requires distinct descriptions for the same ordered pair. Keep the original
+    // relation type and identity in the connector properties, independent of its view caption.
+    private String uniqueDescription(String src, String tgt, String type, Map<Connector, Integer> used) {
+        String base = inline(type);
+        var key = new Connector(src, tgt, base.toLowerCase(Locale.ROOT));
+        if (used.putIfAbsent(key, 1) == null) return base;
+        String suffix;
+        do {
+            suffix = " [" + used.merge(key, 1, Integer::sum) + "]";
+        } while (used.putIfAbsent(new Connector(src, tgt, key.caption() + suffix), 1) != null);
+        return base + suffix;
+    }
+
+    private String inline(String text) {
+        String value = escapeQuotes(text).replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\\n");
+        return value.endsWith("\\") ? value + " " : value;
+    }
+
+    private void property(StringBuilder sb, String key, String raw) {
+        if (raw == null) return;
         String indent = "                ";
         String display = escapeQuotes(raw.replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\\n"));
         sb.append(indent).append('"').append(key).append("\" ");

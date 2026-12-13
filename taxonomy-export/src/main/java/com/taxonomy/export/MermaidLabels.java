@@ -70,6 +70,8 @@ public record MermaidLabels(
                 ),
                 Map.ofEntries(
                         Map.entry("REALIZES", "is realized by"),
+                        Map.entry("CONTAINS", "contains"),
+                        Map.entry("REQUIRES", "requires"),
                         Map.entry("SUPPORTS", "supports"),
                         Map.entry("USES", "uses"),
                         Map.entry("FULFILLS", "fulfills"),
@@ -100,6 +102,8 @@ public record MermaidLabels(
                         Map.entry("Applications", "Anwendungen"),
                         Map.entry("User Applications", "Benutzeranwendungen"),
                         Map.entry("Information Products", "Informationsprodukte"),
+                        Map.entry("Systems", "Systeme"),
+                        Map.entry("Components", "Komponenten"),
                         Map.entry("Communications Services", "Kommunikationsdienste")
                 ),
                 Map.ofEntries(
@@ -116,6 +120,8 @@ public record MermaidLabels(
                 ),
                 Map.ofEntries(
                         Map.entry("REALIZES", "wird realisiert durch"),
+                        Map.entry("CONTAINS", "enthält"),
+                        Map.entry("REQUIRES", "benötigt"),
                         Map.entry("SUPPORTS", "unterst\u00fctzt"),
                         Map.entry("USES", "nutzt"),
                         Map.entry("FULFILLS", "erf\u00fcllt"),
@@ -149,9 +155,13 @@ public record MermaidLabels(
 
     /**
      * Returns the localized display label for a relation type, falling back to
-     * a lowercase version of the internal key if no mapping exists.
+     * a lowercase version of unmapped enum keys and preserving authored text.
      */
     public String relationLabel(String internalType) {
-        return relationLabels.getOrDefault(internalType, internalType.toLowerCase().replace('_', ' '));
+        if (internalType == null || internalType.isBlank()) return germanLabels ? "Beziehung" : "Relationship";
+        String localized = relationLabels.get(internalType);
+        if (localized != null) return localized;
+        // Human-authored captions may contain abbreviations and quoted names, not just enum constants.
+        return internalType.matches("[A-Z0-9_]+") ? internalType.toLowerCase(java.util.Locale.ROOT).replace('_', ' ') : internalType;
     }
 }

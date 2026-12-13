@@ -60,6 +60,14 @@ public class VisioDiagramService {
         doc.getProperties().put("taxonomy.exportProfile", VisioProperty.text(VisioHandoffProfile.ID));
         doc.getProperties().put("taxonomy.scoreSemantics", VisioProperty.text("relevance is a normalized selection score in [0,1], not a probability"));
         doc.getLosses().addAll(metadata.losses());
+        if (metadata.functionalDesign() != null && options == null && decisionTree == null) {
+            VisioFunctionalPages.describe(doc, metadata.functionalDesign(), model.nodes().isEmpty());
+            if (model.nodes().isEmpty()) {
+                VisioContextPages.append(doc, false);
+                VisioFunctionalPages.append(doc, metadata);
+                return doc;
+            }
+        }
         if (model.nodes().isEmpty() && decisionTree != null && !decisionTree.nodes().isEmpty()) {
             decisionTree.appendTo(doc, options);
             if (options == null || options.appendix()) VisioContextPages.append(doc, false);
@@ -119,6 +127,8 @@ public class VisioDiagramService {
                 String reason = presenceReason == null ? null : presenceReason.value();
                 if ((reason == null || reason.isBlank()) && decision != null) reason = decision.reason();
                 String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), german);
+                var recorded = elementProperties.get("taxonomy.displayLabelDe");
+                if (german && recorded != null && !recorded.value().isBlank()) title = recorded.value();
                 String displayedLabel = VisioPresentation.display(title, options == null ? 24 : 46, 3);
                 String caption = options == null
                         ? VisioPresentation.display("N" + shapeId + " | " + node.id(), 24, 1) + "\n"
@@ -219,6 +229,8 @@ public class VisioDiagramService {
             VisioContextPages.addRequirementShape(doc, options.german());
         }
         VisioScopedEvidence.compactOverflow(doc, model.edges());
+        if (options == null && decisionTree == null && metadata.functionalDesign() != null)
+            VisioFunctionalPages.append(doc, metadata);
         if (options == null || options.appendix()) VisioGlossaryPages.append(doc, page);
         return doc;
     }

@@ -73,6 +73,9 @@
                 <div class="d-grid gap-2" role="group"
                      th:attr="aria-label=#{workbench.ui.exports}" aria-label="Experimental architecture export formats">
                     <span id="experimentalExportBadge" class="badge text-bg-secondary" th:text="#{workbench.ui.experimental}">Experimental</span>
+                    <small id="functionalExchangeHelp" hidden th:text="#{workbench.ui.functionalExchange}">
+                        Extract either ZIP and open index.html to review the workflow or functional-design.taxdsl to edit it in Taxonomy.
+                    </small>
                     <button id="downloadArchitectureArchiMate" class="btn btn-sm btn-outline-info" type="button"
                             aria-describedby="experimentalExportBadge architectureExchangeProfile" disabled
                             th:title="#{workbench.ui.archimateTitle}" title="ArchiMate 3.1 XML, mapping profile and loss manifest; independent-tool acceptance pending"

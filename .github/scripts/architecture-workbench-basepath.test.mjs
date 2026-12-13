@@ -130,7 +130,7 @@ test('localized diagram and Word downloads carry the document language and exact
     const scope = {repositoryId: 'repo / A', workspaceScopeKey: 'workspace-1', branch: 'analysis/a'};
     for (const [method, expected] of [
         ['svgUrl', 'de-CH'], ['pdfUrl', 'de-CH'], ['csvUrl', 'de-CH'], ['excelUrl', 'de-CH'], ['architectureWordUrl', 'de-CH'],
-        ['decisionWordUrl', 'de-CH'], ['archiMateBundleUrl', null], ['visioBundleUrl', 'de-CH']
+        ['decisionWordUrl', 'de-CH'], ['archiMateBundleUrl', 'de-CH'], ['archiMateUrl', 'de-CH'], ['visioBundleUrl', 'de-CH']
     ]) {
         const url = new URL(app.api[method](5, 'frozen-A0', scope), 'https://example.test');
         assert.ok(url.pathname.startsWith('/teams/blue/taxonomy/api/projects/5/'), method);

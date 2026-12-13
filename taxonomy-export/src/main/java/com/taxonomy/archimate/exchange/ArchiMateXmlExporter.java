@@ -35,6 +35,8 @@ public class ArchiMateXmlExporter {
         var profile = model.properties().get("taxonomy.mappingProfile");
         String version = profile == null ? null : profile.value();
         Set<String> reversed = new HashSet<>();
+        Set<String> translated = new HashSet<>();
+        boolean de = ArchiMateProperty.text("de").equals(model.properties().get("taxonomy.displayLanguage"));
         Map<String, String> definitions = new TreeMap<>();
         collectDefinitions(definitions, modelProperties);
         for (ArchiMateElement element : model.elements()) collectDefinitions(definitions, identity(element.id(), element.properties()));
@@ -57,8 +59,10 @@ public class ArchiMateXmlExporter {
                 xml.writeStartElement("element");
                 attr(xml, "identifier", ArchiMateIds.id("element", element.id()));
                 type(xml, element.archiMateType());
-                text(xml, "name", element.label());
-                if (element.documentation() != null && !element.documentation().isEmpty()) text(xml, "documentation", element.documentation());
+                if (de && element.properties().containsKey("taxonomy.canonicalLabel")) translated.add(element.id());
+                text(xml, "name", element.label(), translated.contains(element.id()) ? "de" : "en");
+                if (element.documentation() != null && !element.documentation().isEmpty())
+                    text(xml, "documentation", element.documentation(), de ? "de" : "en");
                 properties(xml, identity(element.id(), element.properties()));
                 xml.writeEndElement();
             }
@@ -118,7 +122,7 @@ public class ArchiMateXmlExporter {
         if (!model.views().isEmpty()) {
             xml.writeStartElement("views");
             xml.writeStartElement("diagrams");
-            for (ArchiMateView view : model.views()) writeView(xml, view, reversed, model.properties());
+            for (ArchiMateView view : model.views()) writeView(xml, view, reversed, translated, model.properties());
             xml.writeEndElement();
             xml.writeEndElement();
         }
@@ -126,13 +130,13 @@ public class ArchiMateXmlExporter {
         xml.writeEndDocument();
     }
 
-    private void writeView(XMLStreamWriter xml, ArchiMateView view, Set<String> reversed,
+    private void writeView(XMLStreamWriter xml, ArchiMateView view, Set<String> reversed, Set<String> translated,
                            Map<String, ArchiMateProperty> modelProperties) throws XMLStreamException {
         // The XSD declares diagrams/view directly as Diagram; xsi:type is not required here.
         xml.writeStartElement("view");
         attr(xml, "identifier", ArchiMateIds.id("view", view.id()));
-        attr(xml, "viewpoint", "Layered");
-        text(xml, "name", view.name());
+        if (view.notes().isEmpty()) attr(xml, "viewpoint", "Layered");
+        text(xml, "name", view.name(), view.language());
         assessmentDocumentation(xml, modelProperties);
         properties(xml, identity(view.id(), Map.of()));
         for (ArchiMateViewNode node : view.nodes()) {
@@ -142,11 +146,24 @@ public class ArchiMateXmlExporter {
             attr(xml, "elementRef", ArchiMateIds.id("element", node.elementId()));
             attr(xml, "x", node.x()); attr(xml, "y", node.y());
             attr(xml, "w", node.w()); attr(xml, "h", node.h());
-            text(xml, "label", node.label());
+            text(xml, "label", node.label(), translated.contains(node.elementId()) ? "de" : "en");
             xml.writeStartElement("style");
             if (node.lineWidth() != 1) attr(xml, "lineWidth", node.lineWidth());
             xml.writeEmptyElement("fillColor");
             attr(xml, "r", node.r()); attr(xml, "g", node.g()); attr(xml, "b", node.b());
+            xml.writeEndElement();
+            xml.writeEndElement();
+        }
+        for (ArchiMateView.Note note : view.notes()) {
+            xml.writeStartElement("node");
+            attr(xml, "identifier", ArchiMateIds.id("node", view.id(), note.id()));
+            type(xml, "Label");
+            attr(xml, "x", note.x()); attr(xml, "y", note.y());
+            attr(xml, "w", note.w()); attr(xml, "h", note.h());
+            text(xml, "label", note.label(), view.language());
+            xml.writeStartElement("style");
+            xml.writeEmptyElement("fillColor");
+            attr(xml, "r", note.r()); attr(xml, "g", note.g()); attr(xml, "b", note.b());
             xml.writeEndElement();
             xml.writeEndElement();
         }
@@ -265,6 +282,7 @@ public class ArchiMateXmlExporter {
         index(model.views(), ArchiMateView::id);
         for (var view : model.views()) {
             if (view.name() == null) throw new IllegalArgumentException("Missing view name");
+            index(view.notes(), ArchiMateView.Note::id);
             var nodes = index(view.nodes(), ArchiMateViewNode::id);
             if (nodes.values().stream().anyMatch(node -> node.label() == null)) throw new IllegalArgumentException("Missing view node label");
             index(view.connections(), ArchiMateViewConnection::id);

@@ -265,10 +265,11 @@ public class ArchitectureWorkbenchController {
     @ResponseBody
     @Operation(summary = "Export experimental ArchiMate XML with the exact mapping profile and loss manifest",
             description = "Exports an ArchiMate bundle for the authorized saved snapshot, retaining the registered export profile and provenance metadata. No remote import or new analysis is triggered.")
-    public ResponseEntity<byte[]> archiMateBundle(@PathVariable Long projectId, @PathVariable String snapshotId) {
+    public ResponseEntity<byte[]> archiMateBundle(@PathVariable Long projectId, @PathVariable String snapshotId,
+                                                  @RequestParam(name = "language", required = false) String language) {
         RequestScope scope = scope();
         return artifactResponse(snapshotExportService.exportArchiMateBundle(
-                projectId, snapshotId, scope.username(), scope.context()));
+                projectId, snapshotId, scope.username(), scope.context(), DocumentLanguage.optionalOverride(language)));
     }
 
     @GetMapping(
@@ -282,13 +283,14 @@ public class ArchitectureWorkbenchController {
             description = "Exports the authorized saved architecture snapshot as an ArchiMate exchange attachment, with source and artifact provenance headers. Export does not import or approve the architecture in another tool.")
     public ResponseEntity<byte[]> archiMate(
             @PathVariable Long projectId,
-            @PathVariable String snapshotId) {
+            @PathVariable String snapshotId,
+            @RequestParam(name = "language", required = false) String language) {
         RequestScope scope = scope();
         Artifact artifact = snapshotExportService.exportArchiMate(
                 projectId,
                 snapshotId,
                 scope.username(),
-                scope.context());
+                scope.context(), DocumentLanguage.optionalOverride(language));
         return artifactResponse(artifact);
     }
 

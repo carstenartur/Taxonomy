@@ -1,6 +1,8 @@
 package com.taxonomy.export;
 
 import com.taxonomy.diagram.DiagramCanonicalEvidence;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementEvidenceRegister;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,7 +10,19 @@ import java.util.Locale;
 import java.util.Objects;
 
 /** Immutable display-only source context shared by standalone SVG and PDF exports. */
-public record DiagramExportContext(List<String> header, List<String> warnings) {
+public record DiagramExportContext(List<String> header, List<String> warnings, Workflow workflow) {
+    /** Only the authorized, source-bound design may enable an SVG without catalogue nodes. */
+    public record Workflow(String original, FunctionalDesign design, RequirementEvidenceRegister register) {
+        public Workflow {
+            if (!design.matches(original)) throw new IllegalArgumentException("Functional design source mismatch");
+            if (register != null && !design.sourceSha256().equals(register.sourceSha256())) register = null;
+        }
+    }
+
+    public DiagramExportContext(List<String> header, List<String> warnings) {
+        this(header, warnings, null);
+    }
+
     public DiagramExportContext {
         header = List.copyOf(header);
         warnings = List.copyOf(warnings);
@@ -18,7 +32,17 @@ public record DiagramExportContext(List<String> header, List<String> warnings) {
         Objects.requireNonNull(source, "snapshot metadata");
         var language = DiagramLanguage.from(locale);
         var lines = new ArrayList<String>();
-        addRequirement(lines, source.requirementText(), language);
+        var design = source.document().functionalDesign();
+        var warnings = new ArrayList<String>();
+        Workflow workflow = null;
+        if (design != null && design.matches(source.requirementText())) {
+            workflow = new Workflow(source.requirementText(), design, source.document().requirementEvidence());
+        } else {
+            addRequirement(lines, source.requirementText(), language);
+            if (design != null) warnings.add(language.text(
+                    "The saved workflow belongs to a different requirement revision and has been omitted.",
+                    "Der gespeicherte Fachentwurf gehört zu einer anderen Anforderungsfassung und wurde ausgelassen."));
+        }
         lines.add(language.text("Project ", "Projekt ") + safe(source.projectKey())
                 + language.text(" · Requirement ", " · Anforderung ") + safe(source.requirementKey())
                 + " · Snapshot " + safe(source.snapshotId()));
@@ -28,8 +52,8 @@ public record DiagramExportContext(List<String> header, List<String> warnings) {
         if (source.analysisStatus() != null && !source.analysisStatus().isBlank())
             lines.add(language.text("Recorded analysis status: ", "Gespeicherter Analysestatus: ")
                     + source.analysisStatus());
-        return new DiagramExportContext(lines, source.warnings().stream()
-                .map(value -> GeneratedDiagnosticText.display(value, language.german())).toList());
+        for (String warning : source.warnings()) warnings.add(GeneratedDiagnosticText.display(warning, language.german()));
+        return new DiagramExportContext(lines, warnings, workflow);
     }
 
     public static DiagramExportContext working(String title, String requirement, String status, Locale locale) {

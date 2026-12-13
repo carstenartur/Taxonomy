@@ -31,6 +31,8 @@ public final class ArchiMateExchangeReader {
         List<ArchiMateLoss> losses = losses(modelProperties);
         List<ArchiMateElement> elements = new ArrayList<>();
         Map<String, ArchiMateExchangeProfile.Mapping> elementMappings = new HashMap<>();
+        boolean de = ArchiMateProperty.text("de").equals(modelProperties.get("taxonomy.displayLanguage"));
+        Set<String> translated = new HashSet<>();
         for (Element element : children(child(root, "elements"), "element")) {
             Map<String, ArchiMateProperty> props = properties(element, definitions);
             String id = identity(element, "element", props);
@@ -39,6 +41,14 @@ public final class ArchiMateExchangeReader {
             elementMappings.put(id, mapping);
             String type = type(element);
             if (!mapping.targetType().equals(type)) throw new IllegalArgumentException("Element type conflicts with mapping profile: " + id);
+            if (props.containsKey("taxonomy.canonicalLabel")) {
+                if (!de || value(props, "taxonomy.canonicalLabel").isBlank()
+                        || !value(props, "taxonomy.displayLabelDe").equals(content(element, "name")))
+                    throw new IllegalArgumentException("Conflicting translated catalogue title: " + id);
+                translated.add(id);
+            }
+            verifyLanguage(child(element, "name"), translated.contains(id));
+            verifyLanguage(child(element, "documentation"), de);
             elements.add(new ArchiMateElement(id, content(element, "name"), type,
                     content(element, "documentation"), props));
         }
@@ -90,13 +100,28 @@ public final class ArchiMateExchangeReader {
                 throw new IllegalArgumentException("Unsupported view properties in " + viewId + ": " + viewProperties.keySet());
             }
             List<ArchiMateViewNode> nodes = new ArrayList<>();
+            List<ArchiMateView.Note> notes = new ArrayList<>();
+            var name = child(view, "name");
+            String language = name != null && "de".equals(name.getAttributeNS(XMLConstants.XML_NS_URI, "lang")) ? "de" : "en";
             for (Element node : children(view, "node")) {
-                if (!"Element".equals(type(node))) throw new IllegalArgumentException("Unsupported diagram node type");
                 Element style = child(node, "style");
                 Element color = child(style, "fillColor");
                 if (color == null) throw new IllegalArgumentException("Missing profile node style");
+                if ("Label".equals(type(node))) {
+                    var label = child(node, "label");
+                    if (label == null || !language.equals(label.getAttributeNS(XMLConstants.XML_NS_URI, "lang"))
+                            || node.hasAttribute("elementRef") || style.hasAttribute("lineWidth") || view.hasAttribute("viewpoint"))
+                        throw new IllegalArgumentException("Unsupported note structure");
+                    notes.add(new ArchiMateView.Note(viewIdentity("node", node, viewId), label.getTextContent(),
+                            integer(node, "x"), integer(node, "y"), integer(node, "w"), integer(node, "h"),
+                            integer(color, "r"), integer(color, "g"), integer(color, "b")));
+                    continue;
+                }
+                if (!"Element".equals(type(node))) throw new IllegalArgumentException("Unsupported diagram node type");
+                String elementId = decode("element", node.getAttribute("elementRef"));
+                verifyLanguage(child(node, "label"), translated.contains(elementId));
                 nodes.add(new ArchiMateViewNode(viewIdentity("node", node, viewId),
-                        decode("element", node.getAttribute("elementRef")), integer(node, "x"), integer(node, "y"),
+                        elementId, integer(node, "x"), integer(node, "y"),
                         integer(node, "w"), integer(node, "h"), content(node, "label"), integer(color, "r"),
                         integer(color, "g"), integer(color, "b"), style.hasAttribute("lineWidth") ? integer(style, "lineWidth") : 1));
             }
@@ -111,7 +136,7 @@ public final class ArchiMateExchangeReader {
                                 integer(point, "x"), integer(point, "y"))).toList());
                 connections.add(reversed.contains(nativeConnection.relationshipId()) ? nativeConnection.reversed() : nativeConnection);
             }
-            views.add(new ArchiMateView(viewId, content(view, "name"), nodes, connections));
+            views.add(new ArchiMateView(viewId, content(view, "name"), nodes, connections, notes, language));
         }
         ArchiMateModel model = new ArchiMateModel(modelId, content(root, "name"), elements, relationships,
                 organizations, views, modelProperties, losses);
@@ -127,7 +152,8 @@ public final class ArchiMateExchangeReader {
             boolean depthUnrecorded = p.containsKey("taxonomy.depthUnrecorded") && flag(p, "taxonomy.depthUnrecorded");
             var origin = com.taxonomy.dto.CatalogueElementOrigin.of(optional(p, "taxonomy.catalogueSource"),
                     optional(p, "taxonomy.catalogueReference"), optional(p, "taxonomy.catalogueEdition"));
-            return new DiagramNode(element.id(), element.label(), value(p, "taxonomy.type"),
+            String label = p.containsKey("taxonomy.canonicalLabel") ? value(p, "taxonomy.canonicalLabel") : element.label();
+            return new DiagramNode(element.id(), label, value(p, "taxonomy.type"),
                     unscored ? 0 : number(p, "taxonomy.relevance"), flag(p, "taxonomy.anchor"), integer(p, "taxonomy.layer"),
                     integer(p, "taxonomy.depth"), flag(p, "taxonomy.selectedForImpact"),
                     optional(p, "taxonomy.parentId"), false, responsibility(p),
@@ -313,13 +339,24 @@ public final class ArchiMateExchangeReader {
         }
     }
 
+    private static void verifyLanguage(Element field, boolean de) {
+        if (field == null) return;
+        String language = field.getAttributeNS(XMLConstants.XML_NS_URI, "lang");
+        if (de ? !"de".equals(language) : "de".equals(language))
+            throw new IllegalArgumentException("Conflicting catalogue language marker");
+    }
+
     /** Fail closed on schema-valid constructs that this profile cannot reconstruct. */
     private static void requireSupportedStructure(Element element) {
         String name = element.getLocalName();
         boolean overview = "documentation".equals(name) && element.getParentNode() instanceof Element owner
                 && ("model".equals(owner.getLocalName()) || "view".equals(owner.getLocalName()));
         String language = element.getAttributeNS(XMLConstants.XML_NS_URI, "lang");
-        if (!language.isEmpty() && !"en".equals(language) && !(overview && "de".equals(language))) {
+        boolean localized = element.getParentNode() instanceof Element owner
+                && ("name".equals(name) && "view".equals(owner.getLocalName())
+                || ("name".equals(name) || "documentation".equals(name)) && "element".equals(owner.getLocalName())
+                || "label".equals(name) && "node".equals(owner.getLocalName()));
+        if (!language.isEmpty() && !"en".equals(language) && !((overview || localized) && "de".equals(language))) {
             throw new IllegalArgumentException("Unsupported language-tag projection");
         }
         if ("view".equals(name) && element.hasAttribute("viewpoint")

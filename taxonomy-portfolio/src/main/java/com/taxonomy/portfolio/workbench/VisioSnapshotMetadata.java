@@ -4,6 +4,8 @@ import com.taxonomy.visio.VisioExportMetadata;
 import com.taxonomy.visio.VisioLoss;
 import com.taxonomy.visio.VisioProperty;
 import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
 import com.taxonomy.portfolio.service.SnapshotExportLabel;
 import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
 
@@ -38,6 +40,7 @@ final class VisioSnapshotMetadata {
         put(properties, "snapshotStatus", projection.snapshotStatus());
         if (projection.exportLabel() == SnapshotExportLabel.DEMO) {
             put(properties, "analysisProvider", projection.provider());
+            properties.put("taxonomy.recordedReplay", VisioProperty.bool(true));
         }
         put(properties, "snapshotCreatedAt", projection.snapshotCreatedAt());
         if (projection.snapshotCreatedAt() != null) {
@@ -77,9 +80,12 @@ final class VisioSnapshotMetadata {
         }
         Map<String, Map<String, VisioProperty>> elements = new LinkedHashMap<>();
         var implementations = projection.localImplementations(graph);
+        boolean german = java.util.Locale.GERMAN.getLanguage().equals(language.getLanguage());
+        var assessment = projection.assessmentSource();
         for (var node : graph.nodes()) {
             if (node.container()) continue;
             Map<String, VisioProperty> values = new LinkedHashMap<>();
+            if (german && assessment != null) put(values, "displayLabelDe", assessment.germanTitles().get(node.id()));
             put(values, "preferredFragmentImplementations", SnapshotFragmentImplementations.property(implementations.get(node.id())));
             var metadata = projection.elements().get(node.id());
             if (metadata != null) {
@@ -132,7 +138,14 @@ final class VisioSnapshotMetadata {
                         "No recorded neutral relationship presence reason is exported; reviewed human rationale is retained."));
             }
         }
-        return new VisioExportMetadata(properties, elements, relations, losses).withLanguage(language);
+        var design = projection.functionalDesign();
+        var register = design == null || assessment == null ? null : DocumentSource.select(
+                assessment.requirementEvidence(), projection.requirementText(),
+                graph.nodes().stream().filter(node -> !node.container()).map(DiagramNode::id)
+                        .collect(java.util.stream.Collectors.toSet()));
+        return new VisioExportMetadata(properties, elements, relations, losses,
+                german, design,
+                register == null ? List.of() : register.duties());
     }
 
     private static void put(Map<String, VisioProperty> properties, String name, Object value) {
