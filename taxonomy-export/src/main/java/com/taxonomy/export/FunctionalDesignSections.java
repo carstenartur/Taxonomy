@@ -1,0 +1,161 @@
+package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Reading order shared by the snapshot Word and PDF reports. Every source range addresses the original text. */
+public final class FunctionalDesignSections {
+    public enum Profile { BRIEF, FULL }
+    public record Section(String title, List<String> lines) {
+        public Section { lines = List.copyOf(lines); }
+    }
+
+    private FunctionalDesignSections() {}
+
+    public static List<Section> from(FunctionalDesign design, String original, RequirementEvidenceRegister register,
+                                     boolean de) {
+        var sections = new ArrayList<Section>();
+        var duties = register != null && original != null && register.sourceSha256().equals(StableIdentityHash.sha256(original))
+                ? register.duties() : List.<RequirementDuty>of();
+        var sources = new LinkedHashMap<SourceSpan, String>();
+        if (design != null && design.matches(original)) {
+            var intro = new ArrayList<String>();
+            intro.add(switch (design.status()) {
+                case PROPOSED -> de ? "Fachlicher Entwurf zur Prüfung." : "Proposed functional design for review.";
+                case PARTIAL -> de ? "Fachlicher Entwurf mit offenen Punkten." : "Partial functional design with outstanding questions.";
+            });
+            intro.add(de ? "Die Schritte beschreiben vorgesehenes Verhalten. Betriebs- oder Abnahmebelege sind gesondert zu prüfen."
+                    : "The steps describe the proposed behaviour. Operational and acceptance evidence require separate verification.");
+            sections.add(new Section(de ? "Fachlicher Ablauf" : "Functional workflow", intro));
+            for (var step : design.steps()) {
+                var lines = new ArrayList<String>();
+                var participants = new ArrayList<String>();
+                labeled(participants, de ? "Akteur" : "Actor", step.actor());
+                labeled(participants, de ? "Rolle" : "Role", step.role());
+                labeled(participants, de ? "Gegenstand" : "Object", step.object());
+                if (step.actor().isBlank()) participants.add(de ? "Akteur offen" : "Actor unspecified");
+                if (step.object().isBlank() && step.kind() == RequirementDuty.Kind.FUNCTION)
+                    participants.add(de ? "Gegenstand offen" : "Object unspecified");
+                lines.add(String.join(" · ", participants));
+                labeled(lines, de ? "Voraussetzung" : "Condition", step.condition());
+                var states = new ArrayList<String>();
+                labeled(states, de ? "Eingang" : "Input state", step.inputState());
+                labeled(states, de ? "Ergebnis" : "Output state", step.outputState());
+                if (!states.isEmpty()) lines.add(String.join(" · ", states));
+                lines.add(cite(step.source(), sources, de));
+                var criteria = duties.stream().filter(duty -> duty.origin() == RequirementDuty.Origin.MODEL
+                        && duty.span().start() >= step.source().start() && duty.span().end() <= step.source().end())
+                        .map(RequirementDuty::id).toList();
+                if (!criteria.isEmpty()) lines.add((de ? "Prüfkriterien derselben Quellstelle: " : "Criteria from the same passage: ")
+                        + String.join(", ", criteria));
+                sections.add(new Section(step.id() + " · " + kind(step.kind(), de) + " · " + step.action(), lines));
+            }
+            var transfers = new ArrayList<String>();
+            for (var transfer : design.transfers()) {
+                var parts = new ArrayList<String>();
+                parts.add(transfer.fromStep() + " → " + transfer.toStep());
+                labeled(parts, de ? "Gegenstand" : "Object", transfer.object());
+                labeled(parts, de ? "Zustand" : "State", transfer.state());
+                labeled(parts, de ? "Referenz" : "Reference", transfer.reference());
+                parts.add(cite(transfer.source(), sources, de));
+                transfers.add(String.join(" · ", parts));
+            }
+            if (transfers.isEmpty()) transfers.add(de ? "Keine fachliche Übergabe zwischen Schritten aufgezeichnet."
+                    : "No handoff between functional steps was recorded.");
+            sections.add(new Section(de ? "Fachliche Übergaben" : "Functional handoffs", transfers));
+            var gaps = new ArrayList<>(design.gaps());
+            for (var span : design.unassessedSources()) gaps.add((de ? "Fachlich noch offen · " : "Not yet assessed · ") + cite(span, sources, de));
+            if (!gaps.isEmpty()) sections.add(new Section(de ? "Offene Punkte im Fachentwurf" : "Open design questions", gaps));
+        } else {
+            sections.add(new Section(de ? "Fachlicher Ablauf" : "Functional workflow", List.of(de
+                    ? "Für diese Anforderungsfassung ist kein quellengebundener fachlicher Ablauf aufgezeichnet."
+                    : "No source-bound functional workflow was recorded for this requirement revision.")));
+        }
+        var residual = new ArrayList<String>();
+        for (var duty : duties) {
+            residual.add(duty(duty, sources, de));
+        }
+        if (!residual.isEmpty()) sections.add(new Section(de ? "Prüfkriterien und Belegstand" : "Acceptance criteria and evidence", residual));
+        if (!sources.isEmpty()) sections.add(new Section(de ? "Belegstellen im Anforderungstext" : "Sources in the requirement",
+                sources.entrySet().stream().map(entry -> entry.getValue() + " [" + entry.getKey().start() + ", "
+                        + entry.getKey().end() + ") · " + entry.getKey().exactText().strip()).toList()));
+        return List.copyOf(sections);
+    }
+
+    public static Section catalogue(DiagramScene scene, String original, RequirementEvidenceRegister register, boolean de) {
+        var lines = new ArrayList<String>();
+        var nodes = scene.nodes().stream().filter(n -> !n.container()).toList();
+        var witnesses = register != null && original != null && register.sourceSha256().equals(StableIdentityHash.sha256(original))
+                ? register.witnesses() : List.<RequirementEvidenceRegister.Witness>of();
+        lines.add((de ? "Elemente: " : "Elements: ") + nodes.size() + (de ? " · Gerichtete Beziehungen: " : " · Directed relationships: ") + scene.edges().size());
+        for (var node : nodes.stream().limit(12).toList()) {
+            var fields = new ArrayList<String>();
+            fields.add(node.id() + " · " + node.label());
+            var origin = node.catalogueOrigin();
+            if (origin != null) {
+                String citation = java.util.stream.Stream.of(origin.source(), origin.reference(), origin.edition())
+                        .filter(value -> value != null && !value.isBlank()).collect(java.util.stream.Collectors.joining(" · "));
+                labeled(fields, de ? "Katalogquelle" : "Catalogue source", citation);
+            }
+            witnesses.stream().filter(w -> node.id().equals(w.nodeCode()) && w.kind() == RequirementEvidenceRegister.Kind.SOURCE_CONTRIBUTION
+                    && (w.state() == RequirementEvidenceRegister.State.CONDITIONAL || w.state() == RequirementEvidenceRegister.State.SUPPORTED)
+                    && !w.quote().isBlank()).findFirst().ifPresent(w -> {
+                if (w.state() == RequirementEvidenceRegister.State.CONDITIONAL)
+                    fields.add(de ? "Bedingter Beitrag" : "Conditional contribution");
+                labeled(fields, de ? "Bedingung" : "Condition", w.condition());
+                fields.add(GeneratedDiagnosticText.sourceReference(original, w.quote(), de).replaceFirst("^ · ", ""));
+            });
+            lines.add(String.join(" · ", fields));
+        }
+        for (var edge : scene.edges().stream().limit(12).toList()) {
+            String state = DiagramPresentation.relationshipStatus(edge.metadata(), de);
+            lines.add(edge.id() + " · " + edge.sourceId() + " → " + edge.targetId() + " · " + edge.relationType() + " · " + state);
+        }
+        if (scene.edges().isEmpty()) lines.add(de ? "Es ist keine gerichtete Katalogbeziehung gespeichert."
+                : "No directed catalogue relationship was recorded.");
+        if (nodes.size() > 12 || scene.edges().size() > 12)
+            lines.add(de ? "Das vollständige Inventar ist im Vollbericht enthalten." : "The full report contains the complete inventory.");
+        return new Section(de ? "Elemente und gerichtete Katalogbeziehungen" : "Catalogue elements and directed relationships", lines);
+    }
+
+    private static String duty(RequirementDuty duty, Map<SourceSpan, String> sources, boolean de) {
+        String status = switch (duty.state()) {
+            case OPEN -> de ? "Offen" : "Open";
+            case CONDITIONAL -> de ? "Bedingt" : "Conditional";
+            case CONFLICT -> de ? "Widersprüchlich" : "Conflicting";
+            case DESIGN_SUPPORTED -> de ? "Im Entwurf belegt" : "Supported in design";
+        };
+        var parts = new ArrayList<String>();
+        parts.add(duty.id() + " · " + status);
+        if (!duty.requiredEvidence().isBlank()) parts.add(duty.requiredEvidence());
+        labeled(parts, de ? "Bedingung" : "Condition", duty.condition());
+        parts.add(cite(duty.span(), sources, de));
+        return String.join(" · ", parts);
+    }
+
+    private static String kind(RequirementDuty.Kind kind, boolean de) {
+        return switch (kind) {
+            case FUNCTION -> de ? "Funktion" : "Function";
+            case PROHIBITION -> de ? "Verbot" : "Prohibition";
+            case CONSTRAINT -> de ? "Rahmenbedingung" : "Constraint";
+            case QUALITY -> de ? "Qualitätsanforderung" : "Quality requirement";
+        };
+    }
+
+    private static String cite(SourceSpan span, Map<SourceSpan, String> sources, boolean de) {
+        return (de ? "Quelle " : "Source ") + sources.computeIfAbsent(span, key -> "Q" + (sources.size() + 1));
+    }
+
+    private static void labeled(List<String> lines, String label, String value) {
+        if (value != null && !value.isBlank()) lines.add(label + ": " + value);
+    }
+}

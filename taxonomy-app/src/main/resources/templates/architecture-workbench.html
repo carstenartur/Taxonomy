@@ -37,12 +37,17 @@
         <details id="architectureExportOptions" class="workbench-export-options">
             <summary class="btn btn-sm btn-outline-light" th:text="#{workbench.ui.exportMenu}">Export</summary>
             <div class="workbench-export-content" data-bs-theme="dark">
-                <label for="workbenchDocumentLanguage" class="small" th:text="#{language.word.document}">Word report language</label>
+                <label for="workbenchDocumentLanguage" class="small" th:text="#{workbench.design.language}">Document language</label>
                 <select id="workbenchDocumentLanguage" class="form-select form-select-sm" data-content-language="document">
                     <option value="analysis" th:text="#{language.follow.analysis}">Follow analysis</option>
                     <option value="ui" th:text="#{language.follow.ui}">Follow interface</option>
                     <option value="de" th:text="#{language.german}">German</option>
                     <option value="en" th:text="#{language.english}">English</option>
+                </select>
+                <label for="workbenchReportProfile" class="small" th:text="#{workbench.design.reportProfile}">Architecture PDF and Word</label>
+                <select id="workbenchReportProfile" class="form-select form-select-sm">
+                    <option value="STANDARD" th:text="#{workbench.design.compact}">Compact report</option>
+                    <option value="FULL" th:text="#{workbench.design.full}">Full report with evidence appendix</option>
                 </select>
                 <button id="downloadArchitectureSvg" class="btn btn-sm btn-outline-light" type="button" th:text="#{workbench.ui.svg}">Download SVG</button>
                 <button id="downloadArchitecturePdf" class="btn btn-sm btn-warning" type="button" th:text="#{workbench.ui.pdf}">Download PDF</button>
@@ -124,6 +129,29 @@
         </div>
 
         <div id="architectureWorkbench" class="architecture-workbench">
+            <details id="functionalDesign" class="functional-design" hidden>
+                <summary><strong th:text="#{workbench.design.title}">Functional design</strong>
+                    <span id="functionalSummary"></span></summary>
+                <div class="functional-body">
+                    <p id="functionalStatus" class="small"></p>
+                    <label id="functionalStepLabel" for="functionalStep" class="form-label"
+                           th:text="#{workbench.design.choose}">Inspect a proposed step</label>
+                    <select id="functionalStep" class="form-select" aria-controls="functionalStepDetail"></select>
+                    <section id="functionalStepDetail" class="mt-3" aria-labelledby="functionalStepHeading"></section>
+                    <details id="functionalGaps" class="mt-3">
+                        <summary id="functionalGapSummary"></summary>
+                        <ul id="functionalGapList" class="my-2"></ul>
+                        <a id="functionalClarify" class="btn btn-sm btn-outline-primary" hidden
+                           th:text="#{workbench.design.clarify}">Clarify requirement</a>
+                    </details>
+                    <button id="downloadFunctionalDesign" type="button" class="btn btn-sm btn-outline-primary mt-3"
+                            disabled th:text="#{workbench.design.taxdsl}">Download editable TaxDSL for the architecture editor</button>
+                    <details id="functionalSource" class="mt-3" hidden>
+                        <summary th:text="#{workbench.design.original}">Saved requirement text</summary>
+                        <p id="functionalSourceText" class="requirement-text my-2"></p>
+                    </details>
+                </div>
+            </details>
             <div class="architecture-controls" role="toolbar" th:attr="aria-label=#{workbench.ui.controls}" aria-label="Architecture diagram controls">
                 <div class="architecture-search-wrap">
                     <input id="architectureSearch"
@@ -270,6 +298,7 @@
 <th:block th:replace="~{fragments/application-chrome :: scripts}"></th:block>
 <script th:src="@{/js/api/architecture-workbench-api.js}"
         src="/js/api/architecture-workbench-api.js"></script>
+<script th:src="@{/js/functional-design.js}" src="/js/functional-design.js"></script>
 <script th:src="@{/js/architecture-workbench.js}"
         src="/js/architecture-workbench.js"></script>
 <script th:src="@{/js/architecture-workbench-print.js}"

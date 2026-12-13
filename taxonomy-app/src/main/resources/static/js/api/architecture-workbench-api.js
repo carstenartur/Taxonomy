@@ -54,6 +54,13 @@ window.ArchitectureWorkbenchApi = (function () {
         return language ? url + '?language=' + encodeURIComponent(language) : url;
     }
 
+    function reportProfile(url, profile) {
+        if (profile !== 'FULL') return url;
+        const target = new URL(url, window.location.href);
+        target.searchParams.set('profile', profile);
+        return target.pathname + target.search;
+    }
+
     function wordUrl(projectId, snapshotId, report, source) {
         const path = '/api/projects/' + positiveInteger(projectId, 'projectId')
             + '/snapshots/' + snapshot(snapshotId) + '/' + report + '/docx';
@@ -62,8 +69,8 @@ window.ArchitectureWorkbenchApi = (function () {
     }
 
     return {
-        architectureWordUrl: function (projectId, snapshotId, source) {
-            return wordUrl(projectId, snapshotId, 'architecture-report', source);
+        architectureWordUrl: function (projectId, snapshotId, source, profile) {
+            return reportProfile(wordUrl(projectId, snapshotId, 'architecture-report', source), profile);
         },
         decisionWordUrl: function (projectId, snapshotId, source) {
             return wordUrl(projectId, snapshotId, 'decision-report', source);
@@ -84,8 +91,11 @@ window.ArchitectureWorkbenchApi = (function () {
         svgUrl: function (projectId, snapshotId, source) {
             return base(projectId, snapshotId, '.svg', source, true);
         },
-        pdfUrl: function (projectId, snapshotId, source) {
-            return base(projectId, snapshotId, '.pdf', source, true);
+        pdfUrl: function (projectId, snapshotId, source, profile) {
+            return reportProfile(base(projectId, snapshotId, '.pdf', source, true), profile);
+        },
+        functionalDesignUrl: function (projectId, snapshotId, source) {
+            return base(projectId, snapshotId, '/functional-design.taxdsl', source);
         },
         csvUrl: function (projectId, snapshotId, source) {
             return base(projectId, snapshotId, '.csv', source, true);

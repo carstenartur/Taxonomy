@@ -60,6 +60,9 @@ public class AnalyzeRequirementUseCase {
     @Autowired
     private com.taxonomy.analysis.relations.RequirementRelationSearchService requirementRelationSearch;
 
+    @Autowired
+    private FunctionalDesignAnalysis functionalDesign;
+
     private final LlmService llmService;
     private final AiPromptBudgetPolicy promptBudgetPolicy;
     private final RequirementArchitectureViewService architectureViewService;
@@ -246,6 +249,10 @@ public class AnalyzeRequirementUseCase {
                 result.setCopilot(copilot.analyze(result, command.businessText()));
             result.setAnalysisDurationMillis(Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L));
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
+            if (functionalDesign != null && command.includeArchitectureView() && command.provenance() == null
+                    && !"ERROR".equals(result.getStatus())) {
+                functionalDesign.complete(command, result);
+            }
             return analysisResult(command, target, result);
         } finally {
             if (operation != null) operation.close();

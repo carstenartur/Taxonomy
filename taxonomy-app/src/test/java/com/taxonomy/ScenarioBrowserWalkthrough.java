@@ -389,6 +389,8 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
             // Each download closes the native disclosure. Reopen it through the
             // same visible control a user needs before testing the next format.
             click(By.cssSelector("#architectureExportOptions > summary"));
+            if (button.getKey().equals("downloadArchitectureWord") || button.getKey().equals("downloadArchitecturePdf"))
+                new Select(driver.findElement(By.id("workbenchReportProfile"))).selectByValue("FULL");
             click(By.id(button.getKey()));
             if (button.getKey().equals("downloadDecisionWord")) {
                 wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".decision-export-dialog")));

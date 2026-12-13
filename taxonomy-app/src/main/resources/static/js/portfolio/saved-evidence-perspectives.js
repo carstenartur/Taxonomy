@@ -22,7 +22,7 @@
     function emptyArchitectureMessage(detail) {
         const analysis = detail.analysis || {};
         const view = analysis.architectureView;
-        if (array(view?.includedElements).some(item => literal(item?.nodeCode))) return null;
+        if (analysis.functionalDesign || array(view?.includedElements).some(item => literal(item?.nodeCode))) return null;
         if (analysis.analysisScope?.mode === 'TAXONOMIES_ONLY') return 'emptyArchitecture';
         const report = Object.hasOwn(analysis, 'relationSearchReport')
             ? analysis.relationSearchReport : view?.relationSearchReport;

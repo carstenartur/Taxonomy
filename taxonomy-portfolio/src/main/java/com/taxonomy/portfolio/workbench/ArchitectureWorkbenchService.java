@@ -102,21 +102,27 @@ public class ArchitectureWorkbenchService {
         AnalysisResult analysis = snapshot.analysis();
         RequirementArchitectureView architectureView =
                 analysis != null ? analysis.getArchitectureView() : null;
+        var design = analysis == null ? null : analysis.getFunctionalDesign();
+        boolean designOnly = false;
         if (architectureView == null
                 || architectureView.getIncludedElements() == null
                 || architectureView.getIncludedElements().isEmpty()) {
             boolean noRelationships = architectureView == null || architectureView.getIncludedRelationships() == null
                     || architectureView.getIncludedRelationships().isEmpty();
-            if (analysis != null && noRelationships) {
-                if (optional) return null;
-                if (architectureView == null || architectureView.getTotalElements() == 0 && architectureView.getTotalRelationships() == 0) {
-                    throw new MissingSnapshotArchitecture(snapshot.summary(), context);
+            boolean empty = architectureView == null || architectureView.getTotalElements() == 0
+                    && architectureView.getTotalRelationships() == 0;
+            if (empty && noRelationships && design != null) {
+                designOnly = true;
+                architectureView = new RequirementArchitectureView();
+            } else {
+                if (analysis != null && noRelationships) {
+                    if (optional) return null;
+                    if (empty) throw new MissingSnapshotArchitecture(snapshot.summary(), context);
                 }
+                throw PortfolioException.conflict(
+                        "Snapshot " + snapshotId + " contains no persisted architecture view. "
+                                + "Re-run the requirement analysis with Architecture View enabled.");
             }
-            throw PortfolioException.conflict(
-                    "Snapshot " + snapshotId
-                            + " contains no persisted architecture view. "
-                            + "Re-run the requirement analysis with Architecture View enabled.");
         }
 
         ProjectView project = projectService.getProject(projectId, username, context);
@@ -132,6 +138,13 @@ public class ArchitectureWorkbenchService {
                         "Requirement version for snapshot was not found: "
                                 + snapshot.summary().requirementVersionId()));
 
+        if (design != null && !design.matches(version.text())) {
+            design = null;
+            if (designOnly) {
+                if (optional) return null;
+                throw new MissingSnapshotArchitecture(snapshot.summary(), context);
+            }
+        }
         String fallbackTitle = project.projectKey() + " / " + requirement.requirementKey()
                 + " — " + requirement.title();
         String persistedTitle = architectureView.getViewTitle();
@@ -156,7 +169,7 @@ public class ArchitectureWorkbenchService {
         DiagramModel diagram = diagramProjectionService.projectRetained(architectureView,
                 SnapshotExportLabel.forReplay(recordedReplay).title(title), false, retained,
                 CatalogueElementOrigin.revision(analysis.getModelBinding()), analysis.hasCandidateReview());
-        if (diagram.nodes() == null || diagram.nodes().isEmpty()) {
+        if (!designOnly && (diagram.nodes() == null || diagram.nodes().isEmpty())) {
             throw PortfolioException.conflict(
                     "The persisted architecture view contains no exportable architecture elements");
         }
@@ -227,7 +240,7 @@ public class ArchitectureWorkbenchService {
                         context.repositoryId(), version.createdBy(), version.createdAt(), recordedReplay,
                         analysis.getAnalysisLanguage(), snapshot.summary().requirementVersionNumber(), snapshot.summary().createdBy()),
                 policyTitleKey, persistedTitle, nodeReasons,
-                assessmentSource, nodeEvidence);
+                assessmentSource, nodeEvidence, design);
     }
 
     private static NodeEvidence nodeEvidence(RequirementElementView element, SourceAssessment assessment,
@@ -280,6 +293,10 @@ public class ArchitectureWorkbenchService {
 
     byte[] renderPdf(Projection projection, Locale override, String exportedBy) {
         return pdfRenderer.render(projection, diagramLocale(projection, override), exportedBy);
+    }
+
+    byte[] renderPdf(Projection projection, Locale override, String exportedBy, com.taxonomy.export.FunctionalDesignSections.Profile profile) {
+        return pdfRenderer.render(projection, diagramLocale(projection, override), exportedBy, profile);
     }
 
     static Locale diagramLocale(Projection projection, Locale override) {

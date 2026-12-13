@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.reporting.api.document.ArchitectureInventory;
 import com.taxonomy.export.DiagramPresentation;
 import com.taxonomy.export.DiagramProjectionService;
@@ -53,7 +54,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     @Override public ReportRenderResult render(ReportRenderContext context) {
         if (context.payload() instanceof ArchitectureInventory inventory) {
             return new ReportRenderResult(render(inventory.graph(), inventory.nodeReasons(), inventory.relationReasons(),
-                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement()));
+                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement(), inventory.functionalDesign()));
         }
         var report = context.report();
         var labels = new DecisionReportLabels(DecisionReportLanguage.rendererLanguage(context));
@@ -62,7 +63,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                 ? new DiagramModel(labels.architectureTitle(), List.of(), List.of(), null)
                 : PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german());
         return new ReportRenderResult(render(graph, DecisionReportLanguage.rendererReasons(context), Map.of(),
-                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText()));
+                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText(), report.getFunctionalDesign()));
     }
 
     /** Snapshot metadata is repeated on every logical row so filtered or detached rows remain traceable. */
@@ -74,14 +75,27 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     public byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
                          Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
                          String original) {
+        return render(graph, nodeReasons, relationReasons, metadata, german, register, original, null);
+    }
+
+    private byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
+                          Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
+                          String original, FunctionalDesign design) {
+        boolean hasDesign = design != null && design.matches(original);
         Consumer<Consumer<Map<String,String>>> elements = write -> writeElements(graph, nodeReasons, true, write);
         Consumer<Consumer<Map<String,String>>> relations = write -> writeRelations(graph, relationReasons, german, write);
         try {
             if (excel) {
-                return workbookWithGlossary(List.of(table(german ? "Elemente" : "Elements", ELEMENTS, metadata, elements),
-                        table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations)), graph, german, register, original, metadata);
+                var tables = new ArrayList<TabularReportWriter.Table>();
+                if (hasDesign) tables.add(table(german ? "Fachentwurf" : "Functional design",
+                        FunctionalDesignTable.COLUMNS, metadata, rows -> FunctionalDesignTable.write(design, rows)));
+                tables.add(table(german ? "Elemente" : "Elements", ELEMENTS, metadata, elements));
+                tables.add(table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations));
+                return workbookWithGlossary(tables, graph, german, register, original, metadata);
             }
-            return TabularReportWriter.csv(table("Architecture", COLUMNS, metadata, row -> {
+            var columns = hasDesign ? joined(COLUMNS, FunctionalDesignTable.COLUMNS) : COLUMNS;
+            return TabularReportWriter.csv(table("Architecture", columns, metadata, row -> {
+                if (hasDesign) FunctionalDesignTable.write(design, row);
                 elements.accept(row);
                 relations.accept(row);
                 writeUses(graph, register, original, german, row);

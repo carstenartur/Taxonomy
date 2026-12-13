@@ -15,6 +15,7 @@
         currentScoreSemanticsWarnings: [],
         currentReasons: {},   // code → reason string
         currentRequirementEvidence: null,
+        currentFunctionalDesign: null,
         currentNodeAssessments: {}, // recorded requirement contributions, separate from numeric scores
         currentSiblingAssessmentReviews: [], // recorded groups from individual provider responses
         currentDiscrepancies: [], // TaxonomyDiscrepancy list from analysis

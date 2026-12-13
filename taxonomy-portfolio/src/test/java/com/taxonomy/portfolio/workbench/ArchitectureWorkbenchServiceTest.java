@@ -365,6 +365,29 @@ class ArchitectureWorkbenchServiceTest {
     }
 
     @Test
+    void exposesTheSavedFunctionalDesignWithoutInventingCatalogueElements() {
+        var analysis = new AnalysisResult(Map.of(), List.of());
+        var original = version().text();
+        var design = new com.taxonomy.dto.FunctionalDesign(
+                com.taxonomy.identity.StableIdentityHash.sha256(original), com.taxonomy.dto.FunctionalDesign.Status.PARTIAL,
+                List.of(), List.of(), List.of("Identify the recipient."),
+                List.of(new com.taxonomy.reformulation.Statement.SourceSpan(0, original.length(), original)));
+        analysis.setFunctionalDesign(design);
+        prepareSnapshot(new SnapshotDetail(summary(), analysis, null, null, null, List.of(), List.of()));
+        var projection = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        assertThat(projection.functionalDesign()).isEqualTo(design);
+        assertThat(projection.scene().nodes()).isEmpty();
+        assertThat(projection.scene().edges()).isEmpty();
+
+        analysis.setFunctionalDesign(new com.taxonomy.dto.FunctionalDesign(
+                com.taxonomy.identity.StableIdentityHash.sha256("Other requirement"), design.status(),
+                design.steps(), design.transfers(), design.gaps(), design.unassessedSources()));
+        assertThat(service.loadIfPresent(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT)).isEmpty();
+        assertThatThrownBy(() -> service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT))
+                .isInstanceOf(MissingSnapshotArchitecture.class);
+    }
+
+    @Test
     void failsClearlyWhenSnapshotContainsNoArchitecture() {
         AnalysisResult analysis = new AnalysisResult(Map.of("CP-1", 90), List.of());
         analysis.setStatus("SUCCESS");

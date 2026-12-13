@@ -39,7 +39,8 @@ public record ArchitectureReportDocument(
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         List<SiblingAssessmentReview> siblingAssessmentReviews,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence,
+        @JsonInclude(JsonInclude.Include.NON_NULL) com.taxonomy.dto.FunctionalDesign functionalDesign) {
     /** Joinable IDs for clients that navigate the archived diagram and the original text passages. */
     public record GlossaryReferences(List<String> relationshipIds, List<String> passageIds) {}
 
@@ -63,6 +64,24 @@ public record ArchitectureReportDocument(
         usage.forEach((code, edges) -> refs.put(code, new GlossaryReferences(List.copyOf(edges),
                 mapped.getOrDefault(code, List.of()).stream().map(i -> requirementEvidence.passages().get(i).id()).toList())));
         return Collections.unmodifiableMap(refs);
+    }
+
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List<String> unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List<ElementRow> elements, List<RelationRow> relations, List<LegendEntry> legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence, Map<String, String> nodeReasons,
+            Map<String, Map<String, String>> relationReasons, Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+            AnalysisCoverage analysisCoverage, List<SiblingAssessmentReview> siblingAssessmentReviews,
+            com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene, elements,
+                relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
+                analysisCoverage, siblingAssessmentReviews, requirementEvidence, null);
+    }
+
+    public ArchitectureReportDocument withFunctionalDesign(com.taxonomy.dto.FunctionalDesign value) {
+        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation, unresolvedGaps,
+                diagram, scene, elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons,
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence, value);
     }
 
     public ArchitectureReportDocument(
@@ -92,7 +111,7 @@ public record ArchitectureReportDocument(
     public ArchitectureReportDocument withRequirementEvidence(com.taxonomy.dto.RequirementEvidenceRegister value) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene, elements,
                 relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
-                analysisCoverage, siblingAssessmentReviews, value);
+                analysisCoverage, siblingAssessmentReviews, value, functionalDesign);
     }
 
 
@@ -146,31 +165,31 @@ public record ArchitectureReportDocument(
     public ArchitectureReportDocument withSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
-                nodeReasons, relationReasons, nodeAssessments, analysisCoverage, reviews, requirementEvidence);
+                nodeReasons, relationReasons, nodeAssessments, analysisCoverage, reviews, requirementEvidence, functionalDesign);
     }
 
     public ArchitectureReportDocument withAnalysisCoverage(AnalysisCoverage value) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
-                nodeReasons, relationReasons, nodeAssessments, value, siblingAssessmentReviews, requirementEvidence);
+                nodeReasons, relationReasons, nodeAssessments, value, siblingAssessmentReviews, requirementEvidence, functionalDesign);
     }
 
     public ArchitectureReportDocument withNodeAssessments(Map<String, List<RequirementNodeAssessment>> assessments) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
-                nodeReasons, relationReasons, assessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
+                nodeReasons, relationReasons, assessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence, functionalDesign);
     }
 
     public ArchitectureReportDocument withNodeReasons(Map<String, String> reasons) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, reasons, relationReasons,
-                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence, functionalDesign);
     }
 
     public ArchitectureReportDocument withRelationReasons(Map<String, Map<String, String>> reasons) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, nodeReasons, reasons,
-                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence, functionalDesign);
     }
     public record ElementRow(
             String id,
@@ -236,6 +255,8 @@ public record ArchitectureReportDocument(
                         List.copyOf(diagram.nodes()),
                         List.copyOf(diagram.edges()),
                         diagram.layout());
+        if (functionalDesign != null && !functionalDesign.matches(requirement))
+            throw new IllegalArgumentException("Functional design belongs to another requirement revision");
         unresolvedGaps = List.copyOf(unresolvedGaps);
         elements = List.copyOf(elements);
         relations = List.copyOf(relations);

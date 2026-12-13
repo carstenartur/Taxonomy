@@ -6,6 +6,7 @@ import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReportPlugin;
 import com.taxonomy.reporting.render.document.TabularReportWriter;
 import com.taxonomy.reporting.render.document.ArchitectureInventoryTable;
+import com.taxonomy.reporting.render.document.FunctionalDesignTable;
 
 import java.io.*;
 import java.util.*;
@@ -40,6 +41,8 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             }
         }
         if (includesArchitecture(report)) {
+            if (includesDesign(report)) FunctionalDesignTable.COLUMNS.stream()
+                    .filter(column -> !columns.contains(column)).forEach(columns::add);
             ArchitectureInventoryTable.COLUMNS.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
         }
         if (report.requirementEvidence() != null && !report.requirementEvidence().architectureFragments().isEmpty()) {
@@ -239,9 +242,15 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
                 .includes(com.taxonomy.reporting.api.decision.DecisionReportOptions.Section.ARCHITECTURE);
     }
 
+    private static boolean includesDesign(DecisionRationaleReport report) {
+        var design = report.architecture().functionalDesign();
+        return design != null && design.matches(report.requirement()) && report.scope().options().taxonomyRoots().isEmpty();
+    }
+
     private static void writeArchitecture(DecisionRationaleReport report, Consumer<Map<String,String>> row) {
         var architecture = report.architecture();
         if (!includesArchitecture(report)) return;
+        if (includesDesign(report)) FunctionalDesignTable.write(architecture.functionalDesign(), row);
         ArchitectureInventoryTable.writeElements(architecture.diagram(), architecture.nodeReasons(), report.scope().options().showResponsibilities(), row);
         ArchitectureInventoryTable.writeRelations(architecture.diagram(), architecture.relationReasons(),
                 DecisionReportLabels.forReport(report).german(), row);

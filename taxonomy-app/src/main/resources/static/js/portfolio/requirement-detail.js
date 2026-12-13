@@ -104,7 +104,7 @@
             profileVersions: 'Profile references', requestedScope: 'Requested analysis scope', executedScope: 'Executed analysis scope',
             allRoots: 'All catalogue roots', fullMode: 'Taxonomies and relations', taxonomiesOnly: 'Taxonomies only',
             technicalDataHint: 'Condensed provider-neutral diagnostics. Use the JSON report for the complete payload.',
-            openWorkbench: 'Inspect diagram in architecture workbench', direct: 'Direct',
+            openWorkbench: 'Inspect saved architecture', direct: 'Direct',
             sourceNode: 'Source node', expectedRelation: 'Expected relationship',
             targetArea: 'Target area', descriptionLabel: 'Description',
             nodeCode: 'Node code', nodeTitle: 'Title', taxonomyRoot: 'Taxonomy root', coverageScore: 'Coverage score',
@@ -221,7 +221,7 @@
             profileVersions: 'Profilreferenzen', requestedScope: 'Beauftragter Analyseumfang', executedScope: 'Ausgeführter Analyseumfang',
             allRoots: 'Alle Katalogwurzeln', fullMode: 'Taxonomien und Beziehungen', taxonomiesOnly: 'Nur Taxonomien',
             technicalDataHint: 'Verdichtete anbieterneutrale Diagnosedaten. Der JSON-Bericht enthält die vollständigen Nutzdaten.',
-            openWorkbench: 'Diagramm in der Architektur-Workbench untersuchen', direct: 'Direkt',
+            openWorkbench: 'Gespeicherte Architektur untersuchen', direct: 'Direkt',
             sourceNode: 'Quellknoten', expectedRelation: 'Erwartete Beziehung',
             targetArea: 'Zielbereich', descriptionLabel: 'Beschreibung',
             nodeCode: 'Knotencode', nodeTitle: 'Titel', taxonomyRoot: 'Taxonomiewurzel', coverageScore: 'Abdeckungswert',
@@ -1212,7 +1212,7 @@
     }
 
     function hasPersistedArchitecture(detail) {
-        return asArray(detail?.analysis?.architectureView?.includedElements).some(element => element?.nodeCode?.trim());
+        return Boolean(detail?.analysis?.functionalDesign) || asArray(detail?.analysis?.architectureView?.includedElements).some(element => element?.nodeCode?.trim());
     }
 
     function architectureWorkbenchUrl(detail) {

@@ -69,7 +69,17 @@ public final class ArchitecturePdfRenderer {
     public record DocumentSource(String projectTitle, String requirementTitle, Integer requirementVersion,
             String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, Instant snapshotCreatedAt,
             String snapshotCreatedBy, String exportedBy, boolean recordedReplay, String analysisLanguage,
-            Map<String, List<RelationSearchModel.Contribution>> contributions, RequirementEvidenceRegister requirementEvidence) {
+            Map<String, List<RelationSearchModel.Contribution>> contributions, RequirementEvidenceRegister requirementEvidence,
+            com.taxonomy.dto.FunctionalDesign functionalDesign, FunctionalDesignSections.Profile profile, String graphSha256) {
+        public DocumentSource(String projectTitle, String requirementTitle, Integer requirementVersion,
+                String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, Instant snapshotCreatedAt,
+                String snapshotCreatedBy, String exportedBy, boolean recordedReplay, String analysisLanguage,
+                Map<String, List<RelationSearchModel.Contribution>> contributions, RequirementEvidenceRegister requirementEvidence) {
+            this(projectTitle, requirementTitle, requirementVersion, requirementVersionCreatedBy, requirementVersionCreatedAt,
+                    snapshotCreatedAt, snapshotCreatedBy, exportedBy, recordedReplay, analysisLanguage, contributions,
+                    requirementEvidence, null, FunctionalDesignSections.Profile.FULL, null);
+        }
+
         public DocumentSource {
             contributions = contributions == null ? Map.of() : Map.copyOf(contributions);
         }

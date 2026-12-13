@@ -296,6 +296,7 @@
     });
 
     let projection = null;
+    let exportsReady = false;
     let emptyEvidenceSource = null;
     let scene = null;
     let nodeById = new Map();
@@ -698,6 +699,15 @@
         el('architectureTitle').textContent = resolvePolicyTitle(data.policyTitleKey || scene.title);
         renderProvenance(data);
         el('requirementText').textContent = data.requirementText || '';
+        const designPanel = el('functionalDesign');
+        window.TaxonomyFunctionalDesign?.render(designPanel, data, function (id) {
+            diagramController.select(id, null, {center: true, reveal: true});
+            const heading = el('detailTitle');
+            heading.tabIndex = -1;
+            heading.focus();
+        });
+        if (initialState?.selectedNodeId && designPanel) designPanel.open = false;
+        workbench.dataset.designOnly = String(Boolean(data.functionalDesign && !scene.nodes.length));
         renderWarnings(data);
         contextCheckbox.disabled = !scene.hasAnchors;
         [searchInput, clearSearch, zoomInButton, zoomOutButton, overviewButton].forEach(function (button) {
@@ -825,15 +835,21 @@
 
     function setExportsEnabled(enabled) {
         // The print adapter observes Fit readiness before cloning the source SVG.
-        fitButton.disabled = !enabled;
+        exportsReady = enabled;
+        const designDownload = el('downloadFunctionalDesign');
+        if (designDownload) designDownload.disabled = !enabled || !projection?.functionalDesign?.steps?.length;
+        const hasGraph = enabled && Boolean(projection?.scene.nodes.length);
+        fitButton.disabled = !hasGraph;
         layerSelect.disabled = !enabled || layerSelect.options.length < 2;
-        ['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureCsv','downloadArchitectureExcel','downloadArchitectureWord','downloadDecisionWord','downloadArchitectureArchiMate','downloadArchitectureVisio']
+        ['downloadArchitectureSvg','downloadArchitectureArchiMate','downloadArchitectureVisio']
+            .forEach(function(id) { if(el(id))el(id).disabled=!hasGraph; });
+        ['downloadArchitecturePdf','downloadArchitectureCsv','downloadArchitectureExcel','downloadArchitectureWord','downloadDecisionWord']
             .forEach(function(id) { if(el(id))el(id).disabled=!enabled; });
         updateEvidenceAvailability();
     }
 
     function evidenceReady() {
-        return active && (emptyEvidenceSource !== null || projection && !fitButton.disabled);
+        return active && (emptyEvidenceSource !== null || projection && exportsReady);
     }
 
     function updateEvidenceAvailability() {
@@ -970,6 +986,8 @@
         const activePage = window.TaxonomyApiClient?.captureContext({contextSensitive:false});
         const isCurrent = () => active && ticket === generation && (!activePage || activePage());
         projection = null;
+        delete workbench.dataset.designOnly;
+        window.TaxonomyFunctionalDesign?.render(el('functionalDesign'), null);
         scene = null;
         diagramController?.destroy();
         diagramController = null;
@@ -1045,7 +1063,7 @@
             if (exportOptions) exportOptions.open = false;
         },
         getSource: getSource,
-        getExportSignal: function () { return active && projection && !fitButton.disabled ? request.signal : null; },
+        getExportSignal: function () { return active && projection && exportsReady ? request.signal : null; },
         getCoverageSignal: function () { return evidenceReady() ? request.signal : null; },
         getData: function () { return projection; },
         getDiagram: function () { return diagramController; },

@@ -29,10 +29,14 @@ public class ArchitecturePdfRenderer {
     }
 
     public byte[] render(Projection projection, Locale locale, String exportedBy) {
+        return render(projection, locale, exportedBy, com.taxonomy.export.FunctionalDesignSections.Profile.FULL);
+    }
+
+    public byte[] render(Projection projection, Locale locale, String exportedBy, com.taxonomy.export.FunctionalDesignSections.Profile profile) {
         if (projection == null || projection.scene() == null || projection.scene().isEmpty()) {
             throw new IllegalArgumentException("Architecture projection must contain a renderable scene");
         }
-        return delegate.render(projection.displayScene(locale), metadata(projection, documentSource(projection, exportedBy)),
+        return delegate.render(projection.displayScene(locale), metadata(projection, documentSource(projection, exportedBy, profile)),
                 projection.nodeReasons(), projection.relationReasons(), locale);
     }
 
@@ -41,7 +45,7 @@ public class ArchitecturePdfRenderer {
         return metadata(projection, DocumentSource.empty());
     }
 
-    private static DocumentSource documentSource(Projection projection, String exportedBy) {
+    private static DocumentSource documentSource(Projection projection, String exportedBy, com.taxonomy.export.FunctionalDesignSections.Profile profile) {
         var source = projection.exportProvenance();
         var assessment = projection.assessmentSource();
         var ids = projection.scene().nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet());
@@ -52,7 +56,8 @@ public class ArchitecturePdfRenderer {
                 source == null ? null : source.snapshotCreatedBy(), exportedBy, source != null && source.recordedReplay(),
                 source == null || source.analysisLanguage() == null ? null : source.analysisLanguage().value(),
                 DocumentSource.index(assessment == null ? null : assessment.relationSearch(), projection.requirementText(), ids),
-                DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(), projection.requirementText(), ids));
+                DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(), projection.requirementText(), ids),
+                projection.functionalDesign(), profile, com.taxonomy.reporting.api.document.ArchitectureReportDocument.graphSha256(projection.diagram()));
     }
 
     private static SnapshotMetadata metadata(Projection projection, DocumentSource document) {

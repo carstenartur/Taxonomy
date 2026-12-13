@@ -170,6 +170,10 @@ public class ArchitectureWorkbenchController {
                 .body(content);
     }
 
+    public ResponseEntity<byte[]> pdf(Long projectId, String snapshotId, String language) {
+        return pdf(projectId, snapshotId, language, com.taxonomy.export.FunctionalDesignSections.Profile.BRIEF);
+    }
+
     @GetMapping(
             value = "/api/projects/{projectId}/architecture-workbench/"
                     + "{snapshotId}.pdf",
@@ -180,10 +184,11 @@ public class ArchitectureWorkbenchController {
     public ResponseEntity<byte[]> pdf(
             @PathVariable Long projectId,
             @PathVariable String snapshotId,
-            @RequestParam(required = false) String language) {
+            @RequestParam(required = false) String language,
+            @RequestParam(defaultValue = "BRIEF") com.taxonomy.export.FunctionalDesignSections.Profile profile) {
         RequestScope scope = scope();
         var projection = service.load(projectId, snapshotId, scope.username(), scope.context());
-        byte[] content = service.renderPdf(projection, DocumentLanguage.optionalOverride(language), scope.username());
+        byte[] content = service.renderPdf(projection, DocumentLanguage.optionalOverride(language), scope.username(), profile);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .contentLength(content.length)
@@ -193,10 +198,25 @@ public class ArchitectureWorkbenchController {
                 .body(content);
     }
 
+    @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}/functional-design.taxdsl",
+            produces = "text/plain;charset=UTF-8")
+    @ResponseBody
+    @Operation(summary = "Download the retained functional design for editing in Taxonomy")
+    public ResponseEntity<byte[]> functionalDesignDsl(@PathVariable Long projectId, @PathVariable String snapshotId) {
+        var request = scope();
+        var projection = service.load(projectId, snapshotId, request.username(), request.context());
+        var content = FunctionalDesignDsl.render(projection.functionalDesign(), projection.requirementText(),
+                projection.snapshotId(), projection.requirementKey(), projection.requirementTitle()).getBytes(StandardCharsets.UTF_8);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8)).contentLength(content.length)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition(projection.exportLabel().fileName("functional-design.taxdsl")))
+                .body(content);
+    }
+
     @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}.csv", produces = "text/csv")
     @ResponseBody
     @Operation(summary = "Export the retained architecture inventory as CSV",
-            description = "Downloads the retained snapshot inventory and the catalogue evidence for its selected architecture as CSV")
+            description = "Downloads the retained snapshot inventory, catalogue evidence and source-bound functional steps and transfers as CSV")
     public ResponseEntity<byte[]> csv(@PathVariable Long projectId, @PathVariable String snapshotId,
                                       @RequestParam(required = false) String language) {
         return inventory(projectId, snapshotId, language, false);
@@ -206,7 +226,7 @@ public class ArchitectureWorkbenchController {
             produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     @ResponseBody
     @Operation(summary = "Export retained architecture elements and directed relationships as an Excel workbook",
-            description = "Downloads the retained snapshot as an Excel workbook with architecture elements, directed relationships and catalogue evidence")
+            description = "Downloads the retained snapshot as an Excel workbook with architecture elements, directed relationships, catalogue evidence and an editable functional design")
     public ResponseEntity<byte[]> excel(@PathVariable Long projectId, @PathVariable String snapshotId,
                                         @RequestParam(required = false) String language) {
         return inventory(projectId, snapshotId, language, true);
@@ -231,7 +251,7 @@ public class ArchitectureWorkbenchController {
         metadata.put("commit", projection.commitSha());
         var inventory = new ArchitectureInventory(projection.diagram(), projection.nodeReasons(), projection.relationReasons(),
                 metadata, "de".equals(locale.getLanguage()), projection.assessmentSource() == null ? null :
-                        projection.assessmentSource().requirementEvidence(), projection.requirementText());
+                        projection.assessmentSource().requirementEvidence(), projection.requirementText(), projection.functionalDesign());
         var bytes = renderer.render(ReportRenderContext.ofPayload(inventory)).bytes();
         var format = renderer.descriptor();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(format.contentType())).contentLength(bytes.length)

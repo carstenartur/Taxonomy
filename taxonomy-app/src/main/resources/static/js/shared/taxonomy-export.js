@@ -287,7 +287,7 @@
             return Array.isArray(claims) && claims.length > 0;
         });
         var review = window.TaxonomyDecisionReviewTree?.current(window.TaxonomyState);
-        if (!review && (!scores || Object.keys(scores).length === 0) && !hasAssessments && !window.TaxonomyState?.currentRequirementEvidence) {
+        if (!review && (!scores || Object.keys(scores).length === 0) && !hasAssessments && !window.TaxonomyState?.currentRequirementEvidence && !window.TaxonomyState?.currentFunctionalDesign) {
             return unavailable('export.json.no.scores');
         }
         var isCurrent = window.TaxonomyApiClient.captureContext();
@@ -299,6 +299,7 @@
                 relationSearchReport: review.relationSearchReport ?? review.architectureView?.relationSearchReport}),
             nodeAssessments: nodeAssessments,
             requirementEvidence: window.TaxonomyState?.currentRequirementEvidence || null,
+            functionalDesign: window.TaxonomyState?.currentFunctionalDesign || null,
             siblingAssessmentReviews: window.TaxonomyState?.currentSiblingAssessmentReviews || [],
             provider: provider || '',
             copilot: window.TaxonomyState?.currentCopilot || null,

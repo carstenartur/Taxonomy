@@ -35,6 +35,8 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
     private final ObjectMapper mapper;
     private final AnalysisCopilotService copilot;
 
+    private final com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign;
+
     public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
             RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper) {
         this(store, snapshots, architecture, metadata, mapper, new AnalysisCopilotService());
@@ -43,6 +45,13 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
     public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
             RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
             AnalysisCopilotService copilot) {
+        this(store, snapshots, architecture, metadata, mapper, copilot, null);
+    }
+
+    public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
+            RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
+            AnalysisCopilotService copilot, com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign) {
+        this.functionalDesign = functionalDesign;
         this.store = Objects.requireNonNull(store); this.snapshots = Objects.requireNonNull(snapshots);
         this.architecture = Objects.requireNonNull(architecture); this.metadata = Objects.requireNonNull(metadata);
         this.mapper = Objects.requireNonNull(mapper);
@@ -99,6 +108,10 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
         if (result.getArchitectureView() != null && command.businessText() != null)
             result.getArchitectureView().setOriginalRequirementText(command.businessText());
         result.setCopilot(copilot.analyze(result, command.businessText()));
+        if (functionalDesign != null && command.includeArchitectureView()) {
+            result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
+            functionalDesign.completeBound(command, result);
+        }
         // The store rechecks authority, FINALIZING state and cancellation under its short lock.
         store.finalizeResult(context, result);
     }

@@ -89,7 +89,16 @@ public class ReportApiController {
             Map<String, List<RequirementNodeAssessment>> nodeAssessments,
             List<SiblingAssessmentReview> siblingAssessmentReviews,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence,
+            com.taxonomy.dto.FunctionalDesign functionalDesign) {
+        public ReportRequest(Map<String, Double> scores, String businessText, Integer minScore,
+                Map<String, String> reasons, AnalysisLanguage analysisLanguage, String language,
+                AnalysisReference analysisReference, Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                List<SiblingAssessmentReview> siblingAssessmentReviews, com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+            this(scores, businessText, minScore, reasons, analysisLanguage, language, analysisReference, nodeAssessments,
+                    siblingAssessmentReviews, requirementEvidence, null);
+        }
+
         public ReportRequest(
                 Map<String, Double> scores,
                 String businessText,
@@ -192,12 +201,12 @@ public class ReportApiController {
         }
         boolean markdown = "markdown".equals(formatId);
         boolean retained = request.analysisReference() != null;
-        if (markdown && !retained && !hasScores(request.scores()) && request.requirementEvidence() == null) {
+        if (markdown && !retained && !hasScores(request.scores()) && request.requirementEvidence() == null && request.functionalDesign() == null) {
             return ResponseEntity.badRequest().build();
         }
         PreparedReport prepared = prepareReport(request);
         if (markdown && retained && !hasScores(prepared.report().getScores()) && prepared.report().getCopilot() == null
-                && prepared.report().getRequirementEvidence() == null) {
+                && prepared.report().getRequirementEvidence() == null && prepared.report().getFunctionalDesign() == null) {
             return ResponseEntity.badRequest().build();
         }
         ReportRendererExtension renderer = reportRendererRegistry.getRequired(formatId);
@@ -230,6 +239,7 @@ public class ReportApiController {
             report.setScores(scores);
             report.setNodeReasons(request.reasons());
             report.setRequirementEvidence(request.requirementEvidence());
+            report.setFunctionalDesign(request.functionalDesign());
             report.setNodeAssessments(assessments);
             report.setSiblingAssessmentReviews(reviews);
             return new PreparedReport(report, request.reasons(), request.analysisLanguage());
@@ -275,7 +285,7 @@ public class ReportApiController {
         }
         // Historical absence is distinct from a completed report with empty findings.
         // Never turn a failed/not-yet-retained result into a fresh global computation.
-        if (result == null || result.getCopilot() == null && result.getNodeAssessments().isEmpty() && result.getRequirementEvidence() == null) {
+        if (result == null || result.getCopilot() == null && result.getNodeAssessments().isEmpty() && result.getRequirementEvidence() == null && result.getFunctionalDesign() == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The saved Copilot report is not available");
         }
         ArchitectureReport report = reportService.generateRetainedReport(result, businessText);
@@ -295,7 +305,8 @@ public class ReportApiController {
         var reference = request.analysisReference();
         if (reference != null) return reference.recoveryVersion() == null
                 || hasText(reference.continuationId()) && reference.recoveryVersion() >= 0;
-        return (hasScores(request.scores()) || ReportAssessmentInput.hasClaims(request.nodeAssessments()) || request.requirementEvidence() != null)
+        return (hasScores(request.scores()) || ReportAssessmentInput.hasClaims(request.nodeAssessments()) || request.requirementEvidence() != null || request.functionalDesign() != null)
+                && (request.functionalDesign() == null || request.functionalDesign().matches(request.businessText()))
                 && ReportAssessmentInput.valid(request.requirementEvidence(), request.businessText())
                 && ReportAssessmentInput.valid(request.nodeAssessments(), request.businessText());
     }

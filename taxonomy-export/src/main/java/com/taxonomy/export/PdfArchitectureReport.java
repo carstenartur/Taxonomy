@@ -51,7 +51,7 @@ final class PdfArchitectureReport {
                           ArchitecturePdfRenderer.Fonts fonts, ExportTheme theme, DiagramLanguage language,
                           Instant exported, String version, Map<String,String> reasons, Map<String,Map<String,String>> edgeReasons) {
         this.paper = paper; this.source = source; this.scene = scene; this.plan = plan; this.fonts = fonts;
-        this.language = language; this.glossary = new PdfGlossary(scene, language); this.theme = theme; this.exported = exported; this.version = version;
+        this.language = language; this.glossary = new PdfGlossary(scene, language, source.document().profile() != FunctionalDesignSections.Profile.BRIEF); this.theme = theme; this.exported = exported; this.version = version;
         this.reasons = reasons == null ? Map.of() : reasons;
         this.edgeReasons = edgeReasons == null ? Map.of() : edgeReasons;
         hasDepth = scene.nodes().stream().anyMatch(DiagramSceneNode::depthRecorded);
@@ -106,6 +106,30 @@ final class PdfArchitectureReport {
             if (d.requirementVersion() != null) ids.add(tr("Version ", "Version ") + d.requirementVersion());
             if (!ids.isEmpty()) paper.caption(String.join(" · ", ids));
         }
+        boolean brief = d.profile() == FunctionalDesignSections.Profile.BRIEF;
+        if (brief || d.functionalDesign() != null) {
+            for (var section : FunctionalDesignSections.from(d.functionalDesign(), source.requirement(), d.requirementEvidence(), language.german())) {
+                paper.section(section.title(), false);
+                for (String line : section.lines()) paper.body(line);
+            }
+        }
+        if (brief) {
+            var panels = diagram();
+            var inventory = FunctionalDesignSections.catalogue(scene, source.requirement(), d.requirementEvidence(), language.german());
+            paper.section(inventory.title(), false);
+            for (String line : inventory.lines()) paper.body(line);
+            PDPage relationshipIndex = paper.sectionPage();
+            paper.section(tr("Source requirement", "Ausgangsanforderung"), false);
+            if (present(source.requirement())) paper.body(source.requirement());
+            paper.section(tr("Document provenance", "Dokumentherkunft"), false);
+            provenance();
+            if (present(d.graphSha256())) paper.paired("SHA-256", d.graphSha256());
+            paper.body(tr("The full report contains the catalogue inventory, detail diagrams and individual evidence records.",
+                    "Der vollständige Bericht enthält das Kataloginventar, die Detaildiagramme und die Einzelbelege."));
+            completeDiagrams(panels, relationshipIndex);
+            paper.numberPages();
+            return;
+        }
         paper.section(tr("Source requirement", "Ausgangsanforderung"), false);
         if (present(source.requirement())) glossary.requirement(paper, source.requirement(), d.requirementEvidence());
         else paper.body(tr("This source contains no requirement text.", "Für diese Ansicht ist kein Anforderungstext hinterlegt."));
@@ -133,12 +157,16 @@ final class PdfArchitectureReport {
         }
         paper.section(tr("Document provenance", "Dokumentherkunft"), 320);
         provenance();
+        completeDiagrams(panels, relationshipIndex);
+        glossary.appendix(paper);
+        paper.numberPages();
+    }
+
+    private void completeDiagrams(List<PDPage> panels, PDPage relationshipIndex) throws IOException {
         for (int i = 0; i < panels.size(); i++) {
             ArchitecturePdfRenderer.drawReportPanel(panels, i, paper.document, plan, nodes, relationshipIndex, theme, fonts, language,
                     glossary, firstDiagramPage + i);
         }
-        glossary.appendix(paper);
-        paper.numberPages();
     }
 
     private List<PDPage> diagram() throws IOException {
