@@ -8,6 +8,12 @@ window.TaxonomyDslApi = (function () {
     }
     function post(path) { return client.request('/api/dsl' + path, {method:'POST'}, {retries:0}); }
     return {
+        previewExternal: function (selection, options) {
+            return client.request('/api/workspace/external/document/preview', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(selection)
+            }, Object.assign({}, options, {retries: 0}));
+        },
         projectText: function (scope, options) {
             var params = new URLSearchParams();
             ['repositoryId', 'branch', 'commit', 'revision'].forEach(function (key) {

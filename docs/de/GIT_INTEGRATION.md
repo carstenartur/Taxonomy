@@ -7,6 +7,7 @@ Der Taxonomy Architecture Analyzer verwendet **JGit**, um eine vollständige Git
 ## Inhaltsverzeichnis
 
 - [Überblick](#überblick)
+- [Architekturdatei von GitHub öffnen](#architekturdatei-von-github-öffnen)
 - [Datenmodell-Schichten](#datenmodell-schichten)
 - [Repository-Architektur](#repository-architektur)
 - [Branching](#branching)
@@ -49,6 +50,64 @@ Der Git-Zustand wird über die UI-Statusleiste und die REST-API bereitgestellt, 
 ![Kontextleiste](../images/44-context-bar.png)
 
 ---
+
+## Architekturdatei von GitHub öffnen
+
+Wählen Sie die lokale Architektur aus, mit der Sie arbeiten möchten. Öffnen Sie
+**Ansicht → Modellquelltext (DSL)** und wählen Sie **Von GitHub öffnen…**. Dafür sind
+Owner- oder Maintainer-Rechte an dieser lokalen Architektur erforderlich. Der
+Dialog liest eine einzelne Datei, ohne eine Repository-Synchronisierung
+einzurichten oder eine lokale Version anzulegen.
+
+Geben Sie die Quelle in drei getrennten Feldern an:
+
+| Feld | Beispiel | Bedeutung |
+|---|---|---|
+| Repository-URL | `https://github.com/example/architecture-reference` | Das GitHub-Repository ohne `/blob/`, Zugangsdaten, Abfrageparameter oder Dateiname. |
+| Branch, Tag oder vollständige Commit-SHA | `refs/heads/feature/review` | Der vollständige Ref. Ein Branchname mit `/` bleibt vollständig in diesem Feld. `refs/heads/` und `refs/tags/` unterscheiden gleichnamige Branches und Tags. |
+| Dateipfad innerhalb des Repositorys | `architecture/architecture.taxdsl` | Der exakte relative Pfad einschließlich der Verzeichnisse unterhalb des Repository-Roots. |
+
+Die Beispiel-URL dient nur der Veranschaulichung. Wählen Sie **Dateivorschau laden**
+und prüfen Sie Inhalt, aufgelösten Quell-Commit und SHA-256. Eine spätere Änderung
+am Branch verändert die bereits geladene Vorschau nicht. **In Editor übernehmen**
+kopiert diese Vorschau in den DSL-Editor. Enthält der Editor bereits Text, müssen
+Sie das Ersetzen ausdrücklich bestätigen. Änderungen am Editorinhalt oder an der
+ausgewählten Architektur machen die Vorschau ungültig; laden Sie vor der Übernahme
+eine neue Vorschau. Beim Schließen wird deren geladener Inhalt verworfen.
+
+Nach der Übernahme bleiben Commit, Pfad und Hash als Herkunft **zum Ladezeitpunkt**
+sichtbar. Sie bezeichnen die Quelldatei und nicht spätere Bearbeitungen. Prüfen Sie
+die DSL mit **Parsen** oder **Validieren**. Die vorhandenen Befehle **Commit** und
+**Materialisieren** bleiben getrennte, ausdrückliche Schritte mit ihren bisherigen
+Geltungsbereichen und Zugriffsregeln. Dieser Ablauf schreibt keine Änderungen nach
+GitHub zurück.
+
+Geladen wird eine reguläre UTF-8-Datei mit höchstens 4 MiB. Includes, Begleitdateien,
+Submodule und symbolische Links werden nicht verfolgt. Wählen Sie ein in sich
+vollständiges `.taxdsl`-Dokument; das Öffnen einer Repository-README erzeugt daraus
+keine Architektur.
+
+### Private Repositorys
+
+Der Zugriff verwendet die vorhandenen **serverseitigen Zugangsdaten der
+ausgewählten lokalen Architektur**. Die Administration richtet dafür die
+repositoryspezifischen Geheimnisse
+`taxonomy.dsl.git.remotes.<repositoryId>.username` und `.token` ein und bindet sie
+mit `.url` oder den vorhandenen `externalUrl`-Metadaten an das vorgesehene
+GitHub-Repository. Geheimnisse gehören in die Secret-Konfiguration des Deployments.
+Der Dialog hat kein Tokenfeld; Zugangsdaten gehören auch nicht in die URL.
+
+Das Öffnen einer Datei konfiguriert keinen Remote für das gesamte Repository und
+ändert dessen Topologie nicht. Öffentliche Repositorys können ohne Zugangsdaten
+gelesen werden. Bei privaten Repositorys können neben einer falschen Auswahl von
+Repository, Ref oder Pfad auch fehlende Zugangsdaten oder GitHub-Zugriffsrechte der
+Grund für eine nicht verfügbare Datei sein. Der Dialog meldet solche Fälle, ohne
+Antworten des externen Dienstes oder Zugangsdaten offenzulegen.
+
+Die rein lesende API ist `POST /api/workspace/external/document/preview` mit JSON
+`{repositoryId, remoteUrl, ref, path}`. Die Antwort enthält `dsl`, die Quellauswahl,
+`resolvedCommit`, `sha256`, `bytes` und `credentialConfigured`. Dabei wird weder ein
+Commit angelegt noch das Dokument materialisiert.
 
 ## Datenmodell-Schichten
 

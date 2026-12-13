@@ -1,5 +1,5 @@
 .taxonomy-lifecycle { margin: .35rem 1.25rem .5rem; padding: 0; min-width: 0; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; color: #172033; font: 400 .9rem/1.5 system-ui, sans-serif; }
-.taxonomy-lifecycle[hidden], .taxonomy-lifecycle [hidden], .taxonomy-intake [hidden] { display: none !important; }
+.taxonomy-lifecycle[hidden], .taxonomy-lifecycle [hidden], .taxonomy-intake [hidden], .taxonomy-lifecycle__dialog [hidden] { display: none !important; }
 .taxonomy-lifecycle > details { margin: 0; }
 .taxonomy-lifecycle > details > summary { min-height: 44px; padding: .65rem .8rem; cursor: pointer; font-weight: 650; }
 .taxonomy-lifecycle > details[open] > summary { border-bottom: 1px solid #e2e8f0; }

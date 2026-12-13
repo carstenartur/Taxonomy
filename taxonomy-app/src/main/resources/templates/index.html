@@ -1247,6 +1247,12 @@
                 <!-- ViewContext: shows Git provenance for DSL data -->
                 <div id="dslViewContext" class="view-context-bar d-none"></div>
 
+                <section id="dslExternalProvenance" class="alert alert-info small" hidden aria-labelledby="dslExternalProvenanceTitle">
+                    <h2 id="dslExternalProvenanceTitle" class="h6" th:text="#{dsl.external.provenance}">External source at load time</h2>
+                    <p th:text="#{dsl.external.provenance.help}">This identifies the source that was loaded. Later editor changes are local.</p>
+                    <dl id="dslExternalProvenanceDetails" class="taxonomy-entity-details"></dl>
+                </section>
+
                 <div class="row g-3">
                     <!-- Left: Editor -->
                     <div class="col-lg-8">
@@ -1257,6 +1263,7 @@
                                     <button id="dslCompareCatalogueBtn" class="btn btn-sm btn-outline-secondary" th:text="#{dsl.btn.catalogue.compare}">Compare with current catalogue</button>
                                     <a class="btn btn-sm btn-outline-secondary" th:href="@{/api/dsl/export}" download="taxonomy-catalogue.taxdsl" th:text="#{dsl.btn.catalogue.export}">Export full catalogue</a>
                                     <button id="dslLoadCurrentBtn" class="btn btn-sm btn-outline-secondary" th:title="#{dsl.btn.load.title}" title="Load current architecture as DSL" th:text="#{dsl.btn.load.text}">&#128260; Load Current</button>
+                                    <button id="dslOpenExternalBtn" type="button" class="btn btn-sm btn-outline-secondary" th:text="#{dsl.external.open}">Open from GitHub…</button>
                                     <button id="dslParseBtn" class="btn btn-sm btn-outline-primary" th:title="#{dsl.btn.parse.title}" title="Parse DSL and show structure" th:text="#{dsl.btn.parse.text}">&#128269; Parse</button>
                                     <button id="dslValidateBtn" class="btn btn-sm btn-outline-info" th:title="#{dsl.btn.validate.title}" title="Validate DSL for errors" th:text="#{dsl.btn.validate.text}">&#9989; Validate</button>
                                     <button id="dslFormatBtn" class="btn btn-sm btn-outline-secondary" th:title="#{dsl.btn.format.title}" title="Format DSL (canonical style) — Shift+Alt+F" th:text="#{dsl.btn.format.text}">&#10024; Format</button>
@@ -1342,6 +1349,37 @@
                 </div>
 
             </div><!-- /tab-dsl-editor -->
+
+            <dialog id="dslExternalDialog" class="taxonomy-lifecycle__dialog" aria-labelledby="dslExternalTitle" aria-describedby="dslExternalHelp">
+                <h2 id="dslExternalTitle" th:text="#{dsl.external.open}">Open from GitHub…</h2>
+                <p id="dslExternalHelp" th:text="#{dsl.external.help}">Preview one architecture DSL file, then choose whether to load it into the editor. Saving a local version and materializing remain separate actions.</p>
+                <p id="dslExternalTarget"></p>
+                <form id="dslExternalForm">
+                    <label for="dslExternalUrl" th:text="#{dsl.external.repository}">GitHub repository URL</label>
+                    <input id="dslExternalUrl" type="url" required maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://github.com/example/architecture-reference" aria-describedby="dslExternalUrlHelp"/>
+                    <p id="dslExternalUrlHelp" th:text="#{dsl.external.repository.help}">Use the repository URL without /blob/, credentials or query parameters. Enter the ref and file path separately.</p>
+                    <label for="dslExternalRef" th:text="#{dsl.external.ref}">Branch, tag or full commit SHA</label>
+                    <input id="dslExternalRef" type="text" required maxlength="255" autocomplete="off" spellcheck="false" placeholder="refs/heads/main" aria-describedby="dslExternalRefHelp"/>
+                    <p id="dslExternalRefHelp" th:text="#{dsl.external.ref.help}">For example refs/heads/main or refs/heads/feature/review. Use refs/heads/ or refs/tags/ when a name could mean either.</p>
+                    <label for="dslExternalPath" th:text="#{dsl.external.path}">File path within the repository</label>
+                    <input id="dslExternalPath" type="text" required maxlength="1024" autocomplete="off" spellcheck="false" placeholder="architecture/architecture.taxdsl" aria-describedby="dslExternalPathHelp"/>
+                    <p id="dslExternalPathHelp" th:text="#{dsl.external.path.help}">Enter the exact relative path to a .taxdsl file. Only this file is loaded; companion files and includes are not imported.</p>
+                    <p id="dslExternalCredentialsHelp" th:text="#{dsl.external.credentials.help}">Private repositories need server-side Git credentials for the selected local architecture. Ask its administrator to configure access. Do not enter a token in the URL or these fields.</p>
+                    <button id="dslExternalPreviewBtn" type="submit" th:text="#{dsl.external.preview}">Preview file</button>
+                </form>
+                <p id="dslExternalStatus" role="status" aria-live="polite"></p>
+                <p id="dslExternalError" role="alert" hidden></p>
+                <section id="dslExternalPreview" hidden aria-labelledby="dslExternalPreviewTitle">
+                    <h3 id="dslExternalPreviewTitle" th:text="#{dsl.external.preview.title}">Review the source</h3>
+                    <dl id="dslExternalDetails" class="taxonomy-entity-details"></dl>
+                    <label for="dslExternalText" th:text="#{dsl.external.content}">File contents</label>
+                    <textarea id="dslExternalText" readonly rows="12" spellcheck="false"></textarea>
+                    <p th:text="#{dsl.external.validation.help}">Review the contents and use Parse or Validate after loading. A successful download does not establish that the architecture is valid.</p>
+                    <label id="dslExternalReplaceLabel" hidden><input id="dslExternalReplace" type="checkbox"/> <span th:text="#{dsl.external.replace}">Replace the text currently in the editor with this preview.</span></label>
+                    <button id="dslExternalAcceptBtn" type="button" disabled th:text="#{dsl.external.accept}">Load into editor</button>
+                </section>
+                <button id="dslExternalCloseBtn" type="button" th:text="#{lifecycle.close}">Close</button>
+            </dialog>
 
             <!-- ============================================================
                  TAB: ADMIN
@@ -1948,6 +1986,7 @@
 <script th:src="@{/js/shared/taxonomy-onboarding.js}"></script>
 <script th:src="@{/js/shared/taxonomy-help.js}"></script>
 <script th:src="@{/js/shared/taxonomy-dsl-editor.js}"></script>
+<script th:src="@{/js/shared/taxonomy-dsl-external.js}"></script>
 <script type="module" th:src="@{/js/shared/taxonomy-dsl-codemirror.mjs}"></script>
 <script th:src="@{/js/shared/taxonomy-about.js}"></script>
 <script th:src="@{/js/core/taxonomy-administrative-catalogue.js}"></script>

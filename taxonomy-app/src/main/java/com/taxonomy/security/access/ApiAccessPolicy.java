@@ -133,6 +133,8 @@ public final class ApiAccessPolicy {
         }
         add(rules, "POST", ARCHITECTURE_WRITE, "/api/repositories/*/forks");
         add(rules, "POST", ADMIN_CONFIGURATION, "/api/workspace/external/fetch");
+        rules.add(rule("POST", "/api/workspace/external/document/preview", Access.PERMISSION, ARCHITECTURE_READ,
+                "Repository OWNER or MAINTAINER permission is required for the selected credential scope; this operation only reads a GitHub document."));
         for (String path : List.of("/api/workspace/external/push", "/api/workspace/external/full-sync")) {
             rules.add(new Rule("POST", path, Access.PERMISSION, ARCHITECTURE_PUBLISH, RESOURCE_CHECKS,
                     PathPatternParser.defaultInstance.parse(path), List.of(ADMIN_CONFIGURATION), List.of(), List.of()));
