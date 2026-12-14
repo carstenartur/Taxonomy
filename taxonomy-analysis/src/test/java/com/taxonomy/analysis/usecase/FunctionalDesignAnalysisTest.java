@@ -75,6 +75,57 @@ class FunctionalDesignAnalysisTest {
     }
 
     @Test
+    void anOperationalSiblingDoesNotDischargeAnOpenDocumentationReview() {
+        String original = "The proposal must describe the approval path; the clerk must record the approval.";
+        var spans = FunctionalDesign.passages(original, Locale.ENGLISH);
+        var document = step("S1", 1, "The proposal", "the approval path", "", "", "FUNCTION");
+        var clerk = step("S2", 1, "the clerk", "the approval", "", "recorded", "FUNCTION");
+        var response = JSON.writeValueAsString(Map.of("steps", List.of(document, clerk), "transfers", List.of(), "gaps", List.of()));
+        for (var order : List.of(List.of(document, clerk), List.of(clerk, document))) {
+            var fresh = FunctionalDesignAnalysis.propose(original, Locale.ENGLISH, null, prompt ->
+                    JSON.writeValueAsString(Map.of("steps", order, "transfers", List.of(), "gaps", List.of())));
+            assertThat(fresh.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S2");
+            assertThat(fresh.unassessedSources()).containsExactlyElementsOf(spans);
+            assertThat(fresh.fullyAssessed(original)).isFalse();
+        }
+
+        var journal = mock(AnalysisCheckpointSession.Store.class);
+        when(journal.prepare(any())).thenAnswer(call -> new AnalysisCheckpointSession.Checkpoint(
+                call.getArgument(0), "ATTEMPT", null));
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        var sibling = step("S3", 1, "the clerk", "the approval", "recorded", "filed", "FUNCTION");
+        var review = step("S4", 1, "The proposal", "the approval path", "", "", "CONSTRAINT");
+        when(llm.callLlmRaw(anyString(), any())).thenReturn(
+                JSON.writeValueAsString(Map.of("steps", List.of(sibling), "transfers", List.of(), "gaps", List.of())),
+                JSON.writeValueAsString(Map.of("steps", List.of(review), "transfers", List.of(), "gaps", List.of())));
+        var service = new FunctionalDesignAnalysis(llm, mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class));
+        var command = new AnalyzeRequirementCommand(original, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"))
+                .withAnalysisLanguage(AnalysisLanguage.ENGLISH);
+        var result = new AnalysisResult();
+        result.setFunctionalDesign(FunctionalDesignAnalysis.propose(original, Locale.ENGLISH, null, prompt -> response));
+        try (var session = new AnalysisCheckpointSession(journal)) {
+            // Restored results without access to the original reply must not silently retry.
+            service.complete(command, result);
+            verify(llm, never()).callLlmRaw(anyString(), any());
+            when(journal.functionalAnswers()).thenReturn(List.of(new AnalysisCheckpointSession.FunctionalAnswer(spans, response, true)));
+            when(journal.pendingFunctionalPackets()).thenReturn(List.of(spans));
+            service.complete(command, result);
+            assertThat(result.getFunctionalDesign().steps()).extracting(FunctionalDesign.Step::id).containsExactly("S2", "S3");
+            assertThat(result.getFunctionalDesign().unassessedSources()).containsExactlyElementsOf(spans);
+            verify(journal).finish(any(), eq("UNASSESSED"), any());
+            verify(llm).callLlmRaw(anyString(), any());
+
+            service.complete(command, result);
+            assertThat(result.getFunctionalDesign().steps()).extracting(FunctionalDesign.Step::id).containsExactly("S2", "S3", "S4");
+            assertThat(result.getFunctionalDesign().fullyAssessed(original)).isTrue();
+            assertThat(result.getFunctionalDesign().gaps()).isEmpty();
+            verify(llm, times(2)).callLlmRaw(anyString(), any());
+        }
+    }
+
+    @Test
     void aModelDutyCannotRestoreADocumentAsAnOperationalActor() {
         String original = "The design document must describe the route.";
         var span = FunctionalDesign.passages(original, Locale.ENGLISH).getFirst();
@@ -396,8 +447,21 @@ class FunctionalDesignAnalysisTest {
         service.complete(new AnalyzeRequirementCommand(source,true,20,"CUSTOM_OPENAI","editor",context)
                 .withAnalysisLanguage(AnalysisLanguage.GERMAN), result);
         var sent = org.mockito.ArgumentCaptor.forClass(String.class);
-        org.mockito.Mockito.verify(llm,org.mockito.Mockito.times(2)).callLlmRaw(sent.capture(), org.mockito.ArgumentMatchers.any());
+        var options = org.mockito.ArgumentCaptor.forClass(com.taxonomy.analysis.service.LlmCompletionOptions.class);
+        org.mockito.Mockito.verify(llm,org.mockito.Mockito.times(2)).callLlmRaw(sent.capture(), options.capture());
         assertThat(sent.getValue()).contains("Vollständiger Schlusssatz.").doesNotContain("\"contextPassages\":");
+        var first = JSON.valueToTree(options.getAllValues().getFirst().schema()).path("properties");
+        var last = JSON.valueToTree(options.getValue().schema()).path("properties");
+        for (String section : List.of("steps", "transfers", "gaps")) {
+            assertThat(first.path(section).at("/items/properties/passage/enum"))
+                    .isEqualTo(JSON.valueToTree(List.of(1, 2, 3, 4, 5, 6)));
+            assertThat(last.path(section).at("/items/properties/passage/enum")).isEqualTo(JSON.valueToTree(List.of(7)));
+            assertThat(last.path(section).path("maxItems").asInt()).isEqualTo(16);
+            assertThat(last.path(section).has("minItems")).isFalse();
+        }
+        assertThat(last.at("/transfers/items/properties/firstPassage/enum")).isEqualTo(JSON.valueToTree(List.of(4, 5, 6, 7)));
+        assertThat(options.getValue().maxOutputTokens()).isEqualTo(4096);
+        verify(budget).requireWithinBudget(eq(options.getValue().budgetText(sent.getValue())), anyString());
     }
 
     @Test
