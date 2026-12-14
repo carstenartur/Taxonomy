@@ -81,6 +81,12 @@ public final class RelationSearchProtocol {
             Give recipientQuote verbatim from the goal (empty if unknown), and explain your decision in rationale.
             """;
     private static final String SOURCES_TASK = PromptTemplateService.shippedTemplate("relation-sources");
+    private static final String FOCUSED_SOURCE_TASK = """
+            Extract ONLY each source element's contribution. Return selections with nodeId, outcome, contributions, rationale and question.
+            EXPLICIT: 1–4 distinct contributions with text, requirementQuote and condition. Choose a verbatim inspectWording excerpt only if supported by INPUT.original.
+            Preserve roles, guards, alternatives and read/write distinctions. REJECT or UNRESOLVED: no contributions. Only UNRESOLVED needs a question.
+            Reassess validationErrors.
+            """;
     private static final String NAVIGATE_TASK = PromptTemplateService.shippedTemplate("relation-navigate");
     private static final String VERIFY_TASK = PromptTemplateService.shippedTemplate("relation-verify");
     private static final String PROMPT_POLICY_FINGERPRINT = "relation-functional-scope-v1="
@@ -530,7 +536,32 @@ public final class RelationSearchProtocol {
         String base = sourcePromptWithPeers(original, nodes, errors, sharedContext,
                 sharedContext ? CandidateDutyReview.focusBytes(focus) : 0);
         String guided = CandidateDutyReview.prompt(base, focus, maxPromptCharacters);
-        return CandidateDutyReview.withReferences(guided, original, nodes, dutyReview, maxPromptCharacters);
+        String prompt = CandidateDutyReview.withReferences(guided, original, nodes, dutyReview, maxPromptCharacters);
+        if (dutyReview == null || !dutyReview.usesSourceQuoteChoices() || nodes.size() != 1
+                || !(templates.equals(Templates.DEFAULT) || templates.equals(Templates.current(Map.of())))) return prompt;
+        return focusedSourcePrompt(prompt, original, nodes.getFirst().id());
+    }
+
+    /** Use only focus that survived packing. Preserve all peers, references and recovery context on fallback. */
+    private String focusedSourcePrompt(String prompt, String original, String id) {
+        int marker = prompt.lastIndexOf("INPUT\n");
+        var input = JSON.readTree(prompt.substring(marker + 6)).asObject();
+        if (sourceExcerpts(input, original, id).isEmpty()) return prompt;
+        input.put("useInspectWording", true);
+        String focused = prompt.substring(0, marker).replace(SOURCES_TASK, FOCUSED_SOURCE_TASK)
+                + "INPUT\n" + JSON.writeValueAsString(input);
+        return requestCharacters(focused) <= maxPromptCharacters ? focused : prompt;
+    }
+
+    private static List<String> sourceExcerpts(JsonNode input, String original, String id) {
+        var wording = input.path("reviewFocus").path(id).path("inspectWording");
+        if (!wording.isArray() || wording.size() > 2) return List.of();
+        var excerpts = new LinkedHashSet<String>();
+        for (var entry : wording) {
+            if (!entry.isString() || entry.asString().isBlank() || !original.contains(entry.asString())) return List.of();
+            excerpts.add(entry.asString());
+        }
+        return List.copyOf(excerpts);
     }
 
     private String sourcePromptWithPeers(String original, List<Node> nodes, Map<String, String> errors,
@@ -589,7 +620,7 @@ public final class RelationSearchProtocol {
         String prompt = sourcePrompt(original, nodes, Map.of(), templates);
         var ids = nodes.stream().map(Node::id).toList();
         boolean ownership = ownsQuestions(prompt, prompt.lastIndexOf("INPUT\n"));
-        var options = sourceOptions(original, ids, ownership, null, false, 1);
+        var options = sourceOptions(quoteSchema(original, true), ids, ownership, null, false, 1);
         // The prompt ends in JSON and the schema envelope begins with a newline.
         // Their UTF-8 lengths add exactly, and always bound the Unicode code-point count.
         return Math.addExact(prompt.getBytes(java.nio.charset.StandardCharsets.UTF_8).length,
@@ -644,7 +675,12 @@ public final class RelationSearchProtocol {
         List<String> ids = new ArrayList<>();
         input.get(source ? "nodes" : "candidates").forEach(node -> ids.add(node.get("id").asString()));
         String original = input.get("original").asString();
-        if (source) return sourceOptions(original, ids, ownership, input.get("flowPeers"), input.path("branchReview").asBoolean(false), maxOutputTokens);
+        if (source) {
+            var excerpts = ids.size() == 1 && input.path("useInspectWording").asBoolean(false)
+                    ? sourceExcerpts(input, original, ids.getFirst()) : List.<String>of();
+            var quote = excerpts.isEmpty() ? quoteSchema(original, true) : Map.<String, Object>of("type", "string", "enum", excerpts);
+            return sourceOptions(quote, ids, ownership, input.get("flowPeers"), input.path("branchReview").asBoolean(false), maxOutputTokens);
+        }
         var quote = quoteSchema(original, false);
         if (input.has(ConditionalRootNavigation.WRAPPER_INPUT)) {
             return ConditionalRootNavigation.completionOptions(input, maxOutputTokens,
@@ -671,9 +707,9 @@ public final class RelationSearchProtocol {
                 : stringSchema(original.length());
     }
 
-    private static com.taxonomy.analysis.service.LlmCompletionOptions sourceOptions(String original, List<String> ids,
+    private static com.taxonomy.analysis.service.LlmCompletionOptions sourceOptions(Map<String, Object> quote, List<String> ids,
             boolean ownership, JsonNode peers, boolean branches, int maxOutputTokens) {
-        var selections = sourceSelectionSchema(ids, quoteSchema(original, true), ownership, peers, branches);
+        var selections = sourceSelectionSchema(ids, quote, ownership, peers, branches);
         return responseOptions("sources", "selections", ids.size(), selections, ownership, maxOutputTokens);
     }
 
