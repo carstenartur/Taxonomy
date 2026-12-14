@@ -3,6 +3,7 @@ package com.taxonomy.portfolio.service;
 import com.taxonomy.analysis.service.LlmGatewayRegistry;
 import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmProviderConfig;
+import com.taxonomy.analysis.service.LlmTransportMeter;
 import com.taxonomy.analysis.service.PromptTemplateService;
 import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.model.WorkspaceOverlayScope;
@@ -35,9 +36,11 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -87,7 +90,8 @@ class RequirementIntakeCorpusTest {
     }
     record Observation(Example example, Status status, String code, String provider, String model,
                        Candidate candidate, Classification actual, Integer rank, boolean retrieved,
-                       boolean identityPreserved, boolean evidence, Integer falseMatches) {
+                       boolean identityPreserved, boolean evidence, Integer falseMatches,
+                       List<Candidate> suggestions, List<LlmTransportMeter.Observation> attempts, long elapsedMillis) {
         boolean classified() { return actual == example.expected(); }
         boolean topThree() { return example.positive() && classified() && rank != null && rank <= 3; }
     }
@@ -104,6 +108,7 @@ class RequirementIntakeCorpusTest {
         }
 
         var offline = run(corpus, false);
+        assertThat(offline).allMatch(result -> result.attempts().isEmpty());
         assertThat(offline).allMatch(result -> result.status() == Status.UNAVAILABLE
                 && result.identityPreserved() && result.retrieved() && result.falseMatches() == null);
         assertThat(offline).filteredOn(Observation::classified).extracting(result -> result.example().id())
@@ -113,13 +118,15 @@ class RequirementIntakeCorpusTest {
 
         if (Boolean.getBoolean("taxonomy.intake.evaluateLive")) {
             var live = run(corpus, true);
+            assertThat(live).allSatisfy(result -> assertThat(result.attempts()).isNotEmpty()
+                    .allMatch(attempt -> attempt.source() == LlmTransportMeter.Source.HTTP));
             assertThat(live).as("Every live provider review must complete. See target/intake-evaluation/live.csv.")
                     .allMatch(result -> result.status() == Status.COMPLETE);
             assertThat(live).allMatch(result -> result.identityPreserved() && result.retrieved());
         }
     }
 
-    private static Corpus readCorpus() throws IOException {
+    static Corpus readCorpus() throws IOException {
         try (var requirements = fixture("reuse-corpus.json");
              var architecture = fixture("architecture-reuse-corpus.json");
              var source = fixture("architecture-reuse-source.taxdsl")) {
@@ -207,7 +214,7 @@ class RequirementIntakeCorpusTest {
         return observations;
     }
 
-    private static List<Example> selectedLiveCases(Corpus corpus) {
+    static List<Example> selectedLiveCases(Corpus corpus) {
         String selection = System.getProperty("taxonomy.intake.liveCases");
         if (selection == null) return corpus.cases();
         var ids = Arrays.stream(selection.split(",", -1)).map(String::strip).toList();
@@ -239,8 +246,27 @@ class RequirementIntakeCorpusTest {
 
     private static Observation reviewCase(Corpus corpus, RequirementIntakeService service, Example example, String model) {
         Long projectId = REQUIREMENT.equals(example.candidateKind()) ? PROJECT : null;
-        var response = service.review(new Request(projectId, null, example.input(), AnalysisLanguage.ENGLISH), USER, WORKSPACE);
-        return observe(corpus, example, response, model);
+        var attempts = new ArrayList<LlmTransportMeter.Observation>();
+        long start = System.nanoTime();
+        Response response;
+        try (var ignored = LlmTransportMeter.open(attempts::add)) {
+            response = service.review(new Request(projectId, null, example.input(), AnalysisLanguage.ENGLISH), USER, WORKSPACE);
+        }
+        var result = observe(corpus, example, response, model, List.copyOf(attempts),
+                Duration.ofNanos(System.nanoTime() - start).toMillis());
+        // A long CPU evaluation can be interrupted. Keep completed cases separately
+        // and never replace evidence left by a previous invocation.
+        String output = System.getProperty("taxonomy.intake.runDirectory");
+        if (output != null) {
+            try {
+                var dir = Files.createDirectories(Path.of(output, model == null ? "offline" : "live"));
+                Files.writeString(dir.resolve(example.id() + ".json"), JSON.writeValueAsString(result),
+                        StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        }
+        return result;
     }
 
     private static String configuredModel(AnnotationConfigApplicationContext context, LlmProviderConfig config) {
@@ -265,7 +291,8 @@ class RequirementIntakeCorpusTest {
         return repository;
     }
 
-    private static Observation observe(Corpus corpus, Example example, Response response, String model) {
+    private static Observation observe(Corpus corpus, Example example, Response response, String model,
+                                       List<LlmTransportMeter.Observation> attempts, long elapsedMillis) {
         assertThat(response.scope()).isEqualTo(SCOPE);
         assertThat(response.coverage().truncated()).isFalse();
         assertThat(response.coverage().admitted()).isEqualTo(response.candidates().size());
@@ -286,10 +313,11 @@ class RequirementIntakeCorpusTest {
                 : null;
         return new Observation(example, response.status(), response.code(), response.provider(), model,
                 candidate, candidate == null ? null : candidate.classification(), rank,
-                candidate != null, identity, hasSupportingQuotes(example, candidate), falseMatches);
+                candidate != null, identity, hasSupportingQuotes(example, candidate), falseMatches,
+                visible.stream().filter(row -> row.classification() != null).toList(), attempts, elapsedMillis);
     }
 
-    private static boolean expectedIdentity(Corpus corpus, Example example, Candidate candidate) {
+    static boolean expectedIdentity(Corpus corpus, Example example, Candidate candidate) {
         if (REQUIREMENT.equals(example.candidateKind())) {
             var source = corpus.requirements().requirements().stream()
                     .filter(row -> row.key().equals(example.key())).findFirst().orElseThrow();
@@ -308,7 +336,7 @@ class RequirementIntakeCorpusTest {
                 && Objects.equals(candidate.contentHash(), RequirementIntakeService.inputHash(candidate.text()));
     }
 
-    private static boolean hasSupportingQuotes(Example example, Candidate candidate) {
+    static boolean hasSupportingQuotes(Example example, Candidate candidate) {
         if (!example.positive() || candidate == null) return false;
         assertThat(example.inputEvidence()).isNotBlank();
         assertThat(example.sourceEvidence()).isNotBlank();
