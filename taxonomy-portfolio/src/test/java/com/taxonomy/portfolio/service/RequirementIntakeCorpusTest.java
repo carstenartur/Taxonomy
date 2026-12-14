@@ -84,11 +84,13 @@ class RequirementIntakeCorpusTest {
     record RequirementCorpus(List<Requirement> requirements, List<Example> cases) {}
     record ArchitectureCorpus(String repositoryId, String branch, List<Example> cases) {}
     record Corpus(RequirementCorpus requirements, ArchitectureCorpus architecture, String sourceDsl) {
+        String sha256() { return RequirementIntakeService.inputHash(JSON.writeValueAsString(this)); }
+
         List<Example> cases() {
             return Stream.concat(requirements.cases().stream(), architecture.cases().stream()).toList();
         }
     }
-    record Observation(Example example, Status status, String code, String provider, String model,
+    record Observation(String corpusSha256, Example example, Status status, String code, String provider, String model,
                        Candidate candidate, Classification actual, Integer rank, boolean retrieved,
                        boolean identityPreserved, boolean evidence, Integer falseMatches,
                        List<Candidate> suggestions, List<LlmTransportMeter.Observation> attempts, long elapsedMillis) {
@@ -311,7 +313,7 @@ class RequirementIntakeCorpusTest {
         Integer falseMatches = !example.positive() && response.status() == Status.COMPLETE
                 ? (int) visible.stream().filter(row -> row.classification() != null && example.candidateKind().equals(row.kind())).count()
                 : null;
-        return new Observation(example, response.status(), response.code(), response.provider(), model,
+        return new Observation(corpus.sha256(), example, response.status(), response.code(), response.provider(), model,
                 candidate, candidate == null ? null : candidate.classification(), rank,
                 candidate != null, identity, hasSupportingQuotes(example, candidate), falseMatches,
                 visible.stream().filter(row -> row.classification() != null).toList(), attempts, elapsedMillis);

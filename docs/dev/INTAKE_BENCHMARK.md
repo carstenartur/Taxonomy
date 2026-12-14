@@ -47,6 +47,10 @@ compare_intake_runs() {
 compare_intake_runs
 ```
 
+Every observation records the SHA-256 digest of the complete serialized corpus,
+including the unselected cases, all candidate requirements and the source DSL.
+Both runs must match the checkout's digest. Recapture older observations that
+lack this field. Do not assign a digest after the fact.
 The per-case files in `$root/{baseline,reference}/live/` include the exact
 suggestions, quotes, IDs, model, input, recorded HTTP attempts, reported usage and
 elapsed time. The adjacent `offline/` directory holds the 50 control cases.
@@ -123,3 +127,24 @@ unmeasured. No general accuracy or performance claim follows from five cases.
 | Serialized corpus | `c4ac5897b22adc7ee8499d681d57adaefdc04b4b078a7aca5f2fd04a4d91ffb0` |
 | 0.5B weights | `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db` |
 | 1.5B weights | `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e` |
+
+### Separate CPU run with vLLM
+
+The same five cases also completed with Qwen2.5-0.5B-Instruct BF16 revision
+`7ae557604adf67be50417f59c2c2f167def9a775` on vLLM 0.18.0 and PyTorch
+2.10.0+cpu. The model SHA-256 was
+`fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe`.
+A local HTTP adapter passed Taxonomy's structured chat requests through vLLM's
+request parser to `LLM.chat` in a single CPU process. The native multiprocess
+server could not initialise its sockets in this environment.
+
+All 25 HTTP calls succeeded. The three positive sources ranked 2, 2 and 3 with
+supporting passages. The two negatives produced 4 and 2 false suggestions.
+Median case latency was 34.892 s and p95 was 46.611 s, with 13,462 input and
+2,007 output tokens. Both the serving engine and weight format differ from
+the preceding measurements. The observed difference cannot be attributed
+to either factor alone.
+
+These three historical measurements used the capture format at `69f513c`,
+before mandatory per-observation corpus digests. Preserve their original files.
+The current comparison rejects that earlier format.

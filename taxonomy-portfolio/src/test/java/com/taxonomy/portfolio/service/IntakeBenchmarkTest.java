@@ -63,7 +63,7 @@ class IntakeBenchmarkTest {
                 1L, "INTAKE", original.id(), original.versionId(), original.key(), original.key(), original.text(),
                 RequirementIntakeService.inputHash(original.text()), Classification.DUPLICATE, "Same text",
                 List.of(original.text()), List.of());
-        var row = new Observation(example, Status.COMPLETE, null, "CUSTOM_OPENAI", "test", source,
+        var row = new Observation(corpus.sha256(), example, Status.COMPLETE, null, "CUSTOM_OPENAI", "test", source,
                 source.classification(), 1, true, true, true, null, List.of(source),
                 sample("transport", Status.COMPLETE, true, TOKENS).row().attempts(), 13);
         var file = Files.createDirectory(run.resolve("live")).resolve(example.id() + ".json");
@@ -71,6 +71,15 @@ class IntakeBenchmarkTest {
         Files.writeString(file, raw);
         var result = IntakeBenchmark.read(run, corpus, List.of(example));
         assertThat(result).containsExactly(new Sample(row, RequirementIntakeService.inputHash(raw)));
+        // The labelled ALARM source stays identical while a different candidate changes.
+        var other = new RequirementIntakeCorpusTest.Corpus(corpus.requirements(), corpus.architecture(),
+                corpus.sourceDsl().replace("Library returns sorter", "Book sorter"));
+        assertThat(other.sha256()).isNotEqualTo(corpus.sha256());
+        assertThatIllegalArgumentException().isThrownBy(() -> IntakeBenchmark.read(run, other, List.of(example)))
+                .withMessageContaining("capture-time corpus");
+        Files.writeString(file, raw.replace("\"corpusSha256\":\"" + corpus.sha256() + "\",", ""));
+        assertThatIllegalArgumentException().isThrownBy(() -> IntakeBenchmark.read(run, corpus, List.of(example)))
+                .withMessageContaining("capture-time corpus");
         Files.writeString(file, raw.replace("intake-home", "other-tenant"));
         assertThatIllegalArgumentException().isThrownBy(() -> IntakeBenchmark.read(run, corpus, List.of(example)));
         Files.writeString(file, raw.replace("\"HTTP\"", "\"RECORDING_REPLAY\""));
@@ -98,7 +107,7 @@ class IntakeBenchmarkTest {
                 1L, "A", "A", "A", "hash", Classification.DUPLICATE, "Same text", List.of("A"), List.of(), null, null);
         var call = new LlmTransportMeter.Observation(id, "CUSTOM_OPENAI", LlmTransportMeter.Source.HTTP, 0,
                 200, LlmTransportMeter.Outcome.RESPONSE, 12, usage);
-        return new Sample(new Observation(example, status, null, call.provider(), "test", source, source.classification(),
+        return new Sample(new Observation("test-digest", example, status, null, call.provider(), "test", source, source.classification(),
                 2, true, true, positive, positive ? null : 2, List.of(source), List.of(call), 13), id);
     }
 }

@@ -69,7 +69,7 @@ final class IntakeBenchmark {
         var first = summarize(a, paired, review(baseline));
         var second = summarize(b, paired, review(reference));
         require(!first.model().equals(second.model()), "Choose distinct model IDs");
-        return new Comparison(RequirementIntakeService.inputHash(JSON.writeValueAsString(corpus)),
+        return new Comparison(corpus.sha256(),
                 corpus.cases().size(), selection.size(), paired.size(), first, second,
                 RequirementChangeImpactCorpusTest.measure());
     }
@@ -86,9 +86,11 @@ final class IntakeBenchmark {
                     "Run must contain exactly the selected cases in " + live);
         }
         var result = new ArrayList<Sample>();
+        String digest = corpus.sha256();
         for (var example : selection) {
             String raw = Files.readString(live.resolve(example.id() + ".json"));
             var row = JSON.readValue(raw, Observation.class);
+            require(digest.equals(row.corpusSha256()), "Missing or different capture-time corpus for " + example.id());
             var source = row.candidate();
             require(example.equals(row.example()) && row.status() != null && row.retrieved() && row.identityPreserved()
                     && source != null && example.candidateKind().equals(source.kind())
