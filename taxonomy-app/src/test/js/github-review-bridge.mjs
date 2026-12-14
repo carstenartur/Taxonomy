@@ -71,11 +71,16 @@ try {
     assert.equal(review.decisionStatus, 'COMPLETE');
     assert.equal(review.proposed[0].id, 'element:exporter');
     assert.ok(review.reviewed.dependencies.some(d => d.id === 'relation:recorder DEPENDS_ON exporter'));
-    assert.ok(html.includes(commit) && html.includes(issue) && html.includes(pr));
+    assert.ok(html.includes(commit));
+    assert.equal(review.links.issue, issue);
+    assert.equal(review.links.pr, pr);
+    const anchors = [...html.matchAll(/<a href="([^"]+)" rel="noreferrer">([^<]+)<\/a>/g)];
+    assert.deepEqual(anchors.map(([, href, label]) => [label, href]),
+        [['checkpoint', review.links.checkpoint.replaceAll('&', '&amp;')], ['issue', issue], ['pr', pr]]);
     assert.match(html, /&lt;script&gt;/);
-    assert.doesNotMatch(html + json, /<script>|fixture-only/);
+    assert.doesNotMatch(html + json, /<script\b|fixture-only/i);
     const draft = await readFile(join(out, 'pr.md'), 'utf8');
-    assert.ok(draft.includes(issue));
+    assert.equal(draft.match(/\[the issue\]\(([^)]+)\)/)?.[1], issue);
 
     await writeFile(join(out, 'review.html'), 'edited');
     await assert.rejects(execute('publish'), /modified/);
