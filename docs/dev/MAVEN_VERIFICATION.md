@@ -93,6 +93,9 @@ every original reactor XML, so malformed evidence also fails locally.
 <a id="requirement-reuse-evaluation"></a>
 ### Requirement and architecture reuse evaluation
 
+For a [paired live benchmark, recorded change impact and independent human review](INTAKE_BENCHMARK.md),
+use two separate evidence directories. The regular test stays offline.
+
 The versioned corpus contains 50 synthetic cases with independently labelled
 sources, expected classifications, and supporting passages. The
 [requirement cases](../../taxonomy-portfolio/src/test/resources/intake/reuse-corpus.json)
