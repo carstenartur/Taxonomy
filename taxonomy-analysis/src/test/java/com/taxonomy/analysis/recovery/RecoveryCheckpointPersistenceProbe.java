@@ -354,6 +354,53 @@ public final class RecoveryCheckpointPersistenceProbe {
         }
     }
 
+    static void retainAfterClaimStopped(String mode) {
+        try (var db = new Database(true)) {
+            String original = "A clerk sends the map.\nAn editor receives the map.";
+            var spans = com.taxonomy.dto.FunctionalDesign.passages(original, java.util.Locale.ENGLISH);
+            var firstStep = new com.taxonomy.dto.FunctionalDesign.Step("S1", "A clerk", "sender", "Send the map", "the map",
+                    "Ready", "Delivered", "", com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, spans.getFirst());
+            var secondStep = new com.taxonomy.dto.FunctionalDesign.Step("S2", "An editor", "recipient", "Receive the map", "the map",
+                    "Delivered", "Read", "", com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, spans.getLast());
+            boolean full = mode.endsWith("_FULL");
+            var design = new com.taxonomy.dto.FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(original),
+                    com.taxonomy.dto.FunctionalDesign.Status.PARTIAL, full ? List.of(firstStep, secondStep) : List.of(firstStep),
+                    full ? List.of(new com.taxonomy.dto.FunctionalDesign.Transfer("S1", "S2", "the map", "Delivered",
+                            new com.taxonomy.reformulation.Statement.SourceSpan(0, original.length(), original))) : List.of(),
+                    full ? List.of("Passage 2: Who confirms receipt?")
+                            : List.of("Passage 2: Who confirms receipt?", "The listed source passages still require a functional review."),
+                    full ? List.of() : List.of(spans.getLast()),
+                    List.of(new com.taxonomy.dto.FunctionalDesign.Clarification(spans.getLast(), "Who confirms receipt?")));
+            var scope = new WorkspaceContext("owner", "workspace", "draft", "repository");
+            var request = new com.taxonomy.dto.AnalysisRequest(original);
+            request.setContinuationId(UUID.randomUUID().toString()); request.setIncludeArchitectureView(true);
+            request.setProvider("CUSTOM_OPENAI"); request.setMaxArchitectureNodes(20);
+            request.setAnalysisLanguage(com.taxonomy.dto.AnalysisLanguage.ENGLISH);
+            var node = new com.taxonomy.dto.TaxonomyNodeDto(); node.setCode("BP"); var tree = List.of(node);
+            var first = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+            var result = new AnalysisResult(Map.of("BP", 80d), tree); result.setStatus("PARTIAL"); result.setFunctionalDesign(design);
+            markFunctionalBudgetStop(result);
+            var saved = db.transaction(em -> db.store(em).complete(first, result, tree));
+            request.setContinuationVersion(saved.getRecovery().version()); request.setContinuationAction("CONTINUE");
+            var continued = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+            db.transaction(em -> {
+                var run = em.find(AnalysisContinuationRun.class, first.id());
+                if (mode.startsWith("PAUSED")) run.state = "PAUSED";
+                else run.claimToken = UUID.randomUUID().toString();
+                return null;
+            });
+            var llm = org.mockito.Mockito.mock(com.taxonomy.analysis.service.LlmService.class);
+            var budget = org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+            var stage = new com.taxonomy.analysis.usecase.FunctionalDesignAnalysis(llm, budget);
+            var command = new com.taxonomy.analysis.usecase.AnalyzeRequirementCommand(original, true, 20, "CUSTOM_OPENAI", "owner", scope)
+                    .withAnalysisLanguage(com.taxonomy.dto.AnalysisLanguage.ENGLISH);
+            var retained = new AnalysisResult();
+            try (var session = functionalSession(db, continued)) { stage.retain(command, retained); }
+            check(design.equals(retained.getFunctionalDesign()), "Evidence-only retention must keep steps, handoffs, and typed questions after a stopped or superseded claim");
+            org.mockito.Mockito.verifyNoInteractions(llm, budget);
+        }
+    }
+
     private static final class FunctionalFixtureCrash extends Error { }
 
     private static AnalysisCheckpointSession functionalSession(Database db, AnalysisContinuationStore.Claim claim) {

@@ -351,7 +351,8 @@ public class ProjectAnalysisContinuationService {
                 && report.unfinished().stream().anyMatch(ProjectAnalysisContinuationService::interruptedWorkWithoutQuestion);
         boolean callBudgetStop = report != null && Reason.CALL_BUDGET.matches(report.stopReason())
                 && report.unfinished().stream().anyMatch(work -> budgetReason(work.reason()) || interruptedWorkWithoutQuestion(work));
-        boolean clarifications = !recovery.openQuestions().isEmpty();
+        boolean relationClarifications = recovery.openQuestions().stream()
+                .anyMatch(ProjectAnalysisContinuationService::recordedClarification);
         if (analysis.errorMessage() != null && !analysis.errorMessage().isBlank()
                 && !analysis.errorMessage().startsWith("RELATION_SEARCH_PARTIAL:")
                 && !(timeBudgetStop && Reason.TIME_LIMIT.matches(analysis.errorMessage()))
@@ -365,13 +366,13 @@ public class ProjectAnalysisContinuationService {
                                 .anyMatch(reason -> warning.startsWith(reason.name() + ":"))))
             return "The analysis contains an interruption or projection failure in addition to its budget stop";
         if (report == null || !report.stopReason().isBlank() && !budgetReason(report.stopReason()) && !timeBudgetStop
-                || !clarifications && report.sources().stream().anyMatch(source -> hasText(source.question()))
+                || !relationClarifications && report.sources().stream().anyMatch(source -> hasText(source.question()))
                 || report.unfinished().stream().anyMatch(work -> !budgetReason(work.reason())
                         && !((timeBudgetStop || callBudgetStop) && interruptedWorkWithoutQuestion(work))
-                        && !(clarifications && "UNRESOLVED".equals(work.reason()) && hasText(work.question())))
+                        && !(relationClarifications && "UNRESOLVED".equals(work.reason()) && hasText(work.question())))
                 || report.warnings().stream().anyMatch(warning -> !budgetWarning(warning)
                         && !preparedSubsetWarning(report, warning)
-                        && !(clarifications && sourceClarificationWarning(report, warning))))
+                        && !(relationClarifications && sourceClarificationWarning(report, warning))))
             return "This partial result contains an interruption or unaccepted evidence that needs a separate recovery decision";
         boolean stopped = timeBudgetStop || budgetReason(report.stopReason())
                 || report.unfinished().stream().anyMatch(work -> budgetReason(work.reason()))

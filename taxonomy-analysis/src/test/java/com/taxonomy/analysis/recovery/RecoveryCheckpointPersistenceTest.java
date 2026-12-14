@@ -41,6 +41,12 @@ class RecoveryCheckpointPersistenceTest {
         RecoveryCheckpointPersistenceProbe.selectiveFunctionalRetry(mode);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PAUSED_PARTIAL", "PAUSED_FULL", "SUPERSEDED_PARTIAL", "SUPERSEDED_FULL"})
+    void evidenceOnlyRetentionDoesNotRequireLiveQuestionAuthority(String mode) {
+        RecoveryCheckpointPersistenceProbe.retainAfterClaimStopped(mode);
+    }
+
     @Test
     void continuationCommitKeepsNewlyAssessedSourcesInsteadOfRestoringTheOlderPartial() {
         String text = "A clerk sends the map. An editor reads it.";

@@ -60,6 +60,38 @@ class ProjectAnalysisContinuationPolicyTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"source", "unfinished", "warning"})
+    void functionalClarificationCannotAuthorizeUnjournaledRelationQuestions(String form) {
+        var analysis = partial("CALL_BUDGET");
+        String original = "Title.";
+        String sourceHash = com.taxonomy.identity.StableIdentityHash.sha256(original);
+        var span = new com.taxonomy.reformulation.Statement.SourceSpan(0, original.length(), original);
+        analysis.setFunctionalDesign(new com.taxonomy.dto.FunctionalDesign(sourceHash,
+                com.taxonomy.dto.FunctionalDesign.Status.PARTIAL, List.of(), List.of(),
+                List.of("Passage 1: Which details define this title?"), List.of(span),
+                List.of(new com.taxonomy.dto.FunctionalDesign.Clarification(span, "Which details define this title?"))));
+        analysis.setRecovery(new AnalysisRecoveryView("run", 12, "STOPPED", 8, 9, null, List.of(
+                new AnalysisRecoveryView.OpenQuestion("F" + "a".repeat(63), List.of(),
+                        "FUNCTIONAL_DESIGN_UNRESOLVED: No source passage has an accepted functional assessment", 1, false, false))));
+        var previous = analysis.getRelationSearchReport();
+        analysis.setRelationSearchReport(new RelationSearchReport(previous.schemaVersion(), sourceHash, previous.policy(),
+                List.of(), previous.result(), previous.totalCalls(), previous.maxCalls(), previous.durationMillis(), previous.warnings(), previous.stopReason()));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).as("The F-only budget candidate remains eligible for its strict live journal check").isNull();
+
+        var source = new Node("BP-1", "BP", "Process", "Existing evidence read", false);
+        String question = "Which retention policy applies?";
+        var sources = "unfinished".equals(form) ? List.<SourceAssessment>of()
+                : List.of(new SourceAssessment(source, List.of(), "Open relation choice", question));
+        var result = "unfinished".equals(form) ? new Result(List.of(), List.of(new Unfinished("BP-1", "CONSUMES",
+                Direction.OUTGOING, List.of("IP-1"), "UNRESOLVED", question)), List.of(), 3, 0, 0) : previous.result();
+        var warnings = new java.util.ArrayList<>(previous.warnings());
+        if ("warning".equals(form)) warnings.add("SOURCE_UNRESOLVED BP-1: " + question);
+        analysis.setRelationSearchReport(new RelationSearchReport(previous.schemaVersion(), sourceHash, previous.policy(),
+                sources, result, previous.totalCalls(), previous.maxCalls(), previous.durationMillis(), warnings, previous.stopReason()));
+        assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).contains("unaccepted evidence");
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"CANCELLED", "TIME_LIMIT", "MEMORY_PRESSURE", "AWAITING_DECISION"})
     void cooperativeStopCannotBeHiddenByAnEarlierSourceBudget(String stop) {
         var analysis = partial("SOURCE_LIMIT");

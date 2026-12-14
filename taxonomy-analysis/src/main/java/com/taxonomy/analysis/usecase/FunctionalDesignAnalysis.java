@@ -84,7 +84,7 @@ public class FunctionalDesignAnalysis {
         this.budget = budget;
     }
 
-    private static boolean ready(AnalyzeRequirementCommand command, AnalysisResult result) {
+    private static boolean ready(AnalyzeRequirementCommand command, AnalysisResult result, boolean reviewJournal) {
         String original = command.businessText();
         if (!command.includeArchitectureView() || original == null || original.isBlank() || result == null) return true;
         var current = result.getFunctionalDesign();
@@ -97,12 +97,12 @@ public class FunctionalDesignAnalysis {
         }
         result.setFunctionalDesign(current);
         return current != null && current.fullyAssessed(original)
-                && AnalysisCheckpointSession.pendingFunctionalPackets().isEmpty();
+                && (!reviewJournal || AnalysisCheckpointSession.pendingFunctionalPackets().isEmpty());
     }
 
     /** A durable worker uses the provider captured with its original command. */
     public void completeBound(AnalyzeRequirementCommand command, AnalysisResult result) {
-        if (ready(command, result)) return;
+        if (ready(command, result, true)) return;
         try (var binding = llm.withProviderBinding(command.provider(), command.providerBinding())) {
             complete(command, result);
         }
@@ -110,7 +110,7 @@ public class FunctionalDesignAnalysis {
 
     public void complete(AnalyzeRequirementCommand command, AnalysisResult result) {
         String original = command.businessText();
-        if (ready(command, result)) return;
+        if (ready(command, result, true)) return;
         var language = command.analysisLanguage() == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH;
         PacketQuestion ask = (prompt, validate) -> {
             AnalysisRunControl.checkpoint();
@@ -146,7 +146,7 @@ public class FunctionalDesignAnalysis {
 
     /** Completion is evidence-only: traversal cannot consume the functional pass's remaining work or call budget. */
     public void retain(AnalyzeRequirementCommand command, AnalysisResult result) {
-        if (ready(command, result)) return;
+        if (ready(command, result, false)) return;
         var language = command.analysisLanguage() == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH;
         result.setFunctionalDesign(propose(command.businessText(), language, result.getRequirementEvidence(), null,
                 prompt -> { }, FunctionalReviewContext.from(command), result.getFunctionalDesign(), progress -> { }));
@@ -204,7 +204,7 @@ public class FunctionalDesignAnalysis {
         var requiresRetry = new HashSet<Integer>();
         // Only a saved typed question can hide a later committed reply behind the new skip rule.
         // Other restarts retain the existing normal prompt replay and original local-seed order.
-        var replay = previous == null || previous.clarifications().isEmpty()
+        var replay = ask == null || previous == null || previous.clarifications().isEmpty()
                 ? List.<AnalysisCheckpointSession.FunctionalAnswer>of() : AnalysisCheckpointSession.functionalAnswers();
         for (var answer : replay) {
             int start = spans.indexOf(answer.passages().getFirst()), end = start + answer.passages().size();
