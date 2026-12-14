@@ -40,6 +40,9 @@ boundaries checkpoint pending edits as described in the [editor guide](ARCHITECT
 Immutable analysis snapshots and saved reformulation revisions remain separate
 records; neither is silently replaced by the current workspace.
 
+To share a requirement at a checkpoint and verify that the review still matches
+the working copy, see [Review a Taxonomy requirement on GitHub](../features/github-review.md).
+
 The Git commit history and the semantic operation journal answer different
 questions. Review them together; a Git log alone is not the complete history of
 individual editor decisions.

@@ -72,11 +72,11 @@ class MavenBuildCacheVersioningIT {
                     <finalName>feature</finalName>
                     <resources><resource><directory>src/main/resources</directory><filtering>true</filtering></resource></resources>
                     <plugins>
-                      <plugin><artifactId>maven-resources-plugin</artifactId><version>3.5.0</version></plugin>
-                      <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.15.0</version></plugin>
-                      <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.6</version></plugin>
+                      <plugin><artifactId>maven-resources-plugin</artifactId><version>%s</version></plugin>
+                      <plugin><artifactId>maven-compiler-plugin</artifactId><version>%s</version></plugin>
+                      <plugin><artifactId>maven-surefire-plugin</artifactId><version>%s</version></plugin>
                       <plugin>
-                        <artifactId>maven-jar-plugin</artifactId><version>3.5.1</version>
+                        <artifactId>maven-jar-plugin</artifactId><version>%s</version>
                         <configuration><archive><manifest>
                           <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
                         </manifest></archive></configuration>
@@ -84,10 +84,11 @@ class MavenBuildCacheVersioningIT {
                     </plugins>
                   </build>
                 </project>
-                """.formatted(version));
-        String executable = System.getProperty("taxonomy.maven.executable");
-        assertThat(executable).as("Failsafe supplies the running Maven distribution").isNotBlank();
-        var command = new ArrayList<>(List.of(executable, "-B", "-ntp", "package",
+                """.formatted(version, reactorProperty("maven-resources-plugin.version"),
+                reactorProperty("maven-compiler-plugin.version"), reactorProperty("maven-surefire-plugin.version"),
+                reactorProperty("maven-jar-plugin.version")));
+        var command = new ArrayList<>(List.of(reactorProperty("taxonomy.maven.executable"), "-B", "-ntp", "package",
+                "-Dmaven.repo.local=" + reactorProperty("taxonomy.maven.local-repository"),
                 "-Dmaven.build.cache.location=" + temporary.resolve("cache"),
                 "-Dmaven.build.cache.restoreOnDiskArtifacts=true",
                 "-Dmaven.build.cache.remote.enabled=false"));
@@ -108,6 +109,12 @@ class MavenBuildCacheVersioningIT {
         assertThat(finished).as("Maven fixture %s timed out:%n%s", stage, output).isTrue();
         assertThat(process.exitValue()).as("Maven fixture %s:%n%s", stage, output).isZero();
         return output;
+    }
+
+    private static String reactorProperty(String key) {
+        String value = System.getProperty(key);
+        assertThat(value).as("Failsafe supplies the reactor property %s", key).isNotBlank().doesNotContain("${");
+        return value;
     }
 
     private void assertVersion(Path project, String version) throws Exception {
