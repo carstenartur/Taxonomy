@@ -276,6 +276,7 @@ public final class RequirementRelationSearch {
             var protocol = new RelationSearchProtocol(budget::complete, provider, (step, ids) -> {},
                     options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             protocol.useDutyReview(options.dutyReview());
+            protocol.useCandidateReview(selected != null);
             protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
             var gaps = new FunctionalGapSearch(original, sources, protocol, budget::reserveGapSearch);
@@ -568,6 +569,7 @@ public final class RequirementRelationSearch {
             RelationCallDispatch.grant(() -> { calls[0]++; progress.calls(calls[0]); });
         }, plan.options().maxPromptCharacters(), plan.options().templates(), plan.options().preparedFocus());
         protocol.useDutyReview(plan.options().dutyReview());
+        protocol.useCandidateReview(reviewsCandidates(plan.options()));
         Limits limits = plan.options().limits();
         var engine = new RelationSearchEngine(node -> {
             if (!node.root().equals(work.targetRoot().code())) throw new IllegalArgumentException("Foreign target node");

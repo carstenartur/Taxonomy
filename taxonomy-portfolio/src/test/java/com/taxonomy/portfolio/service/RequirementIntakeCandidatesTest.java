@@ -10,6 +10,7 @@ import com.taxonomy.workspace.repository.*;
 import com.taxonomy.workspace.service.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.SliceImpl;
 import tools.jackson.databind.ObjectMapper;
 import java.util.List;
@@ -233,6 +234,72 @@ class RequirementIntakeCandidatesTest {
                 .isInstanceOfSatisfying(PortfolioException.class, error -> assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.CONFLICT));
     }
 
+    @Test void fullPagePreservesLateDuplicateAndMatchingArchitectureWithinAuthorizedScope() throws Exception {
+        String input = "Notfallpostfach entsperren";
+        String hash = RequirementIntakeService.inputHash(input);
+        var context = new WorkspaceContext("alice", null, "draft", "repo");
+        String scope = PortfolioScope.key("alice", context);
+        var page = PageRequest.of(0, 32);
+        String distractors = java.util.stream.IntStream.range(0, 35)
+                .mapToObj(index -> """
+                        element other-%d type CoreService {
+                          title: "Booking";
+                        }
+                        relation other-%d DEPENDS_ON identity {
+                          status: accepted;
+                        }
+                        """.formatted(index, index)).collect(java.util.stream.Collectors.joining());
+        readable(distractors + """
+                element identity type CoreService {
+                  title: "Identity";
+                }
+                element mailbox type CoreService {
+                  title: "Notfallpostfach";
+                }
+                relation mailbox DEPENDS_ON identity {
+                  status: accepted;
+                }
+                """);
+        var repo = repositories.findByRepositoryId("repo").orElseThrow();
+        repo.setDisplayName("Visible architecture");
+        when(repositories.findByLifecycleStateOrderByDisplayNameAsc(any(), any())).thenReturn(new SliceImpl<>(List.of(repo)));
+        var visible = project(1L, "OPEN", "Visible");
+        var restricted = project(2L, "DENIED", "Private");
+        when(projects.findByScopeKeyOrderByUpdatedAtDesc(scope, page)).thenReturn(new SliceImpl<>(List.of(visible, restricted)));
+        when(projects.findByScopeKeyAndIdIn(scope, List.of(1L))).thenReturn(List.of(new SearchedProject(1L, "OPEN", "Visible")));
+        when(policies.orderedStream()).thenAnswer(call -> Stream.of((RequirementIntakePolicy) (id, actor, ctx) -> id == 1L));
+        var rows = java.util.stream.LongStream.rangeClosed(1, 34).mapToObj(id -> {
+            String text = id < 33 ? "Other " + id : input;
+            var row = mock(ProjectRequirementReadRow.class);
+            when(row.id()).thenReturn(id); when(row.projectId()).thenReturn(id == 34 ? 2L : 1L);
+            when(row.versionId()).thenReturn(id); when(row.text()).thenReturn(text);
+            when(row.contentHash()).thenReturn(RequirementIntakeService.inputHash(text));
+            return row;
+        }).toList();
+        when(requirements.findIntakeRows(scope, null, page)).thenReturn(new SliceImpl<>(rows.subList(0, 32), page, true));
+        // Simulate an out-of-scope result as well. The candidate boundary must reject it.
+        when(requirements.findPriorityIntakeRows(scope, List.of(1L), hash, "notfallpostfach", page))
+                .thenReturn(rows.subList(32, 34));
+        when(requirements.findReadRowByIdAndProjectIdAndScopeKey(anyLong(), eq(1L), eq(scope)))
+                .thenAnswer(call -> Optional.of(rows.get(call.<Long>getArgument(0).intValue() - 1)));
+        var matcher = mock(RequirementIntakeMatcher.class);
+        when(matcher.review(eq(input), anyList(), any(), any())).thenAnswer(call -> {
+            List<Candidate> evidence = call.getArgument(1);
+            assertThat(evidence).hasSize(32).extracting(Candidate::id)
+                    .contains("requirement:33").doesNotContain("requirement:34", "project:2");
+            call.<Runnable>getArgument(3).run();
+            return new RequirementIntakeMatcher.Result(Status.COMPLETE, null, "fixture", evidence);
+        });
+        var response = new RequirementIntakeService(candidates, matcher)
+                .review(new Request(null, null, input, null), "alice", context);
+        assertThat(response.status()).isEqualTo(Status.PARTIAL);
+        assertThat(response.candidates().getFirst().classification()).isEqualTo(Classification.DUPLICATE);
+        assertThat(response.candidates()).extracting(Candidate::sourceObjectId)
+                .contains("mailbox", "mailbox DEPENDS_ON identity");
+        verify(requirements).findPriorityIntakeRows(scope, List.of(1L), hash, "notfallpostfach", page);
+        verify(requirements, never()).findReadRowByIdAndProjectIdAndScopeKey(anyLong(), eq(2L), anyString());
+    }
+
     @Test void selectedProjectSearchReceiptDoesNotDiscoverCentralRepositories() {
         var setup = privateWorkspace();
         var response = setup.service().review(new Request(7L, null, "Incoming text", null), "alice", setup.context());
@@ -319,6 +386,16 @@ class RequirementIntakeCandidatesTest {
         assertThatThrownBy(()->setup.service().review(new Request(7L,null,"Incoming text",null),"alice",setup.context()))
                 .isInstanceOfSatisfying(PortfolioException.class,error->assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.NOT_FOUND));
         verifyNoInteractions(setup.matcher(),requirements,portfolio);
+    }
+
+    @Test void selectedProjectProviderPermissionRevokedAfterCaptureStopsSubmission() {
+        var setup = privateWorkspace();
+        var policy = mock(RequirementIntakePolicy.class);
+        when(policy.allowsProviderReview(7L, "alice", setup.context())).thenReturn(true, false);
+        when(policies.orderedStream()).thenAnswer(call -> Stream.of(policy));
+        assertThatThrownBy(() -> setup.service().review(new Request(7L, null, "Incoming text", null), "alice", setup.context()))
+                .isInstanceOfSatisfying(PortfolioException.class, error -> assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.CONFLICT));
+        verifyNoInteractions(setup.matcher());
     }
 
     @Test void sourceRevocationAfterCaptureStillStopsBeforeProviderSubmission() {

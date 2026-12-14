@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /** Version-bound human realization evidence on the canonical requirement itself. */
@@ -44,6 +45,22 @@ public final class RequirementRealization {
         public Assessment { changedDependencies = List.copyOf(changedDependencies); }
     }
 
+    /** A fragment needs explicit confirmation. Older authored mappings can lack review metadata. */
+    public static Optional<String> mappingEvidenceOwner(BlockAst mapping) {
+        var tokens = mapping.getHeaderTokens();
+        if (!"mapping".equals(mapping.getKind()) || tokens.size() != 3 || !"->".equals(tokens.get(1))
+                || tokens.getFirst().isBlank() || tokens.getLast().isBlank()) return Optional.empty();
+        var statuses = mapping.propertyValues("x-review-status");
+        boolean legacy = statuses.isEmpty()
+                && mapping.propertyValues("x-origin").stream().noneMatch("FRAGMENT_PROPOSAL"::equalsIgnoreCase);
+        return legacy || statuses.equals(List.of("CONFIRMED")) ? Optional.of(tokens.getFirst()) : Optional.empty();
+    }
+
+    private static boolean ineligibleMapping(BlockAst dependency, String requirementId) {
+        return "mapping".equals(dependency.getKind())
+                && mappingEvidenceOwner(dependency).filter(requirementId::equals).isEmpty();
+    }
+
     public static String record(String source, String requirementId, Review review) {
         Objects.requireNonNull(review, "review");
         Map<String, BlockAst> blocks = ArchitectureSemanticPatch.index(source);
@@ -69,6 +86,9 @@ public final class RequirementRealization {
             BlockAst dependency = blocks.get(id);
             if (dependency == null || id.equals("requirement:" + requirementId))
                 throw new CommandProblem("INVALID_REFERENCE", "dependencies", "Realization dependency is absent or refers to itself", List.of(id));
+            if (ineligibleMapping(dependency, requirementId))
+                throw new CommandProblem("INVALID_DEPENDENCY", "dependencies",
+                        "A supporting mapping must belong to this requirement and be eligible for review", List.of(id));
             values.put(PREFIX + "dependency." + i + ".id", id);
             values.put(PREFIX + "dependency." + i + ".hash", fingerprint(dependency));
         }
@@ -92,7 +112,8 @@ public final class RequirementRealization {
         List<String> changed = new ArrayList<>();
         for (Dependency dependency : reviewed.dependencies()) {
             BlockAst current = blocks.get(dependency.id());
-            if (current == null || !dependency.hash().equals(fingerprint(current))) changed.add(dependency.id());
+            if (current == null || ineligibleMapping(current, requirementId) || !dependency.hash().equals(fingerprint(current)))
+                changed.add(dependency.id());
         }
         boolean sameVersion;
         try {

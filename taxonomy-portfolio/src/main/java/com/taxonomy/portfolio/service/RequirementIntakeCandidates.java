@@ -17,6 +17,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /** Bounded evidence capture. No projection materialization, workspace creation or model calls. */
 @Service
@@ -24,6 +25,7 @@ public class RequirementIntakeCandidates {
     static final int MAXIMUM_DOCUMENT_CHARACTERS = 4_000_000;
     private static final int MAXIMUM_CANDIDATES = 32;
     private static final int MAXIMUM_EVIDENCE_CHARACTERS = 200_000;
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]{4,}");
     private final ArchitectureProjectRepository projects;
     private final ProjectRequirementRepository requirements;
     private final ProjectPortfolioService portfolio;
@@ -55,11 +57,17 @@ public class RequirementIntakeCandidates {
         }
     }
     public record Frozen(Scope scope, Long projectId, List<Candidate> candidates, List<Repository> repositories,
-                         Coverage coverage, boolean providerAllowed, List<SearchedProject> inspectedProjects) {
+                         Coverage coverage, boolean providerAllowed, List<SearchedProject> inspectedProjects,
+                         String inputHash, Set<String> terms) {
         public Frozen {
             candidates = List.copyOf(candidates);
             repositories = List.copyOf(repositories);
             inspectedProjects = List.copyOf(inspectedProjects);
+            terms = Set.copyOf(terms);
+        }
+        public Frozen(Scope scope, Long projectId, List<Candidate> candidates, List<Repository> repositories,
+                      Coverage coverage, boolean providerAllowed, List<SearchedProject> inspectedProjects) {
+            this(scope, projectId, candidates, repositories, coverage, providerAllowed, inspectedProjects, null, Set.of());
         }
         public Frozen(Scope scope, Long projectId, List<Candidate> candidates, List<Repository> repositories,
                       Coverage coverage, boolean providerAllowed) {
@@ -68,6 +76,16 @@ public class RequirementIntakeCandidates {
         public SearchScope searchScope() {
             return new SearchScope(projectId, repositories.stream().map(Repository::searched).toList(), inspectedProjects);
         }
+        Frozen forInput(String input) {
+            if (repositories.isEmpty()) return this;
+            return new Frozen(scope, projectId, candidates, repositories, coverage, providerAllowed, inspectedProjects,
+                    RequirementIntakeService.inputHash(input), Set.copyOf(keywords(input)));
+        }
+    }
+
+    private static List<String> keywords(String input) {
+        return WORD.matcher(input.toLowerCase(Locale.ROOT)).results().map(match -> match.group())
+                .filter(term -> term.length() <= 64).distinct().limit(32).toList();
     }
 
     @Transactional(readOnly = true)
@@ -92,9 +110,7 @@ public class RequirementIntakeCandidates {
         for (var row : rows) {
             var project = projectMap.get(row.projectId());
             if (project == null || row.versionId() == null || row.text() == null) { budget.partial = true; continue; }
-            budget.add(new Candidate("requirement:" + row.id(), "REQUIREMENT", context.repositoryId(), context.workspaceId(),
-                    context.currentBranch(), row.projectId(), project.getProjectKey(), row.id(), row.versionId(), row.requirementKey(),
-                    row.title(), row.text(), row.contentHash(), null, null, List.of(), List.of("NEW", "CHANGE", "LINK", "VIEW")));
+            budget.add(requirement(row, project.getProjectKey(), context));
         }
         List<SearchedProject> inspectedProjects = new ArrayList<>();
         List<Repository> sourceRepositories = new ArrayList<>();
@@ -113,6 +129,39 @@ public class RequirementIntakeCandidates {
         }
         return new Frozen(new Scope(context.repositoryId(), context.workspaceId(), WorkspaceOverlayScope.keyFor(context.workspaceId()),
                 context.currentBranch()), projectId, budget.candidates, sourceRepositories, budget.coverage(), allowed, inspectedProjects);
+    }
+
+    private static Candidate requirement(ProjectRequirementReadRow row, String projectKey, WorkspaceContext context) {
+        return new Candidate("requirement:" + row.id(), "REQUIREMENT", context.repositoryId(), context.workspaceId(),
+                context.currentBranch(), row.projectId(), projectKey, row.id(), row.versionId(), row.requirementKey(),
+                row.title(), row.text(), row.contentHash(), null, null, List.of(), List.of("NEW", "CHANGE", "LINK", "VIEW"));
+    }
+
+    /** A truncated alphabetical page is not evidence that no matching current version exists. */
+    @Transactional(readOnly = true)
+    public Frozen prioritize(Frozen frozen, Request request, String username, WorkspaceContext context) {
+        authorize(username, context);
+        Map<Long, String> keys = new LinkedHashMap<>();
+        if (frozen.projectId() != null) {
+            var selected = portfolio.requireProject(frozen.projectId(), username, context);
+            keys.put(frozen.projectId(), selected.getProjectKey());
+        } else {
+            for (var project : frozen.inspectedProjects())
+                if (allowed(project.id(), username, context)) keys.put(project.id(), project.projectKey());
+        }
+        if (keys.isEmpty()) return frozen;
+        var term = keywords(Objects.toString(request.title(), "") + " " + request.text()).stream()
+                .max(Comparator.comparingInt(String::length)).orElse("");
+        var rows = requirements.findPriorityIntakeRows(PortfolioScope.key(username, context), List.copyOf(keys.keySet()),
+                RequirementIntakeService.inputHash(request.text()), term, PageRequest.of(0, MAXIMUM_CANDIDATES));
+        var priority = rows.stream().filter(row -> keys.containsKey(row.projectId()) && row.versionId() != null && row.text() != null)
+                .map(row -> requirement(row, keys.get(row.projectId()), context)).toList();
+        var budget = new Budget(frozen);
+        budget.scanned += (int) priority.stream().filter(row -> frozen.candidates().stream()
+                .noneMatch(candidate -> candidate.id().equals(row.id()))).count();
+        budget.prefer(priority);
+        return new Frozen(frozen.scope(), frozen.projectId(), budget.candidates, frozen.repositories(), budget.coverage(),
+                frozen.providerAllowed(), frozen.inspectedProjects());
     }
 
     /** Canonical central documents are immutable observations, never another workspace's projections. */
@@ -161,6 +210,7 @@ public class RequirementIntakeCandidates {
             if (i < elements.size()) budget.admit(elements.get(i));
             if (i < relations.size()) budget.admit(relations.get(i));
         }
+        budget.retainArchitecture(frozen.inputHash());
         return new Frozen(frozen.scope(), frozen.projectId(), budget.candidates, observations, budget.coverage(), frozen.providerAllowed(),
                 frozen.inspectedProjects());
     }
@@ -282,7 +332,11 @@ public class RequirementIntakeCandidates {
                 || !Objects.equals(frozen.scope().branch(), context.currentBranch()))
             throw PortfolioException.conflict("The review context changed");
         authorize(username, context);
-        if (frozen.projectId() != null) portfolio.requireProject(frozen.projectId(), username, context);
+        if (frozen.projectId() != null) {
+            portfolio.requireProject(frozen.projectId(), username, context);
+            if (frozen.providerAllowed() && !allowed(frozen.projectId(), username, context))
+                throw PortfolioException.conflict("Project provider permission changed during intake review; review again");
+        }
         if (!frozen.inspectedProjects().isEmpty()) {
             var ids = frozen.inspectedProjects().stream().map(SearchedProject::id).toList();
             var current = projects.findByScopeKeyAndIdIn(PortfolioScope.key(username, context), ids);
@@ -314,11 +368,15 @@ public class RequirementIntakeCandidates {
     }
     private static final class Budget {
         private final List<Candidate> candidates = new ArrayList<>();
+        private final Map<String, Candidate> best = new LinkedHashMap<>();
+        private final Map<String, Integer> scores = new HashMap<>();
+        private Set<String> terms = Set.of();
         private int characters;
         private int scanned;
         private boolean partial;
         private Budget() { }
         private Budget(Frozen frozen) {
+            terms = frozen.terms();
             candidates.addAll(frozen.candidates()); scanned = frozen.coverage().scanned(); partial = frozen.coverage().truncated();
             characters = candidates.stream().mapToInt(candidate -> candidate.text().length()).sum();
         }
@@ -330,6 +388,31 @@ public class RequirementIntakeCandidates {
             scanned++;
             if (queue.size() < MAXIMUM_CANDIDATES) queue.add(candidate);
             else partial = true;
+            // Track just one additional match per kind, even beyond the document's first 32 objects.
+            if (terms.isEmpty() || candidate.text().length() > MAXIMUM_EVIDENCE_CHARACTERS) return;
+            int score = (int) WORD.matcher(candidate.text().toLowerCase(Locale.ROOT)).results()
+                    .map(match -> match.group()).filter(terms::contains).distinct().count();
+            if (score > scores.getOrDefault(candidate.kind(), 0)) {
+                best.put(candidate.kind(), candidate);
+                scores.put(candidate.kind(), score);
+            }
+        }
+        private void retainArchitecture(String inputHash) {
+            if (best.values().stream().allMatch(candidates::contains)) return;
+            var priority = new ArrayList<Candidate>();
+            for (var candidate : candidates)
+                if ("REQUIREMENT".equals(candidate.kind()) && Objects.equals(inputHash, candidate.contentHash()))
+                    priority.add(candidate);
+            priority.addAll(best.values());
+            prefer(priority);
+        }
+        private void prefer(List<Candidate> priority) {
+            var previous = List.copyOf(candidates);
+            candidates.clear();
+            characters = 0;
+            var promoted = new HashSet<String>();
+            for (var candidate : priority) if (promoted.add(candidate.id())) admit(candidate);
+            for (var candidate : previous) if (!promoted.contains(candidate.id())) admit(candidate);
         }
         private void admit(Candidate candidate) {
             if (candidates.size() >= MAXIMUM_CANDIDATES || characters + candidate.text().length() > MAXIMUM_EVIDENCE_CHARACTERS) {

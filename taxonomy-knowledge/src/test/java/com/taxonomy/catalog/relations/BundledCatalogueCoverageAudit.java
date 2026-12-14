@@ -130,7 +130,7 @@ class BundledCatalogueCoverageAudit {
         var original = plan(false);
         assertThat(bilingual.published()).isEqualTo(original.published());
         assertThat(bilingual.published().size()).as("published stock pairs in the expanded 25AUG2025 edition")
-                .isGreaterThanOrEqualTo(532);
+                .isGreaterThanOrEqualTo(535);
         assertThat(bilingual.endpointCounts()).isEqualTo(original.endpointCounts());
         var keys = new TreeSet<>(bilingual.candidates().keySet());
         keys.addAll(original.candidates().keySet());

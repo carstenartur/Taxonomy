@@ -1001,8 +1001,8 @@
                 details.append(element('p', edge.sourceCode + ' ' + edge.relationType
                     + (edge.bidirectional ? ' ↔ ' : ' → ') + edge.targetCode, 'small'));
             }
-            // v6 adds evidence-bound services to the preview and reuses the published reference models.
-            let edition = match.version === 'c3-fragments-v6' ? 'c3-fragments-v5' : match.version;
+            // Both service editions continue to use the published reference models.
+            let edition = ['c3-fragments-v6', 'c3-fragments-v7'].includes(match.version) ? 'c3-fragments-v5' : match.version;
             if (match.status === 'SUGGESTED' && referenceModels.get(edition)?.includes(match.id)) {
                 if (edition === 'c3-fragments-v5' && !v5RevisedModels.includes(match.id)) edition = 'c3-fragments-v4';
                 if (edition === 'c3-fragments-v4' && !v4RevisedModels.includes(match.id)) edition = 'c3-fragments-v3';

@@ -25,8 +25,24 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
             List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships) {
         this(id, version, status, roles, candidates, recordedRelationships, List.of(), List.of(), List.of());
     }
-    public static final String VERSION = "c3-fragments-v6";
+    public static final String VERSION = "c3-fragments-v7";
+    public static final String SERVICE_EDITION = "c3-fragments-v6";
     private static final Set<String> V6_SERVICE_ROLES = Set.of("dataStorage", "nameResolution", "commonTime");
+    private static final Set<String> SHARED_SERVICES = Set.of("dataStorage", "nameResolution");
+    private static final Set<String> ACCESS_SERVICES = Set.of("certificateValidation", "trustServices", "startupPrerequisites");
+
+    public boolean supportsTechnicalProposals() {
+        return VERSION.equals(version) || SERVICE_EDITION.equals(version);
+    }
+
+    private static boolean invalidService(String id, String version, Role role) {
+        String key = role.id();
+        if (!V6_SERVICE_ROLES.contains(key) && !ACCESS_SERVICES.contains(key)) return false;
+        if (role.required() || role.reviewRole() != null || role.finding() != Finding.PRESENT) return true;
+        if (SERVICE_EDITION.equals(version)) return !id.equals("CONTINUITY_ACCESS") || !V6_SERVICE_ROLES.contains(key);
+        return !VERSION.equals(version) || !(id.equals("CONTINUITY_ACCESS")
+                || id.equals("PROTECTED_COLLABORATION") && SHARED_SERVICES.contains(key));
+    }
     private static final Set<String> V1_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER");
     private static final Set<String> V2_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER", "RESOURCE_BOOKING");
     private static final Set<String> V3_SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE", "ATTRIBUTE_ACCESS_DECISION");
@@ -102,7 +118,7 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
 
     public ArchitectureFragmentMatch {
         Objects.requireNonNull(status);
-        boolean continuityEdition = VERSION.equals(version) || "c3-fragments-v5".equals(version);
+        boolean continuityEdition = VERSION.equals(version) || SERVICE_EDITION.equals(version) || "c3-fragments-v5".equals(version);
         boolean known = continuityEdition && CURRENT_IDS.contains(id)
                 || "c3-fragments-v4".equals(version) && (V2_IDS.contains(id) || V4_SOURCE_IDS.contains(id))
                 || "c3-fragments-v3".equals(version) && (V2_IDS.contains(id) || V3_SOURCE_IDS.contains(id))
@@ -117,8 +133,8 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         checks = checks == null ? List.of() : List.copyOf(checks);
         questions = questions == null ? List.of() : List.copyOf(questions);
         boolean workflowEdition = continuityEdition || "c3-fragments-v4".equals(version);
-        if (roles.stream().anyMatch(r -> V6_SERVICE_ROLES.contains(r.id()) && (!VERSION.equals(version)
-                || !"CONTINUITY_ACCESS".equals(id) || r.required() || r.reviewRole() != null)))
+        if (roles.stream().anyMatch(r -> invalidService(id, version, r))
+                || candidates.stream().anyMatch(b -> "trustServices".equals(b.role()) || "startupPrerequisites".equals(b.role())))
             throw new IllegalArgumentException("Invalid operational service role for fragment edition");
         if (localImplementation != null && (!workflowEdition || status != Status.SUGGESTED || candidates.isEmpty()))
             throw new IllegalArgumentException("A local implementation requires a supported fragment with admitted candidates");

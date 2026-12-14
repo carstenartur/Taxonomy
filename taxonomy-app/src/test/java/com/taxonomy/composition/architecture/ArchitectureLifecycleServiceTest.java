@@ -45,6 +45,41 @@ class ArchitectureLifecycleServiceTest extends LifecycleTestSupport {
     @Autowired ObjectMapper json;
 
     @Test
+    void rejectedMappingsStayInGitButOnlyEligibleMappingsForTheRequirementCanSupportItsReview() throws Exception {
+        var context = workspace("mapping-review");
+        create(context, null, "MAPPINGS", "REQ-1", "Record events");
+        String owner = requirement(lifecycle.overview(context, null, null), "MAPPINGS", "REQ-1").id();
+        String source = editor.read(context, null).dsl() + """
+
+                mapping %1$s -> recorder {
+                  x-origin: "FRAGMENT_PROPOSAL";
+                  x-review-status: "REJECTED";
+                }
+                mapping %1$s -> exporter {
+                  x-origin: "FRAGMENT_PROPOSAL";
+                  x-review-status: "CONFIRMED";
+                }
+                mapping %1$s -> dashboard {
+                  source: "legacy";
+                }
+                """.formatted(owner);
+        String commit = git.resolveRepository(context).commitDsl("draft", source, "alice", "Review mappings");
+        var historical = lifecycle.overview(context, commit, null);
+        String confirmed = "mapping:" + owner + " -> exporter";
+        var mappings = historical.dependencies().stream().filter(d -> "mapping".equals(d.kind())).toList();
+        assertThat(mappings).extracting(ArchitectureLifecycleService.Dependency::id)
+                .containsExactlyInAnyOrder(confirmed, "mapping:" + owner + " -> dashboard");
+        assertThat(mappings).allSatisfy(d -> assertThat(d.mappingRequirementId()).isEqualTo(owner));
+        assertThat(editor.read(context, commit).dsl()).contains("x-review-status: \"REJECTED\"");
+        rejected("INVALID_DEPENDENCY", () -> ArchitectureLifecycleService.expandDependencies(
+                source, owner, List.of("mapping:" + owner + " -> recorder")));
+        rejected("INVALID_DEPENDENCY", () -> ArchitectureLifecycleService.expandDependencies(
+                source, owner + "0", List.of(confirmed)));
+        assertThat(ArchitectureLifecycleService.expandDependencies(source, owner, List.of(confirmed)))
+                .containsExactlyInAnyOrder(confirmed, "element:exporter");
+    }
+
+    @Test
     void githubReviewRejectsAnArtifactAfterTheActualCheckpointMoves(@org.junit.jupiter.api.io.TempDir Path temporary)
             throws Exception {
         var context = workspace("github-review");

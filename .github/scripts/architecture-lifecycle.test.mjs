@@ -121,7 +121,7 @@ async function receiptFixture({holdProjects=false}={}) {
     context.window=context;
     canonicalFixture.install(context);
     vm.runInContext(apiSource,context);
-    vm.runInContext(lifecycleSource.replace(/\}\(\)\);\s*$/, 'window.receiptDomain={captureStand,intentFence,openReview};}());'),context);
+    vm.runInContext(lifecycleSource.replace(/\}\(\)\);\s*$/, 'window.receiptDomain={captureStand,intentFence,openReview,reviewDependencies};}());'),context);
     await context.TaxonomyArchitectureLifecycle.refresh(originalContext,null);
     const shell={message:{textContent:'',querySelector:()=>null},dialog:{addEventListener() {},close(){shell.closed++;}},closed:0};
     const fence=context.receiptDomain.intentFence(context.receiptDomain.captureStand(),shell,{}, {},true);
@@ -144,6 +144,19 @@ async function receiptFixture({holdProjects=false}={}) {
 }
 const flushReceipt = () => new Promise(resolve=>setImmediate(resolve));
 const publishedReceipt = () => ({requirementId:2,requirement:{id:2},publication:{state:'CHECKPOINTED',context:{...copy(originalContext),revision:3,commit:'b'.repeat(40)}}});
+
+test('review choices keep elements and relations but require the exact canonical owner for mappings',async()=>{
+    const h=await receiptFixture();
+    const options=h.context.receiptDomain.reviewDependencies([
+        {kind:'element',id:'element:recorder'},
+        {kind:'relation',id:'relation:recorder DEPENDS_ON exporter'},
+        {kind:'mapping',id:'mapping:P__R1 -> recorder',mappingRequirementId:'P__R1'},
+        {kind:'mapping',id:'mapping:P__R10 -> recorder',mappingRequirementId:'P__R10'},
+        {kind:'mapping',id:'mapping:P__R1 -> exporter'}
+    ], {id:'P__R1',requirementId:1});
+    assert.deepEqual(copy(options).map(d=>d.id),
+        ['element:recorder','relation:recorder DEPENDS_ON exporter','mapping:P__R1 -> recorder']);
+});
 
 test('a held review lookup is aborted before the historical stand can open its dialog or follow-up request',async()=>{
     const h=await receiptFixture({holdProjects:true});
