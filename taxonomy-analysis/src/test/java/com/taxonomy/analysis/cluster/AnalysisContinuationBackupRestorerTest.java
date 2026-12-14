@@ -17,6 +17,70 @@ class AnalysisContinuationBackupRestorerTest {
     static final String SUCCESS = "a".repeat(64), UNCERTAIN = "R" + "b".repeat(63);
     static final WorkspaceContext TARGET = new WorkspaceContext("target-owner", "target-workspace", "target-branch", "target-repository");
 
+    @Test void functionalCheckpointAndSourceBoundQuestionSurviveAnActualArchiveRestore() {
+        try (var db = new ClusterAnalysisStoreTest.Database()) {
+            var source = source("STOPPED", ResumePolicy.REVIEW_REQUIRED);
+            var result = JSON.readValue(source.resultJson(), AnalysisResult.class);
+            var span = new com.taxonomy.reformulation.Statement.SourceSpan(0, 11, "requirement");
+            String question = "Who reviews the \"requirement\"?\nWho supplies the missing scope?";
+            var design = new FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256("requirement"),
+                    FunctionalDesign.Status.PARTIAL, List.of(), List.of(), List.of("Passage 1: " + question),
+                    List.of(span), List.of(new FunctionalDesign.Clarification(span, question)));
+            result.setFunctionalDesign(design);
+            var detail = new LlmCallDetail(); detail.setScores(Map.of()); detail.setProvider("MOCK");
+            detail.setRawResponse(JSON.writeValueAsString(Map.of("steps", List.of(), "transfers", List.of(),
+                    "gaps", List.of(Map.of("passage", 1, "question", question)))));
+            detail.setError("FUNCTIONAL_DESIGN_UNRESOLVED: No source passage has an accepted functional assessment");
+            var archived = functionalQuestion(detail, "[]", "CLARIFICATION");
+            String target = UUID.randomUUID().toString();
+            new AnalysisContinuationBackupRestorer(db.em, db.transactions, JSON).restore(
+                    continuationResult(source, result), List.of(archived), target, TARGET);
+
+            var saved = tx(db).execute(status -> new AnalysisContinuationStore(db.em, JSON).read(target, TARGET));
+            assertThat(saved.result().getFunctionalDesign()).isEqualTo(design);
+            assertThat(saved.result().getFunctionalDesign().matches("requirement")).isTrue();
+            assertThat(saved.result().getFunctionalDesign().fullyAssessed("requirement")).isFalse();
+            assertThat(saved.result().getRawScores()).containsExactlyEntriesOf(Map.of("CP", 75d));
+            assertThat(saved.result().getNodeAssessments()).isEmpty();
+            assertThat(saved.recovery().openQuestions()).singleElement().satisfies(open -> {
+                assertThat(open.key()).isEqualTo(archived.questionKey());
+                assertThat(open.error()).startsWith("FUNCTIONAL_DESIGN_UNRESOLVED:");
+            });
+            var returned = tx(db).execute(status -> new AnalysisContinuationStore(db.em, JSON).detail(target, archived.questionKey(), TARGET));
+            assertThat(returned.getRawResponse()).isEqualTo(detail.getRawResponse());
+            assertThat(db.sent).isEmpty();
+        }
+    }
+
+    @Test void functionalCheckpointsCannotImportNodeEvidence() {
+        try (var db = new ClusterAnalysisStoreTest.Database()) {
+            var importer = new AnalysisContinuationBackupRestorer(db.em, db.transactions, JSON);
+            var detail = new LlmCallDetail(); detail.setRawResponse("{}"); detail.setScores(Map.of());
+            var forged = new ArrayList<QuestionRecord>();
+            forged.add(functionalQuestion(detail, "[\"CP\"]", "SUCCESS"));
+            detail.setScores(Map.of("CP", 99)); forged.add(functionalQuestion(detail, "[]", "SUCCESS"));
+            detail.setScores(Map.of()); detail.setReasons(Map.of("CP", "A functional reply cannot classify a node."));
+            forged.add(functionalQuestion(detail, "[]", "SUCCESS"));
+            detail.setReasons(Map.of());
+            detail.setNodeAssessments(Map.of("CP", List.of(RequirementAssessmentClusterTest.supported("requirement", "Unrelated node evidence."))));
+            forged.add(functionalQuestion(detail, "[]", "SUCCESS"));
+            detail.setNodeAssessments(Map.of());
+            detail.setSiblingAssessmentReviews(List.of(new SiblingAssessmentReview("CP", List.of("CP-A", "CP-B"))));
+            forged.add(functionalQuestion(detail, "[]", "SUCCESS"));
+            for (var row : forged)
+                assertThatThrownBy(() -> importer.restore(source("STOPPED", ResumePolicy.REVIEW_REQUIRED), List.of(row),
+                        UUID.randomUUID().toString(), TARGET)).isInstanceOf(IllegalArgumentException.class);
+            assertThat(tx(db).execute(status -> db.em.createQuery("select count(r) from AnalysisContinuationRun r", Long.class)
+                    .getSingleResult()).longValue()).isZero();
+        }
+    }
+
+    private static QuestionRecord functionalQuestion(LlmCallDetail detail, String nodes, String state) {
+        String key = "F" + "f".repeat(63);
+        return new QuestionRecord(new SourceRecordId("analysis.question", SOURCE.value() + ":" + key), SOURCE,
+                key, "f".repeat(64), "MOCK", nodes, JSON.writeValueAsString(detail), "functional prompt", state, 1, 1);
+    }
+
     @Test void historicalBindingSurvivesAnInterruptedContinuationWithoutGrantingTargetAuthority() {
         try (var db = new ClusterAnalysisStoreTest.Database()) {
             var model = new AnalysisModelBinding(AnalysisModelBinding.State.CATALOGUE_UNRESOLVED,

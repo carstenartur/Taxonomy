@@ -1,6 +1,8 @@
 package com.taxonomy.analysis.recovery;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RecoveryCheckpointPersistenceTest {
     @Test
@@ -22,6 +24,21 @@ class RecoveryCheckpointPersistenceTest {
         RecoveryCheckpointPersistenceProbe.functionalAnswerReplayAndRetry("""
                 {"steps":[],"transfers":[],"gaps":[{"passage":1,"question":"Who receives the map?"}]}
                 """, "CLARIFICATION");
+    }
+
+    @Test
+    void explicitlyRetriedMalformedEnvelopeCannotHideBehindItsRetainedFullyAssessedSteps() {
+        RecoveryCheckpointPersistenceProbe.functionalAnswerReplayAndRetry("""
+                {"steps":[{"id":"S1","passage":1,"actor":"A clerk","role":"sender","action":"Send the map",
+                 "object":"the map","inputState":"Map ready","outputState":"Map delivered","condition":"","kind":"FUNCTION"}],
+                 "transfers":{},"gaps":[]}
+                """, "UNASSESSED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"valid", "invalid", "stop-before-send", "overlapping-ready", "crash-before-result"})
+    void onlyTheSelectedFunctionalPacketRetriesAndItsDecisionSurvivesContinuation(String mode) {
+        RecoveryCheckpointPersistenceProbe.selectiveFunctionalRetry(mode);
     }
 
     @Test
@@ -93,6 +110,9 @@ class RecoveryCheckpointPersistenceTest {
     }
     @Test void obsoleteRelationCorrectionsRemainBoundToTheirWorkerNamespace() {
         RecoveryCheckpointPersistenceProbe.supersessionIsNamespaceBound();
+    }
+    @Test void functionalReplayOptimizationCannotTakeOtherDistributedQuestionOwnership() {
+        RecoveryCheckpointPersistenceProbe.functionalReplayIsLocalOnly();
     }
     @Test void supersedingCorrectionsRequiresTheCurrentUncancelledClaim() {
         RecoveryCheckpointPersistenceProbe.supersessionIsClaimBound();

@@ -96,7 +96,8 @@ public class FunctionalDesignAnalysis {
             if (worker != null && worker.matches(original) && worker.retains(current)) current = worker;
         }
         result.setFunctionalDesign(current);
-        return current != null && current.fullyAssessed(original);
+        return current != null && current.fullyAssessed(original)
+                && AnalysisCheckpointSession.pendingFunctionalPackets().isEmpty();
     }
 
     /** A durable worker uses the provider captured with its original command. */
@@ -132,8 +133,10 @@ public class FunctionalDesignAnalysis {
                     prompt -> budget.requireWithinBudget(OPTIONS.budgetText(prompt), llm.getActiveProviderId().value()),
                     FunctionalReviewContext.from(command), result.getFunctionalDesign(), progress -> {
                         result.setFunctionalDesign(progress);
+                        AnalysisCheckpointSession.functionalDesign(progress);
                         AnalysisRunControl.functionalDesign(progress);
                     }));
+            AnalysisCheckpointSession.functionalDesign(result.getFunctionalDesign());
         } catch (AnalysisStoppedException stop) {
             if (stop.partialResult() != null && stop.partialResult().getFunctionalDesign() != null)
                 result.setFunctionalDesign(stop.partialResult().getFunctionalDesign());
@@ -147,6 +150,7 @@ public class FunctionalDesignAnalysis {
         var language = command.analysisLanguage() == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH;
         result.setFunctionalDesign(propose(command.businessText(), language, result.getRequirementEvidence(), null,
                 prompt -> { }, FunctionalReviewContext.from(command), result.getFunctionalDesign(), progress -> { }));
+        AnalysisCheckpointSession.functionalDesign(result.getFunctionalDesign());
     }
 
     private static final Map<String, Object> STRING = Map.of("type", "string");
@@ -191,20 +195,46 @@ public class FunctionalDesignAnalysis {
         var spans = FunctionalDesign.passages(original, language);
         var draft = new Draft(original, language, spans);
         draft.restore(previous);
-        var local = FragmentWorkflow.compose(draft.steps.isEmpty() ? review.fragments() : List.of(), language, spans);
         var sourceText = new HashSet<String>();
         for (var span : spans) sourceText.add(normalize(span.exactText()));
+        var local = FragmentWorkflow.compose(draft.steps.isEmpty() ? review.fragments() : List.of(), language, spans);
         local.steps().forEach(step -> draft.steps.put(step.id(), step));
         draft.transfers.addAll(local.transfers());
         draft.gaps.addAll(local.gaps());
+        var requiresRetry = new HashSet<Integer>();
+        // Only a saved typed question can hide a later committed reply behind the new skip rule.
+        // Other restarts retain the existing normal prompt replay and original local-seed order.
+        var replay = previous == null || previous.clarifications().isEmpty()
+                ? List.<AnalysisCheckpointSession.FunctionalAnswer>of() : AnalysisCheckpointSession.functionalAnswers();
+        for (var answer : replay) {
+            int start = spans.indexOf(answer.passages().getFirst()), end = start + answer.passages().size();
+            if (start < 0 || end > spans.size() || !spans.subList(start, end).equals(answer.passages()))
+                throw new IllegalStateException("Retained functional answer differs from its admitted source");
+            try { draft.accept(JSON.readTree(answer.response()), start, end, sourceText, true); }
+            catch (RuntimeException invalid) { AnalysisExecutionFailures.rethrow(invalid); }
+            if (answer.requiresRetry()) for (int n = start; n < end; n++) requiresRetry.add(n);
+        }
         // A reusable step does not establish that the whole passage has been assessed.
-        int start = 0, calls = 0;
-        while (ask != null && start < spans.size() && calls < MAX_CALLS) {
-            while (start < spans.size() && draft.assessed.contains(start)) start++;
-            if (start == spans.size()) break;
-            int end = Math.min(start + PASSAGES_PER_CALL, spans.size());
-            for (int n = start + 1; n < end; n++) if (draft.assessed.contains(n)) { end = n; break; }
-            while (end - start > 1 && spans.get(end - 1).end() - spans.get(start).start() > 2200) end--;
+        var retries = new ArrayDeque<>(ask == null ? List.<List<SourceSpan>>of() : AnalysisCheckpointSession.pendingFunctionalPackets());
+        var attempted = new HashSet<Integer>();
+        int calls = 0;
+        while (ask != null && calls < MAX_CALLS) {
+            int start = 0, end;
+            boolean retry = !retries.isEmpty();
+            if (retry) {
+                var selected = retries.removeFirst();
+                start = selected.isEmpty() ? -1 : spans.indexOf(selected.getFirst());
+                end = start + selected.size();
+                if (start < 0 || end > spans.size() || !spans.subList(start, end).equals(selected))
+                    throw new IllegalStateException("Functional retry differs from its admitted source");
+                if (java.util.stream.IntStream.range(start, end).allMatch(attempted::contains)) continue;
+            } else {
+                while (start < spans.size() && (attempted.contains(start) || requiresRetry.contains(start) || !draft.needsReview(start))) start++;
+                if (start == spans.size()) break;
+                end = Math.min(start + PASSAGES_PER_CALL, spans.size());
+                for (int n = start + 1; n < end; n++) if (attempted.contains(n) || requiresRetry.contains(n) || !draft.needsReview(n)) { end = n; break; }
+                while (end - start > 1 && spans.get(end - 1).end() - spans.get(start).start() > 2200) end--;
+            }
             var input = new LinkedHashMap<String,Object>();
             input.put("language", language.getLanguage()); input.put("nextStepId", draft.nextId());
             input.put("sourceSha256", StableIdentityHash.sha256(original));
@@ -214,7 +244,9 @@ public class FunctionalDesignAnalysis {
             var hints = review.packet(spans, start, end, language, local.steps());
             if (!hints.isEmpty()) input.put("reviewHints", hints);
             var packet = spans.subList(start, end);
-            var seeds = local.steps().stream().filter(s -> packet.contains(s.source())).map(s -> Map.of(
+            // An explicit retry rechecks its whole packet, including any accepted siblings from
+            // an earlier malformed reply. Retain those steps and offer them as context with fresh IDs.
+            var seeds = (retry ? draft.steps.values().stream() : local.steps().stream()).filter(s -> packet.contains(s.source())).map(s -> Map.of(
                     "id", s.id(), "passage", spans.indexOf(s.source()) + 1, "action", s.action(),
                     "object", s.object(), "inputState", s.inputState(), "outputState", s.outputState())).toList();
             if (!seeds.isEmpty()) input.put("localSteps", seeds);
@@ -258,7 +290,8 @@ public class FunctionalDesignAnalysis {
                 // Failed packets remain visible with their full source. Keep earlier valid proposals.
                 draft.gaps.add(draft.text("Functional analysis unavailable for passage ", "Fachliche Auswertung offen für Passage ") + (start + 1) + "–" + end);
             }
-            start = end; calls++;
+            for (int n = start; n < end; n++) attempted.add(n);
+            calls++;
         }
         draft.completeHandoffs();
         draft.retainDuties(register);
@@ -295,6 +328,7 @@ public class FunctionalDesignAnalysis {
         final Map<String,Step> steps = new LinkedHashMap<>();
         final Set<Transfer> transfers = new LinkedHashSet<>();
         final Set<String> gaps = new LinkedHashSet<>();
+        final Set<FunctionalDesign.Clarification> clarifications = new LinkedHashSet<>();
         int nextId = 1;
 
         Draft(String original, Locale language, List<SourceSpan> spans) {
@@ -305,6 +339,7 @@ public class FunctionalDesignAnalysis {
             this(previous.original, previous.language, previous.spans);
             assessed.addAll(previous.assessed); unresolved.addAll(previous.unresolved);
             steps.putAll(previous.steps); transfers.addAll(previous.transfers); gaps.addAll(previous.gaps);
+            clarifications.addAll(previous.clarifications);
             nextId = previous.nextId;
         }
 
@@ -315,8 +350,7 @@ public class FunctionalDesignAnalysis {
             }
             try {
                 var data = JSON.readTree(answer.getRawResponse());
-                if (!data.isObject() || !data.path("steps").isArray() || !data.path("transfers").isArray()
-                        || !data.path("gaps").isArray()) {
+                if (!validEnvelope(data)) {
                     answer.setError("FUNCTIONAL_DESIGN_INVALID_REPLY"); return;
                 }
                 var reviewed = new Draft(this);
@@ -334,6 +368,8 @@ public class FunctionalDesignAnalysis {
                 if (step.id().matches("S[1-9][0-9]{0,4}")) nextId = Math.max(nextId, Integer.parseInt(step.id().substring(1)) + 1);
             }
             transfers.addAll(previous.transfers());
+            clarifications.addAll(previous.clarifications());
+            previous.clarifications().forEach(c -> unresolved.add(c.source()));
             previous.gaps().stream().filter(gap -> !gap.equals(openReview())
                     && !gap.startsWith("Functional analysis unavailable for passage ")
                     && !gap.startsWith("Fachliche Auswertung offen für Passage ")).forEach(gaps::add);
@@ -351,18 +387,29 @@ public class FunctionalDesignAnalysis {
         String text(String en, String de) { return Locale.GERMAN.equals(language) ? de : en; }
         String nextId() { while (steps.containsKey("S" + nextId)) nextId++; return "S" + nextId; }
 
+        boolean needsReview(int index) {
+            return !assessed.contains(index)
+                    && (!AnalysisCheckpointSession.skipRetainedFunctionalClarifications()
+                    || clarifications.stream().noneMatch(c -> c.source().equals(spans.get(index))));
+        }
+
+        static boolean validEnvelope(JsonNode data) {
+            return data != null && data.isObject() && data.path("steps").isArray()
+                    && data.path("transfers").isArray() && data.path("gaps").isArray();
+        }
+
         boolean accept(JsonNode data, int start, int end, Set<String> sourceText) {
+            return accept(data, start, end, sourceText, false);
+        }
+
+        boolean accept(JsonNode data, int start, int end, Set<String> sourceText, boolean replay) {
             if (data == null || !data.isObject()) return false;
             boolean acceptedQuestion = false;
             var ambiguousIds = new HashSet<String>();
+            var packetIds = new HashSet<String>();
             for (var entry : data.path("steps")) {
                 int n = passage(entry, start, end);
                 if (n < 0) continue;
-                if (steps.size() >= MAX_STEPS) {
-                    gaps.add(text("The step limit was reached. Review the remaining passages separately.",
-                            "Die Höchstzahl an Schritten ist erreicht. Bitte weitere Textstellen getrennt prüfen."));
-                    continue;
-                }
                 try {
                     String id = field(entry,"id");
                     // A rejected step can leave a hole before retained siblings. Reusing its number would
@@ -373,6 +420,16 @@ public class FunctionalDesignAnalysis {
                             field(entry,"object"), field(entry,"inputState"), field(entry,"outputState"), field(entry,"condition"),
                             RequirementDuty.Kind.valueOf(field(entry,"kind")), spans.get(n), new Derivation(Origin.MODEL));
                     if (!preservesPolarity(step)) throw new IllegalArgumentException("Positive function conflicts with an explicit prohibition");
+                    if (replay && !packetIds.add(id)) {
+                        ambiguousIds.add(id);
+                        throw new IllegalArgumentException("Duplicate step in retained packet");
+                    }
+                    if (replay && step.equals(steps.get(id))) { assessed.add(n); continue; }
+                    if (steps.size() >= MAX_STEPS) {
+                        gaps.add(text("The step limit was reached. Review the remaining passages separately.",
+                                "Die Höchstzahl an Schritten ist erreicht. Bitte weitere Textstellen getrennt prüfen."));
+                        continue;
+                    }
                     if (steps.values().stream().anyMatch(existing -> existing.derivation() != null && existing.derivation().origin() == Origin.FRAGMENT
                             && existing.source().equals(step.source()) && existing.kind() == step.kind()
                             && existing.object().equals(step.object()) && existing.action().equalsIgnoreCase(step.action())))
@@ -421,6 +478,10 @@ public class FunctionalDesignAnalysis {
                     if (!question.isEmpty() && question.length() <= 800
                             && (sourceQuestion || !sourceText.contains(normalize(question)))) {
                         gaps.add("Passage " + (n + 1) + ": " + question);
+                        // An invalid packet may still expose useful sibling proposals, but cannot
+                        // establish durable permission to skip a technically unfinished passage.
+                        if (validEnvelope(data))
+                            clarifications.add(new FunctionalDesign.Clarification(spans.get(n), question));
                         acceptedQuestion = true;
                     } else {
                         incomplete(n);
@@ -506,7 +567,8 @@ public class FunctionalDesignAnalysis {
             var visibleGaps = new LinkedHashSet<>(gaps);
             if (!open.isEmpty()) visibleGaps.add(openReview());
             return new FunctionalDesign(StableIdentityHash.sha256(original), visibleGaps.isEmpty() && !steps.isEmpty()
-                    ? Status.PROPOSED : Status.PARTIAL, List.copyOf(steps.values()),List.copyOf(transfers),List.copyOf(visibleGaps),open);
+                    ? Status.PROPOSED : Status.PARTIAL, List.copyOf(steps.values()),List.copyOf(transfers),List.copyOf(visibleGaps),open,
+                    List.copyOf(clarifications));
         }
 
         String openReview() { return text("The listed source passages still require a functional review.",

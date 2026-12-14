@@ -1,6 +1,7 @@
 package com.taxonomy.portfolio.service;
 
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RelationSearchBudget;
 
 import java.util.ArrayList;
@@ -9,7 +10,7 @@ import java.util.List;
 
 /** Immutable snapshot fields consulted by continuation policy. */
 record ContinuationPolicyInputs(String status, Recovery recovery, String errorMessage, List<String> warnings,
-                                RelationEvidence relation, boolean modelBound) {
+                                RelationEvidence relation, boolean modelBound, FunctionalEvidence functional) {
     ContinuationPolicyInputs {
         // Historical warning arrays can contain null. Policy decides whether to inspect them.
         warnings = warnings == null ? null : Collections.unmodifiableList(new ArrayList<>(warnings));
@@ -21,7 +22,11 @@ record ContinuationPolicyInputs(String status, Recovery recovery, String errorMe
 
     record OpenQuestion(String key, String error, boolean skipped, boolean outcomeUncertain) { }
 
-    record RelationEvidence(String stopReason, List<Source> sources, List<Unfinished> unfinished, List<String> warnings,
+    record FunctionalEvidence(String sourceSha256, List<FunctionalDesign.Clarification> clarifications) {
+        FunctionalEvidence { clarifications = List.copyOf(clarifications); }
+    }
+
+    record RelationEvidence(String originalSha256, String stopReason, List<Source> sources, List<Unfinished> unfinished, List<String> warnings,
                             RelationSearchBudget budget) {
         RelationEvidence {
             sources = List.copyOf(sources);
@@ -38,18 +43,20 @@ record ContinuationPolicyInputs(String status, Recovery recovery, String errorMe
         if (analysis == null) return null;
         var recovery = analysis.getRecovery();
         var report = analysis.getRelationSearchReport();
+        var functional = analysis.getFunctionalDesign();
         return new ContinuationPolicyInputs(analysis.getStatus(),
                 recovery == null ? null : new Recovery(recovery.id(), recovery.version(), recovery.state(),
                         recovery.openQuestions().stream().map(question -> new OpenQuestion(
                                 question.key(), question.error(), question.skipped(), question.outcomeUncertain())).toList()),
                 analysis.getErrorMessage(), analysis.getWarnings(),
-                report == null ? null : new RelationEvidence(report.stopReason(),
+                report == null ? null : new RelationEvidence(report.originalSha256(), report.stopReason(),
                         report.sources().stream().map(source -> new Source(
                                 source.node() == null ? null : source.node().id(), source.question())).toList(),
                         report.result().unfinished().stream().map(work -> new Unfinished(work.reason(), work.question())).toList(),
                         report.warnings(), report.budget() != null || report.progress() == null
                                 ? report.budget() : report.progress().budget()),
-                analysis.getModelBinding() != null);
+                analysis.getModelBinding() != null, functional == null ? null
+                        : new FunctionalEvidence(functional.sourceSha256(), functional.clarifications()));
     }
 
     /** Conservative accounting for strings, record headers, list storage and references. */
@@ -62,7 +69,7 @@ record ContinuationPolicyInputs(String status, Recovery recovery, String errorMe
             }
         }
         if (relation != null) {
-            bytes += 320L + stringBytes(relation.stopReason()) + stringsBytes(relation.warnings());
+            bytes += 320L + stringBytes(relation.originalSha256()) + stringBytes(relation.stopReason()) + stringsBytes(relation.warnings());
             if (relation.budget() != null) bytes += 64L;
             for (var source : relation.sources()) {
                 bytes += 80L + stringBytes(source.nodeId()) + stringBytes(source.question());
@@ -70,6 +77,11 @@ record ContinuationPolicyInputs(String status, Recovery recovery, String errorMe
             for (var work : relation.unfinished()) {
                 bytes += 80L + stringBytes(work.reason()) + stringBytes(work.question());
             }
+        }
+        if (functional != null) {
+            bytes += 192L + stringBytes(functional.sourceSha256());
+            for (var clarification : functional.clarifications())
+                bytes += 160L + stringBytes(clarification.source().exactText()) + stringBytes(clarification.question());
         }
         return bytes;
     }

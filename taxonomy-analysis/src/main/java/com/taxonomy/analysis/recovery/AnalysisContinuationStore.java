@@ -998,9 +998,88 @@ public class AnalysisContinuationStore {
         }
         question.nodeCodes = nextNodes; question.prompt = nextPrompt; question.detailJson = nextDetail; question.state = state;
         question.error = bounded(detail.getError(), 2048);
+        if (AnalysisCheckpointSession.isFunctionalQuestion(request.key()) && Set.of("SUCCESS", "CLARIFICATION", "UNASSESSED", "FAILED").contains(state))
+            supersedeReadyFunctionalPackets(run, request);
         updateCheckpointOwner(claim, run, "FAILED".equals(state) ? "PAUSED" : "RUNNING",
                 nextPayload, run.currentNode());
         return CheckpointCompletion.ACCEPTED;
+    }
+
+    /** Only explicitly reopened or deferred READY work overrides retained human clarifications. */
+    @Transactional
+    public List<List<com.taxonomy.reformulation.Statement.SourceSpan>> pendingFunctionalPackets(Claim claim) {
+        var owner = checkpointOwner(claim, false);
+        if (owner.operationId() != null) return List.of();
+        var pending = readyFunctionalQuestions(owner.id());
+        if (pending.isEmpty()) return List.of();
+        var request = frozenFunctionalRequest(owner.id());
+        var packets = new LinkedHashSet<List<com.taxonomy.reformulation.Statement.SourceSpan>>();
+        for (var question : pending) {
+            var packet = FunctionalClarificationEvidence.packet(question, request.getBusinessText(), request.getAnalysisLanguage());
+            if (packet.isEmpty()) throw conflict("Pending functional source evidence no longer matches its frozen request");
+            packets.add(packet);
+        }
+        return List.copyOf(packets);
+    }
+
+    /** Reconstruct committed packet answers after a crash before the result commit, without provider work. */
+    @Transactional
+    public List<AnalysisCheckpointSession.FunctionalAnswer> functionalAnswers(Claim claim) {
+        var owner = checkpointOwner(claim, false);
+        if (owner.operationId() != null) return List.of();
+        var rows = em.createQuery("select q.questionKey, q.inputHash, q.provider, q.nodeCodes, q.prompt, q.detailJson, q.state from AnalysisQuestionCheckpoint q "
+                        + "where q.run.id=:id and q.questionKey like 'F%' and q.state in ('SUCCESS','CLARIFICATION','UNASSESSED') "
+                        + "and q.detailJson is not null order by q.startedAt, q.questionKey", Object[].class)
+                .setParameter("id", owner.id()).getResultList();
+        if (rows.isEmpty()) return List.of();
+        var request = frozenFunctionalRequest(owner.id());
+        var answers = new ArrayList<AnalysisCheckpointSession.FunctionalAnswer>();
+        for (var row : rows) {
+            var layout = payloads.parseLayout((String) row[3]);
+            var prompt = payloads.decodePrompt(layout, (String) row[4]);
+            var question = new AnalysisCheckpointSession.Question((String) row[0], (String) row[1], (String) row[2], layout.nodes(), prompt);
+            var packet = FunctionalClarificationEvidence.packet(question, request.getBusinessText(), request.getAnalysisLanguage());
+            if (packet.isEmpty()) throw conflict("Retained functional source evidence no longer matches its frozen request");
+            var detail = questionDetail((String) row[3], (String) row[4], (String) row[5]);
+            if (detail.getRawResponse() != null && !detail.getRawResponse().isBlank())
+                answers.add(new AnalysisCheckpointSession.FunctionalAnswer(packet, detail.getRawResponse(), "UNASSESSED".equals(row[6])));
+        }
+        return List.copyOf(answers);
+    }
+
+    private void supersedeReadyFunctionalPackets(CheckpointOwner owner, AnalysisCheckpointSession.Question current) {
+        if (owner.operationId() != null) return;
+        var pending = readyFunctionalQuestions(owner.id());
+        if (pending.isEmpty()) return;
+        var request = frozenFunctionalRequest(owner.id());
+        var covered = FunctionalClarificationEvidence.packet(current, request.getBusinessText(), request.getAnalysisLanguage());
+        if (covered.isEmpty()) return;
+        for (var earlier : pending) {
+            if (earlier.key().equals(current.key()) || !earlier.provider().equals(current.provider())) continue;
+            var packet = FunctionalClarificationEvidence.packet(earlier, request.getBusinessText(), request.getAnalysisLanguage());
+            if (packet.isEmpty() || !covered.containsAll(packet)) continue;
+            int updated = em.createQuery("update AnalysisQuestionCheckpoint q set q.state='SUPERSEDED' where q.run.id=:id and q.questionKey=:key and q.state='READY'")
+                    .setParameter("id", owner.id()).setParameter("key", earlier.key()).executeUpdate();
+            if (updated != 1) throw conflict("Functional retry was superseded");
+            detachQuestion(owner.id(), earlier.key());
+        }
+    }
+
+    private AnalysisRequest frozenFunctionalRequest(String id) {
+        String json = em.createQuery("select r.requestJson from AnalysisContinuationRun r where r.id=:id", String.class)
+                .setParameter("id", id).getSingleResult();
+        return mapper.readValue(json, AnalysisRequest.class);
+    }
+
+    private List<AnalysisCheckpointSession.Question> readyFunctionalQuestions(String id) {
+        var rows = em.createQuery("select q.questionKey, q.inputHash, q.provider, q.nodeCodes, q.prompt from AnalysisQuestionCheckpoint q "
+                        + "where q.run.id=:id and q.state='READY' and q.questionKey like 'F%' order by q.startedAt, q.questionKey", Object[].class)
+                .setParameter("id", id).getResultList();
+        return rows.stream().map(row -> {
+            var layout = payloads.parseLayout((String) row[3]);
+            return new AnalysisCheckpointSession.Question((String) row[0], (String) row[1], (String) row[2],
+                    layout.nodes(), payloads.decodePrompt(layout, (String) row[4]));
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -1369,11 +1448,37 @@ public class AnalysisContinuationStore {
     /** Accepted clarifications replay unchanged; every other unresolved attempt needs its own decision. */
     @Transactional
     public boolean hasBlockingBudgetQuestions(String id, WorkspaceContext scope) {
+        return hasBlockingBudgetQuestions(id, scope, null, List.of());
+    }
+
+    @Transactional
+    public boolean hasBlockingBudgetQuestions(String id, WorkspaceContext scope, String functionalSource,
+            List<com.taxonomy.dto.FunctionalDesign.Clarification> clarifications) {
         String runId = scopedId(id, scope);
         // Inspect persisted states, not error-message prefixes in a saved display DTO.
-        return em.createQuery("select count(q) from AnalysisQuestionCheckpoint q where q.run.id=:id "
+        if (em.createQuery("select count(q) from AnalysisQuestionCheckpoint q where q.run.id=:id "
                         + "and q.state not in ('SUCCESS','CLARIFICATION','DECOMPOSED','READY','SUPERSEDED')", Long.class)
-                .setParameter("id", runId).getSingleResult() > 0;
+                .setParameter("id", runId).getSingleResult() > 0) return true;
+        var functional = em.createQuery("select q.questionKey, q.inputHash, q.provider, q.nodeCodes, q.prompt, q.detailJson from AnalysisQuestionCheckpoint q where q.run.id=:id "
+                        + "and q.state='CLARIFICATION' and q.questionKey like 'F%'", Object[].class)
+                .setParameter("id", runId).getResultList();
+        if (functional.isEmpty()) return false;
+        Object[] frozen = em.createQuery("select r.requestJson, r.resultJson from AnalysisContinuationRun r where r.id=:id", Object[].class)
+                .setParameter("id", runId).getSingleResult();
+        var request = mapper.readValue((String) frozen[0], AnalysisRequest.class);
+        var result = frozen[1] == null ? null : resultPayload((String) frozen[1]);
+        var design = result == null ? null : result.getFunctionalDesign();
+        if (design == null || !Objects.equals(functionalSource, design.sourceSha256())
+                || !design.clarifications().equals(clarifications) || !design.matches(request.getBusinessText())) return true;
+        for (var question : functional) {
+            var layout = payloads.parseLayout((String) question[3]);
+            if (!layout.nodes().isEmpty()) return true;
+            var prompt = payloads.decodePrompt(layout, (String) question[4]);
+            var detail = questionDetail((String) question[3], (String) question[4], (String) question[5]);
+            if (!FunctionalClarificationEvidence.matches((String) question[0], (String) question[1], (String) question[2],
+                    prompt, detail, design, request.getBusinessText(), request.getAnalysisLanguage())) return true;
+        }
+        return false;
     }
 
     @Transactional
@@ -1673,7 +1778,7 @@ public class AnalysisContinuationStore {
     }
     private static boolean cooperativeInterruption(String message) {
         return message != null && (message.startsWith("MEMORY_PRESSURE:")
-                || message.startsWith("TIME_LIMIT:") || message.startsWith("CANCELLED:"));
+                || message.startsWith("TIME_LIMIT:") || message.startsWith("CALL_BUDGET:") || message.startsWith("CANCELLED:"));
     }
     private long databaseMillis() {
         // PostgreSQL's CURRENT_TIMESTAMP is the transaction start, potentially before a row-lock wait.

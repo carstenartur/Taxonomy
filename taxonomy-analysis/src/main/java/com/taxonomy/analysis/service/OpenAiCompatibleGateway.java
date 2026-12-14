@@ -230,6 +230,7 @@ public class OpenAiCompatibleGateway implements LlmGateway {
     }
 
     private ResponseEntity<String> sendAttempt(String invocation, int attempt, HttpEntity<String> entity) {
+        LlmTransportMeter.checkInferenceAllowance();
         return requestAdmission.execute(() -> {
             AnalysisRunControl.phase("LLM_REQUEST", null);
             return LlmTransportMeter.exchange(invocation, provider.name(), attempt, objectMapper,
@@ -242,6 +243,7 @@ public class OpenAiCompatibleGateway implements LlmGateway {
 
     private String sendResponses(String prompt, String apiKey, String invocation, ProviderRateQuotas.TokenBudget budget,
             LlmCompletionOptions options) {
+        LlmTransportMeter.checkInferenceAllowance();
         var prepared = OpenAiResponsesTokenContract.prepare(provider, url, model, budget, prompt, objectMapper, options);
         var headers = new HttpHeaders(); headers.setContentType(MediaType.APPLICATION_JSON);
         if (apiKey != null && !apiKey.isBlank() && !LlmProviderConfig.CUSTOM_NO_AUTH_API_KEY.equals(apiKey)) headers.setBearerAuth(apiKey);
@@ -265,6 +267,7 @@ public class OpenAiCompatibleGateway implements LlmGateway {
         for (int attempt = 0; ; attempt++) {
             int currentAttempt = attempt;
             try {
+                if (!count) LlmTransportMeter.checkInferenceAllowance();
                 return requestAdmission.execute(budget, () -> {
                     AnalysisRunControl.phase(count ? "LLM_TOKEN_COUNT" : "LLM_REQUEST", null);
                     java.util.function.Supplier<ResponseEntity<String>> operation = () -> responsesTransport.exchange(

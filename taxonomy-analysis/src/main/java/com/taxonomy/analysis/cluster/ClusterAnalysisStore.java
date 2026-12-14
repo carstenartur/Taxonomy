@@ -168,6 +168,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
             }
             public com.taxonomy.dto.RelationSearchReport previousRelations() { return continuations.previousRelations(claim); }
             public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return continuations.previousFunctionalDesign(claim); }
+            public boolean skipRetainedFunctionalClarifications() { return false; }
             public int sourceCohortSize() { return binding.sourceCohortSize(); }
             public com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return binding.relationBudget(); }
             public int relationCallsSpent() {

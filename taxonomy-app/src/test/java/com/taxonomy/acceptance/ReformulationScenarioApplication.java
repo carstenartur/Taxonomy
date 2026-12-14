@@ -208,8 +208,11 @@ public final class ReformulationScenarioApplication {
         var newResult = awaitTerminal(projectPath + "/analysis-jobs/" + newJob.path("id").asText(), false);
         save("reanalysis.json", newResult);
         assertThat(playback.failures()).isEmpty();
-        assertThat(newResult.path("status").asText()).as(newResult.toPrettyString()).isEqualTo("SUCCESS");
+        assertThat(newResult.path("status").asText()).as(newResult.toPrettyString()).isEqualTo("PARTIAL");
         String newSnapshot = newResult.at("/items/0/snapshotId").asText();
+        var reanalysed = request("GET", projectPath + "/snapshots/" + newSnapshot, null, 200);
+        save("reanalysis-snapshot.json", reanalysed);
+        verifyAdoptedFunctionalEvidence(snapshot, reanalysed, current.at("/currentVersion/text").asText());
         var next = request("POST", requirementPath + "/reformulations", Map.of("snapshotId", newSnapshot,
                 "sourceVersionId", current.path("currentVersionId").asLong(), "language", "en"), 202);
         String nextPath = requirementPath + "/reformulations/" + next.path("id").asText();
@@ -236,6 +239,49 @@ public final class ReformulationScenarioApplication {
         request("POST", "/api/workspace/provision", null, 200);
         request("GET", offerPath, null, 404);
         request("POST", "/api/workspace/" + workspace.path("workspaceId").asText() + "/switch", null, 200);
+    }
+
+    /** The authored replies retain six original functions and explicitly leave every adopted addition for review. */
+    private void verifyAdoptedFunctionalEvidence(JsonNode baseline, JsonNode reanalysed, String original) {
+        var type = com.taxonomy.dto.FunctionalDesign.class;
+        var previous = json.treeToValue(baseline.at("/analysis/functionalDesign"), type);
+        var design = json.treeToValue(reanalysed.at("/analysis/functionalDesign"), type);
+        var passages = com.taxonomy.dto.FunctionalDesign.passages(original, Locale.ENGLISH);
+        assertThat(passages).hasSize(16);
+        assertThat(design.matches(original)).isTrue();
+        assertThat(design.sourceSha256()).isEqualTo(ScenarioLlmPlayback.sha256(original)).isNotEqualTo(previous.sourceSha256());
+        assertThat(design.status()).isEqualTo(com.taxonomy.dto.FunctionalDesign.Status.PARTIAL);
+        assertThat(design.fullyAssessed(original)).isFalse();
+        assertThat(design.steps()).hasSize(6).containsExactlyElementsOf(previous.steps());
+        assertThat(design.steps()).extracting(com.taxonomy.dto.FunctionalDesign.Step::action).containsExactly(
+                "Present published warnings", "Support oversight", "Maintain area subscriptions", "Update contact details",
+                "Consume the latest observation batch", "Exclude replacement of official alerts");
+        assertThat(design.steps()).extracting(com.taxonomy.dto.FunctionalDesign.Step::source).containsExactly(
+                passages.get(1), passages.get(2), passages.get(3), passages.get(4), passages.get(5), passages.get(7));
+        assertThat(design.transfers()).isEqualTo(previous.transfers()).isEmpty();
+        assertThat(passages.subList(8, 16)).extracting(com.taxonomy.reformulation.Statement.SourceSpan::exactText).containsExactly(
+                "[MODEL_ADDITION] Show stale or unavailable observations explicitly; keep the official alert channels.",
+                "Condition: Subject to the explicit stale-data decision.",
+                "Depends on: How should stale observations be presented?",
+                "Architecture scope: BP-1060, IP-1102",
+                "[DEFERRED] What is the maximum age of a usable observation?",
+                "[ANSWERED] How should stale observations be presented?",
+                "— Human decision: Retain last observation with timestamp",
+                "[OPEN] What is the maximum age of a usable observation?");
+        var questions = new LinkedHashMap<Integer, String>();
+        questions.put(1, "Which detailed passages define the scope of this title?");
+        questions.put(7, "Which of these design assumptions have been reviewed?");
+        for (int number = 9; number <= 16; number++)
+            questions.put(number, "What functional interpretation is supported for this passage after review?");
+        var expected = questions.entrySet().stream().map(entry -> new com.taxonomy.dto.FunctionalDesign.Clarification(
+                passages.get(entry.getKey() - 1), entry.getValue())).toList();
+        assertThat(design.clarifications()).containsExactlyElementsOf(expected);
+        assertThat(design.unassessedSources()).containsExactlyElementsOf(expected.stream()
+                .map(com.taxonomy.dto.FunctionalDesign.Clarification::source).toList());
+        var gaps = new ArrayList<String>();
+        questions.forEach((number, question) -> gaps.add("Passage " + number + ": " + question));
+        gaps.add("The listed source passages still require a functional review.");
+        assertThat(design.gaps()).containsExactlyElementsOf(gaps);
     }
 
     private void verifyLatePublication(String offerPath, JsonNode source) throws Exception {

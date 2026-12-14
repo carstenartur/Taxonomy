@@ -876,6 +876,10 @@
             || window.TaxonomyRequirementEvidence?.hasAuthorQuestions(detail.analysis) === true;
     }
 
+    function snapshotHasArchitectureQuestions(detail) {
+        return window.TaxonomyRequirementEvidence?.hasArchitectureQuestions?.(detail.analysis) === true;
+    }
+
     function renderClarificationAction(detail) {
         if (!state.account?.architectureMutationAllowed) return '';
         const source = ' data-clarify-snapshot="' + escapeHtml(String(detail.summary.id))
@@ -883,7 +887,7 @@
         const author = snapshotHasQuestions(detail)
             ? '<button id="snapshotClarification" type="button" class="btn btn-primary"' + source
                 + '>' + escapeHtml(t('clarifyAnalysis')) + '</button>' : '';
-        const architecture = window.TaxonomyRequirementEvidence?.hasArchitectureQuestions?.(detail.analysis)
+        const architecture = snapshotHasArchitectureQuestions(detail)
             ? '<button id="snapshotArchitectureClarification" type="button" class="btn btn-outline-primary"'
                 + source + ' data-architecture-review="true">' + escapeHtml(t('clarifyArchitecture')) + '</button>' : '';
         return author || architecture ? '<div class="d-flex flex-wrap gap-2">' + author + architecture + '</div>' : '';
@@ -987,7 +991,8 @@
             + `<h3 id="snapshotResultTitle" class="h5 mb-0">${escapeHtml(t('resultOverview'))}</h3>`
             + (workbench ? `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(workbench)}">${escapeHtml(t('openWorkbench'))}</a>` : '') + '</div>'
             + (workbench ? '' : emptyArchitectureNotice(detail))
-            + (snapshotHasQuestions(detail) ? `<p id="snapshotOpenQuestions" class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
+            + (snapshotHasQuestions(detail) || snapshotHasArchitectureQuestions(detail)
+                ? `<p id="snapshotOpenQuestions" class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
             + `<div class="portfolio-result-kpis">`
             + resultMetric(t('mappedElements'), mappings.length,
                 mappings.filter(item => item.selectedForImpact).length + ' ' + t('direct'), 'primary')
@@ -1667,9 +1672,11 @@
             if (!hasPersistedArchitecture(detail)) {
                 tasks.push({message: 'taskNoArchitecture', context, action: 'taskViewSnapshot', destination: 'snapshotDetail'});
             }
-            if (snapshotHasQuestions(detail)) {
+            const authorQuestions = snapshotHasQuestions(detail);
+            if (authorQuestions || snapshotHasArchitectureQuestions(detail)) {
                 tasks.push({message: 'openSnapshotQuestions', context, action: 'taskViewQuestions',
-                    destination: state.account?.architectureMutationAllowed ? 'snapshotClarification' : 'snapshotOpenQuestions'});
+                    destination: state.account?.architectureMutationAllowed
+                        ? (authorQuestions ? 'snapshotClarification' : 'snapshotArchitectureClarification') : 'snapshotOpenQuestions'});
             }
             if (asArray(detail.elementMappings).some(mapping => mapping.reviewStatus !== 'CONFIRMED')) {
                 tasks.push({message: 'unreviewed', context, action: 'taskViewDecisions', destination: 'decisionsPane'});

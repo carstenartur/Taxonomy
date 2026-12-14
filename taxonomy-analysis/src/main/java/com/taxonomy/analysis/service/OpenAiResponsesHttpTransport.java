@@ -39,7 +39,8 @@ class OpenAiResponsesHttpTransport {
         try (var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
                 .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofMillis(Math.min(timeoutMillis, 5000))).build()) {
             var preparedRequest = builder.build();
-            RelationCallDispatch.start();
+            if (URI.create(OpenAiResponsesTokenContract.GENERATION_URL).getPath().equals(preparedRequest.uri().getPath()))
+                RelationCallDispatch.start();
             var future = client.sendAsync(preparedRequest, info -> {
                 responseInfo.set(info); return new BoundedBody(responseLimit);
             });

@@ -163,7 +163,7 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             lines.add(reviewed.summary(german));
             lines.addAll(reviewed.diagnostics(german));
         }
-        lines.add((german ? "Analyse im Berichtsumfang: " : "Analysis in report scope: ")
+        lines.add((german ? "Katalogbewertung im Berichtsumfang: " : "Catalogue assessment in report scope: ")
                 + (report.scope().analysisComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));
         lines.add((german ? "Auswahl: " : "Selection: ")
                 + (report.scope().selectionComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));

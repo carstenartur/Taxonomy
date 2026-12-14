@@ -77,6 +77,22 @@ class FunctionalDesignClusterProgressTest {
     }
 
     @Test
+    void distributedContinuationKeepsItsExistingQuestionOwnerPlanningForRetainedQuestions() {
+        try (var fixture = new Fixture(true, true, true)) {
+            var task = fixture.db.task(CP);
+            var result = fixture.worker.score(fixture.store.start(task), task, () -> false);
+            fixture.store.accept(fixture.db.complete(task, result));
+            assertThat(fixture.order).containsExactly("design");
+            assertThat(result.getFunctionalDesign().steps()).hasSize(1);
+            assertThat(result.getFunctionalDesign().clarifications()).extracting(FunctionalDesign.Clarification::question)
+                    .containsExactly("Who confirms that the map was received?");
+            assertThat(result.getFunctionalDesign().status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
+            verify(fixture.llm).callLlmRaw(anyString(), any());
+            verify(fixture.llm, never()).analyzeWithBudget(anyString(), any());
+        }
+    }
+
+    @Test
     void cancellationKeepsCommittedFunctionalProgressEvenBeforeTheRootEffectAndPreventsRedeliveryCalls() {
         try (var fixture = new Fixture(false, false)) {
             var task = fixture.db.task(CP);
@@ -131,6 +147,10 @@ class FunctionalDesignClusterProgressTest {
         final FrozenClusterAnalysisComputation worker;
 
         Fixture(boolean candidates, boolean retained) {
+            this(candidates, retained, false);
+        }
+
+        Fixture(boolean candidates, boolean retained, boolean clarified) {
             var old = ClusterAnalysisStoreTest.context("functional-worker");
             context = new AnalysisOperationContext(old.operationId(), new AnalysisSourceAuthority("repo", "workspace", "draft", "a".repeat(40)),
                     RequirementReference.adHoc(SOURCE), old.correlationId());
@@ -154,8 +174,12 @@ class FunctionalDesignClusterProgressTest {
                 var previous = new AnalysisResult(Map.of("CP", 70d, "IP", 60d), List.of(node("CP"), node("IP")));
                 previous.setStatus("SUCCESS");
                 previous.setFunctionalDesign(new FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(SOURCE),
-                        FunctionalDesign.Status.PARTIAL, List.of(), List.of(), List.of(),
-                        List.of(new com.taxonomy.reformulation.Statement.SourceSpan(0, SOURCE.length(), SOURCE))));
+                        FunctionalDesign.Status.PARTIAL, List.of(), List.of(),
+                        clarified ? List.of("Passage 1: Who confirms that the map was received?") : List.of(),
+                        List.of(new com.taxonomy.reformulation.Statement.SourceSpan(0, SOURCE.length(), SOURCE)),
+                        clarified ? List.of(new FunctionalDesign.Clarification(
+                                new com.taxonomy.reformulation.Statement.SourceSpan(0, SOURCE.length(), SOURCE),
+                                "Who confirms that the map was received?")) : List.of()));
                 var proxy = new org.springframework.aop.framework.ProxyFactory(
                         new com.taxonomy.analysis.recovery.AnalysisContinuationStore(db.em, mapper));
                 proxy.setProxyTargetClass(true);

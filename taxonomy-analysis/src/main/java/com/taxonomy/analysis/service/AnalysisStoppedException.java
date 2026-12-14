@@ -13,7 +13,7 @@ import java.util.Map;
 /** Cooperative stop at a call boundary, never recovery from OutOfMemoryError. */
 public final class AnalysisStoppedException extends RuntimeException {
     public enum Reason {
-        CANCELLED, MEMORY_PRESSURE, TIME_LIMIT, AWAITING_DECISION;
+        CANCELLED, MEMORY_PRESSURE, TIME_LIMIT, CALL_BUDGET, AWAITING_DECISION;
 
         public boolean matches(String diagnostic) {
             return name().equals(diagnostic) || diagnostic != null && diagnostic.startsWith(name() + ":");

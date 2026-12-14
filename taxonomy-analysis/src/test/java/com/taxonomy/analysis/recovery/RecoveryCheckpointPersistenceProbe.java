@@ -137,11 +137,15 @@ public final class RecoveryCheckpointPersistenceProbe {
             var budget = org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
             org.mockito.Mockito.when(provider.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
             org.mockito.Mockito.when(provider.callLlmRaw(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
-                    .thenReturn(firstReply).thenReturn("""
+                    .thenReturn(firstReply).thenAnswer(call -> {
+                        String prompt = call.getArgument(0);
+                        var input = db.mapper.readTree(prompt.substring(prompt.indexOf("\nINPUT\n") + 7));
+                        return """
                     {"steps":[{"id":"S1","passage":1,"actor":"A clerk","role":"sender","action":"Send the map",
                      "object":"the map","inputState":"Map ready","outputState":"Map delivered","condition":"","kind":"FUNCTION"}],
                      "transfers":[],"gaps":[]}
-                    """);
+                    """.replace("\"S1\"", "\"" + input.path("nextStepId").asString() + "\"");
+                    });
             var stage = new com.taxonomy.analysis.usecase.FunctionalDesignAnalysis(provider, budget);
             var command = new com.taxonomy.analysis.usecase.AnalyzeRequirementCommand(text, true, 20, "CUSTOM_OPENAI", "owner", scope);
             var first = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
@@ -173,6 +177,12 @@ public final class RecoveryCheckpointPersistenceProbe {
                     "Functional calls must not consume or enlarge a relation grant");
             var completed = db.transaction(em -> db.store(em).complete(retry, complete, tree));
             check(completed.getFunctionalDesign().fullyAssessed(text), "The resumed source must survive the durable commit");
+            if ("CLARIFICATION".equals(expectedState)) {
+                check(completed.getFunctionalDesign().clarifications().equals(incomplete.getFunctionalDesign().clarifications()),
+                        "Explicit reassessment must retain the earlier human question evidence");
+                check(completed.getFunctionalDesign().status() == com.taxonomy.dto.FunctionalDesign.Status.PARTIAL,
+                        "A successful new extraction must not silently resolve a retained human question");
+            }
             check(completed.getRawScores().equals(Map.of("BP", 80d)), "Functional evidence cannot replace node evidence");
             check(completed.getRecovery().openQuestions().isEmpty(), "The explicitly retried reply must close its question");
             org.mockito.Mockito.verify(provider, org.mockito.Mockito.times(2)).callLlmRaw(
@@ -180,13 +190,187 @@ public final class RecoveryCheckpointPersistenceProbe {
         }
     }
 
+    static void selectiveFunctionalRetry(String mode) {
+        try (var db = new Database(true)) {
+            String text = java.util.stream.IntStream.rangeClosed(1, 14).mapToObj(n -> "Source number " + n + ".")
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            var scope = new WorkspaceContext("owner", "workspace", "draft", "repository");
+            var request = new com.taxonomy.dto.AnalysisRequest(text);
+            request.setContinuationId(UUID.randomUUID().toString()); request.setIncludeArchitectureView(true);
+            request.setMaxArchitectureNodes(20); request.setProvider("CUSTOM_OPENAI");
+            request.setAnalysisLanguage(com.taxonomy.dto.AnalysisLanguage.ENGLISH);
+            var node = new com.taxonomy.dto.TaxonomyNodeDto(); node.setCode("BP");
+            var tree = List.of(node);
+            var provider = org.mockito.Mockito.mock(com.taxonomy.analysis.service.LlmService.class);
+            org.mockito.Mockito.when(provider.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+            var retrying = new java.util.concurrent.atomic.AtomicBoolean();
+            var stop = new java.util.concurrent.atomic.AtomicBoolean("stop-before-send".equals(mode));
+            var requests = new ArrayList<tools.jackson.databind.JsonNode>();
+            org.mockito.Mockito.when(provider.callLlmRaw(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+                    .thenAnswer(call -> {
+                        RelationCallDispatch.trackingGateway();
+                        if (retrying.get() && stop.getAndSet(false))
+                            throw new com.taxonomy.analysis.service.AnalysisStoppedException(
+                                    com.taxonomy.analysis.service.AnalysisStoppedException.Reason.TIME_LIMIT);
+                        RelationCallDispatch.start();
+                        String prompt = call.getArgument(0);
+                        var packet = db.mapper.readTree(prompt.substring(prompt.indexOf("\nINPUT\n") + 7));
+                        requests.add(packet);
+                        if (retrying.get() && "invalid".equals(mode)) return "{\"steps\":{},\"transfers\":[],\"gaps\":[]}";
+                        var steps = new ArrayList<Map<String, Object>>();
+                        var gaps = new ArrayList<Map<String, Object>>();
+                        int next = Integer.parseInt(packet.path("nextStepId").asString().substring(1));
+                        for (String key : packet.path("passages").propertyNames()) {
+                            int number = Integer.parseInt(key);
+                            if (!retrying.get() && number <= 12)
+                                gaps.add(Map.of("passage", number, "question", "Who reviews source " + number + "?"));
+                            else steps.add(Map.of("id", "S" + next++, "passage", number, "actor", "", "role", "",
+                                    "action", packet.path("passages").path(key).asString(), "object", "", "condition", "",
+                                    "inputState", "", "outputState", "", "kind", "CONSTRAINT"));
+                        }
+                        return db.mapper.writeValueAsString(Map.of("steps", steps, "transfers", List.of(), "gaps", gaps));
+                    });
+            var stage = new com.taxonomy.analysis.usecase.FunctionalDesignAnalysis(provider,
+                    org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class));
+            var command = new com.taxonomy.analysis.usecase.AnalyzeRequirementCommand(text, true, 20, "CUSTOM_OPENAI", "owner", scope)
+                    .withAnalysisLanguage(com.taxonomy.dto.AnalysisLanguage.ENGLISH);
+            var first = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+            var initial = new AnalysisResult(Map.of("BP", 80d), tree); initial.setStatus("PARTIAL");
+            try (var session = functionalSession(db, first)) { stage.complete(command, initial); }
+            check(requests.size() == 3 && initial.getFunctionalDesign().steps().size() == 2
+                    && initial.getFunctionalDesign().clarifications().size() == 12, "Three source packets establish separate typed questions and accepted steps");
+            markFunctionalBudgetStop(initial);
+            var saved = db.transaction(em -> db.store(em).complete(first, initial, tree));
+            var selection = db.transaction(em -> em.createQuery("select q from AnalysisQuestionCheckpoint q where q.run.id=:id and q.state='CLARIFICATION'", AnalysisQuestionCheckpoint.class)
+                    .setParameter("id", first.id()).getResultList().stream().map(q -> {
+                        var layout = db.payloads.parseLayout(q.nodeCodes);
+                        String prompt = db.payloads.decodePrompt(layout, q.prompt);
+                        return new AnalysisCheckpointSession.Question(q.questionKey, q.inputHash, q.provider, layout.nodes(), prompt);
+                    }).filter(q -> db.mapper.readTree(q.prompt().substring(q.prompt().indexOf("\nINPUT\n") + 7)).path("passages").has("1"))
+                    .findFirst().orElseThrow());
+            request.setContinuationVersion(saved.getRecovery().version()); request.setContinuationAction("RETRY");
+            request.setContinuationQuestion(selection.key());
+            var selectedClaim = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+            var retry = selectedClaim;
+            if ("overlapping-ready".equals(mode)) {
+                var packet = (tools.jackson.databind.node.ObjectNode) db.mapper.readTree(selection.prompt().substring(selection.prompt().indexOf("\nINPUT\n") + 7));
+                packet.set("passages", db.mapper.valueToTree(Map.of("1", "Source number 1."))); packet.put("nextStepId", "S3");
+                String prompt = selection.prompt().substring(0, selection.prompt().indexOf("\nINPUT\n") + 7) + db.mapper.writeValueAsString(packet);
+                var split = AnalysisCheckpointSession.evidenceQuestion("FUNCTIONAL_DESIGN", "CUSTOM_OPENAI", List.of(), prompt);
+                db.transaction(em -> {
+                    db.store(em).prepare(selectedClaim, split);
+                    var detail = new LlmCallDetail(); detail.setScores(Map.of()); detail.setError("TIME_LIMIT");
+                    db.store(em).releaseUnsent(selectedClaim, split, detail, false, null); return null;
+                });
+            }
+            retrying.set(true);
+            var rechecked = new AnalysisResult(Map.of("BP", 80d), tree); rechecked.setStatus("PARTIAL");
+            try (var session = functionalSession(db, retry, () -> {
+                if ("crash-before-result".equals(mode)) throw new FunctionalFixtureCrash();
+            })) {
+                try { stage.complete(command, rechecked); }
+                catch (com.taxonomy.analysis.service.AnalysisStoppedException interrupted) {
+                    check("stop-before-send".equals(mode), "Only the deliberately unsent attempt may stop");
+                    rechecked.setErrorMessage("TIME_LIMIT: fixture stopped before inference");
+                }
+                catch (FunctionalFixtureCrash interrupted) {
+                    check("crash-before-result".equals(mode), "Only the crash fixture may lose its operation-local result");
+                }
+            }
+            if ("stop-before-send".equals(mode)) {
+                check(requests.size() == 3, "A cooperative pre-send stop cannot become an inference request");
+                check(db.transaction(em -> db.store(em).pendingFunctionalPackets(selectedClaim)).size() == 1,
+                        "The selected READY packet remains durable and identical packets are deduplicated");
+                markFunctionalBudgetStop(rechecked);
+                var paused = db.transaction(em -> db.store(em).complete(selectedClaim, rechecked, tree));
+                request.setContinuationVersion(paused.getRecovery().version()); request.setContinuationAction("CONTINUE"); request.setContinuationQuestion(null);
+                var resumed = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+                rechecked.setErrorMessage(null);
+                try (var session = functionalSession(db, resumed)) { stage.complete(command, rechecked); }
+                retry = resumed;
+            }
+            if ("crash-before-result".equals(mode)) {
+                var persisted = db.transaction(em -> db.store(em).read(first.id(), scope));
+                check(persisted.result().getFunctionalDesign().equals(initial.getFunctionalDesign()),
+                        "The provider response must commit before the result without rewriting the saved result LOB");
+                db.transaction(em -> { em.find(AnalysisContinuationRun.class, first.id()).claimUntil = System.currentTimeMillis() - 1; return null; });
+                var interrupted = db.transaction(em -> db.store(em).read(first.id(), scope));
+                request.setContinuationVersion(interrupted.recovery().version()); request.setContinuationAction("CONTINUE"); request.setContinuationQuestion(null);
+                var resumed = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+                rechecked.setFunctionalDesign(null);
+                try (var session = functionalSession(db, resumed)) { stage.complete(command, rechecked); }
+                retry = resumed;
+            }
+            check(requests.size() == 4, "Exactly one selected packet must be sent, with no repeated untouched question or covered READY child");
+            check(new java.util.HashSet<>(requests.getLast().path("passages").propertyNames()).equals(java.util.Set.of("1", "2", "3", "4", "5", "6")),
+                    "Explicit retry must preserve its whole source packet and exclude the second question packet");
+            check("S3".equals(requests.getLast().path("nextStepId").asString()), "Retry IDs cannot replace the two earlier accepted steps");
+            var design = rechecked.getFunctionalDesign();
+            check(design.clarifications().equals(initial.getFunctionalDesign().clarifications())
+                    && design.steps().containsAll(initial.getFunctionalDesign().steps()), "Existing source-bound questions and accepted steps must survive explicit retry");
+            check(design.status() == com.taxonomy.dto.FunctionalDesign.Status.PARTIAL, "Unanswered questions remain visible after reassessment");
+            check(design.steps().size() == ("invalid".equals(mode) ? 2 : 8), "Only accepted new steps may extend the retained design");
+            var committedClaim = retry;
+            check(db.transaction(em -> db.store(em).pendingFunctionalPackets(committedClaim)).isEmpty(), "A terminal retry must not leave orphan READY authority");
+            check("SUPERSEDED".equals(db.transaction(em -> em.find(AnalysisQuestionCheckpoint.class, first.id() + ":" + selection.key()).state)),
+                    "The old selected packet is retired atomically after a terminal new answer");
+            markFunctionalBudgetStop(rechecked);
+            var completed = db.transaction(em -> db.store(em).complete(committedClaim, rechecked, tree));
+            if ("invalid".equals(mode)) check(db.transaction(em -> db.store(em).hasBlockingBudgetQuestions(first.id(), scope,
+                    design.sourceSha256(), design.clarifications())), "A new invalid response still requires its own explicit decision");
+            request.setContinuationVersion(completed.getRecovery().version()); request.setContinuationAction("CONTINUE"); request.setContinuationQuestion(null);
+            var next = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+            var replay = new AnalysisResult();
+            try (var session = functionalSession(db, next)) { stage.complete(command, replay); }
+            check(requests.size() == 4 && replay.getFunctionalDesign().equals(design),
+                    "Later continuation cannot reuse an old READY predecessor to repeat either the invalid answer or unrelated questions");
+        }
+    }
+
+    private static void markFunctionalBudgetStop(AnalysisResult result) {
+        result.setRelationSearchReport(new com.taxonomy.dto.RelationSearchReport(2, result.getFunctionalDesign().sourceSha256(), "test", List.of(),
+                new com.taxonomy.dto.RelationSearchModel.Result(List.of(), List.of(new com.taxonomy.dto.RelationSearchModel.Unfinished(
+                        "BP", "USES", com.taxonomy.dto.RelationSearchModel.Direction.OUTGOING, List.of("IP"), "CALL_BUDGET", "")),
+                        List.of(), 1, 0, 0), 1, 1, 0, List.of(), ""));
+    }
+
+    static void functionalReplayIsLocalOnly() {
+        try (var db = new Database(true)) {
+            db.transaction(em -> { em.find(AnalysisContinuationRun.class, db.id).clusterOperationId = "operation"; return null; });
+            var firstOwner = new AnalysisContinuationStore.QuestionOwner("operation", "first", 1, UUID.randomUUID().toString(), "SUBTAXONOMY_ANALYSIS:CP");
+            var otherOwner = new AnalysisContinuationStore.QuestionOwner("operation", "other", 1, UUID.randomUUID().toString(), "SUBTAXONOMY_ANALYSIS:IP");
+            var input = AnalysisCheckpointSession.evidenceQuestion("FUNCTIONAL_DESIGN", "MOCK", List.of(), "namespace-owned functional prompt");
+            var first = db.transaction(em -> db.store(em).prepareDistributed(db.claim(), input, firstOwner));
+            var ready = new LlmCallDetail(); ready.setScores(Map.of()); ready.setError("TIME_LIMIT");
+            db.transaction(em -> { db.store(em).releaseUnsent(db.claim(), first.question(), ready, false, firstOwner); return null; });
+            var other = db.transaction(em -> db.store(em).prepareDistributed(db.claim(), input, otherOwner));
+            var answer = new LlmCallDetail(); answer.setScores(Map.of()); answer.setRawResponse("{\"steps\":[],\"transfers\":[],\"gaps\":[]}");
+            db.transaction(em -> { db.store(em).finishDistributed(db.claim(), other.question(), "SUCCESS", answer, otherOwner); return null; });
+            check("READY".equals(db.transaction(em -> em.find(AnalysisQuestionCheckpoint.class, db.id + ":" + first.question().key()).state)),
+                    "A terminal answer in another worker namespace cannot retire the first worker's READY question");
+            check(db.transaction(em -> db.store(em).pendingFunctionalPackets(db.claim())).isEmpty()
+                    && db.transaction(em -> db.store(em).functionalAnswers(db.claim())).isEmpty(),
+                    "Local functional scheduling and reconstruction cannot read distributed question authority");
+        }
+    }
+
+    private static final class FunctionalFixtureCrash extends Error { }
+
     private static AnalysisCheckpointSession functionalSession(Database db, AnalysisContinuationStore.Claim claim) {
+        return functionalSession(db, claim, () -> { });
+    }
+
+    private static AnalysisCheckpointSession functionalSession(Database db, AnalysisContinuationStore.Claim claim, Runnable afterFinish) {
         return new AnalysisCheckpointSession(new AnalysisCheckpointSession.Store() {
             public AnalysisCheckpointSession.Checkpoint prepare(AnalysisCheckpointSession.Question question) {
                 return db.transaction(em -> db.store(em).prepare(claim, question));
             }
             public void finish(AnalysisCheckpointSession.Question question, String state, LlmCallDetail detail) {
                 db.transaction(em -> db.store(em).finish(claim, question, state, detail));
+                afterFinish.run();
+            }
+            public void releaseUnsent(AnalysisCheckpointSession.Question question, LlmCallDetail detail, boolean debited) {
+                db.transaction(em -> { db.store(em).releaseUnsent(claim, question, detail, debited, null); return null; });
             }
             public void checkActive() {
                 if (!"RUNNING".equals(db.transaction(em -> db.store(em).state(claim))))
@@ -194,6 +378,12 @@ public final class RecoveryCheckpointPersistenceProbe {
                             com.taxonomy.analysis.service.AnalysisStoppedException.Reason.CANCELLED);
             }
             public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return claim.previousFunctionalDesign(); }
+            public List<List<com.taxonomy.reformulation.Statement.SourceSpan>> pendingFunctionalPackets() {
+                return db.transaction(em -> db.store(em).pendingFunctionalPackets(claim));
+            }
+            public List<AnalysisCheckpointSession.FunctionalAnswer> functionalAnswers() {
+                return db.transaction(em -> db.store(em).functionalAnswers(claim));
+            }
         });
     }
 

@@ -86,6 +86,25 @@ class ScenarioFunctionalPlaybackTest {
         assertThat(design.gaps()).contains("Passage 7: Welche dieser Entwurfsannahmen wurden geprüft?");
     }
 
+    @Test void englishFloodKeepsSixStepsAndBothSourceBoundClarifications() throws Exception {
+        var playback = ScenarioLlmPlayback.flood();
+        playback.recordCompactCalls();
+        String source = playback.fixture().at("/requirement/text").asText();
+        var design = analyze(playback, source, AnalysisLanguage.ENGLISH);
+        assertThat(playback.failures()).isEmpty();
+        assertThat(playback.acceptedCalls()).hasSize(2);
+        assertThat(design.steps()).hasSize(6);
+        assertThat(design.clarifications()).extracting(FunctionalDesign.Clarification::source)
+                .containsExactlyElementsOf(design.unassessedSources());
+        assertThat(design.clarifications()).extracting(FunctionalDesign.Clarification::question)
+                .containsExactly("Which detailed passages define the scope of this title?",
+                        "Which of these design assumptions have been reviewed?");
+        assertThat(design.status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
+        assertThat(design.fullyAssessed(source)).isFalse();
+        String capture = System.getProperty("taxonomy.functionalCapture");
+        if (capture != null) java.nio.file.Files.write(java.nio.file.Path.of(capture), JSON.writeValueAsBytes(design));
+    }
+
     @Test void precedingPassageSuppliesContextWithoutGeneratingDuplicateActions() throws Exception {
         var playback = new ScenarioLlmPlayback(ReformulationScenarioCorpus.scenario("cross-taxonomy"));
         var first = "Acquire observations and deliver user-selected text notices.";

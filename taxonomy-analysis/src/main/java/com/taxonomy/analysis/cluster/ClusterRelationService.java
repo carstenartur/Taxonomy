@@ -99,6 +99,9 @@ public final class ClusterRelationService {
     }
     private static String stopped(String reason) {
         for (var value : AnalysisStoppedException.Reason.values()) {
+            // CALL_BUDGET also names ordinary relation work exhaustion. The physical cap is local;
+            // it must not change the distributed task's established partial-result classification.
+            if (value == AnalysisStoppedException.Reason.CALL_BUDGET) continue;
             if (reason.equals(value.name()) || reason.startsWith(value.name() + ":")) return value.name();
         }
         return null;

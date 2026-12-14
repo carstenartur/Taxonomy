@@ -50,6 +50,7 @@ public final class AnalysisContinuationBackupRestorer {
             result = json.readValue(unpackResult(source.resultJson()), AnalysisResult.class);
             if (!Objects.equals(result.getModelBinding(), request.getModelBinding())) throw invalid();
         }
+        if (result.getFunctionalDesign() != null && !result.getFunctionalDesign().matches(request.getBusinessText())) throw invalid();
         var keys=new HashSet<String>();var ids=new HashSet<SourceRecordId>();long payload=0;
         var preparedQuestions=new ArrayList<PreparedQuestion>();
         var scores=new LinkedHashMap<String,Double>(result.getRawScores());var reasons=new LinkedHashMap<String,String>(result.getReasons());
@@ -60,25 +61,33 @@ public final class AnalysisContinuationBackupRestorer {
         for(var question:questions) {
             requireKind(question.sourceId(),"analysis.question");
             if(!source.sourceId().equals(question.run()) || !ids.add(question.sourceId()) || !keys.add(question.questionKey())
-                    || question.questionKey()==null || !question.questionKey().matches("(?:[a-f0-9]{64}|R[a-f0-9]{63})")
+                    || question.questionKey()==null || !question.questionKey().matches("(?:[a-f0-9]{64}|[RF][a-f0-9]{63})")
                     || question.attempts()<0 || question.attempts()>MAX_CALLS || question.startedAtEpochMillis()<0
                     || !Set.of("READY","ATTEMPT","SUCCESS","FAILED","SKIPPED","UNASSESSED","CLARIFICATION","DECOMPOSED","SUPERSEDED").contains(question.sourceState()))throw invalid();
             hash(question.inputHash());text(question.provider(),128);if(question.error()!=null)bounded(question.error(),2048);bounded(question.nodeCodesJson(),MAX_QUESTION_CHARACTERS);
             var nodes=json.readValue(question.nodeCodesJson(),String[].class);if(nodes.length>MAX_CALLS)throw invalid();for(String node:nodes)text(node,320);
+            boolean nodeQuestion = AnalysisCheckpointSession.isNodeQuestion(question.questionKey());
+            boolean functionalQuestion = AnalysisCheckpointSession.isFunctionalQuestion(question.questionKey());
+            if (functionalQuestion && nodes.length != 0) throw invalid();
             if(question.prompt()!=null)bounded(question.prompt(),MAX_QUESTION_CHARACTERS);
             if(question.detailJson()!=null)bounded(question.detailJson(),MAX_QUESTION_CHARACTERS);
             String detailError=null;
             if(question.detailJson()!=null) {
                 var detail=json.readValue(question.detailJson(),LlmCallDetail.class);
+                if (functionalQuestion && (detail.getScores() != null && !detail.getScores().isEmpty()
+                        || detail.getReasons() != null && !detail.getReasons().isEmpty()
+                        || !detail.getNodeAssessments().isEmpty() || !detail.getSiblingAssessmentReviews().isEmpty()
+                        || !detail.getRootAssessments().isEmpty() || !detail.getAssessedProductScores().isEmpty()
+                        || detail.getDiscrepancy() != null)) throw invalid();
                 detailError=detail.getError();
                 var offered = new HashSet<>(Arrays.asList(nodes));
                 if (!frozenCodes.isEmpty()) offered.retainAll(frozenCodes);
                 boolean success = "SUCCESS".equals(question.sourceState());
-                boolean accepted = !AnalysisCheckpointSession.isRelationQuestion(question.questionKey())
+                boolean accepted = nodeQuestion
                         && (success || "CLARIFICATION".equals(question.sourceState()) && offered.size() == nodes.length
                             && RootAssessmentEvidence.isClarificationFor(detail, offered));
                 if (!detail.getNodeAssessments().isEmpty()) {
-                    if (AnalysisCheckpointSession.isRelationQuestion(question.questionKey())) throw invalid();
+                    if (!nodeQuestion) throw invalid();
                     RequirementAssessmentContract.validateRecorded(detail.getNodeAssessments(), request.getBusinessText(), offered);
                 }
                 if (accepted) {
@@ -92,9 +101,9 @@ public final class AnalysisContinuationBackupRestorer {
                     acceptedOffers.addAll(offered);
                     RequirementAssessmentContract.mergeRecorded(assessments, detail.getNodeAssessments());
                 }
-                if (success && detail.getScores() != null)
+                if (nodeQuestion && success && detail.getScores() != null)
                     detail.getScores().forEach(scores::putIfAbsent);
-                if (success && detail.getReasons() != null)
+                if (nodeQuestion && success && detail.getReasons() != null)
                     detail.getReasons().forEach(reasons::putIfAbsent);
                 else if (accepted) RootAssessmentEvidence.clarificationReasons(detail).forEach(reasons::putIfAbsent);
             } else if("SUCCESS".equals(question.sourceState()))throw invalid();

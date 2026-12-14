@@ -379,7 +379,7 @@ public class AnalyzeRequirementUseCase {
 
     private static boolean isCooperativeStop(String message) {
         return message.startsWith("AWAITING_DECISION:") || message.startsWith("MEMORY_PRESSURE:") || message.startsWith("CANCELLED:")
-                || message.startsWith("TIME_LIMIT:");
+                || message.startsWith("TIME_LIMIT:") || message.startsWith("CALL_BUDGET:");
     }
 
     private void applyProviderOverride(String provider) {

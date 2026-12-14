@@ -34,6 +34,98 @@ class LlmTransportMeterTest {
             + "\"prompt_tokens_details\":{\"cached_tokens\":20},\"completion_tokens_details\":{\"reasoning_tokens\":5}}";
     private final ObjectMapper json = new ObjectMapper();
 
+    @Test void continuationCeilingCountsEveryRetryAndRetainsTheLastReturnedAnswer() {
+        var http = new RestTemplate(); var server = MockRestServiceServer.bindTo(http).build();
+        server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(URL)).andRespond(withSuccess("{\"answer\":\"retained\"}", MediaType.APPLICATION_JSON));
+        var events = new ArrayList<LlmTransportMeter.Observation>();
+        try (var limit = LlmTransportMeter.limitInferenceCalls(2); var observed = LlmTransportMeter.open(events::add)) {
+            assertThat(gateway(http, null).sendHttpRequest(PROMPT, KEY)).isEqualTo("{\"answer\":\"retained\"}");
+            assertThatThrownBy(() -> gateway(http, null).sendHttpRequest("next question", KEY))
+                    .isInstanceOfSatisfying(AnalysisStoppedException.class, stop ->
+                            assertThat(stop.reason()).isEqualTo(AnalysisStoppedException.Reason.CALL_BUDGET));
+        }
+        assertThat(events).hasSize(2);
+        assertThat(events.getLast().outcome()).isEqualTo(LlmTransportMeter.Outcome.RESPONSE);
+        server.verify();
+    }
+
+    @Test void exhaustedAllowanceReleasesUnsentFunctionalQuestionBeforeProviderAdmission() {
+        var http = new RestTemplate(); var server = MockRestServiceServer.bindTo(http).build();
+        var quotas = mock(ProviderRateQuotas.class);
+        var gateway = gateway(http, null); gateway.configureProviderQuotas(quotas);
+        var journal = mock(LlmTransportMeter.Journal.class);
+        var released = new ArrayList<String>();
+        var store = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Store() {
+            public com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint prepare(
+                    com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question) {
+                return new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint(question, "ATTEMPT", null);
+            }
+            public void finish(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question,
+                    String state, com.taxonomy.dto.LlmCallDetail detail) { throw new AssertionError("No response was sent"); }
+            public void releaseUnsent(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question,
+                    com.taxonomy.dto.LlmCallDetail detail, boolean debited) {
+                assertThat(question.key()).startsWith("F"); assertThat(debited).isFalse(); released.add(detail.getError());
+            }
+            public void checkActive() { }
+        };
+        try (var session = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession(store);
+             var limit = LlmTransportMeter.limitInferenceCalls(0); var recorded = LlmTransportMeter.openJournal(journal)) {
+            assertThatThrownBy(() -> com.taxonomy.analysis.recovery.AnalysisCheckpointSession.evaluateEvidence(
+                    "FUNCTIONAL_DESIGN", "CUSTOM_OPENAI", List.of(), PROMPT, () -> {
+                        var detail = new com.taxonomy.dto.LlmCallDetail();
+                        detail.setRawResponse(gateway.sendHttpRequest(PROMPT, KEY)); return detail;
+                    })).isInstanceOf(AnalysisStoppedException.class);
+        }
+        assertThat(released).containsExactly("CALL_BUDGET");
+        verify(quotas).requiredBudget(any()); verifyNoMoreInteractions(quotas);
+        verifyNoInteractions(journal); server.verify();
+    }
+
+    @Test void capturedWorkersShareOneAllowanceInsteadOfReceivingEachTheirOwnCopy() throws Exception {
+        var http = new RestTemplate(); var server = MockRestServiceServer.bindTo(http).build();
+        server.expect(requestTo(URL)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        try (var limit = LlmTransportMeter.limitInferenceCalls(1); var workers = Executors.newFixedThreadPool(2)) {
+            var attempt = LlmTransportMeter.capture(() -> {
+                try { gateway(http, null).sendHttpRequest(PROMPT, KEY); return true; }
+                catch (AnalysisStoppedException stop) {
+                    assertThat(stop.reason()).isEqualTo(AnalysisStoppedException.Reason.CALL_BUDGET); return false;
+                }
+            });
+            var first = workers.submit(attempt::get); var second = workers.submit(attempt::get);
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(true, false);
+        }
+        server.verify();
+    }
+
+    @Test void replayAndTokenCountingDoNotConsumeInferenceAllowance() {
+        var http = new RestTemplate(); var server = MockRestServiceServer.bindTo(http).build();
+        var replay = mock(LlmRecordReplayService.class);
+        when(replay.isReplayMode()).thenReturn(true); when(replay.replay(PROMPT)).thenReturn(Optional.of("{}"));
+        try (var limit = LlmTransportMeter.limitInferenceCalls(0)) {
+            assertThat(gateway(http, replay).sendHttpRequest(PROMPT, KEY)).isEqualTo("{}");
+            assertThat(LlmTransportMeter.exchangeCount(null, "OPENAI", 0, json,
+                    () -> org.springframework.http.ResponseEntity.ok("{\"input_tokens\":10}"))).isNotNull();
+            assertThatThrownBy(() -> gateway(http, null).sendHttpRequest(PROMPT, KEY)).isInstanceOf(AnalysisStoppedException.class);
+        }
+        server.verify();
+    }
+
+    @Test void journalFailureBeforeSendDoesNotSpendTheOnlyInferenceSlot() {
+        var http = new RestTemplate(); var server = MockRestServiceServer.bindTo(http).build();
+        server.expect(requestTo(URL)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        var journal = mock(LlmTransportMeter.Journal.class);
+        doThrow(new IllegalStateException("fixture unavailable")).when(journal).started(any());
+        try (var limit = LlmTransportMeter.limitInferenceCalls(1)) {
+            try (var recorded = LlmTransportMeter.openJournal(journal)) {
+                assertThatThrownBy(() -> gateway(http, null).sendHttpRequest(PROMPT, KEY))
+                        .isInstanceOf(LlmTransportMeter.JournalStartException.class);
+            }
+            assertThat(gateway(http, null).sendHttpRequest(PROMPT, KEY)).isEqualTo("{}");
+        }
+        server.verify();
+    }
+
     @Test void recordsEveryHttpRetryRatherThanOneLogicalGatewayCall() {
         var http = new RestTemplate(); var server = MockRestServiceServer.bindTo(http).build();
         server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
