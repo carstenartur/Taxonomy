@@ -188,6 +188,62 @@ class BuildCacheWorkflowContractTest {
                 "steps.scenario-maven-seed.outputs.cache-primary-key != ''");
     }
 
+    @Test void independentJobsRestoreTheSameTrustedSeedOnlyAfterAnExactCacheMiss() throws Exception {
+        String key = "taxonomy-scenario-maven-seed-v1-${{ runner.os }}-${{ runner.arch }}-"
+                + "${{ hashFiles('.mvn/dependency-cache-epoch') }}";
+        int consumers = 0;
+        for (String file : List.of("codeql.yml", "document-template-report-e2e.yml", "documentation-screenshots.yml")) {
+            String workflow = Files.readString(root().resolve(".github/workflows/" + file));
+            for (String job : workflow.split("(?m)^  [a-z][a-z-]*:\\n")) {
+                if (!job.contains("actions/setup-java@")) continue;
+                consumers++;
+                assertThat(workflowStep(job, "Set up Java 25")).as(file)
+                        .contains("id: java-cache", "cache-read-only: true");
+                String restore = workflowStep(job, "Restore Maven dependency seed for this epoch");
+                assertThat(restore).as(file).contains("actions/cache/restore@", "path: ~/.m2/repository", "key: " + key,
+                                "steps.java-cache.outputs.cache-hit != 'true'",
+                                "steps.java-cache.outputs.cache-primary-key != ''",
+                                "hashFiles('.mvn/dependency-cache-epoch') != ''")
+                        .doesNotContain("restore-keys:");
+                String cleanup = workflowStep(job, "Discard failed Maven lookups from restored dependencies");
+                assertThat(cleanup).as(file).contains("steps.java-cache.outputs.cache-hit == 'true' ||",
+                        "steps.scenario-maven-seed.outputs.cache-hit == 'true'",
+                        "find \"$HOME/.m2/repository\" -type f -name '*.lastUpdated' -delete");
+                assertThat(job.indexOf("Restore Maven dependency seed for this epoch"))
+                        .isLessThan(job.indexOf("Discard failed Maven lookups from restored dependencies"));
+                assertThat(job.indexOf("Discard failed Maven lookups from restored dependencies"))
+                        .isLessThan(job.indexOf("./mvnw"));
+                assertThat(job).as("independent consumers must not become cache writers: %s", file)
+                        .doesNotContain("actions/cache/save@");
+            }
+        }
+        assertThat(consumers).isEqualTo(4);
+    }
+
+    @Test void restoredMavenDependenciesDiscardOnlyNegativeLookups(@TempDir Path fixture) throws Exception {
+        String workflow = Files.readString(root().resolve(".github/workflows/codeql.yml"));
+        String cleanup = workflowStep(workflow, "Discard failed Maven lookups from restored dependencies");
+        String command = cleanup.substring(cleanup.indexOf("run:") + "run:".length()).strip()
+                .replace("\"$HOME/.m2/repository\"", "\"$TAXONOMY_MAVEN_REPOSITORY\"");
+        Path repository = fixture.resolve("repository");
+        Path extension = repository.resolve("org/apache/maven/extensions/maven-build-cache-extension/1.3.0");
+        Files.createDirectories(extension);
+        Path marker = Files.writeString(extension.resolve("maven-build-cache-extension-1.3.0.pom.lastUpdated"), "cached 429");
+        List<Path> retained = new ArrayList<>();
+        for (String file : List.of("maven-build-cache-extension-1.3.0.jar", "maven-build-cache-extension-1.3.0.pom",
+                "_remote.repositories", "resolver-status.properties")) {
+            retained.add(Files.writeString(extension.resolve(file), "resolved dependency"));
+        }
+        ProcessBuilder process = new ProcessBuilder("bash", "-eu", "-c", command);
+        process.environment().put("TAXONOMY_MAVEN_REPOSITORY", repository.toString());
+        process.redirectErrorStream(true).redirectOutput(fixture.resolve("log").toFile());
+        Process cleaned = process.start();
+        assertThat(cleaned.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(cleaned.exitValue()).as(Files.readString(fixture.resolve("log"))).isZero();
+        assertThat(marker).doesNotExist();
+        for (Path artifact : retained) assertThat(artifact).hasContent("resolved dependency");
+    }
+
     @Test void wrapperCacheProducerAndConsumerUseTheSameRawPathAndKey(@TempDir Path fixture) throws Exception {
         String producer = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
         String consumer = Files.readString(root().resolve(".github/workflows/dependency-submission.yml"));
