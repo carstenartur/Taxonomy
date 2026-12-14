@@ -96,6 +96,8 @@ async function currentReview(opts, expected) {
     const proposed = [...new Set(opts.propose)].sort().map(key => {
         const element = dependencies.get(key);
         if (!element) throw new Error('A proposed dependency is absent from the checkpoint.');
+        if (element.kind === 'mapping' && (!id || element.mappingRequirementId !== id))
+            throw new Error('A proposed mapping must belong to this requirement.');
         return {id: key, kind: element.kind, title: element.title};
     });
     const latest = (await overview(opts)).context;

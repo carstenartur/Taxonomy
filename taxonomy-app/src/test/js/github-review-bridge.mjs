@@ -50,6 +50,10 @@ try {
     }
     const execute = (action, extra = [], dir = out) => run([action, ...opts, '--out', dir, ...extra], fakeGitHub);
     await assert.rejects(execute('prepare', ['--propose', 'element:missing']), /absent/);
+    historical = {...checkpoint, dependencies: [...checkpoint.dependencies,
+        {kind: 'mapping', id: 'mapping:OTHER -> exporter', mappingRequirementId: 'OTHER'}]};
+    await assert.rejects(execute('prepare', ['--propose', 'mapping:OTHER -> exporter']), /belong to this requirement/);
+    historical = checkpoint;
     current = {...before, context: {...before.context, branch: 'another'}};
     await assert.rejects(execute('prepare'), /different repository, workspace or branch/);
     current = {...before, publicationState: 'CHECKPOINT_PENDING'};
