@@ -460,6 +460,10 @@ einer Exportkorrektur verwenden. Alle drei Tabellentypen müssen tatsächliche E
 4. Die gespeicherte Anforderung, Originalbegründungen und Quellenzitate vor und nach der Korrektur vergleichen.
    Eine Änderung der Katalogdarstellung darf deren Wortlaut und Bindung nicht verändern. Auch einen Text mit
    wörtlichen Apostrophen und Sternchen als Gegenprobe verwenden.
+5. Ein- bis zweizeilige Metadatenzeilen einschließlich vollständiger SHA-256-Werte am Seitenende prüfen.
+   Feldname und ganzer Wert müssen auf derselben Seite stehen; ein alleinstehender Hashrest ohne
+   Bezeichnung auf der Folgeseite gilt als Satzmangel. Für die Umbruch-Gegenprobe denselben vollständigen
+   Datenwert vor und nach der Korrektur verwenden.
 
 Ein vorgegebener Mock-Bericht eignet sich für diese Satzprüfung. Seine Anbieterkennung bleibt sichtbar;
 er belegt keine fachliche Qualität einer neu erzeugten Architektur und ersetzt keinen Modell-Referenzlauf.

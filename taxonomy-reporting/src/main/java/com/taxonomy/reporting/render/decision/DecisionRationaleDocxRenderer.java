@@ -925,6 +925,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
     }
 
     private void setMetadataRow(XWPFTableRow row, String label, String value) {
+        row.setCantSplitRow(true);
         setCellText(row.getCell(0), label, 8, true, NAVY, ParagraphAlignment.LEFT);
         setCellText(row.getCell(1), value, 8, false, "26303A", ParagraphAlignment.LEFT);
         shade(row.getCell(0), LIGHT_GRAY);
