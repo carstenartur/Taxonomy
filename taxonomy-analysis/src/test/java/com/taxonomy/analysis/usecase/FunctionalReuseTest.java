@@ -623,6 +623,8 @@ class FunctionalReuseTest {
 
     private static tools.jackson.databind.node.ObjectNode modelSteps(Step... steps) {
         var response = JSON.createObjectNode();
+        response.putArray("transfers");
+        response.putArray("gaps");
         var rows = response.putArray("steps");
         for (var step : steps) {
             var row = rows.addObject();

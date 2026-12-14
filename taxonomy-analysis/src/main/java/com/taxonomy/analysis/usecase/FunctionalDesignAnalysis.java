@@ -274,6 +274,7 @@ public class FunctionalDesignAnalysis {
                 int first = start, last = end;
                 String raw = ask.ask(prompt, answer -> draft.validate(answer, first, last, sourceText));
                 if (raw != null && !raw.isBlank()) draft.accept(JSON.readTree(raw), start, end, sourceText);
+                else draft.markUnavailable(start, end);
                 accepted = true;
                 progress.accept(draft.finish());
             } catch (AnalysisStoppedException stopped) {
@@ -291,7 +292,7 @@ public class FunctionalDesignAnalysis {
             } catch (RuntimeException failure) {
                 AnalysisExecutionFailures.rethrow(failure);
                 // Failed packets remain visible with their full source. Keep earlier valid proposals.
-                draft.gaps.add(draft.text("Functional analysis unavailable for passage ", "Fachliche Auswertung offen für Passage ") + (start + 1) + "–" + end);
+                draft.markUnavailable(start, end);
             }
             for (int n = start; n < end; n++) attempted.add(n);
             calls++;
@@ -387,7 +388,7 @@ public class FunctionalDesignAnalysis {
                 }
                 var reviewed = new Draft(this);
                 boolean question = reviewed.accept(data, start, end, sourceText);
-                if (java.util.stream.IntStream.range(start, end).noneMatch(reviewed.assessed::contains))
+                if (!reviewed.hasAssessment(start, end))
                     answer.setError((question ? "FUNCTIONAL_DESIGN_UNRESOLVED: " : "FUNCTIONAL_DESIGN_UNASSESSED: ")
                             + "No source passage has an accepted functional assessment");
             } catch (RuntimeException malformed) { answer.setError("FUNCTIONAL_DESIGN_INVALID_REPLY"); }
@@ -431,15 +432,21 @@ public class FunctionalDesignAnalysis {
         }
 
         boolean accept(JsonNode data, int start, int end, Set<String> sourceText) {
-            return accept(data, start, end, sourceText, false);
+            var reviewed = new HashSet<Integer>();
+            boolean question = accept(data, start, end, sourceText, false, reviewed);
+            // Report the same failed packet before and after checkpoint replay, even
+            // when an invalid envelope contains individually usable steps.
+            if (!validEnvelope(data) || (!question && !hasAssessment(start, end))) markUnavailable(start, end);
+            else unavailable.removeAll(reviewed);
+            return question;
         }
 
-        boolean accept(JsonNode data, int start, int end, Set<String> sourceText, boolean replay) {
-            var reviewed = new HashSet<Integer>();
-            boolean question = accept(data, start, end, sourceText, replay, reviewed);
-            // A newly authorized retry may resolve a replayed failure in this same completion.
-            if (validEnvelope(data)) unavailable.removeAll(reviewed);
-            return question;
+        private boolean hasAssessment(int start, int end) {
+            return java.util.stream.IntStream.range(start, end).anyMatch(assessed::contains);
+        }
+
+        private void markUnavailable(int start, int end) {
+            for (int n = start; n < end; n++) unavailable.add(n);
         }
 
         boolean accept(JsonNode data, int start, int end, Set<String> sourceText, boolean replay, Set<Integer> reviewed) {

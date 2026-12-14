@@ -152,6 +152,11 @@ public final class RecoveryCheckpointPersistenceProbe {
             var incomplete = new AnalysisResult(Map.of("BP", 80d), tree); incomplete.setStatus("PARTIAL");
             try (var session = functionalSession(db, first)) {
                 stage.complete(command, incomplete);
+                var delivered = incomplete.getFunctionalDesign();
+                check(delivered.status() == com.taxonomy.dto.FunctionalDesign.Status.PARTIAL,
+                        "A failed first answer cannot promote a partially accepted step to a complete design");
+                check(delivered.gaps().contains("Functional analysis unavailable for passage 1–1") == "UNASSESSED".equals(expectedState),
+                        "The initial design must distinguish a technical failure from a valid clarification");
                 var replay = new AnalysisResult();
                 stage.complete(command, replay);
                 check(incomplete.getFunctionalDesign().equals(replay.getFunctionalDesign()), "Unassessed answers must replay without automatic retries");
