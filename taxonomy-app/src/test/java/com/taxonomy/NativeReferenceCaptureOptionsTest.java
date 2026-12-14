@@ -74,4 +74,21 @@ class NativeReferenceCaptureOptionsTest {
             assertThatIllegalArgumentException().isThrownBy(() ->
                     NativeReferencePortfolioSessionTest.analysisRequest(21, true, true, invalid));
     }
+
+    @Test
+    void selectedArchitecturePinsReachNativeAdmissionWithoutCreatingOrganizationInput() {
+        String commit = "a".repeat(40);
+        var pinned = NativeReferencePortfolioSessionTest.analysisRequest(21, true, true, "UA,CR", commit, 7L);
+        assertThat(pinned).containsEntry("model", Map.of("scope", Map.of("taxonomyRoots", List.of("UA", "CR"),
+                "mode", "FULL", "architectureFragments", true), "expectedCommit", commit, "expectedSemanticRevision", 7L));
+        var revisionOnly = NativeReferencePortfolioSessionTest.analysisRequest(21, false, false, null, null, 0L);
+        assertThat(revisionOnly).containsEntry("model", Map.of("scope", Map.of("taxonomyRoots", List.of(),
+                "mode", "FULL", "architectureFragments", false), "expectedSemanticRevision", 0L));
+        for (String invalid : List.of("", "HEAD", "A".repeat(40), "a".repeat(39)))
+            assertThatIllegalArgumentException().isThrownBy(() ->
+                    NativeReferencePortfolioSessionTest.analysisRequest(21, true, true, "UA,CR", invalid, null));
+        assertThatIllegalArgumentException().isThrownBy(() ->
+                NativeReferencePortfolioSessionTest.analysisRequest(21, true, true, "UA,CR", commit, -1L));
+    }
+
 }

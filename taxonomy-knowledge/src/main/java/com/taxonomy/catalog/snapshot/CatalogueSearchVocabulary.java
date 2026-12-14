@@ -58,16 +58,35 @@ public final class CatalogueSearchVocabulary {
 
     private static Optional<Entry> lookup(RootCatalogueSnapshot snapshot, String code, String uuid, String title, String root) {
         if (snapshot == null || code == null) return Optional.empty();
+        return combined(base(snapshot, code, uuid, title, root), CatalogueSearchContext.lookup(snapshot, code, uuid, title, root));
+    }
+
+    static Optional<Entry> combined(Optional<Entry> base, CatalogueSearchContext.Row context) {
+        if (context == null) return base;
+        var source = CatalogueSearchContext.source();
+        return Optional.of(base.map(original -> new Entry(original.source() + " / " + source,
+                combined(original.english(), context.english()), combined(original.german(), context.german()),
+                original.references())).orElseGet(() -> new Entry(source, context.english(), context.german(), List.of())));
+    }
+
+    private static Fields combined(Fields base, Fields context) {
+        return new Fields(java.util.stream.Stream.concat(base.aliases().stream(), context.aliases().stream()).distinct().toList(),
+                java.util.stream.Stream.concat(base.usage().stream(), context.usage().stream()).distinct().toList(), context.distinction());
+    }
+
+    static Optional<Entry> base(RootCatalogueSnapshot snapshot, String code, String uuid, String title, String root) {
         var target = PACK.targets().get(code);
         if (target == null || !target.uuid().equals(uuid) || !target.title().equals(title)
-                || !snapshot.rootCode().equals(root) || !code.startsWith(snapshot.rootCode() + "-"))
-            return Optional.empty();
-        var publication = snapshot.catalogueProvenance().workbook();
-        if (publication.use() != Use.APPLIED || !PACK.digests().contains(publication.sha256())
-                || (snapshot.catalogueDefinition() != null
-                    && !CatalogueDefinition.standard().spec().equals(snapshot.catalogueDefinition())))
-            return Optional.empty();
+                || !pinned(snapshot, code, root, PACK.digests())) return Optional.empty();
         return Optional.of(target.entry());
+    }
+
+    static boolean pinned(RootCatalogueSnapshot snapshot, String code, String root, Set<String> digests) {
+        if (!snapshot.rootCode().equals(root) || !code.startsWith(snapshot.rootCode() + "-")) return false;
+        var publication = snapshot.catalogueProvenance().workbook();
+        return publication.use() == Use.APPLIED && digests.contains(publication.sha256())
+                && (snapshot.catalogueDefinition() == null
+                    || CatalogueDefinition.standard().spec().equals(snapshot.catalogueDefinition()));
     }
 
     private static Pack load() {

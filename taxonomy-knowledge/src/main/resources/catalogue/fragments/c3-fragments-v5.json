@@ -1,0 +1,285 @@
+{
+  "version": "c3-fragments-v5",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+    "208e38b0924bf29f16ad53cb908b4eb1943ece737f5f3398430b2463b398c487"
+  ],
+  "definitions": [
+    {
+      "id": "CONTINUITY_ACCESS",
+      "anchor": "independence",
+      "sentenceWindow": 4,
+      "slots": [
+        {
+          "id": "continuity",
+          "required": true,
+          "polarity": true,
+          "expression": "ausfall(?:s|profil|betrieb|szenario)?|ausfällt|fällt aus|(?:identitätsdienst|idp) (?:ist )?(?:unerreichbar|ausgefallen)|not(?:fall(?:betrieb|profil|zugang|szenario|plan)?|betrieb)|ersatzbetrieb|rückfallbetrieb|wiederanlauf|outages?|disruption|contingency (?:plan|mode|operations?)|emergency (?:mode|access|operations?)|disaster recovery|failover|fallback mode|(?:identity (?:provider|service)|idp) (?:fails|is (?:down|unavailable|offline))"
+        },
+        {
+          "id": "independence",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:ohne|unabhängig (?:von|vom)|beim? ausfall|ausfall) (?:[\\p{L}-]+ ){0,5}(?:identitäts(?:dienst(?:es|e|s)?|anbieter(?:s)?|(?=-))|anmelde(?:dienst|server)(?:es|s)?|authentifi[zk]ierungsdienst(?:es|s)?|verzeichnisdienst(?:es|s)?|idp|sso)|(?:identitätsdienst|anmeldedienst|authentifi[zk]ierungsdienst|idp|sso) (?:ausfällt|fällt aus|(?:ist )?(?:unerreichbar|ausgefallen))|(?:without|independent of|during (?:an? )?outage of) (?:[\\p{L}-]+ ){0,5}(?:identity (?:provider|service)|authentication service|directory service|idp|sso)|(?:identity (?:provider|service)|idp|sso) (?:fails|is (?:down|unavailable|offline)|outage)"
+        },
+        {
+          "id": "signIn",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:notfall|benutzer|system|konto|offline[- ]?)?anmeldung(?! (?:zur|zum|für|per post))|einloggen|anmelden(?! (?:zur|zum|für|per post))|(?:neue |eigene )?sitzung (?:beginnen|starten|eröffnen)|authentifi[zk]ier(?:en|ung)|sign[ -]?in|log[ -]?in|(?:open|begin|start) (?:a |their )?(?:new )?session|authenticate"
+        },
+        {
+          "id": "authorization",
+          "required": false,
+          "polarity": true,
+          "expression": "berechtigung(?:en)?|berechtigung(?:sprüfung|skonzept)|zugriff(?:skontrolle|sprüfung|srechte?)|prüfung des zugriffs|zugriffsberechtigte[nrsm]?|(?<!nicht )berechtigte[nrsm]? (?:person(?:en)?|nutzer(?:innen)?|mitarbeitende[nr]?|konten|benutzer(?:innen)?|teammitglieder)|authori[sz]ation|access (?:control|checks?|permissions?)|permissions?|(?<!not )authori[sz]ed (?:people|persons?|users?|employees|accounts?|staff|team members)"
+        },
+        {
+          "id": "sessionOpening",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:im (?:notbetrieb|notfall|ausfallprofil)|bei (?:einem )?ausfall) (?:müssen|sollen) (?:berechtigte |zugriffsberechtigte )?(?:nutzer|benutzer|mitarbeitende) (?:sich (?:lokal )?anmelden|eine (?:neue )?sitzung (?:beginnen|starten)) können|(?:during (?:an |the )?outage|in (?:emergency|contingency) mode),? (?:authori[sz]ed )?users must (?:be able to )?(?:sign in|log in|start a (?:new )?session)",
+          "reviewRole": "signIn"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1006",
+          "uuid": "ba82b230-5e03-44bc-897a-ea5890dae4cb",
+          "role": "signIn"
+        },
+        {
+          "code": "CR-1007",
+          "uuid": "a39e7c43-91c4-4a22-9377-9909bb3f8df8",
+          "role": "authorization"
+        }
+      ],
+      "references": [
+        {
+          "role": "signIn",
+          "title": "NIST, Security and Privacy Controls for Information Systems and Organizations",
+          "edition": "SP 800-53 Rev. 5",
+          "locator": "IA-2",
+          "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf",
+          "statementDe": "Bei der Anmeldung muss das System die Identität einer Person eindeutig feststellen und prüfen.",
+          "statementEn": "The system identifies and authenticates each organizational user."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Kann ein berechtigtes Konto eine neue Sitzung beginnen, wenn der primäre Identitätsdienst unerreichbar ist?",
+          "en": "Can an authorized account start a fresh session while the primary identity service is unreachable?"
+        },
+        {
+          "de": "Bleiben abgelaufene und gesperrte Berechtigungen auch im Notbetrieb unwirksam?",
+          "en": "Do expired and revoked permissions remain ineffective in contingency mode?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Wie prüft der Ersatzdienst die Identität und welche Abhängigkeiten teilt er mit der primären IT?",
+          "en": "How does the alternate service verify identity and which dependencies does it share with the primary infrastructure?"
+        }
+      ]
+    },
+    {
+      "id": "PROTECTED_COLLABORATION",
+      "anchor": "messaging",
+      "sentenceWindow": 5,
+      "slots": [
+        {
+          "id": "authorization",
+          "required": true,
+          "polarity": true,
+          "expression": "berechtigung(?:en)?|berechtigung(?:sprüfung|skonzept)|zugriff(?:skontrolle|sprüfung|srechte?)|prüfung des zugriffs|zugriffsberechtigte[nrsm]?|(?<!nicht )berechtigte[nrsm]? (?:person(?:en)?|nutzer(?:innen)?|mitarbeitende[nr]?|konten|benutzer(?:innen)?|teammitglieder)|authori[sz]ation|access (?:control|checks?|permissions?)|permissions?|(?<!not )authori[sz]ed (?:people|persons?|users?|employees|accounts?|staff|team members)"
+        },
+        {
+          "id": "messaging",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:gruppen|team|text|sicherheits)?chat(?:s|raum|räume|nachrichten?|dienst|funktion)?|sofortnachrichten?|kurznachrichten (?:austauschen|versenden)|instant messag(?:es?|ing)|(?:group |team )?chat (?:rooms?|messages?)|real[- ]time text messag(?:es?|ing)"
+        },
+        {
+          "id": "documents",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:geteilte|gemeinsame|freigegebene|gemeinsam (?:genutzte|bearbeitete))[nrsm]? (?:dokumente?[ns]?|dateien?)|(?:team|notfall|gemeinschafts)dokument(?:en|e|s)?|dokumente? gemeinsam (?:lesen|bearbeiten|ändern|nutzen)|(?:shared|team|emergency|collaborative) (?:documents?|files?)|(?:collaborate on|share|co[- ]edit) (?:the |a )?(?:documents?|files?)"
+        },
+        {
+          "id": "controlledExchange",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:nur )?(?:berechtigte|zugriffsberechtigte) (?:benutzer|nutzer|mitarbeitende|teammitglieder) (?:dürfen|müssen) (?:im (?:internen |gemeinsamen )?chat )?(?:neue )?(?:sofortnachrichten|nachrichten|chatnachrichten) austauschen(?: können)?|(?:only )?authori[sz]ed (?:users|staff|team members) (?:may|must|can) (?:be able to )?exchange (?:new )?(?:instant |chat )?messages(?: in (?:the )?chat)?",
+          "reviewRole": "messaging"
+        },
+        {
+          "id": "sharedEditing",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:nur )?(?:berechtigte|zugriffsberechtigte) (?:benutzer|nutzer|mitarbeitende|teammitglieder) (?:dürfen|müssen) (?:gemeinsame |geteilte )?dokumente (?:gemeinsam )?(?:bearbeiten|ändern)(?: können)?|(?:only )?authori[sz]ed (?:users|staff|team members) (?:may|must|can) (?:be able to )?(?:edit shared|co[- ]edit) documents",
+          "reviewRole": "documents"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "UA-1277",
+          "uuid": "770ce939-c2e6-4998-a3de-98f3a83bab8c",
+          "role": "messaging"
+        },
+        {
+          "code": "CR-1060",
+          "uuid": "f6a4c0a6-787d-43c2-bd3e-48eeb41d4827",
+          "role": "messaging"
+        },
+        {
+          "code": "UA-1453",
+          "uuid": "060323f4-741d-491e-926e-06c431d83a5b",
+          "role": "documents"
+        },
+        {
+          "code": "CR-1038",
+          "uuid": "ddbcd8b7-259e-4f4d-98fa-22e220dc5f34",
+          "role": "documents"
+        },
+        {
+          "code": "CR-1007",
+          "uuid": "a39e7c43-91c4-4a22-9377-9909bb3f8df8",
+          "role": "authorization"
+        }
+      ],
+      "references": [
+        {
+          "role": "authorization",
+          "title": "NIST, Security and Privacy Controls for Information Systems and Organizations",
+          "edition": "SP 800-53 Rev. 5",
+          "locator": "AC-3",
+          "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf",
+          "statementDe": "Das System setzt die genehmigten Zugriffsrechte für Informationen und Systemressourcen durch.",
+          "statementEn": "The system applies approved access decisions to information and resources."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Können berechtigte Personen Nachrichten austauschen und denselben aktuellen Dokumentstand abrufen?",
+          "en": "Can authorized users exchange messages and retrieve the same current document version?"
+        },
+        {
+          "de": "Verhindern beide Dienste unbefugtes Lesen und Ändern der Inhalte?",
+          "en": "Do both services prevent unauthorized reads and changes?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Wer legt getrennt für Chat und Dokumente die Lese- und Änderungsrechte fest?",
+          "en": "Who defines read and edit permissions separately for chat and documents?"
+        }
+      ]
+    },
+    {
+      "id": "SERVICE_RECOVERY",
+      "anchor": "returnToNormal",
+      "sentenceWindow": 6,
+      "slots": [
+        {
+          "id": "continuity",
+          "required": true,
+          "polarity": true,
+          "expression": "ausfall(?:s|profil|betrieb|szenario)?|ausfällt|fällt aus|(?:identitätsdienst|idp) (?:ist )?(?:unerreichbar|ausgefallen)|not(?:fall(?:betrieb|profil|zugang|szenario|plan)?|betrieb)|ersatzbetrieb|rückfallbetrieb|wiederanlauf|outages?|disruption|contingency (?:plan|mode|operations?)|emergency (?:mode|access|operations?)|disaster recovery|failover|fallback mode|(?:identity (?:provider|service)|idp) (?:fails|is (?:down|unavailable|offline))"
+        },
+        {
+          "id": "activation",
+          "required": true,
+          "polarity": true,
+          "expression": "aktivierung|aktivier(?:en|t)|umschaltung|umschalten|ausrufung|activat(?:e|es|ing|ion)|invoke|invocation|switch to (?:the )?(?:backup|contingency|emergency) (?:site|mode)"
+        },
+        {
+          "id": "returnToNormal",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:rückkehr|rückführung|wechsel|rückschaltung|zurück) (?:zum|in den|in einen) (?:normalbetrieb|regelbetrieb)|(?:normalbetrieb|regelbetrieb) wieder aufnehmen|wiederaufnahme des (?:normalbetriebs|regelbetriebs)|(?:return(?:s|ing)? to|restor(?:e|es|ing|ation of)|resum(?:e|es|ing)|resumption of) (?:the )?normal (?:operations?|service)"
+        },
+        {
+          "id": "approval",
+          "required": false,
+          "polarity": true,
+          "expression": "auslöseentscheidung|aktivierungsentscheidung|freigabe[n]?|genehmigung(?:en)?|gibt [^.!?;]{1,48} frei|approv(?:e|es|al|als)|activation decision|authori[sz]es"
+        },
+        {
+          "id": "responsibility",
+          "required": false,
+          "polarity": true,
+          "expression": "rollen?|zuständigkeiten|verantwortliche[nrsm]?|einsatzleitung|betriebsleitung|krisenstab|roles?|responsibilities|incident (?:manager|commander)|operations manager|recovery coordinator"
+        },
+        {
+          "id": "recoveryPlan",
+          "required": false,
+          "polarity": true,
+          "expression": "(?:notfall|wiederanlauf|geschäftsfortführungs|wiederherstellungs)plan(?:s)?|anleitung (?:zur|für die) (?:aktivierung|wiederherstellung)|business continuity plan|(?:recovery|contingency) (?:plan|runbook|instructions)"
+        },
+        {
+          "id": "activationApproval",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:die |der )?(?:einsatzleitung|betriebsleitung|krisenstab) (?:genehmigt die aktivierung des notbetriebs|gibt (?:die aktivierung des notbetriebs|den notbetrieb) frei)|(?:the )?(?:incident manager|incident commander|operations manager) approves (?:the )?activation of (?:contingency|emergency) mode",
+          "reviewRole": "activation"
+        },
+        {
+          "id": "verifiedReturn",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:nach erfolgreicher (?:prüfung|validierung|wiederherstellung)) gibt (?:die |der )?(?:einsatzleitung|betriebsleitung|krisenstab) die rückkehr (?:in den|zum) (?:normalbetrieb|regelbetrieb) frei|after successful (?:validation|testing|recovery),? (?:the )?(?:incident manager|incident commander|operations manager) approves (?:the )?return to normal operations",
+          "reviewRole": "returnToNormal"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "BP-1524",
+          "uuid": "a203358d-2d38-43bd-bb79-3472efe62929",
+          "role": "returnToNormal"
+        },
+        {
+          "code": "IP-1418",
+          "uuid": "508aeec0-3e0e-4252-b072-1a164091f25b",
+          "role": "recoveryPlan"
+        }
+      ],
+      "references": [
+        {
+          "role": "activation",
+          "title": "NIST, Contingency Planning Guide for Federal Information Systems",
+          "edition": "SP 800-34 Rev. 1",
+          "locator": "§ 4.2",
+          "url": "https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-34r1.pdf",
+          "statementDe": "Die Aktivierung richtet sich nach festgelegten Auslösern. Zuständige Stellen benachrichtigen die beteiligten Personen.",
+          "statementEn": "Defined criteria govern activation and the responsible parties notify participants."
+        },
+        {
+          "role": "returnToNormal",
+          "title": "NIST, Contingency Planning Guide for Federal Information Systems",
+          "edition": "SP 800-34 Rev. 1",
+          "locator": "§ 4.4",
+          "url": "https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-34r1.pdf",
+          "statementDe": "Vor der Rückkehr in den Normalbetrieb prüfen die Verantwortlichen die wiederhergestellten Funktionen und beenden das Notfallverfahren.",
+          "statementEn": "Responsible staff validate restored functionality and close the contingency procedure when resuming normal operations."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Lassen sich Auslöseentscheidung, Aktivierung und Freigabe der Rückkehr mit ihren Verantwortlichen getrennt nachvollziehen?",
+          "en": "Are the activation decision, activation and approval to return separately traceable to their owners?"
+        },
+        {
+          "de": "Sind die Nutzerabläufe und Datenstände vor der Rückkehr geprüft?",
+          "en": "Have user workflows and data versions been checked before returning?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Wer entscheidet über den Wechsel und welche Prüfergebnisse müssen vorliegen?",
+          "en": "Who decides on the transition and which test results are required?"
+        }
+      ]
+    }
+  ]
+}

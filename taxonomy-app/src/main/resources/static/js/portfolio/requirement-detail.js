@@ -353,6 +353,7 @@
             if (!eventsWired) {
                 translateSurface();
                 wireEvents();
+                window.TaxonomyCandidateEvidence?.wireReviewOptions?.();
                 eventsWired = true;
             }
             await loadAll(Boolean(resume), {preserveVersionSelection: Boolean(resume)});
@@ -673,8 +674,7 @@
             window.TaxonomyVersionComparison.mount(panel, {
                 projectId, requirementId, targetVersion: version, previous, versions: state.versions,
                 snapshots: state.snapshots, locale, api: api(), escape: escapeHtml,
-                options: () => ({model: window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null,
-                    candidateReview: document.getElementById('portfolioCandidateReview').checked,
+                options: () => ({...window.TaxonomyCandidateEvidence.reviewOptions(),
                     analysisLanguage: window.TaxonomyContentLanguage?.analysis() ?? null}),
                 captureContext: () => window.TaxonomyApiClient.captureContext(),
                 analyze: () => analyzeRequirement(true),
@@ -1841,10 +1841,8 @@
         if (state.copilotBusy) return;
         setBusy(true);
         try {
-            const model = window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null;
             const response = await api().analyzeRequirement(projectId, requirementId, {
-                model,
-                candidateReview: fullReview !== true && document.getElementById('portfolioCandidateReview').checked === true,
+                ...window.TaxonomyCandidateEvidence.reviewOptions(fullReview),
                 provider: null,
                 maxArchitectureNodes: 25,
                 requirementVersionId: state.selectedVersion?.id ?? null,

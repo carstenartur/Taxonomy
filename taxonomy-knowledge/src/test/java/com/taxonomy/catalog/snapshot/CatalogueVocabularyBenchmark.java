@@ -97,7 +97,7 @@ public final class CatalogueVocabularyBenchmark {
         Files.write(output.resolve("query.tsv"), timings);
     }
 
-    private static List<RootCatalogueSnapshot> snapshots() throws Exception {
+    static List<RootCatalogueSnapshot> snapshots() throws Exception {
         var workbook = CatalogueSourceBytes.capture(() -> new ClassPathResource(BundledCatalogue.BILINGUAL_PATH).getInputStream());
         var overlay = CatalogueSourceBytes.capture(() -> new ClassPathResource("data/nato-taxonomy.json").getInputStream());
         var service = new CatalogueOverlayService(new ObjectMapper(), new DefaultResourceLoader(), true, "probe");

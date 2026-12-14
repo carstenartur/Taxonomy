@@ -70,6 +70,20 @@
                         <version>${exec-maven-plugin.version}</version>
                         <executions>
                             <execution>
+                                <id>verify-catalogue-search-context</id>
+                                <phase>verify</phase>
+                                <goals><goal>java</goal></goals>
+                                <configuration>
+                                    <mainClass>com.taxonomy.tooling.TaxonomyTooling</mainClass>
+                                    <blockSystemExit>true</blockSystemExit>
+                                    <arguments>
+                                        <argument>prepare-catalogue-context</argument>
+                                        <argument>check</argument>
+                                        <argument>${catalogue.release.data}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
                                 <id>verify-prepared-catalogue</id>
                                 <phase>verify</phase>
                                 <goals><goal>java</goal></goals>

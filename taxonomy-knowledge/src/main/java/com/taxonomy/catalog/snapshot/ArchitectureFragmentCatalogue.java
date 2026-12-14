@@ -6,6 +6,7 @@ import com.taxonomy.dto.ArchitectureFragmentMatch.LocalizedText;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Reference;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -50,34 +51,33 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
     private record Edition(String version, Set<String> workbookSha256, List<RawDefinition> definitions) {}
 
     static ArchitectureFragmentCatalogue load() {
-        String path = "/catalogue/fragments/" + ArchitectureFragmentMatch.VERSION + ".json";
-        try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {
-            var edition = new ObjectMapper().readValue(input, Edition.class);
-            var all = new java.util.LinkedHashMap<String, RawDefinition>();
-            // This edition adds and replaces patterns while preserving the published v3 resource.
-            try (var previous = ArchitectureFragmentCatalogue.class.getResourceAsStream("/catalogue/fragments/c3-fragments-v3.json")) {
-                var base = new ObjectMapper().readValue(Objects.requireNonNull(previous), Edition.class);
-                if (!base.workbookSha256().equals(edition.workbookSha256()))
-                    throw new IllegalArgumentException("Inherited patterns require matching workbook editions");
-                base.definitions().forEach(def -> all.put(def.id(), def));
+        var mapper = new ObjectMapper();
+        var all = new LinkedHashMap<String, RawDefinition>();
+        Set<String> workbooks = Set.of();
+        // Keep published definitions intact. Later editions may replace an inherited definition by ID.
+        for (String version : List.of("c3-fragments-v3", "c3-fragments-v4", ArchitectureFragmentMatch.VERSION)) {
+            String path = "/catalogue/fragments/" + version + ".json";
+            try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {
+                var edition = mapper.readValue(input, Edition.class);
+                if (!version.equals(edition.version()) || edition.workbookSha256().isEmpty()
+                        || edition.workbookSha256().stream().anyMatch(hash -> !hash.matches("[0-9a-f]{64}"))
+                        || !workbooks.isEmpty() && !workbooks.equals(edition.workbookSha256()))
+                    throw new IllegalArgumentException("Unexpected fragment or workbook edition in " + path);
+                workbooks = Set.copyOf(edition.workbookSha256());
+                var updated = new HashSet<String>();
+                for (var def : edition.definitions()) {
+                    if (!updated.add(def.id())) throw new IllegalArgumentException("Repeated fragment " + def.id());
+                    all.put(def.id(), def);
+                }
+            } catch (IOException error) {
+                throw new ExceptionInInitializerError(error);
             }
-            var updated = new HashSet<String>();
-            for (var def : edition.definitions()) {
-                if (!updated.add(def.id())) throw new IllegalArgumentException("Repeated fragment " + def.id());
-                all.put(def.id(), def);
-            }
-            var definitions = all.values().stream().map(RawDefinition::compile).toList();
-            var ids = definitions.stream().map(Definition::id).toList();
-            if (!ArchitectureFragmentMatch.VERSION.equals(edition.version()) || edition.workbookSha256().isEmpty()
-                    || edition.workbookSha256().stream().anyMatch(hash -> !hash.matches("[0-9a-f]{64}"))
-                    || ids.size() != ArchitectureFragmentMatch.CURRENT_IDS.size()
-                    || !new HashSet<>(ids).equals(ArchitectureFragmentMatch.CURRENT_IDS))
-                throw new IllegalArgumentException("Unexpected architecture fragment edition or inventory in " + path);
-            var codes = new HashSet<String>();
-            for (var definition : definitions) definition.bindings().forEach(binding -> codes.add(binding.code()));
-            return new ArchitectureFragmentCatalogue(Set.copyOf(edition.workbookSha256()), definitions, Set.copyOf(codes));
-        } catch (IOException error) {
-            throw new ExceptionInInitializerError(error);
         }
+        if (!all.keySet().equals(ArchitectureFragmentMatch.CURRENT_IDS))
+            throw new IllegalArgumentException("Unexpected architecture fragment inventory");
+        var definitions = all.values().stream().map(RawDefinition::compile).toList();
+        var codes = new HashSet<String>();
+        for (var definition : definitions) definition.bindings().forEach(binding -> codes.add(binding.code()));
+        return new ArchitectureFragmentCatalogue(workbooks, definitions, Set.copyOf(codes));
     }
 }

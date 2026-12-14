@@ -20,14 +20,21 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence.View> externalHandoffs,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ArchitectureFragmentMatch> architectureFragments,
-                                         @JsonInclude(JsonInclude.Include.NON_NULL) ProcurementWorkflowDesign operationalDesign) {
+                                         @JsonInclude(JsonInclude.Include.NON_NULL) ProcurementWorkflowDesign operationalDesign,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<OrganizationBlockMatch> organizationBlocks) {
+    public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages, List<Witness> witnesses,
+            String stopReason, List<RequirementDuty> duties, List<ExternalHandoffEvidence.View> externalHandoffs,
+            List<ArchitectureFragmentMatch> architectureFragments, ProcurementWorkflowDesign operationalDesign) {
+        this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, architectureFragments,
+                operationalDesign, List.of());
+    }
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages, List<Witness> witnesses,
             String stopReason, List<RequirementDuty> duties, List<ExternalHandoffEvidence.View> externalHandoffs,
             List<ArchitectureFragmentMatch> architectureFragments) {
         this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, architectureFragments, null);
     }
-    /** Version 9 retains an independently reviewed operational design. Version 8 can retain the admitted edition and independent review guidance from architecture fragments. */
-    public static final int CURRENT_VERSION = 10;
+    /** Version 11 retains organization block suggestions independently from verified model claims. */
+    public static final int CURRENT_VERSION = 11;
 
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
             List<Witness> witnesses, String stopReason, List<RequirementDuty> duties, List<ExternalHandoffEvidence.View> externalHandoffs) {
@@ -129,6 +136,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         if (version < 1 || version > CURRENT_VERSION) throw new IllegalArgumentException("Unsupported passage inventory version");
         duties = duties == null ? List.of() : List.copyOf(duties);
         externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);
+        organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);
+        if (version < 11 && !organizationBlocks.isEmpty())
+            throw new IllegalArgumentException("Historical evidence cannot carry published block suggestions");
         architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);
         if (operationalDesign != null && (version < 9 || architectureFragments.stream().noneMatch(fragment ->
                 operationalDesign.context().equals(ProcurementWorkflowDesign.scope(sourceSha256, fragment)))))
@@ -193,6 +203,8 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         if (original == null || !sourceSha256.equals(StableIdentityHash.sha256(original))
                 || !passages.equals(inventory(original, sourceSha256)))
             throw new IllegalArgumentException("Evidence belongs to a different source revision");
+        if (organizationBlocks.stream().anyMatch(block -> !block.evidence().matches(original)))
+            throw new IllegalArgumentException("Published block wording differs from the original requirement");
         for (var fragment : architectureFragments) fragment.requireSource(original);
         if (operationalDesign != null) operationalDesign.context().requireSource(original);
         for (var entry : externalHandoffs) {
@@ -238,7 +250,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     }
 
     public RequirementEvidenceRegister withStopReason(String reason) {
-        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs, architectureFragments, operationalDesign);
+        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs, architectureFragments, operationalDesign, organizationBlocks);
     }
 
     /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
@@ -267,7 +279,8 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                     if (f.roles().stream().anyMatch(r -> r.reviewRole() != null)) return f.selectWorkflow(codes);
                     return !f.candidates().isEmpty() && f.candidates().stream().allMatch(b -> codes.contains(b.code())) ? f : null;
                 }).filter(Objects::nonNull).toList(),
-                operationalDesign != null && operationalDesign.context().selected(codes) ? operationalDesign : null);
+                operationalDesign != null && operationalDesign.context().selected(codes) ? operationalDesign : null,
+                organizationBlocks.stream().filter(block -> block.elements().stream().allMatch(e -> codes.contains(e.code()))).toList());
     }
 
     /** Source wording and independently checked project paths have different evidentiary scopes. */
@@ -397,31 +410,39 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     public static RequirementEvidenceRegister freeze(String original, AnalysisResult result) {
         var saved = result.getRequirementEvidence();
         // Recalculate model findings while preserving the admitted evidence of this exact source revision.
-        var fragments = saved != null && saved.sourceSha256().equals(StableIdentityHash.sha256(original))
-                ? saved.architectureFragments() : List.<ArchitectureFragmentMatch>of();
-        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage(), fragments);
+        boolean sameSource = saved != null && saved.sourceSha256().equals(StableIdentityHash.sha256(original));
+        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage(),
+                sameSource ? saved.architectureFragments() : List.of(),
+                sameSource ? saved.organizationBlocks().stream().filter(block -> block.belongsTo(result.getModelBinding())
+                        && block.evidence().matches(original)).toList() : List.of());
     }
 
     public static RequirementEvidenceRegister freeze(String original, Map<String, List<RequirementNodeAssessment>> claimsByNode,
                                                      RelationSearchReport report, String stopReason) {
-        return freeze(original, claimsByNode, report, stopReason, List.of());
+        return freeze(original, claimsByNode, report, stopReason, List.of(), List.of());
     }
 
     public static RequirementEvidenceRegister freeze(String original, AnalysisResult result, CandidateCohort cohort) {
         var plan = cohort == null ? null : cohort.retrievalPlan();
-        if (plan != null && !plan.architectureFragments().isEmpty()) {
+        if (plan != null && (!plan.architectureFragments().isEmpty() || !plan.organizationBlocks().isEmpty())) {
             // The admitted cohort already validated its passages. Only the original and role offsets enter this register.
             if (!plan.originalSha256().equals(StableIdentityHash.sha256(original)))
                 throw new IllegalArgumentException("Fragment admission belongs to another original requirement");
             plan.architectureFragments().forEach(fragment -> fragment.requireSource(original));
+            for (var block : plan.organizationBlocks()) {
+                block.requireModel(result.getModelBinding());
+                if (!block.evidence().matches(original))
+                    throw new IllegalArgumentException("Published block wording differs from the original requirement");
+            }
             return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage(),
-                    plan.architectureFragments());
+                    plan.architectureFragments(), plan.organizationBlocks());
         }
         return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage());
     }
 
     private static RequirementEvidenceRegister freeze(String original, Map<String, List<RequirementNodeAssessment>> claimsByNode,
-            RelationSearchReport report, String stopReason, List<ArchitectureFragmentMatch> fragments) {
+            RelationSearchReport report, String stopReason, List<ArchitectureFragmentMatch> fragments,
+            List<OrganizationBlockMatch> blocks) {
         String digest = StableIdentityHash.sha256(original);
         var passages = inventory(original, digest);
         var resolver = new Resolver(original, passages);
@@ -491,7 +512,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                             && fragments.stream().anyMatch(fragment -> design.context().equals(ProcurementWorkflowDesign.scope(digest, fragment))))
                     .distinct().toList();
         return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external, fragments,
-                designs.size() == 1 ? designs.getFirst() : null);
+                designs.size() == 1 ? designs.getFirst() : null, blocks);
     }
 
     private static final class Resolver {

@@ -55,7 +55,7 @@ public class PreviewRequirementUseCase {
         var fragments = request.architectureFragments() ? selection.catalogue().prepareFragments(text, binding) : null;
         var seeds = fragments != null ? fragments.augmentForFragments(
                 ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT) : ranking;
-        var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)
+        var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT, text)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());
         String edition = com.taxonomy.dto.CatalogueElementOrigin.revision(binding);
         preview = preview.withCatalogueTerms(node -> selection.catalogue().catalogueOrigin(node.code(), node.taxonomyRoot(), edition),
@@ -67,7 +67,13 @@ public class PreviewRequirementUseCase {
         if (fragments == null) return preview;
         var codes = preview.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)
                 .map(CatalogueAnalysisPreview.Node::code).collect(java.util.stream.Collectors.toSet());
-        return preview.withArchitectureFragments(fragments.architectureFragments(codes, preview.relationships()));
+        preview = preview.withArchitectureFragments(fragments.architectureFragments(codes, preview.relationships()));
+        if (RetainedCataloguePreview.permitsArchitectureFragments(binding))
+            preview = preview.withOrganizationBlocks(selection.organizationBlocks().match(
+                    text, codes, selection.relationships().rejectedWithin(codes)));
+        var language = com.taxonomy.dto.AnalysisLanguage.fromLocale(
+                org.springframework.context.i18n.LocaleContextHolder.getLocale());
+        return preview.withFunctionalPreview(FunctionalDesignAnalysis.preview(text, language, preview.architectureFragments()));
     }
 
     public void prepare(Request request) {
@@ -109,7 +115,8 @@ public class PreviewRequirementUseCase {
 
     private record Selection(AnalysisModelBinding binding, Set<String> roots, RetainedCataloguePreview.Selection catalogue,
                              CataloguePreviewRelationIndex.Selection relationships, boolean publishedCheckpoint,
-                             com.taxonomy.workspace.service.WorkspaceContext workspace) { }
+                             com.taxonomy.workspace.service.WorkspaceContext workspace,
+                             AnalysisAdmissionModelPort.OrganizationBlocks organizationBlocks) { }
 
     private Selection admit(Request request) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A preview selection is required");
@@ -130,7 +137,8 @@ public class PreviewRequirementUseCase {
         try {
             var catalogue = catalogues.open(source, revision);
             var relationIndex = relationships.open(binding, catalogue.snapshots(), admitted.projectRelations());
-            return new Selection(binding, scope.taxonomyRoots().isEmpty() ? binding.rootCodes() : scope.taxonomyRoots(), catalogue, relationIndex, admitted.publishedCheckpoint(), workspace);
+            return new Selection(binding, scope.taxonomyRoots().isEmpty() ? binding.rootCodes() : scope.taxonomyRoots(), catalogue,
+                    relationIndex, admitted.publishedCheckpoint(), workspace, admitted.organizationBlocks());
         } catch (IllegalArgumentException | IllegalStateException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The retained catalogue is unavailable", unavailable);
         }

@@ -53,6 +53,9 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             columns.addAll(List.of("fragment_id", "fragment_edition", "fragment_role", "publication_title",
                     "publication_edition", "publication_locator", "publication_url", "publication_statement"));
         }
+        if (report.requirementEvidence() != null && !report.requirementEvidence().organizationBlocks().isEmpty())
+            columns.addAll(List.of("block_id", "block_version", "block_title", "block_policy", "block_target_org_id",
+                    "block_rule_org_id", "block_interface"));
         if (report.requirementEvidence() != null && report.requirementEvidence().operationalDesign() != null)
             columns.addAll(List.of("operational_review_id", "prerequisite_witness_indices_zero_based"));
         if (report.requirementEvidence() != null && !report.requirementEvidence().duties().isEmpty())
@@ -137,6 +140,29 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
                     DecisionReportLabels.forReport(report).german(), row);
         if (r == null) return;
         boolean german = DecisionReportLabels.forReport(report).german();
+        for (var block : r.organizationBlocks()) {
+            var common = Map.of("block_id", block.blockId(), "block_version", block.version(), "block_title", block.title(),
+                    "block_policy", block.policy(), "block_target_org_id", block.targetOrgId(), "block_rule_org_id", block.ruleOrgId(),
+                    "status", "SUGGESTED", "source_quote", block.evidence().exactText(),
+                    "start_utf16", Integer.toString(block.evidence().start()), "end_utf16_exclusive", Integer.toString(block.evidence().end()));
+            for (var element : block.elements()) {
+                var values = new LinkedHashMap<>(common);
+                values.put("row_kind", "organization_block_element");
+                values.put("catalogue_from", element.code());
+                values.put("kind", element.type());
+                values.put("object", element.title());
+                values.put("block_interface", Boolean.toString(element.interfaceElement()));
+                row.accept(values);
+            }
+            for (var edge : block.relations()) {
+                var values = new LinkedHashMap<>(common);
+                values.put("row_kind", "organization_block_relationship");
+                values.put("catalogue_from", edge.sourceCode());
+                values.put("relation", edge.type());
+                values.put("catalogue_to", edge.targetCode());
+                row.accept(values);
+            }
+        }
         for (var match : r.architectureFragments()) {
             var use = match.localImplementation();
             if (use != null) {

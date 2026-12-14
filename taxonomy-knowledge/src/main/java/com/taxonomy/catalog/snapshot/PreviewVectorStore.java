@@ -69,7 +69,15 @@ final class PreviewVectorStore {
                     || !java.util.Objects.equals(first.catalogueDefinition(), snapshot.catalogueDefinition()))
                 throw new IllegalArgumentException("Mixed catalogue inputs for semantic preview");
             for (var node : snapshot.nodes()) {
-                if (documents.putIfAbsent(node.code(), documentText(node)) != null)
+                String text = documentText(node);
+                var context = CatalogueSearchContext.lookup(snapshot, node);
+                if (context != null) {
+                    // Only affirmative phrasing belongs in the embedding. The document bytes below key
+                    // the cache, so a change of search vocabulary cannot reuse obsolete vectors.
+                    text = String.join(" ", context.english().aliases()) + "\n"
+                            + String.join(" ", context.german().aliases()) + "\n" + text;
+                }
+                if (documents.putIfAbsent(node.code(), text) != null)
                     throw new IllegalArgumentException("Duplicate catalogue preview document code");
             }
         }

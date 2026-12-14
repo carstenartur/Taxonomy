@@ -1,5 +1,6 @@
 package com.taxonomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 import java.text.BreakIterator;
@@ -14,8 +15,33 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
                                List<String> gaps, List<SourceSpan> unassessedSources) {
     public enum Status { PROPOSED, PARTIAL }
 
+    /** Null on historical rows where authorship cannot be established. */
+    public enum Origin { MODEL, DUTY, FRAGMENT, STATE_MATCH }
+
+    public record Derivation(Origin origin, @JsonInclude(JsonInclude.Include.NON_NULL) String fragment,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) String version) {
+        public Derivation {
+            Objects.requireNonNull(origin);
+            if (origin == Origin.FRAGMENT) {
+                if (fragment == null || !fragment.matches("[A-Z_]{1,64}") || version == null
+                        || !version.matches("c3-fragments-v[0-9]{1,5}"))
+                    throw new IllegalArgumentException("Invalid fragment identity");
+            } else if (fragment != null || version != null) {
+                throw new IllegalArgumentException("Unexpected fragment identity");
+            }
+        }
+        public Derivation(Origin origin) { this(origin, null, null); }
+        public String key() { return fragment == null ? origin.name() : fragment + "@" + version; }
+    }
+
     public record Step(String id, String actor, String role, String action, String object, String inputState,
-                       String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source) {
+                       String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Derivation derivation) {
+        public Step(String id, String actor, String role, String action, String object, String inputState,
+                String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source) {
+            this(id, actor, role, action, object, inputState, outputState, condition, kind, source, null);
+        }
+
         public Step {
             if (id == null || !id.matches("S[1-9][0-9]*") || action == null || action.isBlank())
                 throw new IllegalArgumentException("Invalid proposed function");
@@ -27,7 +53,12 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         }
     }
 
-    public record Transfer(String fromStep, String toStep, String object, String state, SourceSpan source, String reference) {
+    public record Transfer(String fromStep, String toStep, String object, String state, SourceSpan source, String reference,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Derivation derivation) {
+        public Transfer(String fromStep, String toStep, String object, String state, SourceSpan source, String reference) {
+            this(fromStep, toStep, object, state, source, reference, null);
+        }
+
         public Transfer(String fromStep, String toStep, String object, String state, SourceSpan source) {
             this(fromStep, toStep, object, state, source, "");
         }

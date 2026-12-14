@@ -38,7 +38,7 @@ final class FunctionalWorkflowBrief {
                     + " · " + (de ? "Gegenstand: " : "Object: ") + transfer.object()
                     + " · " + (de ? "Zustand: " : "State: ") + transfer.state()
                     + (!conditions.isEmpty() ? " · " + (de ? "Voraussetzung: " : "Condition: ") + conditions : "")
-                    + " · " + cite(transfer.source(), references));
+                    + attribution(transfer.derivation(), de) + " · " + cite(transfer.source(), references));
         }
         String handoffs = transfers.size() == 1
                 ? (de ? "gerichtete fachliche Übergabe" : "directed functional handoff")
@@ -109,12 +109,16 @@ final class FunctionalWorkflowBrief {
                 .collect(Collectors.joining(" / "));
     }
 
+    private static String attribution(FunctionalDesign.Derivation derivation, boolean de) {
+        return derivation == null ? "" : " · " + FunctionalDesignSections.origin(derivation, de);
+    }
+
     private static String endpoint(Step step, boolean de) {
         var identity = new ArrayList<String>();
         if (!step.actor().isBlank()) identity.add(step.actor());
         if (!step.role().isBlank() && !step.role().equals(step.actor())) identity.add(step.role());
         if (identity.isEmpty()) identity.add(de ? "Akteur offen" : "Actor unspecified");
-        return step.id() + " " + String.join(" · ", identity) + " · " + step.action();
+        return step.id() + " " + String.join(" · ", identity) + " · " + step.action() + attribution(step.derivation(), de);
     }
 
     private static String cite(SourceSpan span, Map<SourceSpan, String> references) {

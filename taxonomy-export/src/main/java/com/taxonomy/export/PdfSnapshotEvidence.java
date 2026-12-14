@@ -118,6 +118,20 @@ final class PdfSnapshotEvidence {
                     ? "Für " + coverage.withEvidence() + " von " + coverage.passages() + " erfassten Textabschnitten ist in dieser Sicht eine Auswertung zugeordnet."
                     : "In this view, " + coverage.withEvidence() + " of " + coverage.passages() + " recorded text passages have an assessment.");
         }
+        for (var block : register.organizationBlocks()) {
+            String policy = "REQUIRE".equals(block.policy()) ? lang.text("required", "vorgeschrieben")
+                    : lang.text("preferred", "bevorzugt");
+            add(result, lang.text("Published block for review", "Veröffentlichter Baustein zur Prüfung"),
+                    block.title() + " · " + block.blockId() + " · " + block.version() + " · " + block.targetOrgId() + " · " + policy);
+            result.add(new Item(lang.text("Matching requirement text", "Passende Textstelle der Anforderung"),
+                    block.evidence().exactText(), true));
+            for (var element : block.elements())
+                add(result, element.interfaceElement() ? lang.text("Interface", "Schnittstelle") : lang.text("Candidate", "Kandidat"),
+                        element.code() + " · " + element.title());
+            for (var edge : block.relations())
+                add(result, lang.text("Proposed relationship", "Vorgeschlagene Beziehung"),
+                        edge.sourceCode() + " · " + edge.type() + " → " + edge.targetCode());
+        }
         for (var match : register.architectureFragments()) {
             var use = match.localImplementation();
             if (use != null) {

@@ -35,9 +35,31 @@ FITKO, GEMMA und EIRA lassen sich als externe Referenzen zu derselben Anforderun
 
 Auch für Unternehmen gibt es öffentliche Referenzarchitekturen. IT4IT von The Open Group beschreibt das Management digitaler Produkte und Dienste über deren Lebenszyklus. BIAN gliedert Bankfunktionen in standardisierte Service Domains. Für die Entwurfsarbeit dienen beide hier als ergänzende Quellen. Die mitgelieferten Modellausschnitte stammen von FITKO und GEMMA. [IT4IT](https://help.opengroup.org/hc/en-us/articles/32119769776402-The-IT4IT-Certification-Program) · [BIAN Service Landscape](https://bian.org/deliverables/service-landscape/)
 
-## Grenze der ersten Umsetzung
+## Veröffentlichte Teilarchitekturen
 
-Die Funktion deckt bevorzugte **vorhandene Elemente** der ausgewählten Architektur für die vorhandenen Musterfamilien ab. Ein eigenständig versionierter Bausteinkatalog für mehrere Repositories bräuchte zusätzlich einen Veröffentlichungsvorgang, Leserechte für die konsumierende Organisation, eine konkrete freigegebene Version und ein Verfahren zur Übernahme von Aktualisierungen. Eine künftige Instanziierung ganzer Teilgraphen müsste die enthaltenen Elemente, zu bindenden Schnittstellen und vorgeschlagenen Beziehungen gemeinsam zur Prüfung vorlegen. Verbindliche Vorgaben und Ausschlüsse hätten eine andere Wirkung als die hier gespeicherte Präferenz und müssten ausdrücklich als solche beschlossen werden.
+Zusätzlich zum Verweis auf ein bevorzugtes Einzelelement kann die Analyse einen bereits veröffentlichten Teilgraphen des ausgewählten Modells vorschlagen. Das funktioniert in der Vorschau und bei der Kandidatenprüfung mit Beziehungen. Für die Suche sind eine Zielorganisation, die Freigabe zur Bausteinprüfung und eine ausdrückliche Regel für diese Veröffentlichung in derselben Architektur erforderlich. Die nächstgelegene Organisationsregel gilt. `EXCLUDE` schließt den Vorschlag aus. `REQUIRE` hat Vorrang vor `PREFER`. Die Erfüllung einer Vorgabe muss der Architekt prüfen.
+
+Die Auswahl setzt mindestens zwei gemeinsame Suchwörter in einer positiv formulierten Textpassage voraus. Eines davon muss auch in einem Baustein- oder Elementtitel vorkommen. Für jeden Endpunkt muss eine eindeutige Katalog-UUID vorliegen. Sämtliche Knoten müssen zur aktuellen Kandidatenmenge und zum ausgewählten Modellierungsumfang gehören. Ein ausgeschlossener Beziehungstyp, eine abgelehnte Beziehung oder eine unzulässige Richtung verhindert die Übernahme des Vorschlags. Das gilt auch bei einem Teilumfang, in dem ein Endpunkt fehlt.
+
+Eine Analyse berücksichtigt bis zu drei Vorschläge mit jeweils höchstens acht Elementen und zwölf Beziehungen. Größere Veröffentlichungen werden ausgelassen. Die Auswahl wird zusammen mit der Ausgaberichtung der Beziehungen, dem Versionsbezug, den Schnittstellen und der Belegstelle gespeichert. Der fachliche Entwurf erhält als Prüfhinweise nur die Regelart und die Katalogkennungen und Beziehungen der passenden Teilgraphen. Lokale Titel und Organisationskennungen bleiben aus diesen Hinweisen heraus. Die Installation eines Bausteins bleibt eine gesonderte Entscheidung im Editor. Andere Repositories werden dabei nicht durchsucht.
+
+## Ausgangspunkt für einen Notfallarbeitsplatz
+
+Ein geprüftes ArchiMate-Istmodell der Organisation ist eine gute Grundlage für die Bestandsaufnahme. Für das technische Mapping in Taxonomy bleibt C3 geeignet. Der [ArchiMate-Import](../dev/ARCHIMATE_IMPORT_SAFETY.md) ordnet Elemente zu und kann zulässige Beziehungen übernehmen. Er erzeugt keine vollständig editierbare Kopie aller Sichten und keine Freigaben als lokale Bausteine. Zuerst die Importvorschau und die nicht zugeordneten Endpunkte prüfen. Anschließend die benötigten Teilgraphen im gewählten Modell mit eindeutigen Katalogverweisen veröffentlichen und für die Zielorganisation festlegen.
+
+Im Eingabebereich **Wiederverwendbare C3-Teilarchitekturen prüfen** wählen. Für die funktionale Sicht kommen insbesondere Nutzeranwendungen (UA) und Kerndienste (CR) infrage. Für die Ablauf- und Plansicht zusätzlich Geschäftsprozesse (BP) und Informationsprodukte (IP) wählen. Die strikte ADMBw-Vorgabe unterdrückt diese Bausteinvorschläge.
+
+| Muster | Prüfauftrag | Editierbares Referenzmodell |
+|---|---|---|
+| Zugang bei Ausfall | Welche unabhängigen Zugangswege und Berechtigungsprüfungen stehen zur Verfügung? | [CONTINUITY_ACCESS.xml](../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v5/CONTINUITY_ACCESS.xml) |
+| Geschützte Zusammenarbeit | Welche Nachrichten und gemeinsamen Dokumente dürfen die Beteiligten austauschen und ändern? | [PROTECTED_COLLABORATION.xml](../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v5/PROTECTED_COLLABORATION.xml) |
+| Aktivierung und Rückkehr | Wer entscheidet über die Aktivierung und wann ist die Rückkehr freigegeben? | [SERVICE_RECOVERY.xml](../../taxonomy-app/src/main/resources/static/architecture-fragments/c3-fragments-v5/SERVICE_RECOVERY.xml) |
+
+Die Vorschau erstellt für explizit angeforderte Aktionen einen unbestätigten Ablauf aus Bausteinen. Die Beziehungen im Katalog allein begründen keine fachliche Übergabe. Die Detailanalyse kann bei einem eindeutigen Gegenstand und Zustand in derselben Passage fehlende Übergaben zwischen Modellschritten vorschlagen. Die Oberfläche und die Empfängerdokumente unterscheiden Sprachmodell, wiederverwendetes Muster, bereits ermittelte Anforderung und Zustandsabgleich. Historische Schritte ohne Herkunft bleiben dabei unverändert. Eine Passage bleibt fachlich offen, solange lediglich ein Baustein erkannt wurde.
+
+Die [hybride Suche](../testing/local-onnx-multilingual-retrieval.md) kann mit einem vor Ort bereitgestellten Modell laufen. Dafür `TAXONOMY_EMBEDDING_ENABLED=true` und `TAXONOMY_EMBEDDING_MODEL_DIR` setzen. `TAXONOMY_EMBEDDING_ALLOW_DOWNLOAD=false` vermeidet Laufzeitdownloads. Bis die Vektoren bereit sind, bleibt die Vorschau lexikalisch. Die Anzeige des Suchverfahrens prüfen. Der [Redaktionsablauf](../dev/CATALOGUE_SEARCH_CONTEXT.md) erklärt, wie neue Suchwörter und Gegenbeispiele vor der Auslieferung geprüft werden.
+
+Bei einem realen Einsatz müssen die Abhängigkeiten des lokalen Betriebs mit den eingelesenen Daten abgeglichen werden. Die [openDesk-Betriebsdokumentation](https://docs.opendesk.eu/operations/architecture/) beschreibt die Rolle der Identitätsdienste. Der [BSI-Standard 200-4](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/BSI_Standards/standard_200_4.pdf?__blob=publicationFile&v=8) hilft bei der fachlichen Prüfung von Notbetrieb und Wiederherstellung. Ein vorgeschlagenes Muster belegt weder die Unabhängigkeit von der primären IT noch erfolgreiche Wiederanlauftests.
 
 ## Prüfung im Projekt
 

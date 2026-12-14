@@ -81,7 +81,16 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
             questions:[{de:'Welche Metadaten sind verpflichtend?',en:'Which metadata are mandatory?'}]},
         {id:'PROCUREMENT_AWARD',version:'c3-fragments-v3',status:'PROFILE_SUPPRESSED',roles:[],candidates:[]},
         {id:'RESOURCE_BOOKING',version:'c3-fragments-v2',status:'EXCLUDED',roles:[],candidates:[]},
+        {id:'SERVICE_RECOVERY',version:'c3-fragments-v5',status:'SUGGESTED',roles:[],candidates:[]},
+        {id:'BACKGROUND_JOB',version:'c3-fragments-v5',status:'SUGGESTED',roles:[],candidates:[]},
+        {id:'ARCHIVE_TRANSFER',version:'c3-fragments-v5',status:'SUGGESTED',roles:[],candidates:[]},
+        {id:'CONTINUITY_ACCESS',version:'c3-fragments-v4',status:'SUGGESTED',roles:[],candidates:[]},
         {id:'WAITLIST_OFFER',version:'c3-administrative-fragments-v1',status:'SUGGESTED',roles:[],candidates:[]}]};
+    const evidence = {start:offset,end:offset+quotation.length,exactText:quotation};
+    data.organizationBlocks=[{title:'<local>',version:'3',targetOrgId:'city',ruleOrgId:'region',policy:'REQUIRE',
+        evidence,elements:[{code:'CR-1065',title:'Workflow'}],relations:[{sourceCode:'UA-1',type:'USES',targetCode:'CR-1065'}]}];
+    data.functionalPreview={steps:[{id:'S1',action:'Produce',source:evidence},{id:'S2',action:'Receive',source:evidence}],
+        transfers:[{fromStep:'S1',toStep:'S2',state:'sent'}]};
     const window = {location:{hash:'#analyze'}, TaxonomyI18n:{t:key=>key,resolveUrl:path=>'/tenant' + path},
         TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>({analysisExecutionAllowed:true})},
         TaxonomyAnalysisScope:{read:()=>({taxonomyRoots:['CR'],architectureFragments:checkbox.checked})},
@@ -100,9 +109,16 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     const headings = region.querySelectorAll('summary').map(n => n.textContent);
     assert.match(headings[0], /APPLICATION_DECISION.*SUGGESTED/);
     assert.match(headings[1], /DATA_CATALOGUE.*SUGGESTED/);
+    assert.ok(headings.includes('<local> · 3'));
+    assert.ok(headings.includes('analysis.preview.fragments.workflow'));
+    assert.ok(region.querySelectorAll('li').some(n => n.textContent === 'UA-1 → USES → CR-1065'));
+    assert.ok(region.querySelectorAll('div').some(n => n.textContent === 'sent → Receive'));
     const downloads = f.all.filter(n => n.tagName === 'a' && n.download);
-    assert.equal(downloads.length, 2, 'Downloads require a suggested match and a shipped model for that edition');
+    assert.equal(downloads.length, 5, 'Downloads require a suggested match and a shipped model for that edition');
     assert.equal(downloads[1].href, '/tenant/architecture-fragments/c3-fragments-v3/DATA_CATALOGUE.xml');
+    assert.equal(downloads[2].href, '/tenant/architecture-fragments/c3-fragments-v5/SERVICE_RECOVERY.xml');
+    assert.equal(downloads[3].href, '/tenant/architecture-fragments/c3-fragments-v4/BACKGROUND_JOB.xml');
+    assert.equal(downloads[4].href, '/tenant/architecture-fragments/c3-fragments-v3/ARCHIVE_TRANSFER.xml');
     const sources = region.querySelectorAll('a').filter(a => a.href === 'https://www.w3.org/TR/vocab-dcat-3/');
     assert.equal(sources.length,1);
     assert.match(sources[0].textContent,/DCAT · 3 · § 6/);

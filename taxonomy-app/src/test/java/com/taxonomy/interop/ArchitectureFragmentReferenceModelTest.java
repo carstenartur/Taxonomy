@@ -24,16 +24,20 @@ class ArchitectureFragmentReferenceModelTest {
         var codec = new ArchiMateExchangeCodec();
         var allIdentifiers = new HashSet<String>();
         // Counts form an independent inventory for the editable exchange views.
-        Map<String, List<Integer>> inventory = Map.of(
-                "APPLICATION_DECISION", List.of(4, 3), "EVIDENCE_ASSIGNMENT", List.of(4, 4),
-                "WAITLIST_OFFER", List.of(4, 3), "RESOURCE_BOOKING", List.of(4, 3),
-                "ARCHIVE_TRANSFER", List.of(10, 10), "PROCUREMENT_AWARD", List.of(9, 10),
-                "DATA_CATALOGUE", List.of(6, 5), "ATTRIBUTE_ACCESS_DECISION", List.of(7, 6),
-                "BACKGROUND_JOB", List.of(5, 5));
+        Map<String, List<Integer>> inventory = Map.ofEntries(
+                Map.entry("APPLICATION_DECISION", List.of(4, 3)), Map.entry("EVIDENCE_ASSIGNMENT", List.of(4, 4)),
+                Map.entry("WAITLIST_OFFER", List.of(4, 3)), Map.entry("RESOURCE_BOOKING", List.of(4, 3)),
+                Map.entry("ARCHIVE_TRANSFER", List.of(10, 10)), Map.entry("PROCUREMENT_AWARD", List.of(9, 10)),
+                Map.entry("DATA_CATALOGUE", List.of(6, 5)), Map.entry("ATTRIBUTE_ACCESS_DECISION", List.of(7, 6)),
+                Map.entry("BACKGROUND_JOB", List.of(5, 5)), Map.entry("CONTINUITY_ACCESS", List.of(7, 7)),
+                Map.entry("PROTECTED_COLLABORATION", List.of(6, 5)), Map.entry("SERVICE_RECOVERY", List.of(10, 10)));
         assertThat(inventory.keySet()).isEqualTo(ArchitectureFragmentMatch.CURRENT_IDS);
         for (var fragment : ArchitectureFragmentMatch.CURRENT_IDS) {
-            var edition = List.of("PROCUREMENT_AWARD", "BACKGROUND_JOB").contains(fragment)
-                    ? ArchitectureFragmentMatch.VERSION : "c3-fragments-v3";
+            var edition = switch (fragment) {
+                case "CONTINUITY_ACCESS", "PROTECTED_COLLABORATION", "SERVICE_RECOVERY" -> ArchitectureFragmentMatch.VERSION;
+                case "PROCUREMENT_AWARD", "BACKGROUND_JOB" -> "c3-fragments-v4";
+                default -> "c3-fragments-v3";
+            };
             var path = "/static/architecture-fragments/" + edition + "/" + fragment + ".xml";
             try (var input = getClass().getResourceAsStream(path)) {
                 assertThat(input).as(path).isNotNull();

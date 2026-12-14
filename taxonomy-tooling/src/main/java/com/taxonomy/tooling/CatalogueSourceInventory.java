@@ -66,6 +66,10 @@ final class CatalogueSourceInventory {
                     if (!sheet.headers().contains("Description"))
                         throw new IllegalArgumentException("Missing Description on sheet " + name);
                     entry.put("Description", row.get("Description"));
+                    for (String translation : List.of("Title DE", "Description DE")) {
+                        if (row.get(translation) != null && !row.get(translation).isBlank())
+                            entry.put(translation, row.get(translation));
+                    }
                 }
                 entries.add(entry);
 

@@ -25,12 +25,15 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
             List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships) {
         this(id, version, status, roles, candidates, recordedRelationships, List.of(), List.of(), List.of());
     }
-    public static final String VERSION = "c3-fragments-v4";
+    public static final String VERSION = "c3-fragments-v5";
     private static final Set<String> V1_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER");
     private static final Set<String> V2_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER", "RESOURCE_BOOKING");
     private static final Set<String> V3_SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE", "ATTRIBUTE_ACCESS_DECISION");
-    public static final Set<String> SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE",
-            "ATTRIBUTE_ACCESS_DECISION", "BACKGROUND_JOB");
+    private static final Set<String> V4_SOURCE_IDS = java.util.stream.Stream.concat(V3_SOURCE_IDS.stream(),
+            java.util.stream.Stream.of("BACKGROUND_JOB")).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    public static final Set<String> SOURCE_IDS = java.util.stream.Stream.concat(V4_SOURCE_IDS.stream(),
+            java.util.stream.Stream.of("CONTINUITY_ACCESS", "PROTECTED_COLLABORATION", "SERVICE_RECOVERY"))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
     public static final Set<String> CURRENT_IDS = java.util.stream.Stream.concat(V2_IDS.stream(), SOURCE_IDS.stream())
             .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
@@ -99,6 +102,7 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
     public ArchitectureFragmentMatch {
         Objects.requireNonNull(status);
         boolean known = VERSION.equals(version) && CURRENT_IDS.contains(id)
+                || "c3-fragments-v4".equals(version) && (V2_IDS.contains(id) || V4_SOURCE_IDS.contains(id))
                 || "c3-fragments-v3".equals(version) && (V2_IDS.contains(id) || V3_SOURCE_IDS.contains(id))
                 || "c3-fragments-v2".equals(version) && V2_IDS.contains(id)
                 || "c3-administrative-fragments-v1".equals(version) && V1_IDS.contains(id);
@@ -110,10 +114,11 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         references = references == null ? List.of() : List.copyOf(references);
         checks = checks == null ? List.of() : List.copyOf(checks);
         questions = questions == null ? List.of() : List.copyOf(questions);
-        if (localImplementation != null && (!VERSION.equals(version) || status != Status.SUGGESTED || candidates.isEmpty()))
+        boolean workflowEdition = VERSION.equals(version) || "c3-fragments-v4".equals(version);
+        if (localImplementation != null && (!workflowEdition || status != Status.SUGGESTED || candidates.isEmpty()))
             throw new IllegalArgumentException("A local implementation requires a supported fragment with admitted candidates");
-        boolean sourceEdition = VERSION.equals(version) || "c3-fragments-v3".equals(version);
-        if (!VERSION.equals(version) && roles.stream().anyMatch(r -> r.reviewRole() != null))
+        boolean sourceEdition = workflowEdition || "c3-fragments-v3".equals(version);
+        if (!workflowEdition && roles.stream().anyMatch(r -> r.reviewRole() != null))
             throw new IllegalArgumentException("Historical roles do not carry source workflow steps");
         if (!sourceEdition && candidates.stream().anyMatch(b -> b.catalogueState() != null))
             throw new IllegalArgumentException("Historical fragment bindings do not carry a catalogue state");

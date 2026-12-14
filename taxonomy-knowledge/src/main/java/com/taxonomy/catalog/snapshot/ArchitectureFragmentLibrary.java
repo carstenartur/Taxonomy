@@ -21,9 +21,9 @@ final class ArchitectureFragmentLibrary {
     record Lead(ArchitectureFragmentCatalogue.Definition definition, List<Role> roles) {}
 
     private static final Pattern BEFORE_NEGATION = Pattern.compile(
-            "(?iuU)\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|no|not|without|never)\\s+(?:[\\p{L}-]+\\s+){0,3}$");
+            "(?iuU)\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|no|not|without|never|cannot|can't|can’t)\\s+(?:[\\p{L}-]+\\s+){0,3}$");
     private static final Pattern AFTER_NEGATION = Pattern.compile(
-            "(?iuU)^\\s+(?:(?:ist|sind|wird|werden|darf|soll|erfolgt|findet|erfolgen|is|are|must|does|shall)\\s+)?(?:entfällt|widerrufen|zurückgezogen|gestrichen|ausgeschlossen|untersagt|nicht|not|withdrawn|revoked|forbidden|prohibited)\\b");
+            "(?iuU)^\\s+(?:(?:ist|sind|wird|werden|bleibt|darf|soll|erfolgt|findet|erfolgen|is|are|must|does|shall)\\s+)?(?:entfällt|widerrufen|zurückgezogen|gestrichen|ausgeschlossen|untersagt|nicht|not|withdrawn|revoked|forbidden|prohibited|excluded|out of scope)\\b");
 
     // A prohibition on what a job or result may do does not exclude the entity itself.
     private static final Pattern ENTITY_BEFORE_NEGATION = Pattern.compile(
@@ -36,15 +36,16 @@ final class ArchitectureFragmentLibrary {
                     + "nicht (?:angenommen|angelegt|erstellt|verarbeitet|zugelassen|vorgesehen|erforderlich|verfügbar))\\b");
 
     private static final Pattern UNRESOLVED = Pattern.compile(
-            "(?iuU)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b");
+            "(?iuU)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b"
+                    + "|^\\s*(?:soll(?:en)?|kann|können|darf|dürfen|wird|werden|ist|sind|should|shall|can|may|will|is|are)\\b[^?]*\\?$");
 
-    /** Reserve bounded candidate slots for evidenced roles that local search missed, before expanding recorded relations. */
+    /** Reserve bounded slots for evidenced roles before expanding recorded relations. */
     static Ranking augment(List<ArchitectureFragmentMatch> matches, RetainedCataloguePreview.Selection selection,
             Ranking ranking, Set<String> roots, int perRoot) {
         if (matches.isEmpty()) return ranking;
         var existing = new LinkedHashMap<String,Node>();
         ranking.nodes().forEach(n -> existing.put(n.code(), n));
-        var additions = new LinkedHashMap<String,Node>();
+        var bound = new LinkedHashMap<String,Node>();
         var explicit = new LinkedHashMap<String,Node>();
         var preferred = new LinkedHashMap<String,Node>();
         for (var match : matches) {
@@ -56,17 +57,17 @@ final class ArchitectureFragmentLibrary {
                 var target = selection.node(code);
                 if (!roots.contains(target.taxonomyRoot()) || !selection.architectureCandidate(code)) continue;
                 Node found = existing.get(code);
-                if (workflowRoles.contains(binding.role()) || match.localImplementation() != null) {
-                    var destination = workflowRoles.contains(binding.role()) ? explicit : preferred;
-                    destination.putIfAbsent(code, found != null && found.architectureCandidate() ? found : project(target, true));
-                } else if (found == null || !found.architectureCandidate())
-                    additions.putIfAbsent(code, project(target, true));
+                // A newly added peer must not evict an already-ranked binding at the per-root limit.
+                // Keep direct matches and their original scores intact.
+                var destination = workflowRoles.contains(binding.role()) ? explicit
+                        : match.localImplementation() != null ? preferred : bound;
+                destination.putIfAbsent(code, found != null && found.architectureCandidate() ? found : project(target, true));
             }
         }
-        if (additions.isEmpty() && explicit.isEmpty() && preferred.isEmpty()) return ranking;
+        if (bound.isEmpty() && explicit.isEmpty() && preferred.isEmpty()) return ranking;
         var ordered = new ArrayList<>(explicit.values());
         ordered.addAll(preferred.values());
-        ordered.addAll(additions.values());
+        ordered.addAll(bound.values());
         ranking.nodes().stream().filter(Node::architectureCandidate).forEach(ordered::add);
         var counts = new HashMap<String, Integer>();
         var selected = new LinkedHashMap<String, Node>();

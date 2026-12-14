@@ -46,7 +46,7 @@ public class CataloguePreviewRelationIndex {
     private record Endpoint(String root, String uuid) { }
     private record CatalogueEdges(CatalogueDefinition definition, Map<String, Endpoint> endpoints,
                                   Map<String, List<Relationship>> adjacency, Set<EdgeKey> recorded,
-                                  Map<String, RootCatalogueSnapshot.Node> nodes) { }
+                                  Map<String, RootCatalogueSnapshot.Node> nodes, CatalogueSearchContext context) { }
     private record ProjectEdges(Map<String, List<Relationship>> adjacency, Set<EdgeKey> overrides, Set<EdgeKey> rejections) { }
 
     public record ProjectRelation(Relationship relationship, String sourceRoot, String targetRoot,
@@ -119,7 +119,8 @@ public class CataloguePreviewRelationIndex {
                 .collect(Collectors.toUnmodifiableMap(RootCatalogueSnapshot.Node::code,
                         node -> new Endpoint(node.taxonomyRoot(), catalogueUuid(node.uuid()))));
         var edges = official.stream().filter(edge -> valid(edge, endpoints, definition)).toList();
-        return new CatalogueEdges(definition, endpoints, adjacency(edges), recordedKeys(edges), Map.copyOf(nodes));
+        return new CatalogueEdges(definition, endpoints, adjacency(edges), recordedKeys(edges), Map.copyOf(nodes),
+                new CatalogueSearchContext(roots));
     }
 
     private static ProjectEdges buildProject(Map<String, Endpoint> endpoints, List<ProjectRelation> recorded,
@@ -186,6 +187,13 @@ public class CataloguePreviewRelationIndex {
 
         /** Project decisions, retained endpoint identities and profile direction are checked before either endpoint is added. */
         public Ranking expand(Ranking ranking, Set<String> selectedRoots, int limitPerRoot) {
+            return expand(ranking, selectedRoots, limitPerRoot, null);
+        }
+
+        /** Recheck the complete requirement, including exclusions outside a sampled passage. */
+        public Ranking expand(Ranking ranking, Set<String> selectedRoots, int limitPerRoot, String original) {
+            var evidence = catalogue.context().match(original);
+            ranking = CatalogueCandidateExpansion.exclude(ranking, evidence.excluded(), catalogue.nodes());
             var direct = ranking.nodes().stream().filter(Node::architectureCandidate)
                     .filter(node -> inScope(node.code(), selectedRoots)).limit(CandidateCohort.MAX_CANDIDATES).toList();
             var seeds = direct.stream().map(Node::code).collect(Collectors.toUnmodifiableSet());
@@ -198,6 +206,10 @@ public class CataloguePreviewRelationIndex {
                 allowed = graph.hypotheses().stream()
                         .filter(h -> seeds.contains(h.sourceCode()) || seeds.contains(h.targetCode()))
                         .filter(h -> inScope(h.sourceCode(), selectedRoots) && inScope(h.targetCode(), selectedRoots))
+                        .filter(h -> !evidence.excluded().contains(h.sourceCode()) && !evidence.excluded().contains(h.targetCode()))
+                        // Selecting a service does not justify introducing every consumer of that service.
+                        .filter(h -> original == null || seeds.contains(h.sourceCode()) || evidence.supported().contains(h.sourceCode())
+                                || !("USES".equals(h.relationType()) || "DEPENDS_ON".equals(h.relationType())))
                         .filter(this::permittedHypothesis).toList();
             }
             if (allowed.isEmpty() && PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE.equals(graph.modelFingerprint())) {

@@ -43,6 +43,8 @@ class NativeReferencePortfolioSessionTest {
     private boolean candidateReview;
     private boolean architectureFragments;
     private int maxSlices;
+    private String expectedModelCommit;
+    private Long expectedModelRevision;
 
     @Test
     void captureTwoReviewedRequirementVersions() throws Exception {
@@ -50,6 +52,9 @@ class NativeReferencePortfolioSessionTest {
         boolean singleVersion = Boolean.getBoolean("taxonomy.reference.singleVersion");
         candidateReview = Boolean.getBoolean("taxonomy.reference.candidateReview");
         architectureFragments = Boolean.getBoolean("taxonomy.reference.architectureFragments");
+        expectedModelCommit = System.getProperty("taxonomy.reference.expectedModelCommit");
+        String modelRevision = System.getProperty("taxonomy.reference.expectedModelRevision");
+        expectedModelRevision = modelRevision == null ? null : Long.valueOf(modelRevision);
         maxSlices = sliceLimit(System.getProperty("taxonomy.reference.maxSlices"), singleVersion);
         String original = Files.readString(Path.of(setting("source")), StandardCharsets.UTF_8);
         assertThat(caseId).matches("[A-Za-z0-9_-]{1,32}");
@@ -83,7 +88,8 @@ class NativeReferencePortfolioSessionTest {
         assertThat(current.required("text").asString()).isEqualTo(source);
         long version = current.required("id").asLong(), started = System.nanoTime();
         Instant start = Instant.now();
-        var request = analysisRequest(version, candidateReview, architectureFragments, System.getProperty("taxonomy.reference.roots"));
+        var request = analysisRequest(version, candidateReview, architectureFragments,
+                System.getProperty("taxonomy.reference.roots"), expectedModelCommit, expectedModelRevision);
         save(dir.resolve("analysis-request.json"), request);
         var job = post(requirement + "/analyses", request, null, 202);
         save(dir.resolve("admission.json"),job);
@@ -110,6 +116,12 @@ class NativeReferencePortfolioSessionTest {
             assertThat(snapshot.at("/summary/requirementVersionId").asLong()).isEqualTo(version);
             assertThat(snapshot.at("/summary/modelName").asString()).isEqualTo(model);
             assertThat(snapshot.at("/analysis/requirementEvidence/sourceSha256").asString()).isEqualTo(digest(source));
+            if (expectedModelCommit != null)
+                assertThat(snapshot.at("/analysis/modelBinding/commit").asString()).isEqualTo(expectedModelCommit);
+            if (expectedModelRevision != null) {
+                assertThat(snapshot.at("/analysis/modelBinding/semanticRevision").isIntegralNumber()).isTrue();
+                assertThat(snapshot.at("/analysis/modelBinding/semanticRevision").asLong()).isEqualTo(expectedModelRevision.longValue());
+            }
             save(slice.resolve("snapshot.json"),snapshot);
             var observation=JSON.createObjectNode().put("at",Instant.now().toString()).put("start",start.toString())
                     .put("seconds",Duration.ofNanos(System.nanoTime()-started).toMillis()/1000d).put("caseId",caseId)
@@ -163,6 +175,14 @@ class NativeReferencePortfolioSessionTest {
 
     static Map<String,Object> analysisRequest(long version, boolean candidateReview, boolean architectureFragments,
             String configuredRoots) {
+        return analysisRequest(version, candidateReview, architectureFragments, configuredRoots, null, null);
+    }
+
+    static Map<String,Object> analysisRequest(long version, boolean candidateReview, boolean architectureFragments,
+            String configuredRoots, String expectedCommit, Long expectedRevision) {
+        if (expectedCommit != null && !expectedCommit.matches("[0-9a-f]{40}")
+                || expectedRevision != null && expectedRevision < 0)
+            throw new IllegalArgumentException("Select an exact architecture commit or nonnegative semantic revision");
         List<String> roots = candidateReview ? List.of("BP", "IP", "UA") : List.of();
         if (configuredRoots != null) {
             roots = java.util.Arrays.stream(configuredRoots.split(",", -1)).map(String::strip).toList();
@@ -178,9 +198,12 @@ class NativeReferencePortfolioSessionTest {
         if (candidateReview) {
             request.put("candidateReview",true);
         }
-        if (candidateReview || architectureFragments || configuredRoots != null) {
-            request.put("model", Map.of("scope", Map.of("taxonomyRoots", roots,
-                    "mode", "FULL", "architectureFragments", architectureFragments)));
+        if (candidateReview || architectureFragments || configuredRoots != null || expectedCommit != null || expectedRevision != null) {
+            var selection = new LinkedHashMap<String,Object>();
+            selection.put("scope", Map.of("taxonomyRoots", roots, "mode", "FULL", "architectureFragments", architectureFragments));
+            if (expectedCommit != null) selection.put("expectedCommit", expectedCommit);
+            if (expectedRevision != null) selection.put("expectedSemanticRevision", expectedRevision);
+            request.put("model", selection);
         }
         return request;
     }

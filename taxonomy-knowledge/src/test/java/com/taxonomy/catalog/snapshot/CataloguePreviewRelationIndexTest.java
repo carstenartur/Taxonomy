@@ -163,6 +163,29 @@ class CataloguePreviewRelationIndexTest {
         assertThat(json.readValue(saved, com.taxonomy.dto.CandidateCohort.class)).isEqualTo(captured);
     }
 
+    @Test
+    void serviceAloneDoesNotSuggestEveryApplicationThatCouldUseIt() {
+        var roots = roots(SOURCE);
+        var store = mock(CatalogueRelationPreparationStore.class);
+        var uses = prepared("use", "UA-1", "CR-1", "USES");
+        var graph = new PreparedRelationGraph("prep", REVISION, "definition", "model", "policy", true, List.of(uses));
+        when(store.readCurrent(roots, Set.of("CR-1"))).thenReturn(Optional.of(graph));
+        when(store.readCurrent(roots, Set.of("CR-1", "UA-1"))).thenReturn(Optional.of(graph));
+        var selection = new CataloguePreviewRelationIndex(archives, store)
+                .open(binding(SOURCE, "c", Set.of(), List.of()), roots, List.of());
+        var service = match("CR-1", "CR");
+        var app = match("UA-1", "UA");
+        var serviceOnly = new com.taxonomy.dto.CatalogueAnalysisPreview.Ranking(
+                "CATALOGUE_LEXICAL", List.of(service), List.of());
+        var result = selection.expand(serviceOnly, Set.of("CR", "UA"), 12, "A shared authentication service");
+        assertThat(result.preparedFocus().hypotheses()).isEmpty();
+        assertThat(result.nodes()).extracting(Node::code).doesNotContain("UA-1");
+        var both = new com.taxonomy.dto.CatalogueAnalysisPreview.Ranking(
+                "CATALOGUE_LEXICAL", List.of(service, app), List.of());
+        var relevant = selection.expand(both, Set.of("CR", "UA"), 12, "The application authenticates users");
+        assertThat(relevant.preparedFocus().hypotheses()).containsExactly(uses);
+    }
+
     private static PreparedRelationGraph.Hypothesis prepared(String id, String source, String target, String type) {
         return new PreparedRelationGraph.Hypothesis(id, source, null, target, null, type,
                 List.of(new PreparedRelationGraph.Evidence(source, "nameEn", source),

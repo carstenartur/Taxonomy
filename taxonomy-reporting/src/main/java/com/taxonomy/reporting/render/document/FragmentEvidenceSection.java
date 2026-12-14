@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.OrganizationBlockMatch;
 import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 import org.springframework.web.util.HtmlUtils;
@@ -32,12 +33,30 @@ final class FragmentEvidenceSection {
     }
 
     static List<Fragment> project(RequirementEvidenceRegister register, boolean german) {
-        if (register == null || register.architectureFragments().isEmpty()) return List.of();
+        if (register == null || register.architectureFragments().isEmpty() && register.organizationBlocks().isEmpty()) return List.of();
         var labels = bundle(german);
         var steps = register.getWorkflowSteps();
-        return register.architectureFragments().stream()
+        var sections = new ArrayList<Fragment>();
+        register.organizationBlocks().forEach(block -> sections.add(suggestion(block, labels)));
+        register.architectureFragments().stream()
                 .sorted(java.util.Comparator.comparing(match -> match.status() != ArchitectureFragmentMatch.Status.SUGGESTED))
-                .map(match -> fragment(match, labels, german, steps, register.operationalDesign())).toList();
+                .map(match -> fragment(match, labels, german, steps, register.operationalDesign())).forEach(sections::add);
+        return List.copyOf(sections);
+    }
+
+    private static Fragment suggestion(OrganizationBlockMatch block, ResourceBundle labels) {
+        var groups = new ArrayList<Group>();
+        add(groups, labels, "org.policy", List.of(
+                new Entry(block.title() + " · " + block.blockId() + " · " + block.version()),
+                new Entry(java.text.MessageFormat.format(label(labels, "org." + block.policy()), block.targetOrgId(), block.ruleOrgId()))));
+        var evidence = block.evidence();
+        add(groups, labels, "org.match", List.of(new Entry("[" + evidence.start() + ", " + evidence.end() + ") “"
+                + evidence.exactText() + "”")));
+        add(groups, labels, "catalogue", block.elements().stream().map(element -> new Entry(
+                element.code() + " · " + element.title() + (element.interfaceElement() ? " · " + label(labels, "org.interface") : ""))).toList());
+        add(groups, labels, "org.edges", block.relations().stream().map(edge ->
+                new Entry(edge.sourceCode() + " · " + edge.type() + " → " + edge.targetCode())).toList());
+        return new Fragment(label(labels, "org.heading"), List.copyOf(groups));
     }
 
     private static String decisionForm(RequirementEvidenceRegister.WorkflowStep step, com.taxonomy.dto.ProcurementWorkflowDesign design,

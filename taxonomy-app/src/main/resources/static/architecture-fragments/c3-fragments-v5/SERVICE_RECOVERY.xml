@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.opengroup.org/xsd/archimate/3.0/" identifier="id-taxonomy-ref-service-recovery-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Freigaben beim Wechsel zwischen Notbetrieb und Normalbetrieb</name>
+  <name xml:lang="en">Approvals for contingency activation and return to normal operations</name>
+  <documentation xml:lang="de">Vorgeschlagene Rollenteilung und Prüfpunkte in Anlehnung an NIST SP 800-34 Rev. 1, Abschnitte 4.2 bis 4.4. Die konkrete Zuständigkeit und die Freigabekriterien sind projektspezifisch.</documentation>
+  <documentation xml:lang="en">Proposed roles and checkpoints informed by NIST SP 800-34 Rev. 1, sections 4.2 to 4.4. Each project determines who is responsible and which approval criteria apply.</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-service-recovery-authority" xsi:type="BusinessRole">
+      <name xml:lang="de">Einsatzleitung</name>
+      <name xml:lang="en">Incident manager</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-operator" xsi:type="BusinessRole">
+      <name xml:lang="de">Betriebsteam</name>
+      <name xml:lang="en">Operations team</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-reviewer" xsi:type="BusinessRole">
+      <name xml:lang="de">Fachverantwortliche</name>
+      <name xml:lang="en">Business owner</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-owner" xsi:type="BusinessRole">
+      <name xml:lang="de">Betriebsleitung</name>
+      <name xml:lang="en">Operations manager</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-decide" xsi:type="BusinessProcess">
+      <name xml:lang="de">Über Auslösung entscheiden</name>
+      <name xml:lang="en">Decide whether to invoke the plan</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-activate" xsi:type="BusinessProcess">
+      <name xml:lang="de">Notbetrieb aktivieren</name>
+      <name xml:lang="en">Activate contingency mode</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-validate" xsi:type="BusinessProcess">
+      <name xml:lang="de">Wiederherstellung prüfen</name>
+      <name xml:lang="en">Validate recovery</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-return" xsi:type="BusinessProcess">
+      <name xml:lang="de">Rückkehr in den Normalbetrieb freigeben</name>
+      <name xml:lang="en">Approve return to normal operations</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-plan" xsi:type="BusinessObject">
+      <name xml:lang="de">Notfallplan mit Auslösern</name>
+      <name xml:lang="en">Contingency plan and triggers</name>
+    </element>
+    <element identifier="id-taxonomy-ref-service-recovery-record" xsi:type="BusinessObject">
+      <name xml:lang="de">Prüfergebnis zum Wiederanlauf</name>
+      <name xml:lang="en">Recovery validation record</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-authority-decide" source="id-taxonomy-ref-service-recovery-authority" target="id-taxonomy-ref-service-recovery-decide" xsi:type="Assignment"/>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-operator-activate" source="id-taxonomy-ref-service-recovery-operator" target="id-taxonomy-ref-service-recovery-activate" xsi:type="Assignment"/>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-reviewer-validate" source="id-taxonomy-ref-service-recovery-reviewer" target="id-taxonomy-ref-service-recovery-validate" xsi:type="Assignment"/>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-owner-return" source="id-taxonomy-ref-service-recovery-owner" target="id-taxonomy-ref-service-recovery-return" xsi:type="Assignment"/>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-decide-plan" source="id-taxonomy-ref-service-recovery-decide" target="id-taxonomy-ref-service-recovery-plan" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-decide-activate" source="id-taxonomy-ref-service-recovery-decide" target="id-taxonomy-ref-service-recovery-activate" xsi:type="Flow">
+      <name xml:lang="de">Freigabe</name>
+      <name xml:lang="en">Approval</name>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-activate-validate" source="id-taxonomy-ref-service-recovery-activate" target="id-taxonomy-ref-service-recovery-validate" xsi:type="Flow">
+      <name xml:lang="de">Statusmeldung</name>
+      <name xml:lang="en">Status report</name>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-validate-return" source="id-taxonomy-ref-service-recovery-validate" target="id-taxonomy-ref-service-recovery-return" xsi:type="Flow">
+      <name xml:lang="de">Erfolgsnachweis</name>
+      <name xml:lang="en">Validation proof</name>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-validate-record" source="id-taxonomy-ref-service-recovery-validate" target="id-taxonomy-ref-service-recovery-record" xsi:type="Access" accessType="Write"/>
+    <relationship identifier="id-taxonomy-ref-service-recovery-r-return-record" source="id-taxonomy-ref-service-recovery-return" target="id-taxonomy-ref-service-recovery-record" xsi:type="Access" accessType="Read"/>
+  </relationships>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-service-recovery-view" xsi:type="Diagram">
+        <name xml:lang="de">Freigaben beim Wechsel zwischen Notbetrieb und Normalbetrieb</name>
+        <name xml:lang="en">Approvals for contingency activation and return to normal operations</name>
+        <node identifier="id-taxonomy-ref-service-recovery-n-authority" elementRef="id-taxonomy-ref-service-recovery-authority" x="40" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-operator" elementRef="id-taxonomy-ref-service-recovery-operator" x="405" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-reviewer" elementRef="id-taxonomy-ref-service-recovery-reviewer" x="770" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-owner" elementRef="id-taxonomy-ref-service-recovery-owner" x="1135" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-decide" elementRef="id-taxonomy-ref-service-recovery-decide" x="40" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-activate" elementRef="id-taxonomy-ref-service-recovery-activate" x="405" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-validate" elementRef="id-taxonomy-ref-service-recovery-validate" x="770" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-return" elementRef="id-taxonomy-ref-service-recovery-return" x="1135" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-plan" elementRef="id-taxonomy-ref-service-recovery-plan" x="40" y="388" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-service-recovery-n-record" elementRef="id-taxonomy-ref-service-recovery-record" x="952" y="388" w="252" h="74" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-authority-decide" relationshipRef="id-taxonomy-ref-service-recovery-r-authority-decide" source="id-taxonomy-ref-service-recovery-n-authority" target="id-taxonomy-ref-service-recovery-n-decide" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-operator-activate" relationshipRef="id-taxonomy-ref-service-recovery-r-operator-activate" source="id-taxonomy-ref-service-recovery-n-operator" target="id-taxonomy-ref-service-recovery-n-activate" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-reviewer-validate" relationshipRef="id-taxonomy-ref-service-recovery-r-reviewer-validate" source="id-taxonomy-ref-service-recovery-n-reviewer" target="id-taxonomy-ref-service-recovery-n-validate" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-owner-return" relationshipRef="id-taxonomy-ref-service-recovery-r-owner-return" source="id-taxonomy-ref-service-recovery-n-owner" target="id-taxonomy-ref-service-recovery-n-return" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-decide-plan" relationshipRef="id-taxonomy-ref-service-recovery-r-decide-plan" source="id-taxonomy-ref-service-recovery-n-decide" target="id-taxonomy-ref-service-recovery-n-plan" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-decide-activate" relationshipRef="id-taxonomy-ref-service-recovery-r-decide-activate" source="id-taxonomy-ref-service-recovery-n-decide" target="id-taxonomy-ref-service-recovery-n-activate" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-activate-validate" relationshipRef="id-taxonomy-ref-service-recovery-r-activate-validate" source="id-taxonomy-ref-service-recovery-n-activate" target="id-taxonomy-ref-service-recovery-n-validate" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-validate-return" relationshipRef="id-taxonomy-ref-service-recovery-r-validate-return" source="id-taxonomy-ref-service-recovery-n-validate" target="id-taxonomy-ref-service-recovery-n-return" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-validate-record" relationshipRef="id-taxonomy-ref-service-recovery-r-validate-record" source="id-taxonomy-ref-service-recovery-n-validate" target="id-taxonomy-ref-service-recovery-n-record" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-service-recovery-c-return-record" relationshipRef="id-taxonomy-ref-service-recovery-r-return-record" source="id-taxonomy-ref-service-recovery-n-return" target="id-taxonomy-ref-service-recovery-n-record" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

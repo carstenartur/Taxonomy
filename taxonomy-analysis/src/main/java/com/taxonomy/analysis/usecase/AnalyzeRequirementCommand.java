@@ -90,7 +90,15 @@ public record AnalyzeRequirementCommand(
                 || !analysisScope.taxonomyRoots().equals(modelBinding.scope().taxonomyRoots()))) {
             throw new IllegalArgumentException("Candidate cohort differs from the admitted catalogue or scope");
         }
-        if (candidateCohort != null) candidateCohort.requireSource(businessText);
+        if (candidateCohort != null) {
+            candidateCohort.requireSource(businessText);
+            var plan = candidateCohort.retrievalPlan();
+            if (plan != null && !plan.organizationBlocks().isEmpty()) {
+                if (!analysisScope.includesRelations() || !CandidateAnalysisAdmission.usesFragments(analysisScope, modelBinding))
+                    throw new IllegalArgumentException("Organization block suggestions are disabled for this scope");
+                for (var block : plan.organizationBlocks()) block.requireModel(modelBinding);
+            }
+        }
     }
 
     public AnalyzeRequirementCommand withAnalysisLanguage(AnalysisLanguage value) {

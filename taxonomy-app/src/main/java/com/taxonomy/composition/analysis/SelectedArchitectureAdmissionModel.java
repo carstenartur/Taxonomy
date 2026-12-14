@@ -142,8 +142,11 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
                 brief.version(), brief.fields(), references,
                 validRules ? brief.excludedRelationTypes() : Set.of(), profileProblem,
                 execution.map(AppliedGeneration::revision).orElse(null), responsibilities, preferences);
+        var blocks = includeRelations && validRules && definition != null
+                ? OrganizationBlockSuggestions.from(document.dsl(), binding, definition, definitions)
+                : OrganizationBlocks.NONE;
         return new PreviewAdmission(binding, includeRelations && definition != null
-                ? projectRelations(parsed, definition) : List.of(), version.published());
+                ? projectRelations(parsed, definition) : List.of(), version.published(), blocks);
     }
 
     private static List<ProjectRelation> projectRelations(DocumentAst parsed, CatalogueDefinition definition) {

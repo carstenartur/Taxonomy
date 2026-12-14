@@ -169,6 +169,33 @@ class CataloguePreviewIndexTest {
     }
 
     @Test
+    void semanticAdmissionRequiresEvidenceBeforeRanksCanFillAQuota() {
+        var items = new ArrayList<RootCatalogueSnapshot.Node>();
+        items.add(node("BP", null, "BP", 0, "Work", null, null));
+        var scores = new java.util.HashMap<String, Double>();
+        for (int i = 0; i < 80; i++) {
+            var code = "BP." + i;
+            items.add(node(code, "BP", "BP", 1, i == 0 ? "Permit" : "Task " + i, null, null));
+            scores.put(code, 42d + i % 4);
+        }
+        var index = new CataloguePreviewIndex(List.of(root("BP", items)));
+        // A flat field of middling positives must not produce twelve arbitrary winners.
+        var roots = Set.of("BP");
+        assertThat(index.hybrid("Approval", roots, scores, 12, true).matches()).isEmpty();
+        assertThat(index.liveQuery("Approval").whole(roots, 12, java.util.Optional.of(scores)).matches()).isEmpty();
+        // One semantic outlier still works without lexical overlap. Foreign scores do not raise its floor.
+        scores.put("BP.0", 73d);
+        scores.put("IP.foreign", 100d);
+        assertThat(index.liveQuery("Approval").whole(roots, 12, java.util.Optional.of(scores)).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("BP.0");
+        var weak = Map.of("BP.0", 3d, "BP.3", 15d);
+        assertThat(index.hybrid("Approval", roots, weak, 12, true).matches()).isEmpty();
+        // A weak semantic signal cannot erase or double the score of a direct lexical match.
+        assertThat(index.hybrid("Permit", roots, weak, 12, true).matches())
+                .extracting(CataloguePreviewIndex.Match::score).containsExactly(50.0);
+    }
+
+    @Test
     void ignoresInvalidSemanticScoresAndCannotReintroduceExcludedRoots() {
         var result = index().hybrid("unmatched", Set.of("BP"),
                 Map.of("BP.review", 45.0, "IP.form", 100.0, "foreign", 100.0, "BP", Double.NaN,

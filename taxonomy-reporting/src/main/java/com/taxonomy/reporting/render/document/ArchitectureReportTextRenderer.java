@@ -413,7 +413,7 @@ public final class ArchitectureReportTextRenderer {
 
         var body = reportOpening(report, labels);
         var register = report.getRequirementEvidence();
-        if (register != null && !register.architectureFragments().isEmpty()) {
+        if (register != null && (!register.architectureFragments().isEmpty() || !register.organizationBlocks().isEmpty())) {
             html.append(markdownToHtml(body.toString()));
             FragmentEvidenceSection.html(html, register, labels.german());
             body.setLength(0);
