@@ -453,6 +453,10 @@ einer Exportkorrektur verwenden. Alle drei Tabellentypen müssen tatsächliche E
    alle Textfelder innerhalb der Seitengrenzen liegen. Dieselben Kriterien zusätzlich am vollständigen
    CI-Bericht prüfen. Knotenname und Relevanzwert des Zusammenfassungsbanners müssen gemeinsam auf
    derselben Seite stehen; die zugehörige Überschrift bleibt beim Banner.
+   Gleichzeitig die langen Namen in den Tabellenzellen prüfen, insbesondere `CR-1023` mit
+   „Dienste zur Unternehmensressourcenplanung“ im deutschen Bericht. Eine breitere Überschrift darf
+   keinen vorher vollständig lesbaren Knotennamen in einzelne Endbuchstaben zerlegen. Die dafür
+   verwendeten echten Katalogeinträge vor und nach der Änderung beibehalten.
 4. Die gespeicherte Anforderung, Originalbegründungen und Quellenzitate vor und nach der Korrektur vergleichen.
    Eine Änderung der Katalogdarstellung darf deren Wortlaut und Bindung nicht verändern. Auch einen Text mit
    wörtlichen Apostrophen und Sternchen als Gegenprobe verwenden.

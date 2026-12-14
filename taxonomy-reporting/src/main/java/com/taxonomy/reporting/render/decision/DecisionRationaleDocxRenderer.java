@@ -734,7 +734,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             styleDataRow(row, fill);
             rowNumber++;
         }
-        tableWidths(table, 7, 26, 12, 16, 23, 16);
+        tableWidths(table, 6, 30, 10, 16, 22, 16);
         reasons.render(document, labels);
     }
 
