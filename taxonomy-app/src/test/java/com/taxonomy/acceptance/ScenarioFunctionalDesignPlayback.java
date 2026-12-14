@@ -72,6 +72,17 @@ public final class ScenarioFunctionalDesignPlayback {
         var input = JSON.readTree(prompt.substring(boundary + INPUT.length()));
         var keys = new java.util.HashSet<>(Set.of("language", "nextStepId", "passages", "priorSteps"));
         if (input.has("contextPassages")) keys.add("contextPassages");
+        if (input.has("localSteps")) keys.add("localSteps");
+        if (input.has("reviewHints")) {
+            keys.add("reviewHints");
+            var hints = input.path("reviewHints");
+            require(hints.isObject() && !hints.isEmpty()
+                    && Set.of("fragments","unverifiedDependencies","localOptions").containsAll(hints.propertyNames()),
+                    "Unknown review context");
+            for (var list : hints.values())
+                require(list.isArray() && !list.isEmpty() && list.size() <= 4 && list.values().stream().allMatch(JsonNode::isObject),
+                        "Unbounded review context");
+        }
         require(input.isObject() && input.propertyNames().equals(keys),
                 "Malformed functional design packet");
         var language = input.path("language").asText();
@@ -86,6 +97,18 @@ public final class ScenarioFunctionalDesignPlayback {
                     && step.values().stream().allMatch(JsonNode::isString)
                     && step.path("id").asText().matches("S[1-9][0-9]{0,2}") && seen.add(step.path("id").asText())
                     && !next.equals(step.path("id").asText()), "Invalid prior functional step");
+        }
+        if (input.has("localSteps")) {
+            var seeds = input.path("localSteps");
+            require(seeds.isArray() && !seeds.isEmpty() && seeds.size() <= 36, "Invalid local proposal");
+            for (var seed : seeds) {
+                var passage = input.path("passages").path(seed.path("passage").asText());
+                require(seed.propertyNames().equals(Set.of("id","passage","action","object","inputState","outputState"))
+                        && seed.path("passage").isIntegralNumber() && passage.isString()
+                        && seed.path("id").asText().matches("S[1-9][0-9]{0,2}") && seen.add(seed.path("id").asText())
+                        && !next.equals(seed.path("id").asText()) && seed.path("object").isString()
+                        && passage.asText().contains(seed.path("object").asText()), "Unbound local proposal");
+            }
         }
         var values = new TreeMap<Integer, String>();
         var passages = input.path("passages");

@@ -473,6 +473,8 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <!-- Linked worktrees must report their own HEAD and index, not the common checkout. -->
+                    <useNativeGit>true</useNativeGit>
                     <failOnNoGitDirectory>false</failOnNoGitDirectory>
                     <failOnUnableToExtractRepoInfo>false</failOnUnableToExtractRepoInfo>
                 </configuration>

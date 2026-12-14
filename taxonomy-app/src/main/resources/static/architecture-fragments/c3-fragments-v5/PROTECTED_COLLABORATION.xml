@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.opengroup.org/xsd/archimate/3.0/" identifier="id-taxonomy-ref-protected-collaboration-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Zugriff auf Chat und gemeinsame Dokumente</name>
+  <name xml:lang="en">Access to chat and shared documents</name>
+  <documentation xml:lang="de">Vorgeschlagene logische Dienste mit getrennten Rechten für Nachrichten und Dokumente. Die konkreten Rollen und ihre Rechte vergibt die Organisation. Bezug auf NIST SP 800-53 Rev. 5, AC-3.</documentation>
+  <documentation xml:lang="en">Proposed logical services with distinct permissions for messages and documents. The organization assigns roles and permissions. Informed by NIST SP 800-53 Rev. 5, AC-3.</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-protected-collaboration-permissions" xsi:type="DataObject">
+      <name xml:lang="de">Rechte je Konto und Inhalt</name>
+      <name xml:lang="en">Permissions by account and content</name>
+    </element>
+    <element identifier="id-taxonomy-ref-protected-collaboration-access" xsi:type="ApplicationService">
+      <name xml:lang="de">Zugriff prüfen</name>
+      <name xml:lang="en">Check access</name>
+    </element>
+    <element identifier="id-taxonomy-ref-protected-collaboration-chat" xsi:type="ApplicationService">
+      <name xml:lang="de">Chatnachrichten austauschen</name>
+      <name xml:lang="en">Exchange chat messages</name>
+    </element>
+    <element identifier="id-taxonomy-ref-protected-collaboration-messages" xsi:type="DataObject">
+      <name xml:lang="de">Nachrichtenverlauf</name>
+      <name xml:lang="en">Message history</name>
+    </element>
+    <element identifier="id-taxonomy-ref-protected-collaboration-edit" xsi:type="ApplicationService">
+      <name xml:lang="de">Gemeinsam bearbeiten</name>
+      <name xml:lang="en">Edit together</name>
+    </element>
+    <element identifier="id-taxonomy-ref-protected-collaboration-versions" xsi:type="DataObject">
+      <name xml:lang="de">Dokumentversionen</name>
+      <name xml:lang="en">Document versions</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-protected-collaboration-r-access-permissions" source="id-taxonomy-ref-protected-collaboration-access" target="id-taxonomy-ref-protected-collaboration-permissions" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-protected-collaboration-r-access-chat" source="id-taxonomy-ref-protected-collaboration-access" target="id-taxonomy-ref-protected-collaboration-chat" xsi:type="Serving"/>
+    <relationship identifier="id-taxonomy-ref-protected-collaboration-r-access-edit" source="id-taxonomy-ref-protected-collaboration-access" target="id-taxonomy-ref-protected-collaboration-edit" xsi:type="Serving"/>
+    <relationship identifier="id-taxonomy-ref-protected-collaboration-r-chat-messages" source="id-taxonomy-ref-protected-collaboration-chat" target="id-taxonomy-ref-protected-collaboration-messages" xsi:type="Access" accessType="ReadWrite"/>
+    <relationship identifier="id-taxonomy-ref-protected-collaboration-r-edit-versions" source="id-taxonomy-ref-protected-collaboration-edit" target="id-taxonomy-ref-protected-collaboration-versions" xsi:type="Access" accessType="ReadWrite"/>
+  </relationships>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-protected-collaboration-view" xsi:type="Diagram">
+        <name xml:lang="de">Zugriff auf Chat und gemeinsame Dokumente</name>
+        <name xml:lang="en">Access to chat and shared documents</name>
+        <node identifier="id-taxonomy-ref-protected-collaboration-n-permissions" elementRef="id-taxonomy-ref-protected-collaboration-permissions" x="405" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-protected-collaboration-n-access" elementRef="id-taxonomy-ref-protected-collaboration-access" x="405" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-protected-collaboration-n-chat" elementRef="id-taxonomy-ref-protected-collaboration-chat" x="40" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-protected-collaboration-n-messages" elementRef="id-taxonomy-ref-protected-collaboration-messages" x="40" y="388" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-protected-collaboration-n-edit" elementRef="id-taxonomy-ref-protected-collaboration-edit" x="770" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-protected-collaboration-n-versions" elementRef="id-taxonomy-ref-protected-collaboration-versions" x="770" y="388" w="252" h="74" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-protected-collaboration-c-access-permissions" relationshipRef="id-taxonomy-ref-protected-collaboration-r-access-permissions" source="id-taxonomy-ref-protected-collaboration-n-access" target="id-taxonomy-ref-protected-collaboration-n-permissions" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-protected-collaboration-c-access-chat" relationshipRef="id-taxonomy-ref-protected-collaboration-r-access-chat" source="id-taxonomy-ref-protected-collaboration-n-access" target="id-taxonomy-ref-protected-collaboration-n-chat" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-protected-collaboration-c-access-edit" relationshipRef="id-taxonomy-ref-protected-collaboration-r-access-edit" source="id-taxonomy-ref-protected-collaboration-n-access" target="id-taxonomy-ref-protected-collaboration-n-edit" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-protected-collaboration-c-chat-messages" relationshipRef="id-taxonomy-ref-protected-collaboration-r-chat-messages" source="id-taxonomy-ref-protected-collaboration-n-chat" target="id-taxonomy-ref-protected-collaboration-n-messages" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-protected-collaboration-c-edit-versions" relationshipRef="id-taxonomy-ref-protected-collaboration-r-edit-versions" source="id-taxonomy-ref-protected-collaboration-n-edit" target="id-taxonomy-ref-protected-collaboration-n-versions" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

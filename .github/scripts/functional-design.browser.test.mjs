@@ -47,9 +47,9 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
                         'C-2':{contributions:[{quote:'the record'}]}},
                     scene:{nodes:[{id:'C-1', label:'Signing'}, {id:'C-2', label:'Generic'}]},
                     functionalDesign:{status:'PARTIAL', steps:[
-                        {id:'S1', actor:'clerk', role:'Sender', action:'Sign', object:'record', outputState:'signed', kind:'FUNCTION', source:source[0]},
+                        {id:'S1', actor:'clerk', role:'Sender', action:'Sign', object:'record', outputState:'signed', kind:'FUNCTION', derivation:{origin:'MODEL'}, source:source[0]},
                         {id:'S2', actor:'office', role:'Recipient', action:'Receive', object:'record', inputState:'signed', kind:'FUNCTION', source:source[1]}],
-                    transfers:[{fromStep:'S1', toStep:'S2', object:'record', state:'signed', source:source[1]}],
+                    transfers:[{fromStep:'S1', toStep:'S2', object:'record', state:'signed', derivation:{origin:'STATE_MATCH'}, source:source[1]}],
                     gaps:['Responsibility for archiving is open.'], unassessedSources:[source[2]]}};
                 const panel = document.getElementById('functionalDesign');
                 window.TaxonomyFunctionalDesign.render(panel, window.designFixture, id => panel.dataset.selected = id);
@@ -59,6 +59,8 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
             assert.equal(await page.locator('#functionalStep').inputValue(), 'S1');
             assert.match(await page.locator('#functionalStatus').textContent(), /Unvollständiger Entwurf|Partial design/);
             const buttons = page.locator('#functionalStepDetail');
+            assert.match(await buttons.textContent(), /Sprachmodell|Language model/);
+            assert.match(await buttons.textContent(), /Zustandsabgleich|unique state match/);
             let show = buttons.getByRole('button', {name:locale === 'de' ? 'Originalstelle anzeigen' : 'Show original passage'});
             await show.first().focus();
             await page.keyboard.press('Enter');

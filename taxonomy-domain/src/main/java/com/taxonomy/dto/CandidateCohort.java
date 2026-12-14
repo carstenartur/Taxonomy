@@ -116,6 +116,11 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
                 || codes.stream().anyMatch(code -> code.isBlank() || code.length() > 256)) {
             throw new IllegalArgumentException("Invalid candidate cohort");
         }
-        if (retrievalPlan != null) retrievalPlan.requireCohort(codes);
+        if (retrievalPlan != null) {
+            retrievalPlan.requireCohort(codes);
+            if (retrievalPlan.organizationBlocks().stream().flatMap(block -> block.relations().stream())
+                    .anyMatch(edge -> edge.rejectedBy(rejected)))
+                throw new IllegalArgumentException("A published suggestion cannot reinstate a rejected relationship");
+        }
     }
 }

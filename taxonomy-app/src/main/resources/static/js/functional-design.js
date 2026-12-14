@@ -60,6 +60,12 @@
             source.hidden = true;
             sourceText.replaceChildren();
         }
+        function provenance(record) {
+            const origin = record.derivation;
+            if (!origin) return '';
+            return origin.fragment ? t('origin.FRAGMENT', window.TaxonomyI18n.t(
+                'analysis.preview.fragments.' + origin.fragment), origin.version) : t('origin.' + origin.origin);
+        }
         function stepLabel(step) {
             return [step.role || step.actor, step.action].filter(Boolean).join(' · ');
         }
@@ -77,6 +83,7 @@
                 if (value) fields.append(element('dt', t(key)), element('dd', value));
             }
             row('kind', t('kind.' + step.kind));
+            row('origin', provenance(step));
             row('actor', step.actor || t('open'));
             row('role', step.role);
             row('object', step.object || t('open'));
@@ -97,7 +104,7 @@
                     const outgoing = edge.fromStep === id;
                     const next = byId.get(outgoing ? edge.toStep : edge.fromStep);
                     const item = element('li');
-                    item.append(element('span', [edge.object, edge.state, edge.reference].filter(Boolean).join(' · ')),
+                    item.append(element('span', [edge.object, edge.state, edge.reference, provenance(edge)].filter(Boolean).join(' · ')),
                         button(t(outgoing ? 'to' : 'from', stepLabel(next)), () => showStep(next.id, true)));
                     if (validSpan(edge.source)) item.append(sourceButton(edge.source));
                     list.append(item);

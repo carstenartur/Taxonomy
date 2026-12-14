@@ -156,13 +156,20 @@ class PortfolioRequirementReviewIT {
                 .getDomAttribute("data-version-id")).isEqualTo("11");
 
         page.route("POST", REQUIREMENT + "/analyses", request -> json(202, Map.of("id", "second-job")));
+        assertThat(fixture.element("portfolioArchitectureFragments").isEnabled()).isFalse();
         fixture.click("portfolioCandidateReview");
+        assertThat(fixture.element("portfolioArchitectureFragments").isEnabled()).isTrue();
+        fixture.click("portfolioArchitectureFragments");
         fixture.click("reanalyzeRequirement");
         fixture.idle();
         var submittedVersions = page.requests().stream().filter(request -> request.method().equals("POST")
                 && request.path().equals(REQUIREMENT + "/analyses"))
                 .map(request -> JSON.readTree(request.body()).path("requirementVersionId").asInt()).toList();
         assertThat(submittedVersions).containsExactly(11, 11);
+        assertThat(page.requests().stream().filter(request -> request.method().equals("POST")
+                && request.path().equals(REQUIREMENT + "/analyses"))
+                .map(request -> JSON.readTree(request.body()).path("model").path("scope").path("architectureFragments").asBoolean(false)))
+                .containsExactly(false, true);
         assertThat(page.requests().stream().filter(request -> request.method().equals("POST")
                 && request.path().equals(REQUIREMENT + "/analyses"))
                 .map(request -> JSON.readTree(request.body()).get("candidateReview").asBoolean()))

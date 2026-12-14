@@ -49,10 +49,17 @@
                     </a>
                     <a id="matrixLink" class="btn btn-outline-secondary" href="#">Matrices</a>
                     <div>
-                        <label class="form-check">
-                            <input id="portfolioCandidateReview" class="form-check-input" type="checkbox">
-                            <span class="form-check-label" th:text="#{portfolio.analysis.candidateReview}">Review candidates without numeric scores</span>
-                        </label>
+                        <div>
+                            <label class="form-check mb-1">
+                                <input id="portfolioCandidateReview" class="form-check-input" type="checkbox" autocomplete="off"
+                                       aria-controls="portfolioArchitectureFragments">
+                                <span class="form-check-label" th:text="#{portfolio.analysis.candidateReview}">Review candidates without numeric scores</span>
+                            </label>
+                            <label class="form-check ms-3 mb-2">
+                                <input id="portfolioArchitectureFragments" class="form-check-input" type="checkbox" autocomplete="off" disabled>
+                                <span class="form-check-label" th:text="#{portfolio.analysis.architectureFragments}">Check reusable C3 and organization building blocks</span>
+                            </label>
+                        </div>
                         <button id="reanalyzeRequirement" type="button" class="btn btn-primary"
                                 th:text="#{portfolio.requirement.analyzeSelectedVersion}">Analyze selected version</button>
                         <p id="analysisVersionHint" class="small text-body-secondary mt-1 mb-0" hidden></p>

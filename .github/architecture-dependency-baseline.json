@@ -356,7 +356,7 @@
       "fromPackage": "com.taxonomy.composition.analysis",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.usecase",
-      "classDependencyCount": 8
+      "classDependencyCount": 10
     },
     {
       "fromContext": "app-composition",
@@ -370,7 +370,7 @@
       "fromPackage": "com.taxonomy.composition.analysis",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.snapshot",
-      "classDependencyCount": 1
+      "classDependencyCount": 2
     },
     {
       "fromContext": "app-composition",

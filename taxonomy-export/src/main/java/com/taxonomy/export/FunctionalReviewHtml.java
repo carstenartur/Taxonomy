@@ -70,6 +70,7 @@ final class FunctionalReviewHtml {
             html.append("<article><h3>").append(stepLink(transfer.fromStep())).append(" → ").append(stepLink(transfer.toStep()))
                     .append(" · ").append(escape(transfer.object())).append("</h3>");
             paragraph(transfer.state());
+            if (transfer.derivation() != null) paragraph(FunctionalDesignSections.origin(transfer.derivation(), de));
             if (transfer.reference() != null && !transfer.reference().isBlank()) paragraph(transfer.reference());
             html.append(cite(transfer.source())).append("</article>");
         }

@@ -16,7 +16,10 @@ import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
 import com.taxonomy.catalog.snapshot.CatalogueSourceIdentity;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.catalog.snapshot.SemanticCataloguePreview;
+import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.OrganizationBlockMatch;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.security.access.ApiAccessPolicy;
 import com.taxonomy.security.access.ApiPermission;
@@ -143,6 +146,35 @@ class CatalogueAnalysisPreviewControllerTest {
         assertThat(controller.preview(request("permits", Set.of("IP", "BP"))).getBody().relationships())
                 .containsExactly(edge);
         assertThat(controller.preview(request("permits", Set.of("BP"))).getBody().relationships()).isEmpty();
+    }
+
+    @Test
+    void previewAndQueuedReviewKeepTheSameClosedOrganizationSuggestion() {
+        var scope = new AnalysisScope(Set.of(), AnalysisMode.FULL, true);
+        var binding = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED, "civic", "desk", "design",
+                COMMIT, null, "GIT_CHECKPOINT", "a".repeat(64), REVISION, "standard-v1", Set.of("BP"),
+                scope, "1", Map.of("targetOrganizationId", "office"), List.of(), Set.of(), null);
+        var text = "Issue permits";
+        var match = new OrganizationBlockMatch("permits", "1", "Permit issuance", "f".repeat(64),
+                "civic", binding.modelSha256(), "office", "city", "PREFER", new SourceSpan(0, text.length(), text),
+                List.of(new OrganizationBlockMatch.Element("BP-1", "BusinessProcess", "Issue permits", false)), List.of());
+        var access = new AnalysisAdmissionModelPort.PreviewAdmission(binding, List.of(), true, (source, codes, rejected) -> {
+            assertThat(source).isEqualTo(text);
+            assertThat(codes).containsExactly("BP-1");
+            assertThat(rejected).isEmpty();
+            return List.of(match);
+        });
+        doReturn(access).when(models).capturePreview(WORKSPACE, COMMIT, null, scope);
+        when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(root()));
+        var preview = controller.preview(new CatalogueAnalysisPreview.Request(text, Set.of("BP"), COMMIT, null, true)).getBody();
+        assertThat(preview.organizationBlocks()).containsExactly(match);
+        var admission = new CandidateAnalysisAdmission(new RetainedCataloguePreview(archives, semantic),
+                new CataloguePreviewRelationIndex(archives), Optional.of(models));
+        var cohort = admission.capture(text, binding, WORKSPACE, scope);
+        assertThat(cohort.retrievalPlan().organizationBlocks()).isEqualTo(preview.organizationBlocks());
+        assertThat(cohort.preparedFocus()).isNull();
+        assertThat(preview.relationships()).isEmpty();
     }
 
     @Test

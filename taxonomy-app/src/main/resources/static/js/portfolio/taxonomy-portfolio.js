@@ -349,6 +349,7 @@
     async function initialize() {
         translatePage();
         wireStaticEvents();
+        window.TaxonomyCandidateEvidence?.wireReviewOptions?.();
         setDefaultVerifiedAt();
         return initializeSource();
     }
@@ -834,7 +835,7 @@
                         provider: null,
                         analysisLanguage: window.TaxonomyContentLanguage?.analysis(),
                         maxArchitectureNodes: 25,
-                        candidateReview: document.getElementById('portfolioCandidateReview').checked === true,
+                        ...window.TaxonomyCandidateEvidence.reviewOptions(),
                         idempotencyKey: 'ui:req:' + requirementId + ':' + Date.now()
                     });
                 if (!isCurrent()) return;
@@ -872,7 +873,7 @@
                     analysisLanguage: window.TaxonomyContentLanguage?.analysis(),
                     provider: null,
                     maxArchitectureNodes: 25,
-                    candidateReview: document.getElementById('portfolioCandidateReview').checked === true,
+                    ...window.TaxonomyCandidateEvidence.reviewOptions(),
                     idempotencyKey: 'ui:project:' + state.selectedProjectId + ':' + Date.now()
                 });
             if (!isCurrent()) return;

@@ -10,6 +10,7 @@ import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.OrganizationFragmentUse;
+import com.taxonomy.dto.OrganizationBlockMatch;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.dto.RelationSearchModel.Direction;
 import com.taxonomy.dto.RelationSearchModel.Handoff;
@@ -668,6 +669,39 @@ class DecisionRequirementEvidenceReportTest {
                 new ByteArrayInputStream(new DecisionEvidenceTable(true).render(context).bytes()))) {
             assertThat(workbook.getSheetAt(0)).anyMatch(row -> "preferred_local_implementation".equals(row.getCell(0).getStringCellValue()));
         }
+    }
+
+    @Test void publishedSuggestionKeepsItsGraphWithoutBecomingAClaimOrSurvivingAPartialSelection() throws Exception {
+        var baseline = assessedReport().requirementEvidence();
+        var block = new OrganizationBlockMatch("archive", "2.1", "Archive <copy>", "5".repeat(64),
+                "internal-repository", "4".repeat(64), "unit-a", "district", "PREFER", new SourceSpan(0, QUOTE.length(), QUOTE),
+                List.of(new OrganizationBlockMatch.Element("UA-1", "UserApplication", "Records portal", false),
+                        new OrganizationBlockMatch.Element("CR-2", "CoreService", "Archive store", true)),
+                List.of(new OrganizationBlockMatch.Relation("UA-1", "USES", "CR-2")));
+        var evidence = new RequirementEvidenceRegister(RequirementEvidenceRegister.CURRENT_VERSION,
+                baseline.sourceSha256(), baseline.passages(), baseline.witnesses(), baseline.stopReason(),
+                baseline.duties(), baseline.externalHandoffs(), List.of(), null, List.of(block));
+        var report = baseReport().withRequirementEvidence(evidence);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagrams).render(report);
+        assertThat(html).contains("Published block for review", "Archive &lt;copy&gt;", "Preferred for unit-a",
+                "Proposed relationships", "UA-1", "USES", "CR-2", "Interface").doesNotContain("internal-repository");
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+             var reader = new XWPFWordExtractor(doc)) {
+            assertThat(reader.getText()).contains("Archive <copy>", "Preferred for unit-a", "UA-1", "USES", "CR-2");
+        }
+        var context = ReportRenderContext.ofPayload(report);
+        assertThat(new String(new DecisionEvidenceTable(false).render(context).bytes(), java.nio.charset.StandardCharsets.UTF_8))
+                .contains("organization_block_element", "organization_block_relationship", "district", "PREFER", "SUGGESTED");
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new ByteArrayInputStream(new DecisionEvidenceTable(true).render(context).bytes()))) {
+            assertThat(workbook.getSheetAt(0)).anyMatch(row -> "organization_block_relationship".equals(row.getCell(0).getStringCellValue()));
+        }
+        var partial = report.withRequirementEvidence(evidence.select(java.util.Set.of("UA-1")));
+        assertThat(new DecisionRationaleHtmlRenderer(diagrams).render(partial))
+                .doesNotContain("Published block for review", "Records portal", "district", "Archive store");
+        assertThat(new String(new DecisionEvidenceTable(false).render(ReportRenderContext.ofPayload(partial)).bytes(),
+                java.nio.charset.StandardCharsets.UTF_8)).doesNotContain("organization_block", "block_policy", "district");
     }
 
     private DecisionRationaleReport baseReport() {

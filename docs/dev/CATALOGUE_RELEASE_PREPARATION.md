@@ -2,6 +2,8 @@
 
 Der lokale Release-Schritt bindet die englische Arbeitsmappe, die geprüften Kataloghypothesen, die dafür verwendeten Publikationen und einen bestimmten NISP-Modellexport aneinander. Der mitgelieferte Bericht ermöglicht eine Fortschrittsanzeige auch bei einer frischen Installation ohne Beispielprojekt, Administrator-Lauf, Netzverbindung oder Sprachmodell.
 
+Für zusätzliche Suchbegriffe, Verwendungshinweise und Ausschlüsse auf Deutsch und Englisch steht die [Vorbereitung des Suchkontexts](CATALOGUE_SEARCH_CONTEXT.md) zur Verfügung. Die Redaktion kann Modellvorschläge prüfen und vor der Auslieferung mit ihren Quellen verknüpfen.
+
 ## Daten für die Redaktion
 
 1. Das vorhandene Werkzeug `inventory-catalogue-sources` liefert die Originalfelder und physischen Zeilen für alle 2.564 Einträge. Damit lassen sich gleiche Publikationsverweise über mehrere Prozesse hinweg zusammenstellen. Die Felder `Source` und `Reference` bleiben im Wortlaut erhalten.
@@ -28,7 +30,7 @@ java -Xmx160m -cp taxonomy-tooling/target/classes com.taxonomy.tooling.TaxonomyT
 
 Denselben Befehl mit `--check` am Ende in die Prüfung einer vorbereiteten Auslieferung aufnehmen. Er erzeugt die erwartete Ausgabe im Speicher, vergleicht sie bytegenau mit der eingecheckten Ressource und meldet veraltete oder fehlende Daten über einen Fehlerstatus. Ohne diese Option ersetzt ein erfolgreicher Lauf den Bericht. Ein fehlgeschlagener Abgleich erhält die bisherige Datei. Der erzeugte Bericht gelangt als reguläre Ressource in das Knowledge-JAR.
 
-Die lokale Maven-Auslieferungsprüfung nutzt das Profil `verify-catalogue-release` und benötigt für die externen Eingaben absolute Pfade. Das Profil vergleicht sowohl den allgemeinen Abdeckungsbericht als auch das aus FitSM-PDF und Prüftabelle gewonnene Inventar aller FitSM-Prozesse in der Phase `verify` des Tooling-Moduls. Für das Extrahieren der FitSM-Tabellen benötigt die Redaktion Popplers `pdftotext` auf dem Suchpfad.
+Die lokale Maven-Auslieferungsprüfung nutzt das Profil `verify-catalogue-release` und benötigt für die externen Eingaben absolute Pfade. Das Profil prüft in der Phase `verify` des Tooling-Moduls die Suchkontexte gegen beide Arbeitsmappen, den allgemeinen Abdeckungsbericht und das aus FitSM-PDF und Prüftabelle gewonnene Inventar aller FitSM-Prozesse. Für das Extrahieren der FitSM-Tabellen benötigt die Redaktion Popplers `pdftotext` auf dem Suchpfad.
 
 ```bash
 ./mvnw -o -pl taxonomy-tooling -Pverify-catalogue-release \

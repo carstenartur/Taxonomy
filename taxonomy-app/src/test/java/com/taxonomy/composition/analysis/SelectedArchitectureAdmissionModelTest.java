@@ -2,6 +2,12 @@ package com.taxonomy.composition.analysis;
 
 import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.Definition;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.Policy;
+import com.taxonomy.dsl.command.ArchitectureCommand.PublishBuildingBlock;
+import com.taxonomy.dsl.command.ArchitectureCommand.RelationKey;
+import com.taxonomy.dsl.command.ArchitectureCommand.SetBuildingBlockPolicy;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver.Node;
 import com.taxonomy.dsl.model.ProjectCatalogue;
@@ -9,7 +15,10 @@ import com.taxonomy.dsl.planning.ArchitectureBrief;
 import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.dto.OrganizationBlockMatch;
 import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
 import com.taxonomy.editor.ArchitectureCommandPort.Context;
 import com.taxonomy.editor.ArchitectureEditorService;
@@ -116,6 +125,132 @@ class SelectedArchitectureAdmissionModelTest {
         assertEquals(PROJECT.repositoryId(), use.repositoryId());
         assertEquals(StableIdentityHash.sha256(dsl), use.modelSha256());
         assertTrue(admission.capture(WORKSPACE, null, 4L, AnalysisScope.full()).fragmentPreferences().isEmpty());
+    }
+
+    @Test void selectedPublicationUsesInheritedPolicyAndUuidMappingWithSourceAndRejectionChecks() throws Exception {
+        retain(A, CatalogueDefinition.standard());
+        String model = publishedBlock();
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, model));
+        var app = new Node("UA-1", "UA", null, "Chat", null, null, A.toString());
+        var service = new Node("CR-2", "CR", null, "Messaging", null, null, B.toString());
+        doReturn(List.of(app, service)).when(definitions).analysisNodes(A.toString());
+        var scope = new AnalysisScope(Set.of("UA", "CR"), AnalysisMode.FULL, true);
+        var selected = admission.capturePreview(WORKSPACE, FIRST, null, scope);
+        var catalogue = selected.organizationBlocks();
+        String text = "Die Leitstelle benötigt einen gesicherten Chat für die Schichtübergabe.";
+        var codes = Set.of("UA-1", "CR-2");
+        var matches = catalogue.match(text, codes, Set.of());
+        assertEquals(1, matches.size());
+        var block = matches.getFirst();
+        assertEquals("handover", block.blockId());
+        assertEquals("2", block.version());
+        assertEquals("control", block.targetOrgId());
+        assertEquals("city", block.ruleOrgId());
+        assertEquals("REQUIRE", block.policy());
+        assertEquals(StableIdentityHash.sha256(model), block.modelSha256());
+        assertTrue(block.evidence().matches(text));
+        assertEquals(List.of("CR-2"), block.elements().stream().filter(OrganizationBlockMatch.Element::interfaceElement)
+                .map(OrganizationBlockMatch.Element::code).toList());
+        assertEquals(List.of(new OrganizationBlockMatch.Relation("UA-1", "USES", "CR-2")), block.relations());
+        block.requireModel(selected.binding());
+        var rejection = new CandidateCohort.RejectedRelation("UA-1", "CR-2", "USES");
+        assertTrue(catalogue.match(text, codes, Set.of(rejection)).isEmpty());
+        assertTrue(catalogue.match(text, Set.of("UA-1"), Set.of()).isEmpty());
+        assertTrue(catalogue.match("Die Schichtübergabe darf keinen Chat verwenden.", codes, Set.of()).isEmpty());
+        assertTrue(catalogue.match("Eine Fachkonferenz verwendet Chat.", codes, Set.of()).isEmpty());
+        assertEquals(1, catalogue.match("The shift handover must use secure chat.", codes, Set.of()).size());
+
+        var retrieval = new CandidateRetrievalPlan(CandidateRetrievalPlan.ADJACENT_TARGET_POLICY,
+                StableIdentityHash.sha256(text), 1, List.of(), List.of(new CandidateRetrievalPlan.Query(
+                        block.evidence(), "CATALOGUE_LEXICAL", List.of()))).withOrganizationBlocks(matches)
+                .withAdministrativeSources(null, List.of()).withCompletePreparedRoutes().withBoundedTargetPackets();
+        var cohort = new CandidateCohort(A.toString(), "CATALOGUE_LEXICAL", List.copyOf(codes), Set.of(), null, Set.of(), retrieval);
+        cohort.requireSource(text);
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var saved = json.readValue(json.writeValueAsBytes(cohort), CandidateCohort.class);
+        assertEquals(matches, saved.retrievalPlan().organizationBlocks());
+        var result = new com.taxonomy.dto.AnalysisResult();
+        result.setModelBinding(selected.binding());
+        result.freezeRequirementEvidence(text, saved);
+        var evidence = result.getRequirementEvidence();
+        assertEquals(matches, evidence.withStopReason("PAUSED").select(codes).organizationBlocks());
+        assertTrue(evidence.witnesses().isEmpty());
+        assertEquals(0, evidence.getOverview().modelVerifiedWitnesses());
+        var stored = json.readValue(json.writeValueAsBytes(evidence), com.taxonomy.dto.RequirementEvidenceRegister.class);
+        stored.requireSource(text);
+        assertEquals(evidence, stored);
+        var old = json.valueToTree(stored).asObject();
+        old.put("version", 10);
+        assertThrows(tools.jackson.core.JacksonException.class,
+                () -> json.treeToValue(old, com.taxonomy.dto.RequirementEvidenceRegister.class));
+        old.remove("organizationBlocks");
+        assertTrue(json.treeToValue(old, com.taxonomy.dto.RequirementEvidenceRegister.class).organizationBlocks().isEmpty());
+        var partial = json.writeValueAsString(evidence.select(Set.of("UA-1")));
+        assertFalse(partial.contains("organizationBlocks"));
+        assertFalse(partial.contains(block.digest()));
+        result.freezeRequirementEvidence(text);
+        assertEquals(matches, result.getRequirementEvidence().organizationBlocks());
+        result.setModelBinding(selected.binding().withScope(AnalysisScope.full()));
+        result.freezeRequirementEvidence(text);
+        assertTrue(result.getRequirementEvidence().organizationBlocks().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> retrieval.requireCohort(List.of("UA-1")));
+        assertThrows(IllegalArgumentException.class, () -> new CandidateCohort(A.toString(), "CATALOGUE_LEXICAL",
+                List.copyOf(codes), Set.of(), null, Set.of(rejection), retrieval));
+        assertThrows(IllegalArgumentException.class, () -> block.requireModel(selected.binding().withScope(AnalysisScope.full())));
+
+        // A non-unique or changed catalogue identity must not bind an imported ID by its text alone.
+        doReturn(List.of(app, service, new Node("UA-3", "UA", null, "Other", null, null, A.toString())))
+                .when(definitions).analysisNodes(A.toString());
+        assertTrue(catalogue.match(text, codes, Set.of()).isEmpty());
+    }
+
+    @Test void excludedDisabledAndStrictSelectionsNeverOfferPublishedBlocks() throws Exception {
+        retain(A, CatalogueDefinition.standard());
+        String model = publishedBlock();
+        var scope = new AnalysisScope(Set.of("UA", "CR"), AnalysisMode.FULL, true);
+        var disabled = com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort.OrganizationBlocks.NONE;
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, model));
+        assertSame(disabled, admission.capturePreview(WORKSPACE, FIRST, null, AnalysisScope.full()).organizationBlocks());
+        String excluded = new ArchitectureDslCommands().apply(model, new SetBuildingBlockPolicy(
+                "control", "project", "handover", Policy.EXCLUDE)).dsl();
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, excluded));
+        assertSame(disabled, admission.capturePreview(WORKSPACE, FIRST, null, scope).organizationBlocks());
+        String strict = ArchitectureBrief.putReference(model, "commission", Map.of(
+                "identifier", "Architecture decision", "edition", "2026", "section", "4.2",
+                "role", "binding", "scope", "architecture", "rule", ArchitectureBrief.ADMBW_WHOLE_CHECKPOINT));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, strict));
+        assertSame(disabled, admission.capturePreview(WORKSPACE, FIRST, null, scope).organizationBlocks());
+        verify(definitions, never()).analysisNodes(any());
+    }
+
+    private static String publishedBlock() {
+        String model = ProjectCatalogue.initial("administration", A) + """
+                organization city {
+                  title: "City";
+                }
+                organization control {
+                  title: "Control room";
+                  parentId: "city";
+                }
+                element importedChat type UserApplication {
+                  title: "Chat";
+                  x-catalogue-uuid: "%s";
+                }
+                element importedMessaging type CoreService {
+                  title: "Messaging";
+                  x-catalogue-uuid: "%s";
+                }
+                relation importedChat USES importedMessaging {
+                  status: "accepted";
+                }
+                """.formatted(A, B);
+        model = ArchitectureBrief.store(model, Map.of("objective", "Plan operations", "targetOrganizationId", "control"));
+        var commands = new ArchitectureDslCommands();
+        var definition = new Definition("handover", "2", "Chat zur Schichtübergabe", "Secure shift handover",
+                List.of("importedChat", "importedMessaging"),
+                List.of(new RelationKey("importedChat", "USES", "importedMessaging")), Set.of("importedMessaging"));
+        String published = commands.apply(model, new PublishBuildingBlock(definition)).dsl();
+        return commands.apply(published, new SetBuildingBlockPolicy("city", "project", "handover", Policy.REQUIRE)).dsl();
     }
 
     @Test void primarySourceReadinessUsesOnlyTheConfiguredCentralBranch() throws Exception {

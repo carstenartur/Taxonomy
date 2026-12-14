@@ -16,7 +16,7 @@ public final class FunctionalDesignTable {
 
     public static final List<String> COLUMNS = List.of("row_kind", "id", "status", "kind", "actor", "role",
             "action", "object", "input_state", "output_state", "condition", "from_step", "to_step", "state",
-            "reference", "source_quote", "start_utf16", "end_utf16_exclusive", "reason", "source_sha256");
+            "reference", "source_quote", "start_utf16", "end_utf16_exclusive", "reason", "source_sha256", "proposal_origin");
 
     static final List<String> SOURCE_COLUMNS = List.of("row_kind", "id", "status", "kind", "duty_origin",
             "required_evidence", "actor", "object", "condition", "source_quote", "start_utf16",
@@ -55,6 +55,7 @@ public final class FunctionalDesignTable {
         for (var step : design.steps()) {
             var row = row("functional_step", design, step.source());
             row.put("id", step.id());
+            if (step.derivation() != null) row.put("proposal_origin", step.derivation().key());
             row.put("kind", step.kind().name());
             row.put("actor", step.actor());
             row.put("role", step.role());
@@ -68,6 +69,7 @@ public final class FunctionalDesignTable {
         for (var transfer : design.transfers()) {
             var row = row("functional_transfer", design, transfer.source());
             row.put("from_step", transfer.fromStep());
+            if (transfer.derivation() != null) row.put("proposal_origin", transfer.derivation().key());
             row.put("to_step", transfer.toStep());
             row.put("object", transfer.object());
             row.put("state", transfer.state());

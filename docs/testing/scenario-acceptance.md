@@ -283,6 +283,28 @@ mit Status `PARTIAL`, einschließlich aller Texte und Quellpositionen. Die Kopie
 Architekturexport und im eingefrorenen Entscheidungsbericht müssen übereinstimmen.
 Ein abweichender Entwurf erhält diesen Spielraum nicht.
 
+Der Folge-Lauf [49222137320](https://github.com/carstenartur/Taxonomy/actions/runs/49222137320)
+an `2f3251d7e13ed02166bbe240cd6d2a4232e75a07` bestand ebenfalls alle 52
+Szenarioprüfungen, erhielt aber durch die neue Herkunftskennzeichnung einen anderen
+exakten Fachentwurf-Fingerabdruck. Der Vergleich der gespeicherten Originaldaten
+ergibt ausschließlich sechs zusätzliche `derivation.origin = MODEL`-Felder.
+Alle Schritte, Texte, Bedingungen, Quellpositionen, Lücken und ungeprüften Passagen
+sind identisch. Der [zweite genaue Referenzdatensatz](../../taxonomy-tooling/src/test/resources/scenario-documents/complete-flood-v1/functional-design-model-origin-2026-12-14.json)
+hat den kanonischen SHA-256
+`06f041143ba131f6098fb8428b2ba844c9df25e99d8e6f90ba500ef9ba7ea04b`.
+
+Der echte neue Word-Bericht enthält die sechs Herkunftszeilen und wurde ohne
+Neuerzeugung seiner Inhalte erneut mit LibreOfficeDev 26.8 gerendert: weiterhin
+**60 Seiten**, Entscheidung 170 Seiten, Visio 75 Seiten mit allen 36 gerichteten
+Beziehungen. Die vollständige CLI-Prüfung bestand 952 beziehungsweise 1.354
+Inhaltsprüfungen der Word-Dateien und fand keine leeren Inhaltsseiten. Die erste
+Berichtsseite einschließlich aller Herkunftsangaben und die anschließenden
+Originalquellen wurden zusätzlich visuell geprüft. Das vorhandene Limit 62 bleibt
+unverändert. Nur die beiden exakt erfassten Fingerabdrücke werden akzeptiert;
+andere Herkunftsarten oder zusätzliche ungeprüfte Herkunftsangaben scheitern am
+Inventargate. Diese Dokumentprüfung ist kein Nachweis fachlicher Vollständigkeit
+des weiterhin als `PARTIAL` gekennzeichneten Entwurfs.
+
 Der Replay erhielt alle 31 vollständigen Herkunftszuordnungen und sämtliche übrigen
 1.106 Textblöcke exakt. Die 21 Bildabmessungen sowie Snapshot- und Graph-Fingerabdruck
 blieben unverändert. Alle 896 bisherigen Inhaltsprüfungen hinter dem zuvor abbrechenden

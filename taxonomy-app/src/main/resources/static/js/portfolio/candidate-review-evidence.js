@@ -91,5 +91,28 @@
             + (stopReason ? '<div class="alert alert-warning">' + text.stopped + ': ' + warningHtml(stopReason, locale, escape) + '</div>' : '')
             + '</section>';
     }
-    window.TaxonomyCandidateEvidence = Object.freeze({workingView, isCandidate, render, warningHtml, warningText});
+    function wireReviewOptions() {
+        const review = document.getElementById('portfolioCandidateReview');
+        const fragments = document.getElementById('portfolioArchitectureFragments');
+        if (!review || !fragments) return;
+        function sync() {
+            fragments.disabled = !review.checked;
+            if (fragments.disabled) fragments.checked = false;
+        }
+        review.addEventListener('change', sync);
+        sync();
+    }
+
+    // Version comparisons and analysis requests must describe the same selected source and scope.
+    function reviewOptions(fullReview = false) {
+        const model = window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null;
+        const candidateReview = fullReview !== true && document.getElementById('portfolioCandidateReview')?.checked === true;
+        const fragments = document.getElementById('portfolioArchitectureFragments');
+        if (!candidateReview || !fragments?.checked || fragments.disabled) return {model, candidateReview};
+        const scope = {mode: 'FULL', taxonomyRoots: [], ...model?.scope, architectureFragments: true};
+        return {model: {...model, scope}, candidateReview};
+    }
+
+    window.TaxonomyCandidateEvidence = Object.freeze({workingView, isCandidate, render, warningHtml, warningText,
+        wireReviewOptions, reviewOptions});
 })();

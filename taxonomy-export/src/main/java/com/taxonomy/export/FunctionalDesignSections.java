@@ -22,6 +22,16 @@ public final class FunctionalDesignSections {
 
     private FunctionalDesignSections() {}
 
+    static String origin(FunctionalDesign.Derivation derivation, boolean de) {
+        if (derivation == null) return "";
+        return switch (derivation.origin()) {
+            case MODEL -> de ? "Sprachmodell" : "Language model";
+            case DUTY -> de ? "Ermittelte Anforderung" : "Identified requirement";
+            case STATE_MATCH -> de ? "Taxonomy · eindeutiger Zustandsabgleich" : "Taxonomy · unique state match";
+            case FRAGMENT -> (de ? "Baustein " : "Building block ") + derivation.key();
+        };
+    }
+
     public static List<Section> from(FunctionalDesign design, String original, RequirementEvidenceRegister register,
                                      boolean de, Profile profile) {
         if (profile == Profile.BRIEF && design != null && design.steps().size() >= 8 && design.matches(original)) {
@@ -79,6 +89,7 @@ public final class FunctionalDesignSections {
                 labeled(states, de ? "Eingang" : "Input state", step.inputState());
                 labeled(states, de ? "Ergebnis" : "Output state", step.outputState());
                 if (!states.isEmpty()) lines.add(String.join(" · ", states));
+                labeled(lines, de ? "Herkunft" : "Origin", origin(step.derivation(), de));
                 lines.add(cite(step.source(), sources, de));
                 var criteria = duties.stream().filter(duty -> duty.origin() == RequirementDuty.Origin.MODEL
                         && duty.span().start() >= step.source().start() && duty.span().end() <= step.source().end())
@@ -94,6 +105,7 @@ public final class FunctionalDesignSections {
                 labeled(parts, de ? "Gegenstand" : "Object", transfer.object());
                 labeled(parts, de ? "Zustand" : "State", transfer.state());
                 labeled(parts, de ? "Referenz" : "Reference", transfer.reference());
+                labeled(parts, de ? "Herkunft" : "Origin", origin(transfer.derivation(), de));
                 parts.add(cite(transfer.source(), sources, de));
                 transfers.add(String.join(" · ", parts));
             }

@@ -39,12 +39,18 @@ public final class CataloguePreviewIndex {
     private static final int MAX_CANDIDATES_PER_ROOT = 256;
     private static final int FUSION_RANK_CONSTANT = 60;
     private static final double LIVE_MIN_WORD_COVERAGE = 30.0;
+    // Raw positive cosine × 100. Only lexical corroboration may use the lower threshold.
+    private static final double SEMANTIC_CORROBORATION = 25.0;
+    private static final double SEMANTIC_ONLY_FLOOR = 40.0;
+    private static final double SEMANTIC_PEAK_FRACTION = 0.85;
+    private static final double SEMANTIC_DEVIATIONS = 4.0;
     private static final int MAX_ASSOCIATIONS = 24;
     private static final Comparator<Match> RANK = Comparator.comparingDouble(Match::score).reversed()
             .thenComparing(Match::code);
     private final Set<String> roots;
     private final Map<String, RootCatalogueSnapshot.Node> nodes = new HashMap<>();
     private final Set<String> navigationOnly;
+    private final CatalogueSearchContext context;
     private final Map<String, String> scopeNotes = new HashMap<>();
     private final LanguageIndex english = new LanguageIndex();
     private final LanguageIndex german = new LanguageIndex();
@@ -78,6 +84,7 @@ public final class CataloguePreviewIndex {
         if (snapshots.isEmpty()) throw new IllegalArgumentException("Catalogue snapshots are required");
         roots = snapshots.stream().map(RootCatalogueSnapshot::rootCode).collect(Collectors.toUnmodifiableSet());
         new FrozenCatalogueView(snapshots.getFirst().source(), roots, snapshots);
+        context = new CatalogueSearchContext(useSearchVocabulary ? snapshots : List.of());
         try (var en = new PreviewEnglishAnalyzer(); var de = new GermanAnalyzer()) {
             for (var snapshot : snapshots) {
                 for (var node : snapshot.nodes()) {
@@ -86,13 +93,22 @@ public final class CataloguePreviewIndex {
                     boolean hasGerman = german.add(node.code(), node.nameDe(), node.descriptionDe(), de);
                     var glossaryTerm = com.taxonomy.dto.CatalogueTerm.described(node.nameEn(), node.nameDe(), node.descriptionEn(), node.descriptionDe());
                     if (node.level() > 0 && glossaryTerm != null) glossary.put(node.code(), glossaryTerm);
-                    if (useSearchVocabulary) CatalogueSearchVocabulary.lookup(snapshot, node).ifPresent(entry -> {
+                    if (!useSearchVocabulary) continue;
+                    var contextual = CatalogueSearchContext.lookup(snapshot, node);
+                    var base = CatalogueSearchVocabulary.base(snapshot, node.code(), node.uuid(), node.nameEn(), node.taxonomyRoot());
+                    CatalogueSearchVocabulary.combined(base, contextual).ifPresent(entry -> {
                         if (node.level() > 0) glossary.put(node.code(), new com.taxonomy.dto.CatalogueTerm(node.nameEn(), node.nameDe(),
                                 node.descriptionEn(), node.descriptionDe(), entry.english().aliases(), entry.german().aliases()));
                         scopeNotes.put(node.code(), entry.english().distinction());
-                        english.addHints(node.code(), entry.english(), entry.references(), true, hasEnglish, en);
-                        german.addHints(node.code(), entry.german(), entry.references(), false, hasGerman, de);
                     });
+                    base.ifPresent(entry -> {
+                        english.addHints(node.code(), entry.english(), entry.references(), true, hasEnglish, en, false);
+                        german.addHints(node.code(), entry.german(), entry.references(), false, hasGerman, de, false);
+                    });
+                    if (contextual != null) {
+                        english.addHints(node.code(), contextual.english(), List.of(), true, hasEnglish || base.isPresent(), en, true);
+                        german.addHints(node.code(), contextual.german(), List.of(), false, hasGerman || base.isPresent(), de, true);
+                    }
                 }
             }
         }
@@ -107,13 +123,14 @@ public final class CataloguePreviewIndex {
      * contributes 90%, 78% or 74%. Each query term awards at most its strongest field weight per
      * official host, including when several reference siblings hit. Rarer terms carry more weight, including unmatched terms
      * in the denominator. The better independently evaluated language wins. Path-only nodes have zero weight.
+     * An explicit contextual phrase has priority over incidental overlaps without inflating its coverage.
      */
     public Result query(String text, Set<String> selectedRoots) {
         return query(text, selectedRoots, MATCHES_PER_ROOT, false);
     }
 
     public Result query(String text, Set<String> selectedRoots, int limitPerRoot, boolean substantiveOnly) {
-        var terms = QueryTerms.from(text);
+        var terms = queryTerms(text);
         return project(lexicalScores(terms), selectedRoots, terms, limitPerRoot, substantiveOnly);
     }
 
@@ -124,15 +141,17 @@ public final class CataloguePreviewIndex {
      */
     public Result hybrid(String text, Set<String> selectedRoots, Map<String, Double> semanticScores,
                          int limitPerRoot, boolean substantiveOnly) {
-        var terms = QueryTerms.from(text);
+        var terms = queryTerms(text);
         return hybrid(lexicalScores(terms), semanticScores, selectedRoots, terms, limitPerRoot, substantiveOnly);
     }
 
     private Result hybrid(Map<String, Double> lexical, Map<String, Double> semanticScores, Set<String> selectedRoots,
                           QueryTerms terms, int limitPerRoot, boolean substantiveOnly) {
         var fused = new HashMap<String, Double>();
-        addRanks(lexical, selectedRoots, substantiveOnly, fused);
-        addRanks(semanticScores, selectedRoots, substantiveOnly, fused);
+        addRanks(grouped(lexical, selectedRoots, substantiveOnly, terms.context().excluded()), fused);
+        var semantic = grouped(semanticScores, selectedRoots, substantiveOnly, terms.context().excluded());
+        filterSemantic(semantic, fused.keySet());
+        addRanks(semantic, fused);
         return project(fused, selectedRoots, terms, limitPerRoot, substantiveOnly);
     }
 
@@ -143,9 +162,10 @@ public final class CataloguePreviewIndex {
         private final Map<String, Double> qualifying = new HashMap<>();
 
         private LiveQuery(String text) {
-            terms = QueryTerms.from(text);
-            english.score(terms.english(), qualifying, false, true);
-            german.score(terms.german(), qualifying, true, true);
+            terms = queryTerms(text);
+            english.score(terms.english(), qualifying, false, true, terms.context().supported());
+            german.score(terms.german(), qualifying, true, true, terms.context().supported());
+            qualifying.keySet().removeAll(terms.context().excluded());
         }
 
         Result whole(Set<String> roots, int limit, java.util.Optional<Map<String, Double>> semantic) {
@@ -154,7 +174,7 @@ public final class CataloguePreviewIndex {
         }
 
         Result passage(String text, Set<String> roots, int limit) {
-            var passageTerms = QueryTerms.from(text);
+            var passageTerms = queryTerms(text);
             var scores = lexicalScores(passageTerms);
             scores.keySet().retainAll(qualifying.keySet());
             return project(scores, roots, passageTerms, limit, true);
@@ -167,14 +187,40 @@ public final class CataloguePreviewIndex {
 
     private Map<String, Double> lexicalScores(QueryTerms terms) {
         var scores = new HashMap<String, Double>();
-        english.score(terms.english(), scores, false, false);
-        german.score(terms.german(), scores, true, false);
+        english.score(terms.english(), scores, false, false, terms.context().supported());
+        german.score(terms.german(), scores, true, false, terms.context().supported());
         return scores;
     }
 
-    private void addRanks(Map<String, Double> scores, Set<String> selectedRoots, boolean substantiveOnly,
-                          Map<String, Double> fused) {
-        for (var group : grouped(scores, selectedRoots, substantiveOnly).values()) {
+    /**
+     * Reciprocal rank alone awards the best of a weak field 50 points, even at near-zero cosine.
+     * A semantic-only proposal must be both close to the leading match and exceptional in the
+     * positive similarities of this admitted scope. Never estimate a separate baseline per root:
+     * unrelated roots would then each contribute their own winner. Small samples cannot support
+     * a four-deviation test, so keep the absolute and relative floors for those.
+     */
+    private static void filterSemantic(Map<String, List<Match>> semantic, Set<String> corroborated) {
+        double mean = 0;
+        double squares = 0;
+        double peak = 0;
+        int count = 0;
+        for (var group : semantic.values()) for (var match : group) {
+            double value = match.score();
+            peak = Math.max(peak, value);
+            double delta = value - mean;
+            mean += delta / ++count;
+            squares += delta * (value - mean);
+        }
+        double floor = Math.max(SEMANTIC_ONLY_FLOOR, SEMANTIC_PEAK_FRACTION * peak);
+        double exceptional = count < 32 ? 0 : mean + SEMANTIC_DEVIATIONS * Math.sqrt(squares / count);
+        for (var group : semantic.values()) {
+            group.removeIf(hit -> corroborated.contains(hit.code()) ? hit.score() < SEMANTIC_CORROBORATION
+                    : hit.score() < floor || hit.score() <= exceptional);
+        }
+    }
+
+    private static void addRanks(Map<String, List<Match>> groups, Map<String, Double> fused) {
+        for (var group : groups.values()) {
             group.sort(RANK);
             for (int i = 0; i < group.size(); i++) {
                 // A rank-one result in both channels is 100; a single channel contributes at most 50.
@@ -185,15 +231,19 @@ public final class CataloguePreviewIndex {
     }
 
     Result project(Map<String, Double> scores, Set<String> selectedRoots, String text) {
-        return project(scores, selectedRoots, QueryTerms.from(text), MATCHES_PER_ROOT, false);
+        var terms = queryTerms(text);
+        var semantic = grouped(scores, selectedRoots, false, terms.context().excluded());
+        filterSemantic(semantic, Set.of());
+        return project(semantic, terms, MATCHES_PER_ROOT);
     }
 
-    private Map<String, List<Match>> grouped(Map<String, Double> scores, Set<String> selectedRoots, boolean substantiveOnly) {
+    private Map<String, List<Match>> grouped(Map<String, Double> scores, Set<String> selectedRoots, boolean substantiveOnly,
+                                             Set<String> excluded) {
         if (!roots.containsAll(selectedRoots)) throw new IllegalArgumentException("Unknown preview taxonomy root");
         Map<String, List<Match>> byRoot = new TreeMap<>();
         scores.forEach((code, score) -> {
             var node = nodes.get(code);
-            if (node != null && score != null && Double.isFinite(score) && score > 0
+            if (node != null && score != null && Double.isFinite(score) && score > 0 && !excluded.contains(code)
                     && (!substantiveOnly || !navigationOnly.contains(code))
                     && (selectedRoots.isEmpty() || selectedRoots.contains(node.taxonomyRoot()))) {
                 byRoot.computeIfAbsent(node.taxonomyRoot(), ignored -> new ArrayList<>()).add(match(node, score));
@@ -206,9 +256,14 @@ public final class CataloguePreviewIndex {
                            int limitPerRoot, boolean substantiveOnly) {
         if (limitPerRoot < 1 || limitPerRoot > MAX_CANDIDATES_PER_ROOT)
             throw new IllegalArgumentException("Candidate limit must be between 1 and " + MAX_CANDIDATES_PER_ROOT);
-        var byRoot = grouped(scores, selectedRoots, substantiveOnly);
-        var matches = byRoot.values().stream().flatMap(group -> group.stream().sorted(RANK).limit(limitPerRoot))
-                .sorted(RANK).toList();
+        return project(grouped(scores, selectedRoots, substantiveOnly, terms.context().excluded()), terms, limitPerRoot);
+    }
+
+    private Result project(Map<String, List<Match>> byRoot, QueryTerms terms, int limitPerRoot) {
+        var rank = terms.context().supported().isEmpty() ? RANK : Comparator.comparing(
+                (Match match) -> !terms.context().supported().contains(match.code())).thenComparing(RANK);
+        var matches = byRoot.values().stream().flatMap(group -> group.stream().sorted(rank).limit(limitPerRoot))
+                .sorted(rank).toList();
         var matched = matches.stream().map(Match::code).collect(Collectors.toSet());
         Set<String> ancestors = new HashSet<>();
         for (var hit : matches) {
@@ -250,11 +305,12 @@ public final class CataloguePreviewIndex {
         }
     }
 
-    private record QueryTerms(Set<String> english, Set<String> german) {
-        static QueryTerms from(String text) {
-            try (var en = new PreviewEnglishAnalyzer(); var de = new GermanAnalyzer()) {
-                return new QueryTerms(LanguageIndex.terms(en, text).keySet(), LanguageIndex.terms(de, text).keySet());
-            }
+    private record QueryTerms(Set<String> english, Set<String> german, CatalogueSearchContext.Evidence context) {}
+
+    private QueryTerms queryTerms(String text) {
+        try (var en = new PreviewEnglishAnalyzer(); var de = new GermanAnalyzer()) {
+            return new QueryTerms(LanguageIndex.terms(en, text).keySet(), LanguageIndex.terms(de, text).keySet(),
+                    context.match(text));
         }
     }
 
@@ -291,7 +347,7 @@ public final class CataloguePreviewIndex {
             CueKind(double weight) { this.weight = weight; }
         }
 
-        private record Cue(String target, Set<String> terms, CueKind kind) {}
+        private record Cue(String target, Set<String> terms, CueKind kind, boolean contextual) {}
         private final Map<String, List<Cue>> cuesByTerm = new HashMap<>();
         private final Map<String, Set<String>> additionalDocuments = new HashMap<>();
 
@@ -316,20 +372,20 @@ public final class CataloguePreviewIndex {
         }
 
         void addHints(String code, CatalogueSearchVocabulary.Fields fields, List<CatalogueSearchVocabulary.Reference> references,
-                      boolean isEnglish, boolean hasDocument, Analyzer analyzer) {
+                      boolean isEnglish, boolean hasDocument, Analyzer analyzer, boolean contextual) {
             if (!hasDocument) documents++;
-            for (String alias : fields.aliases()) addCue(code, alias, CueKind.ALIAS, analyzer);
-            for (String example : fields.usage()) addCue(code, example, CueKind.USAGE, analyzer);
+            for (String alias : fields.aliases()) addCue(code, alias, CueKind.ALIAS, analyzer, contextual);
+            for (String example : fields.usage()) addCue(code, example, CueKind.USAGE, analyzer, contextual);
             for (var ref : references) {
                 var phrases = isEnglish ? ref.english() : ref.german();
-                for (String phrase : phrases) addCue(code, phrase, CueKind.REFERENCE, analyzer);
+                for (String phrase : phrases) addCue(code, phrase, CueKind.REFERENCE, analyzer, contextual);
             }
         }
 
-        private void addCue(String code, String phrase, CueKind kind, Analyzer analyzer) {
+        private void addCue(String code, String phrase, CueKind kind, Analyzer analyzer, boolean contextual) {
             var tokens = Set.copyOf(terms(analyzer, phrase).keySet());
             if (tokens.isEmpty()) return;
-            var cue = new Cue(code, tokens, kind);
+            var cue = new Cue(code, tokens, kind, contextual);
             for (String token : tokens) {
                 cuesByTerm.computeIfAbsent(token, ignored -> new ArrayList<>()).add(cue);
                 if (!postings.getOrDefault(token, Map.of()).containsKey(code))
@@ -372,7 +428,8 @@ public final class CataloguePreviewIndex {
             for (var code : smaller.keySet()) if (other.containsKey(code)) matches.add(code);
         }
 
-        void score(Set<String> terms, Map<String, Double> scores, boolean germanCompounds, boolean live) {
+        void score(Set<String> terms, Map<String, Double> scores, boolean germanCompounds, boolean live,
+                   Set<String> contextualHits) {
             if (documents == 0) return;
             Map<String, Double> numerator = new HashMap<>();
             var titleHits = new HashMap<String, Integer>();
@@ -395,6 +452,7 @@ public final class CataloguePreviewIndex {
                 if (cues == null) continue;
                 var strongest = new HashMap<String, Double>();
                 for (var cue : cues) {
+                    if (cue.contextual() && !contextualHits.contains(cue.target())) continue;
                     if (terms.containsAll(cue.terms())) {
                         strongest.merge(cue.target(), cue.kind().weight, Math::max);
                         // A complete phrase or an uncommon explicit alias remains meaningful in
@@ -416,7 +474,7 @@ public final class CataloguePreviewIndex {
                 int titleMatches = titleHits.getOrDefault(code, 0);
                 // A compact direct search, a complete title or curated phrase, and a substantive
                 // share of the requirement are independent ways to ground a lexical preview card.
-                if (!live || terms.size() == 1 || supported.contains(code)
+                if (!live || terms.size() == 1 || supported.contains(code) || contextualHits.contains(code)
                         || titleMatches > 0 && titleMatches == titleSizes.getOrDefault(code, 0)
                         || coverage >= LIVE_MIN_WORD_COVERAGE) {
                     scores.merge(code, coverage, Math::max);

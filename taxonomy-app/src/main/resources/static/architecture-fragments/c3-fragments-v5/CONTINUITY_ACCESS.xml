@@ -1,0 +1,74 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.opengroup.org/xsd/archimate/3.0/" identifier="id-taxonomy-ref-continuity-access-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Anmeldung im Notbetrieb</name>
+  <name xml:lang="en">Sign-in during contingency operations</name>
+  <documentation xml:lang="de">Modellvorschlag zur Prüfung der Identität und der Berechtigung bei Ausfall des primären Identitätsdienstes. Die Gültigkeit der Nachweise und die Aktualität der Rechte sind im Projekt zu prüfen. Bezug auf NIST SP 800-53 Rev. 5, IA-2 und AC-3.</documentation>
+  <documentation xml:lang="en">Design option for identifying and authorizing users when the primary identity service is unavailable. The project needs to verify credential validity and the freshness of access rules. Informed by NIST SP 800-53 Rev. 5, IA-2 and AC-3.</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-continuity-access-user" xsi:type="BusinessRole">
+      <name xml:lang="de">Nutzer im Notbetrieb</name>
+      <name xml:lang="en">Contingency user</name>
+    </element>
+    <element identifier="id-taxonomy-ref-continuity-access-login" xsi:type="BusinessProcess">
+      <name xml:lang="de">Anmeldung anfordern</name>
+      <name xml:lang="en">Request sign-in</name>
+    </element>
+    <element identifier="id-taxonomy-ref-continuity-access-session" xsi:type="BusinessProcess">
+      <name xml:lang="de">Sitzung eröffnen</name>
+      <name xml:lang="en">Start session</name>
+    </element>
+    <element identifier="id-taxonomy-ref-continuity-access-identity" xsi:type="ApplicationService">
+      <name xml:lang="de">Identität im Ersatzbetrieb prüfen</name>
+      <name xml:lang="en">Verify identity in fallback mode</name>
+    </element>
+    <element identifier="id-taxonomy-ref-continuity-access-proof" xsi:type="DataObject">
+      <name xml:lang="de">Verfügbarer Identitätsnachweis</name>
+      <name xml:lang="en">Available credential</name>
+    </element>
+    <element identifier="id-taxonomy-ref-continuity-access-authorize" xsi:type="ApplicationService">
+      <name xml:lang="de">Zugriffsrecht prüfen</name>
+      <name xml:lang="en">Check permission</name>
+    </element>
+    <element identifier="id-taxonomy-ref-continuity-access-policy" xsi:type="DataObject">
+      <name xml:lang="de">Gültige Berechtigungen</name>
+      <name xml:lang="en">Current permissions</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-continuity-access-r-user-login" source="id-taxonomy-ref-continuity-access-user" target="id-taxonomy-ref-continuity-access-login" xsi:type="Assignment"/>
+    <relationship identifier="id-taxonomy-ref-continuity-access-r-login-session" source="id-taxonomy-ref-continuity-access-login" target="id-taxonomy-ref-continuity-access-session" xsi:type="Flow">
+      <name xml:lang="de">Freigabe</name>
+      <name xml:lang="en">Approval</name>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-continuity-access-r-identity-login" source="id-taxonomy-ref-continuity-access-identity" target="id-taxonomy-ref-continuity-access-login" xsi:type="Serving"/>
+    <relationship identifier="id-taxonomy-ref-continuity-access-r-identity-proof" source="id-taxonomy-ref-continuity-access-identity" target="id-taxonomy-ref-continuity-access-proof" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-continuity-access-r-identity-authorize" source="id-taxonomy-ref-continuity-access-identity" target="id-taxonomy-ref-continuity-access-authorize" xsi:type="Flow">
+      <name xml:lang="de">Identität</name>
+      <name xml:lang="en">Identity</name>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-continuity-access-r-authorize-policy" source="id-taxonomy-ref-continuity-access-authorize" target="id-taxonomy-ref-continuity-access-policy" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-continuity-access-r-authorize-session" source="id-taxonomy-ref-continuity-access-authorize" target="id-taxonomy-ref-continuity-access-session" xsi:type="Serving"/>
+  </relationships>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-continuity-access-view" xsi:type="Diagram">
+        <name xml:lang="de">Anmeldung im Notbetrieb</name>
+        <name xml:lang="en">Sign-in during contingency operations</name>
+        <node identifier="id-taxonomy-ref-continuity-access-n-user" elementRef="id-taxonomy-ref-continuity-access-user" x="40" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-continuity-access-n-login" elementRef="id-taxonomy-ref-continuity-access-login" x="405" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-continuity-access-n-session" elementRef="id-taxonomy-ref-continuity-access-session" x="770" y="40" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-continuity-access-n-identity" elementRef="id-taxonomy-ref-continuity-access-identity" x="405" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-continuity-access-n-proof" elementRef="id-taxonomy-ref-continuity-access-proof" x="40" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-continuity-access-n-authorize" elementRef="id-taxonomy-ref-continuity-access-authorize" x="770" y="214" w="252" h="74" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-continuity-access-n-policy" elementRef="id-taxonomy-ref-continuity-access-policy" x="770" y="388" w="252" h="74" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-continuity-access-c-user-login" relationshipRef="id-taxonomy-ref-continuity-access-r-user-login" source="id-taxonomy-ref-continuity-access-n-user" target="id-taxonomy-ref-continuity-access-n-login" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-continuity-access-c-login-session" relationshipRef="id-taxonomy-ref-continuity-access-r-login-session" source="id-taxonomy-ref-continuity-access-n-login" target="id-taxonomy-ref-continuity-access-n-session" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-continuity-access-c-identity-login" relationshipRef="id-taxonomy-ref-continuity-access-r-identity-login" source="id-taxonomy-ref-continuity-access-n-identity" target="id-taxonomy-ref-continuity-access-n-login" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-continuity-access-c-identity-proof" relationshipRef="id-taxonomy-ref-continuity-access-r-identity-proof" source="id-taxonomy-ref-continuity-access-n-identity" target="id-taxonomy-ref-continuity-access-n-proof" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-continuity-access-c-identity-authorize" relationshipRef="id-taxonomy-ref-continuity-access-r-identity-authorize" source="id-taxonomy-ref-continuity-access-n-identity" target="id-taxonomy-ref-continuity-access-n-authorize" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-continuity-access-c-authorize-policy" relationshipRef="id-taxonomy-ref-continuity-access-r-authorize-policy" source="id-taxonomy-ref-continuity-access-n-authorize" target="id-taxonomy-ref-continuity-access-n-policy" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-continuity-access-c-authorize-session" relationshipRef="id-taxonomy-ref-continuity-access-r-authorize-session" source="id-taxonomy-ref-continuity-access-n-authorize" target="id-taxonomy-ref-continuity-access-n-session" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

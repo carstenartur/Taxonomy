@@ -1024,7 +1024,7 @@ contracts.set('empty-project-analysis', async () => {
 });
 
 contracts.set('populated-project-analysis', async () => {
-  const {document, writes} = await boot();
+  const {document, window, writes} = await boot();
   const button = document.getElementById('analyzeAllBtn');
   assert.equal(button.disabled, false);
   await button.click();
@@ -1032,12 +1032,34 @@ contracts.set('populated-project-analysis', async () => {
   assert.equal(writes[0].path, '/api/projects/7/analyses');
   assert.deepEqual(writes[0].body.requirementIds, [9]);
   assert.equal(writes[0].body.candidateReview, false);
-  document.getElementById('portfolioCandidateReview').checked = true;
+  const review = document.getElementById('portfolioCandidateReview');
+  const fragments = document.getElementById('portfolioArchitectureFragments');
+  assert.equal(fragments.disabled, true);
+  assert.equal(writes[0].body.model?.scope?.architectureFragments, undefined);
+  review.checked = true;
+  await review.dispatchEvent(new Event('change'));
+  assert.equal(fragments.disabled, false);
   await button.click();
   assert.equal(writes[1].body.candidateReview, true);
+  assert.equal(writes[1].body.model?.scope?.architectureFragments, undefined);
+  fragments.checked = true;
+  const selected = Object.freeze({expectedCommit: 'a'.repeat(40),
+    scope: Object.freeze({taxonomyRoots: ['UA', 'CR'], mode: 'FULL', publicAdministrationRevision: 'bundled-1'})});
+  window.TaxonomyArchitectureLifecycle = {selectedAnalysisModel: () => selected};
   await document.querySelector('.requirement-analyze').click();
   assert.equal(writes[2].body.candidateReview, true);
   assert.equal(writes[2].path, '/api/projects/7/requirements/9/analyses');
+  assert.deepEqual(writes[2].body.model, {...selected, scope: {...selected.scope, architectureFragments: true}});
+  assert.equal(window.TaxonomyCandidateEvidence.reviewOptions(true).model, selected);
+  assert.equal(window.TaxonomyCandidateEvidence.reviewOptions(true).candidateReview, false);
+  window.TaxonomyArchitectureLifecycle.selectedAnalysisModel = () => ({expectedSemanticRevision: 0});
+  await button.click();
+  assert.deepEqual(writes[3].body.model, {expectedSemanticRevision: 0, scope: {mode: 'FULL', taxonomyRoots: [], architectureFragments: true}});
+  review.checked = false;
+  await review.dispatchEvent(new Event('change'));
+  assert.equal(fragments.checked, false);
+  assert.equal(fragments.disabled, true);
+  assert.equal(window.TaxonomyCandidateEvidence.reviewOptions().model.scope, undefined);
 });
 
 assert.ok(contracts.has(contract), `Unknown form actions contract: ${contract}`);

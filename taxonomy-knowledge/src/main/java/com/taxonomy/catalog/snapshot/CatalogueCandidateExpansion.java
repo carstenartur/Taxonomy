@@ -38,15 +38,7 @@ final class CatalogueCandidateExpansion {
                 if (admit(neighbor, admitted, counts, limitPerRoot)) selected.add(edge);
             }
         }
-        var ancestors = new HashSet<String>();
-        for (var code : admitted.keySet()) {
-            var parent = catalogue.get(code).parentCode();
-            while (parent != null && ancestors.add(parent)) parent = catalogue.get(parent).parentCode();
-        }
-        ancestors.removeAll(admitted.keySet());
-        var nodes = new ArrayList<Node>();
-        ancestors.stream().map(catalogue::get).sorted(Comparator.comparingInt(RootCatalogueSnapshot.Node::level)
-                .thenComparing(RootCatalogueSnapshot.Node::code)).forEach(node -> nodes.add(project(node, false)));
+        var nodes = ancestors(admitted.keySet(), catalogue);
         direct.stream().filter(n -> admitted.containsKey(n.code())).forEach(nodes::add);
         admitted.values().stream().filter(n -> !byCode.containsKey(n.code())).forEach(nodes::add);
         var associations = ranking.associations().stream().filter(pair -> admitted.containsKey(pair.sourceCode())
@@ -54,6 +46,32 @@ final class CatalogueCandidateExpansion {
         return new Ranking(ranking.method(), List.copyOf(nodes), associations, List.of(),
                 new PreparedRelationGraph.Focus(graph.preparationId(), graph.catalogueRevision(), graph.complete(),
                         List.copyOf(selected)));
+    }
+
+    static Ranking exclude(Ranking ranking, Set<String> excluded, Map<String, RootCatalogueSnapshot.Node> catalogue) {
+        if (excluded.isEmpty() || ranking.nodes().stream().noneMatch(n -> n.architectureCandidate()
+                && excluded.contains(n.code()))) return ranking;
+        var retained = ranking.nodes().stream().filter(Node::architectureCandidate)
+                .filter(n -> !excluded.contains(n.code())).toList();
+        var selected = retained.stream().map(Node::code).collect(java.util.stream.Collectors.toSet());
+        var nodes = ancestors(selected, catalogue);
+        nodes.addAll(retained);
+        var associations = ranking.associations().stream().filter(a -> selected.contains(a.sourceCode())
+                && selected.contains(a.targetCode())).toList();
+        return new Ranking(ranking.method(), List.copyOf(nodes), associations);
+    }
+
+    private static List<Node> ancestors(Set<String> selected, Map<String, RootCatalogueSnapshot.Node> catalogue) {
+        var ancestors = new HashSet<String>();
+        for (var code : selected) {
+            var parent = catalogue.get(code).parentCode();
+            while (parent != null && ancestors.add(parent)) parent = catalogue.get(parent).parentCode();
+        }
+        ancestors.removeAll(selected);
+        var nodes = new ArrayList<Node>();
+        ancestors.stream().map(catalogue::get).sorted(Comparator.comparingInt(RootCatalogueSnapshot.Node::level)
+                .thenComparing(RootCatalogueSnapshot.Node::code)).forEach(node -> nodes.add(project(node, false)));
+        return nodes;
     }
 
     private static boolean admit(Node node, Map<String, Node> admitted, Map<String, Integer> counts, int cap) {

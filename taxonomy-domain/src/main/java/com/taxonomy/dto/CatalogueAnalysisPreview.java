@@ -17,7 +17,32 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
                                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                       String publicAdministrationRevision,
                                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-                                      List<AdministrativeSourceMatch> administrativeSources) {
+                                      List<AdministrativeSourceMatch> administrativeSources,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                                      List<OrganizationBlockMatch> organizationBlocks,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                      FunctionalDesign functionalPreview) {
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List<Node> nodes, List<Association> associations, List<Relationship> relationships,
+                                    PreparedRelationGraph.Focus preparedFocus, boolean publishedCheckpoint,
+                                    List<ArchitectureFragmentMatch> architectureFragments, String publicAdministrationRevision,
+                                    List<AdministrativeSourceMatch> administrativeSources) {
+        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships, preparedFocus,
+                publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources, List.of(), null);
+    }
+
+    public CatalogueAnalysisPreview withOrganizationBlocks(List<OrganizationBlockMatch> matches) {
+        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision,
+                administrativeSources, matches, functionalPreview);
+    }
+
+    public CatalogueAnalysisPreview withFunctionalPreview(FunctionalDesign preview) {
+        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision,
+                administrativeSources, organizationBlocks, preview);
+    }
+
     public CatalogueAnalysisPreview withCatalogueOrigins(java.util.function.Function<Node, CatalogueElementOrigin> lookup) {
         return withCatalogueTerms(lookup, Node::catalogueTerm);
     }
@@ -26,19 +51,21 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
     public CatalogueAnalysisPreview withResponsibilities(java.util.Map<String, TaxonomyResponsibilityLookup.Assignment> assignments) {
         var enriched = nodes.stream().map(node -> node.withResponsibility(assignments.get(node.code()))).toList();
         return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, enriched, associations,
-                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources);
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources,
+                organizationBlocks, functionalPreview);
     }
 
     public CatalogueAnalysisPreview withCatalogueTerms(java.util.function.Function<Node, CatalogueElementOrigin> lookup,
             java.util.function.Function<Node, CatalogueTerm> terms) {
         var enriched = nodes.stream().map(node -> node.withCatalogueMetadata(lookup.apply(node), terms.apply(node))).toList();
         return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, enriched, associations,
-                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources);
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources,
+                organizationBlocks, functionalPreview);
     }
 
     public CatalogueAnalysisPreview withAdministrativeSources(String revision, List<AdministrativeSourceMatch> matches) {
         return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
-                relationships, preparedFocus, publishedCheckpoint, architectureFragments, revision, matches);
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, revision, matches, organizationBlocks, functionalPreview);
     }
     public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
                                     List<Node> nodes, List<Association> associations, List<Relationship> relationships,
@@ -49,7 +76,8 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
 
     public CatalogueAnalysisPreview withArchitectureFragments(List<ArchitectureFragmentMatch> matches) {
         return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
-                relationships, preparedFocus, publishedCheckpoint, matches, publicAdministrationRevision, administrativeSources);
+                relationships, preparedFocus, publishedCheckpoint, matches, publicAdministrationRevision, administrativeSources,
+                organizationBlocks, functionalPreview);
     }
 
     public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
@@ -69,6 +97,7 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
     }
 
     public CatalogueAnalysisPreview {
+        organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);
         AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);
         administrativeSources = administrativeSources == null ? List.of() : List.copyOf(administrativeSources);
         architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);

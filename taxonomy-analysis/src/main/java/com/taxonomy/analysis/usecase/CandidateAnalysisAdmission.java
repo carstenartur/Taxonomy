@@ -64,7 +64,7 @@ public class CandidateAnalysisAdmission {
         var fragmentReview = usesFragments(scope, model) ? selection.prepareFragments(text, model) : null;
         var seeds = fragmentReview != null ? fragmentReview.augmentForFragments(balanced.ranking(),
                 roots, CANDIDATES_PER_ROOT) : balanced.ranking();
-        var ranking = relationIndex.expand(seeds, roots, CANDIDATES_PER_ROOT);
+        var ranking = relationIndex.expand(seeds, roots, CANDIDATES_PER_ROOT, text);
         var codes = CatalogueAnalysisPreview.Ranking.fairCandidates(ranking.nodes(), balanced.whole()).stream()
                 .map(CatalogueAnalysisPreview.Node::code).toList();
         var admittedCodes = java.util.Set.copyOf(codes);
@@ -82,8 +82,10 @@ public class CandidateAnalysisAdmission {
         if (scope.publicAdministrationRevision() != null)
             plan = plan.withAdministrativeSources(scope.publicAdministrationRevision(),
                     administrativeCatalogue.search(scope.publicAdministrationRevision(), text, workspace));
-        return new CandidateCohort(revision, ranking.method(), codes, java.util.Set.of(), ranking.preparedFocus(),
-                relationIndex.rejectedWithin(admittedCodes), plan);
+        var rejected = relationIndex.rejectedWithin(admittedCodes);
+        if (fragmentReview != null && scope.includesRelations())
+            plan = plan.withOrganizationBlocks(admitted.organizationBlocks().match(text, admittedCodes, rejected));
+        return new CandidateCohort(revision, ranking.method(), codes, java.util.Set.of(), ranking.preparedFocus(), rejected, plan);
     }
 
     private static java.util.List<String> survivingCodes(CatalogueAnalysisPreview.Ranking ranking, java.util.Set<String> admitted) {

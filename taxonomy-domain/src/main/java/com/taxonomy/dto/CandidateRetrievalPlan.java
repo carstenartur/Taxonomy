@@ -15,7 +15,20 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ArchitectureFragmentMatch> architectureFragments,
         @JsonInclude(JsonInclude.Include.NON_NULL) String publicAdministrationRevision,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<AdministrativeSourceMatch> administrativeSources,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String preparedRoutePolicy) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) String preparedRoutePolicy,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<OrganizationBlockMatch> organizationBlocks) {
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List<String> wholeSourceCodes,
+            List<Query> queries, Map<String,String> scopeNotes, List<ArchitectureFragmentMatch> architectureFragments,
+            String publicAdministrationRevision, List<AdministrativeSourceMatch> administrativeSources, String preparedRoutePolicy) {
+        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, architectureFragments,
+                publicAdministrationRevision, administrativeSources, preparedRoutePolicy, List.of());
+    }
+
+    public CandidateRetrievalPlan withOrganizationBlocks(List<OrganizationBlockMatch> matches) {
+        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
+                architectureFragments, publicAdministrationRevision, administrativeSources, preparedRoutePolicy, matches);
+    }
+
     public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List<String> wholeSourceCodes,
             List<Query> queries, Map<String,String> scopeNotes, List<ArchitectureFragmentMatch> architectureFragments,
             String publicAdministrationRevision, List<AdministrativeSourceMatch> administrativeSources) {
@@ -28,17 +41,17 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     }
     public CandidateRetrievalPlan withAdministrativeSources(String revision,List<AdministrativeSourceMatch> matches) {
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
-                architectureFragments, revision, matches, preparedRoutePolicy);
+                architectureFragments, revision, matches, preparedRoutePolicy, organizationBlocks);
     }
     /** New live admissions may use the complete endpoint description with the captured ancestor identities
      * when sending all ancestor prose would otherwise prevent a single candidate from being examined. */
     public CandidateRetrievalPlan withBoundedTargetPackets() {
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
-                architectureFragments, publicAdministrationRevision, administrativeSources, BOUNDED_TARGET_PACKETS);
+                architectureFragments, publicAdministrationRevision, administrativeSources, BOUNDED_TARGET_PACKETS, organizationBlocks);
     }
     public CandidateRetrievalPlan withCompletePreparedRoutes() {
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
-                architectureFragments, publicAdministrationRevision, administrativeSources, COMPLETE_PREPARED_ROUTES);
+                architectureFragments, publicAdministrationRevision, administrativeSources, COMPLETE_PREPARED_ROUTES, organizationBlocks);
     }
     public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
             List<String> wholeSourceCodes, List<Query> queries, Map<String,String> scopeNotes) {
@@ -86,6 +99,8 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public CandidateRetrievalPlan {
         if (preparedRoutePolicy != null && (!(COMPLETE_PREPARED_ROUTES.equals(preparedRoutePolicy) || BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy)) || !reviewsDuties(policy)))
             throw new IllegalArgumentException("Unknown prepared relation route policy");
+        organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);
+        if (!organizationBlocks.isEmpty() && !reviewsDuties(policy)) throw new IllegalArgumentException("Invalid block review policy");
         AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);
         administrativeSources = administrativeSources == null ? List.of() : List.copyOf(administrativeSources);
         if (administrativeSources.size() > 12 || (publicAdministrationRevision == null && !administrativeSources.isEmpty()))
@@ -113,6 +128,8 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
 
     public void requireCohort(List<String> codes) {
         var admitted = Set.copyOf(codes);
+        if (organizationBlocks.stream().flatMap(block -> block.elements().stream()).anyMatch(e -> !admitted.contains(e.code())))
+            throw new IllegalArgumentException("Published block outside admitted cohort");
         if (architectureFragments.stream().flatMap(f -> f.candidates().stream()).anyMatch(c -> !admitted.contains(c.code())))
             throw new IllegalArgumentException("Fragment binding outside admitted cohort");
         if (!admitted.containsAll(scopeNotes.keySet()) || !admitted.containsAll(wholeSourceCodes) || queries.stream().anyMatch(query -> !admitted.containsAll(query.codes())))
@@ -123,6 +140,8 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public void requireSource(String original) {
         if (original == null || !originalSha256.equals(StableIdentityHash.sha256(original)))
             throw new IllegalArgumentException("Candidate retrieval belongs to another original requirement");
+        if (organizationBlocks.stream().anyMatch(block -> !block.evidence().matches(original)))
+            throw new IllegalArgumentException("Published block wording differs from the original requirement");
         architectureFragments.forEach(fragment -> fragment.requireSource(original));
         var passages = sourceSpans(original, policy);
         if (passages.size() != totalPassages || queries.size() != Math.min(MAX_QUERIES, totalPassages))

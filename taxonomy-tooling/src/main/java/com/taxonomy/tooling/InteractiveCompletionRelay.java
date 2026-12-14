@@ -6,9 +6,6 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -95,7 +92,7 @@ public final class InteractiveCompletionRelay implements AutoCloseable {
     private void completion(HttpExchange exchange) throws IOException {
         byte[] request = exchange.getRequestBody().readNBytes(MAX_BODY_BYTES + 1);
         if (request.length > MAX_BODY_BYTES) { error(exchange, 413, "Request exceeds 1 MiB"); return; }
-        try { validateRequest(parse(request)); }
+        try { validateRequest(FlatJson.parseUtf8Object(request)); }
         catch (IllegalArgumentException exception) { error(exchange, 400, exception.getMessage()); return; }
 
         String requestId = UUID.randomUUID().toString();
@@ -137,7 +134,7 @@ public final class InteractiveCompletionRelay implements AutoCloseable {
                 if (reply.length > MAX_BODY_BYTES) throw new IllegalArgumentException("Response exceeds 1 MiB");
                 receipt.put("responseSha256", sha256(reply));
                 receipt.put("responseBytes", reply.length);
-                response = parse(reply);
+                response = FlatJson.parseUtf8Object(reply);
                 if (!(response.get("content") instanceof String content) || content.isBlank()) {
                     throw new IllegalArgumentException("Response requires a nonblank content string");
                 }
@@ -195,29 +192,6 @@ public final class InteractiveCompletionRelay implements AutoCloseable {
                 throw new IllegalArgumentException("Each message requires a supported role and string content");
             }
         }
-    }
-
-    private static Map<String, Object> parse(byte[] bytes) {
-        String source;
-        try {
-            source = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
-        } catch (CharacterCodingException exception) { throw new IllegalArgumentException("Body must be valid UTF-8", exception); }
-        // FlatJson is recursive: reject deeply nested input before invoking it.
-        int depth = 0;
-        boolean quoted = false;
-        boolean escaped = false;
-        for (char character : source.toCharArray()) {
-            if (quoted) {
-                if (escaped) escaped = false;
-                else if (character == '\\') escaped = true;
-                else if (character == '"') quoted = false;
-            } else if (character == '"') quoted = true;
-            else if (character == '[' || character == '{') {
-                if (++depth > 64) throw new IllegalArgumentException("JSON nesting exceeds 64 levels");
-            } else if (character == ']' || character == '}') depth--;
-        }
-        return FlatJson.parseObject(source);
     }
 
     private static byte[] json(Object value) { return FlatJson.pretty(value).getBytes(StandardCharsets.UTF_8); }

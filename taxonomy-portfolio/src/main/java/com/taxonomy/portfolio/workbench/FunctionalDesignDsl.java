@@ -44,6 +44,7 @@ final class FunctionalDesignDsl {
             String id = prefix + step.id();
             var fields = sourceFields(step.source());
             fields.put("x-step-id", step.id());
+            if (step.derivation() != null) fields.put("x-proposal-origin", step.derivation().key());
             fields.put("x-kind", step.kind().name());
             fields.put("x-actor", step.actor());
             fields.put("x-role", step.role());
@@ -70,6 +71,7 @@ final class FunctionalDesignDsl {
             var fields = sourceFields(transfer.source());
             fields.put("x-object", transfer.object());
             fields.put("x-state", transfer.state());
+            if (transfer.derivation() != null) fields.put("x-proposal-origin", transfer.derivation().key());
             if (transfer.reference() != null) fields.put("x-reference", transfer.reference());
             information.setExtensions(fields);
             model.getElements().add(information);

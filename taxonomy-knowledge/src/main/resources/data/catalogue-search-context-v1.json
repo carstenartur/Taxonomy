@@ -1,0 +1,637 @@
+{
+  "source": "Project editorial search context v1, grounded in C3 Taxonomy Catalogue 25AUG2025",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "208e38b0924bf29f16ad53cb908b4eb1943ece737f5f3398430b2463b398c487"
+  ],
+  "entries": [
+    {
+      "code": "CR-1006",
+      "uuid": "ba82b230-5e03-44bc-897a-ea5890dae4cb",
+      "title": "Authentication Services",
+      "english": {
+        "aliases": [
+          "user login",
+          "sign-in",
+          "authentication",
+          "log in"
+        ],
+        "usage": [
+          "start a user session",
+          "verify account credentials",
+          "sign into an account"
+        ],
+        "distinction": "Verify a claimed identity using credentials. Registering for an event or deciding which data may be read is a different task."
+      },
+      "german": {
+        "aliases": [
+          "Benutzeranmeldung",
+          "Authentifizierung",
+          "Anmeldedienst",
+          "Login"
+        ],
+        "usage": [
+          "Sitzung beginnen",
+          "Anmeldung am System",
+          "Passwort am Portal anmelden",
+          "am Portal anmelden",
+          "Anmeldung mit Kennwort",
+          "Anmeldung mit Passwort",
+          "Anmeldung mit Token",
+          "am Benutzerkonto anmelden",
+          "Anmeldung im Portal"
+        ],
+        "distinction": "Die behauptete Identität anhand eines Nachweises prüfen. Eine Veranstaltungsanmeldung und die Entscheidung über Leserechte sind andere Aufgaben."
+      },
+      "exclusions": [
+        "registration by post",
+        "registration by mail",
+        "without authentication",
+        "no login",
+        "Anmeldung per Post",
+        "postalische Anmeldung",
+        "Anmeldung schriftlich",
+        "ohne Anmeldung",
+        "kein Login",
+        "ohne Authentifizierung"
+      ]
+    },
+    {
+      "code": "CR-1007",
+      "uuid": "a39e7c43-91c4-4a22-9377-9909bb3f8df8",
+      "title": "Authorization and Access Control Services",
+      "english": {
+        "aliases": [
+          "access control",
+          "authorization check",
+          "access rights"
+        ],
+        "usage": [
+          "deny access to records",
+          "check user permissions"
+        ],
+        "distinction": "Grant or deny access to a resource. A successful login alone does not establish a right to access it."
+      },
+      "german": {
+        "aliases": [
+          "Zugriffskontrolle",
+          "Berechtigungsprüfung",
+          "Zugriffsrechte"
+        ],
+        "usage": [
+          "Zugriff verweigern",
+          "Berechtigung prüfen",
+          "Prüfung des Zugriffs",
+          "nur berechtigte Benutzer"
+        ],
+        "distinction": "Den Zugriff auf eine Ressource gewähren oder verweigern. Eine erfolgreiche Anmeldung allein begründet kein Zugriffsrecht."
+      },
+      "exclusions": [
+        "without access control",
+        "no authorization check",
+        "ohne Zugriffskontrolle",
+        "keine Berechtigungsprüfung"
+      ]
+    },
+    {
+      "code": "CR-1021",
+      "uuid": "13a17bdd-8eb2-418c-8cb8-7f32a435f432",
+      "title": "Digital Certificate Services",
+      "english": {
+        "aliases": [
+          "certificate validation",
+          "certificate authority"
+        ],
+        "usage": [
+          "verify TLS certificates",
+          "revoke a digital certificate"
+        ],
+        "distinction": "Issue or check digital certificates. Verify which trust anchors and revocation information are actually available."
+      },
+      "german": {
+        "aliases": [
+          "Zertifikatsprüfung",
+          "Zertifizierungsstelle"
+        ],
+        "usage": [
+          "TLS Zertifikate prüfen",
+          "Zertifikate widerrufen"
+        ],
+        "distinction": "Digitale Zertifikate ausstellen oder prüfen. Verfügbarkeit der Vertrauensanker und Sperrinformationen klären."
+      },
+      "exclusions": [
+        "without certificate validation",
+        "no digital certificates",
+        "ohne Zertifikatsprüfung",
+        "keine digitalen Zertifikate"
+      ]
+    },
+    {
+      "code": "CR-1022",
+      "uuid": "75c32582-e76d-4467-b3b0-52b8ae3502cd",
+      "title": "Digital Identity Services",
+      "english": {
+        "aliases": [
+          "identity service",
+          "digital identity"
+        ],
+        "usage": [
+          "manage user identities",
+          "verify digital identities"
+        ],
+        "distinction": "Manage digital identities over their life cycle. Check which identity store is available in this operating mode."
+      },
+      "german": {
+        "aliases": [
+          "Identitätsdienst",
+          "Identitätsdienste",
+          "digitale Identität"
+        ],
+        "usage": [
+          "Benutzeridentitäten verwalten",
+          "digitale Identitäten prüfen"
+        ],
+        "distinction": "Digitale Identitäten über ihren Lebenszyklus verwalten. Prüfen, welcher Identitätsspeicher in dieser Betriebsart erreichbar ist."
+      },
+      "exclusions": [
+        "without identity service",
+        "identity service unavailable",
+        "ohne Identitätsdienst",
+        "Identitätsdienst nicht erreichbar",
+        "Identitätsdienst ausgefallen"
+      ]
+    },
+    {
+      "code": "CR-1037",
+      "uuid": "e683e3a2-ef50-4da3-b286-2ecf23e21aae",
+      "title": "Informal Messaging Services",
+      "english": {
+        "aliases": [
+          "email service",
+          "mail delivery"
+        ],
+        "usage": [
+          "deliver emails",
+          "forward email"
+        ],
+        "distinction": "Store and forward email. Do not equate email delivery with near real-time chat."
+      },
+      "german": {
+        "aliases": [
+          "E-Mail-Dienst",
+          "Mailzustellung"
+        ],
+        "usage": [
+          "E-Mails zustellen",
+          "E-Mail weiterleiten"
+        ],
+        "distinction": "E-Mail zwischenspeichern und weiterleiten. Mailzustellung und Chat in nahezu Echtzeit unterscheiden."
+      },
+      "exclusions": [
+        "without email",
+        "without e-mail",
+        "no email",
+        "no e-mail",
+        "email unavailable",
+        "e-mail unavailable",
+        "email outage",
+        "email offline",
+        "ohne E-Mail",
+        "ohne Email",
+        "keine E-Mail",
+        "kein E-Mail-Dienst",
+        "E-Mail ausgefallen",
+        "Ausfall der E-Mail",
+        "E-Mail nicht erreichbar",
+        "E-Mail nicht verfügbar",
+        "E-Mail ausgeschlossen"
+      ]
+    },
+    {
+      "code": "CR-1060",
+      "uuid": "f6a4c0a6-787d-43c2-bd3e-48eeb41d4827",
+      "title": "Text-based Communication Services",
+      "english": {
+        "aliases": [
+          "instant messaging service",
+          "chat service"
+        ],
+        "usage": [
+          "exchange real-time text messages",
+          "send instant messages"
+        ],
+        "distinction": "A service for direct, near real-time text exchange between addressable participants. Check latency and the intended recipients."
+      },
+      "german": {
+        "aliases": [
+          "Chatdienst",
+          "Nachrichtendienst für Sofortnachrichten"
+        ],
+        "usage": [
+          "kurze Nachrichten in Echtzeit",
+          "Sofortnachrichten übertragen"
+        ],
+        "distinction": "Ein Dienst zum direkten Textaustausch zwischen adressierbaren Teilnehmern in nahezu Echtzeit. Latenz und Empfängerkreis prüfen."
+      },
+      "exclusions": [
+        "without chat service",
+        "no instant messaging",
+        "ohne Chatdienst",
+        "kein Chatdienst",
+        "keine Sofortnachrichten"
+      ]
+    },
+    {
+      "code": "CR-1075",
+      "uuid": "0b645981-167c-4c40-9358-e77101de0a8b",
+      "title": "Data Storage Services",
+      "english": {
+        "aliases": [
+          "persistent storage",
+          "data persistence"
+        ],
+        "usage": [
+          "preserve data across restarts",
+          "persist messages"
+        ],
+        "distinction": "Persist structured or semi-structured data. Availability, backup and successful recovery require separate evidence."
+      },
+      "german": {
+        "aliases": [
+          "Datenspeicherung",
+          "Datenhaltung",
+          "persistenter Speicher"
+        ],
+        "usage": [
+          "Daten dauerhaft speichern",
+          "Neustart erhalten bleiben"
+        ],
+        "distinction": "Strukturierte oder teilstrukturierte Daten dauerhaft speichern. Verfügbarkeit, Sicherung und Wiederherstellung getrennt belegen."
+      },
+      "exclusions": [
+        "without persistent storage",
+        "no data persistence",
+        "ohne Datenhaltung",
+        "keine Datenspeicherung"
+      ]
+    },
+    {
+      "code": "CR-1079",
+      "uuid": "f15d7721-33a3-48e1-b2c6-b0d896f642dc",
+      "title": "Distributed Time Services",
+      "english": {
+        "aliases": [
+          "clock synchronization",
+          "time service",
+          "network time protocol"
+        ],
+        "usage": [
+          "synchronize system clocks",
+          "shared time reference"
+        ],
+        "distinction": "Synchronize time across systems. A date field or a deadline alone does not require distributed clock synchronization."
+      },
+      "german": {
+        "aliases": [
+          "Zeitsynchronisation",
+          "Zeitversorgung",
+          "Zeitdienst",
+          "Zeitdienste"
+        ],
+        "usage": [
+          "Uhren synchronisieren",
+          "gemeinsame Zeitbasis",
+          "Zeit und Vertrauensdienste"
+        ],
+        "distinction": "Die Zeit über Systeme hinweg abgleichen. Ein Datumsfeld oder eine Frist allein erfordert keine verteilte Zeitsynchronisation."
+      },
+      "exclusions": [
+        "without time service",
+        "no clock synchronization",
+        "ohne Zeitdienst",
+        "keine Zeitsynchronisation"
+      ]
+    },
+    {
+      "code": "CR-1080",
+      "uuid": "92db9afd-4dab-4e76-9ba6-0287ded2d4e7",
+      "title": "Domain Name Services",
+      "english": {
+        "aliases": [
+          "DNS",
+          "domain name resolution"
+        ],
+        "usage": [
+          "resolve host names",
+          "look up domain names"
+        ],
+        "distinction": "Resolve network names to addresses. Check whether fixed local assignments suffice before proposing a name service."
+      },
+      "german": {
+        "aliases": [
+          "DNS",
+          "Namensauflösung"
+        ],
+        "usage": [
+          "Hostnamen auflösen",
+          "Namen auflösbar"
+        ],
+        "distinction": "Netzwerknamen in Adressen auflösen. Vor einem Dienstvorschlag prüfen, ob feste lokale Zuordnungen genügen."
+      },
+      "exclusions": [
+        "without DNS",
+        "no name resolution",
+        "ohne DNS",
+        "keine Namensauflösung"
+      ]
+    },
+    {
+      "code": "CR-1122",
+      "uuid": "913128ae-4838-4883-a03f-730df0cb0517",
+      "title": "Security Token Services",
+      "english": {
+        "aliases": [
+          "security token service",
+          "token issuer"
+        ],
+        "usage": [
+          "issue a security token",
+          "obtain an authentication token"
+        ],
+        "distinction": "Issue security tokens after authentication. Merely checking an existing token need not involve the issuer."
+      },
+      "german": {
+        "aliases": [
+          "Sicherheitstokendienst",
+          "Tokenaussteller"
+        ],
+        "usage": [
+          "Sicherheitstoken ausstellen",
+          "Anmeldetoken ausgeben"
+        ],
+        "distinction": "Nach einer Authentisierung Sicherheitstoken ausstellen. Eine Prüfung vorhandener Token erfordert nicht zwingend den Aussteller."
+      },
+      "exclusions": [
+        "without token issuer",
+        "no security tokens",
+        "ohne Tokenaussteller",
+        "keine Sicherheitstoken"
+      ]
+    },
+    {
+      "code": "IP-1418",
+      "uuid": "508aeec0-3e0e-4252-b072-1a164091f25b",
+      "title": "Business Continuity Plans",
+      "english": {
+        "aliases": [
+          "business continuity plan",
+          "business recovery plan"
+        ],
+        "usage": [
+          "restore business processes after disruption",
+          "plan recovery of business processes"
+        ],
+        "distinction": "Plan how to restore business processes after disruption. Recovery of a single IT service is only one possible part of the plan."
+      },
+      "german": {
+        "aliases": [
+          "Geschäftsfortführungsplan",
+          "Betriebsfortführungsplan"
+        ],
+        "usage": [
+          "Geschäftsprozesse nach Ausfall wiederherstellen",
+          "Wiederanlauf von Geschäftsprozessen planen"
+        ],
+        "distinction": "Wiederherstellung der Geschäftsprozesse nach einer Störung planen. Der Wiederanlauf eines IT-Dienstes kann ein Teil davon sein."
+      },
+      "exclusions": [
+        "without business continuity plan",
+        "no business recovery plan",
+        "ohne Geschäftsfortführungsplan",
+        "kein Betriebsfortführungsplan"
+      ]
+    },
+    {
+      "code": "IP-1845",
+      "uuid": "c96f6434-aef9-4d76-84da-0edbd31e23d5",
+      "title": "ITSM Service Continuity Plans",
+      "english": {
+        "aliases": [
+          "IT service continuity plan",
+          "IT recovery plan"
+        ],
+        "usage": [
+          "plan to restore IT services",
+          "service recovery procedure"
+        ],
+        "distinction": "Plan how to recover IT services, including triggers, people and communication. The plan does not demonstrate a successful recovery."
+      },
+      "german": {
+        "aliases": [
+          "IT-Notfallplan",
+          "IT-Wiederanlaufplan"
+        ],
+        "usage": [
+          "Wiederanlauf von IT-Diensten planen",
+          "Anleitung zur Wiederherstellung von Diensten"
+        ],
+        "distinction": "Wiederherstellung von IT-Diensten mit Auslösern, Beteiligten und Kommunikation planen. Der Plan belegt keinen erfolgreichen Wiederanlauf."
+      },
+      "exclusions": [
+        "without IT recovery plan",
+        "no IT recovery plan",
+        "ohne IT-Notfallplan",
+        "kein IT-Wiederanlaufplan"
+      ]
+    },
+    {
+      "code": "UA-1177",
+      "uuid": "c9089443-94d0-4f48-ad75-86ae9bc1e002",
+      "title": "Collaborative Workspace Applications",
+      "english": {
+        "aliases": [
+          "collaborative workspace",
+          "shared workspace"
+        ],
+        "usage": [
+          "work on documents together",
+          "collaborate on a document"
+        ],
+        "distinction": "A workspace where participants jointly create information. Sharing an application window alone does not imply shared editing."
+      },
+      "german": {
+        "aliases": [
+          "gemeinsamer Arbeitsbereich",
+          "digitaler Teamraum"
+        ],
+        "usage": [
+          "gemeinsam Dokumente bearbeiten",
+          "Dokument gemeinsam ändern",
+          "gemeinsame Änderung speichern",
+          "gemeinsam an Dokumenten arbeiten"
+        ],
+        "distinction": "Ein Arbeitsbereich für gemeinsam erstellte Informationen. Das Teilen eines Anwendungsfensters allein belegt keine gemeinsame Bearbeitung."
+      },
+      "exclusions": [
+        "without shared workspace",
+        "no collaborative editing",
+        "ohne gemeinsamen Arbeitsbereich",
+        "keine gemeinsame Bearbeitung"
+      ]
+    },
+    {
+      "code": "UA-1219",
+      "uuid": "137a4ccc-b807-48e5-8da3-d236ca6d4346",
+      "title": "Electronic Treatment Records Applications",
+      "english": {
+        "aliases": [
+          "electronic treatment record",
+          "electronic patient record"
+        ],
+        "usage": [
+          "exchange treatment records",
+          "transfer patient records"
+        ],
+        "distinction": "Exchange electronic treatment records for patient care. Access control alone supplies no clinical context."
+      },
+      "german": {
+        "aliases": [
+          "elektronische Behandlungsakte",
+          "elektronische Patientenakte"
+        ],
+        "usage": [
+          "Behandlungsakten austauschen",
+          "Patientenakten übertragen"
+        ],
+        "distinction": "Elektronische Behandlungsakten für die Patientenversorgung austauschen. Zugriffsschutz allein begründet keinen medizinischen Bezug."
+      },
+      "exclusions": [
+        "without patient records",
+        "no treatment records",
+        "ohne Patientenakten",
+        "keine Behandlungsakten"
+      ]
+    },
+    {
+      "code": "UA-1222",
+      "uuid": "e141f15d-0cd1-4cf7-a02f-2ab443ffbabb",
+      "title": "Email Applications",
+      "english": {
+        "aliases": [
+          "email client",
+          "webmail",
+          "email"
+        ],
+        "usage": [
+          "compose emails",
+          "read email"
+        ],
+        "distinction": "User interface for email. An unavailable mail system is a constraint, not a requirement for a mail client."
+      },
+      "german": {
+        "aliases": [
+          "Mailprogramm",
+          "E-Mail-Anwendung",
+          "E-Mail"
+        ],
+        "usage": [
+          "E-Mails verfassen",
+          "E-Mails lesen"
+        ],
+        "distinction": "Benutzeroberfläche für E-Mail. Ein ausgefallenes Mailsystem ist eine Randbedingung und begründet keinen Mailclient."
+      },
+      "exclusions": [
+        "without email",
+        "without e-mail",
+        "no email",
+        "no e-mail",
+        "email unavailable",
+        "e-mail unavailable",
+        "email outage",
+        "email offline",
+        "ohne E-Mail",
+        "ohne Email",
+        "keine E-Mail",
+        "kein E-Mail-Dienst",
+        "E-Mail ausgefallen",
+        "Ausfall der E-Mail",
+        "E-Mail nicht erreichbar",
+        "E-Mail nicht verfügbar",
+        "E-Mail ausgeschlossen"
+      ]
+    },
+    {
+      "code": "UA-1277",
+      "uuid": "770ce939-c2e6-4998-a3de-98f3a83bab8c",
+      "title": "Instant Messaging Applications",
+      "english": {
+        "aliases": [
+          "instant messenger",
+          "group chat",
+          "chat"
+        ],
+        "usage": [
+          "chat with colleagues",
+          "exchange instant messages"
+        ],
+        "distinction": "A user-facing messenger for near real-time conversations. Forwarded email and system events alone do not imply this application."
+      },
+      "german": {
+        "aliases": [
+          "Sofortnachrichten",
+          "Gruppenchat",
+          "Chat"
+        ],
+        "usage": [
+          "Nachrichten in Echtzeit austauschen",
+          "im Team chatten"
+        ],
+        "distinction": "Ein Messenger für kurze Gespräche in nahezu Echtzeit. Weitergeleitete E-Mails oder Systemereignisse allein begründen diese Anwendung nicht."
+      },
+      "exclusions": [
+        "no chat",
+        "without chat",
+        "chat unavailable",
+        "chat excluded",
+        "kein Chat",
+        "ohne Chat",
+        "Chat ausgeschlossen",
+        "Chat nicht verfügbar",
+        "Chat ausgefallen"
+      ]
+    },
+    {
+      "code": "UA-1453",
+      "uuid": "060323f4-741d-491e-926e-06c431d83a5b",
+      "title": "Office Automation Applications",
+      "english": {
+        "aliases": [
+          "office suite",
+          "office productivity applications"
+        ],
+        "usage": [
+          "edit office documents",
+          "prepare office documents"
+        ],
+        "distinction": "Office applications help users produce and manage business documents. Storage and access control need separate consideration."
+      },
+      "german": {
+        "aliases": [
+          "Office-Paket",
+          "Bürosoftware"
+        ],
+        "usage": [
+          "Bürodokumente bearbeiten",
+          "Office-Dokumente erstellen"
+        ],
+        "distinction": "Büroanwendungen unterstützen beim Erstellen und Verwalten von Geschäftsdokumenten. Speicherung und Zugriffsrechte gesondert prüfen."
+      },
+      "exclusions": [
+        "without office suite",
+        "no office applications",
+        "ohne Bürosoftware",
+        "kein Office-Paket"
+      ]
+    }
+  ]
+}

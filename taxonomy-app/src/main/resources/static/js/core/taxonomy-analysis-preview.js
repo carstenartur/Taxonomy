@@ -872,10 +872,13 @@
     const v2ReferenceModels = ['APPLICATION_DECISION', 'EVIDENCE_ASSIGNMENT', 'WAITLIST_OFFER', 'RESOURCE_BOOKING'];
     const v3ReferenceModels = [...v2ReferenceModels, 'ARCHIVE_TRANSFER', 'PROCUREMENT_AWARD', 'DATA_CATALOGUE', 'ATTRIBUTE_ACCESS_DECISION'];
     const v4RevisedModels = ['PROCUREMENT_AWARD', 'BACKGROUND_JOB'];
+    const v4ReferenceModels = [...v3ReferenceModels, 'BACKGROUND_JOB'];
+    const v5RevisedModels = ['CONTINUITY_ACCESS', 'PROTECTED_COLLABORATION', 'SERVICE_RECOVERY'];
     const referenceModels = new Map([
         ['c3-fragments-v2', v2ReferenceModels],
         ['c3-fragments-v3', v3ReferenceModels],
-        ['c3-fragments-v4', [...v3ReferenceModels, 'BACKGROUND_JOB']]
+        ['c3-fragments-v4', v4ReferenceModels],
+        ['c3-fragments-v5', [...v4ReferenceModels, ...v5RevisedModels]]
     ]);
 
     function catalogueStateLabel(state) {
@@ -907,7 +910,48 @@
         }
     }
 
-    function renderFragments(matches, nodes, submittedText) {
+    function renderReusableDesign(design, blocks, submittedText) {
+        const region = byId('analysisPreviewFragments');
+        if (!region || region.hidden) return;
+        function itemWithSource(label, span) {
+            const item = element('li', label + ' ');
+            const button = span && fragmentSourceButton(span, submittedText, label);
+            if (button) item.append(button);
+            return item;
+        }
+        for (const block of blocks || []) {
+            const details = element('details', null, 'mb-2');
+            const title = block.title + ' · ' + block.version;
+            details.append(element('summary', title), element('p',
+                t('fragments.org.' + block.policy, block.targetOrgId, block.ruleOrgId), 'small mb-1'));
+            const list = element('ul', null, 'small');
+            list.append(itemWithSource(block.evidence.exactText, block.evidence));
+            for (const node of block.elements) list.append(element('li', node.code + ' · ' + node.title));
+            for (const edge of block.relations) {
+                list.append(element('li', [edge.sourceCode, edge.type, edge.targetCode].join(' → ')));
+            }
+            details.append(list);
+            region.append(details);
+        }
+        if (!design?.steps?.length) return;
+        const details = element('details', null, 'mb-2');
+        details.append(element('summary', t('fragments.workflow', design.steps.length, design.transfers.length)),
+            element('p', t('fragments.workflowReview'), 'small mb-1'));
+        const list = element('ol', null, 'small');
+        for (const step of design.steps) {
+            const label = [step.role, step.action, step.object, step.condition].filter(Boolean).join(' · ');
+            const item = itemWithSource(label, step.source);
+            for (const edge of design.transfers.filter(link => link.fromStep === step.id)) {
+                const next = design.steps.find(target => target.id === edge.toStep);
+                if (next) item.append(element('div', edge.state + ' → ' + next.action, 'text-body-secondary'));
+            }
+            list.append(item);
+        }
+        details.append(list);
+        region.append(details);
+    }
+
+    function renderFragments(matches, nodes, submittedText, hasLocalBlocks) {
         const region = byId('analysisPreviewFragments');
         if (!region) return;
         region.replaceChildren();
@@ -915,7 +959,7 @@
         if (region.hidden) return;
         region.append(element('h2', t('fragments.heading'), 'h6'));
         if (!matches?.length) {
-            region.append(element('p', t('fragments.empty'), 'small'));
+            if (!hasLocalBlocks) region.append(element('p', t('fragments.empty'), 'small'));
             return;
         }
         const catalogue = new Map(nodes.map(node => [node.code, node]));
@@ -958,7 +1002,9 @@
                     + (edge.bidirectional ? ' ↔ ' : ' → ') + edge.targetCode, 'small'));
             }
             if (match.status === 'SUGGESTED' && referenceModels.get(match.version)?.includes(match.id)) {
-                const edition = match.version === 'c3-fragments-v4' && !v4RevisedModels.includes(match.id) ? 'c3-fragments-v3' : match.version;
+                let edition = match.version;
+                if (edition === 'c3-fragments-v5' && !v5RevisedModels.includes(match.id)) edition = 'c3-fragments-v4';
+                if (edition === 'c3-fragments-v4' && !v4RevisedModels.includes(match.id)) edition = 'c3-fragments-v3';
                 const path = '/architecture-fragments/' + edition + '/' + match.id + '.xml';
                 const link = element('a', t('fragments.downloadReference'), 'small');
                 link.href = window.TaxonomyI18n.resolveUrl?.(path) || path;
@@ -1029,7 +1075,8 @@
         confirmed = count ? previewModel : null;
         assessedLabels.clear();
         window.TaxonomyAdministrativeCatalogue?.render(data.publicAdministrationRevision, data.administrativeSources);
-        renderFragments(data.architectureFragments, data.nodes, submittedText);
+        renderFragments(data.architectureFragments, data.nodes, submittedText, data.organizationBlocks?.length);
+        renderReusableDesign(data.functionalPreview, data.organizationBlocks, submittedText);
         if (!count) {
             clearResultRegions();
             presentArchitecture();

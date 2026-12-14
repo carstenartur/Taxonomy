@@ -510,8 +510,8 @@ public final class ClusterAnalysisBackupRestorer {
             result.getArchitectureView().setRelationSearchReport(result.getRelationSearchReport());
             result.getArchitectureView().setAnalysisStatus(result.getStatus());
         }
-        if (command.candidateCohort() != null && command.candidateCohort().retrievalPlan() != null
-                && !command.candidateCohort().retrievalPlan().architectureFragments().isEmpty())
+        var plan = command.candidateCohort() == null ? null : command.candidateCohort().retrievalPlan();
+        if (plan != null && (!plan.architectureFragments().isEmpty() || !plan.organizationBlocks().isEmpty()))
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
         return result;
     }

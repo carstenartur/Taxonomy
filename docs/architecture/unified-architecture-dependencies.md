@@ -94,3 +94,9 @@ identified precisely that changed method signature. After restoring the original
 source, the same command passed all **34 cases** (32 existing checks and two new
 guards), with no failures, errors or skips. No temporary production change is
 included. This is focused architecture evidence, not a full CI-equivalence claim.
+
+### Prepared organization-block admission (14 December 2026)
+
+The composition layer constructs `AnalysisAdmissionModelPort.OrganizationBlocks` from the exact selected, authorized model. The reviewed additions are `SelectedArchitectureAdmissionModel -> AnalysisAdmissionModelPort$OrganizationBlocks`, `OrganizationBlockSuggestions -> AnalysisAdmissionModelPort$OrganizationBlocks`, and `OrganizationBlockSuggestions -> RetainedCataloguePreview`. Therefore only `composition.analysis -> analysis.usecase` changes from 8 to 10 class pairs and `composition.analysis -> catalog.snapshot` from 1 to 2.
+
+The knowledge dependency permits only the stateless `permitsArchitectureFragments(AnalysisModelBinding)` predicate, retaining the strict ADMBw exclusion. It does not authorize opening a catalogue, model execution or persistence access. Exact port-pair and predicate-call guards accompany the counted baseline; context ownership and the baseline comparison remain unchanged.

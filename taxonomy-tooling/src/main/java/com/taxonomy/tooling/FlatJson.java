@@ -2,6 +2,10 @@ package com.taxonomy.tooling;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +19,29 @@ final class FlatJson {
 
     private FlatJson(String source) {
         this.source = source;
+    }
+
+    static Map<String, Object> parseUtf8Object(byte[] bytes) {
+        String source;
+        try {
+            source = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException exception) { throw new IllegalArgumentException("Body must be valid UTF-8", exception); }
+        // FlatJson is recursive: reject deeply nested input before invoking it.
+        int depth = 0;
+        boolean quoted = false;
+        boolean escaped = false;
+        for (char character : source.toCharArray()) {
+            if (quoted) {
+                if (escaped) escaped = false;
+                else if (character == '\\') escaped = true;
+                else if (character == '"') quoted = false;
+            } else if (character == '"') quoted = true;
+            else if (character == '[' || character == '{') {
+                if (++depth > 64) throw new IllegalArgumentException("JSON nesting exceeds 64 levels");
+            } else if (character == ']' || character == '}') depth--;
+        }
+        return parseObject(source);
     }
 
     static Map<String, Object> parseObject(String source) {

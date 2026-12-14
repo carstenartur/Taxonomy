@@ -201,6 +201,26 @@ class ScenarioDocumentQaTest {
     }
 
     @Test
+    void capturedModelOriginsRetainTheReviewedPageLimitWithoutAcceptingOtherDerivations() throws Exception {
+        var run = completeFixture("run");
+        var decision = completeFixture("decision");
+        var architecture = completeWithNodeReasons();
+        var design = capturedFunctionalDesign("functional-design-model-origin-2026-12-14.json");
+        architecture.put("functionalDesign", design);
+        decision.put("architecture", Map.of("functionalDesign", design));
+        assertThat(ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .isEqualTo(new ScenarioDocumentQa.PageProfile(178, 62));
+        var origin = mutableObject(mutableObject(mutableArray(design.get("steps")).getFirst()).get("derivation"));
+        origin.put("origin", "FRAGMENT");
+        assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .hasMessageContaining("corpus mismatch: functional design inventory");
+        origin.put("origin", "MODEL");
+        origin.put("reference", "Unreviewed attribution");
+        assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .hasMessageContaining("corpus mismatch: functional design inventory");
+    }
+
+    @Test
     void changedFunctionalWordingInventoryOrFrozenCopyCannotBorrowTheNewReference() throws Exception {
         for (String change : List.of("step", "action", "quote", "transfer", "gap", "unassessed", "source", "status", "frozen")) {
             var decision = completeFixture("decision");
@@ -252,9 +272,13 @@ class ScenarioDocumentQaTest {
     }
 
     private static Map<String, Object> capturedFunctionalDesign() throws Exception {
+        return capturedFunctionalDesign("functional-design-2026-12-14.json");
+    }
+
+    private static Map<String, Object> capturedFunctionalDesign(String filename) throws Exception {
         try (var source = ScenarioDocumentQaTest.class.getResourceAsStream(
-                "/scenario-documents/complete-flood-v1/functional-design-2026-12-14.json")) {
-            assertThat(source).as("exact functional design captured in CI run 49204554086").isNotNull();
+                "/scenario-documents/complete-flood-v1/" + filename)) {
+            assertThat(source).as("exact functional design captured in scenario CI: " + filename).isNotNull();
             return FlatJson.parseObject(new String(source.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
         }
     }

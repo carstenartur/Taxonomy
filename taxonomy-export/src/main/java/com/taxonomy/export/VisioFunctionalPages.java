@@ -129,6 +129,7 @@ final class VisioFunctionalPages {
         add(lines, de ? "Bedingung" : "Condition", step.condition());
         add(lines, de ? "Eingang" : "Input", step.inputState());
         add(lines, de ? "Ergebnis" : "Output", step.outputState());
+        add(lines, de ? "Herkunft" : "Origin", FunctionalDesignSections.origin(step.derivation(), de));
         stepLinks.put(step.id(), card("STEP", lines, step.source(), Map.of(
                 "stepId", step.id(), "dutyKind", step.kind().name(), "actor", step.actor(),
                 "role", step.role(), "action", step.action(), "object", step.object(),
@@ -140,6 +141,7 @@ final class VisioFunctionalPages {
         lines.add(transfer.fromStep() + " → " + transfer.toStep() + " · " + transfer.object());
         add(lines, de ? "Zustand" : "State", transfer.state());
         add(lines, de ? "Referenz" : "Reference", transfer.reference());
+        add(lines, de ? "Herkunft" : "Origin", FunctionalDesignSections.origin(transfer.derivation(), de));
         card("TRANSFER", lines, transfer.source(), Map.of(
                 "operationalFrom", transfer.fromStep(), "operationalTo", transfer.toStep(),
                 "functionalFrom", stepLinks.get(transfer.fromStep()), "functionalTo", stepLinks.get(transfer.toStep()),
