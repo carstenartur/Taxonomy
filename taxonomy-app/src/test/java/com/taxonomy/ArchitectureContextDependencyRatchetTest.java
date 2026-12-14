@@ -183,6 +183,44 @@ class ArchitectureContextDependencyRatchetTest {
     }
 
     @Test
+    void organizationBlocksRetainOnlyTheReviewedAdmissionPortPairs() throws Exception {
+        String port = "com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort$OrganizationBlocks";
+        var classes = new ClassFileImporter().importClasses(
+                Class.forName("com.taxonomy.composition.analysis.SelectedArchitectureAdmissionModel"),
+                Class.forName("com.taxonomy.composition.analysis.OrganizationBlockSuggestions"));
+        Set<String> pairs = new TreeSet<>();
+        for (JavaClass origin : classes) {
+            for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+                if (dependency.getTargetClass().getName().equals(port))
+                    pairs.add(origin.getName() + " -> " + port);
+            }
+        }
+        assertThat(pairs).containsExactly(
+                "com.taxonomy.composition.analysis.OrganizationBlockSuggestions -> " + port,
+                "com.taxonomy.composition.analysis.SelectedArchitectureAdmissionModel -> " + port);
+    }
+
+    @ParameterizedTest
+    @MethodSource("organizationBlockFragmentGuardSources")
+    void organizationBlockCompositionUsesOnlyTheReviewedFragmentPredicate(String source) throws Exception {
+        String predicate = "com.taxonomy.catalog.snapshot.RetainedCataloguePreview";
+        JavaClass origin = new ClassFileImporter().importClass(Class.forName(source));
+        Set<String> calls = new TreeSet<>();
+        for (var access : origin.getCodeUnitAccessesFromSelf()) {
+            if (access.getTargetOwner().getName().equals(predicate)) calls.add(callSignature(access));
+        }
+        assertThat(calls).as("%s must only inspect fragment eligibility, never open a catalogue", source)
+                .containsExactly(predicate + ".permitsArchitectureFragments(com.taxonomy.dto.AnalysisModelBinding)");
+        assertThat(origin.getFieldAccessesFromSelf())
+                .as("%s has no catalogue predicate state access", source)
+                .noneMatch(access -> access.getTargetOwner().getName().equals(predicate));
+    }
+
+    private static java.util.stream.Stream<String> organizationBlockFragmentGuardSources() {
+        return java.util.stream.Stream.of("com.taxonomy.composition.analysis.OrganizationBlockSuggestions");
+    }
+
+    @Test
     void snapshotAdoptionBridgeRetainsOnlyItsReviewedPortfolioAndWorkspaceEdges() throws Exception {
         ContextPolicy policy = readAndValidateContextPolicy(
                 findRepositoryRoot().resolve(".github/architecture-contexts.json"));
