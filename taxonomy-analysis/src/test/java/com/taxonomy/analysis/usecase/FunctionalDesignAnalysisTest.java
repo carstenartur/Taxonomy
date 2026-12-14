@@ -162,6 +162,52 @@ class FunctionalDesignAnalysisTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void operationalDiagramDisplayRemainsASourceBoundFunction(boolean german) {
+        String original = german ? "Das Diagramm muss die aktuellen Sensordaten jede Sekunde darstellen."
+                : "The diagram must show live sensor values every second.";
+        String actor = german ? "Das Diagramm" : "The diagram";
+        String object = german ? "die aktuellen Sensordaten" : "live sensor values";
+        String role = german ? "Anzeige" : "Display";
+        String action = german ? "Aktuelle Sensordaten jede Sekunde darstellen" : "Show live sensor values every second";
+        var display = Map.of("id", "S1", "passage", 1, "actor", actor, "role", role, "action", action,
+                "object", object, "inputState", "", "outputState", "", "condition", "", "kind", "FUNCTION");
+        String response = JSON.writeValueAsString(Map.of("steps", List.of(display), "transfers", List.of(), "gaps", List.of()));
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var design = FunctionalDesignAnalysis.propose(original, german ? Locale.GERMAN : Locale.ENGLISH, null,
+                prompt -> { calls.incrementAndGet(); return response; });
+        var span = new com.taxonomy.reformulation.Statement.SourceSpan(0, original.length(), original);
+        var expected = new FunctionalDesign.Step("S1", actor, role, action, object, "", "", "",
+                RequirementDuty.Kind.FUNCTION, span, new FunctionalDesign.Derivation(FunctionalDesign.Origin.MODEL));
+        assertThat(calls).hasValue(1);
+        assertThat(design.sourceSha256()).isEqualTo(com.taxonomy.identity.StableIdentityHash.sha256(original));
+        assertThat(design.steps()).containsExactly(expected);
+        assertThat(design.transfers()).isEmpty();
+        assertThat(design.unassessedSources()).isEmpty();
+        assertThat(design.gaps()).isEmpty();
+        assertThat(design.clarifications()).isEmpty();
+        assertThat(design.status()).isEqualTo(FunctionalDesign.Status.PROPOSED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"The architecture diagram", "The design diagram", "Das Architekturdiagramm", "Das Entwurfsdiagramm"})
+    void qualifiedDesignDiagramsRemainDocumentationObligations(String actor) {
+        boolean german = actor.startsWith("Das ");
+        String object = german ? "den Freigabeweg" : "the approval route";
+        String original = actor + (german ? " muss den Freigabeweg darstellen." : " must show the approval route.");
+        var inventedAction = new java.util.HashMap<>(step("S1", 1, actor, object, "", "", "FUNCTION"));
+        inventedAction.put("action", german ? "Freigabe erteilen" : "Grant approval");
+        var design = FunctionalDesignAnalysis.propose(original, german ? Locale.GERMAN : Locale.ENGLISH, null,
+                prompt -> JSON.writeValueAsString(Map.of("steps", List.of(inventedAction), "transfers", List.of(), "gaps", List.of())));
+        assertThat(design.steps()).isEmpty();
+        assertThat(design.transfers()).isEmpty();
+        assertThat(design.unassessedSources()).containsExactly(
+                new com.taxonomy.reformulation.Statement.SourceSpan(0, original.length(), original));
+        assertThat(design.gaps()).anyMatch(gap -> gap.contains(german ? "Dokumentationspflicht" : "documentation obligation"));
+        assertThat(design.status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
+    }
+
     @Test
     void aModelDutyCannotRestoreADocumentAsAnOperationalActor() {
         String original = "The design document must describe the route.";
@@ -462,9 +508,9 @@ class FunctionalDesignAnalysisTest {
         });
         assertThat(prompts).hasSize(2);
         var second = JSON.readTree(prompts.getLast().split("\nINPUT\n", 2)[1]);
-        assertThat(second.path("nextStepId").asText()).isEqualTo("S4");
+        assertThat(second.path("nextStepId").asString()).isEqualTo("S4");
         assertThat(second.path("contextPassages").propertyNames()).containsExactlyInAnyOrder("1","4","5","6");
-        assertThat(second.at("/contextPassages/1").asText()).isEqualTo("Für dieselbe Akte.");
+        assertThat(second.at("/contextPassages/1").asString()).isEqualTo("Für dieselbe Akte.");
         assertThat(second.path("passages").propertyNames()).containsExactly("7");
         assertThat(draft.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1", "S3", "S4");
         assertThat(draft.transfers()).hasSize(1);

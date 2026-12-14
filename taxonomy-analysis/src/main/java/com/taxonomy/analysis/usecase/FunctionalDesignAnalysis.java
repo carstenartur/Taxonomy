@@ -23,10 +23,12 @@ public class FunctionalDesignAnalysis {
             + "d(?:arf|ürfen)\\b[^;.!?]{0,100}?\\b(?:nicht|nie|niemals|kein(?:e|en|em|er|es)?))\\b");
     // A deliverable can specify behaviour without performing it. Neither a generic "model"
     // nor a component name alone distinguishes a document from an operational system.
+    // An unqualified diagram may be a live operational display.
     private static final java.util.regex.Pattern DESIGN_DOCUMENT = java.util.regex.Pattern.compile(
             "(?iuU)(?:(?:the|an?|this|der|das|die|ein|eine|dieser|dieses|diese)\\s+)?"
-            + "(?:proposal|specification|diagram|(?:architecture|architectural|design)\\s+(?:proposal|document|diagram|model|specification)"
-            + "|(?:Architektur|Entwurfs)?(?:vorschlag|spezifikation|diagramm)|Architektur(?:modell|entwurf|beschreibung)|Entwurf|Entwurfsmodell)");
+            + "(?:proposal|specification|(?:architecture|architectural|design)\\s+(?:proposal|document|diagram|model|specification)"
+            + "|(?:Architektur|Entwurfs)?(?:vorschlag|spezifikation)|(?:Architektur|Entwurfs)diagramm"
+            + "|Architektur(?:modell|entwurf|beschreibung)|Entwurf|Entwurfsmodell)");
     private static final java.util.regex.Pattern DOCUMENTATION_DUTY = java.util.regex.Pattern.compile(
             "(?iuU)\\s++(?:(?:must|shall|should)\\s++(?:describe|document|list|show|depict|specify|identify|include|represent)\\b"
             + "|(?:muss|soll)\\s++[^;.!?\\n]{0,800}?\\b(?:beschreiben|dokumentieren|auflisten|ausweisen|abbilden|darstellen|"
