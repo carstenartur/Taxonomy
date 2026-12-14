@@ -401,6 +401,49 @@ public final class RecoveryCheckpointPersistenceProbe {
         }
     }
 
+    static void retainedCallBudgetDiagnosticResetsForAnAuthorizedRelationAttempt() {
+        try (var db = new Database(true)) {
+            var request = new com.taxonomy.dto.AnalysisRequest("A clerk sends the map.");
+            request.setContinuationId(db.id);
+            request.setRelationSourceContinuationId(UUID.randomUUID().toString());
+            request.setRelationSourcePartial(true);
+            var node = new com.taxonomy.dto.TaxonomyNodeDto(); node.setCode("BP");
+            var tree = List.of(node);
+            var result = new AnalysisResult(Map.of("BP", 80d), tree);
+            result.setStatus("PARTIAL");
+            result.setReasons(Map.of("BP", "Retained source assessment"));
+            String detailed = new com.taxonomy.analysis.service.AnalysisStoppedException(
+                    com.taxonomy.analysis.service.AnalysisStoppedException.Reason.CALL_BUDGET).getMessage();
+            result.setErrorMessage(detailed);
+            result.setWarnings(List.of("Retained source question", "RELATION_SEARCH_PARTIAL: 2/2; CALL_BUDGET"));
+            var report = new com.taxonomy.dto.RelationSearchReport(1,
+                    com.taxonomy.identity.StableIdentityHash.sha256(request.getBusinessText()), "test", List.of(),
+                    new com.taxonomy.dto.RelationSearchModel.Result(List.of(), List.of(), List.of(), 2, 0, 0),
+                    2, 2, 0, List.of(), "CALL_BUDGET");
+            result.setRelationSearchReport(report);
+            // Historical, already admitted relation runs can contain the canonical diagnostic
+            // generated from a bare CALL_BUDGET report. Resume the durable row through begin().
+            db.transaction(em -> {
+                var run = em.find(AnalysisContinuationRun.class, db.id);
+                run.inputHash = "same-authority"; run.requestJson = db.mapper.writeValueAsString(request);
+                run.resultJson = db.mapper.writeValueAsString(result); run.state = "STOPPED";
+                run.claimToken = null;
+                return null;
+            });
+            request.setContinuationAction("CONTINUE");
+            request.setContinuationVersion(db.transaction(em -> em.find(AnalysisContinuationRun.class, db.id).version));
+            var claim = db.transaction(em -> db.store(em).begin(request, scope(), "same-authority", tree));
+            var retained = claim.retainedAnalysis();
+            check(retained != null && retained.getErrorMessage() == null,
+                    "The authorized new relation attempt must clear its old canonical call-budget diagnostic");
+            check("PARTIAL".equals(retained.getStatus()) && retained.getWarnings().equals(List.of("Retained source question")),
+                    "Resetting the attempt must not complete or discard retained source questions");
+            check(retained.getRawScores().equals(result.getRawScores()) && retained.getReasons().equals(result.getReasons())
+                    && report.equals(retained.getRelationSearchReport()) && report.equals(claim.previousRelations()),
+                    "Resetting the diagnostic must preserve accepted scores, reasons, and the prior relation ledger");
+        }
+    }
+
     private static final class FunctionalFixtureCrash extends Error { }
 
     private static AnalysisCheckpointSession functionalSession(Database db, AnalysisContinuationStore.Claim claim) {

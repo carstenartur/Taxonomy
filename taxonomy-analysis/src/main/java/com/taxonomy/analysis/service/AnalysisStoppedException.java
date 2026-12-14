@@ -22,6 +22,9 @@ public final class AnalysisStoppedException extends RuntimeException {
 
     /** Distributed work can record a bare stop code, local work also records its explanation. */
     public static String primaryRelationDiagnostic(String stopReason, String searchSummary) {
+        // A bare CALL_BUDGET also names the existing relation allocation boundary. Keep
+        // its progress summary; a null summary still normalizes old saved attempt diagnostics.
+        if (Reason.CALL_BUDGET.name().equals(stopReason) && searchSummary != null) return searchSummary;
         for (Reason reason : Reason.values()) {
             if (reason.matches(stopReason)) {
                 return reason.name().equals(stopReason) ? stopMessage(reason) : stopReason;

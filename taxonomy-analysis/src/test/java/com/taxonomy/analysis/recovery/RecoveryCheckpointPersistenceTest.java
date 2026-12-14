@@ -48,6 +48,11 @@ class RecoveryCheckpointPersistenceTest {
     }
 
     @Test
+    void aSavedCanonicalCallBudgetDiagnosticResetsOnlyItsNextAuthorizedRelationAttempt() {
+        RecoveryCheckpointPersistenceProbe.retainedCallBudgetDiagnosticResetsForAnAuthorizedRelationAttempt();
+    }
+
+    @Test
     void continuationCommitKeepsNewlyAssessedSourcesInsteadOfRestoringTheOlderPartial() {
         String text = "A clerk sends the map. An editor reads it.";
         var first = new com.taxonomy.reformulation.Statement.SourceSpan(0, 22, "A clerk sends the map.");
