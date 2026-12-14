@@ -99,10 +99,10 @@ public class AnalyzeRequirementUseCase {
         return execute(command, command.provenance() == null ? Submission.AD_HOC : Submission.QUEUED, null);
     }
 
-    /** Finish a locally scored project snapshot under its captured provider, after the worker rechecks ownership. */
+    /** Finish a locally scored project snapshot from retained evidence after the worker rechecks ownership. */
     public void completeProjectDesign(AnalyzeRequirementCommand command, AnalysisResult result) {
         if (functionalDesign != null && command.provenance() != null && !"ERROR".equals(result.getStatus())) {
-            functionalDesign.completeBound(command, result);
+            functionalDesign.retain(command, result);
         }
     }
 
@@ -197,11 +197,33 @@ public class AnalyzeRequirementUseCase {
                             "The original source changed before relation execution");
                 if (catalogueScope == null) catalogueScope = bindRetainedCatalogue(command, viewContext);
             }
-            AnalysisResult result = command.retainedAnalysis() != null
-                    ? new tools.jackson.databind.ObjectMapper().readValue(new tools.jackson.databind.ObjectMapper().writeValueAsString(command.retainedAnalysis()), AnalysisResult.class)
-                    : command.candidateCohort() != null ? llmService.unscoredCandidateBase(command.analysisScope())
-                    : command.analysisScope().legacyFull() ? llmService.analyzeWithBudget(command.businessText())
-                    : llmService.analyzeWithBudget(command.businessText(), command.analysisScope());
+            // Source behaviour gets the first use of the same provider/claim/runtime budget.
+            // A new execution does not inherit the previous slice's TIME_LIMIT diagnostic.
+            var functional = new AnalysisResult();
+            if (command.retainedAnalysis() != null) functional.setFunctionalDesign(command.retainedAnalysis().getFunctionalDesign());
+            AnalysisStoppedException executionStop = null;
+            if (functionalDesign != null) {
+                try { functionalDesign.complete(command, functional); }
+                catch (AnalysisStoppedException stopped) { executionStop = stopped; }
+            }
+            AnalysisResult result;
+            try {
+                result = command.retainedAnalysis() != null
+                        ? new tools.jackson.databind.ObjectMapper().readValue(new tools.jackson.databind.ObjectMapper().writeValueAsString(command.retainedAnalysis()), AnalysisResult.class)
+                        : executionStop != null ? new AnalysisResult(java.util.Map.of(), java.util.List.of())
+                        : command.candidateCohort() != null ? llmService.unscoredCandidateBase(command.analysisScope())
+                        : command.analysisScope().legacyFull() ? llmService.analyzeWithBudget(command.businessText())
+                        : llmService.analyzeWithBudget(command.businessText(), command.analysisScope());
+            } catch (AnalysisStoppedException stopped) {
+                executionStop = stopped;
+                result = stopped.partialResult() == null ? new AnalysisResult(java.util.Map.of(), java.util.List.of()) : stopped.partialResult();
+            }
+            if (functional.getFunctionalDesign() != null) result.setFunctionalDesign(functional.getFunctionalDesign());
+            if (executionStop != null) {
+                result.setStatus("PARTIAL"); result.setErrorMessage(executionStop.getMessage());
+                var warnings = new java.util.ArrayList<>(result.getWarnings() == null ? java.util.List.<String>of() : result.getWarnings());
+                warnings.add(executionStop.getMessage()); result.setWarnings(warnings);
+            }
             // Reports from an earlier retained result do not describe this new execution.
             result.setCopilot(null);
             result.setAnalysisScope(command.analysisScope());
@@ -226,7 +248,7 @@ public class AnalyzeRequirementUseCase {
                 // Publish accepted source coverage without fabricating a new provider attempt.
                 AnalysisRunControl.assessment(retainedEvidence);
             }
-            if (command.requiresSourcePreparation()
+            if (executionStop == null && command.requiresSourcePreparation()
                     && (command.retainedAnalysis() != null || result.getErrorMessage() == null || !isCooperativeStop(result.getErrorMessage()))) {
                 try {
                     AnalysisRunControl.phase("RELATIONS", null);
@@ -256,9 +278,9 @@ public class AnalyzeRequirementUseCase {
                 result.setCopilot(copilot.analyze(result, command.businessText()));
             result.setAnalysisDurationMillis(Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L));
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
-            if (functionalDesign != null && command.includeArchitectureView() && command.provenance() == null
+            if (functionalDesign != null && command.includeArchitectureView()
                     && !"ERROR".equals(result.getStatus())) {
-                functionalDesign.complete(command, result);
+                functionalDesign.retain(command, result);
             }
             return analysisResult(command, target, result);
         } finally {

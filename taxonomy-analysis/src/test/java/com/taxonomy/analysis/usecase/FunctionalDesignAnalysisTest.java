@@ -7,6 +7,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
 
 class FunctionalDesignAnalysisTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -25,6 +29,222 @@ class FunctionalDesignAnalysisTest {
         var transfer = Map.of("fromStep","S1","toStep","S2","object","die Akte","state","Akte übergeben",
                 "firstPassage",1,"passage",receiving,"reference",reference);
         return JSON.writeValueAsString(Map.of("steps",items,"transfers",List.of(transfer),"gaps",List.of()));
+    }
+
+    @Test
+    void anEmptyPartialCanResumeInsteadOfPermanentlyFreezingUnassessedSources() {
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        when(llm.callLlmRaw(anyString(), any())).thenReturn(packet(ORIGINAL, false, "die Akte. Die Prüferin liest sie"));
+        var result = new AnalysisResult();
+        result.setFunctionalDesign(FunctionalDesignAnalysis.propose(ORIGINAL, Locale.GERMAN, null, null));
+        var command = new AnalyzeRequirementCommand(ORIGINAL, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"))
+                .withAnalysisLanguage(AnalysisLanguage.GERMAN);
+
+        new FunctionalDesignAnalysis(llm, budget).complete(command, result);
+
+        assertThat(result.getFunctionalDesign().steps()).hasSize(3);
+        assertThat(result.getFunctionalDesign().unassessedSources()).isEmpty();
+        verify(llm).callLlmRaw(anyString(), any());
+    }
+
+    @Test
+    void aStopRetainsCompletedPacketsAndContinuationOnlyAsksForTheMissingSource() {
+        String source = "Eins. Zwei. Drei. Vier. Fünf. Sechs. Die Kanzlei versendet die Akte.";
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        var firstPacket = java.util.stream.IntStream.rangeClosed(1, 6)
+                .mapToObj(n -> step("S" + n, n, "", "", "", "", "CONSTRAINT")).toList();
+        when(llm.callLlmRaw(anyString(), any()))
+                .thenReturn(JSON.writeValueAsString(Map.of("steps", firstPacket, "transfers", List.of(), "gaps", List.of())))
+                .thenThrow(new com.taxonomy.analysis.service.AnalysisStoppedException(
+                        com.taxonomy.analysis.service.AnalysisStoppedException.Reason.TIME_LIMIT));
+        var command = new AnalyzeRequirementCommand(source, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"))
+                .withAnalysisLanguage(AnalysisLanguage.GERMAN);
+        var service = new FunctionalDesignAnalysis(llm, budget);
+        var result = new AnalysisResult();
+
+        assertThatThrownBy(() -> service.complete(command, result))
+                .isInstanceOf(com.taxonomy.analysis.service.AnalysisStoppedException.class);
+        assertThat(result.getFunctionalDesign()).isNotNull();
+        assertThat(result.getFunctionalDesign().steps()).hasSize(6);
+        assertThat(result.getFunctionalDesign().unassessedSources()).extracting(s -> s.exactText())
+                .containsExactly("Die Kanzlei versendet die Akte.");
+        var accepted = result.getFunctionalDesign().steps();
+
+        reset(llm);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        when(llm.callLlmRaw(anyString(), any())).thenReturn(JSON.writeValueAsString(Map.of("steps", List.of(
+                step("S7", 7, "Die Kanzlei", "die Akte", "", "Versendet", "FUNCTION")), "transfers", List.of(), "gaps", List.of())));
+        result.setStatus("SUCCESS"); result.setErrorMessage(null);
+        service.complete(command, result);
+
+        assertThat(result.getFunctionalDesign().steps()).containsAll(accepted).hasSize(7);
+        assertThat(result.getFunctionalDesign().unassessedSources()).isEmpty();
+        var sent = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(llm).callLlmRaw(sent.capture(), any());
+        assertThat(JSON.readTree(sent.getValue().split("\nINPUT\n", 2)[1]).path("passages").propertyNames())
+                .containsExactly("7");
+    }
+
+    @Test
+    void acceptedAnswersReplayOnlyForTheExactSourceWithoutAnotherProviderOrRelationBudgetCall() {
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        when(llm.callLlmRaw(anyString(), any())).thenReturn(packet(ORIGINAL, false, "die Akte. Die Prüferin liest sie"));
+        var saved = new java.util.HashMap<String, com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint>();
+        var journal = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Store() {
+            public com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint prepare(
+                    com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question) {
+                return saved.getOrDefault(question.key(), new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint(
+                        question, "ATTEMPT", null));
+            }
+            public void finish(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question, String state, LlmCallDetail detail) {
+                saved.put(question.key(), new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint(question, state, detail));
+            }
+            public void checkActive() { }
+            public void beforeRelationCall(int maximum) { throw new AssertionError("Functional analysis cannot consume a relation grant"); }
+        };
+        var command = new AnalyzeRequirementCommand(ORIGINAL, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"))
+                .withAnalysisLanguage(AnalysisLanguage.GERMAN);
+        var service = new FunctionalDesignAnalysis(llm, budget);
+        var first = new AnalysisResult(); var replayed = new AnalysisResult();
+        try (var session = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession(journal)) {
+            service.complete(command, first);
+            service.complete(command, replayed);
+            verify(llm).callLlmRaw(anyString(), any());
+            String changed = " " + ORIGINAL;
+            var shifted = new AnalysisResult();
+            service.complete(new AnalyzeRequirementCommand(changed, true, 20, "CUSTOM_OPENAI", "editor",
+                    command.workspaceContext()).withAnalysisLanguage(AnalysisLanguage.GERMAN), shifted);
+            assertThat(shifted.getFunctionalDesign().matches(changed)).isTrue();
+            assertThat(shifted.getFunctionalDesign().steps().getFirst().source().start()).isEqualTo(1);
+        }
+        assertThat(replayed.getFunctionalDesign()).isEqualTo(first.getFunctionalDesign());
+        assertThat(saved.values()).hasSize(2).allSatisfy(checkpoint -> {
+            assertThat(checkpoint.state()).isEqualTo("SUCCESS");
+            assertThat(checkpoint.question().key()).startsWith("F");
+            assertThat(checkpoint.detail().getScores()).isEmpty();
+        });
+        verify(llm, times(2)).callLlmRaw(anyString(), any());
+    }
+
+    @Test
+    void aRejectedFunctionalSiblingDoesNotDiscardTheAcceptedSourceOrRepeatItsAnswer() {
+        String source = "A clerk sends the map.";
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        when(llm.callLlmRaw(anyString(), any())).thenReturn(JSON.writeValueAsString(Map.of("steps", List.of(
+                step("S1", 1, "An invented actor", "the map", "", "", "FUNCTION"),
+                step("S2", 1, "A clerk", "the map", "Map ready", "Map delivered", "FUNCTION")),
+                "transfers", List.of(), "gaps", List.of())));
+        var command = new AnalyzeRequirementCommand(source, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"));
+        var service = new FunctionalDesignAnalysis(llm, budget);
+        var first = new AnalysisResult(); var replay = new AnalysisResult();
+        try (var journal = new com.taxonomy.analysis.recovery.RecoveryCheckpointPersistenceProbe.Journal();
+                var session = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession(journal)) {
+            service.complete(command, first);
+            service.complete(command, replay);
+            assertThat(journal.checkpoints().values()).singleElement().satisfies(checkpoint ->
+                    assertThat(checkpoint.state()).isEqualTo("SUCCESS"));
+        }
+        assertThat(first.getFunctionalDesign().steps()).singleElement().satisfies(step -> {
+            assertThat(step.id()).isEqualTo("S2"); assertThat(step.source().exactText()).isEqualTo(source);
+        });
+        assertThat(replay.getFunctionalDesign()).isEqualTo(first.getFunctionalDesign());
+        verify(llm).callLlmRaw(anyString(), any());
+    }
+
+    @Test
+    void deadlineAfterACompletedResponseRetainsThatPacketAndDoesNotCallForTheNextPassage() {
+        String source = "One. Two. Three. Four. Five. Six. Seven.";
+        var now = new java.util.concurrent.atomic.AtomicLong();
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        var steps = java.util.stream.IntStream.rangeClosed(1, 6)
+                .mapToObj(n -> step("S" + n, n, "", "", "", "", "CONSTRAINT")).toList();
+        when(llm.callLlmRaw(anyString(), any())).thenAnswer(call -> {
+            now.set(1000);
+            return JSON.writeValueAsString(Map.of("steps", steps, "transfers", List.of(), "gaps", List.of()));
+        });
+        var result = new AnalysisResult();
+        var command = new AnalyzeRequirementCommand(source, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"));
+        var guard = new com.taxonomy.analysis.service.AnalysisMemoryGuard(
+                new com.taxonomy.analysis.service.AnalysisMemoryGuard.Policy(80, 92, 16 * 1024 * 1024, 5000, 1000),
+                () -> new com.taxonomy.analysis.service.AnalysisMemoryGuard.Sample(64 * 1024 * 1024, 512 * 1024 * 1024), now::get);
+        try (var run = com.taxonomy.analysis.service.AnalysisRunControl.worker("deadline", () -> false, guard)) {
+            assertThatThrownBy(() -> new FunctionalDesignAnalysis(llm, budget).complete(command, result))
+                    .isInstanceOfSatisfying(com.taxonomy.analysis.service.AnalysisStoppedException.class,
+                            stop -> assertThat(stop.reason()).isEqualTo(com.taxonomy.analysis.service.AnalysisStoppedException.Reason.TIME_LIMIT));
+        }
+        assertThat(result.getFunctionalDesign().steps()).hasSize(6);
+        assertThat(result.getFunctionalDesign().unassessedSources()).extracting(s -> s.exactText()).containsExactly("Seven.");
+        verify(llm).callLlmRaw(anyString(), any());
+    }
+
+    @Test
+    void cancellationCannotStartAnotherCallForAnEmptyPartial() {
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        var result = new AnalysisResult();
+        result.setFunctionalDesign(FunctionalDesignAnalysis.propose(ORIGINAL, Locale.GERMAN, null, null));
+        var command = new AnalyzeRequirementCommand(ORIGINAL, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"));
+        var guard = mock(com.taxonomy.analysis.service.AnalysisMemoryGuard.class);
+        try (var run = com.taxonomy.analysis.service.AnalysisRunControl.worker("cancelled", () -> true, guard)) {
+            assertThatThrownBy(() -> new FunctionalDesignAnalysis(llm, budget).complete(command, result))
+                    .isInstanceOfSatisfying(com.taxonomy.analysis.service.AnalysisStoppedException.class,
+                            stop -> assertThat(stop.reason()).isEqualTo(com.taxonomy.analysis.service.AnalysisStoppedException.Reason.CANCELLED));
+        }
+        assertThat(result.getFunctionalDesign().matches(ORIGINAL)).isTrue();
+        assertThat(result.getFunctionalDesign().steps()).isEmpty();
+        verify(llm, never()).callLlmRaw(anyString(), any());
+    }
+
+    @Test
+    void evidenceOnlyCompletionKeepsPositiveDutiesAndProhibitionsWithoutRepeatingOrChangingTheirSource() {
+        String source = ORIGINAL + " Die Kanzlei archiviert die Akte.";
+        var llm = mock(com.taxonomy.analysis.service.LlmService.class);
+        var budget = mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+        when(llm.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+        when(llm.callLlmRaw(anyString(), any())).thenReturn(packet(ORIGINAL, false, "die Akte. Die Prüferin liest sie"));
+        var command = new AnalyzeRequirementCommand(source, true, 20, "CUSTOM_OPENAI", "editor",
+                new com.taxonomy.workspace.service.WorkspaceContext("editor", "review", "draft"))
+                .withAnalysisLanguage(AnalysisLanguage.GERMAN);
+        var service = new FunctionalDesignAnalysis(llm, budget);
+        var result = new AnalysisResult(); service.complete(command, result);
+        var accepted = result.getFunctionalDesign();
+        var quote = new com.taxonomy.reformulation.Statement.SourceSpan(ORIGINAL.length() + 1, source.length(),
+                "Die Kanzlei archiviert die Akte.");
+        var duty = new RequirementDuty("retained-duty", quote, RequirementDuty.Kind.FUNCTION, RequirementDuty.Origin.MODEL,
+                "Die Kanzlei", "die Akte", "", "Die Akte ist archiviert.", RequirementDuty.State.OPEN, List.of());
+        result.setRequirementEvidence(new RequirementEvidenceRegister(RequirementEvidenceRegister.CURRENT_VERSION,
+                accepted.sourceSha256(), List.of(), List.of(), "TIME_LIMIT", List.of(duty)));
+        result.setErrorMessage("TIME_LIMIT: relation evaluation stopped");
+
+        service.retain(command, result);
+        service.retain(command, result);
+
+        assertThat(result.getFunctionalDesign().steps()).containsAll(accepted.steps()).hasSize(4);
+        assertThat(result.getFunctionalDesign().transfers()).containsExactlyElementsOf(accepted.transfers());
+        assertThat(result.getFunctionalDesign().steps().getLast()).satisfies(step -> {
+            assertThat(step.source()).isEqualTo(quote);
+            assertThat(step.kind()).isEqualTo(RequirementDuty.Kind.FUNCTION);
+            assertThat(step.derivation().origin()).isEqualTo(FunctionalDesign.Origin.DUTY);
+        });
+        assertThat(result.getFunctionalDesign().steps().get(2).kind()).isEqualTo(RequirementDuty.Kind.PROHIBITION);
+        verify(llm).callLlmRaw(anyString(), any());
     }
 
     @Test

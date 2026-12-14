@@ -134,12 +134,17 @@ class ClusterAnalysisStoreTest {
             var enriched = mapper.readValue(mapper.writeValueAsString(retained), AnalysisResult.class);
             enriched.setCopilot(new AnalysisCopilotResult(1, "SKIPPED_SCOPE", null, null, null,
                     List.of("Retained scoped computation")));
+            var design = new FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256("requirement"),
+                    FunctionalDesign.Status.PARTIAL, List.of(), List.of(), List.of(),
+                    List.of(new com.taxonomy.reformulation.Statement.SourceSpan(0, 11, "requirement")));
+            enriched.setFunctionalDesign(design);
 
             db.store.finalizeResult(context, enriched);
 
             var saved = db.store.snapshot(context);
             assertEquals(ClusterAnalysisState.COMPLETED, saved.state());
             assertEquals("SKIPPED_SCOPE", saved.result().getCopilot().state());
+            assertEquals(design, saved.result().getFunctionalDesign());
             assertEquals(retained.getRawScores(), saved.result().getRawScores());
             long revision = saved.revision();
             db.store.finalizeResult(context, enriched);

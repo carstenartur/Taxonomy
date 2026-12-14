@@ -115,4 +115,17 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
                 && transfers.stream().allMatch(t -> t.source().matches(original))
                 && unassessedSources.stream().allMatch(s -> s.matches(original));
     }
+
+    /** A partial design may contain answered questions; only unfinished source review needs another call. */
+    public boolean fullyAssessed(String original) {
+        return matches(original) && !steps.isEmpty() && unassessedSources.isEmpty();
+    }
+
+    /** Continuation may add source-bound evidence, but cannot rewrite an accepted step or handoff. */
+    public boolean retains(FunctionalDesign previous) {
+        return previous == null || sourceSha256.equals(previous.sourceSha256())
+                && steps.containsAll(previous.steps()) && transfers.containsAll(previous.transfers())
+                && (previous.steps().isEmpty() && previous.unassessedSources().isEmpty()
+                    || previous.unassessedSources().containsAll(unassessedSources));
+    }
 }

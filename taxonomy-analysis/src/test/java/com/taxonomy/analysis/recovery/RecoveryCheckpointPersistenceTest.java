@@ -4,6 +4,46 @@ import org.junit.jupiter.api.Test;
 
 class RecoveryCheckpointPersistenceTest {
     @Test
+    void functionalAnswersUseTheClaimJournalAndMalformedAnswersRemainExplicitlyRetryable() {
+        RecoveryCheckpointPersistenceProbe.functionalAnswerReplayAndRetry();
+    }
+
+    @Test
+    void entirelyUngroundedFunctionalAnswersRemainUnassessedAndExplicitlyRetryable() {
+        RecoveryCheckpointPersistenceProbe.functionalAnswerReplayAndRetry("""
+                {"steps":[{"id":"S1","passage":1,"actor":"An invented actor","role":"sender","action":"Send the map",
+                 "object":"the map","inputState":"Map ready","outputState":"Map delivered","condition":"","kind":"FUNCTION"}],
+                 "transfers":[],"gaps":[]}
+                """, "UNASSESSED");
+    }
+
+    @Test
+    void functionalQuestionsWithoutStepsRemainClarificationsAndExplicitlyRetryable() {
+        RecoveryCheckpointPersistenceProbe.functionalAnswerReplayAndRetry("""
+                {"steps":[],"transfers":[],"gaps":[{"passage":1,"question":"Who receives the map?"}]}
+                """, "CLARIFICATION");
+    }
+
+    @Test
+    void continuationCommitKeepsNewlyAssessedSourcesInsteadOfRestoringTheOlderPartial() {
+        String text = "A clerk sends the map. An editor reads it.";
+        var first = new com.taxonomy.reformulation.Statement.SourceSpan(0, 22, "A clerk sends the map.");
+        var second = new com.taxonomy.reformulation.Statement.SourceSpan(23, text.length(), "An editor reads it.");
+        var sent = new com.taxonomy.dto.FunctionalDesign.Step("S3", "A clerk", "sender", "Send", "the map", "Ready", "Delivered", "",
+                com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, first);
+        var received = new com.taxonomy.dto.FunctionalDesign.Step("S9", "An editor", "reader", "Read", "it", "Delivered", "Read", "",
+                com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, second);
+        var previous = new com.taxonomy.dto.FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(text),
+                com.taxonomy.dto.FunctionalDesign.Status.PARTIAL, java.util.List.of(sent), java.util.List.of(),
+                java.util.List.of(), java.util.List.of(second));
+        var resumed = new com.taxonomy.dto.FunctionalDesign(previous.sourceSha256(),
+                com.taxonomy.dto.FunctionalDesign.Status.PROPOSED, java.util.List.of(sent, received), java.util.List.of(),
+                java.util.List.of(), java.util.List.of());
+        org.assertj.core.api.Assertions.assertThat(RecoveryCheckpointPersistenceProbe.resumedDesign(text, previous, resumed))
+                .isEqualTo(resumed);
+    }
+
+    @Test
     void extendingOnlyTheRelationBudgetPreservesEveryFunctionalStepSourceAndTransferWithoutProviderCalls() {
         String text = "A clerk sends the map and an editor receives the map.";
         var source = new com.taxonomy.reformulation.Statement.SourceSpan(0,text.length(),text);

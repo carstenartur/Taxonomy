@@ -119,8 +119,91 @@ public final class RecoveryCheckpointPersistenceProbe {
         if (!value) throw new AssertionError(message);
     }
 
+    static void functionalAnswerReplayAndRetry() {
+        functionalAnswerReplayAndRetry("[]", "UNASSESSED");
+    }
+
+    static void functionalAnswerReplayAndRetry(String firstReply, String expectedState) {
+        try (var db = new Database(true)) {
+            String text = "A clerk sends the map.";
+            var scope = new WorkspaceContext("owner", "workspace", "draft", "repository");
+            var request = new com.taxonomy.dto.AnalysisRequest(text);
+            request.setContinuationId(UUID.randomUUID().toString()); request.setIncludeArchitectureView(true);
+            request.setMaxArchitectureNodes(20);
+            request.setProvider("CUSTOM_OPENAI");
+            var node = new com.taxonomy.dto.TaxonomyNodeDto(); node.setCode("BP");
+            var tree = List.of(node);
+            var provider = org.mockito.Mockito.mock(com.taxonomy.analysis.service.LlmService.class);
+            var budget = org.mockito.Mockito.mock(com.taxonomy.analysis.service.AiPromptBudgetPolicy.class);
+            org.mockito.Mockito.when(provider.getActiveProviderId()).thenReturn(com.taxonomy.analysis.service.LlmProvider.CUSTOM_OPENAI.id());
+            org.mockito.Mockito.when(provider.callLlmRaw(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+                    .thenReturn(firstReply).thenReturn("""
+                    {"steps":[{"id":"S1","passage":1,"actor":"A clerk","role":"sender","action":"Send the map",
+                     "object":"the map","inputState":"Map ready","outputState":"Map delivered","condition":"","kind":"FUNCTION"}],
+                     "transfers":[],"gaps":[]}
+                    """);
+            var stage = new com.taxonomy.analysis.usecase.FunctionalDesignAnalysis(provider, budget);
+            var command = new com.taxonomy.analysis.usecase.AnalyzeRequirementCommand(text, true, 20, "CUSTOM_OPENAI", "owner", scope);
+            var first = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+            var incomplete = new AnalysisResult(Map.of("BP", 80d), tree); incomplete.setStatus("PARTIAL");
+            try (var session = functionalSession(db, first)) {
+                stage.complete(command, incomplete);
+                var replay = new AnalysisResult();
+                stage.complete(command, replay);
+                check(incomplete.getFunctionalDesign().equals(replay.getFunctionalDesign()), "Unassessed answers must replay without automatic retries");
+            }
+            org.mockito.Mockito.verify(provider).callLlmRaw(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+            var saved = db.transaction(em -> db.store(em).complete(first, incomplete, tree));
+            check(saved.getRecovery().openQuestions().size() == 1, "A functional reply without an accepted source assessment must remain retryable");
+            var question = saved.getRecovery().openQuestions().getFirst();
+            check(question.key().startsWith("F") && question.nodes().isEmpty(), "Functional evidence cannot impersonate catalogue or relation work");
+            check(expectedState.equals(db.transaction(em -> em.find(AnalysisQuestionCheckpoint.class, first.id() + ":" + question.key()).state)),
+                    "The journal must distinguish unassessed output from a valid clarification");
+            request.setContinuationVersion(saved.getRecovery().version());
+            request.setContinuationAction("RETRY"); request.setContinuationQuestion(question.key());
+            var retry = db.transaction(em -> db.store(em).begin(request, scope, "same-authority", tree));
+            var complete = new AnalysisResult(Map.of("BP", 80d), tree); complete.setStatus("SUCCESS");
+            try (var session = functionalSession(db, retry)) {
+                stage.complete(command, complete);
+                var replay = new AnalysisResult();
+                stage.complete(command, replay);
+                check(complete.getFunctionalDesign().equals(replay.getFunctionalDesign()), "Successful functional answers must replay exactly");
+            }
+            check(db.transaction(em -> db.store(em).relationCallsSpent(retry)) == 0,
+                    "Functional calls must not consume or enlarge a relation grant");
+            var completed = db.transaction(em -> db.store(em).complete(retry, complete, tree));
+            check(completed.getFunctionalDesign().fullyAssessed(text), "The resumed source must survive the durable commit");
+            check(completed.getRawScores().equals(Map.of("BP", 80d)), "Functional evidence cannot replace node evidence");
+            check(completed.getRecovery().openQuestions().isEmpty(), "The explicitly retried reply must close its question");
+            org.mockito.Mockito.verify(provider, org.mockito.Mockito.times(2)).callLlmRaw(
+                    org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        }
+    }
+
+    private static AnalysisCheckpointSession functionalSession(Database db, AnalysisContinuationStore.Claim claim) {
+        return new AnalysisCheckpointSession(new AnalysisCheckpointSession.Store() {
+            public AnalysisCheckpointSession.Checkpoint prepare(AnalysisCheckpointSession.Question question) {
+                return db.transaction(em -> db.store(em).prepare(claim, question));
+            }
+            public void finish(AnalysisCheckpointSession.Question question, String state, LlmCallDetail detail) {
+                db.transaction(em -> db.store(em).finish(claim, question, state, detail));
+            }
+            public void checkActive() {
+                if (!"RUNNING".equals(db.transaction(em -> db.store(em).state(claim))))
+                    throw new com.taxonomy.analysis.service.AnalysisStoppedException(
+                            com.taxonomy.analysis.service.AnalysisStoppedException.Reason.CANCELLED);
+            }
+            public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return claim.previousFunctionalDesign(); }
+        });
+    }
+
     /** A real START → stopped relation budget → CONTINUE cycle, using the public analysis result and its frozen payload. */
     static com.taxonomy.dto.FunctionalDesign resumedDesign(String original, com.taxonomy.dto.FunctionalDesign design) {
+        return resumedDesign(original, design, null);
+    }
+
+    static com.taxonomy.dto.FunctionalDesign resumedDesign(String original, com.taxonomy.dto.FunctionalDesign design,
+            com.taxonomy.dto.FunctionalDesign completedDesign) {
         try (var db = new Database(true)) {
             var scope = new WorkspaceContext("owner","workspace","draft","repository");
             var request = new com.taxonomy.dto.AnalysisRequest(original);
@@ -154,11 +237,14 @@ public final class RecoveryCheckpointPersistenceProbe {
                 try (var execution = coordinator.new Execution(resume)) {
                     var next = new AnalysisResult(Map.of("BP",80d),tree);
                     next.setStatus("SUCCESS");
-                    stage.completeBound(command,next);
-                    org.mockito.Mockito.verifyNoInteractions(provider,budget);
-                    check(design.equals(next.getFunctionalDesign()), "Functional design drifted during continuation");
+                    if (completedDesign == null) {
+                        stage.completeBound(command,next);
+                        org.mockito.Mockito.verifyNoInteractions(provider,budget);
+                        check(design.equals(next.getFunctionalDesign()), "Functional design drifted during continuation");
+                    } else next.setFunctionalDesign(completedDesign);
                     var completed = execution.complete(next);
-                    check(design.equals(completed.getFunctionalDesign()), "Completion discarded the restored design");
+                    check((completedDesign == null ? design : completedDesign).equals(completed.getFunctionalDesign()),
+                            "Completion discarded the resumed design");
                 }
                 return store.read(request.getContinuationId(),scope).result().getFunctionalDesign();
             });

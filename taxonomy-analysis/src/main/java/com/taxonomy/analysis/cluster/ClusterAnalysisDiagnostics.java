@@ -88,6 +88,7 @@ public final class ClusterAnalysisDiagnostics {
         private int ordinal;
         private final Set<String> catalogue;
         private final String originalRequirement;
+        private final com.taxonomy.dto.FunctionalDesign previousFunctionalDesign;
         private Session(AnalysisTaskMessage task, int delivery) {
             this.task = task; this.delivery = delivery;
             var work = store.diagnosticWork(task);
@@ -98,11 +99,14 @@ public final class ClusterAnalysisDiagnostics {
             catalogue = root == null ? Set.of() : root.nodes().stream().map(com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node::code)
                     .collect(java.util.stream.Collectors.toUnmodifiableSet());
             var run = store.diagnosticAuthority(task, delivery);
-            originalRequirement = root == null ? null : json.readValue(run.commandJson, AnalyzeRequirementCommand.class).businessText();
+            originalRequirement = json.readValue(run.commandJson, AnalyzeRequirementCommand.class).businessText();
+            previousFunctionalDesign = previous == null ? null : previous.functionalDesign();
+            if (previousFunctionalDesign != null && !previousFunctionalDesign.matches(originalRequirement))
+                throw new IllegalStateException("Functional progress differs from the admitted requirement");
             var scores = previous == null ? Map.<String, Double>of() : previous.scores();
             var assessments = previous == null ? Map.<String, List<RequirementNodeAssessment>>of() : previous.nodeAssessments();
             work.progressJson = encode(new ClusterAnalysisProgress.Worker(execution, delivery,
-                    run.revision, null, null, scores, null, assessments));
+                    run.revision, null, null, scores, null, assessments, previousFunctionalDesign));
         }
         @Override public String operationId() { return task.envelope().operationId(); }
         @Override public void phase(String phase, String node) {
@@ -112,6 +116,17 @@ public final class ClusterAnalysisDiagnostics {
             Objects.requireNonNull(detail);
             if (task.taskType() == AnalysisTaskType.SUBTAXONOMY_ANALYSIS)
                 progress(current -> retainAssessment(current, detail));
+        }
+
+        @Override public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return previousFunctionalDesign; }
+
+        @Override public void functionalDesign(com.taxonomy.dto.FunctionalDesign design) {
+            if (task.taskType() != AnalysisTaskType.SUBTAXONOMY_ANALYSIS || design == null || !design.matches(originalRequirement))
+                throw new IllegalArgumentException("Functional progress requires the admitted source worker");
+            progress(current -> {
+                if (!design.retains(current.functionalDesign())) throw new IllegalArgumentException("Functional progress discarded accepted evidence");
+                return current.functionalDesign(design);
+            });
         }
 
         private ClusterAnalysisProgress.Worker retainAssessment(ClusterAnalysisProgress.Worker current, LlmCallDetail detail) {
