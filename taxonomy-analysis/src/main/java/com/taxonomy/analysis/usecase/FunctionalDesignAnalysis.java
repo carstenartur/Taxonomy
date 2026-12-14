@@ -247,7 +247,7 @@ public class FunctionalDesignAnalysis {
             // An explicit retry rechecks its whole packet, including any accepted siblings from
             // an earlier malformed reply. Retain those steps and offer them as context with fresh IDs.
             var seeds = (retry ? draft.steps.values().stream() : local.steps().stream()).filter(s -> packet.contains(s.source())).map(s -> Map.of(
-                    "id", s.id(), "passage", spans.indexOf(s.source()) + 1, "action", s.action(),
+                    "id", s.id(), "passage", spans.indexOf(s.source()) + 1, "action", s.action(), "kind", s.kind(), "actor", s.actor(),
                     "object", s.object(), "inputState", s.inputState(), "outputState", s.outputState())).toList();
             if (!seeds.isEmpty()) input.put("localSteps", seeds);
             // Preserve the opening scope and the exact boundary quotations available to a transfer.
@@ -500,7 +500,7 @@ public class FunctionalDesignAnalysis {
                 if (actor >= 0 && clause.contains(step.object())
                         && DENIED.matcher(clause.substring(actor + step.actor().length())).find()) return false;
             }
-            return true;
+            return AccessDenial.parse(step.source().exactText()).stream().noneMatch(denial -> denial.contradicts(step));
         }
 
         boolean competingAntecedent(Transfer transfer, Step from, Step to) {

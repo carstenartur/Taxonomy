@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -398,6 +400,65 @@ class FunctionalDesignAnalysisTest {
         assertThat(draft.steps()).extracting(FunctionalDesign.Step::actor).doesNotContain("Ein Gast");
         assertThat(draft.unassessedSources()).extracting(span -> span.exactText()).contains("Ein Gast darf sie nicht lesen.");
         assertThat(draft.status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void aProhibitionReferringBackToTheCheckedObjectsCannotBecomeASuccessfulHandoff(String language) {
+        boolean de = language.equals("de");
+        String text = de
+                ? "Die Leitung muss die Zugriffsprüfung für Entwürfe und Pläne durchführen; ein externer Gast darf diese Inhalte nicht lesen oder bearbeiten."
+                : "Management must check access to drafts and plans; an external guest must not read or edit these items.";
+        String reviewer = de ? "Die Leitung" : "Management";
+        String guest = de ? "ein externer Gast" : "an external guest";
+        for (String object : de ? List.of("Entwürfe", "Pläne") : List.of("drafts", "plans")) {
+            for (String action : de ? List.of("lesen", "bearbeiten") : List.of("read", "edit")) {
+                var check = new java.util.HashMap<>(step("S1", 1, reviewer, object, "", "checked", "FUNCTION"));
+                check.put("action", de ? "Zugriff prüfen" : "Check access");
+                var invalid = new java.util.HashMap<>(step("S2", 1, guest, object, "checked", "done", "FUNCTION"));
+                invalid.put("action", action);
+                var denied = step("S3", 1, guest, object, "", "", "PROHIBITION");
+                var edge = Map.of("fromStep", "S1", "toStep", "S2", "object", object, "state", "checked",
+                        "firstPassage", 1, "passage", 1, "reference", "");
+                var draft = FunctionalDesignAnalysis.propose(text, Locale.forLanguageTag(language), null,
+                        prompt -> JSON.writeValueAsString(Map.of("steps", List.of(check, invalid, denied),
+                                "transfers", List.of(edge), "gaps", List.of())));
+                assertThat(draft.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1", "S3");
+                assertThat(draft.steps().getLast().kind()).isEqualTo(RequirementDuty.Kind.PROHIBITION);
+                assertThat(draft.transfers()).isEmpty();
+                assertThat(draft.gaps()).isNotEmpty();
+                assertThat(draft.status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
+            }
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void aSingleBanDoesNotSuppressAnUnrelatedOperationOnTheSameObject(String language) {
+        boolean de = language.equals("de");
+        String text = de
+                ? "Das Büro muss die Zugriffsprüfung für das Archiv vorsehen; Gäste dürfen es nicht ändern."
+                : "Staff must check access to the register; guests must not edit it.";
+        String actor = de ? "Gäste" : "guests";
+        String object = de ? "Archiv" : "register";
+        var read = new java.util.HashMap<>(step("S1", 1, actor, object, "", "", "FUNCTION"));
+        read.put("action", de ? "Lesen" : "Read");
+        var change = new java.util.HashMap<>(step("S2", 1, actor, object, "", "", "FUNCTION"));
+        change.put("action", de ? "ÄNDERN" : "EDIT");
+        var draft = FunctionalDesignAnalysis.propose(text, Locale.forLanguageTag(language), null,
+                prompt -> JSON.writeValueAsString(Map.of("steps", List.of(read, change), "transfers", List.of(), "gaps", List.of())));
+        assertThat(draft.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1");
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void aSeparateDenialLeavesAnExplicitAccessCheckByTheSameActorIntact(String language) {
+        boolean de = language.equals("de");
+        String text = de
+                ? "Lea muss die Prüfung des Zugriffs auf Rezepte und Preise übernehmen; Lea darf diese Inhalte nicht lesen oder ändern."
+                : "Lea must check access to recipes and prices; Lea must not read or change these contents.";
+        var check = new java.util.HashMap<>(step("S1", 1, "Lea", de ? "Rezepte" : "recipes", "", "", "FUNCTION"));
+        check.put("action", de ? "Zugriff prüfen" : "Check access");
+        var draft = FunctionalDesignAnalysis.propose(text, Locale.forLanguageTag(language), null,
+                prompt -> JSON.writeValueAsString(Map.of("steps", List.of(check), "transfers", List.of(), "gaps", List.of())));
+        assertThat(draft.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1");
     }
 
     @Test

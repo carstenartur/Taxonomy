@@ -106,8 +106,19 @@ final class FragmentWorkflow {
         int boundary = without.find() ? without.start() : text.length();
         int separator = text.indexOf(';');
         String positive = text.substring(0, separator < 0 ? boundary : Math.min(separator, boundary));
-        if (!REQUIRE.matcher(positive).find() || UNCERTAIN.matcher(text.substring(0, boundary)).find()
-                || ALTERNATIVE.matcher(positive).find()) return;
+        if (!REQUIRE.matcher(positive).find() || ALTERNATIVE.matcher(positive).find()) return;
+        if (match.id().equals("PROTECTED_COLLABORATION") && bound(match, "authorization")
+                && direct(match, passage, "authorization") && !UNCERTAIN.matcher(positive).find()) {
+            AccessDenial.parse(text).ifPresent(denial -> {
+                for (String object : denial.objects()) {
+                    for (var operation : denial.operations()) {
+                        steps.add(new Step(id(), denial.actor(), t("Anfragende Seite", "Requester"), t(operation.german, operation.english),
+                                object, "", "", "", RequirementDuty.Kind.PROHIBITION, passage, origin));
+                    }
+                }
+            });
+        }
+        if (UNCERTAIN.matcher(text.substring(0, boundary)).find()) return;
         String condition = text.substring(boundary);
         switch (match.id()) {
             case "CONTINUITY_ACCESS" -> {
