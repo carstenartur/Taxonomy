@@ -3,6 +3,12 @@ package com.taxonomy.portfolio.workbench;
 import com.taxonomy.architecture.pipeline.ArchitectureViewContext;
 import com.taxonomy.architecture.pipeline.EvidenceRelationProjection;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.AnalysisMode;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.FragmentProposal;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.architecture.service.ArchitectureReportService;
 import com.taxonomy.dto.AnalysisCopilotResult;
 import com.taxonomy.exchange.sparx.SparxXmiCodec;
@@ -66,6 +72,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -182,6 +189,83 @@ class ArchitectureWorkbenchServiceTest {
             assertThat(new PDFTextStripper().getText(en)).contains("Architecture elements", "Requirement REQ-001",
                     "Relationships and evidence", "Review notes", "WARNING-END-7412", sourceReason, "CP-1");
         }
+    }
+
+    private static SnapshotDetail fragmentSnapshot() {
+        var snapshot = snapshotWithArchitecture();
+        var analysis = snapshot.analysis();
+        analysis.setAnalysisScope(new AnalysisScope(Set.of("CP", "CR"), AnalysisMode.FULL, true));
+        analysis.setCandidateCohortSize(2);
+        var element = analysis.getArchitectureView().getIncludedElements().getFirst();
+        element.setOrigin(NodeOrigin.FRAGMENT_PROPOSAL);
+        var quote = new SourceSpan(0, version().text().length(), version().text());
+        element.setFragmentProposal(new FragmentProposal("fragment", "1", "role", quote, null, null, null));
+        element.setPresenceReason("Proposed role from the saved source passage.");
+        element.setRelevance(0);
+        analysis.setReasons(Map.of(element.getNodeCode(), "Unrelated scoring rationale"));
+        var source = new Node(element.getNodeCode(), "CP", "Reader", "", false);
+        var contribution = new Contribution(source, "Unrelated contribution", version().text(), "On request");
+        var assessment = new com.taxonomy.dto.RelationSearchModel.SourceAssessment(source,
+                List.of(contribution), "Unrelated assessment rationale", "");
+        var hash = com.taxonomy.identity.StableIdentityHash.sha256(version().text());
+        analysis.setRelationSearchReport(new RelationSearchReport(1, hash, "test",
+                List.of(assessment), new Result(List.of(), List.of(), List.of(), 0, 0, 0), 1, 1, 0, List.of(), ""));
+        var relation = analysis.getArchitectureView().getIncludedRelationships().getFirst();
+        relation.setOrigin(RelationOrigin.FRAGMENT_PROPOSAL);
+        var hypothesis = new PreparedRelationGraph.Hypothesis("h1", "CP-1", "source", "CR-1", "target",
+                "REALIZED_BY", List.of(), List.of(), "Rationale", "preparation", "revision", "model", "policy");
+        relation.setFragmentProposal(new FragmentProposal("fragment", "1", "role", quote, "target", quote, hypothesis));
+        relation.setPropagatedRelevance(0);
+        relation.setPresenceReason("Proposed fragment link");
+        return snapshot;
+    }
+
+    @Test
+    void fragmentProposalPreservesTheFrozenRationaleWithoutBorrowingAnAssessment() {
+        var snapshot = fragmentSnapshot();
+        var element = snapshot.analysis().getArchitectureView().getIncludedElements().getFirst();
+        var relation = snapshot.analysis().getArchitectureView().getIncludedRelationships().getFirst();
+        prepareSnapshot(snapshot);
+
+        var projection = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        var evidence = projection.nodeEvidence().get(element.getNodeCode());
+        assertThat(evidence.origin()).isEqualTo(NodeOrigin.FRAGMENT_PROPOSAL);
+        assertThat(evidence.rationale()).isEqualTo(element.getPresenceReason());
+        assertThat(evidence.contributions()).isEmpty();
+        assertThat(projection.diagram().nodes()).allSatisfy(node -> assertThat(node.relevanceRecorded()).isFalse());
+        var edge = projection.diagram().edges().getFirst();
+        assertThat(edge.relevanceRecorded()).isFalse();
+        assertThat(edge.metadata().origin()).isEqualTo(RelationOrigin.FRAGMENT_PROPOSAL);
+        assertThat(edge.metadata().proposed()).isTrue();
+        assertThat(edge.metadata().aiProposed()).isFalse();
+        assertThat(edge.metadata().confidence()).isNull();
+        assertThat(edge.metadata().presenceReason()).isEqualTo(relation.getPresenceReason());
+    }
+
+    @Test
+    void refusesToReopenFragmentProposalsOutsideTheFrozenSelection() {
+        var snapshot = fragmentSnapshot();
+        var analysis = snapshot.analysis();
+        prepareSnapshot(snapshot);
+        for (var scope : List.of(AnalysisScope.full(), new AnalysisScope(Set.of("CR"), AnalysisMode.FULL, true),
+                new AnalysisScope(Set.of("CP"), AnalysisMode.FULL, true),
+                new AnalysisScope(Set.of(), AnalysisMode.TAXONOMIES_ONLY, true))) {
+            analysis.setAnalysisScope(scope);
+            assertThatThrownBy(() -> service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("outside the recorded");
+        }
+    }
+
+    @Test
+    void refusesToBorrowAFragmentSourcePassageFromAnotherVersion() {
+        var snapshot = fragmentSnapshot();
+        prepareSnapshot(snapshot);
+        var edge = snapshot.analysis().getArchitectureView().getIncludedRelationships().getFirst();
+        var proposal = edge.getFragmentProposal();
+        edge.setFragmentProposal(new FragmentProposal(proposal.fragmentId(), proposal.version(), proposal.role(),
+                proposal.evidence(), proposal.targetRole(), new SourceSpan(0, 3, "???"), proposal.hypothesis()));
+        assertThatThrownBy(() -> service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT))
+                .isInstanceOf(PortfolioException.class).hasMessageContaining("does not match the recorded requirement");
     }
 
     @Test

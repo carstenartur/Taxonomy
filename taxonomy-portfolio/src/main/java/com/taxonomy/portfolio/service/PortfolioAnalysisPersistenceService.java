@@ -8,6 +8,7 @@ import com.taxonomy.dto.ArchitectureRecommendation;
 import com.taxonomy.dto.GapAnalysisView;
 import com.taxonomy.dto.NodeOrigin;
 import com.taxonomy.dto.PatternDetectionView;
+import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.ViewContext;
@@ -387,6 +388,7 @@ public class PortfolioAnalysisPersistenceService {
             throw PortfolioException.validation("Only successful or partial analyses can create snapshots");
         }
 
+        FragmentProposalScope.validate(analysis, () -> item.getRequirementVersion().getText());
         ViewContext viewContext = analysis.getViewContext();
         RequirementAnalysisSnapshot snapshot = new RequirementAnalysisSnapshot(
                 snapshotId,
@@ -769,8 +771,8 @@ public class PortfolioAnalysisPersistenceService {
                         element.getNodeCode(),
                         element.getTitle(),
                         taxonomyRoot(element),
-                        element.getDirectLlmScore(),
-                        element.getRelevance(),
+                        element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL ? 0.0 : element.getDirectLlmScore(),
+                        element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL ? 0.0 : element.getRelevance(),
                         confidence(element),
                         mappingOrigin(element.getOrigin()),
                         element.getHierarchyPath(),
@@ -796,8 +798,8 @@ public class PortfolioAnalysisPersistenceService {
                         relation.getOrigin() != null
                                 ? relation.getOrigin().name() : "UNKNOWN",
                         relation.getRelationCategory(),
-                        relation.getPropagatedRelevance(),
-                        relation.getConfidence(),
+                        relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL ? 0.0 : relation.getPropagatedRelevance(),
+                        relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL ? 0.0 : relation.getConfidence(),
                         relation.getPresenceReason() != null
                                 ? relation.getPresenceReason()
                                 : relation.getDerivationReason()))
@@ -1042,6 +1044,7 @@ public class PortfolioAnalysisPersistenceService {
         if (origin == null) return MappingOrigin.PROPAGATED;
         return switch (origin) {
             case DIRECT_SCORED -> MappingOrigin.DIRECT;
+            case FRAGMENT_PROPOSAL -> MappingOrigin.FRAGMENT_PROPOSAL;
             case ENRICHED_LEAF -> MappingOrigin.ENRICHED;
             // The legacy query index has a coarse propagated category; exact
             // RELATION_EVIDENCE provenance remains in the immutable analysis JSON.
@@ -1061,7 +1064,7 @@ public class PortfolioAnalysisPersistenceService {
     }
 
     private static double confidence(RequirementElementView element) {
-        if (NodeOrigin.isRequirementEvidence(element.getOrigin())) return 0.0;
+        if (element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL || NodeOrigin.isRequirementEvidence(element.getOrigin())) return 0.0;
         if (element.getDirectLlmScore() > 0) {
             return Math.min(1.0,
                     Math.max(0.0, element.getDirectLlmScore() / 100.0));

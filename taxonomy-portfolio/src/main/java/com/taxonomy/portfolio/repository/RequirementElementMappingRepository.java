@@ -36,6 +36,7 @@ public interface RequirementElementMappingRepository
                and snapshot.scopeKey = :scopeKey and mapping.scopeKey = :scopeKey
                and requirement.scopeKey = :scopeKey
                and requirement.currentAnalysisSnapshotId = snapshot.id
+               and mapping.mappingOrigin <> FRAGMENT_PROPOSAL
              order by requirement.requirementKey, mapping.taxonomyRoot, mapping.nodeCode
             """)
     List<CurrentElementMappingReadRow> findCurrentProposalInputsForProject(

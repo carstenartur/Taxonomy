@@ -1,7 +1,6 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.diagram.DiagramModel;
-import com.taxonomy.dto.CatalogueTerm;
 import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.export.DiagramPresentation;
@@ -128,7 +127,7 @@ final class ArchitectureReviewSheet {
         entry(null, de ? "Katalog" : "Catalogue", (de ? "Elemente · " : "Elements · ") + nodes.size(),
                 (de ? "Gerichtete Beziehungen · " : "Directed relationships · ") + graph.edges().size(), "");
         for (var node : nodes)
-            entry("architecture_element", "Element", CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), de),
+            entry("architecture_element", "Element", DiagramPresentation.nodeLabel(node, de),
                     !showResponsibilities || node.responsibility() == null ? "" : label(de ? "Zuständig" : "Responsible", node.responsibility().name()), node.id());
         for (var edge : graph.edges())
             entry("architecture_relation", de ? "Beziehung" : "Relationship", edge.sourceId() + " → " + edge.targetId(),

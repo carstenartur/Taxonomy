@@ -321,6 +321,11 @@ public record ArchitectureReportDocument(
                         for (String alias : term.aliases(german)) field(out, alias);
                     }
                 }
+                if (n.fragmentProposal() != null) {
+                    field(out, "fragment-proposal-v1");
+                    field(out, n.fragmentProposal().includedBecause());
+                    field(out, n.fragmentProposal().presenceReason());
+                }
                 var assignment = n.responsibility();
                 if (assignment != null) {
                     field(out, "organizational-responsibility-v1");

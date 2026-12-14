@@ -269,7 +269,7 @@ public class MermaidExportService {
         String containerId = ids.node(container.id());
         appendCatalogueComment(sb, container);
         sb.append("        subgraph ").append(containerId)
-          .append("[\"").append(escapeTitle(com.taxonomy.dto.CatalogueTerm.displayLabel(container.label(), container.catalogueTerm(), labels.germanLabels()))).append(catalogueCaption(container, labels)).append("\"]\n");
+          .append("[\"").append(escapeTitle(DiagramPresentation.nodeLabel(container, labels.germanLabels()))).append(catalogueCaption(container, labels)).append("\"]\n");
 
         List<DiagramNode> children = childrenOf.getOrDefault(container.id(), List.of());
         for (DiagramNode child : children) {
@@ -291,7 +291,7 @@ public class MermaidExportService {
         String nodeId = ids.node(node.id());
         appendCatalogueComment(sb, node);
         boolean rounded = showcase && (node.anchor() || hotspot(node));
-        String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), labels.germanLabels());
+        String title = DiagramPresentation.nodeLabel(node, labels.germanLabels());
         String label = showcase
                 ? escapeTitle(truncateLabel(title, MermaidLabels.SHOWCASE_MAX_LABEL_LENGTH))
                     + "<br/>" + escape(buildShowcaseMetaLine(node, labels))

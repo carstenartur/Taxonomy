@@ -2,8 +2,10 @@ package com.taxonomy.portfolio.reformulation;
 
 import com.taxonomy.diagram.*;
 import com.taxonomy.dto.*;
+import com.taxonomy.export.DiagramPresentation;
 import com.taxonomy.export.reformulation.FrozenReformulationArchitecture;
 import com.taxonomy.portfolio.dto.PortfolioDtos.*;
+import com.taxonomy.portfolio.model.PortfolioTypes.MappingOrigin;
 import com.taxonomy.portfolio.service.PortfolioJsonCodec;
 import com.taxonomy.reformulation.ReformulationBaseline;
 import org.springframework.stereotype.Component;
@@ -57,9 +59,14 @@ final class FrozenReformulationArchitectureAssembler {
         var view = payload.getArchitectureView();
         boolean candidate = payload.hasCandidateReview() || view != null && view.hasCandidateReview();
         var unscoredElements = new HashSet<String>();
+        var proposals = new HashMap<String, DiagramNode.FragmentProposal>();
         var assignments = new HashMap<String, TaxonomyResponsibilityLookup.Assignment>();
         if (view != null && view.getIncludedElements() != null) {
             for (var element : view.getIncludedElements()) {
+                if (element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL) {
+                    proposals.put(element.getNodeCode(), new DiagramNode.FragmentProposal(
+                            element.getIncludedBecause(), element.getPresenceReason()));
+                }
                 if (element.getScoreDetail() == null && com.taxonomy.dto.NodeOrigin.isRequirementEvidence(element.getOrigin()))
                     unscoredElements.add(element.getNodeCode());
                 String explicit = element.claimedCatalogueUuid();
@@ -78,16 +85,22 @@ final class FrozenReformulationArchitectureAssembler {
             var node = names.get(element.nodeCode());
             var label = baseline.language().equals("de") ? node.getNameDe() : node.getNameEn();
             if (!present(label)) label = present(element.nodeTitle()) ? element.nodeTitle() : element.nodeCode();
+            var proposal = proposals.get(element.nodeCode());
+            if (proposal == null && element.mappingOrigin() == MappingOrigin.FRAGMENT_PROPOSAL)
+                proposal = new DiagramNode.FragmentProposal(null, element.presenceReason());
+            if (proposal != null) label = DiagramPresentation.fragmentProposalTitle(label, baseline.language().equals("de"));
             String parent = node.getParentCode();
             nodes.add(new DiagramNode(element.nodeCode(), label,
-                    Objects.toString(element.taxonomyRoot(), "Unknown"), element.relevance(),
-                    element.directScore() > 0, 0, node.getLevel(), element.selectedForImpact(),
+                    Objects.toString(element.taxonomyRoot(), "Unknown"), proposal == null ? element.relevance() : 0,
+                    proposal == null && element.directScore() > 0, 0, node.getLevel(), element.selectedForImpact(),
                     parent, false, assignments.get(element.nodeCode()),
-                    candidate || unscoredElements.contains(element.nodeCode()) ? new DiagramNode.MissingMeasurements(true, false) : null,
+                    candidate || proposal != null || unscoredElements.contains(element.nodeCode())
+                            ? new DiagramNode.MissingMeasurements(true, false) : null,
                     sourceUuids.get(element.nodeCode()),
                     retainedRows.origin(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode()),
                             com.taxonomy.dto.CatalogueElementOrigin.revision(payload.getModelBinding())),
-                    CatalogueTerm.from(retainedRows.row(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode())))));
+                    CatalogueTerm.from(retainedRows.row(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode()))),
+                    proposal));
             elementDetails.add(element.nodeCode() + " — " + label + " · " + Objects.toString(element.presenceReason(), "")
                     + " · " + Objects.toString(baseline.language().equals("de") ? node.getDescriptionDe() : node.getDescriptionEn(), "")
                     + " · " + element.reviewStatus());
@@ -101,20 +114,22 @@ final class FrozenReformulationArchitectureAssembler {
             check(relation.id() != null && relation.id() > 0 && baseline.snapshotId().equals(relation.snapshotId()),
                     "Invalid frozen relation mapping identity");
             addEdge(edges, edgeIds, nodeIds, "edge-" + relation.id(), relation.sourceCode(), relation.targetCode(),
-                    relation.relationType(), relation.relevance(), relation.relationCategory(), candidate);
+                    relation.relationType(), relation.relevance(), relation.relationCategory(), candidate,
+                    RelationOrigin.FRAGMENT_PROPOSAL.name().equals(relation.relationOrigin()), relation.presenceReason());
             relationDetails.add("edge-" + relation.id() + " · " + relation.sourceCode() + " → " + relation.targetCode()
                     + " · " + relation.relationType() + " · " + Objects.toString(relation.presenceReason(), "")
                     + " · " + relation.reviewStatus());
         }
         if (view != null && view.getIncludedRelationships() != null) {
-            record Direction(String source, String target, String type) {}
+            record Direction(String source, String target, String type, boolean fragment) {}
             var represented = new HashMap<Direction, Integer>();
             for (var relation : relations) represented.merge(new Direction(relation.sourceCode(),
-                    relation.targetCode(), relation.relationType()), 1, Integer::sum);
+                    relation.targetCode(), relation.relationType(), RelationOrigin.FRAGMENT_PROPOSAL.name().equals(relation.relationOrigin())), 1, Integer::sum);
             int ordinal = 0;
             for (var relation : view.getIncludedRelationships()) {
                 String id = "view-" + (++ordinal);
-                var direction = new Direction(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType());
+                var direction = new Direction(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType(),
+                        relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL);
                 int matchingMappings = represented.getOrDefault(direction, 0);
                 // One projection occurrence accounts for one physical mapping occurrence. Do not
                 // erase parallel relations or conflate reverse directions; retain unmatched views.
@@ -125,7 +140,8 @@ final class FrozenReformulationArchitectureAssembler {
                     continue;
                 }
                 addEdge(edges, edgeIds, nodeIds, id, relation.getSourceCode(), relation.getTargetCode(),
-                        relation.getRelationType(), relation.getPropagatedRelevance(), relation.getRelationCategory(), candidate);
+                        relation.getRelationType(), relation.getPropagatedRelevance(), relation.getRelationCategory(), candidate,
+                        direction.fragment(), relation.getPresenceReason());
                 relationDetails.add(id + " · " + relation.getSourceCode() + " → " + relation.getTargetCode()
                         + " · " + relation.getRelationType() + " · " + Objects.toString(relation.getPresenceReason(), ""));
             }
@@ -183,10 +199,14 @@ final class FrozenReformulationArchitectureAssembler {
         if (node.getChildren() != null) node.getChildren().forEach(child -> index(child, names));
     }
     private static void addEdge(List<DiagramEdge> edges, Set<String> ids, Set<String> nodes, String id,
-            String source, String target, String type, double relevance, String category, boolean unscored) {
+            String source, String target, String type, double relevance, String category, boolean unscored,
+            boolean fragment, String presenceReason) {
         check(ids.add(id) && present(source) && present(target) && nodes.contains(source) && nodes.contains(target)
                 && present(type), "Invalid directed frozen relation " + id);
-        edges.add(new DiagramEdge(id, source, target, type, relevance, category, unscored ? com.taxonomy.diagram.DiagramRelationMetadata.unscored() : null));
+        var metadata = fragment
+                ? new DiagramRelationMetadata(null, RelationOrigin.FRAGMENT_PROPOSAL, null, null, null, presenceReason, null, List.of(), true)
+                : unscored ? DiagramRelationMetadata.unscored() : null;
+        edges.add(new DiagramEdge(id, source, target, type, fragment ? 0.0 : relevance, category, metadata));
     }
     private static boolean present(String value) { return value != null && !value.isBlank(); }
     private static void check(boolean valid, String message) {

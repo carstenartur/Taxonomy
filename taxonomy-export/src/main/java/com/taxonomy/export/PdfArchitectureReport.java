@@ -228,9 +228,10 @@ final class PdfArchitectureReport {
     }
 
     private void node(DiagramSceneNode n) throws IOException {
-        var items = PdfSnapshotEvidence.node(reasons.get(n.id()), source.document().contributions().getOrDefault(n.id(), List.of()), language);
+        var items = PdfSnapshotEvidence.node(DiagramPresentation.nodeReason(reasons.get(n.id()), n.fragmentProposal()),
+                n.fragmentProposal() == null ? source.document().contributions().getOrDefault(n.id(), List.of()) : List.of(), language);
         float opening = items.isEmpty() ? 0 : Math.min(245, 90 + groupHeight(items, 0, groupEnd(items, 0)));
-        paper.entry(n.label(), n.id(), opening, glossary.element(paper, n.id()));
+        paper.entry(n.fragmentProposal() == null ? n.label() : DiagramPresentation.nodeLabel(n, language.german()), n.id(), opening, glossary.element(paper, n.id()));
         paper.caption(n.id() + "   ·   " + PdfSnapshotEvidence.type(n.type(), language)
                 + (plan.panels().size() > 1 ? "   ·   D" + plan.nodePages().get(n.id()) : "")
                 + (n.container() ? tr("   ·   Container", "   ·   Gruppierung") : ""));

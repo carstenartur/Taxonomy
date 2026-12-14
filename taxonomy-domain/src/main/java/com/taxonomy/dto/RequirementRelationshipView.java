@@ -4,6 +4,11 @@ import com.taxonomy.model.SeedType;
 
 public class RequirementRelationshipView {
 
+    private FragmentProposal fragmentProposal;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public FragmentProposal getFragmentProposal() { return fragmentProposal; }
+    public void setFragmentProposal(FragmentProposal proposal) { fragmentProposal = proposal; }
+
     /** Scoped evidence remains a proposal, not a confirmed global catalogue relation. */
     private java.util.List<RelationSearchModel.Edge> requirementEvidence = java.util.List.of();
     public java.util.List<RelationSearchModel.Edge> getRequirementEvidence() { return requirementEvidence; }

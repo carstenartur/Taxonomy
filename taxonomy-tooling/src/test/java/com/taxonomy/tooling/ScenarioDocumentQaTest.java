@@ -477,6 +477,7 @@ class ScenarioDocumentQaTest {
         nullOrigin.put("origin", null);
         cases.put(nullOrigin, "Origin unrecorded");
         cases.put(java.util.Map.of("origin", "LLM_SUPPORTED"), "AI-proposed");
+        cases.put(java.util.Map.of("origin", "FRAGMENT_PROPOSAL"), "Fragment proposal");
         cases.put(java.util.Map.of("origin", "SUGGESTED_CANDIDATE"), "AI-proposed");
         cases.put(java.util.Map.of("origin", "TAXONOMY_SEED"), "Catalogue seed");
         cases.put(java.util.Map.of("origin", "PROPAGATED_TRACE"), "Propagated trace");

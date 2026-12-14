@@ -70,6 +70,7 @@ public record AnalysisDiagramSource(String provider, String status, String branc
                 String translated = element.displayTitle(true);
                 if (translated.equals(element.getTitle()) && row != null && element.getTitle().equals(row.getNameEn())
                         && row.getNameDe() != null && !row.getNameDe().isBlank()) translated = row.getNameDe();
+                translated = DiagramPresentation.elementTitle(element, translated, true);
                 if (!element.getTitle().equals(translated)) titles.put(element.getNodeCode(), translated);
             }
         }

@@ -319,6 +319,7 @@ final class VisioPresentation {
     static String statusLabel(String status, boolean german) {
         if (!german) return status;
         return switch (status) {
+            case "Fragment proposal" -> "Bausteinvorschlag";
             case "AI-proposed" -> "KI-Vorschlag";
             case "Catalogue seed" -> "Katalogbeziehung";
             case "Propagated trace" -> "Fortgeführte Herleitung";

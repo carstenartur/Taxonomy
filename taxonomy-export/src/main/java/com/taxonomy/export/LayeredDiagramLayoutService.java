@@ -104,7 +104,7 @@ public class LayeredDiagramLayoutService {
                         firstRowY + row * (NODE_HEIGHT + rowGap),
                         NODE_WIDTH,
                         NODE_HEIGHT,
-                        node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm());
+                        node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm(), node.fragmentProposal());
                 sceneNodes.add(sceneNode);
                 byId.put(sceneNode.id(), sceneNode);
             }

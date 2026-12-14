@@ -10,7 +10,9 @@ class RelationOriginTest {
 
     @Test
     void hasExpectedNumberOfValues() {
-        assertEquals(5, RelationOrigin.values().length);
+        assertEquals(6, RelationOrigin.values().length);
+        assertEquals("relation.origin.fragment.proposal", RelationOrigin.FRAGMENT_PROPOSAL.messageKey());
+        assertEquals(RequirementRelationshipView.CATEGORY_IMPACT, RelationOrigin.FRAGMENT_PROPOSAL.category());
     }
 
     @ParameterizedTest

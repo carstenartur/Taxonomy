@@ -109,6 +109,7 @@ public class StructurizrExportService {
         property(sb, "taxonomy.layer", Integer.toString(node.layer()));
         if (node.depthRecorded()) property(sb, "taxonomy.depth", Integer.toString(node.depth()));
         if (node.relevanceRecorded()) property(sb, "taxonomy.relevance", Double.toString(node.relevance()));
+        CatalogueExportProperties.proposal(node.fragmentProposal()).forEach((key, value) -> property(sb, key, value));
         if (node.responsibility() != null) {
             var owner = node.responsibility();
             property(sb, "taxonomy.responsibilityUnitId", owner.unitId());

@@ -4,6 +4,7 @@ import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
 import com.taxonomy.analysis.service.AiTargetCatalogService;
 import com.taxonomy.analysis.service.LlmProviderConfig;
 import com.taxonomy.analysis.service.AnalysisRelationGenerator;
+import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.analysis.service.LlmGateway;
@@ -24,6 +25,12 @@ import com.taxonomy.dto.AnalysisProvenance;
 import com.taxonomy.dto.AnalysisCopilotResult;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
 import com.taxonomy.catalog.snapshot.CatalogueSourceIdentity;
 import com.taxonomy.catalog.snapshot.FrozenCatalogueContext;
@@ -53,6 +60,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -221,6 +229,68 @@ class AnalyzeRequirementUseCaseTest {
         verify(llmService).requireProviderAdmissible(null, false);
         verify(llmService).analyzeWithBudget("requirement", scope);
         verify(llmService).clearRequestProvider();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"TIME_LIMIT,true", "CALL_BUDGET,true", "CANCELLED,false", "MEMORY_PRESSURE,false"})
+    void designBudgetStopCanStillProjectFrozenOptionsWithoutAnotherProviderCall(
+            AnalysisStoppedException.Reason reason, boolean expectOptions) {
+        String text = "Users must sign in.";
+        String method = "CATALOGUE_LEXICAL";
+        var source = new SourceSpan(0, text.length(), text);
+        var signIn = node("CR-1006", "CR", "Authentication", 4);
+        signIn.setTaxonomyRoot("CR");
+        signIn.setState("approved");
+        signIn.setUuid("ba82b230-5e03-44bc-897a-ea5890dae4cb");
+        var codes = List.of(signIn.getCode());
+        var fragment = new ArchitectureFragmentMatch("CONTINUITY_ACCESS", ArchitectureFragmentMatch.VERSION,
+                ArchitectureFragmentMatch.Status.SUGGESTED, List.of(new ArchitectureFragmentMatch.Role(
+                        "signIn", true, ArchitectureFragmentMatch.Finding.PRESENT, source)),
+                List.of(new ArchitectureFragmentMatch.Binding(signIn.getCode(), signIn.getUuid(), "signIn", signIn.getState())),
+                List.of());
+        var policy = CandidateRetrievalPlan.WORKFLOW_REVIEW_POLICY;
+        var queries = CandidateRetrievalPlan.sourceSpans(text, policy).stream()
+                .map(span -> new CandidateRetrievalPlan.Query(span, method, codes)).toList();
+        var plan = new CandidateRetrievalPlan(policy, StableIdentityHash.sha256(text), queries.size(),
+                codes, queries, Map.of(), List.of(fragment));
+        var scope = new AnalysisScope(Set.of("CR"), AnalysisMode.FULL, true);
+        var workspace = new WorkspaceContext("alice", "work", "draft", "library");
+        var model = new AnalysisModelBinding(AnalysisModelBinding.State.BRIEF_UNASSIGNED,
+                "library", "work", "draft", "a".repeat(40), 6L, "GIT_CHECKPOINT", "a".repeat(64),
+                "e06e72f0-aa75-49a8-aa31-9bd632bdf377", "library-v1", scope.taxonomyRoots(), scope, null,
+                Map.of(), List.of(), Set.of(), null);
+        var command = new AnalyzeRequirementCommand(text, true, 20, "CUSTOM_OPENAI", "alice", workspace, null, scope)
+                .withModelBinding(model).withCandidateCohort(new CandidateCohort(model.analysisCatalogueRevision(),
+                        method, codes, Set.of(), null, Set.of(), plan));
+        var snapshots = org.mockito.Mockito.mock(CatalogueSnapshotService.class);
+        var root = org.mockito.Mockito.mock(RootCatalogueSnapshot.class);
+        when(root.rootCode()).thenReturn("CR");
+        when(snapshots.captureRevision(any(), eq(model.analysisCatalogueRevision()), anySet())).thenReturn(List.of(root));
+        var design = org.mockito.Mockito.mock(FunctionalDesignAnalysis.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(useCase, "catalogueSnapshots", snapshots);
+        org.springframework.test.util.ReflectionTestUtils.setField(useCase, "functionalDesign", design);
+        org.mockito.Mockito.doThrow(new AnalysisStoppedException(reason)).when(design).complete(any(), any());
+        when(preferencesService.resolve()).thenReturn(DiagramViewMetadata.fromConfig(DiagramSelectionConfig.trace(), "trace"));
+        if (expectOptions) when(llmService.unscoredCandidateBase(scope))
+                .thenReturn(new AnalysisResult(Map.of(), List.of(signIn)));
+
+        var result = useCase.analyze(command).analysisResult();
+        assertThat(result.getStatus()).isEqualTo("PARTIAL");
+        assertThat(result.getErrorMessage()).startsWith(reason.name());
+        assertThat(result.getRawScores()).isEmpty();
+        assertThat(result.getArchitectureView().getIncludedRelationships()).isEmpty();
+        if (expectOptions) {
+            assertThat(result.getArchitectureView().getIncludedElements()).singleElement().satisfies(element -> {
+                assertThat(element.getOrigin()).isEqualTo(NodeOrigin.FRAGMENT_PROPOSAL);
+                assertThat(element.getFragmentProposal().evidence()).isEqualTo(source);
+            });
+        } else {
+            verify(llmService, never()).unscoredCandidateBase(any());
+            assertThat(result.getArchitectureView().getIncludedElements()).isEmpty();
+        }
+        verify(llmService, never()).analyzeWithBudget(any());
+        verify(llmService, never()).analyzeWithBudget(any(), any());
+        verifyNoInteractions(requirementRelationSearchService, analysisRelationGenerator, hypothesisService);
     }
 
     @Test

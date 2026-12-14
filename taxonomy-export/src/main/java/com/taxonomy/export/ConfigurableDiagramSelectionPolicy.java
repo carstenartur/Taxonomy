@@ -44,7 +44,8 @@ public class ConfigurableDiagramSelectionPolicy implements DiagramSelectionPolic
         // ── 1. Relevance filter ─────────────────────────────────────────
         if (config.minRelevance() > 0.0) {
             nodes.removeIf(n -> n.relevance() < config.minRelevance()
-                    && !n.anchor() && !n.selectedForImpact());
+                    && !n.anchor() && !n.selectedForImpact()
+                    && (n.fragmentProposal() == null || n.relevanceRecorded()));
         }
 
         // ── 2. Collect categories that still have concrete (depth > 1) nodes ──
@@ -229,7 +230,7 @@ public class ConfigurableDiagramSelectionPolicy implements DiagramSelectionPolic
                 // Multiple children: mark as container
                 result.add(new DiagramNode(n.id(), n.label(), n.type(),
                         n.relevance(), n.anchor(), n.layer(),
-                        n.depth(), n.selectedForImpact(), n.parentId(), true, n.responsibility(), n.missingMeasurements(), n.catalogueUuid(), n.catalogueOrigin(), n.catalogueTerm()));
+                        n.depth(), n.selectedForImpact(), n.parentId(), true, n.responsibility(), n.missingMeasurements(), n.catalogueUuid(), n.catalogueOrigin(), n.catalogueTerm(), n.fragmentProposal()));
             } else {
                 // Single child but collapse disabled — keep as normal node
                 result.add(n);
@@ -257,7 +258,7 @@ public class ConfigurableDiagramSelectionPolicy implements DiagramSelectionPolic
             if (Objects.equals(parent, node.parentId())) return node;
             return new DiagramNode(node.id(), node.label(), node.type(), node.relevance(),
                     node.anchor(), node.layer(), node.depth(), node.selectedForImpact(), parent, node.container(),
-                    node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm());
+                    node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm(), node.fragmentProposal());
         }).toList();
     }
 

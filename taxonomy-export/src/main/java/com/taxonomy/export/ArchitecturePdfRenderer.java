@@ -780,12 +780,12 @@ public final class ArchitecturePdfRenderer {
             if (seenNodes.size() == 1) lines.add(language.text("Element inventory", "Elementinventar"));
             String metrics = canonical == null ? " | " + language.depth(node) + " | " + language.score(node) : "";
             lines.add(node.id() + " | D" + nodePages.get(node.id()) + metrics + (node.container() ? " | Container" : ""));
-            lines.add(node.label());
+            lines.add(node.fragmentProposal() == null ? node.label() : DiagramPresentation.nodeLabel(node, language.german()));
             lines.add(node.type() + language.text(" | Parent: ", " | Übergeordnet: ")
                     + (node.parentId() == null ? language.text("not included", "nicht enthalten") : node.parentId()));
             lines.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));
             lines.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));
-            String reason = nodeReasons.get(node.id());
+            String reason = DiagramPresentation.nodeReason(nodeReasons.get(node.id()), node.fragmentProposal());
             if (reason != null && !reason.isBlank()) lines.add(language.text("Explanation: ", "Begründung: ") + reason);
             entries.add(new Entry(node.id(), lines, List.of(node.id())));
         }

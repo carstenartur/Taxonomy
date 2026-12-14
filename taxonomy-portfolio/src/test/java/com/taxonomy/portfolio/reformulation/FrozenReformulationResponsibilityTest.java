@@ -1,6 +1,7 @@
 package com.taxonomy.portfolio.reformulation;
 
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.TaxonomyNodeDto;
@@ -8,6 +9,7 @@ import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.portfolio.dto.PortfolioDtos.*;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.MappingOrigin;
 import com.taxonomy.portfolio.service.PortfolioJsonCodec;
 import com.taxonomy.reformulation.ReformulationBaseline;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class FrozenReformulationResponsibilityTest {
     @ParameterizedTest
-    @CsvSource({"false,false", "true,false", "false,true"})
-    void frozenArchitectureRetainsResponsibilityAndConsistentCatalogueIdentity(boolean conflictingUuid, boolean candidate) {
+    @CsvSource({"false,false,false", "true,false,false", "false,true,false", "false,false,true"})
+    void frozenArchitectureRetainsResponsibilityAndConsistentCatalogueIdentity(boolean conflictingUuid, boolean candidate, boolean fragment) {
         var json = new PortfolioJsonCodec(JsonMapper.builder().build());
         var scope = new ReformulationBaseline.Scope("repo", "workspace", "draft", 1L, 2L);
         var source = new ReformulationBaseline.Source(scope, 3L, "Original requirement");
@@ -46,7 +48,8 @@ class FrozenReformulationResponsibilityTest {
         fallback.setSourceCode(target.getCode());
         fallback.setTargetCode(node.getCode());
         fallback.setRelationType("SUPPORTS");
-        fallback.setPropagatedRelevance(candidate ? 0 : .48);
+        fallback.setPropagatedRelevance(candidate || fragment ? 0 : .48);
+        if (fragment) fallback.setOrigin(RelationOrigin.FRAGMENT_PROPOSAL);
         var view = new RequirementArchitectureView();
         view.setIncludedRelationships(List.of(fallback));
         view.setIncludedElements(List.of(element));
@@ -56,9 +59,9 @@ class FrozenReformulationResponsibilityTest {
         var mapping = new ElementMappingView(4L, "snapshot", node.getCode(), "Capability A", "CP",
                 candidate ? 0 : 70, candidate ? 0 : .7, .9, null, null, null, true, null, null, null, null, null, null);
         var targetMapping = new ElementMappingView(5L, "snapshot", target.getCode(), "Service B", "CR",
-                0, 0, 0, null, null, null, true, null, null, null, null, null, null);
+                0, 0, 0, fragment ? MappingOrigin.FRAGMENT_PROPOSAL : null, null, null, true, null, null, null, null, null, null);
         var mapped = new RelationMappingView(6L, "snapshot", node.getCode(), target.getCode(), "CONSUMES",
-                null, "impact", 0, 0, null, null, null, null, null);
+                fragment ? RelationOrigin.FRAGMENT_PROPOSAL.name() : null, "impact", 0, 0, null, null, null, null, null);
         var summary = new SnapshotSummary("snapshot", 1L, 2L, "REQ-2", 3L, 1, "job", AnalysisStatus.SUCCESS,
                 "provider", "model", "taxonomy-digest", null, "workspace", "draft", null, null, 0, 0, null);
         var detail = new SnapshotDetail(summary, analysis, null, null, null, List.of(mapping, targetMapping), List.of(mapped));
@@ -80,11 +83,20 @@ class FrozenReformulationResponsibilityTest {
         assertEquals(1, assigned.depth());
         assertEquals(3, service.depth());
         assertEquals(!candidate, assigned.relevanceRecorded());
-        assertEquals(!candidate, service.relevanceRecorded());
+        assertEquals(!candidate && !fragment, service.relevanceRecorded());
+        assertEquals(fragment, service.fragmentProposal() != null);
+        assertEquals(fragment ? "Fragment proposal · Service B" : "Service B", service.label());
         assertEquals(candidate ? 0 : .7, assigned.relevance());
         assertEquals(2, graph.edges().size());
-        for (var edge : graph.edges()) assertEquals(!candidate, edge.relevanceRecorded());
-        assertEquals(candidate ? 0 : .48, graph.edges().stream().filter(e -> e.relationType().equals("SUPPORTS"))
+        for (var edge : graph.edges()) {
+            assertEquals(!candidate && !fragment, edge.relevanceRecorded());
+            if (fragment) {
+                assertEquals(RelationOrigin.FRAGMENT_PROPOSAL, edge.metadata().origin());
+                assertEquals(true, edge.metadata().proposed());
+                assertEquals(false, edge.metadata().aiProposed());
+            }
+        }
+        assertEquals(candidate || fragment ? 0 : .48, graph.edges().stream().filter(e -> e.relationType().equals("SUPPORTS"))
                 .findFirst().orElseThrow().relevance());
         assertEquals(responsibility, assigned.responsibility());
         assertEquals("Capability A", assigned.label());

@@ -26,6 +26,11 @@ public record DiagramRelationMetadata(Long relationId, RelationOrigin origin, Do
     public boolean relevanceRecorded() { return relevanceUnrecorded == null; }
 
     public boolean proposed() {
+        return origin == RelationOrigin.FRAGMENT_PROPOSAL || aiProposed();
+    }
+
+    /** Local fragment matches also require review, but do not imply an AI assessment. */
+    public boolean aiProposed() {
         return origin == RelationOrigin.LLM_SUPPORTED || origin == RelationOrigin.SUGGESTED_CANDIDATE
                 || !requirementEvidence.isEmpty()
                 || "provisional (AI-suggested, not yet confirmed)".equals(includedBecause);

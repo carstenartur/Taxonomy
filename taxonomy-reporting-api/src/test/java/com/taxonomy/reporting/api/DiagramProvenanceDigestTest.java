@@ -6,6 +6,20 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 class DiagramProvenanceDigestTest {
+    @Test void fragmentRationaleChangesTheFrozenDigest() {
+        var before = new DiagramNode.FragmentProposal("Role A", "Pending");
+        var after = new DiagramNode.FragmentProposal("Role B", "Pending");
+        assertNotEquals(fragmentDigest(before), fragmentDigest(after));
+        assertNotEquals(fragmentDigest(before), fragmentDigest(null));
+    }
+
+    private static String fragmentDigest(DiagramNode.FragmentProposal proposal) {
+        var node = new DiagramNode("CR-1002", "Storage", "Core Services", 0, false, 3,
+                2, false, null, false, null, new DiagramNode.MissingMeasurements(true, false),
+                null, null, null, proposal);
+        return ArchitectureReportDocument.graphSha256(new DiagramModel("T", List.of(node), List.of(), null));
+    }
+
     @Test void retainedCatalogueUuidChangesTheDigestAndMustMatchTheScene() {
         var plain = graphWithResponsibility(null);
         var source = plain.nodes().getFirst();

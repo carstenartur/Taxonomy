@@ -208,6 +208,7 @@ final class PdfSnapshotEvidence {
                 case TAXONOMY_SEED -> lang.text("Recorded catalogue relationship", "Im Katalog hinterlegte Beziehung");
                 case PROPAGATED_TRACE -> lang.text("Derived from a scoring path", "Aus einem Bewertungspfad hergeleitet");
                 case IMPACT_DERIVED -> lang.text("Derived from the impact analysis", "Aus der Wirkungsanalyse hergeleitet");
+                case FRAGMENT_PROPOSAL -> lang.text("Proposal from an architecture fragment", "Vorschlag aus einem Architekturbaustein");
                 case SUGGESTED_CANDIDATE -> lang.text("Proposed candidate", "Als Kandidat vorgeschlagen");
                 case LLM_SUPPORTED -> lang.text("Proposed by the language model", "Vom Sprachmodell vorgeschlagen");
             });

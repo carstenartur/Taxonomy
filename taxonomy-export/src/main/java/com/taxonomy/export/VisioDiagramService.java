@@ -128,7 +128,7 @@ public class VisioDiagramService {
                 var presenceReason = elementProperties.get("taxonomy.presenceReason");
                 String reason = presenceReason == null ? null : presenceReason.value();
                 if ((reason == null || reason.isBlank()) && decision != null) reason = decision.reason();
-                String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), german);
+                String title = DiagramPresentation.nodeLabel(node, german);
                 var recorded = elementProperties.get("taxonomy.displayLabelDe");
                 if (german && recorded != null && !recorded.value().isBlank()) title = recorded.value();
                 String displayedLabel = VisioPresentation.display(title, options == null ? 24 : 46, 3);
@@ -157,6 +157,11 @@ public class VisioDiagramService {
                 values.put("taxonomy.depth", VisioProperty.number(node.depth()));
                 values.put("taxonomy.layer", VisioProperty.number(node.layer()));
                 if (node.catalogueUuid() != null) values.put("taxonomy.catalogueUuid", VisioProperty.text(node.catalogueUuid()));
+                if (node.fragmentProposal() != null) {
+                    var proposal = node.fragmentProposal();
+                    if (proposal.includedBecause() != null) values.putIfAbsent("taxonomy.includedBecause", VisioProperty.text(proposal.includedBecause()));
+                    if (proposal.presenceReason() != null) values.putIfAbsent("taxonomy.presenceReason", VisioProperty.text(proposal.presenceReason()));
+                }
                 CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
                         values.put(key, VisioProperty.text(value)));
                 CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) ->
@@ -210,17 +215,17 @@ public class VisioDiagramService {
             statusCounts.forEach((status, count) -> doc.getProperties().put("taxonomy.relationships" + status.replaceAll("[^A-Za-z0-9]", ""), VisioProperty.number(count)));
             String legend = "Relationships: " + model.edges().size() + " | " + statusCounts.entrySet().stream()
                     .map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining(" | "))
-                    + "\nDashed = AI-proposed. Solid = other/unrecorded origin.\nAI support is not human approval; supplied review metadata remains authoritative.";
+                    + "\nDashed = proposal for review. Solid = other/unrecorded origin.\nAI support is not human approval; supplied review metadata remains authoritative.";
             if (german) {
                 legend = "Beziehungen: " + model.edges().size() + " | " + statusCounts.entrySet().stream()
                         .map(e -> VisioPresentation.statusLabel(e.getKey(), true) + ": " + e.getValue())
                         .collect(java.util.stream.Collectors.joining(" | "))
-                        + "\nGestrichelt: KI-Vorschlag. Durchgezogen: sonstige oder unbekannte Herkunft."
+                        + "\nGestrichelt: Prüfvorschlag. Durchgezogen: sonstige oder unbekannte Herkunft."
                         + "\nMaßgeblich ist der gespeicherte Prüfstatus.";
             }
             if (options != null) {
-                legend = options.german() ? "Gestrichelt: KI-Vorschlag · Durchgezogen: sonstige / nicht erfasste Herkunft"
-                        : "Dashed: AI-proposed · Solid: other or unrecorded origin";
+                legend = options.german() ? "Gestrichelt: Prüfvorschlag · Durchgezogen: sonstige / nicht erfasste Herkunft"
+                        : "Dashed: proposal for review · Solid: other or unrecorded origin";
             }
             double top = page.getShapes().stream().mapToDouble(shape -> shape.getY() + shape.getHeight() / 2).max().orElse(0);
             page.setLegend(new com.taxonomy.visio.VisioTextBox(legend, 5.5, top + 1.3, 10, 1.5));
