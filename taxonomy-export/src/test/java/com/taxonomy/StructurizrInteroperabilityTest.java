@@ -6,11 +6,13 @@ import com.structurizr.view.AutomaticLayout.RankDirection;
 import com.structurizr.view.LineStyle;
 import com.taxonomy.diagram.*;
 import com.taxonomy.dto.RelationOrigin;
+import com.taxonomy.dto.RelationSearchModel.*;
 import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
 import com.taxonomy.export.DiagramPresentation;
 import com.taxonomy.export.StructurizrExportService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import java.time.Duration;
 import java.util.List;
@@ -78,6 +80,80 @@ class StructurizrInteroperabilityTest {
         parser.parse(new StructurizrExportService().export(model));
 
         assertThat(parser.getWorkspace().getName()).isEqualTo("Arbeitsstand Übergabe — PARTIAL / TEILERGEBNIS");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t\r\n"})
+    void officialParserAcceptsAbsentOptionalNodeProperties(String absent) throws Exception {
+        var node = new DiagramNode("A", absent, absent, 0, true, 1, 0, false, absent, false);
+        var parser = restrictedParser();
+
+        parser.parse(new StructurizrExportService().export(
+                new DiagramModel("Optional node fields", List.of(node), List.of(), null)));
+
+        var restored = parser.getWorkspace().getModel().getElements().iterator().next();
+        assertThat(restored.getName()).isEqualTo("A");
+        assertThat(restored.getProperties()).containsEntry("taxonomy.id", "A")
+                .containsEntry("taxonomy.relevance", "0.0")
+                .containsEntry("taxonomy.depth", "0")
+                .containsEntry("taxonomy.selectedForImpact", "false")
+                .doesNotContainKeys("taxonomy.label", "taxonomy.sourceType", "taxonomy.sourceParentId");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t\r\n"})
+    void officialParserRetainsEvidenceWhenOptionalConditionsAreAbsent(String absent) throws Exception {
+        var source = new Node("A", "CP", "Quellfunktion", "Katalogbeschreibung\nmit \"Originalbeleg\"", false,
+                "Vollständiger Quellkontext\nCP: Fähigkeiten");
+        var target = new Node("B", "IP", "Ergebnis", "Zielbeschreibung <&>", false);
+        String quote = "  F2: Bearbeitung dokumentieren.\nDie Quelle bleibt unverändert.  ";
+        String condition = "  Nur nach Freigabe \"A\"\n  im Referat <Nord>  ";
+        var unconditional = new Contribution(source, "Bearbeitung dokumentieren", quote, absent);
+        var conditional = new Contribution(source, "Freigegebenes Ergebnis übergeben", quote, condition);
+        var withoutCondition = new Decision(target.id(), Outcome.VERIFIED, "Ergebnis aufnehmen", quote,
+                Necessity.REQUIRED, absent, absent, "Durch F2 belegt", absent);
+        var withCondition = new Decision(target.id(), Outcome.VERIFIED, "Ergebnis veröffentlichen", quote,
+                Necessity.REQUIRED, condition, absent, "Freigabe erforderlich", absent);
+        var metadata = new DiagramRelationMetadata(null, RelationOrigin.LLM_SUPPORTED, 0d, absent,
+                "Separat an der Quelle geprüft", absent, null, List.of(
+                new Edge(unconditional, target, "PRODUCES", Direction.OUTGOING, withoutCondition),
+                new Edge(conditional, target, "PRODUCES", Direction.OUTGOING, withCondition)));
+        var model = new DiagramModel("Recorded evidence", List.of(
+                new DiagramNode(source.id(), source.name(), "Capabilities", 1, true, 1),
+                new DiagramNode(target.id(), target.name(), "Information Products", 1, false, 2)),
+                List.of(new DiagramEdge("edge", source.id(), target.id(), "PRODUCES", 0, absent, metadata)), null);
+        var parser = restrictedParser();
+
+        parser.parse(new StructurizrExportService().export(model));
+
+        assertThat(parser.getWorkspace().getModel().getElements()).hasSize(2);
+        assertThat(parser.getWorkspace().getModel().getRelationships()).hasSize(1);
+        var properties = parser.getWorkspace().getModel().getRelationships().iterator().next().getProperties();
+        assertThat(properties).containsEntry("taxonomy.id", "edge")
+                .containsEntry("taxonomy.provenance.origin", "LLM_SUPPORTED")
+                .containsEntry("taxonomy.provenance.confidence", "0.0")
+                .containsEntry("taxonomy.provenance.evidenceCount", "2.0")
+                .containsEntry("taxonomy.provenance.derivationReason", metadata.derivationReason())
+                .doesNotContainKeys("taxonomy.relationCategory", "taxonomy.provenance.includedBecause",
+                        "taxonomy.provenance.presenceReason", "taxonomy.provenance.evidence.0.contribution.condition",
+                        "taxonomy.provenance.evidence.0.decision.condition");
+        for (int index = 0; index < 2; index++) {
+            String prefix = "taxonomy.provenance.evidence." + index + ".";
+            assertThat(properties).containsEntry(prefix + "contribution.source.id", source.id())
+                    .containsEntry(prefix + "contribution.source.description", source.description())
+                    .containsEntry(prefix + "contribution.source.assessedSourceDescription", source.assessedSourceDescription())
+                    .containsEntry(prefix + "contribution.text", metadata.requirementEvidence().get(index).contribution().text())
+                    .containsEntry(prefix + "contribution.quote", quote)
+                    .containsEntry(prefix + "target.id", target.id())
+                    .containsEntry(prefix + "target.description", target.description())
+                    .containsEntry(prefix + "decision.quote", quote)
+                    .containsEntry(prefix + "decision.outcome", "VERIFIED")
+                    .doesNotContainKeys(prefix + "decision.alternativeGroup", prefix + "decision.question");
+        }
+        assertThat(properties).containsEntry("taxonomy.provenance.evidence.1.contribution.condition", condition)
+                .containsEntry("taxonomy.provenance.evidence.1.decision.condition", condition);
     }
 
     @ParameterizedTest

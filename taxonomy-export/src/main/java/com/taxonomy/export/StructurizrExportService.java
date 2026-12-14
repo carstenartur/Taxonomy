@@ -191,7 +191,9 @@ public class StructurizrExportService {
     }
 
     private void property(StringBuilder sb, String key, String raw) {
-        if (raw == null) return;
+        // Structurizr rejects blank property values. Absent optional evidence stays absent;
+        // do not trim nonblank values; keep meaningful surrounding whitespace.
+        if (raw == null || raw.isBlank()) return;
         String indent = "                ";
         String display = escapeQuotes(raw.replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\\n"));
         sb.append(indent).append('"').append(key).append("\" ");
