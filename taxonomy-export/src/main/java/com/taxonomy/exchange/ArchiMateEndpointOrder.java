@@ -4,6 +4,8 @@ package com.taxonomy.exchange;
 public final class ArchiMateEndpointOrder {
     public static final String PROFILE_V3 = "taxonomy-archimate-3.1-v3";
     public static final String PROFILE_V4 = "taxonomy-archimate-3.1-v4";
+    /** Explicit per-relationship projection; unrelated imported relationships keep their original endpoint convention. */
+    public static final String RELATION_PROFILE = "taxonomy:endpointProfile";
 
     private ArchiMateEndpointOrder() { }
 

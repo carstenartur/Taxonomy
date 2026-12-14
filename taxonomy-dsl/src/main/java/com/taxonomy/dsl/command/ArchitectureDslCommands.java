@@ -165,6 +165,7 @@ public final class ArchitectureDslCommands {
             case DeleteRequirementMapping mapping -> deleteMapping(source, blocks, mapping);
             case CreateArchitectureElement create -> createElement(source, blocks, create);
             case UpdateArchitectureElement update -> updateElement(source, blocks, update);
+            case RetainCatalogueIdentity identity -> retainCatalogueIdentity(source, blocks, identity);
             case DeleteArchitectureElement delete -> deleteElement(source, blocks, delete.id());
             case CreateArchitectureRelation create -> createRelation(source, blocks, create.relation(), create.status(), create.properties());
             case CreateArchitectureRelations create -> transformAll(source, create.relations());
@@ -614,6 +615,17 @@ public final class ArchitectureDslCommands {
             if (!key.matches("x-exchange-[A-Za-z0-9_.-]{1,100}") || value.length() > 500000)
                 throw problem("INVALID_EXCHANGE_PROPERTY", "properties", "Only bounded exchange extension properties are permitted");
         });
+    }
+
+    private static String retainCatalogueIdentity(String source, Map<String, BlockAst> blocks, RetainCatalogueIdentity identity) {
+        BlockAst element = require(blocks, "element:" + identity.elementId());
+        String key = com.taxonomy.dsl.model.CatalogueReference.UUID_PROPERTY;
+        var previous = com.taxonomy.dsl.model.CatalogueReference.from(element.property(key), null, null);
+        if (element.propertyValues(key).size() > 1 || element.property(key) != null
+                && (previous == null || !identity.catalogueUuid().equals(previous.uuid())))
+            throw problem("CATALOGUE_IDENTITY_CONFLICT", "elementId", "Imported catalogue UUID conflicts with the exact existing element");
+        return ArchitectureSemanticPatch.replace(source, element,
+                block("element", element.getHeaderTokens(), Map.of(key, identity.catalogueUuid()), element));
     }
 
     private String updateElement(String source, Map<String, BlockAst> blocks, UpdateArchitectureElement command) {

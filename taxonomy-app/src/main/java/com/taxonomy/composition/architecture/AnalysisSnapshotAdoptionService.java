@@ -2,7 +2,13 @@ package com.taxonomy.composition.architecture;
 
 import com.taxonomy.dsl.command.ArchitectureCommand.*;
 import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks;
 import com.taxonomy.dsl.command.SnapshotEvidence;
+import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
+import com.taxonomy.composition.analysis.OrganizationBlockSuggestions;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.OrganizationBlockMatch;
 import com.taxonomy.dto.RelationSearchModel;
 import com.taxonomy.dto.RequirementRelationshipView;
 import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
@@ -11,6 +17,8 @@ import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver.Node;
 import com.taxonomy.dsl.model.CatalogueReference;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver;
+import com.taxonomy.dsl.model.CanonicalArchitectureModel;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
 import com.taxonomy.editor.ArchitectureCommandPort.*;
 import com.taxonomy.editor.ArchitectureEditorService;
 import com.taxonomy.identity.StableIdentityHash;
@@ -72,21 +80,49 @@ public class AnalysisSnapshotAdoptionService {
                 if (id == null || id < 1) throw new IllegalArgumentException("Exact source project, requirement and version are required");
         }
     }
+    public record CompositionSelection(String digest, String instanceId, Map<String, String> interfaceBindings) {
+        public CompositionSelection {
+            if (digest == null || !digest.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Select an exact retained block digest");
+            ArchitectureBuildingBlocks.instanceViewId(instanceId);
+            interfaceBindings = interfaceBindings == null ? Map.of() : Map.copyOf(interfaceBindings);
+            if (interfaceBindings.size() > OrganizationBlockMatch.MAX_ELEMENTS)
+                throw new IllegalArgumentException("Too many interface bindings");
+            interfaceBindings.forEach((key, value) -> {
+                if (key.length() > 128 || value.length() > 128 || !key.matches("[A-Za-z0-9][A-Za-z0-9_.-]*")
+                        || !value.matches("[A-Za-z0-9][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("Invalid interface member identity");
+            });
+        }
+    }
     public record Request(Context context, Metadata metadata, SourceRef source, String previewFingerprint,
-                          String checkpointFingerprint) {
-        public Request { Objects.requireNonNull(context); Objects.requireNonNull(metadata); Objects.requireNonNull(source); }
+                          String checkpointFingerprint, List<CompositionSelection> compositions) {
+        public Request {
+            Objects.requireNonNull(context); Objects.requireNonNull(metadata); Objects.requireNonNull(source);
+            compositions = compositions == null ? List.of() : compositions.stream().sorted(Comparator.comparing(CompositionSelection::instanceId)).toList();
+            if (compositions.size() > OrganizationBlockMatch.MAX_BLOCKS
+                    || compositions.stream().map(CompositionSelection::instanceId).distinct().count() != compositions.size())
+                throw new IllegalArgumentException("Select at most three distinct block instances");
+        }
+        public Request(Context context, Metadata metadata, SourceRef source, String previewFingerprint, String checkpointFingerprint) {
+            this(context, metadata, source, previewFingerprint, checkpointFingerprint, List.of());
+        }
         public Request(Context context, Metadata metadata, SourceRef source, String previewFingerprint) {
             this(context, metadata, source, previewFingerprint, null);
         }
     }
+    public record InterfaceTarget(String id, String title) { }
+    public record CompositionOption(OrganizationBlockMatch block, Map<String, List<InterfaceTarget>> interfaceTargets) { }
+    public record UnresolvedDependency(String sourceCode, String relationType, String targetCode,
+                                       List<String> sourceCandidates, List<String> targetCandidates) { }
     public record Difference(String id, String field, String existingValue, String sourceValue) {}
     public record Summary(List<String> addedElements, List<String> reusedElements, List<String> addedRelations,
                           List<String> reusedRelations, List<Difference> differences, List<String> conflicts) {}
     public record PreviewResult(SourceRef source, String viewId, String fingerprint, Summary summary,
-                                boolean existing, Preview preview, SnapshotCheckpointReview checkpointReview) {}
+                                boolean existing, Preview preview, SnapshotCheckpointReview checkpointReview,
+                                List<CompositionOption> compositionOptions, List<UnresolvedDependency> unresolvedDependencies) {}
     public record Adopted(SourceRef source, String viewId, Summary summary, boolean existing, Accepted accepted,
                           CheckpointAccepted checkpoint) {}
-    private record Prepared(AdoptAnalysisSnapshot adoption, Summary summary, boolean existing, String fingerprint) {}
+    private record Prepared(AdoptAnalysisSnapshot adoption, Summary summary, boolean existing, String fingerprint,
+                            List<CompositionOption> options, List<UnresolvedDependency> unresolved) {}
 
     public PreviewResult preview(RepositoryContext target, Request request) throws IOException {
         Prepared prepared = prepare(target, request, false);
@@ -95,14 +131,15 @@ public class AnalysisSnapshotAdoptionService {
             review = editor.previewSnapshotAdoption(target, request.context(), request.metadata(), prepared.adoption(), prepared.fingerprint());
         }
         catch (CommandProblem error) {
-            if (!Set.of("SNAPSHOT_TYPE_CONFLICT", "SNAPSHOT_IDENTITY_CONFLICT").contains(error.code())) throw error;
+            if (!Set.of("SNAPSHOT_TYPE_CONFLICT", "SNAPSHOT_IDENTITY_CONFLICT", "SNAPSHOT_REJECTION_CONFLICT").contains(error.code())) throw error;
             Summary prior = prepared.summary();
             var summary = new Summary(prior.addedElements(),prior.reusedElements(),prior.addedRelations(),prior.reusedRelations(),
                     prior.differences(),List.of(error.getMessage()));
-            return new PreviewResult(request.source(),prepared.adoption().viewId(),prepared.fingerprint(),summary,prepared.existing(),null,null);
+            return new PreviewResult(request.source(),prepared.adoption().viewId(),prepared.fingerprint(),summary,prepared.existing(),null,null,
+                    prepared.options(), prepared.unresolved());
         }
         return new PreviewResult(request.source(), prepared.adoption().viewId(), prepared.fingerprint(),
-                prepared.summary(), prepared.existing(), review.semanticPreview(), review.checkpointReview());
+                prepared.summary(), prepared.existing(), review.semanticPreview(), review.checkpointReview(), prepared.options(), prepared.unresolved());
     }
     public Adopted adopt(RepositoryContext target, Request request) throws IOException {
         // Rebuild from the retained snapshot, never from the browser's preview graph.
@@ -165,7 +202,8 @@ public class AnalysisSnapshotAdoptionService {
         var graph = snapshot.analysis() == null ? null : snapshot.analysis().getArchitectureView();
         if (graph == null || graph.getIncludedElements() == null || graph.getIncludedRelationships() == null)
             throw problem("INVALID_SNAPSHOT", "Snapshot contains no retained full architecture graph");
-        if (graph.getIncludedElements().isEmpty() || graph.getIncludedElements().size() > 2000 || graph.getIncludedRelationships().size() > 10000)
+        if (graph.getIncludedElements().isEmpty() && request.compositions().isEmpty()
+                || graph.getIncludedElements().size() > 2000 || graph.getIncludedRelationships().size() > 10000)
             throw problem("ITEM_LIMIT", "Snapshot graph exceeds adoption limits");
         var binding = snapshot.analysis().getModelBinding();
         String catalogueRevision = binding == null ? null : binding.analysisCatalogueRevision();
@@ -212,6 +250,24 @@ public class AnalysisSnapshotAdoptionService {
                 throw problem("INVALID_SNAPSHOT", "Snapshot relation identity is incomplete");
             return new RelationKey(relation.getSourceCode(),relation.getRelationType(),relation.getTargetCode());
         }).sorted(Comparator.comparing(RelationKey::id)).toList();
+        String targetDsl = checkpointRequested ? editor.snapshotCheckpointBaseline(target, request.context(), request.metadata())
+                : editor.read(target, null).dsl();
+        var model = new ArchitectureDslCommands().model(targetDsl);
+        var options = compositionOptions(snapshot.analysis(), requirementText, model);
+        List<SnapshotComposition> compositions = List.of();
+        List<UnresolvedDependency> unresolved = List.of();
+        List<RequirementRelationshipView> evidenceRelations = graph.getIncludedRelationships();
+        Map<String, String> compositionProvenance = Map.of();
+        if (!request.compositions().isEmpty()) {
+            var resolved = resolveCompositions(target, request, sourceWorkspace, requirementText, binding, definition, options);
+            // The original command revision keeps installation ownership and exact retries stable after acceptance.
+            String baseline = editor.readSource(target, null, request.context().revision()).dsl();
+            var baselineModel = new ArchitectureDslCommands().model(baseline);
+            var commands = new ArchitectureDslCommands(catalogues.forModel(baselineModel), catalogues.assignmentTargets(baselineModel));
+            var projection = SnapshotInstanceComposition.project(baseline, commands, elements, evidenceRelations, resolved);
+            elements = projection.elements(); relations = projection.relations(); evidenceRelations = projection.evidenceRelations();
+            compositions = projection.compositions(); unresolved = projection.unresolved(); compositionProvenance = projection.provenance();
+        }
         List<String> graphParts = new ArrayList<>();
         elements.forEach(e -> {
             graphParts.addAll(Arrays.asList("element",e.id(),e.type(),e.title(),e.description()));
@@ -219,10 +275,13 @@ public class AnalysisSnapshotAdoptionService {
                     e.responsibility().name(), e.responsibility().sourceId()));
         });
         relations.forEach(r -> graphParts.addAll(List.of("relation",r.sourceId(),r.relationType(),r.targetId())));
+        new TreeMap<>(compositionProvenance).forEach((key, value) -> graphParts.addAll(List.of(key, value)));
         String graphFingerprint = hash(graphParts);
         var viewParts = new ArrayList<>(List.of(source.repositoryId(),source.workspaceScopeKey(),source.branch(),
                 source.projectId().toString(),source.requirementId().toString(),source.requirementVersionId().toString(),source.snapshotId()));
+        viewParts.addAll(SnapshotInstanceComposition.identity(request.compositions()));
         Map<String,String> provenance = new TreeMap<>();
+        provenance.putAll(compositionProvenance);
         if (WorkspaceOverlayScope.CENTRAL_SCOPE_KEY.equals(sourceWorkspace)) {
             viewParts.add(sourceWorkspace);
             provenance.put("x-analysis-workspace-id", sourceWorkspace);
@@ -236,9 +295,6 @@ public class AnalysisSnapshotAdoptionService {
         put(provenance,"x-analysis-provider",summary.provider()); put(provenance,"x-analysis-model",summary.modelName());
         put(provenance,"x-analysis-status",summary.status().name()); put(provenance,"x-analysis-created-at",Objects.toString(summary.createdAt(),null));
         String title = graph.getViewTitle() == null || graph.getViewTitle().isBlank() ? "Analysis " + summary.requirementKey() : graph.getViewTitle();
-        String targetDsl = checkpointRequested ? editor.snapshotCheckpointBaseline(target, request.context(), request.metadata())
-                : editor.read(target, null).dsl();
-        var model = new ArchitectureDslCommands().model(targetDsl);
         var existingView = model.getViews().stream().filter(v -> v.getId().equals(viewId)).findFirst();
         if (existingView.isEmpty() || existingView.get().getExtensions().containsKey("x-analysis-catalogue-revision"))
             put(provenance, "x-analysis-catalogue-revision", catalogueRevision);
@@ -250,8 +306,8 @@ public class AnalysisSnapshotAdoptionService {
         } else {
             Map<String, String> sheets = new HashMap<>();
             graph.getIncludedElements().forEach(element -> sheets.put(element.getNodeCode(), element.getTaxonomySheet()));
-            var observations = frozenEvidence(graph.getIncludedRelationships(), requirementText, sheets);
-            adoption = new AdoptAnalysisSnapshot(viewId, title, requirementText, graphFingerprint, elements, relations, provenance, observations);
+            var observations = frozenEvidence(evidenceRelations, requirementText, sheets);
+            adoption = new AdoptAnalysisSnapshot(viewId, title, requirementText, graphFingerprint, elements, relations, provenance, observations, compositions);
         }
         Map<String, String> organizationNames = new HashMap<>();
         model.getOrganizations().forEach(unit -> organizationNames.put(unit.id(), unit.title()));
@@ -287,7 +343,74 @@ public class AnalysisSnapshotAdoptionService {
         }
         new TreeMap<>(adoption.provenance()).forEach((key,value) -> previewParts.addAll(List.of(key,value)));
         return new Prepared(adoption,new Summary(List.copyOf(addedElements),List.copyOf(reusedElements),List.copyOf(addedRelations),
-                List.copyOf(reusedRelations),List.copyOf(differences),List.of()),existing,hash(previewParts));
+                List.copyOf(reusedRelations),List.copyOf(differences),List.of()),existing,hash(previewParts), options, unresolved);
+    }
+
+    private static List<CompositionOption> compositionOptions(AnalysisResult analysis, String requirement, CanonicalArchitectureModel target) {
+        var binding = analysis.getModelBinding();
+        var evidence = analysis.getRequirementEvidence();
+        if (binding == null || evidence == null || evidence.organizationBlocks().isEmpty() || !RetainedCataloguePreview.permitsArchitectureFragments(binding)
+                || !binding.scope().architectureFragments() || !binding.scope().includesRelations()
+                || ArchitectureBrief.read(target).requiresAdmbwRelationDirections()) return List.of();
+        evidence.requireSource(requirement);
+        var options = new ArrayList<CompositionOption>();
+        for (var block : evidence.organizationBlocks()) {
+            if (block.instancePlan() == null) continue;
+            try { block.requireModel(binding); }
+            catch (IllegalArgumentException outside) { continue; }
+            Map<String, List<InterfaceTarget>> interfaces = new TreeMap<>();
+            for (var member : block.instancePlan().members()) {
+                if (!member.interfaceElement()) continue;
+                interfaces.put(member.id(), target.getElements().stream().filter(element -> member.type().equals(element.getType())
+                                && member.catalogueUuid().equals(com.taxonomy.dto.CatalogueSourceUuids.normalize(
+                                        element.getExtensions().get(CatalogueReference.UUID_PROPERTY))))
+                        .map(element -> new InterfaceTarget(element.getId(), element.getTitle()))
+                        .sorted(Comparator.comparing(InterfaceTarget::id)).toList());
+            }
+            options.add(new CompositionOption(block, Map.copyOf(interfaces)));
+        }
+        return List.copyOf(options);
+    }
+
+    private List<SnapshotInstanceComposition.Resolved> resolveCompositions(RepositoryContext target, Request request,
+            String sourceWorkspace, String requirement, AnalysisModelBinding binding, CatalogueDefinition definition,
+            List<CompositionOption> options) throws IOException {
+        if (binding == null || !binding.repositoryId().equals(request.source().repositoryId())
+                || !binding.workspaceScopeKey().equals(request.source().workspaceScopeKey()) || !binding.branch().equals(request.source().branch()))
+            throw problem("COMPOSITION_NOT_ADMITTED", "Instance composition requires the exact model admitted by this snapshot");
+        var selected = new ArrayList<SnapshotInstanceComposition.Resolved>();
+        var retained = options.stream().map(CompositionOption::block)
+                .collect(java.util.stream.Collectors.toMap(OrganizationBlockMatch::digest, block -> block));
+        for (var selection : request.compositions()) {
+            var match = retained.get(selection.digest());
+            if (match == null) throw problem("COMPOSITION_NOT_ADMITTED", "This instance plan was not admitted by the retained snapshot and profile");
+            match.requireModel(binding);
+            RepositoryContext source;
+            if (sourceWorkspace == null) {
+                if (!membership.canRead(repositories.getRepository(binding.repositoryId()), target.username()))
+                    throw problem("NOT_FOUND", "The frozen instance source is not readable");
+                source = RepositoryContext.centralRead(binding.repositoryId(), binding.branch(), target.username());
+            } else {
+                var workspace = owned(sourceWorkspace, target.username(), binding.repositoryId());
+                source = workspace.isCollaborative()
+                        ? RepositoryContext.collaborativeWorkspace(binding.repositoryId(), sourceWorkspace, binding.branch(), target.username())
+                        : RepositoryContext.workspace(binding.repositoryId(), sourceWorkspace, binding.branch(), target.username());
+            }
+            var plan = match.instancePlan();
+            var document = editor.readSource(source, plan.semanticRevision() == null ? plan.commit() : null, plan.semanticRevision());
+            if (!match.modelSha256().equals(StableIdentityHash.sha256(document.dsl()))
+                    || plan.semanticRevision() != null && (!"WORKSPACE_REVISION".equals(document.source())
+                            || document.context().revision() != plan.semanticRevision())
+                    || plan.semanticRevision() == null && !plan.commit().equals(document.context().commit()))
+                throw problem("COMPOSITION_SOURCE_CHANGED", "The frozen source version differs from the admitted instance plan");
+            if (!OrganizationBlockSuggestions.retains(document.dsl(), binding, definition, catalogues, requirement, match))
+                throw problem("COMPOSITION_SOURCE_CHANGED", "The exact source member, interface, policy or dependency selection changed");
+            var publication = ArchitectureBuildingBlocks.publication(document.dsl(), match.blockId(), match.version());
+            if (!publication.digest().equals(selection.digest()))
+                throw problem("COMPOSITION_SOURCE_CHANGED", "The frozen publication digest differs from the selected plan");
+            selected.add(new SnapshotInstanceComposition.Resolved(selection, match, publication));
+        }
+        return List.copyOf(selected);
     }
 
     private static List<SnapshotEvidence> frozenEvidence(List<RequirementRelationshipView> relations, String requirement,
