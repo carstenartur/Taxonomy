@@ -438,17 +438,21 @@ werden im selben fallbezogenen Laufbericht unter `Export` festgehalten. Dadurch 
 
 Für eine wiederholbare Satzprüfung die unveränderten Beschreibungen von `CR-1000`, `IP-1000` und `UA-1000`
 aus dem jeweils angegebenen Katalogstand verwenden. Diese Texte enthalten Absätze, einfache und verschachtelte
-Aufzählungen sowie Auszeichnungen. Den Bericht mit Einzelentscheidungen und direkten Kindknoten in Deutsch
-und Englisch erzeugen; identische Eingabedaten vor und nach einer Exportkorrektur verwenden.
+Aufzählungen sowie Auszeichnungen. Den Bericht mit führendem Entscheidungspfad, Einzelentscheidungen,
+direkten Kindknoten und Rangliste in Deutsch und Englisch erzeugen; identische Eingabedaten vor und nach
+einer Exportkorrektur verwenden. Alle drei Tabellentypen müssen tatsächliche Einträge enthalten.
 
 1. HTML und DOCX tatsächlich erzeugen. Das DOCX in einem benannten verfügbaren Verbraucher als PDF rendern;
    Quellstand, Eingabeprüfsummen, Verbraucher, Dateiprüfsummen und Seitenzahl protokollieren.
 2. Absatzgrenzen, Listenebenen und Hervorhebungen an den ausgegebenen Katalogbeschreibungen visuell prüfen.
    Wiki-Steuerzeichen dürfen nicht als rohe Aufzählungs- oder Auszeichnungsreste erscheinen. Wörtliche
    Apostrophe, Rechenausdrücke und sonstige fachliche Zeichen bleiben erhalten.
-3. Die Tabellenüberschriften für lokalen Anteil beziehungsweise Produkteignung und Kurzbegründung auf
-   lesbare Wortumbrüche prüfen. Einzelne abgetrennte Endbuchstaben, Überdeckung und abgeschnittene Wörter
-   gelten auch dann als Mangel, wenn alle Textfelder innerhalb der Seitengrenzen liegen.
+3. Die Tabellenüberschriften für lokalen Anteil beziehungsweise Produkteignung und Kurzbegründung im
+   führenden Pfad, in den Kapiteltabellen und in der Rangliste auf lesbare Wortumbrüche prüfen. Einzelne
+   abgetrennte Endbuchstaben, Überdeckung und abgeschnittene Wörter gelten auch dann als Mangel, wenn
+   alle Textfelder innerhalb der Seitengrenzen liegen. Dieselben Kriterien zusätzlich am vollständigen
+   CI-Bericht prüfen. Knotenname und Relevanzwert des Zusammenfassungsbanners müssen gemeinsam auf
+   derselben Seite stehen; die zugehörige Überschrift bleibt beim Banner.
 4. Die gespeicherte Anforderung, Originalbegründungen und Quellenzitate vor und nach der Korrektur vergleichen.
    Eine Änderung der Katalogdarstellung darf deren Wortlaut und Bindung nicht verändern. Auch einen Text mit
    wörtlichen Apostrophen und Sternchen als Gegenprobe verwenden.

@@ -499,6 +499,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         if (leading != null) {
             XWPFTable banner = document.createTable(1, 2);
             banner.setWidth("100%");
+            banner.getRow(0).setCantSplitRow(true);
             removeTableBorders(banner);
             XWPFTableCell textCell = banner.getRow(0).getCell(0);
             XWPFTableCell scoreCell = banner.getRow(0).getCell(1);
@@ -549,7 +550,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
                     8, false, NAVY, ParagraphAlignment.LEFT);
             styleDataRow(row, step.position() % 2 == 0 ? LIGHT_GRAY : "FFFFFF");
         }
-        tableWidths(pathTable, 8, 46, 13, 18, 15);
+        tableWidths(pathTable, 8, 45, 13, 18, 16);
         reasons.render(document, labels);
         }
 
@@ -631,7 +632,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
                 styleDataRow(row, rank % 2 == 0 ? LIGHT_GRAY : "FFFFFF");
                 rank++;
             }
-            tableWidths(leafTable, 7, 31, 12, 36, 14);
+            tableWidths(leafTable, 7, 31, 12, 34, 16);
             reasons.render(document, labels);
         }
 
