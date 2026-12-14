@@ -403,11 +403,20 @@ class ProductDemoEndToEndTest {
         }
         assertThat(architectureDownload(graph + ".svg").getContentAsString(StandardCharsets.UTF_8))
                 .contains("<title>DEMO · ", "xml:lang=\"de\"", "Bewertungen und vollständige Begründungen");
-        try (var pdf = org.apache.pdfbox.Loader.loadPDF(architectureDownload(graph + ".pdf").getContentAsByteArray())) {
-            assertThat(pdf.getDocumentInformation().getTitle()).isNotBlank();
-            assertThat(pdf.getDocumentInformation().getCreationDate()).isNotNull();
-            assertThat(pdf.getDocumentCatalog().getLanguage()).isEqualTo("de");
-            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf)).contains("Architekturelemente", "Beziehungen und Nachweise", "Dokumentherkunft", "Ausgangsanforderung");
+        for (String profile : List.of("BRIEF", "FULL")) {
+            var download = architectureDownload(graph + ".pdf", profile);
+            try (var pdf = org.apache.pdfbox.Loader.loadPDF(download.getContentAsByteArray())) {
+                assertThat(pdf.getDocumentInformation().getTitle()).isNotBlank();
+                assertThat(pdf.getDocumentInformation().getCreationDate()).isNotNull();
+                assertThat(pdf.getDocumentCatalog().getLanguage()).isEqualTo("de");
+                String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+                assertThat(text).contains("Fachlicher Ablauf", "Dokumentherkunft", "Ausgangsanforderung", provider, snapshotId);
+                if (profile.equals("BRIEF")) {
+                    assertThat(text).contains("Elemente und gerichtete Katalogbeziehungen", "Der Vollbericht enthält");
+                } else {
+                    assertThat(text).contains("Architekturelemente", "Beziehungen und Nachweise");
+                }
+            }
         }
         for (String format : List.of("archimate", "visio")) {
             var download = architectureDownload(graph + "." + format + ".zip");
@@ -427,7 +436,11 @@ class ProductDemoEndToEndTest {
     }
 
     private MockHttpServletResponse architectureDownload(String path) throws Exception {
-        var response = mvc.perform(get(path).param("language", "de")).andExpect(status().isOk())
+        return architectureDownload(path, "BRIEF");
+    }
+
+    private MockHttpServletResponse architectureDownload(String path, String profile) throws Exception {
+        var response = mvc.perform(get(path).param("language", "de").param("profile", profile)).andExpect(status().isOk())
                 .andReturn().getResponse();
         var disposition = org.springframework.http.ContentDisposition.parse(response.getHeader("Content-Disposition"));
         assertThat(disposition.getFilename()).startsWith("DEMO-");
