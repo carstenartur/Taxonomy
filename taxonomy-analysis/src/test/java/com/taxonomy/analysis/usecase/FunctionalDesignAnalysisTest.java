@@ -75,6 +75,43 @@ class FunctionalDesignAnalysisTest {
     }
 
     @Test
+    void implicitPlanningRolesCannotTurnADocumentationDutyIntoAnOperationalHandoff() {
+        String original = "Die Spezifikation muss die beteiligten Stellen ausweisen.";
+        var steps = List.of(step("S1", 1, "", "Stellen", "", "zugeordnet", "FUNCTION"),
+                step("S2", 1, "", "Stellen", "zugeordnet", "", "FUNCTION"),
+                step("S3", 1, "", "Stellen", "", "", "CONSTRAINT"));
+        var link = Map.of("fromStep", "S1", "toStep", "S2", "object", "Stellen", "state", "zugeordnet",
+                "firstPassage", 1, "passage", 1, "reference", "");
+        var design = FunctionalDesignAnalysis.propose(original, Locale.GERMAN, null, prompt ->
+                JSON.writeValueAsString(Map.of("steps", steps, "transfers", List.of(link), "gaps", List.of())));
+        assertThat(design.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S3");
+        assertThat(design.transfers()).isEmpty();
+        assertThat(design.unassessedSources()).extracting(s -> s.exactText()).containsExactly(original);
+    }
+
+    @Test
+    void spacingAfterTheModalDoesNotChangeTheDocumentationDuty() {
+        String original = "Der Entwurf muss" + "\t".repeat(10000) + "die Route darstellen.";
+        var design = FunctionalDesignAnalysis.propose(original, Locale.GERMAN, null, prompt ->
+                JSON.writeValueAsString(Map.of("steps", List.of(step("S1", 1, "Der Entwurf", "die Route", "", "", "FUNCTION")),
+                        "transfers", List.of(), "gaps", List.of())));
+        assertThat(design.steps()).isEmpty();
+        assertThat(design.gaps()).anyMatch(gap -> gap.contains("Dokumentationspflicht"));
+    }
+
+    @Test
+    void keepImplicitOperationalRolesInMixedPassagesAndNamedServices() {
+        String original = "The proposal must identify the route. The proposal must describe the route; the route must be verified. "
+                + "The specification shall describe how the route must be checked. The proposal service must list the route.";
+        var steps = java.util.stream.IntStream.rangeClosed(1, 4)
+                .mapToObj(i -> step("S" + i, i, "", "the route", "", "", "FUNCTION")).toList();
+        var design = FunctionalDesignAnalysis.propose(original, Locale.ENGLISH, null, prompt ->
+                JSON.writeValueAsString(Map.of("steps", steps, "transfers", List.of(), "gaps", List.of())));
+        assertThat(design.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S2", "S3", "S4");
+        assertThat(design.unassessedSources()).extracting(s -> s.exactText()).containsExactly("The proposal must identify the route.");
+    }
+
+    @Test
     void anOperationalSiblingDoesNotDischargeAnOpenDocumentationReview() {
         String original = "The proposal must describe the approval path; the clerk must record the approval.";
         var spans = FunctionalDesign.passages(original, Locale.ENGLISH);

@@ -28,17 +28,30 @@ public class FunctionalDesignAnalysis {
             + "(?:proposal|specification|diagram|(?:architecture|architectural|design)\\s+(?:proposal|document|diagram|model|specification)"
             + "|(?:Architektur|Entwurfs)?(?:vorschlag|spezifikation|diagramm)|Architektur(?:modell|entwurf|beschreibung)|Entwurf|Entwurfsmodell)");
     private static final java.util.regex.Pattern DOCUMENTATION_DUTY = java.util.regex.Pattern.compile(
-            "(?iuU)\\s+(?:(?:must|shall|should)\\s+(?:describe|document|list|show|depict|specify|identify|include|represent)\\b"
-            + "|(?:muss|soll)\\s+[^;.!?\\n]{0,800}?\\b(?:beschreiben|dokumentieren|auflisten|ausweisen|abbilden|darstellen|"
-            + "aufführen|benennen|enthalten|spezifizieren|vorsehen)\\b(?=\\s*(?:[;.!?]|$)))");
+            "(?iuU)\\s++(?:(?:must|shall|should)\\s++(?:describe|document|list|show|depict|specify|identify|include|represent)\\b"
+            + "|(?:muss|soll)\\s++[^;.!?\\n]{0,800}?\\b(?:beschreiben|dokumentieren|auflisten|ausweisen|abbilden|darstellen|"
+            + "aufführen|benennen|enthalten|spezifizieren|vorsehen)\\b(?=\\s*+(?:[;.!?]|$)))");
+
+    private static final java.util.regex.Pattern OTHER_CLAUSE = java.util.regex.Pattern.compile(
+            "(?iuU)[;:\\n]|\\b(?:must|shall|should|can|may|muss|müssen|soll|sollen|kann|können|darf|dürfen"
+            + "|how|that|where|when|wie|dass|wenn)\\b");
 
     private static boolean documentationOnly(Step step) {
         return step.kind() == RequirementDuty.Kind.FUNCTION && describesDocument(step);
     }
 
     private static boolean describesDocument(Step step) {
-        if (!DESIGN_DOCUMENT.matcher(step.actor()).matches()) return false;
         String source = step.source().exactText();
+        if (step.actor().isBlank()) {
+            // With an implicit actor, only infer a document subject for a single duty.
+            // A second clause can describe real work even when introduced by a specification.
+            var subject = DESIGN_DOCUMENT.matcher(source);
+            if (!subject.lookingAt() || !DOCUMENTATION_DUTY.matcher(source).region(subject.end(), source.length()).lookingAt())
+                return false;
+            var clauses = OTHER_CLAUSE.matcher(source).region(subject.end(), source.length());
+            return clauses.results().limit(2).count() == 1;
+        }
+        if (!DESIGN_DOCUMENT.matcher(step.actor()).matches()) return false;
         int at = source.indexOf(step.actor());
         return at >= 0 && at == source.lastIndexOf(step.actor()) && (at == 0 || Character.isWhitespace(source.charAt(at - 1)))
                 && DOCUMENTATION_DUTY.matcher(source).region(at + step.actor().length(), source.length()).lookingAt();
