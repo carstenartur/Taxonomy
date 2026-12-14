@@ -20,7 +20,10 @@ public class RequirementIntakeService {
         if (request == null || request.text() == null || request.text().isBlank() || request.text().length() > 100_000
                 || request.title() != null && request.title().length() > 240 || request.projectId() != null && request.projectId() < 1)
             throw PortfolioException.validation("A requirement text of at most 100000 characters is required");
-        var frozen = candidates.discover(candidates.freeze(request.projectId(), username, context), username);
+        var initial = candidates.freeze(request.projectId(), username, context);
+        if (initial.coverage().truncated() && (request.projectId() != null || !initial.inspectedProjects().isEmpty()))
+            initial = candidates.prioritize(initial, request, username, context);
+        var frozen = candidates.discover(initial.forInput(request.text()), username);
         // Authorization may have changed while canonical documents were being captured.
         candidates.recheck(frozen, username, context);
         var result = frozen.providerAllowed()

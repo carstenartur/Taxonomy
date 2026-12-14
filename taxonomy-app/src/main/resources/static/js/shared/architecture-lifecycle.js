@@ -420,6 +420,11 @@
                 return true;
             }};
     }
+    function reviewDependencies(dependencies, requirement) {
+        return (dependencies || []).filter(function (dependency) {
+            return dependency.kind !== 'mapping' || (requirement.id && dependency.mappingRequirementId === requirement.id);
+        });
+    }
     async function openReview(requirement) {
         var captured = captureStand();
         if (!matchesStand(captured, true)) throw staleError();
@@ -436,7 +441,9 @@
         (projects || []).forEach(function (project) { option(contributor, project.id, [project.projectKey,project.title].filter(Boolean).join(' · ')); });
         contributor.value = requirement.projectId;
         var dependencies = field(shell.form, 'lifecycleReviewDependencies', t('lifecycle.dependencies'), 'select'); dependencies.multiple = true;
-        (state.overview.dependencies || []).forEach(function (dependency) { option(dependencies, dependency.id, dependency.title || dependency.id); });
+        reviewDependencies(state.overview.dependencies, requirement).forEach(function (dependency) {
+            option(dependencies, dependency.id, dependency.title || dependency.id);
+        });
         var reason = field(shell.form, 'lifecycleReviewReason', t('lifecycle.reason'), 'textarea'); reason.required = true; reason.maxLength = 1000;
         var preview = button(t('lifecycle.preview'), previewReview); preview.id = 'lifecycleReviewPreview';
         var accept = button(t('lifecycle.accept'), acceptReview); accept.id = 'lifecycleReviewAccept'; accept.hidden = true;

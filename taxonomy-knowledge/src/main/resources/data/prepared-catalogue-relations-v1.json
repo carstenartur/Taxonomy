@@ -16012,6 +16012,93 @@
         ],
         "rationale": "The source explicitly includes advanced analytics. The target applies statistical techniques and data mining to extract trends and insights."
       }
+    },
+    {
+      "sourceCode": "CR-1006",
+      "sourceUuid": "ba82b230-5e03-44bc-897a-ea5890dae4cb",
+      "targetCode": "CR-1021",
+      "targetUuid": "13a17bdd-8eb2-418c-8cb8-7f32a435f432",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1006",
+          "field": "descriptionEn",
+          "quote": "verify that a claimed identity is genuine and based on valid credentials (as provided by the Credentialing Services)"
+        },
+        {
+          "code": "CR-1021",
+          "field": "descriptionEn",
+          "quote": "provide a trust framework across organizational, operational, physical, and network boundaries, required to enable the services that rely on digital certificates"
+        }
+      ],
+      "conditions": [
+        "Die Anmeldung verwendet digitale Zertifikate als Identitätsnachweis und stützt sich dabei auf diesen Zertifikatsdienst."
+      ],
+      "rationale": "Die Authentisierung prüft einen gültigen Identitätsnachweis. Für Zertifikate schafft der Zertifikatsdienst den Vertrauensrahmen. Ob bei der Anmeldung eine Onlineprüfung nötig ist, bleibt zu klären.",
+      "english": {
+        "conditions": [
+          "Sign-in uses digital certificates as identity credentials and relies on this certificate service for trust."
+        ],
+        "rationale": "Authentication checks a valid credential. The certificate service provides the trust framework when that credential is a digital certificate. Whether sign-in requires an online check remains open."
+      }
+    },
+    {
+      "sourceCode": "CR-1038",
+      "sourceUuid": "ddbcd8b7-259e-4f4d-98fa-22e220dc5f34",
+      "targetCode": "CR-1075",
+      "targetUuid": "0b645981-167c-4c40-9358-e77101de0a8b",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1038",
+          "field": "descriptionEn",
+          "quote": "organize, store and retrieve information (in any format, structured or unstructured)"
+        },
+        {
+          "code": "CR-1075",
+          "field": "descriptionEn",
+          "quote": "access shared, structured or semi-structured, physical or virtualised storage components for persistent storage and safeguarding of collections of data"
+        }
+      ],
+      "conditions": [
+        "Das Informationsmanagement nutzt für die dauerhafte Ablage und das Wiederfinden von Informationen einen gemeinsamen Datenspeicherdienst."
+      ],
+      "rationale": "Das Informationsmanagement speichert Informationen und ruft sie wieder ab. Der Datenspeicherdienst kann die dafür benötigten Bestände dauerhaft sichern. Die Auswahl der konkreten Ablage bleibt offen.",
+      "english": {
+        "conditions": [
+          "Information management uses a shared data storage service to persist and retrieve information."
+        ],
+        "rationale": "Information management stores and retrieves information. The data storage service can retain and safeguard the underlying collections. The choice of storage implementation remains open."
+      }
+    },
+    {
+      "sourceCode": "CR-1060",
+      "sourceUuid": "f6a4c0a6-787d-43c2-bd3e-48eeb41d4827",
+      "targetCode": "CR-1080",
+      "targetUuid": "92db9afd-4dab-4e76-9ba6-0287ded2d4e7",
+      "relationType": "DEPENDS_ON",
+      "evidence": [
+        {
+          "code": "CR-1060",
+          "field": "descriptionEn",
+          "quote": "exchange of short, near real-time text messages between network addressable entities"
+        },
+        {
+          "code": "CR-1080",
+          "field": "descriptionEn",
+          "quote": "translate domain names meaningful to humans into the numerical identifiers associated with networking equipment"
+        }
+      ],
+      "conditions": [
+        "Der Textkommunikationsdienst muss zum Versand Domänennamen der Kommunikationsendpunkte über DNS auflösen."
+      ],
+      "rationale": "Der Nachrichtenaustausch setzt adressierbare Endpunkte voraus. DNS kann deren Domänennamen in Netzwerkadressen übersetzen. Bei direkt konfigurierten Adressen entfällt diese Voraussetzung.",
+      "english": {
+        "conditions": [
+          "The text communication service must resolve messaging endpoint domain names through DNS for delivery."
+        ],
+        "rationale": "Message exchange needs addressable endpoints. DNS can translate their domain names into network addresses. Directly configured addresses do not require this lookup."
+      }
     }
   ]
 }

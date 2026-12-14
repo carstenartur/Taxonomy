@@ -45,7 +45,7 @@ final class FragmentArchitectureProjection {
                 ? Math.max(0, command.maxArchitectureNodes() - initialNodes) : Integer.MAX_VALUE;
         boolean de = command.analysisLanguage() == AnalysisLanguage.GERMAN;
         for (var fragment : cohort.retrievalPlan().architectureFragments()) {
-            if (!ArchitectureFragmentMatch.VERSION.equals(fragment.version())
+            if (!fragment.supportsTechnicalProposals()
                     || fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED
                     || fragment.roles().stream().anyMatch(r -> r.required()
                             && r.finding() != ArchitectureFragmentMatch.Finding.PRESENT)) continue;

@@ -56,7 +56,7 @@ Der vollständige Prüfplan ergänzt für jedes rangierte Paar die englischen Na
 | Zweisprachig | 8.958 | 325 | 788 | 7.845 |
 | Englisch | 8.958 | 311 | 437 | 8.210 |
 
-Das Paket selbst enthält 532 Hypothesen über beide Sprachfassungen hinweg. Je nach Ausgabe liegt ein Teil davon außerhalb der jeweiligen sechs Ränge.
+Das Paket selbst enthält 535 Hypothesen über beide Sprachfassungen hinweg. 169 davon liegen in beiden Ausgaben außerhalb der jeweils sechs Ränge. Ändert sich nur dieser Teil des Pakets, ändern sich die Prüfsummen in den beiden JSON-Indizes, während die TSV-Tabellen gleich bleiben.
 
 ### Nach einer redaktionellen Änderung
 
