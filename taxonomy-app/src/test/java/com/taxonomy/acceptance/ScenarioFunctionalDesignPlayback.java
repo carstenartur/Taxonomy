@@ -22,6 +22,8 @@ public final class ScenarioFunctionalDesignPlayback {
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private static final Set<String> STEP = Set.of("id", "passage", "actor", "role", "action", "object", "inputState", "outputState", "condition", "kind");
+    private static final Set<String> LOCAL_STEP = Set.of("id", "passage", "actor", "action", "object", "inputState", "outputState", "kind");
+    private static final Set<String> KINDS = Set.of("FUNCTION", "CONSTRAINT", "QUALITY", "PROHIBITION");
     private static final Set<String> TRANSFER = Set.of("fromStep", "toStep", "object", "state", "firstPassage", "passage", "reference");
     private static final Set<String> GAP = Set.of("passage", "question");
 
@@ -106,8 +108,10 @@ public final class ScenarioFunctionalDesignPlayback {
             require(seeds.isArray() && !seeds.isEmpty() && seeds.size() <= 36, "Invalid local proposal");
             for (var seed : seeds) {
                 var passage = input.path("passages").path(seed.path("passage").asText());
-                require(seed.propertyNames().equals(Set.of("id","passage","action","object","inputState","outputState"))
+                require(seed.isObject() && seed.propertyNames().equals(LOCAL_STEP)
                         && seed.path("passage").isIntegralNumber() && passage.isString()
+                        && seed.path("kind").isString() && KINDS.contains(seed.path("kind").asText())
+                        && seed.path("actor").isString() && passage.asText().contains(seed.path("actor").asText())
                         && seed.path("id").asText().matches("S[1-9][0-9]{0,2}") && seen.add(seed.path("id").asText())
                         && !next.equals(seed.path("id").asText()) && seed.path("object").isString()
                         && passage.asText().contains(seed.path("object").asText()), "Unbound local proposal");
@@ -191,7 +195,7 @@ public final class ScenarioFunctionalDesignPlayback {
                 for (var step : response.path("steps")) {
                     String object = step.path("object").asText();
                     require(!object.isBlank() && entry.getKey().contains(object)
-                                    && Set.of("FUNCTION", "CONSTRAINT", "QUALITY", "PROHIBITION").contains(step.path("kind").asText())
+                                    && KINDS.contains(step.path("kind").asText())
                                     && !step.path("de").asText().isBlank() && !step.path("en").asText().isBlank(),
                             "Invalid authored functional step");
                 }

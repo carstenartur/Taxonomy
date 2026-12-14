@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.usecase;
 
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
 import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmService;
@@ -153,6 +154,74 @@ class FunctionalClarificationContinuationTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new FunctionalDesign.Clarification(initial.unassessedSources().getFirst(), "?".repeat(801)))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void committedRetrySurvivesACrashAfterSupersedingReadyButBeforeSavingTheDesign() {
+        String source = "A clerk prepares and archives the invoice.";
+        // The missing transfers array fails envelope validation, but S1 already covers the entire source.
+        var saved = FunctionalDesignAnalysis.propose(source, Locale.ENGLISH, null, prompt -> """
+                {"steps":[{"id":"S1","passage":1,"actor":"A clerk","role":"","action":"Prepare","object":"the invoice",
+                "inputState":"","outputState":"Prepared","condition":"","kind":"FUNCTION"}],"gaps":[]}
+                """);
+        assertThat(saved.fullyAssessed(source)).isTrue();
+        assertThat(saved.clarifications()).isEmpty();
+        String retry = """
+                {"steps":[{"id":"S2","passage":1,"actor":"A clerk","role":"","action":"Archive","object":"the invoice",
+                "inputState":"Prepared","outputState":"Archived","condition":"","kind":"FUNCTION"}],
+                "transfers":[{"fromStep":"S1","toStep":"S2","object":"the invoice","state":"Prepared",
+                "firstPassage":1,"passage":1,"reference":""}],"gaps":[]}
+                """;
+        var store = mock(AnalysisCheckpointSession.Store.class);
+        when(store.previousFunctionalDesign()).thenReturn(saved);
+        when(store.pendingFunctionalPackets()).thenReturn(List.of());
+        when(store.functionalAnswers()).thenReturn(List.of(new AnalysisCheckpointSession.FunctionalAnswer(
+                FunctionalDesign.passages(source, Locale.ENGLISH), retry, false)));
+        var llm = mock(LlmService.class);
+        var budget = mock(AiPromptBudgetPolicy.class);
+        var service = new FunctionalDesignAnalysis(llm, budget);
+        try (var session = new AnalysisCheckpointSession(store)) {
+            var result = new AnalysisResult();
+            service.completeBound(command(source), result);
+            var recovered = result.getFunctionalDesign();
+            assertThat(recovered.retains(saved)).isTrue();
+            assertThat(recovered.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1", "S2");
+            assertThat(recovered.transfers()).singleElement().satisfies(link -> assertThat(link.connects(
+                    recovered.steps().getFirst(), recovered.steps().getLast())).isTrue());
+            assertThat(AnalysisCheckpointSession.previousFunctionalDesign()).isEqualTo(recovered);
+            service.complete(command(source), result);
+            assertThat(result.getFunctionalDesign()).isEqualTo(recovered);
+        }
+        verifyNoInteractions(llm, budget);
+        verify(store, never()).prepare(any());
+    }
+
+    @Test
+    void partialDesignWithoutClarificationsReplaysTheCommittedPacketBeforeScheduling() {
+        String source = "Prepare the invoice.\nArchive the invoice.";
+        var stored = FunctionalDesignAnalysis.propose(source, Locale.ENGLISH, null, prompt -> """
+                {"steps":[{"id":"S1","passage":1,"actor":"","role":"","action":"Prepare","object":"the invoice",
+                "inputState":"","outputState":"Prepared","condition":"","kind":"FUNCTION"}],"transfers":[],"gaps":[]}
+                """);
+        assertThat(stored.clarifications()).isEmpty();
+        assertThat(stored.unassessedSources()).hasSize(1);
+        var store = mock(AnalysisCheckpointSession.Store.class);
+        when(store.previousFunctionalDesign()).thenReturn(stored);
+        when(store.functionalAnswers()).thenReturn(List.of(new AnalysisCheckpointSession.FunctionalAnswer(
+                stored.unassessedSources(), """
+                {"steps":[{"id":"S2","passage":2,"actor":"","role":"","action":"Archive","object":"the invoice",
+                "inputState":"Prepared","outputState":"Archived","condition":"","kind":"FUNCTION"}],"transfers":[],"gaps":[]}
+                """, false)));
+        var fixture = new Fixture(source);
+        try (var session = new AnalysisCheckpointSession(store)) {
+            var recovered = fixture.complete(null);
+            assertThat(recovered.retains(stored)).isTrue();
+            assertThat(recovered.fullyAssessed(source)).isTrue();
+            assertThat(recovered.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1", "S2");
+            assertThat(recovered.gaps()).isEmpty();
+        }
+        assertThat(fixture.prompts).isEmpty();
+        verify(store, never()).prepare(any());
     }
 
     @Test

@@ -96,8 +96,23 @@ public class FunctionalDesignAnalysis {
             if (worker != null && worker.matches(original) && worker.retains(current)) current = worker;
         }
         result.setFunctionalDesign(current);
-        return current != null && current.fullyAssessed(original)
-                && (!reviewJournal || AnalysisCheckpointSession.pendingFunctionalPackets().isEmpty());
+        if (current == null || !current.fullyAssessed(original)) return false;
+        if (!reviewJournal) return true;
+        if (!AnalysisCheckpointSession.pendingFunctionalPackets().isEmpty()) return false;
+
+        // A retry can retire READY before its result is saved. Even a malformed earlier envelope
+        // may have supplied a step for every passage. Reconcile without rebinding the provider.
+        var answers = AnalysisCheckpointSession.functionalAnswers();
+        if (!answers.isEmpty()) {
+            var language = command.analysisLanguage() == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH;
+            var draft = new Draft(original, language, FunctionalDesign.passages(original, language));
+            draft.restore(current);
+            draft.replay(answers, normalizedSources(draft.spans));
+            draft.completeHandoffs();
+            result.setFunctionalDesign(draft.finish());
+            AnalysisCheckpointSession.functionalDesign(result.getFunctionalDesign());
+        }
+        return true;
     }
 
     /** A durable worker uses the provider captured with its original command. */
@@ -195,25 +210,13 @@ public class FunctionalDesignAnalysis {
         var spans = FunctionalDesign.passages(original, language);
         var draft = new Draft(original, language, spans);
         draft.restore(previous);
-        var sourceText = new HashSet<String>();
-        for (var span : spans) sourceText.add(normalize(span.exactText()));
+        var sourceText = normalizedSources(spans);
         var local = FragmentWorkflow.compose(draft.steps.isEmpty() ? review.fragments() : List.of(), language, spans);
         local.steps().forEach(step -> draft.steps.put(step.id(), step));
         draft.transfers.addAll(local.transfers());
         draft.gaps.addAll(local.gaps());
-        var requiresRetry = new HashSet<Integer>();
-        // Only a saved typed question can hide a later committed reply behind the new skip rule.
-        // Other restarts retain the existing normal prompt replay and original local-seed order.
-        var replay = ask == null || previous == null || previous.clarifications().isEmpty()
-                ? List.<AnalysisCheckpointSession.FunctionalAnswer>of() : AnalysisCheckpointSession.functionalAnswers();
-        for (var answer : replay) {
-            int start = spans.indexOf(answer.passages().getFirst()), end = start + answer.passages().size();
-            if (start < 0 || end > spans.size() || !spans.subList(start, end).equals(answer.passages()))
-                throw new IllegalStateException("Retained functional answer differs from its admitted source");
-            try { draft.accept(JSON.readTree(answer.response()), start, end, sourceText, true); }
-            catch (RuntimeException invalid) { AnalysisExecutionFailures.rethrow(invalid); }
-            if (answer.requiresRetry()) for (int n = start; n < end; n++) requiresRetry.add(n);
-        }
+        var requiresRetry = ask == null || previous == null ? Set.<Integer>of()
+                : draft.replay(AnalysisCheckpointSession.functionalAnswers(), sourceText);
         // A reusable step does not establish that the whole passage has been assessed.
         var retries = new ArrayDeque<>(ask == null ? List.<List<SourceSpan>>of() : AnalysisCheckpointSession.pendingFunctionalPackets());
         var attempted = new HashSet<Integer>();
@@ -315,6 +318,12 @@ public class FunctionalDesignAnalysis {
         }
     }
 
+    private static Set<String> normalizedSources(List<SourceSpan> spans) {
+        var sourceText = new HashSet<String>();
+        for (var span : spans) sourceText.add(normalize(span.exactText()));
+        return sourceText;
+    }
+
     private static String normalize(String text) {
         return text.strip().replaceAll("(?U)[\\p{Punct}\\s]+", " ").strip().toLowerCase(Locale.ROOT);
     }
@@ -341,6 +350,19 @@ public class FunctionalDesignAnalysis {
             steps.putAll(previous.steps); transfers.addAll(previous.transfers); gaps.addAll(previous.gaps);
             clarifications.addAll(previous.clarifications);
             nextId = previous.nextId;
+        }
+
+        Set<Integer> replay(List<AnalysisCheckpointSession.FunctionalAnswer> answers, Set<String> sourceText) {
+            var requiresRetry = new HashSet<Integer>();
+            for (var answer : answers) {
+                int start = spans.indexOf(answer.passages().getFirst()), end = start + answer.passages().size();
+                if (start < 0 || end > spans.size() || !spans.subList(start, end).equals(answer.passages()))
+                    throw new IllegalStateException("Retained functional answer differs from its admitted source");
+                try { accept(JSON.readTree(answer.response()), start, end, sourceText, true); }
+                catch (RuntimeException invalid) { AnalysisExecutionFailures.rethrow(invalid); }
+                if (answer.requiresRetry()) for (int n = start; n < end; n++) requiresRetry.add(n);
+            }
+            return requiresRetry;
         }
 
         /** Journal outcomes use the same source validation as the visible design, before accepting an answer. */

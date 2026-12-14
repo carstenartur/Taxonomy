@@ -1,5 +1,6 @@
 package com.taxonomy.acceptance;
 
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
 import com.taxonomy.analysis.service.LlmCompletionOptions;
 import com.taxonomy.analysis.service.LlmProvider;
@@ -84,6 +85,37 @@ class ScenarioFunctionalPlaybackTest {
         assertThat(design.steps()).extracting(FunctionalDesign.Step::action)
                 .contains("Veröffentlichte Warnungen darstellen", "Ersatz amtlicher Warnungen ausschließen");
         assertThat(design.gaps()).contains("Passage 7: Welche dieser Entwurfsannahmen wurden geprüft?");
+    }
+
+    @Test void productionRetryPacketRetainsTheSeedAndAcceptsTheAuthoredResponse() throws Exception {
+        var playback = ScenarioLlmPlayback.flood();
+        String source = playback.fixture().at("/requirement/text").asText();
+        var passages = FunctionalDesign.passages(source, java.util.Locale.ENGLISH);
+        var passage = passages.stream().filter(p -> p.exactText().startsWith("F4:")).findFirst().orElseThrow();
+        var seed = new FunctionalDesign.Step("S1", "users", "", "Remove areas", "areas", "", "", "",
+                RequirementDuty.Kind.FUNCTION, passage, new FunctionalDesign.Derivation(FunctionalDesign.Origin.MODEL));
+        var previous = new FunctionalDesign(ScenarioLlmPlayback.sha256(source), FunctionalDesign.Status.PARTIAL,
+                List.of(seed), List.of(), List.of(), passages);
+        var store = mock(AnalysisCheckpointSession.Store.class);
+        when(store.previousFunctionalDesign()).thenReturn(previous);
+        when(store.pendingFunctionalPackets()).thenReturn(List.of(List.of(passage)));
+        when(store.prepare(any())).thenAnswer(call ->
+                new AnalysisCheckpointSession.Checkpoint(call.getArgument(0), "ATTEMPT", null));
+        try (var session = new AnalysisCheckpointSession(store)) {
+            var design = analyze(playback, source, AnalysisLanguage.ENGLISH);
+            assertThat(playback.failures()).isEmpty();
+            assertThat(design.steps()).contains(seed);
+            assertThat(design.steps()).anyMatch(s -> s.id().equals("S2") && s.action().equals("Update contact details"));
+        }
+
+        String prompt = playback.calls().getFirst().prompt();
+        assertThat(prompt).contains("\"localSteps\":", "\"actor\":\"users\"", "\"kind\":\"FUNCTION\"");
+        for (String invalid : List.of(prompt.replace("\"users\"", "\"foreign actor\""),
+                prompt.replace("\"FUNCTION\"", "\"UNKNOWN\""),
+                prompt.replace("\"actor\":", "\"unexpected\":"))) {
+            assertThatThrownBy(() -> ScenarioFunctionalDesignPlayback.parse(invalid, SCHEMA))
+                    .hasMessageContaining("Unbound local proposal");
+        }
     }
 
     @Test void englishFloodKeepsSixStepsAndBothSourceBoundClarifications() throws Exception {
