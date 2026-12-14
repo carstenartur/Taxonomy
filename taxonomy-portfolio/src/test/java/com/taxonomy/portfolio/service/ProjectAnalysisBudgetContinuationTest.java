@@ -64,6 +64,139 @@ import static org.mockito.Mockito.*;
 class ProjectAnalysisBudgetContinuationTest {
     @TempDir Path database;
 
+    @ParameterizedTest
+    @ValueSource(strings = {"retained-clarifications", "unassessed", "question-only"})
+    void functionalProgressSharesTheActualTwentyFourCallContinuationEnvelope(String mode) throws Exception {
+        boolean newFunctionalWork = "unassessed".equals(mode);
+        boolean questionOnly = "question-only".equals(mode);
+        try (var f = new Fixture(database)) {
+            String source = "Title.\nThe business process reads existing evidence.\nPrepare evidence.\nRead evidence.\n"
+                    + "Compare evidence.\nRetain evidence.\nAssumption.\nPreserve scope.";
+            f.explicitSources = f.scores.keySet().stream().filter(code -> code.startsWith("BP-"))
+                    .collect(java.util.stream.Collectors.toSet());
+            f.transaction(em -> {
+                var requirement = em.find(ProjectRequirement.class, f.requirementId);
+                var version = new ProjectRequirementVersion(requirement, 2, source,
+                        com.taxonomy.identity.StableIdentityHash.sha256(source), "functional continuation", "owner", Instant.now(),
+                        null, null, null, null, null, null);
+                em.persist(version); em.flush(); requirement.pointToVersion(version.getId(), Instant.now());
+            });
+            ReflectionTestUtils.setField(f.useCase, "functionalDesign",
+                    new com.taxonomy.analysis.usecase.FunctionalDesignAnalysis(f.llm, mock(AiPromptBudgetPolicy.class)));
+            var http = new org.springframework.web.client.RestTemplate();
+            var server = org.springframework.test.web.client.MockRestServiceServer.bindTo(http).build();
+            var config = mock(LlmProviderConfig.class);
+            String url = "https://continuation.invalid/v1/chat/completions";
+            when(config.getOpenAiCompatibleUrl(LlmProvider.CUSTOM_OPENAI)).thenReturn(url);
+            when(config.getOpenAiCompatibleModel(LlmProvider.CUSTOM_OPENAI)).thenReturn("fixture");
+            when(config.getCustomOpenAiConfigurationStatus()).thenReturn(new LlmProviderConfig.CustomOpenAiConfigurationStatus(true, "READY", "fixture"));
+            when(config.isCustomLlmStructuredOutputEnabled()).thenReturn(true);
+            var gateway = new LlmGatewayRegistry(config, http, f.json,
+                    (key, fallback) -> "llm.retry.max".equals(key) ? 0 : fallback, null, null, null).getGateway(LlmProvider.CUSTOM_OPENAI);
+            var wirePrompts = new ArrayList<String>();
+            var resume = new java.util.concurrent.atomic.AtomicBoolean();
+            server.expect(org.springframework.test.web.client.ExpectedCount.manyTimes(),
+                    org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(url)).andRespond(request -> {
+                var body = f.json.readTree(((org.springframework.mock.http.client.MockClientHttpRequest) request).getBodyAsString());
+                String prompt = body.at("/messages/0/content").asText();
+                wirePrompts.add(prompt);
+                String answer = prompt.startsWith("functional_design_v1:")
+                        ? functionalAnswer(f.json, prompt, !newFunctionalWork, resume.get(), questionOnly) : f.answer(prompt);
+                return org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(
+                        f.json.writeValueAsString(Map.of("choices", List.of(Map.of("message", Map.of("content", answer))))),
+                        org.springframework.http.MediaType.APPLICATION_JSON).createResponse(request);
+            });
+            doAnswer(call -> gateway.extractResponseText(gateway.sendHttpRequest(call.getArgument(0), "fixture", call.getArgument(1))))
+                    .when(f.llm).callLlmRaw(anyString(), any(LlmCompletionOptions.class));
+
+            var first = f.start("shared-functional-call-budget");
+            var original = f.snapshot(first).analysis();
+            assertThat(original.getFunctionalDesign().steps()).hasSize(questionOnly ? 0 : 6);
+            assertThat(original.getFunctionalDesign().unassessedSources()).hasSize(questionOnly ? 8 : 2);
+            assertThat(original.getFunctionalDesign().clarifications()).hasSize(questionOnly ? 8 : newFunctionalWork ? 0 : 2);
+            assertThat(wirePrompts.stream().filter(p -> p.startsWith("functional_design_v1:"))).hasSize(2);
+            var eligibility = f.eligibility(first);
+            assertThat(eligibility.available()).as(eligibility.reason()).isTrue();
+            if (questionOnly) {
+                var questions = original.getRecovery().openQuestions();
+                assertThat(questions).hasSize(2).allSatisfy(question -> assertThat(question.key()).startsWith("F"));
+                String run = original.getRecovery().id(), key = questions.getFirst().key();
+                String firstReply = f.questionEvidence(run, key);
+                var own = f.journals.detail(run, key, f.scope);
+                var unrelated = f.journals.detail(run, questions.getLast().key(), f.scope);
+                unrelated.setPrompt(own.getPrompt());
+                var payloads = new com.taxonomy.analysis.recovery.AnalysisCheckpointPayloadCodec(f.json);
+                String unrelatedReply = payloads.encodeDetail(f.json.writeValueAsString(unrelated), own.getPrompt());
+                f.transaction(em -> em.createQuery("update AnalysisQuestionCheckpoint q set q.detailJson=:detail where q.run.id=:run and q.questionKey=:key")
+                        .setParameter("detail", unrelatedReply).setParameter("run", run).setParameter("key", key).executeUpdate());
+                assertThat(f.eligibility(first).available()).as("Another packet's question cannot authorize this F checkpoint").isFalse();
+                f.transaction(em -> em.createQuery("update AnalysisQuestionCheckpoint q set q.detailJson=:detail where q.run.id=:run and q.questionKey=:key")
+                        .setParameter("detail", firstReply).setParameter("run", run).setParameter("key", key).executeUpdate());
+                for (String state : List.of("FAILED", "UNASSESSED")) {
+                    f.transaction(em -> em.createQuery("update AnalysisQuestionCheckpoint q set q.state=:state where q.run.id=:run and q.questionKey=:key")
+                            .setParameter("state", state).setParameter("run", run).setParameter("key", key).executeUpdate());
+                    assertThat(f.eligibility(first).available()).as("Typed sibling evidence cannot authorize a " + state + " attempt").isFalse();
+                }
+                f.transaction(em -> em.createQuery("update AnalysisQuestionCheckpoint q set q.state='CLARIFICATION' where q.run.id=:run and q.questionKey=:key")
+                        .setParameter("run", run).setParameter("key", key).executeUpdate());
+                assertThat(f.eligibility(first).available()).as(f.eligibility(first).reason()).isTrue();
+                var legacy = f.json.readValue(f.json.writeValueAsString(original), AnalysisResult.class);
+                var design = legacy.getFunctionalDesign();
+                legacy.setFunctionalDesign(new FunctionalDesign(design.sourceSha256(), design.status(), design.steps(), design.transfers(),
+                        design.gaps(), design.unassessedSources()));
+                assertThat(ProjectAnalysisContinuationService.budgetProblem(legacy)).as("A display prefix without typed evidence is insufficient").isNotNull();
+            }
+            int before = wirePrompts.size();
+            resume.set(true);
+            f.continueWith(first, new ContinueAnalysisRequest(eligibility.snapshotId(), eligibility.continuationVersion()));
+            f.runQueued();
+            var continued = f.current(first);
+            var result = f.snapshot(continued).analysis();
+            var added = wirePrompts.subList(before, wirePrompts.size());
+            assertThat(added.size()).as("The unchanged continuation envelope includes every F and R HTTP request; job=%s item=%s analysis=%s",
+                    continued.status(), continued.items().getFirst().errorMessage(), result.getErrorMessage()).isEqualTo(24);
+            assertThat(added.stream().filter(p -> p.startsWith("functional_design_v1:"))).hasSize(newFunctionalWork ? 2 : 0);
+            assertThat(result.getRelationSearchReport().totalCalls()).isEqualTo(newFunctionalWork ? 22 : 24);
+            assertThat(result.getRelationSearchReport().budget().spentCalls()).isEqualTo(newFunctionalWork ? 46 : 48);
+            assertThat(result.getFunctionalDesign().steps()).hasSize(questionOnly ? 0 : newFunctionalWork ? 8 : 6)
+                    .containsAll(original.getFunctionalDesign().steps());
+            assertThat(result.getFunctionalDesign().clarifications()).isEqualTo(original.getFunctionalDesign().clarifications());
+            assertThat(result.getFunctionalDesign().unassessedSources()).hasSize(questionOnly ? 8 : newFunctionalWork ? 0 : 2);
+            if (!newFunctionalWork) assertThat(result.getFunctionalDesign()).isEqualTo(original.getFunctionalDesign());
+            assertThat(result.getRecovery().state()).isEqualTo("STOPPED");
+            assertThat(f.eligibility(continued).available()).as(f.eligibility(continued).reason()).isTrue();
+            var nextCycle = f.eligibility(continued);
+            int nextStart = wirePrompts.size();
+            f.continueWith(continued, new ContinueAnalysisRequest(nextCycle.snapshotId(), nextCycle.continuationVersion()));
+            f.runQueued();
+            var afterNext = f.snapshot(f.current(continued)).analysis();
+            assertThat(wirePrompts.size() - nextStart).as("A newly authorized cycle receives one fresh allowance").isEqualTo(24);
+            assertThat(wirePrompts.subList(nextStart, wirePrompts.size())).noneMatch(prompt -> prompt.startsWith("functional_design_v1:"));
+            assertThat(afterNext.getFunctionalDesign()).isEqualTo(result.getFunctionalDesign());
+            assertThat(afterNext.getRelationSearchReport().budget().spentCalls()).isEqualTo(newFunctionalWork ? 70 : 72);
+            assertThat(f.classifications.get()).isEqualTo(1);
+            server.verify();
+        }
+    }
+
+    private static String functionalAnswer(JsonMapper json, String prompt, boolean questions, boolean resumed, boolean questionOnly) {
+        var packet = json.readTree(prompt.split("\nINPUT\n", 2)[1]);
+        int next = Integer.parseInt(packet.path("nextStepId").asText().substring(1));
+        var steps = new ArrayList<Map<String, Object>>();
+        var gaps = new ArrayList<Map<String, Object>>();
+        for (String key : packet.path("passages").propertyNames()) {
+            int passage = Integer.parseInt(key);
+            if (questionOnly || passage == 1 || passage == 7) {
+                if (questions) gaps.add(Map.of("passage", passage, "question", passage == 1
+                        ? "Which details define this title?" : "Which assumptions have been reviewed?"));
+                if (questions || !resumed) continue;
+            }
+            steps.add(Map.of("id", "S" + next++, "passage", passage, "actor", "", "role", "", "object", "", "condition", "",
+                    "inputState", "", "outputState", "", "action", packet.path("passages").path(key).asText(), "kind", "CONSTRAINT"));
+        }
+        return json.writeValueAsString(Map.of("steps", steps, "transfers", List.of(), "gaps", gaps));
+    }
+
     @Test
     void explicitContinuationAfterTheRunDeadlineReusesAnswersAndPreservesOpenQuestions() throws Exception {
         try (var f = new Fixture(database)) {

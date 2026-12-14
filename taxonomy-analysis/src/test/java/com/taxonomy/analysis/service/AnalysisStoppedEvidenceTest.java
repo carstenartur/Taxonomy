@@ -13,6 +13,17 @@ import java.util.Map;
 
 /** Regression checks for evidence returned just before a cooperative stop. */
 class AnalysisStoppedEvidenceTest {
+    @Test void relationBudgetProgressAndDetailedTransportStopsKeepTheirOwnDiagnostics() {
+        String summary = "RELATION_SEARCH_PARTIAL: 2/2 evaluation attempts; CALL_BUDGET";
+        String detailed = new AnalysisStoppedException(AnalysisStoppedException.Reason.CALL_BUDGET).getMessage();
+        require(summary.equals(AnalysisStoppedException.primaryRelationDiagnostic("CALL_BUDGET", summary)),
+                "A relation allocation boundary must keep its progress and continuation diagnostic");
+        require(detailed.equals(AnalysisStoppedException.primaryRelationDiagnostic(detailed, summary)),
+                "A detailed physical transport stop must remain the primary diagnostic");
+        require(detailed.equals(AnalysisStoppedException.primaryRelationDiagnostic("CALL_BUDGET", null)),
+                "Saved canonical diagnostics must remain recognizable by the relation-attempt reset");
+    }
+
     @Test void postResponseStopKeepsLiveScoresAndDiagnosticText() {
         var registry = new AnalysisProgressRegistry(new StandardEnvironment());
         var context = WorkspaceContext.SHARED;

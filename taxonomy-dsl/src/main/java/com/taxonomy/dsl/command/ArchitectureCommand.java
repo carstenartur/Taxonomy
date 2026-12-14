@@ -49,15 +49,31 @@ public sealed interface ArchitectureCommand {
             this(id, type, title, description, null);
         }
     }
+    /** Source member IDs on rejections are remapped only by the canonical building-block installer. */
+    record SnapshotComposition(AdoptBuildingBlock installation, List<RelationKey> rejectedRelations) {
+        public SnapshotComposition {
+            Objects.requireNonNull(installation);
+            rejectedRelations = List.copyOf(rejectedRelations);
+        }
+    }
     record AdoptAnalysisSnapshot(String viewId, String title, String description, String graphFingerprint,
                                  List<SnapshotElement> elements, List<RelationKey> relations,
-                                 Map<String, String> provenance, List<SnapshotEvidence> evidence) implements ArchitectureCommand {
+                                 Map<String, String> provenance, List<SnapshotEvidence> evidence,
+                                 List<SnapshotComposition> compositions) implements ArchitectureCommand {
+        public AdoptAnalysisSnapshot(String viewId, String title, String description, String graphFingerprint,
+                                    List<SnapshotElement> elements, List<RelationKey> relations, Map<String, String> provenance,
+                                    List<SnapshotEvidence> evidence) {
+            this(viewId, title, description, graphFingerprint, elements, relations, provenance, evidence, List.of());
+        }
         /** Original command shape for exact replay of previously retained views. */
         public AdoptAnalysisSnapshot(String viewId, String title, String description, String graphFingerprint,
                                     List<SnapshotElement> elements, List<RelationKey> relations, Map<String, String> provenance) {
             this(viewId, title, description, graphFingerprint, elements, relations, provenance, null);
         }
         public AdoptAnalysisSnapshot {
+            compositions = compositions == null ? List.of() : List.copyOf(compositions);
+            if (compositions.size() > 3 || compositions.stream().map(c -> c.installation().instanceId()).distinct().count() != compositions.size())
+                throw new IllegalArgumentException("Select at most three distinct building-block instances");
             elements = List.copyOf(elements); relations = List.copyOf(relations); provenance = copyProperties(provenance);
             provenance.values().forEach(SnapshotEvidence::requireUtf8);
             if (evidence == null) {
@@ -103,6 +119,16 @@ public sealed interface ArchitectureCommand {
     record UpdateArchitectureElement(String id, String type, Map<String, String> properties)
             implements ArchitectureCommand {
         public UpdateArchitectureElement { properties = copyProperties(properties); }
+    }
+
+    /** Internal reviewed import: source catalogue identity is retained separately from an external/model element ID. */
+    record RetainCatalogueIdentity(String elementId, String catalogueUuid) implements ArchitectureCommand {
+        public RetainCatalogueIdentity {
+            Objects.requireNonNull(elementId);
+            var reference = CatalogueReference.from(catalogueUuid, null, null);
+            if (reference == null) throw new IllegalArgumentException("An exact catalogue UUID is required");
+            catalogueUuid = reference.uuid();
+        }
     }
 
     record CreateArchitecturePackage(String id, Map<String, String> properties) implements ArchitectureCommand {

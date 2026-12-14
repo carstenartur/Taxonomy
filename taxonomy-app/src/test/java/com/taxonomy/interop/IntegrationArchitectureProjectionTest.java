@@ -12,6 +12,8 @@ import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.WorkspaceArchitectureIntegrationPort.State;
 import com.taxonomy.workspace.service.WorkspaceArchitectureIntegrationPort.WorkspaceDocument;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.json.JsonMapper;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,15 +43,40 @@ class IntegrationArchitectureProjectionTest {
                         ? domain.relationBusinessId(e.getValue(), connection, items, List.of()) : domain.businessId(connection, null, e.getValue()),
                 null, "v1", "fingerprint", e.getValue(), e.getValue(), UUID.randomUUID(), false)).toList();
     }
-    @Test void unsupportedNativeRelationsRemainVisibleForExplicitExportReview() {
-        String dsl = commands.apply("", new CreateArchitectureElement("arch-a", "CoreService", Map.of("title", "First"))).dsl();
-        dsl = commands.apply(dsl, new CreateArchitectureElement("arch-b", "CoreService", Map.of("title", "Second"))).dsl();
-        dsl = commands.apply(dsl, new CreateArchitectureRelation(new RelationKey("arch-a", "DEPENDS_ON", "arch-b"), "accepted")).dsl();
+    @ParameterizedTest
+    @CsvSource({"FULFILLS,CoreService,Capability", "REQUIRES,Capability,InformationProduct"})
+    void unsupportedNativeRelationsRemainVisibleForExplicitExportReview(String type, String sourceType, String targetType) {
+        String dsl = commands.apply("", new CreateArchitectureElement("arch-a", sourceType, Map.of("title", "First"))).dsl();
+        dsl = commands.apply(dsl, new CreateArchitectureElement("arch-b", targetType, Map.of("title", "Second"))).dsl();
+        dsl = commands.apply(dsl, new CreateArchitectureRelation(new RelationKey("arch-a", type, "arch-b"), "accepted")).dsl();
         var current = domain.snapshot(context, connection, List.of(), document(dsl));
         var export = domain.exportDocument(connection, current, document(dsl), List.of(), null);
         assertEquals(1, export.relations().size());
         assertTrue(export.losses().stream().anyMatch(loss -> loss.disposition() == LossDisposition.UNSUPPORTED && loss.artifactId().equals(export.relations().getFirst().id())));
         assertThrows(com.taxonomy.exchange.ExchangeFormatException.class, () -> codec.write(export), "An unsupported relation must not silently become Association");
+    }
+    @Test void declaredServiceDependencyExportsProviderDirectionAndRestoresCanonicalDirection() {
+        String dsl = commands.apply("", new CreateArchitectureElement("arch-a", "CoreService", Map.of("title", "Consumer"))).dsl();
+        dsl = commands.apply(dsl, new CreateArchitectureElement("arch-b", "CoreService", Map.of("title", "Provider"))).dsl();
+        dsl = commands.apply(dsl, new CreateArchitectureRelation(new RelationKey("arch-a", "DEPENDS_ON", "arch-b"), "accepted")).dsl();
+        var current = domain.snapshot(context, connection, List.of(), document(dsl));
+        var export = domain.exportDocument(connection, current, document(dsl), List.of(), null);
+        assertEquals(1, export.relations().size());
+        var relation = export.relations().getFirst();
+        assertEquals("Serving", relation.type());
+        assertEquals("DEPENDS_ON", relation.extensions().get("canonicalType"));
+        assertEquals(com.taxonomy.archimate.exchange.ArchiMateExchangeProfile.VERSION,
+                relation.extensions().get(com.taxonomy.exchange.ArchiMateEndpointOrder.RELATION_PROFILE));
+        assertFalse(export.losses().stream().anyMatch(loss -> loss.disposition() == LossDisposition.UNSUPPORTED
+                && relation.id().equals(loss.artifactId())));
+        byte[] bytes = codec.write(export);
+        var nativeRelation = ExchangeXml.all(ExchangeXml.parse(bytes), ArchiMateExchangeCodec.NS, "relationship").getFirst();
+        assertEquals(relation.target(), nativeRelation.getAttribute("source"));
+        assertEquals(relation.source(), nativeRelation.getAttribute("target"));
+        var restored = codec.read(bytes, "roundtrip", true).relations().getFirst();
+        assertEquals(relation.source(), restored.source());
+        assertEquals(relation.target(), restored.target());
+        assertEquals("DEPENDS_ON", restored.extensions().get("canonicalType"));
     }
     @Test void localPropertiesAndViewMembershipOverrideOldEvidenceAndKeepUnmappedLocalMembers() {
         var source = source(); Map<String, Artifact> baseline = ExchangeItems.flatten(source); List<Identity> mappings = identities(baseline);

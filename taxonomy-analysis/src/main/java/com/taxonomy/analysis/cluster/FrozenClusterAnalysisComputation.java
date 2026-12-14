@@ -33,6 +33,7 @@ public final class FrozenClusterAnalysisComputation implements ClusterAnalysisCo
     private final Supplier<AnalysisMemoryGuard> guards;
     private final ObjectMapper mapper;
     private final LocalEmbeddingService embeddings;
+    private final com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign;
 
     public FrozenClusterAnalysisComputation(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
             LlmService llm, LlmProviderConfig providers, Supplier<AnalysisMemoryGuard> guards, ObjectMapper mapper) {
@@ -42,10 +43,17 @@ public final class FrozenClusterAnalysisComputation implements ClusterAnalysisCo
     public FrozenClusterAnalysisComputation(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
             LlmService llm, LlmProviderConfig providers, Supplier<AnalysisMemoryGuard> guards, ObjectMapper mapper,
             LocalEmbeddingService embeddings) {
+        this(store, snapshots, llm, providers, guards, mapper, embeddings, null);
+    }
+
+    public FrozenClusterAnalysisComputation(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
+            LlmService llm, LlmProviderConfig providers, Supplier<AnalysisMemoryGuard> guards, ObjectMapper mapper,
+            LocalEmbeddingService embeddings, com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign) {
         this.store = Objects.requireNonNull(store); this.snapshots = Objects.requireNonNull(snapshots);
         this.llm = Objects.requireNonNull(llm); this.providers = Objects.requireNonNull(providers);
         this.guards = Objects.requireNonNull(guards); this.mapper = Objects.requireNonNull(mapper);
         this.embeddings = embeddings;
+        this.functionalDesign = functionalDesign;
     }
 
     @Override
@@ -90,7 +98,19 @@ public final class FrozenClusterAnalysisComputation implements ClusterAnalysisCo
             }
             var scope = new AnalysisScope(Set.of(root), AnalysisMode.TAXONOMIES_ONLY);
             var target = new AiTargetCatalogService(providers).activeTarget();
-            var result = candidateReview ? llm.unscoredCandidateBase(scope) : llm.analyzeWithBudget(command.businessText(), scope);
+            var prepared = new AnalysisResult();
+            if (command.retainedAnalysis() != null) prepared.setFunctionalDesign(command.retainedAnalysis().getFunctionalDesign());
+            // Exactly one existing source task owns requirement-level behaviour, including relation-only continuation.
+            // Its progress journal survives redelivery; other roots never repeat this pass.
+            if (functionalDesign != null && command.includeArchitectureView() && store.inputRoots(context).stream()
+                    .filter(shard -> command.analysisScope().selects(shard.code())).min(java.util.Comparator.naturalOrder())
+                    .filter(task.root()::equals).isPresent()) {
+                functionalDesign.complete(command, prepared);
+                if (prepared.getFunctionalDesign() != null) AnalysisRunControl.functionalDesign(prepared.getFunctionalDesign());
+            }
+            var result = command.retainedAnalysis() != null ? ClusterAnalysisStore.retainedRoot(command.retainedAnalysis(), root)
+                    : candidateReview ? llm.unscoredCandidateBase(scope) : llm.analyzeWithBudget(command.businessText(), scope);
+            if (prepared.getFunctionalDesign() != null) result.setFunctionalDesign(prepared.getFunctionalDesign());
             result.setAnalysisProviderId(target.provider());
             result.setAnalysisModelName(target.publicModelId());
             try {

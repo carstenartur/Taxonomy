@@ -38,9 +38,17 @@ public final class ArchiMateExchangeProfile {
     }
 
     public static Mapping relationship(String version, String sourceType, Mapping source, Mapping target) {
+        return relationship(version, sourceType, source.targetType(), target.targetType());
+    }
+
+    /** Apply the same pinned endpoint rules to canonical models that already have native element types. */
+    public static Mapping relationshipForNativeTypes(String sourceType, String nativeSourceType, String nativeTargetType) {
+        return relationship(VERSION, sourceType, nativeSourceType, nativeTargetType);
+    }
+
+    private static Mapping relationship(String version, String sourceType, String from, String to) {
         Mapping base = mapping(version, "relationship", sourceType);
         if (LEGACY_VERSION.equals(version)) return base;
-        String from = source.targetType(), to = target.targetType();
         boolean reversed = reversedEndpoints(version, sourceType, base.targetType());
         String nativeFrom = reversed ? to : from, nativeTo = reversed ? from : to;
         if (allowed(version, nativeFrom, nativeTo, base.targetType())) return base;

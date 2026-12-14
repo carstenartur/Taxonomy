@@ -167,6 +167,8 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                                 : com.taxonomy.analysis.service.AnalysisStoppedException.Reason.CANCELLED);
             }
             public com.taxonomy.dto.RelationSearchReport previousRelations() { return continuations.previousRelations(claim); }
+            public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return continuations.previousFunctionalDesign(claim); }
+            public boolean skipRetainedFunctionalClarifications() { return false; }
             public int sourceCohortSize() { return binding.sourceCohortSize(); }
             public com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return binding.relationBudget(); }
             public int relationCallsSpent() {
@@ -313,10 +315,13 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
             var graph = AnalysisTaskGraph.plan(run.id, roots, false);
             var messages = factory(context);
             List<AnalysisTaskMessage> tasks = new ArrayList<>();
+            var retainedDesign = command.retainedAnalysis() == null ? null : command.retainedAnalysis().getFunctionalDesign();
+            boolean reviewRetainedSource = command.retainedAnalysis() != null && command.includeArchitectureView()
+                    && (retainedDesign == null || !retainedDesign.fullyAssessed(command.businessText()));
             for (int i = 0; i < graph.tasks().size(); i++) {
                 var task = messages.task(graph.tasks().get(i));
                 var work = addWork(task, i, null);
-                if (command.retainedAnalysis() == null) {
+                if (command.retainedAnalysis() == null || reviewRetainedSource && i == 0) {
                     // Persist the policy: older QUEUED rows retain their admitted parallel execution.
                     if (i > 0) work.state = "WAITING_PREDECESSOR";
                     tasks.add(task);
@@ -332,7 +337,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                 input.operationId = run.id; input.root = root.code(); input.inputJson = value; em.persist(input);
             });
             appendEvent(run, AnalysisProgressPhase.PLANNED);
-            if (command.retainedAnalysis() != null) {
+            if (command.retainedAnalysis() != null && !reviewRetainedSource) {
                 advanceRelations(run);
                 appendEvent(run, AnalysisProgressPhase.TASK_COMPLETED);
             } else dispatch.dispatch(tasks.stream().limit(1).toList());
@@ -777,6 +782,13 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                 throw new IllegalArgumentException("Enrichment cannot replace committed assessment evidence");
             result.setArchitectureView(enriched.getArchitectureView());
             result.setCopilot(enriched.getCopilot());
+            var design = enriched.getFunctionalDesign();
+            if (design != null) {
+                if (!design.matches(read(run.commandJson, AnalyzeRequirementCommand.class).businessText())
+                        || !design.retains(result.getFunctionalDesign()))
+                    throw new IllegalArgumentException("Enrichment cannot replace source-bound functional evidence");
+                result.setFunctionalDesign(design);
+            }
             result.setWarnings(enriched.getWarnings()); result.setErrorMessage(enriched.getErrorMessage());
             result.setStatus(enriched.getStatus()); run.resultJson = json(result);
             result.setAnalysisDurationMillis(Math.max(0, System.currentTimeMillis() - run.createdAt));
@@ -865,7 +877,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
     }
 
     /** Retained prerequisites are durable evidence, never broker-dispatched scoring work. */
-    private AnalysisResult retainedRoot(AnalysisResult retained, String root) {
+    static AnalysisResult retainedRoot(AnalysisResult retained, String root) {
         var tree = retained.getTree().stream().filter(node -> root.equals(node.getCode())).toList();
         if (tree.isEmpty()) throw new IllegalArgumentException("Retained source catalogue root is absent");
         var codes = new HashSet<String>();
@@ -909,21 +921,26 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         var coverage = new ClusterAnalysisCoverage();
         var command = read(run.commandJson, AnalyzeRequirementCommand.class);
         var retained = command.retainedAnalysis();
+        var functional = retainedFunctionalDesign(command);
         var previousRelations = handoff == null || handoff.previous() == null ? retainedRelations(command) : handoff.previous();
         String provider = retained == null ? null : retained.getProvider();
         var recordedModels = new HashSet<String>();
         boolean allModelsRecorded = true;
         if (retained != null) warnings.addAll(retained.getWarnings());
         for (var work : works(run.id)) {
-            if (retained != null) break;
             if (!work.taskType.equals(AnalysisTaskType.SUBTAXONOMY_ANALYSIS.name())) continue;
+            var progress = ClusterAnalysisProgress.read(work.progressJson, mapper);
+            if (progress != null) functional = retainFunctionalDesign(functional, progress.functionalDesign(), command.businessText());
+            var rootResult = work.resultJson == null ? null : read(work.resultJson, AnalysisResult.class);
+            if (rootResult != null) functional = retainFunctionalDesign(functional, rootResult.getFunctionalDesign(), command.businessText());
+            if (retained != null) continue;
             if (work.resultJson == null) {
                 allModelsRecorded = false;
                 coverage.add(work.root, null);
                 warnings.add(work.root + ": " + Objects.toString(work.failureReason, "unexecuted root") + "; no negative finding");
                 continue;
             }
-            var result = read(work.resultJson, AnalysisResult.class);
+            var result = rootResult;
             String recordedModel = result.getAnalysisModelName();
             if (recordedModel == null || recordedModel.isBlank()) allModelsRecorded = false;
             else recordedModels.add(recordedModel);
@@ -945,6 +962,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                     + Objects.toString(result.getErrorMessage(), "partial assessment"));
         }
         var result = retained == null ? new AnalysisResult(scores, tree) : read(json(retained), AnalysisResult.class);
+        result.setFunctionalDesign(functional);
         // Aggregate new work before computing reports; never reuse an earlier completion claim.
         result.setCopilot(null);
         if (retained == null) {
@@ -1005,6 +1023,24 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         result.setViewContext(run.viewJson == null ? null : read(run.viewJson, ViewContext.class));
         result.setAnalysisDurationMillis(Math.max(0, System.currentTimeMillis() - run.createdAt));
         return result;
+    }
+
+    private FunctionalDesign retainedFunctionalDesign(AnalyzeRequirementCommand command) {
+        var design = command.retainedAnalysis() == null ? null : command.retainedAnalysis().getFunctionalDesign();
+        if (design != null && !design.matches(command.businessText())) design = null;
+        var binding = command.continuationBinding();
+        if (continuations != null && binding != null) design = retainFunctionalDesign(design,
+                continuations.previousFunctionalDesign(new com.taxonomy.analysis.recovery.AnalysisContinuationStore.Claim(
+                        binding.id(), binding.token(), null)), command.businessText());
+        return design;
+    }
+
+    static FunctionalDesign retainFunctionalDesign(FunctionalDesign current, FunctionalDesign next, String original) {
+        if (next == null) return current;
+        if (!next.matches(original)) throw new IllegalArgumentException("Functional evidence differs from the admitted requirement");
+        if (next.retains(current)) return next;
+        if (current != null && current.retains(next)) return current;
+        throw new IllegalArgumentException("Conflicting functional progress across source deliveries");
     }
 
     private RelationSearchReport retainedRelations(AnalyzeRequirementCommand command) {

@@ -614,6 +614,12 @@ public class AnalysisContinuationService {
         authorize(username, scope, owner);
         return store.hasBlockingBudgetQuestions(id, scope);
     }
+    public boolean hasBlockingBudgetQuestions(String id, String username, WorkspaceContext scope,
+            WorkspaceActorAccess.AnalysisOwner owner, String functionalSource,
+            java.util.List<com.taxonomy.dto.FunctionalDesign.Clarification> clarifications) {
+        authorize(username, scope, owner);
+        return store.hasBlockingBudgetQuestions(id, scope, functionalSource, clarifications);
+    }
     public AnalysisContinuationStore.Snapshot cancel(String id, String username, WorkspaceContext scope) {
         authorize(username, scope);
         var snapshot = store.read(id, scope);
@@ -688,6 +694,7 @@ public class AnalysisContinuationService {
     public final class Execution implements AutoCloseable {
         private final AnalysisContinuationStore.Claim claim;
         private final AnalysisCheckpointSession session;
+        private final com.taxonomy.analysis.service.LlmTransportMeter.Scope inferenceBudget;
         private boolean completed;
         private boolean closed;
         private boolean interruptionAuthorized;
@@ -719,6 +726,12 @@ public class AnalysisContinuationService {
                 }
                 public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() {
                     return claim.previousFunctionalDesign();
+                }
+                public java.util.List<java.util.List<com.taxonomy.reformulation.Statement.SourceSpan>> pendingFunctionalPackets() {
+                    return store.pendingFunctionalPackets(claim);
+                }
+                public java.util.List<AnalysisCheckpointSession.FunctionalAnswer> functionalAnswers() {
+                    return store.functionalAnswers(claim);
                 }
                 public int sourceCohortSize() { return relationBudget == null ? 0 : relationBudget.sourceCohortSize(); }
                 public RequirementRelationSearch.BudgetPolicy relationBudget() { return relationBudget; }
@@ -753,6 +766,12 @@ public class AnalysisContinuationService {
                     if ("PAUSED".equals(state)) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.AWAITING_DECISION);
                 }
             }, templates);
+            // Project budget continuation is admitted only on the local path. The shared physical
+            // allowance covers functional preparation and relations without charging F work to the R ledger.
+            inferenceBudget = session == null || budget == null || claim.firstClaim() && claim.retainedAnalysis() == null
+                    || claim.previousRelations() == null && claim.retainedAnalysis() == null
+                    ? null : com.taxonomy.analysis.service.LlmTransportMeter.limitInferenceCalls(budget.automatic()
+                            ? Math.max(0, budget.maxTotalCalls() - budget.callsBeforeExecution()) : budget.callsPerSlice());
             watchAfterCommit();
         }
 
@@ -812,6 +831,7 @@ public class AnalysisContinuationService {
             closed = true;
             if (claim.renewable()) heartbeat.unwatch(claim);
             if (session != null) session.close();
+            if (inferenceBudget != null) inferenceBudget.close();
             if (!completed && claim.completedResult() == null) {
                 if (claim.renewable()) interruptionAuthorized = store.interruptLocal(claim);
                 else {

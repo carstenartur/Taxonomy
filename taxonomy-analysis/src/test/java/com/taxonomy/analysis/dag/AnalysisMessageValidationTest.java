@@ -94,7 +94,7 @@ class AnalysisMessageValidationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"CANCELLED", "MEMORY_PRESSURE", "TIME_LIMIT", "AWAITING_DECISION"})
+    @ValueSource(strings = {"CANCELLED", "MEMORY_PRESSURE", "TIME_LIMIT", "CALL_BUDGET", "AWAITING_DECISION"})
     void everySupportedStopReasonStillRoundTrips(String reason) {
         assertRoundTrip(subCompletion(AnalysisTaskOutcome.STOPPED, reason));
         assertRoundTrip(relationCompletion(AnalysisTaskOutcome.STOPPED, reason));

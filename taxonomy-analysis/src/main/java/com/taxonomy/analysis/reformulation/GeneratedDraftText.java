@@ -98,7 +98,13 @@ final class GeneratedDraftText {
             }
             parts.add(text.toString());
         }
-        findings.stream().filter(f -> f.kind() == ValidationReport.Kind.CONFLICT).distinct()
+        // Preserve the full report for review. A conflict over wording removed from this
+        // new draft belongs in its history, not in the next requirement's source.
+        String body = String.join("\n\n", parts);
+        var conflicts = findings.stream().filter(f -> f.kind() == ValidationReport.Kind.CONFLICT).distinct().toList();
+        if (conflicts.isEmpty()) return body;
+        var removed = ValidationReport.rejectedOutsideText(statements, body);
+        conflicts.stream().filter(f -> !ValidationReport.historical(f, removed))
                 .forEach(f -> parts.add("[" + DraftMarkers.state(DecisionQuestion.State.CONFLICT, german) + "] " + f.message()));
         return String.join("\n\n", parts);
     }

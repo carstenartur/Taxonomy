@@ -130,6 +130,62 @@ class FunctionalReuseTest {
     }
 
     @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void explicitAccessDenialPreservesEachObjectAndOperationWithoutProducingContent(String language) {
+        boolean de = language.equals("de");
+        String text = de
+                ? "Die Verwaltung muss eine Prüfung des Zugriffs auf Karten und Fahrpläne vorsehen; ein nicht berechtigter Gast darf diese Inhalte nicht lesen oder ändern."
+                : "The office must provide access checks for maps and timetables; an unauthorized guest must not read or modify these contents.";
+        var design = local(text, language, "PROTECTED_COLLABORATION", "authorization");
+        assertThat(design.steps()).hasSize(4).allSatisfy(step -> {
+            assertThat(step.actor()).isEqualTo(de ? "ein nicht berechtigter Gast" : "an unauthorized guest");
+            assertThat(step.kind()).isEqualTo(Kind.PROHIBITION);
+            assertThat(step.derivation().origin()).isEqualTo(Origin.FRAGMENT);
+            assertThat(step.inputState()).isEmpty();
+            assertThat(step.outputState()).isEmpty();
+        });
+        for (String object : de ? List.of("Karten", "Fahrpläne") : List.of("maps", "timetables")) {
+            assertThat(design.steps()).filteredOn(step -> step.object().equals(object)).extracting(Step::action)
+                    .containsExactlyInAnyOrder(de ? "Lesen untersagt" : "Reading prohibited",
+                            de ? "Ändern untersagt" : "Modification prohibited");
+        }
+        assertThat(design.transfers()).isEmpty();
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @CsvSource(delimiter = '|', value = {
+            "de|Das Büro muss die Zugriffsprüfung für das Archiv vorsehen; Gäste dürfen es nicht löschen.|Archiv|Löschen untersagt",
+            "en|Staff must check access to the private ledger; guests must not READ it.|private ledger|Reading prohibited",
+            "de|Die Leitung muss die Zugriffskontrolle für Pläne, private Akten und Fotos vorsehen; Gäste dürfen diese Inhalte nicht bearbeiten.|Pläne,private Akten,Fotos|Ändern untersagt",
+            "en|Staff must check access to maps, local files and photos; guests must not delete them.|maps,local files,photos|Deletion prohibited"})
+    void onlyTheNamedOperationIsProhibitedForEachListedObject(String language, String text, String targets, String action) {
+        var design = local(text, language, "PROTECTED_COLLABORATION", "authorization");
+        assertThat(design.steps()).extracting(Step::object).containsExactly(targets.split(","));
+        assertThat(design.steps()).allMatch(step -> step.kind() == Kind.PROHIBITION && step.action().equals(action));
+        assertThat(design.transfers()).isEmpty();
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @CsvSource(delimiter = '|', value = {
+            "de|authorization|Die Plattform muss die Zugriffsprüfung für Karten oder Fahrpläne vorsehen; Gäste dürfen diese Inhalte nicht lesen oder ändern.",
+            "de|authorization|Die Plattform muss die Zugriffsprüfung für Karten und Fahrpläne vorsehen; Gäste dürfen diese Inhalte lesen oder ändern.",
+            "de|authorization|Die Plattform muss die Zugriffsprüfung für Karten and Fahrpläne vorsehen; Gäste dürfen diese Inhalte nicht lesen oder ändern.",
+            "de|authorization|Die Plattform muss die Zugriffsprüfung für Karten vorsehen und sie archivieren; Gäste dürfen diese Inhalte nicht lesen.",
+            "de|authorization|Die Plattform muss die Zugriffsprüfung für Karten vorsehen und anschließend Berichte archivieren; Gäste dürfen diese Inhalte nicht lesen.",
+            "en|authorization|Staff must check access to maps and then archive them; guests must not read them.",
+            "en|authorization|Staff must check access to maps and archive them; guests must not read them.",
+            "en|authorization|Staff must check access to maps and then archive reports; guests must not read them.",
+            "en|authorization|The office must check access to maps and timetables; guests must not read or edit the archive.",
+            "en|authorization|The office must check access to maps and timetables; guests must not read or edit them unless approved.",
+            "en|authorization|The office must check access to maps and timetables; guests must not read or edit it.",
+            "en|authorization|The office must check access to maps and timetables; guests must not read or ändern them.",
+            "en|documents|The office must check access to maps and timetables; guests must not read or edit these items."})
+    void noExpansionOfAmbiguousConditionalOrUnboundRestrictions(String language, String role, String text) {
+        var design = local(text, language, "PROTECTED_COLLABORATION", role);
+        assertThat(design.steps()).isEmpty();
+        assertThat(design.transfers()).isEmpty();
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
     void savingAnotherObjectDoesNotContinueTheReadDocument(String language) {
         String text = language.equals("de")
                 ? "Berechtigte Nutzer müssen das gemeinsame Dokument lesen und Änderungen an ihrem privaten Profil speichern."
@@ -567,6 +623,8 @@ class FunctionalReuseTest {
 
     private static tools.jackson.databind.node.ObjectNode modelSteps(Step... steps) {
         var response = JSON.createObjectNode();
+        response.putArray("transfers");
+        response.putArray("gaps");
         var rows = response.putArray("steps");
         for (var step : steps) {
             var row = rows.addObject();

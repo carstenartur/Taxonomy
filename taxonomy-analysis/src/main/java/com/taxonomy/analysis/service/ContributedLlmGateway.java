@@ -55,6 +55,7 @@ final class ContributedLlmGateway implements LlmGateway {
         for (int attempt = 0; ; attempt++) {
             int retry = attempt;
             try {
+                LlmTransportMeter.checkInferenceAllowance();
                 String response = admission.execute(() -> {
                     AnalysisRunControl.checkpoint();
                     AnalysisRunControl.phase("LLM_REQUEST", null);

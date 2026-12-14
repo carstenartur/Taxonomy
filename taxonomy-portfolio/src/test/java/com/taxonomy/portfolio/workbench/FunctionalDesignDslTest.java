@@ -23,7 +23,8 @@ class FunctionalDesignDslTest {
                 RequirementDuty.Kind.PROHIBITION, passages.get(2));
         var design = new FunctionalDesign(StableIdentityHash.sha256(source), FunctionalDesign.Status.PARTIAL,
                 List.of(prepare, receive, denial), List.of(new FunctionalDesign.Transfer("S1", "S2", "sample",
-                "prepared", new SourceSpan(0, source.length(), source))), List.of("Who records the handover?"), List.of());
+                "prepared", new SourceSpan(0, source.length(), source))), List.of("Who records the handover?"), List.of(),
+                List.of(new FunctionalDesign.Clarification(passages.get(0), "Who records the \"sample\"?\nWho verifies it?")));
         var text = FunctionalDesignDsl.render(design, source, "snap-1", "REQ-1", "Lab");
         var model = new AstToModelMapper().map(new TaxDslParser().parse(text));
         assertThat(model.getElements()).hasSize(3);
@@ -37,6 +38,8 @@ class FunctionalDesignDslTest {
         assertThat(model.getRequirements()).anySatisfy(r -> {
             assertThat(r.getText()).isEqualTo(source);
             assertThat(r.getExtensions()).containsEntry("x-open-question-1", design.gaps().getFirst());
+            assertThat(r.getExtensions()).containsEntry("x-clarification-span-1", passages.getFirst().start() + ":" + passages.getFirst().end())
+                    .containsEntry("x-clarification-question-1", design.clarifications().getFirst().question());
         }).anySatisfy(r -> assertThat(r.getExtensions()).containsEntry("x-kind", "PROHIBITION"));
         assertThatThrownBy(() -> FunctionalDesignDsl.render(design, source + " X", "snap-2", "REQ-1", "Lab"))
                 .isInstanceOf(PortfolioException.class);

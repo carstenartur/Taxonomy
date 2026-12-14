@@ -2,6 +2,7 @@ package com.taxonomy.analysis.demo;
 
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.dto.RootAssessment;
+import com.taxonomy.dto.RequirementDuty;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
@@ -28,7 +29,8 @@ public record DemoScenario(String id, int version, String fingerprint, Map<Strin
                            Map<String, String> banner, String catalogueSource, Map<String, String> catalogueAnchors,
                            Requirement requirement, String r0Text, List<String> r1RequiredPhrases,
                            List<DemoDecision> demoDecisions, List<DemoReview> demoReviews,
-                           List<Station> stations, Map<String, Iteration> iterations) {
+                           List<Station> stations, Map<String, Iteration> iterations,
+                           Map<String, List<FunctionalStep>> functionalSteps) {
 
     public static final List<String> ROOTS = List.of("BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA");
     static final String SCENARIO_SCHEMA = "taxonomy-product-demo-scenario-v1";
@@ -42,6 +44,7 @@ public record DemoScenario(String id, int version, String fingerprint, Map<Strin
     public record DemoDecision(String question, List<String> values, String rationale) { }
     public record DemoReview(String wording, String action, String rationale) { }
     public record Station(String id, String de, String en) { }
+    public record FunctionalStep(RequirementDuty.Kind kind, String actor, String object, Map<String, String> action) { }
     public record Score(double score, String reason) { }
     public record Relation(String source, String type, List<String> path, String contribution) {
         public String target() { return path.getLast(); }
@@ -148,9 +151,28 @@ public record DemoScenario(String id, int version, String fingerprint, Map<Strin
         var result = new DemoScenario(id, version, fingerprint, localized(scenario.path("title")),
                 localized(scenario.path("banner")), text(scenario.path("catalogue"), "source"), Map.copyOf(anchors),
                 requirement, r0, phrases, List.copyOf(decisions), List.copyOf(reviews), List.copyOf(stations),
-                Collections.unmodifiableMap(iterations));
+                Collections.unmodifiableMap(iterations), functionalSteps(replies.path("functionalDesign")));
         result.validateStructure();
         return result;
+    }
+
+    /** Bind each authored proposal to the exact source sentence before registering the provider. */
+    private static Map<String, List<FunctionalStep>> functionalSteps(JsonNode rows) {
+        var steps = new LinkedHashMap<String, List<FunctionalStep>>();
+        for (var entry : rows.properties()) {
+            var proposals = new ArrayList<FunctionalStep>();
+            for (var step : entry.getValue()) {
+                String actor = step.path("actor").asString("");
+                String object = text(step, "object");
+                require(entry.getKey().contains(actor) && entry.getKey().contains(object),
+                        "Functional reply must quote its source");
+                proposals.add(new FunctionalStep(RequirementDuty.Kind.valueOf(text(step, "kind")),
+                        actor, object, localized(step)));
+            }
+            require(!proposals.isEmpty(), "Empty functional reply");
+            steps.put(entry.getKey(), List.copyOf(proposals));
+        }
+        return Map.copyOf(steps);
     }
 
     private void validateStructure() {

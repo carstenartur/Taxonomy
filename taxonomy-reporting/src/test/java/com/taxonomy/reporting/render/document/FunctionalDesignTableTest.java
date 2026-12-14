@@ -106,4 +106,62 @@ class FunctionalDesignTableTest {
         var csv = new String(TabularReportWriter.csv(table), StandardCharsets.UTF_8);
         assertThat(csv).endsWith("\"'\ufeff=1\",\"'\u00a0＠foo\",\"'-literal\",\"a,\"\"b\"\"\",condition state\r\n");
     }
+
+    @Test void typedQuestionsKeepTheirOwnSourceEvenWhenTheQuestionTextIsIdenticalInBothFormats() throws Exception {
+        String original = "A opens a parcel 📦.\nB checks the parcel.";
+        var passages = FunctionalDesign.passages(original, java.util.Locale.ENGLISH);
+        String question = "=Who checks the \"parcel\", then records 📦 damage?";
+        var gaps = List.of("Passage 1: " + question, "Passage 2: " + question, "The source still needs review.");
+        var design = new FunctionalDesign(StableIdentityHash.sha256(original), FunctionalDesign.Status.PARTIAL,
+                List.of(), List.of(), gaps, passages,
+                passages.stream().map(span -> new FunctionalDesign.Clarification(span, question)).toList());
+        var rows = new java.util.ArrayList<Map<String,String>>();
+        FunctionalDesignTable.write(design, rows::add);
+        var questions = rows.stream().filter(row -> "functional_clarification".equals(row.get("row_kind"))).toList();
+        assertThat(questions).hasSize(2);
+        assertThat(rows.stream().filter(row -> "functional_gap".equals(row.get("row_kind"))).map(row -> row.get("reason")))
+                .containsExactlyElementsOf(gaps);
+        assertThat(rows.stream().filter(row -> "functional_unassessed_source".equals(row.get("row_kind")))
+                .map(row -> row.get("source_quote"))).containsExactlyElementsOf(passages.stream().map(SourceSpan::exactText).toList());
+        for (int i = 0; i < passages.size(); i++) {
+            var source = passages.get(i);
+            assertThat(questions.get(i)).containsEntry("reason", question).containsEntry("status", "PARTIAL")
+                    .containsEntry("source_quote", source.exactText()).containsEntry("source_sha256", design.sourceSha256())
+                    .containsEntry("start_utf16", Integer.toString(source.start()))
+                    .containsEntry("end_utf16_exclusive", Integer.toString(source.end()));
+        }
+        var graph = new DiagramModel("Questions", List.of(), List.of(), null);
+        var report = ReportRenderContext.ofPayload(new ArchitectureInventory(graph, Map.of(), Map.of(),
+                Map.of("snapshot_id", "snap-questions"), false, null, original, design));
+        var csv = new String(new ArchitectureInventoryTable(false).render(report).bytes(), StandardCharsets.UTF_8);
+        var csvQuestions = csv.lines().filter(line -> line.startsWith("\"functional_clarification\",")).toList();
+        assertThat(csvQuestions).hasSize(2);
+        for (int i = 0; i < passages.size(); i++) {
+            var source = passages.get(i);
+            assertThat(csvQuestions.get(i)).contains("\"" + source.exactText() + "\"", "\"PARTIAL\"",
+                            "\"" + source.start() + "\",\"" + source.end() + "\"", "\"snap-questions\"",
+                            "\"'" + question.replace("\"", "\"\"") + "\"")
+                    .endsWith(",reason");
+        }
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(new ArchitectureInventoryTable(true).render(report).bytes()))) {
+            var sheet = wb.getSheet("Functional design");
+            var fields = new java.util.HashMap<String,Integer>();
+            for (var cell : sheet.getRow(0)) fields.put(cell.getStringCellValue(), cell.getColumnIndex());
+            int index = 0;
+            for (var row : sheet) {
+                if (!"functional_clarification".equals(row.getCell(fields.get("row_kind")).getStringCellValue())) continue;
+                var source = passages.get(index++);
+                var cell = row.getCell(fields.get("reason"));
+                assertThat(cell.getCellType()).isEqualTo(CellType.STRING);
+                assertThat(cell.getStringCellValue()).isEqualTo(question);
+                assertThat(row.getCell(fields.get("source_quote")).getStringCellValue()).isEqualTo(source.exactText());
+                assertThat(row.getCell(fields.get("start_utf16")).getStringCellValue()).isEqualTo(Integer.toString(source.start()));
+                assertThat(row.getCell(fields.get("end_utf16_exclusive")).getStringCellValue()).isEqualTo(Integer.toString(source.end()));
+                assertThat(row.getCell(fields.get("source_sha256")).getStringCellValue()).isEqualTo(design.sourceSha256());
+                assertThat(row.getCell(fields.get("snapshot_id")).getStringCellValue()).isEqualTo("snap-questions");
+                assertThat(row.getCell(fields.get("status")).getStringCellValue()).isEqualTo("PARTIAL");
+            }
+            assertThat(index).isEqualTo(2);
+        }
+    }
 }

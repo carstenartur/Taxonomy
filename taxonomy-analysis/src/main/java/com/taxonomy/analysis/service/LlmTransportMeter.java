@@ -50,6 +50,19 @@ public final class LlmTransportMeter {
         return new Scope(observer(), Objects.requireNonNull(journal, "journal"), quota(), capacity());
     }
 
+    /** One local continuation's inference allowance, shared by captured work and all provider retries. */
+    public static Scope limitInferenceCalls(int maximum) {
+        if (maximum < 0) throw new IllegalArgumentException("Negative inference allowance");
+        return new Scope(observer(), journal(), quota(), capacity(), new InferenceBudget(maximum));
+    }
+
+    /** Refuse known exhaustion before provider admission; exchange still atomically admits the actual attempt. */
+    static void checkInferenceAllowance() {
+        RelationCallDispatch.trackingGateway();
+        var budget = inferenceBudget();
+        if (budget != null) budget.check();
+    }
+
     /** Binds exactly the already committed debit to its physical transport attempt. */
     static Scope openQuota(ProviderRateQuotas.Reservation reservation) {
         return new Scope(observer(), journal(), Objects.requireNonNull(reservation, "reservation"), capacity());
@@ -65,8 +78,9 @@ public final class LlmTransportMeter {
         Objects.requireNonNull(operation, "operation");
         Consumer<Observation> observer = observer();
         Journal journal = journal();
+        InferenceBudget budget = inferenceBudget();
         return () -> {
-            try (var ignored = new Scope(observer, journal, null, null)) { return operation.get(); }
+            try (var ignored = new Scope(observer, journal, null, null, budget)) { return operation.get(); }
         };
     }
 
@@ -101,12 +115,22 @@ public final class LlmTransportMeter {
         Journal journal = journal();
         var reservation = quota();
         var capacity = capacity();
-        if (observer == null && journal == null && reservation == null && capacity == null) return operation.get();
+        var budget = inferenceUsage ? inferenceBudget() : null;
+        // Functional questions use this gateway too; a refusal here is demonstrably unsent.
+        if (inferenceUsage) RelationCallDispatch.trackingGateway();
+        if (observer == null && journal == null && reservation == null && capacity == null && budget == null) return operation.get();
+        if (budget != null) budget.acquire();
         if (invocationId == null) invocationId = UUID.randomUUID().toString();
-        Attempt attempt = begin(journal, invocationId, provider, Source.HTTP, retryIndex, reservation);
-        // A worker/DB pause after durable START cannot revive an expired or already consumed debit.
-        // Confirmation failure remains outside retry/error handling: no HTTP and no quota compensation.
-        if (reservation != null) reservation.beforeTransport();
+        Attempt attempt;
+        try {
+            attempt = begin(journal, invocationId, provider, Source.HTTP, retryIndex, reservation);
+            // A worker/DB pause after durable START cannot revive an expired or already consumed debit.
+            // Confirmation failure remains outside retry/error handling: no HTTP and no quota compensation.
+            if (reservation != null) reservation.beforeTransport();
+        } catch (RuntimeException unsent) {
+            if (budget != null) budget.releaseUnsent();
+            throw unsent;
+        }
         long started = System.nanoTime();
         ResponseEntity<String> response;
         try {
@@ -172,6 +196,25 @@ public final class LlmTransportMeter {
     private static Journal journal() {
         Scope scope = CURRENT.get();
         return scope == null ? null : scope.journal;
+    }
+
+    private static InferenceBudget inferenceBudget() {
+        Scope scope = CURRENT.get();
+        return scope == null ? null : scope.inferenceBudget;
+    }
+
+    private static final class InferenceBudget {
+        private final int maximum;
+        private int attempts;
+        InferenceBudget(int maximum) { this.maximum = maximum; }
+        synchronized void check() {
+            if (attempts >= maximum) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.CALL_BUDGET);
+        }
+        synchronized void acquire() {
+            check();
+            attempts++;
+        }
+        synchronized void releaseUnsent() { attempts--; }
     }
 
     private static long elapsed(long started) {
@@ -242,11 +285,16 @@ public final class LlmTransportMeter {
         private final Journal journal;
         private final ProviderRateQuotas.Reservation reservation;
         private final ProviderConcurrencyPermits.Permit capacity;
+        private final InferenceBudget inferenceBudget;
         private boolean closed;
         private Scope(Consumer<Observation> observer, Journal journal, ProviderRateQuotas.Reservation reservation,
                       ProviderConcurrencyPermits.Permit capacity) {
+            this(observer, journal, reservation, capacity, inferenceBudget());
+        }
+        private Scope(Consumer<Observation> observer, Journal journal, ProviderRateQuotas.Reservation reservation,
+                      ProviderConcurrencyPermits.Permit capacity, InferenceBudget inferenceBudget) {
             this.observer = observer; this.journal = journal; this.reservation = reservation;
-            this.capacity = capacity; CURRENT.set(this);
+            this.capacity = capacity; this.inferenceBudget = inferenceBudget; CURRENT.set(this);
         }
         @Override public void close() {
             if (Thread.currentThread() != owner) throw new IllegalStateException("Meter scope closed on another thread");

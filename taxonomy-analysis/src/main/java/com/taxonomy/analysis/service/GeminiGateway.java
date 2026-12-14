@@ -163,6 +163,7 @@ public class GeminiGateway implements LlmGateway {
     }
 
     private ResponseEntity<String> sendAttempt(String invocation, int attempt, HttpEntity<String> entity, String apiKey) {
+        LlmTransportMeter.checkInferenceAllowance();
         return requestAdmission.execute(() -> {
             AnalysisRunControl.phase("LLM_REQUEST", null);
             return LlmTransportMeter.exchange(invocation, "GEMINI", attempt, objectMapper,

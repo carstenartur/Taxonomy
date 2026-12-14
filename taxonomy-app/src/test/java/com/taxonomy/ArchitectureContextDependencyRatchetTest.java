@@ -217,7 +217,8 @@ class ArchitectureContextDependencyRatchetTest {
     }
 
     private static java.util.stream.Stream<String> organizationBlockFragmentGuardSources() {
-        return java.util.stream.Stream.of("com.taxonomy.composition.analysis.OrganizationBlockSuggestions");
+        return java.util.stream.Stream.of("com.taxonomy.composition.analysis.OrganizationBlockSuggestions",
+                "com.taxonomy.composition.architecture.AnalysisSnapshotAdoptionService");
     }
 
     @Test
@@ -241,9 +242,10 @@ class ArchitectureContextDependencyRatchetTest {
                 }
             }
         }
-        // Composition reads retained portfolio evidence and workspace authorization, then
-        // uses the editor command boundary and its reviewed checkpoint receipts. A same-count
-        // substitution must not admit portfolio repositories, direct journal writes, storage or model execution.
+        // Composition reads retained portfolio evidence and workspace authorization, checks
+        // the stateless fragment predicate, then uses the editor command boundary and its
+        // reviewed checkpoint receipts. A same-count substitution must not admit portfolio
+        // repositories, direct journal writes, catalogue opening, storage or model execution.
         assertThat(pairs).containsExactly(
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.editor.ArchitectureCommandPort$Accepted",
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.editor.ArchitectureCommandPort$CheckpointAccepted",
@@ -253,6 +255,7 @@ class ArchitectureContextDependencyRatchetTest {
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.portfolio.controller.PortfolioExceptionHandler",
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.portfolio.service.PortfolioException",
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.workspace.service.WorkspaceResolver",
+                "AnalysisSnapshotAdoptionService -> com.taxonomy.catalog.snapshot.RetainedCataloguePreview",
                 "AnalysisSnapshotAdoptionService -> com.taxonomy.editor.ArchitectureCommandPort$Command",
                 "AnalysisSnapshotAdoptionService -> com.taxonomy.editor.ArchitectureCommandPort$Context",
                 "AnalysisSnapshotAdoptionService -> com.taxonomy.editor.ArchitectureCommandPort$Metadata",

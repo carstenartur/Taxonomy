@@ -81,6 +81,11 @@ public final class FunctionalDesignTable {
             row.put("reason", question);
             write.accept(row);
         }
+        for (var clarification : design.clarifications()) {
+            var row = row("functional_clarification", design, clarification.source());
+            row.put("reason", clarification.question());
+            write.accept(row);
+        }
         for (var passage : design.unassessedSources()) {
             write.accept(row("functional_unassessed_source", design, passage));
         }
