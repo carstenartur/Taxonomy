@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.dto.*;
+import com.taxonomy.analysis.service.AnalysisStoppedException.Reason;
 import java.util.*;
 import java.util.function.Function;
 
@@ -27,7 +28,11 @@ public final class PartialArchitectureProjection {
     /** New analyses may carry a versioned set of fragment options alongside the assessed graph. */
     public static RequirementArchitectureView project(AnalysisResult result, AnalyzeRequirementCommand command,
             Function<Set<String>, RequirementArchitectureView> projection) {
-        return complete(result, null, command.maxArchitectureNodes(), Objects.requireNonNull(projection), command);
+        // Cancellation and memory pressure retain existing evidence without materializing new options.
+        boolean retainOnly = Reason.CANCELLED.matches(result.getErrorMessage())
+                || Reason.MEMORY_PRESSURE.matches(result.getErrorMessage());
+        return complete(result, null, command.maxArchitectureNodes(), Objects.requireNonNull(projection),
+                retainOnly ? null : command);
     }
 
     /** Legacy callers may only seed the graph from scores that are compatible with retained passage evidence. */

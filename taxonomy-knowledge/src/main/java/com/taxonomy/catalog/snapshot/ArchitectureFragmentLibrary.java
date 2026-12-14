@@ -45,8 +45,8 @@ final class ArchitectureFragmentLibrary {
     // In a list, a single qualification may govern several services beyond the local negation window.
     private static final Pattern QUALIFIED_SERVICE = Pattern.compile(
             "(?iuU)\\?|\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|entfällt|entfallen|ausgeschlossen|zurückgezogen|"
-                    + "vermeiden|verzichten|ausgefallen|unverfügbar|ob|falls|eventuell|optional|offen|"
-                    + "no|not|never|without|cannot|excluded|withdrawn|avoid|unavailable|if|whether|maybe|may)\\b");
+                    + "vermeiden|verzichten|ausgefallen|unverfügbar|ob|falls|eventuell|optional|offen|außer|ausgenommen|"
+                    + "no|not|never|without|cannot|excluded|withdrawn|avoid|unavailable|except|unless|if|whether|maybe|may)\\b");
     private static final Pattern LOCAL_SUBJECT = Pattern.compile(
             "(?iuU)^\\s*(?:dafür|hierfür|dazu|benötigt|erforderlich|das system|die anwendung|der dienst|"
                     + "it|this|we|the (?:system|application|service)|required)\\b");

@@ -232,9 +232,10 @@ class AnalyzeRequirementUseCaseTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"TIME_LIMIT,true", "CALL_BUDGET,true", "CANCELLED,false", "MEMORY_PRESSURE,false"})
+    @CsvSource({"TIME_LIMIT,true,false", "CALL_BUDGET,true,false", "CANCELLED,false,false", "MEMORY_PRESSURE,false,false",
+            "TIME_LIMIT,true,true", "CALL_BUDGET,true,true", "CANCELLED,false,true", "MEMORY_PRESSURE,false,true"})
     void designBudgetStopCanStillProjectFrozenOptionsWithoutAnotherProviderCall(
-            AnalysisStoppedException.Reason reason, boolean expectOptions) {
+            AnalysisStoppedException.Reason reason, boolean expectOptions, boolean afterCandidateBase) {
         String text = "Users must sign in.";
         String method = "CATALOGUE_LEXICAL";
         var source = new SourceSpan(0, text.length(), text);
@@ -269,12 +270,45 @@ class AnalyzeRequirementUseCaseTest {
         var design = org.mockito.Mockito.mock(FunctionalDesignAnalysis.class);
         org.springframework.test.util.ReflectionTestUtils.setField(useCase, "catalogueSnapshots", snapshots);
         org.springframework.test.util.ReflectionTestUtils.setField(useCase, "functionalDesign", design);
-        org.mockito.Mockito.doThrow(new AnalysisStoppedException(reason)).when(design).complete(any(), any());
+        if (!afterCandidateBase)
+            org.mockito.Mockito.doThrow(new AnalysisStoppedException(reason)).when(design).complete(any(), any());
         when(preferencesService.resolve()).thenReturn(DiagramViewMetadata.fromConfig(DiagramSelectionConfig.trace(), "trace"));
-        if (expectOptions) when(llmService.unscoredCandidateBase(scope))
-                .thenReturn(new AnalysisResult(Map.of(), List.of(signIn)));
+        var candidateBaseReturned = new java.util.concurrent.atomic.AtomicBoolean();
+        if (expectOptions || afterCandidateBase) when(llmService.unscoredCandidateBase(scope)).thenAnswer(call -> {
+            candidateBaseReturned.set(true);
+            return new AnalysisResult(Map.of(), List.of(signIn));
+        });
+        var stopped = new java.util.ArrayList<AnalysisStoppedException.Reason>();
+        var providerCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var observer = new com.taxonomy.analysis.service.AnalysisRunControl.Observer() {
+            public void checkpoint() {
+                if (candidateBaseReturned.get() && reason == AnalysisStoppedException.Reason.CALL_BUDGET)
+                    throw new AnalysisStoppedException(reason);
+            }
+            public void phase(String phase, String node) { }
+            public long started(String provider, String node) { return providerCalls.incrementAndGet(); }
+            public void completed(long id, com.taxonomy.dto.LlmCallDetail detail, long duration) { }
+            public void failed(long id, String failure, long duration) { }
+            public void stopped(AnalysisStoppedException.Reason value) { stopped.add(value); }
+        };
+        long mib = 1024L * 1024;
+        var guard = new com.taxonomy.analysis.service.AnalysisMemoryGuard(
+                new com.taxonomy.analysis.service.AnalysisMemoryGuard.Policy(80, 90, 16 * mib, 0, 1),
+                () -> new com.taxonomy.analysis.service.AnalysisMemoryGuard.Sample(
+                        (candidateBaseReturned.get() && reason == AnalysisStoppedException.Reason.MEMORY_PRESSURE ? 99 : 10) * mib,
+                        100 * mib),
+                () -> candidateBaseReturned.get() && reason == AnalysisStoppedException.Reason.TIME_LIMIT ? 1L : 0L);
 
-        var result = useCase.analyze(command).analysisResult();
+        AnalysisResult result;
+        try (var run = afterCandidateBase ? com.taxonomy.analysis.service.AnalysisRunControl.worker(observer,
+                () -> candidateBaseReturned.get() && reason == AnalysisStoppedException.Reason.CANCELLED, guard) : null) {
+            result = useCase.analyze(command).analysisResult();
+        }
+        if (afterCandidateBase) {
+            assertThat(candidateBaseReturned).isTrue();
+            assertThat(stopped).containsExactly(reason);
+        }
+        assertThat(providerCalls).hasValue(0);
         assertThat(result.getStatus()).isEqualTo("PARTIAL");
         assertThat(result.getErrorMessage()).startsWith(reason.name());
         assertThat(result.getRawScores()).isEmpty();
@@ -285,12 +319,29 @@ class AnalyzeRequirementUseCaseTest {
                 assertThat(element.getFragmentProposal().evidence()).isEqualTo(source);
             });
         } else {
-            verify(llmService, never()).unscoredCandidateBase(any());
+            if (!afterCandidateBase) verify(llmService, never()).unscoredCandidateBase(any());
             assertThat(result.getArchitectureView().getIncludedElements()).isEmpty();
         }
         verify(llmService, never()).analyzeWithBudget(any());
         verify(llmService, never()).analyzeWithBudget(any(), any());
         verifyNoInteractions(requirementRelationSearchService, analysisRelationGenerator, hypothesisService);
+        if (afterCandidateBase) {
+            // A stop must retain an existing measured projection, independently of new local options.
+            var assessed = assessedBusinessProcess();
+            assessed.setTree(List.of(assessed.getTree().getFirst(), signIn));
+            var prior = PartialArchitectureProjection.complete(assessed, null, 20);
+            var existing = prior.getIncludedElements().getFirst();
+            assessed.setStatus("PARTIAL"); assessed.setErrorMessage(result.getErrorMessage());
+            var projected = PartialArchitectureProjection.project(assessed, command, ignored -> prior);
+            assertThat(projected.getIncludedElements()).contains(existing);
+            assertThat(existing.getOrigin()).isEqualTo(NodeOrigin.DIRECT_SCORED);
+            assertThat(existing.recordedRelevance()).isEqualTo(.2);
+            assertThat(assessed.getRawScores()).containsExactlyEntriesOf(Map.of("BP-1017", 20d));
+            assertThat(assessed.getStatus()).isEqualTo("PARTIAL");
+            assertThat(assessed.getErrorMessage()).isEqualTo(result.getErrorMessage());
+            assertThat(projected.getIncludedElements()).filteredOn(e -> e.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL)
+                    .hasSize(expectOptions ? 1 : 0);
+        }
     }
 
     @Test

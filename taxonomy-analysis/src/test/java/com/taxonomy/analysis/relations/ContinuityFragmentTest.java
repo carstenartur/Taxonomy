@@ -19,6 +19,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.*;
@@ -135,6 +137,40 @@ class ContinuityFragmentTest {
         }
         assertThat(matches("Der Identitätsdienst fällt aus. DNS ist erforderlich.", ROOTS, null))
                 .noneMatch(m -> m.status() == Status.SUGGESTED || !m.candidates().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "DNS ist systemweit erforderlich, außer im Notbetrieb.",
+            "DNS ist systemweit erforderlich, ausgenommen im Notbetrieb.",
+            "Außer im Notbetrieb ist DNS systemweit erforderlich.",
+            "Für alle Dienste außer dem Notbetrieb ist DNS erforderlich.",
+            "DNS is required system-wide, except during the outage.",
+            "For all services except the emergency workplace, DNS is mandatory.",
+            "DNS is required system-wide unless the emergency workplace is active.",
+            "Unless the emergency workplace is active, DNS is required system-wide."
+    })
+    void qualifiedServiceDeclarationsDoNotBroadenContinuityAccess(String declaration) {
+        var match = find(ACCESS + declaration, "CONTINUITY_ACCESS");
+        assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+        assertThat(match.candidates()).extracting(Binding::code).containsExactly("CR-1006", "CR-1007");
+        assertThat(match.roles()).noneMatch(role -> "nameResolution".equals(role.id()));
+        assertThat(match.recordedRelationships()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "DNS ist systemweit erforderlich.",
+            "DNS is required system-wide.",
+            "For all services, DNS is mandatory."
+    })
+    void unqualifiedSystemWideServicesRemainSourceBound(String declaration) {
+        var match = find(ACCESS + declaration, "CONTINUITY_ACCESS");
+        assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+        assertThat(match.candidates()).extracting(Binding::code).containsExactly("CR-1006", "CR-1007", "CR-1080");
+        assertThat(match.roles()).filteredOn(role -> "nameResolution".equals(role.id())).singleElement()
+                .satisfies(role -> assertThat(role.evidence().exactText().strip()).isEqualTo(declaration));
+        assertThat(match.recordedRelationships()).isEmpty();
     }
 
     @Test void collaborationRequiresAllThreeRolesAndHonorsWithdrawalsAndLocalPreferences() {
