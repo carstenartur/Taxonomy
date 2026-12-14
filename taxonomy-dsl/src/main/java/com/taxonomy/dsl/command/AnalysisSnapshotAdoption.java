@@ -62,6 +62,32 @@ final class AnalysisSnapshotAdoption {
             return source; // Later ordinary edits remain authoritative; reopening never reapplies the graph.
         }
         String next = source;
+        for (var composition : adoption.compositions()) {
+            var installation = composition.installation();
+            next = ArchitectureBuildingBlocks.adopt(commands, next, installation);
+            var installed = ArchitectureBuildingBlocks.installations(next).stream()
+                    .filter(instance -> instance.instanceId().equals(installation.instanceId())).findFirst().orElseThrow();
+            if (!elements.keySet().containsAll(installed.elementIds().values()))
+                throw problem("MISSING_SNAPSHOT_ENDPOINT", "The snapshot must retain every composed instance member");
+            for (var original : composition.rejectedRelations()) {
+                String sourceId = installed.elementIds().get(original.sourceId());
+                String targetId = installed.elementIds().get(original.targetId());
+                if (sourceId == null || targetId == null)
+                    throw problem("MISSING_SNAPSHOT_ENDPOINT", "A source rejection must belong to the selected instance");
+                var relation = new RelationKey(sourceId, original.relationType(), targetId);
+                if (!directed.contains(relation))
+                    throw problem("MISSING_SNAPSHOT_ENDPOINT", "The snapshot must retain every composed rejection");
+                var current = ArchitectureSemanticPatch.index(next);
+                var prior = current.get("relation:" + relation.id());
+                if (prior != null && !"rejected".equals(prior.property("status")))
+                    throw problem("SNAPSHOT_REJECTION_CONFLICT", "A frozen source rejection conflicts with the exact target dependency: " + relation.id());
+                if (prior == null) next = commands.createRelation(next, current, relation, "rejected", Map.of(
+                        "x-block-source-relation", original.id(), "x-block-instance", installation.instanceId(),
+                        "x-block-source-repository", installation.source().repositoryId(),
+                        "x-block-source-branch", installation.source().branch(), "x-block-source-commit", installation.source().commit()));
+            }
+        }
+        blocks = ArchitectureSemanticPatch.index(next);
         for (var element : elements.values()) {
             var existing = blocks.get("element:" + element.id());
             if (existing != null) {
