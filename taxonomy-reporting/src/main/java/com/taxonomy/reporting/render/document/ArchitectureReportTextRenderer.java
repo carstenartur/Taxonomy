@@ -195,7 +195,7 @@ public final class ArchitectureReportTextRenderer {
                 String linkedCode = glossaryCell(glossary, htmlCells, md.length(), 0, code,
                         glossary.elementCaption(), tableCode(code));
                 md.append("| ").append(linkedCode).append(" | ")
-                        .append(tableText(element.displayTitle(labels.german()))).append(" | ")
+                        .append(tableText(com.taxonomy.export.DiagramPresentation.elementTitle(element, labels.german()))).append(" | ")
                         .append(relevance == null ? labels.notEvaluated() : com.taxonomy.export.DiagramPresentation.percent(relevance)).append(" | ")
                         .append(tableText(element.getIncludedBecause())).append(" |\n");
             }
@@ -734,7 +734,8 @@ public final class ArchitectureReportTextRenderer {
         var metadata = new com.taxonomy.diagram.DiagramRelationMetadata(relation.getRelationId(),
                 relation.getOrigin(), relation.getRecordedConfidence(), relation.getIncludedBecause(),
                 relation.getDerivationReason(), relation.getPresenceReason(), relation.getSeedType(),
-                relation.getRequirementEvidence());
+                relation.getRequirementEvidence(), relation.getOrigin() == com.taxonomy.dto.RelationOrigin.FRAGMENT_PROPOSAL,
+                relation.getFragmentProposal());
         return String.join("; ", com.taxonomy.export.DiagramPresentation.relationshipDetails(metadata, labels.german()));
     }
 

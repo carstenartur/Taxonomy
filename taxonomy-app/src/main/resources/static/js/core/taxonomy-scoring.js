@@ -1709,6 +1709,7 @@
     function originBadgeColor(origin) {
         if (!origin) return 'light';
         switch (origin) {
+            case 'FRAGMENT_PROPOSAL':
             case 'CONDITIONAL_CONTRIBUTION': return 'warning';
             case 'DIRECT_SCORED': return 'success';
             case 'TRACE_INTERMEDIATE': return 'secondary';
@@ -1725,12 +1726,24 @@
         }
     }
 
-    /**
-     * Renders an elements table for either impact-selected or trace elements.
-     * Shared between the Architecture Impact and Scoring Trace sections.
-     */
+    function requiresScoreDetail(element, candidate) {
+        return candidate || element.origin === 'RELATION_EVIDENCE' || element.origin === 'REQUIREMENT_EVIDENCE'
+            || element.origin === 'CONDITIONAL_CONTRIBUTION' || element.origin === 'FRAGMENT_PROPOSAL';
+    }
+
     function relevanceUnrecorded(element, candidate) {
-        return !element.scoreDetail && (candidate || element.origin === 'RELATION_EVIDENCE' || element.origin === 'REQUIREMENT_EVIDENCE' || element.origin === 'CONDITIONAL_CONTRIBUTION');
+        return element.origin === 'FRAGMENT_PROPOSAL' || (!element.scoreDetail && requiresScoreDetail(element, candidate));
+    }
+
+    function architectureReason(element) {
+        return element.includedBecause || element.presenceReason || '';
+    }
+
+    function relationshipReason(relation) {
+        if (relation.origin === 'FRAGMENT_PROPOSAL') {
+            return [relation.presenceReason, relation.derivationReason].filter(Boolean).join(' · ') || relation.includedBecause || '';
+        }
+        return relation.derivationReason || relation.includedBecause || '';
     }
 
     function catalogueOriginDetails(origin) {
@@ -1754,8 +1767,8 @@
             var originKey = e.origin ? 'node.origin.' + e.origin.replace(/_/g, '.').toLowerCase() : '';
             var originLabel = originKey ? t(originKey) : (e.includedBecause || '');
             var originBadge = e.origin ? '<span class="badge bg-' + originBadgeColor(e.origin) + ' text-dark">' + escapeHtml(originLabel) + '</span>' : escapeHtml(e.includedBecause || '');
-            var scoped = candidate || e.origin === 'RELATION_EVIDENCE' || e.origin === 'REQUIREMENT_EVIDENCE' || e.origin === 'CONDITIONAL_CONTRIBUTION';
-            var detail = e.scoreDetail;
+            var scoped = requiresScoreDetail(e, candidate);
+            var detail = e.origin === 'FRAGMENT_PROPOSAL' ? null : e.scoreDetail;
             var relevanceLabel = scoped
                 ? (detail && Number.isFinite(detail.effectiveRelevance) ? scoreText(detail.effectiveRelevance) + '%' : '—')
                 : scoreText(e.relevance * 100) + '%';
@@ -1797,8 +1810,8 @@
         var nodeClasses = 'impact-node';
         if (el.anchor) nodeClasses += ' impact-node-anchor';
         if (hotspotCodes.has(el.nodeCode)) nodeClasses += ' impact-node-hotspot';
-        var opacity = 0.6 + (el.relevance * 0.4);
-        var titleParts = el.nodeCode + ' ' + architectureTitleWithOriginal(el) + ' — ' + (el.includedBecause || '');
+        var opacity = relevanceUnrecorded(el, candidate) ? 1 : 0.6 + (el.relevance * 0.4);
+        var titleParts = el.nodeCode + ' ' + architectureTitleWithOriginal(el) + ' — ' + architectureReason(el);
         if (hotspotCodes.has(el.nodeCode)) {
             titleParts += ' | ⚠️ hotspot: ' + (hotspotReasons[el.nodeCode] || t('analyze.hotspot.risk'));
         }
@@ -1819,8 +1832,8 @@
             h += ' <span class="impact-badge impact-badge-hotspot">⚠️ ' +
                 escapeHtml((hotspotReasons[el.nodeCode] || 'hotspot').substring(0, 40)) + '</span>';
         }
-        if (el.origin === 'CONDITIONAL_CONTRIBUTION') {
-            h += ' <span class="badge bg-warning text-dark">' + escapeHtml(t('node.origin.conditional.contribution')) + '</span>';
+        if (el.origin === 'CONDITIONAL_CONTRIBUTION' || el.origin === 'FRAGMENT_PROPOSAL') {
+            h += ' <span class="badge bg-warning text-dark">' + escapeHtml(t('node.origin.' + el.origin.replace(/_/g, '.').toLowerCase())) + '</span>';
         }
         h += responsibilityLabel(el) + '</span>';
         return h;
@@ -2017,7 +2030,8 @@
     function renderArchitectureView(view, analysis) {
         const unscored = window.TaxonomyCandidateEvidence?.isCandidate(analysis || {architectureView: view});
         function relationshipRelevance(relation) {
-            return unscored ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(relation.propagatedRelevance * 100) + '%';
+            return unscored || relation.origin === 'FRAGMENT_PROPOSAL'
+                ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(relation.propagatedRelevance * 100) + '%';
         }
         var summaryButton = document.getElementById('viewSummary');
         if (summaryButton) summaryButton.style.display = view ? '' : 'none';
@@ -2100,6 +2114,7 @@
         const outCount = {};
         const reachingAnchors = {};
         relationships.forEach(r => {
+            if (r.origin === 'FRAGMENT_PROPOSAL') return;
             outCount[r.sourceCode] = (outCount[r.sourceCode] || 0) + 1;
             // track which anchor reaches each target
             const srcEl = elByCode[r.sourceCode];
@@ -2170,7 +2185,8 @@
                 if (srcSheet && tgtSheet && srcSheet !== tgtSheet) {
                     const key = srcSheet + '→' + tgtSheet;
                     if (!layerRelations[key]) layerRelations[key] = new Set();
-                    layerRelations[key].add(r.relationType);
+                    layerRelations[key].add(r.origin === 'FRAGMENT_PROPOSAL'
+                        ? r.relationType + ' · ' + t('relation.origin.fragment.proposal') : r.relationType);
                 }
             });
 
@@ -2295,7 +2311,7 @@
                             '<td>' + relationshipRelevance(r) + '</td>' +
                             '<td>' + (r.confidence ? (r.confidence * 100).toFixed(0) + '%' : '') + '</td>' +
                             '<td>' + relOriginLabel + '</td>' +
-                            '<td class="small text-muted">' + escapeHtml(r.derivationReason || r.includedBecause || '') + '</td>' +
+                            '<td class="small text-muted">' + escapeHtml(relationshipReason(r)) + '</td>' +
                             '</tr>';
                     });
                     html += '</tbody></table></div>';
@@ -2382,9 +2398,10 @@
                     taxonomySheet: el.taxonomySheet,
                     hopDistance: el.hopDistance,
                     relevance: el.relevance,
+                    origin: el.origin,
                     relevanceUnrecorded: relevanceUnrecorded(el, unscored),
                     anchor: el.anchor,
-                    includedBecause: el.includedBecause,
+                    includedBecause: architectureReason(el),
                     responsibility: el.responsibility
                 };
             });
@@ -2395,8 +2412,9 @@
                     targetCode: r.targetCode,
                     relationType: r.relationType,
                     propagatedRelevance: r.propagatedRelevance,
-                    relevanceUnrecorded: unscored,
-                    includedBecause: r.derivationReason || r.includedBecause || ''
+                    origin: r.origin,
+                    relevanceUnrecorded: unscored || r.origin === 'FRAGMENT_PROPOSAL',
+                    includedBecause: relationshipReason(r)
                 };
             });
 
@@ -2701,9 +2719,10 @@
             elements.forEach(function (el) {
                 var score = relevanceUnrecorded(el, candidate) ? t('graph.evidence.notRecorded')
                     : scoreText(el.relevance * 100) + '%';
+                if (el.origin === 'FRAGMENT_PROPOSAL') score = t('node.origin.fragment.proposal');
                 // Use full hierarchy path from backend (e.g. "CP > CP-1000 > CP-1023")
                 var path = el.hierarchyPath || el.nodeCode;
-                var titleParts = [path, architectureTitleWithOriginal(el), el.includedBecause || '']
+                var titleParts = [path, architectureTitleWithOriginal(el), architectureReason(el)]
                     .filter(function (p) { return p.length > 0; });
                 html += '<button type="button" class="summary-layer-element" aria-pressed="false" aria-controls="summarySelectionDetails" data-code="' + escapeHtml(el.nodeCode) +
                     '" title="' + escapeHtml(titleParts.join(' — ')) + '">';
@@ -2726,6 +2745,7 @@
             html += '</tr></thead><tbody>';
             displayRelationships.forEach(function (relation) {
                 html += '<tr><td>' + escapeHtml(relation.sourceCode) + '</td><td>' + escapeHtml(relation.relationType || '')
+                    + (relation.origin === 'FRAGMENT_PROPOSAL' ? ' · ' + escapeHtml(t('relation.origin.fragment.proposal')) : '')
                     + '</td><td>' + escapeHtml(relation.targetCode) + '</td></tr>';
             });
             html += '</tbody></table></div>';
@@ -2764,7 +2784,7 @@
             heading.className = 'h6';
             heading.textContent = code + (selected.title ? ' — ' + architectureTitleWithOriginal(selected) : '');
             details.appendChild(heading);
-            [selected.hierarchyPath, selected.includedBecause, (S.currentReasons || {})[code]].forEach(function (value) {
+            [selected.hierarchyPath, architectureReason(selected), (S.currentReasons || {})[code]].forEach(function (value) {
                 if (!value) return;
                 var paragraph = document.createElement('p');
                 paragraph.textContent = value;

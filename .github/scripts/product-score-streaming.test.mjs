@@ -303,6 +303,18 @@ test('the progress result bridge replaces preview claims and identifies the full
   assert.equal(progress.finished[3], final, 'only the accepted canonical result can clear its bounded-progress notice');
 });
 
+test('Summary distinguishes fragment suggestions from scored elements and accepted relationships', () => {
+  const h = summaryHarness();
+  const origin = 'FRAGMENT_PROPOSAL';
+  Object.assign(h.view.includedElements.find(el => el.nodeCode === family), {origin, presenceReason: 'Check the tenant.'});
+  h.view.includedRelationships.find(rel => rel.sourceCode === family).origin = origin;
+  h.render();
+  assert.match(h.container.innerHTML, /\[node\.origin\.fragment\.proposal\]/);
+  assert.match(h.container.innerHTML, /HIERARCHY · relation\.origin\.fragment\.proposal/);
+  h.select(family);
+  assert.ok(h.details().children.some(child => child.textContent === 'Check the tenant.'));
+});
+
 test('Summary intentional selection updates Graph Explorer without replaying selection on render', () => {
   const h = summaryHarness();
   h.render();

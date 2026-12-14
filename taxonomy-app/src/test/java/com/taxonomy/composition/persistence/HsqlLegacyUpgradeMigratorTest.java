@@ -27,6 +27,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HsqlLegacyUpgradeMigratorTest {
 
     @Test
+    void widensOnlyTheGeneratedMappingOriginCheckAndPreservesExistingRows() throws Exception {
+        try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:fragment-" + UUID.randomUUID()
+                + ";shutdown=true", "sa", "")) {
+            execute(connection, """
+                    create table req_element_mapping (
+                        id integer primary key check (id > 0),
+                        mapping_origin varchar(32) not null
+                            check (mapping_origin in ('DIRECT','ENRICHED','GAP_PROPOSAL','MANUAL','PROPAGATED')))
+                    """);
+            execute(connection, "insert into req_element_mapping values (1,'GAP_PROPOSAL')");
+            var database = new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true);
+            HsqlLegacyUpgradeMigrator.migrate(database);
+            execute(connection, "insert into req_element_mapping values (2,'FRAGMENT_PROPOSAL')");
+            HsqlLegacyUpgradeMigrator.migrate(database);
+            assertEquals("GAP_PROPOSAL", scalar(connection, "select mapping_origin from req_element_mapping where id=1"));
+            assertEquals("FRAGMENT_PROPOSAL", scalar(connection, "select mapping_origin from req_element_mapping where id=2"));
+            assertThrows(SQLException.class, () -> execute(connection, "insert into req_element_mapping values (3,'UNKNOWN')"));
+            assertThrows(SQLException.class, () -> execute(connection, "insert into req_element_mapping values (4,null)"));
+            assertThrows(SQLException.class, () -> execute(connection, "insert into req_element_mapping values (-1,'MANUAL')"));
+        }
+    }
+
+    @Test
     void ordinaryHibernateUpdateUpgradesAnExistingWorkspaceWithoutChangingItsCapturedSource(@TempDir Path directory)
             throws Exception {
         String database = "jdbc:hsqldb:file:" + directory.resolve("old-workspace") + ";shutdown=true";

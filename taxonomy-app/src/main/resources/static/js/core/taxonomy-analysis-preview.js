@@ -1001,8 +1001,9 @@
                 details.append(element('p', edge.sourceCode + ' ' + edge.relationType
                     + (edge.bidirectional ? ' ↔ ' : ' → ') + edge.targetCode, 'small'));
             }
-            if (match.status === 'SUGGESTED' && referenceModels.get(match.version)?.includes(match.id)) {
-                let edition = match.version;
+            // v6 adds evidence-bound services to the preview and reuses the published reference models.
+            let edition = match.version === 'c3-fragments-v6' ? 'c3-fragments-v5' : match.version;
+            if (match.status === 'SUGGESTED' && referenceModels.get(edition)?.includes(match.id)) {
                 if (edition === 'c3-fragments-v5' && !v5RevisedModels.includes(match.id)) edition = 'c3-fragments-v4';
                 if (edition === 'c3-fragments-v4' && !v4RevisedModels.includes(match.id)) edition = 'c3-fragments-v3';
                 const path = '/architecture-fragments/' + edition + '/' + match.id + '.xml';

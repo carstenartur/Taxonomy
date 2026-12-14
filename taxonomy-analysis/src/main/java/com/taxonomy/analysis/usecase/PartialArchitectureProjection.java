@@ -1,12 +1,14 @@
 package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.dto.*;
+import com.taxonomy.analysis.service.AnalysisStoppedException.Reason;
 import java.util.*;
 import java.util.function.Function;
 
 /**
  * Bounded, local-only projection of accepted assessments from the result's own catalogue snapshot.
- * Complements an evidence view; never infers edges, consults live catalogue data or calls a provider.
+ * Complements an evidence view using admitted data only. Local design options remain separate
+ * from verified edges. No live catalogue data or provider calls are needed.
  */
 public final class PartialArchitectureProjection {
     private static final int MAX_SNAPSHOT_NODES = 100_000;
@@ -14,13 +16,23 @@ public final class PartialArchitectureProjection {
     private PartialArchitectureProjection() { }
 
     public static RequirementArchitectureView complete(AnalysisResult result, RequirementArchitectureView view, int maxNodes) {
-        return complete(result, view, maxNodes, null);
+        return complete(result, view, maxNodes, null, null);
     }
 
     /** Supply retained navigation-only identities before the evidence projection selects its nodes. */
     public static RequirementArchitectureView completeEvidence(AnalysisResult result,
             Function<Set<String>, RequirementArchitectureView> evidenceProjection, int maxNodes) {
-        return complete(result, null, maxNodes, Objects.requireNonNull(evidenceProjection));
+        return complete(result, null, maxNodes, Objects.requireNonNull(evidenceProjection), null);
+    }
+
+    /** New analyses may carry a versioned set of fragment options alongside the assessed graph. */
+    public static RequirementArchitectureView project(AnalysisResult result, AnalyzeRequirementCommand command,
+            Function<Set<String>, RequirementArchitectureView> projection) {
+        // Cancellation and memory pressure retain existing evidence without materializing new options.
+        boolean retainOnly = Reason.CANCELLED.matches(result.getErrorMessage())
+                || Reason.MEMORY_PRESSURE.matches(result.getErrorMessage());
+        return complete(result, null, command.maxArchitectureNodes(), Objects.requireNonNull(projection),
+                retainOnly ? null : command);
     }
 
     /** Legacy callers may only seed the graph from scores that are compatible with retained passage evidence. */
@@ -30,7 +42,7 @@ public final class PartialArchitectureProjection {
     }
 
     private static RequirementArchitectureView complete(AnalysisResult result, RequirementArchitectureView view, int maxNodes,
-                                                        Function<Set<String>, RequirementArchitectureView> evidenceProjection) {
+            Function<Set<String>, RequirementArchitectureView> evidenceProjection, AnalyzeRequirementCommand command) {
         Objects.requireNonNull(result);
         var index = new LinkedHashMap<String, TaxonomyNodeDto>();
         var ambiguous = new HashSet<String>();
@@ -152,6 +164,10 @@ public final class PartialArchitectureProjection {
         }
         var uuids = truncated || !pending.isEmpty() ? Map.<String, String>of()
                 : CatalogueSourceUuids.fromTree(result.getTree());
+        if (command != null && !uuids.isEmpty()) {
+            FragmentArchitectureProjection.append(command, index, navigationContext, uuids, elements, relationships, notes);
+            elements.forEach(element -> included.add(element.getNodeCode()));
+        }
         // Containment is the retained hierarchy, not a generated architectural relationship.
         for (var element : elements) {
             var node = index.get(element.getNodeCode());

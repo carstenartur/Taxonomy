@@ -23,6 +23,7 @@ import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementVersionView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDetail;
 import com.taxonomy.portfolio.service.PortfolioAnalysisPersistenceService;
+import com.taxonomy.portfolio.service.FragmentProposalScope;
 import com.taxonomy.portfolio.service.PortfolioException;
 import com.taxonomy.portfolio.service.ProjectProviderBinding;
 import com.taxonomy.portfolio.service.ProjectPortfolioService;
@@ -138,6 +139,7 @@ public class ArchitectureWorkbenchService {
                         "Requirement version for snapshot was not found: "
                                 + snapshot.summary().requirementVersionId()));
 
+        FragmentProposalScope.validate(analysis, version::text);
         if (design != null && !design.matches(version.text())) {
             design = null;
             if (designOnly) {
@@ -207,12 +209,19 @@ public class ArchitectureWorkbenchService {
         Map<String, String> nodeReasons = new LinkedHashMap<>();
         for (var element : architectureView.getIncludedElements()) {
             var reasons = new LinkedHashSet<String>();
-            if (analysis.getReasons() != null) reasons.add(analysis.getReasons().get(element.getNodeCode()));
+            // A matching catalogue code does not turn a fragment role into an LLM assessment.
+            if (element.getOrigin() != NodeOrigin.FRAGMENT_PROPOSAL && analysis.getReasons() != null) {
+                reasons.add(analysis.getReasons().get(element.getNodeCode()));
+            }
             reasons.add(element.getPresenceReason());
             reasons.add(element.getIncludedBecause());
             var mapping = elements.get(element.getNodeCode());
             if (mapping != null) reasons.add(mapping.presenceReason());
             reasons.removeIf(value -> value == null || value.isBlank());
+            if (element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL && element.getIncludedBecause() != null
+                    && element.getIncludedBecause().startsWith(element.getPresenceReason() + " · ")) {
+                reasons.remove(element.getPresenceReason());
+            }
             if (!reasons.isEmpty()) nodeReasons.put(element.getNodeCode(), String.join("\n\n", reasons));
             if (element.getOrigin() != null) {
                 nodeEvidence.put(element.getNodeCode(), nodeEvidence(element, sources.get(element.getNodeCode()), version.text(), reasons));
@@ -246,7 +255,8 @@ public class ArchitectureWorkbenchService {
     private static NodeEvidence nodeEvidence(RequirementElementView element, SourceAssessment assessment,
                                               String original, Set<String> reasons) {
         var origin = element.getOrigin();
-        if (!NodeOrigin.isRequirementEvidence(origin) || assessment == null || assessment.contributions().isEmpty()) {
+        if (origin == NodeOrigin.FRAGMENT_PROPOSAL || !NodeOrigin.isRequirementEvidence(origin)
+                || assessment == null || assessment.contributions().isEmpty()) {
             return new NodeEvidence(origin, String.join("\n\n", reasons), List.of());
         }
         var contributions = assessment.contributions().stream()

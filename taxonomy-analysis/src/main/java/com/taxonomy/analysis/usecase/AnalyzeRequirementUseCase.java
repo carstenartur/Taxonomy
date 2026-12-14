@@ -210,7 +210,7 @@ public class AnalyzeRequirementUseCase {
             try {
                 result = command.retainedAnalysis() != null
                         ? new tools.jackson.databind.ObjectMapper().readValue(new tools.jackson.databind.ObjectMapper().writeValueAsString(command.retainedAnalysis()), AnalysisResult.class)
-                        : executionStop != null ? new AnalysisResult(java.util.Map.of(), java.util.List.of())
+                        : executionStop != null ? afterDesignStop(command, executionStop)
                         : command.candidateCohort() != null ? llmService.unscoredCandidateBase(command.analysisScope())
                         : command.analysisScope().legacyFull() ? llmService.analyzeWithBudget(command.businessText())
                         : llmService.analyzeWithBudget(command.businessText(), command.analysisScope());
@@ -288,6 +288,20 @@ public class AnalyzeRequirementUseCase {
             if (catalogueScope != null) catalogueScope.close();
             llmService.clearRequestProvider();
         }
+    }
+
+    /** A provider budget can expire before traversal. Only read the already bound catalogue locally. */
+    private AnalysisResult afterDesignStop(AnalyzeRequirementCommand command, AnalysisStoppedException stop) {
+        var cohort = command.candidateCohort();
+        if ((stop.reason() == AnalysisStoppedException.Reason.TIME_LIMIT
+                || stop.reason() == AnalysisStoppedException.Reason.CALL_BUDGET)
+                && command.includeArchitectureView() && command.analysisScope().includesRelations()
+                && cohort != null && cohort.retrievalPlan() != null
+                && CandidateAnalysisAdmission.usesFragments(command.analysisScope(), command.modelBinding())
+                && !cohort.retrievalPlan().architectureFragments().isEmpty()) {
+            return llmService.unscoredCandidateBase(command.analysisScope());
+        }
+        return new AnalysisResult(java.util.Map.of(), java.util.List.of());
     }
 
     private static AnalyzeRequirementResult analysisResult(AnalyzeRequirementCommand command,
@@ -480,11 +494,10 @@ public class AnalyzeRequirementUseCase {
         RequirementArchitectureView archView = null;
         try {
             if (result.getRelationSearchReport() != null) {
-                archView = PartialArchitectureProjection.completeEvidence(result,
+                archView = PartialArchitectureProjection.project(result, command,
                         navigationContext -> architectureViewService.buildFromEvidence(result.getScores(),
                                 result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext,
-                                command.businessText()),
-                        maxNodes);
+                                command.businessText()));
             } else {
                 if ("SUCCESS".equals(result.getStatus()) && command.analysisScope().includesRelations()
                         && (requirementRelationSearch == null || !requirementRelationSearch.isEnabled())) {
@@ -492,7 +505,8 @@ public class AnalyzeRequirementUseCase {
                     archView = architectureViewService.build(PartialArchitectureProjection.directArchitectureScores(result), command.businessText(),
                             maxNodes, result.getProvisionalRelations());
                 }
-                archView = PartialArchitectureProjection.complete(result, archView, maxNodes);
+                var existing = archView;
+                archView = PartialArchitectureProjection.project(result, command, ignored -> existing);
             }
             DiagramViewMetadata meta = metadataPort.resolve();
             archView.setViewTitle(meta.viewTitle()); archView.setViewDescription(meta.viewDescription());

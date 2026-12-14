@@ -68,6 +68,17 @@ test('scoped relation confidence is unavailable, not zero-percent certainty', ()
   const h = harness(true); h.renderRelations([{ sourceCode: 'source', targetCode: 'target', relevance: 0.1, confidence: 0 }]);
   const html = h.elements.get('relationTable').innerHTML; assert.doesNotMatch(html, /<td>0%<\/td>/); assert.match(html, /<td>—<\/td>/);
 });
+test('saved fragment proposals have an origin but no numeric assessment or confidence', () => {
+  const h = harness(false);
+  h.renderMappings([{ nodeCode: 'source', mappingOrigin: 'FRAGMENT_PROPOSAL', directScore: 0, relevance: 0, confidence: 0 }]);
+  h.renderRelations([{ sourceCode: 'source', targetCode: 'target', relationType: 'USES',
+    relationOrigin: 'FRAGMENT_PROPOSAL', relevance: 0, confidence: 0 }]);
+  for (const id of ['mappingTable', 'relationTable']) {
+    const html = h.elements.get(id).innerHTML;
+    assert.doesNotMatch(html, /0%/);
+    assert.match(html, /fragment proposal/i);
+  }
+});
 test('existing snapshot confidence display remains unchanged', () => {
   const h = harness(false); h.renderMappings([{ nodeCode: 'source', directScore: 95, relevance: 0.2, confidence: 0.8 }]);
   assert.match(h.elements.get('mappingTable').innerHTML, /80%/);

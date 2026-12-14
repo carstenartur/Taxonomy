@@ -4,7 +4,9 @@ import com.taxonomy.analysis.dag.*;
 import com.taxonomy.analysis.dag.json.AnalysisMessageCodec;
 import com.taxonomy.analysis.dispatch.AnalysisDispatchService;
 import com.taxonomy.analysis.relations.RelationSearchDistribution;
+import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
+import com.taxonomy.analysis.usecase.PartialArchitectureProjection;
 import com.taxonomy.architecture.service.AnalysisCopilotService;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.dto.*;
@@ -511,8 +513,12 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         // Cooperative stops bypass FINALIZING, including requests without a continuation.
         // Project only retained, already-authorized evidence before publishing that result.
         if (command.includeArchitectureView() && result.getArchitectureView() == null) {
-            result.setArchitectureView(com.taxonomy.analysis.usecase.PartialArchitectureProjection.complete(
-                    result, null, command.maxArchitectureNodes()));
+            // A budget stop may expose local proposals from committed rows only. Never fetch
+            // an unfinished shard or dispatch another worker from this settlement transaction.
+            boolean exhausted = !cancelled && (AnalysisStoppedException.Reason.TIME_LIMIT.matches(result.getErrorMessage())
+                    || AnalysisStoppedException.Reason.CALL_BUDGET.matches(result.getErrorMessage()));
+            result.setArchitectureView(exhausted ? PartialArchitectureProjection.project(result, command, ignored -> null)
+                    : PartialArchitectureProjection.complete(result, null, command.maxArchitectureNodes()));
         }
         if (result.getArchitectureView() != null && command.businessText() != null)
             result.getArchitectureView().setOriginalRequirementText(command.businessText());

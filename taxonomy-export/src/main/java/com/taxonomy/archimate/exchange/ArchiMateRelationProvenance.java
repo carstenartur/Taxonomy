@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.taxonomy.archimate.ArchiMateProperty;
 import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.diagram.DiagramRelationMetadata;
+import com.taxonomy.dto.FragmentProposal;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RelationSearchModel.*;
 import com.taxonomy.model.SeedType;
@@ -28,7 +29,8 @@ public final class ArchiMateRelationProvenance {
         boolean workflowEvidence = metadata.requirementEvidence().stream().anyMatch(e -> e.contribution().handoff() != null
                 || e.evidence() != null && (e.evidence().questionOwner() != null || e.evidence().handoffConfirmed() != null
                 || !e.evidence().preparedEvidence().isEmpty()));
-        put(fields, "version", workflowEvidence ? "3" : assessedContext ? "2" : "1");
+        put(fields, "version", metadata.fragmentProposal() != null ? "4" : workflowEvidence ? "3" : assessedContext ? "2" : "1");
+        if (metadata.fragmentProposal() != null) put(fields, "fragmentProposal", json(metadata.fragmentProposal()));
         if (metadata.relationId() != null)
             fields.put(PREFIX + "relationId", new ArchiMateProperty("number", metadata.relationId().toString()));
         put(fields, "origin", metadata.origin());
@@ -78,7 +80,10 @@ public final class ArchiMateRelationProvenance {
         var f = new Fields(properties);
         if (f.values.isEmpty()) return unscored ? DiagramRelationMetadata.unscored() : null; // Legacy exchanges never asserted provenance.
         String version = f.required("version", "string");
-        if (!Set.of("1", "2", "3").contains(version)) throw new IllegalArgumentException("Unsupported relationship provenance version");
+        if (!Set.of("1", "2", "3", "4").contains(version)) throw new IllegalArgumentException("Unsupported relationship provenance version");
+        boolean workflowEvidence = "3".equals(version) || "4".equals(version);
+        FragmentProposal fragment = "4".equals(version)
+                ? parsed(f.required("fragmentProposal", "string"), new TypeReference<FragmentProposal>() {}) : null;
         String relationId = f.optional("relationId", "number");
         Long id = relationId == null ? null : new BigDecimal(relationId).longValueExact();
         RelationOrigin origin = f.enumeration("origin", RelationOrigin.class);
@@ -98,8 +103,8 @@ public final class ArchiMateRelationProvenance {
             var source = node(f, key + "contribution.source.", version);
             var contribution = new Contribution(source, f.required(key + "contribution.text", "string"),
                     f.required(key + "contribution.quote", "string"), f.required(key + "contribution.condition", "string"),
-                    version.equals("3") ? parsed(f.optional(key + "contribution.handoff", "string"), new TypeReference<Handoff>() {}) : null,
-                    version.equals("3") ? f.optional(key + "contribution.gapPredecessorKey", "string") : null);
+                    workflowEvidence ? parsed(f.optional(key + "contribution.handoff", "string"), new TypeReference<Handoff>() {}) : null,
+                    workflowEvidence ? f.optional(key + "contribution.gapPredecessorKey", "string") : null);
             var target = node(f, key + "target.", version);
             String type = f.required(key + "type", "string");
             Direction direction = Direction.valueOf(f.required(key + "direction", "string"));
@@ -110,15 +115,15 @@ public final class ArchiMateRelationProvenance {
                         f.optional(key + "decision.contribution", "string"), f.optional(key + "decision.quote", "string"),
                         f.enumeration(key + "decision.necessity", Necessity.class), f.optional(key + "decision.condition", "string"),
                         f.optional(key + "decision.alternativeGroup", "string"), f.optional(key + "decision.rationale", "string"),
-                        f.optional(key + "decision.question", "string"), version.equals("3")
+                        f.optional(key + "decision.question", "string"), workflowEvidence
                                 ? parsed(f.optional(key + "decision.preparedEvidence", "string"), new TypeReference<List<PreparedEvidence>>() {}) : null,
-                        version.equals("3") ? f.enumeration(key + "decision.questionOwner", QuestionOwner.class) : null,
-                        version.equals("3") ? f.flag(key + "decision.handoffConfirmed") : null);
+                        workflowEvidence ? f.enumeration(key + "decision.questionOwner", QuestionOwner.class) : null,
+                        workflowEvidence ? f.flag(key + "decision.handoffConfirmed") : null);
             }
             evidence.add(new Edge(contribution, target, type, direction, decision));
         }
         if (!f.values.isEmpty()) throw new IllegalArgumentException("Unsupported relationship provenance fields: " + f.values.keySet());
-        return new DiagramRelationMetadata(id, origin, confidence, included, derivation, presence, seed, evidence, unscored);
+        return new DiagramRelationMetadata(id, origin, confidence, included, derivation, presence, seed, evidence, unscored, fragment);
     }
 
     private static void node(Map<String, ArchiMateProperty> fields, String key, Node node) {

@@ -61,6 +61,17 @@ Die [hybride Suche](../testing/local-onnx-multilingual-retrieval.md) kann mit ei
 
 Bei einem realen Einsatz müssen die Abhängigkeiten des lokalen Betriebs mit den eingelesenen Daten abgeglichen werden. Die [openDesk-Betriebsdokumentation](https://docs.opendesk.eu/operations/architecture/) beschreibt die Rolle der Identitätsdienste. Der [BSI-Standard 200-4](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/BSI_Standards/standard_200_4.pdf?__blob=publicationFile&v=8) hilft bei der fachlichen Prüfung von Notbetrieb und Wiederherstellung. Ein vorgeschlagenes Muster belegt weder die Unabhängigkeit von der primären IT noch erfolgreiche Wiederanlauftests.
 
+## Technische Vorschläge prüfen
+
+Für eine neue Kandidatenanalyse **Architekturbausteine** einschalten, die benötigten Katalogbereiche auswählen und die Analyse mit Beziehungen starten. Ab Katalogausgabe `c3-fragments-v6` kann die Architektursicht auch bei einer unvollständigen KI-Analyse technische Vorschläge enthalten. Die verlinkten ArchiMate-Referenzmodelle aus v5 bleiben gültig.
+
+1. Im gespeicherten Ergebnis die Rolle und die markierte Originalstelle prüfen. Ein Baustein bezeichnet eine mögliche Umsetzung. Eine Anforderung an Kurznachrichten legt beispielsweise noch kein konkretes Produkt fest.
+2. Bei einer vorgeschlagenen Abhängigkeit beide Endpunkte und die Voraussetzung prüfen. Für eine Verbindung müssen beide freigegebenen Katalogeinträge im selben vorgeschlagenen Baustein vorkommen und eine passende redaktionell vorbereitete Beziehung besitzen. Der Vorschlag bleibt unbewertet. Fachliche Übergaben und bestätigte Beziehungen werden separat geführt.
+3. Für den Zugang bei Ausfall können ausdrücklich geforderte Datenhaltung, Namensauflösung und Zeitsynchronisation hinzukommen. Prüfen, ob diese Dienste im Ausfallfall unabhängig verfügbar sind. Die Nennung eines Dienstes allein erzeugt keine Verbindung.
+4. Nur fachlich geprüfte Änderungen übernehmen. Die Analyse ändert das Modell nicht automatisch. Beim nächsten Git-Prüfpunkt dokumentiert das Portfolio bestätigte und abgelehnte Elementzuordnungen mit Entscheidungsstatus. Ungeprüfte Vorschläge bleiben im Analyseergebnis. Die Übernahme eines gesamten Ergebnisses in den Editor ist eine eigene Aktion und enthält auch offene Vorschläge.
+
+Ein ausgeschalteter Bausteinmodus, eine reine Taxonomiebewertung und ältere Aufnahmen erhalten keine nachträglichen Vorschläge.
+
 ## Prüfung im Projekt
 
 Ein angemeldeter Architekt hat im Chromium-Browser an einem laufenden Taxonomy-Server mit vollständigem C3-Katalog dieselbe Vergabeanforderung geprüft. Der Editor speicherte die Festlegungen in einer privaten Arbeitskopie. Die reguläre Analysevorschau ergab folgende Auswahl.

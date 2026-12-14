@@ -67,6 +67,8 @@ public final class PortfolioTypes {
         PROPAGATED,
         ENRICHED,
         GAP_PROPOSAL,
+        /** Unscored architecture-fragment candidate, pending independent mapping review. */
+        FRAGMENT_PROPOSAL,
         MANUAL
     }
 

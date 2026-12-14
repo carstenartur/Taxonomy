@@ -10,7 +10,8 @@ class NodeOriginTest {
 
     @Test
     void hasExpectedNumberOfValues() {
-        assertEquals(9, NodeOrigin.values().length);
+        assertEquals(10, NodeOrigin.values().length);
+        assertEquals("node.origin.fragment.proposal", NodeOrigin.FRAGMENT_PROPOSAL.messageKey());
     }
 
     @ParameterizedTest

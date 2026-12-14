@@ -208,6 +208,7 @@ final class PdfSnapshotEvidence {
                 case TAXONOMY_SEED -> lang.text("Recorded catalogue relationship", "Im Katalog hinterlegte Beziehung");
                 case PROPAGATED_TRACE -> lang.text("Derived from a scoring path", "Aus einem Bewertungspfad hergeleitet");
                 case IMPACT_DERIVED -> lang.text("Derived from the impact analysis", "Aus der Wirkungsanalyse hergeleitet");
+                case FRAGMENT_PROPOSAL -> lang.text("Proposal from an architecture fragment", "Vorschlag aus einem Architekturbaustein");
                 case SUGGESTED_CANDIDATE -> lang.text("Proposed candidate", "Als Kandidat vorgeschlagen");
                 case LLM_SUPPORTED -> lang.text("Proposed by the language model", "Vom Sprachmodell vorgeschlagen");
             });
@@ -220,6 +221,8 @@ final class PdfSnapshotEvidence {
                 case FRAMEWORK_SEED -> lang.text("Architecture framework", "Architekturrahmenwerk");
                 case SOURCE_DERIVED -> lang.text("Source document", "Quelldokument");
             });
+            DiagramPresentation.fragmentDetails(metadata, lang.german())
+                    .forEach(item -> out.add(new Item(item.label(), item.text(), item.quotation())));
             var witnesses = metadata.requirementEvidence();
             for (int i = 0; i < witnesses.size(); i++) {
                 var w = witnesses.get(i);

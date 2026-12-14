@@ -381,6 +381,7 @@ final class ScenarioDocumentQa {
             case "TAXONOMY_SEED" -> "Catalogue seed";
             case "PROPAGATED_TRACE" -> "Propagated trace";
             case "IMPACT_DERIVED" -> "Derived impact";
+            case "FRAGMENT_PROPOSAL" -> "Fragment proposal";
             case "LLM_SUPPORTED", "SUGGESTED_CANDIDATE" -> "AI-proposed";
             default -> throw new IllegalArgumentException("Unknown relationship origin: " + origin);
         };

@@ -39,6 +39,23 @@ final class ArchitectureFragmentLibrary {
             "(?iuU)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b"
                     + "|^\\s*(?:soll(?:en)?|kann|können|darf|dürfen|wird|werden|ist|sind|should|shall|can|may|will|is|are)\\b[^?]*\\?$");
 
+    private static final Pattern SERVICE_REQUIRED = Pattern.compile(
+            "(?iuU)\\b(?:muss|müssen|soll(?:en)?|benötig(?:t|en)|erforderlich|notwendig|erfordert|verpflichtend|"
+                    + "must|shall|require[sd]?|needs?|needed|mandatory|necessary)\\b");
+    // In a list, a single qualification may govern several services beyond the local negation window.
+    private static final Pattern QUALIFIED_SERVICE = Pattern.compile(
+            "(?iuU)\\?|\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|entfällt|entfallen|ausgeschlossen|zurückgezogen|"
+                    + "vermeiden|verzichten|ausgefallen|unverfügbar|ob|falls|eventuell|optional|offen|außer|ausgenommen|"
+                    + "no|not|never|without|cannot|excluded|withdrawn|avoid|unavailable|except|unless|if|whether|maybe|may)\\b");
+    private static final Pattern LOCAL_SUBJECT = Pattern.compile(
+            "(?iuU)^\\s*(?:dafür|hierfür|dazu|benötigt|erforderlich|das system|die anwendung|der dienst|"
+                    + "it|this|we|the (?:system|application|service)|required)\\b");
+    private static final Pattern ARTICLE = Pattern.compile("(?iuU)^\\s*(?:(?:der|die|das|ein|eine|an?|the)\\s+)?");
+    private static final Pattern SYSTEM_SCOPE = Pattern.compile(
+            "(?iuU)\\b(?:systemweit|system[- ]wide|für (?:jede[nrs]?|alle)(?: [\\p{L}-]+){0,3} "
+                    + "(?:[\\p{L}-]*funktion(?:en)?|anwendung(?:en)?|dienste?)|for (?:each|every|all)(?: [\\p{L}-]+){0,3} "
+                    + "(?:functions?|applications?|services?))\\b");
+
     /** Reserve bounded slots for evidenced roles before expanding recorded relations. */
     static Ranking augment(List<ArchitectureFragmentMatch> matches, RetainedCataloguePreview.Selection selection,
             Ranking ranking, Set<String> roots, int perRoot) {
@@ -144,6 +161,9 @@ final class ArchitectureFragmentLibrary {
             var bindings = definition.bindings().stream().filter(b -> present.contains(b.role()) && admitted.contains(b.code()))
                     .filter(b -> nodes.containsKey(b.code()) && b.uuid().equalsIgnoreCase(nodes.get(b.code()).uuid()))
                     .map(b -> new Binding(b.code(), b.uuid(), b.role(), nodes.get(b.code()).state())).toList();
+            // An optional service alone cannot make a fragment eligible when the base bindings were filtered out.
+            if (!definition.services().isEmpty() && bindings.stream().noneMatch(binding ->
+                    definition.slots().stream().anyMatch(slot -> slot.id().equals(binding.role())))) bindings = List.of();
             boolean excluded = roles.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED);
             boolean complete = roles.stream().allMatch(r -> !r.required() || r.finding() == Finding.PRESENT);
             Status status = excluded ? Status.EXCLUDED : complete && !bindings.isEmpty() ? Status.SUGGESTED : Status.INCOMPLETE;
@@ -200,6 +220,7 @@ final class ArchitectureFragmentLibrary {
         List<Role> best = List.of();
         int bestScore = 1;
         int bestSteps = 0;
+        int bestStart = 0;
         for (int start = 0; start < sentences.size(); start++) {
             var roles = new ArrayList<Role>();
             int score = 0;
@@ -226,9 +247,43 @@ final class ArchitectureFragmentLibrary {
                 best = roles;
                 bestScore = score;
                 bestSteps = steps;
+                bestStart = start;
+            }
+        }
+        // Optional infrastructure must neither improve a partial match nor move the selected workflow window.
+        if (!best.isEmpty() && best.stream().allMatch(r -> !r.required() || r.finding() == Finding.PRESENT)) {
+            for (var service : definition.services()) {
+                var role = serviceRole(definition, service, sentences, bestStart, bestStart + window + 2);
+                if (role != null) best.add(role);
             }
         }
         return List.copyOf(best);
+    }
+
+    private static Role serviceRole(Definition definition, Slot service, List<SourceSpan> sentences, int start, int end) {
+        var mentions = observations(service, sentences);
+        Role result = null;
+        for (int i = 0; i < mentions.length; i++) {
+            if (mentions[i] == null) continue;
+            var sentence = sentences.get(i);
+            String text = sentence.exactText();
+            if (!SYSTEM_SCOPE.matcher(text).find()
+                    && (i < start || i >= end || !localServiceContext(definition, text))) continue;
+            if (mentions[i].finding() != Finding.PRESENT || QUALIFIED_SERVICE.matcher(text).find()) return null;
+            if (SERVICE_REQUIRED.matcher(text).find()) {
+                // Retain the whole declaration, including scope and obligation at the head of a long list.
+                result = new Role(service.id(), false, Finding.PRESENT, sentence);
+            }
+        }
+        return result;
+    }
+
+    // Proximity alone does not connect another application's service obligation to this fragment.
+    private static boolean localServiceContext(Definition definition, String text) {
+        if (LOCAL_SUBJECT.matcher(text).find() || definition.slots().stream()
+                .anyMatch(slot -> slot.required() && slot.expression().matcher(text).find())) return true;
+        String subject = ARTICLE.matcher(text).replaceFirst("");
+        return definition.services().stream().anyMatch(slot -> slot.expression().matcher(subject).lookingAt());
     }
 
     private static Role[] observations(Slot slot, List<SourceSpan> sentences) {
@@ -261,8 +316,15 @@ final class ArchitectureFragmentLibrary {
                 if (found[i] == null || negated) {
                     Finding finding = negated ? Finding.NEGATED
                             : slot.polarity() && UNRESOLVED.matcher(text).find() ? Finding.UNRESOLVED : Finding.PRESENT;
-                    int left = Math.max(0, matcher.start() - 72);
-                    int right = Math.min(text.length(), matcher.end() + 72);
+                    // Retain a readable original clause when it fits. For longer clauses expand
+                    // to nearby word boundaries without splitting a UTF-16 surrogate pair.
+                    int left = text.length() <= 320 ? 0 : Math.max(0, matcher.start() - 72);
+                    int right = text.length() <= 320 ? text.length() : Math.min(text.length(), matcher.end() + 72);
+                    int floor = Math.max(0, left - 32), ceiling = Math.min(text.length(), right + 32);
+                    while (left > floor && !Character.isWhitespace(text.charAt(left - 1))) left--;
+                    while (right < ceiling && !Character.isWhitespace(text.charAt(right))) right++;
+                    if (left > 0 && Character.isLowSurrogate(text.charAt(left))) left--;
+                    if (right < text.length() && Character.isLowSurrogate(text.charAt(right))) right++;
                     var span = new SourceSpan(sentence.start() + left, sentence.start() + right, text.substring(left, right));
                     found[i] = new Role(slot.id(), slot.required(), finding, span);
                 }

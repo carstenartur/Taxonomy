@@ -254,7 +254,7 @@ public class SvgDiagramRenderer {
             if (marker != null) appendMarker(svg, marker, i + 1, edge, descriptions.get(edge), edgeReferences.get(edge.id()), theme);
         }
         for (var node : scene.nodes()) {
-            String nodeTitle = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), language.german());
+            String nodeTitle = DiagramPresentation.nodeLabel(node, language.german());
             double nodeTextWidth = node.width() - 28;
             var assignment = node.responsibility();
             String ownerDetails = assignment == null ? "" : "\n" + String.join("\n", DiagramPresentation.responsibilityDetails(assignment, language));
@@ -392,13 +392,13 @@ public class SvgDiagramRenderer {
             var parts = new ArrayList<String>();
             String metrics = canonical == null ? " | " + language.score(node) + " | " + language.depth(node) : "";
             parts.add(language.text("Node ", "Knoten ") + node.id() + metrics + (node.container() ? " | Container" : ""));
-            parts.add(com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), language.german()));
+            parts.add(DiagramPresentation.nodeLabel(node, language.german()));
             parts.add((node.type() == null ? language.text("Unclassified", "Nicht klassifiziert") : node.type()) + language.text(" | Parent: ", " | Übergeordnet: ")
                     + (node.parentId() == null ? language.text("not included", "nicht enthalten") : node.parentId()));
             parts.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));
             parts.addAll(CatalogueGlossaryProperties.lines(node.catalogueTerm(), language));
             parts.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));
-            String reason = nodeReasons.get(node.id());
+            String reason = DiagramPresentation.nodeReason(nodeReasons.get(node.id()), node.fragmentProposal());
             if (reason != null && !reason.isBlank()) parts.add(language.text("Explanation: ", "Begründung: ") + reason);
             String reference = nodeReferences.get(node.id());
             appendEvidence(lines, "node", node.id(), reference, parts);

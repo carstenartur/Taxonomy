@@ -29,6 +29,7 @@ import java.util.Set;
 
 import static com.taxonomy.portfolio.service.PortfolioSnapshotPayloadReadTest.Fixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -98,6 +99,52 @@ class PortfolioCurrentMappingReadTest {
             assertThat(repository.findCurrentPortfolioMappingsForProject(f.projectId, "foreign-scope")).isEmpty();
             assertThat(repository.findCurrentPortfolioMappingsForProject(f.projectId, null)).isEmpty();
             assertNoSnapshotHydration(f);
+        }
+    }
+
+    @Test
+    void fragmentMappingsStayReviewableButDoNotDriveScoresOrUnreviewedGitChanges() {
+        try (var f = new Fixture()) {
+            replaceCurrentMappings(f);
+            f.transaction(em -> {
+                var current = em.find(RequirementAnalysisSnapshot.class, f.snapshotIds.get(1));
+                for (String code : List.of("CP-3100", "CP-3200", "CP-3300")) {
+                    var mapping = new RequirementElementMapping(current, code, "Fragment candidate", "CP",
+                            0, 0, 0, MappingOrigin.FRAGMENT_PROPOSAL, null, "Source passage", false);
+                    if (!"CP-3100".equals(code)) {
+                        mapping.review("CP-3200".equals(code) ? ReviewStatus.CONFIRMED : ReviewStatus.REJECTED,
+                                ActionStatus.UNDECIDED, null, "reviewer", "Manual review", DIRECT_DECISION);
+                    }
+                    em.persist(mapping);
+                }
+            });
+            var repositories = new JpaRepositoryFactory(f.shared);
+            var repository = repositories.getRepository(RequirementElementMappingRepository.class);
+            String scope = PortfolioScope.key("owner", f.scope);
+            assertThat(repository.findCurrentPortfolioMappingsForProject(f.projectId, scope))
+                    .filteredOn(m -> m.mappingOrigin() == MappingOrigin.FRAGMENT_PROPOSAL)
+                    .extracting(CurrentPortfolioElementMappingRow::reviewStatus)
+                    .containsExactly(ReviewStatus.PROPOSED, ReviewStatus.CONFIRMED, ReviewStatus.REJECTED);
+            assertThat(repository.findCurrentProposalInputsForProject(f.projectId, scope))
+                    .extracting(m -> m.nodeCode()).containsExactly("BP-1200", "CP-2200");
+
+            var service = f.proxy(new PortfolioGitService(f.projects,
+                    repositories.getRepository(ArchitectureProjectRepository.class),
+                    repositories.getRepository(ProjectRequirementRepository.class),
+                    repositories.getRepository(ProjectRequirementVersionRepository.class),
+                    repository, mock(WorkspacePortfolioDocumentPort.class)));
+            String contributed = service.contributeTo("", "owner", f.scope);
+            assertThat(contributed).doesNotContain("CP-3100");
+            assertThat(new TaxDslParser().parse(contributed).getBlocks())
+                    .filteredOn(block -> "mapping".equals(block.getKind()) && "FRAGMENT_PROPOSAL".equals(block.property("x-origin")))
+                    .hasSize(2).allSatisfy(mapping -> {
+                        assertThat(mapping.property("x-decision-by")).isEqualTo("reviewer");
+                        assertThat(mapping.property("x-decision-at")).isNotBlank();
+                        assertThat(mapping.property("score")).isNull();
+                        assertThat(mapping.property("x-relevance")).isNull();
+                        assertThat(mapping.property("x-confidence")).isNull();
+                    }).extracting(mapping -> mapping.getHeaderTokens().get(2), mapping -> mapping.property("x-review-status"))
+                    .containsExactlyInAnyOrder(tuple("CP-3200", "CONFIRMED"), tuple("CP-3300", "REJECTED"));
         }
     }
 

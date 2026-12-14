@@ -34,7 +34,8 @@ class ArchitectureFragmentReferenceModelTest {
         assertThat(inventory.keySet()).isEqualTo(ArchitectureFragmentMatch.CURRENT_IDS);
         for (var fragment : ArchitectureFragmentMatch.CURRENT_IDS) {
             var edition = switch (fragment) {
-                case "CONTINUITY_ACCESS", "PROTECTED_COLLABORATION", "SERVICE_RECOVERY" -> ArchitectureFragmentMatch.VERSION;
+                // The optional operational services in v6 do not change the generic reference models.
+                case "CONTINUITY_ACCESS", "PROTECTED_COLLABORATION", "SERVICE_RECOVERY" -> "c3-fragments-v5";
                 case "PROCUREMENT_AWARD", "BACKGROUND_JOB" -> "c3-fragments-v4";
                 default -> "c3-fragments-v3";
             };

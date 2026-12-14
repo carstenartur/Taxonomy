@@ -100,10 +100,11 @@ function elementTable(element) {
     formatPercentage: local.TaxonomyScoring.formatPercentage };
 }
 test('scoped source and target proposals never display absent scores as assessed zeros', () => {
-  for (const origin of ['REQUIREMENT_EVIDENCE', 'RELATION_EVIDENCE', 'CONDITIONAL_CONTRIBUTION']) {
+  for (const origin of ['REQUIREMENT_EVIDENCE', 'RELATION_EVIDENCE', 'CONDITIONAL_CONTRIBUTION', 'FRAGMENT_PROPOSAL']) {
     const { html } = elementTable({ nodeCode: 'reader', origin, relevance: 0, directLlmScore: 0 });
     assert.doesNotMatch(html, /<td>0\.0%<\/td>|<td>0<\/td>/);
     assert.match(html, /<td>—<\/td><td>—<\/td>/);
+    if (origin === 'FRAGMENT_PROPOSAL') assert.match(html, /node\.origin\.fragment\.proposal/);
   }
 });
 test('scoped raw and effective assessment values remain distinct, including explicit zero', () => {

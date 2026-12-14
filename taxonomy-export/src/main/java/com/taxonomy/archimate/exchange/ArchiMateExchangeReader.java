@@ -159,7 +159,10 @@ public final class ArchiMateExchangeReader {
                     optional(p, "taxonomy.parentId"), false, responsibility(p),
                     unscored || depthUnrecorded ? new DiagramNode.MissingMeasurements(unscored, depthUnrecorded) : null,
                     optional(p, "taxonomy.catalogueUuid"), origin,
-                    com.taxonomy.export.CatalogueGlossaryProperties.readArchiMate(key -> optional(p, key)));
+                    com.taxonomy.export.CatalogueGlossaryProperties.readArchiMate(key -> optional(p, key)),
+                    "FRAGMENT_PROPOSAL".equals(optional(p, "taxonomy.provenance.origin"))
+                            ? new DiagramNode.FragmentProposal(optional(p, "taxonomy.provenance.includedBecause"),
+                                    optional(p, "taxonomy.provenance.presenceReason")) : null);
         }).toList();
         List<DiagramEdge> edges = model.relationships().stream().map(relation -> {
             var p = relation.properties();

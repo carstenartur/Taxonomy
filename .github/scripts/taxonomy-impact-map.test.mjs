@@ -322,10 +322,15 @@ test('delegates interaction policies to the shared engine without a second SVG c
 });
 
 test('passes relationship derivation reasons into the impact-map detail model', () => {
-  assert.match(
-    scoringSource,
-    /includedBecause:\s*r\.derivationReason \|\| r\.includedBecause \|\| ''/
-  );
+  assert.match(scoringSource, /includedBecause:\s*relationshipReason\(r\)/);
+  const local = { TaxonomyState: {} };
+  vm.runInNewContext(scoringSource.replace('window.TaxonomyScoring = {',
+    'window.reason = relationshipReason; window.TaxonomyScoring = {'),
+    { window: local, TaxonomyI18n: { t: key => key }, TaxonomyUtils: { escapeHtml: String } });
+  const edge = {derivationReason: 'Shared service.', presenceReason: 'Check the tenant.', includedBecause: 'Short note.'};
+  assert.equal(local.reason(edge), 'Shared service.');
+  assert.equal(local.reason({includedBecause: 'Short note.'}), 'Short note.');
+  assert.equal(local.reason({...edge, origin: 'FRAGMENT_PROPOSAL'}), 'Check the tenant. · Shared service.');
 });
 
 test('registers the stylesheet and renderer in the main page', () => {
@@ -730,10 +735,37 @@ test('parallel and reciprocal preview edges have room for both visible captions'
 });
 
 for (const [locale, suffix, caption] of [['en', '', 'is realized by'], ['de', '_de', 'wird realisiert durch']]) {
+  const text = readFileSync(new URL(`../../taxonomy-app/src/main/resources/i18n/messages${suffix}.properties`, import.meta.url), 'utf8');
+  const messages = new Map(text.split(/\r?\n/).filter(line => line.includes('=') && !line.startsWith('#'))
+    .map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+
+  test(`${locale}: fragment nodes and relationships retain review status and conditions in the result graph`, () => {
+    const origin = 'FRAGMENT_PROPOSAL';
+    const label = locale === 'de' ? 'Bausteinvorschlag · zu prüfen' : 'Fragment proposal · review pending';
+    assert.equal(messages.get('ui.enum.FRAGMENT_PROPOSAL'), label);
+    const h = mountUi({locale, messages,
+      nodes: [{nodeCode: 'A', origin, relevance: 0, presenceReason: 'Check the tenant.'}, {nodeCode: 'B', relevance: 0.6}],
+      edges: [{sourceCode: 'A', targetCode: 'B', relationType: 'USES', origin, propagatedRelevance: 0,
+        presenceReason: 'Check the contract.'}]});
+    const diagram = h.controller, node = diagram.getModel().nodes.find(item => item.id === 'A');
+    const [edge] = diagram.getModel().edges;
+    assert.equal(node.meta, label);
+    assert.equal(edge.label, 'USES ?');
+    for (const item of [node, edge]) {
+      assert.ok(item.ariaLabel.includes(label));
+      assert.ok(item.tooltip.includes(label));
+      assert.equal(item.relevance, null);
+    }
+    for (const [selectedNodeId, selectedEdgeId, condition] of [['A', null, 'Check the tenant.'], [null, edge.id, 'Check the contract.']]) {
+      diagram.emit({...diagram.getState(), selectedNodeId, selectedEdgeId});
+      const details = h.container.querySelector('.impact-map-details').textContent;
+      assert.ok(details.includes(label), details);
+      assert.ok(details.includes(condition), details);
+      assert.doesNotMatch(details, /\b0%/);
+    }
+  });
+
   test(`${locale}: the actual message bundle describes canonical REALIZES in its passive direction`, () => {
-    const text = readFileSync(new URL(`../../taxonomy-app/src/main/resources/i18n/messages${suffix}.properties`, import.meta.url), 'utf8');
-    const messages = new Map(text.split(/\r?\n/).filter(line => line.includes('=') && !line.startsWith('#'))
-      .map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
     const first = previewFixture.edges[0];
     const h = mountUi({...previewFixture, locale, messages, edges: [{...first, relationType: 'REALIZES', bidirectional: false}]});
     const edge = h.controller.getModel().edges[0];

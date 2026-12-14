@@ -321,6 +321,11 @@ public record ArchitectureReportDocument(
                         for (String alias : term.aliases(german)) field(out, alias);
                     }
                 }
+                if (n.fragmentProposal() != null) {
+                    field(out, "fragment-proposal-v1");
+                    field(out, n.fragmentProposal().includedBecause());
+                    field(out, n.fragmentProposal().presenceReason());
+                }
                 var assignment = n.responsibility();
                 if (assignment != null) {
                     field(out, "organizational-responsibility-v1");
@@ -374,6 +379,42 @@ public record ArchitectureReportDocument(
         evidence.sort(Arrays::compareUnsigned);
         out.writeInt(evidence.size());
         for (byte[] item : evidence) { out.writeInt(item.length); out.write(item); }
+        if (m.fragmentProposal() != null) fragment(out, m.fragmentProposal());
+    }
+
+    /** Fingerprint the original role spans and complete, still unconfirmed catalogue hypothesis. */
+    private static void fragment(DataOutputStream out, com.taxonomy.dto.FragmentProposal proposal) throws IOException {
+        field(out, "fragment-dependency-v1");
+        field(out, proposal.fragmentId()); field(out, proposal.version()); field(out, proposal.role());
+        span(out, proposal.evidence());
+        var h = proposal.hypothesis();
+        out.writeBoolean(h != null);
+        if (h == null) return;
+        field(out, proposal.targetRole()); span(out, proposal.targetEvidence());
+        field(out, h.id()); field(out, h.sourceCode()); field(out, h.sourceUuid());
+        field(out, h.targetCode()); field(out, h.targetUuid()); field(out, h.relationType());
+        field(out, h.rationale()); field(out, h.preparationId()); field(out, h.catalogueRevision());
+        field(out, h.modelFingerprint()); field(out, h.policyFingerprint());
+        out.writeInt(h.evidence().size());
+        for (var item : h.evidence()) {
+            field(out, item.code()); field(out, item.field()); field(out, item.quote());
+        }
+        out.writeInt(h.conditions().size());
+        for (String condition : h.conditions()) field(out, condition);
+        out.writeBoolean(h.english() != null);
+        if (h.english() != null) {
+            field(out, h.english().rationale());
+            for (String condition : h.english().conditions()) field(out, condition);
+        }
+        out.writeInt(h.publications().size());
+        for (var source : h.publications()) {
+            field(out, source.id()); field(out, source.title()); field(out, source.edition());
+            field(out, source.url()); field(out, source.sha256()); field(out, source.locator());
+        }
+    }
+
+    private static void span(DataOutputStream out, com.taxonomy.reformulation.Statement.SourceSpan span) throws IOException {
+        out.writeInt(span.start()); out.writeInt(span.end()); field(out, span.exactText());
     }
 
     private static void evidence(DataOutputStream out, com.taxonomy.dto.RelationSearchModel.Edge edge) throws IOException {

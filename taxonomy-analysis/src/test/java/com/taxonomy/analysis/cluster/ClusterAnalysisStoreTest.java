@@ -3,6 +3,7 @@ package com.taxonomy.analysis.cluster;
 import com.taxonomy.analysis.dag.*;
 import com.taxonomy.analysis.dispatch.*;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.dto.*;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import org.junit.jupiter.api.Test;
@@ -238,6 +239,74 @@ class ClusterAnalysisStoreTest {
             assertTrue(register.stopReason().contains(cancel ? "CANCELLED" : "TIME_LIMIT"));
             assertTrue(db.store.snapshot(context).state().terminal());
             assertEquals(1, db.sent.size(), "No new provider task is dispatched after the cooperative stop");
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"TIME_LIMIT,1", "CALL_BUDGET,1", "MEMORY_PRESSURE,0", "CANCELLED,0"})
+    void stoppedRootCanOnlyProjectOptionsFromRetainedRowsOnBudgetExhaustion(String reason, int expectedNodes) {
+        try (var db = new Database()) {
+            String text = "Exchange messages";
+            String method = "CATALOGUE_LEXICAL";
+            var source = new com.taxonomy.reformulation.Statement.SourceSpan(0, text.length(), text);
+            var pins = List.of(
+                    new ArchitectureFragmentMatch.Binding("UA-1277", "770ce939-c2e6-4998-a3de-98f3a83bab8c", "messaging", "approved"),
+                    new ArchitectureFragmentMatch.Binding("CR-1060", "f6a4c0a6-787d-43c2-bd3e-48eeb41d4827", "messaging", "approved"));
+            var codes = pins.stream().map(ArchitectureFragmentMatch.Binding::code).toList();
+            var fragment = new ArchitectureFragmentMatch("PROTECTED_COLLABORATION", ArchitectureFragmentMatch.VERSION,
+                    ArchitectureFragmentMatch.Status.SUGGESTED, List.of(new ArchitectureFragmentMatch.Role(
+                            "messaging", true, ArchitectureFragmentMatch.Finding.PRESENT, source)), pins, List.of());
+            var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.DUTY_POLICY,
+                    com.taxonomy.identity.StableIdentityHash.sha256(text), 1, codes,
+                    List.of(new CandidateRetrievalPlan.Query(source, method, codes)), Map.of(), List.of(fragment));
+            var scope = new AnalysisScope(Set.of("CR", "UA"), AnalysisMode.FULL, true);
+            var model = new AnalysisModelBinding(AnalysisModelBinding.State.BRIEF_UNASSIGNED, "repo", "workspace",
+                    "draft", "a".repeat(40), 1L, "GIT_CHECKPOINT", "a".repeat(64),
+                    DurableClusterAnalysisExecutionTest.provenance().id(), "1", scope.taxonomyRoots(), scope,
+                    null, Map.of(), List.of(), Set.of(), null);
+            var command = new AnalyzeRequirementCommand(text, true, 20, "MOCK", "alice", command(text).workspaceContext(),
+                    null, scope).withModelBinding(model).withCandidateCohort(new CandidateCohort(
+                            model.analysisCatalogueRevision(), method, codes, Set.of(), null, Set.of(), plan));
+            var context = new AnalysisOperationContext("fragment-stop", new AnalysisSourceAuthority(
+                    "repo", "workspace", "draft", model.commit()), RequirementReference.adHoc(text), "fragment-stop");
+            var inputs = new LinkedHashMap<TaxonomyShardRoot, String>();
+            var mapper = new ObjectMapper();
+            for (var pin : pins) {
+                var name = pin.code().split("-")[0];
+                var base = DurableClusterAnalysisExecutionTest.root(DurableClusterAnalysisExecutionTest.source(context), name);
+                var root = base.nodes().getFirst();
+                var child = new RootCatalogueSnapshot.Node(null, pin.code(), pin.uuid(), "Messaging", null,
+                        null, null, name, name, 1, null, null, null, null, null, pin.catalogueState(), root.metadata(), false);
+                var snapshot = new RootCatalogueSnapshot(base.schemaVersion(), base.source(), name, List.of(root, child),
+                        base.overlayMetadata(), base.catalogueProvenance());
+                inputs.put(TaxonomyShardRoot.of(name), mapper.writeValueAsString(snapshot));
+            }
+            db.store.admit(context, command, null, inputs, inputs);
+            var task = (SubtaxonomyAnalysisTask) db.sent.getFirst();
+            db.store.start(task);
+            var row = pins.stream().filter(p -> p.code().startsWith(task.root().code() + "-")).findFirst().orElseThrow();
+            var node = new TaxonomyNodeDto();
+            node.setCode(row.code()); node.setTaxonomyRoot(task.root().code()); node.setLevel(1);
+            node.setParentCode(task.root().code());
+            node.setUuid(row.uuid()); node.setState(row.catalogueState()); node.setNameEn("Messaging");
+            var result = new AnalysisResult(Map.of(), List.of(node));
+            result.setStatus("PARTIAL");
+            var completion = new AnalysisMessageFactory(context, Clock.systemUTC())
+                    .completed(task, AnalysisTaskOutcome.STOPPED, null, 0, reason);
+            db.completions.commit(new PreparedAnalysisCompletion<>(completion, () -> db.store.persistResult(task, result)));
+            assertTrue(db.store.accept(completion));
+            var saved = db.store.snapshot(context).result();
+            assertEquals("PARTIAL", saved.getStatus());
+            assertTrue(saved.getRawScores().isEmpty());
+            assertEquals(1, db.sent.size());
+            var view = saved.getArchitectureView();
+            assertEquals(expectedNodes, view.getIncludedElements().size());
+            if (expectedNodes == 1) {
+                var option = view.getIncludedElements().getFirst();
+                assertEquals(NodeOrigin.FRAGMENT_PROPOSAL, option.getOrigin());
+                assertEquals(row.code(), option.getNodeCode());
+                assertEquals(source, option.getFragmentProposal().evidence());
+            }
         }
     }
 

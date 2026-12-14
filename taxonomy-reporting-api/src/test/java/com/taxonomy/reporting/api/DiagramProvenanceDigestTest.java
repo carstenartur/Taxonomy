@@ -6,6 +6,37 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 class DiagramProvenanceDigestTest {
+    @Test void fragmentRationaleChangesTheFrozenDigest() {
+        var before = new DiagramNode.FragmentProposal("Role A", "Pending");
+        var after = new DiagramNode.FragmentProposal("Role B", "Pending");
+        assertNotEquals(fragmentDigest(before), fragmentDigest(after));
+        assertNotEquals(fragmentDigest(before), fragmentDigest(null));
+    }
+
+    private static String fragmentDigest(DiagramNode.FragmentProposal proposal) {
+        var node = new DiagramNode("CR-1002", "Storage", "Core Services", 0, false, 3,
+                2, false, null, false, null, new DiagramNode.MissingMeasurements(true, false),
+                null, null, null, proposal);
+        return ArchitectureReportDocument.graphSha256(new DiagramModel("T", List.of(node), List.of(), null));
+    }
+
+    @Test void fragmentDependencyDigestBindsBothQuotesAndTheHypothesis() {
+        String original = dependencyDigest("email", "archive", "H-42");
+        assertNotEquals(original, dependencyDigest("Email", "archive", "H-42"));
+        assertNotEquals(original, dependencyDigest("email", "Archive", "H-42"));
+        assertNotEquals(original, dependencyDigest("email", "archive", "H-43"));
+    }
+
+    private static String dependencyDigest(String source, String target, String id) {
+        var h = new PreparedRelationGraph.Hypothesis(id, "CP-1", "source", "CR-1", "target", "REALIZES",
+                List.of(), List.of(), "rationale", "preparation", "revision", "model", "policy");
+        var proposal = new FragmentProposal("mail", "v6", "app",
+                new com.taxonomy.reformulation.Statement.SourceSpan(0, 5, source), "storage",
+                new com.taxonomy.reformulation.Statement.SourceSpan(6, 13, target), h);
+        return hash(edge("one", new DiagramRelationMetadata(null, RelationOrigin.FRAGMENT_PROPOSAL,
+                null, null, null, null, null, List.of(), true, proposal)));
+    }
+
     @Test void retainedCatalogueUuidChangesTheDigestAndMustMatchTheScene() {
         var plain = graphWithResponsibility(null);
         var source = plain.nodes().getFirst();
