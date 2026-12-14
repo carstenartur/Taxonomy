@@ -146,30 +146,29 @@ public class DecisionRationaleSnapshotReportController {
         WorkspaceContext context = workspaceResolver.resolveCurrentContext();
         String username = workspaceResolver.resolveCurrentUsername();
         ReportFormatDescriptor format = renderer.descriptor();
-        boolean drawing = "visio".equals(format.id()) || "visio-pdf".equals(format.id());
+        String normalizedFormat = format.id().strip().toLowerCase(Locale.ROOT);
+        boolean word = "docx".equals(normalizedFormat);
+        boolean drawing = "visio".equals(normalizedFormat) || "visio-pdf".equals(normalizedFormat);
         DecisionReportOptions.Visio visio = drawing
                 ? new DecisionReportOptions.Visio(drawingMode, paper, appendix, shortReasons) : null;
         boolean useDefault = profile == null && taxonomyRoots == null && contents == null && treeLayout == null
                 && sections == null && !Boolean.TRUE.equals(showResponsibilities) && !drawing;
-        DecisionReportOptions options = useDefault ? null
+        DecisionReportOptions options = useDefault && (word || "html".equals(normalizedFormat))
+                ? DecisionReportOptions.brief() : useDefault ? null
                 : new DecisionReportOptions(profile, taxonomyRoots, contents, treeLayout, sections, showResponsibilities, visio);
-        boolean word = "docx".equals(format.id().strip().toLowerCase(Locale.ROOT));
         // A general decision report may contain recorded assessments without a saved diagram.
         if (options == null && wordReportService != null) options = DecisionReportOptions.full();
         DecisionRationaleReport report;
         if (options == null) {
             report = snapshotReportService.generate(projectId, snapshotId, username, context, resolveLocale(language));
         } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && wordReportService != null) {
-            report = (word
+            report = (word && !options.usesBriefLayout()
                     ? wordReportService.load(projectId, snapshotId, username, context, resolveLocale(language), options)
                     : wordReportService.loadEvidence(projectId, snapshotId, username, context, resolveLocale(language), options)).decision();
         } else report = snapshotReportService.generate(projectId, snapshotId, username, context, resolveLocale(language), options);
         var label = SnapshotExportLabel.forReplay(providerBinding.isRecordedReplay(report.metadata().analysisProvider()));
         if (label == SnapshotExportLabel.DEMO) {
             report = report.withTitle(label.title(report.title()));
-        }
-        if (useDefault && (word || "html".equals(format.id()))) {
-            report = report.withScope(report.scope().withOptions(DecisionReportOptions.brief()));
         }
         ReportRenderResult rendered = renderer.render(ReportRenderContext.ofPayload(report));
         String filename = label.fileName(DecisionRationaleReportPlugin.BASE_FILENAME)

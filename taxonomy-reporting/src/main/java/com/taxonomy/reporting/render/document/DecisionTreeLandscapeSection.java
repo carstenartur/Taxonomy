@@ -28,7 +28,7 @@ public final class DecisionTreeLandscapeSection {
                 writer.decisionFigureWidth(), writer.printableHeight());
         if (panels.isEmpty()) { writer.heading(labels.treeOverview(), 1, "decision_tree"); writer.paragraph(labels.notEvaluated()); return; }
         var seenRoots = new java.util.HashSet<String>();
-        var evidence = new DecisionNodeEvidence(report);
+        var evidence = DecisionNodeEvidence.withSeparateClaimSection(report);
         boolean inLandscape = false;
         for (int i = 0; i < panels.size(); i++) {
             var placement = panels.get(i);

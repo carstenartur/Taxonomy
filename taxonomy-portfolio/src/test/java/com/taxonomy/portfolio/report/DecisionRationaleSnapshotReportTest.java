@@ -588,9 +588,10 @@ class DecisionRationaleSnapshotReportTest {
         var decisions = mock(DecisionRationaleSnapshotReportService.class);
         var workbench = mock(ArchitectureWorkbenchService.class);
         var workspaceResolver = mock(WorkspaceResolver.class);
-        var decision = SnapshotWordReportServiceTest.decision();
+        var original = SnapshotWordReportServiceTest.decision();
+        var decision = original.withScope(original.scope().withOptions(DecisionReportOptions.brief()));
         var projection = SnapshotWordReportServiceTest.projection("Saved view", "commit-a");
-        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, DecisionReportOptions.full()))
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, DecisionReportOptions.brief()))
                 .thenReturn(decision);
         when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(Optional.of(projection));
         when(workspaceResolver.resolveCurrentContext()).thenReturn(CONTEXT);
@@ -605,6 +606,7 @@ class DecisionRationaleSnapshotReportTest {
         when(renderer.render(any())).thenAnswer(invocation -> {
             var rendered = invocation.getArgument(0, ReportRenderContext.class)
                     .payloadAs(DecisionRationaleReport.class);
+            assertThat(rendered.scope().options().profile()).isEqualTo(DecisionReportOptions.Profile.BRIEF);
             assertThat(rendered.architecture()).isNotNull();
             assertThat(rendered.architecture().diagram().nodes())
                     .containsExactlyElementsOf(projection.diagram().nodes());
@@ -635,7 +637,8 @@ class DecisionRationaleSnapshotReportTest {
     @org.junit.jupiter.params.provider.CsvSource({"DEFAULT,de", "FULL,en", "STANDARD,de", "COMPACT,en"})
     void writesRecordedDecisionsWithoutClaimingAMissingGraph(String requestedProfile, String language) throws Exception {
         var profile = "DEFAULT".equals(requestedProfile) ? null : DecisionReportOptions.Profile.valueOf(requestedProfile);
-        var options = new DecisionReportOptions(profile, null, null, null, null);
+        var options = profile == null ? DecisionReportOptions.brief()
+                : new DecisionReportOptions(profile, null, null, null, null);
         var decisions = mock(DecisionRationaleSnapshotReportService.class);
         var workbench = mock(ArchitectureWorkbenchService.class);
         var resolver = mock(WorkspaceResolver.class);

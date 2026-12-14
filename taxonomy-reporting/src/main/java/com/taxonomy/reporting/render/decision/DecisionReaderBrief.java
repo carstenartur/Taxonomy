@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.render.decision;
 
 import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
 import com.taxonomy.export.FunctionalDesignSections;
 import com.taxonomy.export.GeneratedDiagnosticText;
@@ -10,6 +11,7 @@ import com.taxonomy.reporting.render.document.RequirementEvidenceSection;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions.Section;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -49,18 +51,30 @@ final class DecisionReaderBrief {
 
         var register = report.requirementEvidence();
         if (register != null) {
-            var duties = new LinkedHashSet<String>();
+            var duties = new ArrayList<String>();
+            var candidates = new ArrayList<String>();
             for (var duty : register.duties()) {
+                String source = "[" + duty.span().start() + ", " + duty.span().end() + ") “" + duty.span().exactText() + "”";
+                if (duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE) {
+                    candidates.add(source);
+                    continue;
+                }
                 String state = switch (duty.state()) {
                     case OPEN -> de ? "Offen" : "Open";
                     case CONDITIONAL -> de ? "Bedingt" : "Conditional";
                     case CONFLICT -> de ? "Widersprüchlich" : "Conflicting";
                     case DESIGN_SUPPORTED -> de ? "Im Entwurf belegt" : "Supported in design";
                 };
-                String description = duty.requiredEvidence().isBlank() ? duty.span().exactText() : duty.requiredEvidence();
-                duties.add(state + " · " + description);
+                var fields = new ArrayList<>(List.of(state, de ? "Modellinterpretation" : "Model interpretation", source));
+                if (!duty.actor().isEmpty()) fields.add((de ? "Akteur: " : "Actor: ") + duty.actor());
+                if (!duty.object().isEmpty()) fields.add((de ? "Fachliches Objekt: " : "Business object: ") + duty.object());
+                if (!duty.condition().isEmpty()) fields.add((de ? "Bedingung: " : "Condition: ") + duty.condition());
+                if (!duty.requiredEvidence().isEmpty())
+                    fields.add((de ? "Vorgeschlagener Nachweis: " : "Proposed verification: ") + duty.requiredEvidence());
+                duties.add(String.join(" · ", fields));
             }
             addGroup(result, de ? "Anforderungen und Prüfkriterien" : "Duties and acceptance criteria", duties, de);
+            addGroup(result, de ? "Ungeprüfte Quellstellen" : "Unreviewed source passages", candidates, de);
         }
 
         var contributions = new LinkedHashSet<String>();
@@ -88,7 +102,7 @@ final class DecisionReaderBrief {
             // The report service already selects these claims. Historical reports may lack a tree index.
             for (var claim : claims) {
                 addQuestion(questions, claim.question());
-                if (claim.evidenceStatus() != EvidenceStatus.SUPPORTED || typedByCode.containsKey(code)) continue;
+                if (claim.evidenceStatus() != EvidenceStatus.SUPPORTED) continue;
                 contributions.add(code + " · " + RequirementEvidenceSection.label(claim.contributionType(), de)
                         + " · " + RequirementEvidenceSection.label(claim.necessity(), de)
                         + " · " + claim.rationale()
@@ -206,7 +220,7 @@ final class DecisionReaderBrief {
         questions.add(generated.matches() ? generated.group(1).strip() : question.strip());
     }
 
-    private static void addGroup(List<ParagraphGroup> groups, String title, LinkedHashSet<String> values, boolean de) {
+    private static void addGroup(List<ParagraphGroup> groups, String title, Collection<String> values, boolean de) {
         if (values.isEmpty()) return;
         var lines = new ArrayList<>(values.stream().limit(5).toList());
         if (values.size() > lines.size()) lines.add((de ? "%d weitere im vollständigen Bericht." : "%d more in the full report.").formatted(values.size() - lines.size()));

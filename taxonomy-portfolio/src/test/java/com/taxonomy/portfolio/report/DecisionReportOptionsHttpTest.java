@@ -22,9 +22,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class DecisionReportOptionsHttpTest {
     @ParameterizedTest
-    @CsvSource({"html,FULL,false", "json,FULL,false", "html,,false", "json,,false", "visio,,false", "visio-pdf,,false",
+    @CsvSource({"html,FULL,false", "json,FULL,false", "html,,false", "html,BRIEF,false", "docx,,false", "docx,BRIEF,false",
+            "json,,false", "visio,,false", "visio-pdf,,false",
             "visio,,true", "visio-pdf,,true"})
-    void fullReportsAndDrawingExportsLoadSavedStructuralEvidence(String format, String profile, boolean wall) throws Exception {
+    void reportsAndDrawingExportsLoadSavedStructuralEvidence(String format, String profile, boolean wall) throws Exception {
         var service = mock(DecisionRationaleSnapshotReportService.class);
         var words = mock(SnapshotWordReportService.class);
         var workspace = mock(WorkspaceResolver.class);
@@ -46,6 +47,8 @@ class DecisionReportOptionsHttpTest {
         mvc.perform(request).andExpect(status().isOk());
         var options = ArgumentCaptor.forClass(DecisionReportOptions.class);
         verify(words).loadEvidence(eq(41L), eq("snapshot-1"), eq("auditor"), any(), eq(Locale.GERMAN), options.capture());
+        if ("docx".equals(format) || "html".equals(format) && (profile == null || "BRIEF".equals(profile)))
+            assertThat(options.getValue().profile()).isEqualTo(DecisionReportOptions.Profile.BRIEF);
         if (wall) {
             assertThat(options.getValue().visio()).isEqualTo(new DecisionReportOptions.Visio(
                     VisioDrawingOptions.Mode.WALL, VisioDrawingOptions.Paper.A0, true, true));

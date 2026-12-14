@@ -16,11 +16,22 @@ public final class DecisionNodeEvidence {
     public record Evidence(String text, ReasonSource source) {}
     public record Node(DecisionTreeRow row, String root, List<String> path, Evidence evidence) {}
     private final DecisionRationaleReport report;
+    private final boolean separateClaimSection;
     private final LinkedHashMap<String, List<Node>> roots = new LinkedHashMap<>();
     private final Map<String, Node> nodes = new LinkedHashMap<>();
 
     public DecisionNodeEvidence(DecisionRationaleReport report) {
+        this(report, false);
+    }
+
+    /** Only callers that render the complete claim inventory separately may omit exact duplicates here. */
+    public static DecisionNodeEvidence withSeparateClaimSection(DecisionRationaleReport report) {
+        return new DecisionNodeEvidence(report, true);
+    }
+
+    private DecisionNodeEvidence(DecisionRationaleReport report, boolean separateClaimSection) {
         this.report = report;
+        this.separateClaimSection = separateClaimSection;
         String root = null;
         var path = new ArrayList<String>();
         for (var row : report.scope().decisionTree().rows()) {
@@ -54,8 +65,9 @@ public final class DecisionNodeEvidence {
         String code = row.code();
         if (row.finding() != null) {
             var finding = row.finding();
-            // The claim section owns these exact typed records; retain any other finding details here.
-            if (!finding.assessments().isEmpty() && finding.assessments().equals(report.nodeAssessments().get(code))) {
+            // Drawings have no separate claim inventory, so their findings must retain these records.
+            if (separateClaimSection && !finding.assessments().isEmpty()
+                    && finding.assessments().equals(report.nodeAssessments().get(code))) {
                 finding = finding.withAssessments(List.of());
             }
             String text = finding.evidenceText(report.languageTag().startsWith("de"));

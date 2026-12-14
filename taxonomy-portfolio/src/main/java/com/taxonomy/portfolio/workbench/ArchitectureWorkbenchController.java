@@ -201,7 +201,8 @@ public class ArchitectureWorkbenchController {
     @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}/functional-design.taxdsl",
             produces = "text/plain;charset=UTF-8")
     @ResponseBody
-    @Operation(summary = "Download the retained functional design for editing in Taxonomy")
+    @Operation(summary = "Download the retained functional design for editing in Taxonomy",
+            description = "Exports the saved steps, handoffs, source references and open questions as editable UTF-8 TaxDSL.")
     public ResponseEntity<byte[]> functionalDesignDsl(@PathVariable Long projectId, @PathVariable String snapshotId) {
         var request = scope();
         var projection = service.load(projectId, snapshotId, request.username(), request.context());

@@ -7,6 +7,7 @@ import com.taxonomy.analysis.dag.*;
 import com.taxonomy.analysis.dispatch.AnalysisDispatchStore;
 import com.taxonomy.analysis.relations.RequirementRelationSearchService;
 import com.taxonomy.analysis.service.*;
+import com.taxonomy.analysis.usecase.FunctionalDesignAnalysis;
 import com.taxonomy.architecture.service.*;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
@@ -45,7 +46,7 @@ class ArtemisClusterExecutionConfigurationTest {
                 for (Class<?> type : new Class<?>[]{EntityManager.class, PlatformTransactionManager.class,
                         AnalysisDispatchStore.class, AnalysisTaskCompletionStore.class,
                         CatalogueSnapshotService.class, TaxonomyService.class, LlmService.class,
-                        LlmProviderConfig.class, RequirementRelationSearchService.class,
+                        LlmProviderConfig.class, RequirementRelationSearchService.class, FunctionalDesignAnalysis.class,
                         RequirementArchitectureViewService.class, ArchitectureReportMetadataPort.class,
                         WorkspaceViewContextReadPort.class, com.taxonomy.catalog.service.LocalEmbeddingService.class,
                         com.taxonomy.catalog.snapshot.FrozenCatalogueEmbeddingService.class}) {

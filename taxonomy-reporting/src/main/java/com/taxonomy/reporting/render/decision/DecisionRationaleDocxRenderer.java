@@ -219,7 +219,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.heading(report.title(), 0, null);
             writer.requirementParagraphs(report.requirement());
         }
-        var evidence = new DecisionNodeEvidence(report);
+        var evidence = DecisionNodeEvidence.withSeparateClaimSection(report);
         boolean shortCompact = options.profile() == DecisionReportOptions.Profile.COMPACT
                 && !options.includes(DecisionReportOptions.Section.CHAPTERS) && !options.includes(DecisionReportOptions.Section.EVIDENCE);
         var sourceDetails = DecisionReportPresentation.sourceDetails(report);

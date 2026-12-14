@@ -127,7 +127,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 options.includes(DecisionReportOptions.Section.ARCHITECTURE) ? report.architecture() : null, labels);
         glossary.selectPassages(report.requirementEvidence(), report.requirement());
         var visibleTree = visibleTree(report);
-        var nodeEvidence = new DecisionNodeEvidence(report);
+        var nodeEvidence = DecisionNodeEvidence.withSeparateClaimSection(report);
         var reasonCodes = nodeEvidence.linkedReasonCodes();
         boolean hasTitlePage = options.includes(DecisionReportOptions.Section.TITLE_PAGE);
         if (hasTitlePage) renderTitlePage(html, report, labels);

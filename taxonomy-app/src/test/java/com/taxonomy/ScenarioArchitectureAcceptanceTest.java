@@ -373,6 +373,9 @@ class ScenarioArchitectureAcceptanceTest {
                 }
             }
             assertThat(graphHashes).hasSize(1);
+            var editable = request("GET", workbenchPath + "/functional-design.taxdsl", null, 200);
+            artifacts.put("functional-design.taxdsl", editable.body());
+            Files.write(output.resolve("functional-design.taxdsl"), editable.body());
             var wordHashes = new HashSet<String>();
             for (String format : List.of("html", "docx", "json")) {
                 var response = request("GET", snapshotPath + "/decision-report/" + format + "?language=en&profile=FULL", null, 200);
