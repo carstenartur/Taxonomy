@@ -1,0 +1,36 @@
+id: municipal
+version: "1.0"
+objective: "Für {{records}} einen vorhandenen Archivdienst wiederverwenden."
+lexicon:
+  records: Verwaltungsakten
+  archive: Kommunales Archiv
+promptRules:
+  reuse: "Vor einem Neubau den vorhandenen Dienst für {{records}} prüfen und Abweichungen begründen."
+reviewRules:
+  retention: "Hat die Fachstelle die Aufbewahrungsfrist für {{records}} bestätigt?"
+blocks:
+  archive:
+    title: "{{archive}}"
+    description: "Gemeinsame Ablage für {{records}}"
+    elements:
+      archive-service:
+        type: System
+        title: "{{archive}}"
+        description: "Verwaltet die Ablage für {{records}}."
+      archive-storage:
+        type: Component
+        title: Dokumentenspeicher
+        description: "Bewahrt {{records}} revisionssicher auf."
+    relations:
+      storage:
+        source: archive-service
+        type: CONTAINS
+        target: archive-storage
+        rationale: "Der Speicher gehört zum Archivdienst und übernimmt die Aufbewahrung für {{records}}."
+analysis:
+  provider: CUSTOM_OPENAI
+  modelId: kommunal/architektur
+  modelRevision: pilot-1
+  language: de
+  taxonomyRoots: [BP, UA]
+  architectureFragments: true

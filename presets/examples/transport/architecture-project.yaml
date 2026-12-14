@@ -1,0 +1,6 @@
+project: transport
+presetId: municipal
+businessText: "Die Zulassungsstelle muss Fahrzeugakten bei einem Halterwechsel archivieren können."
+overrides:
+  /lexicon/records: Fahrzeugakten
+  /reviewRules/retention: "Hat die Zulassungsstelle die Löschfrist für {{records}} freigegeben?"

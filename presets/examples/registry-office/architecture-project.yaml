@@ -1,0 +1,5 @@
+project: registry-office
+presetId: municipal
+businessText: "Das Standesamt muss abgeschlossene Personenstandsakten archivieren können."
+overrides:
+  /lexicon/records: Personenstandsakten
