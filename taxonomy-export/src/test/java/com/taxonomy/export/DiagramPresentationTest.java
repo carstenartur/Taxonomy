@@ -3,7 +3,10 @@ package com.taxonomy.export;
 import com.taxonomy.archimate.exchange.ArchiMateExchangeReader;
 import com.taxonomy.archimate.exchange.ArchiMateXmlExporter;
 import com.taxonomy.diagram.DiagramRelationMetadata;
+import com.taxonomy.dto.FragmentProposal;
 import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
@@ -42,6 +45,16 @@ class DiagramPresentationTest {
     }
 
     @Test
+    void supplementaryCodeReasonCannotReplaceTheFrozenFragmentRationale() {
+        var proposal = new com.taxonomy.diagram.DiagramNode.FragmentProposal("Original quote", "Check storage");
+        String merged = DiagramPresentation.nodeReason("Separate assessment", proposal);
+        assertThat(merged).contains("Separate assessment", "Check storage", "Original quote");
+        assertThat(DiagramPresentation.nodeReason(merged, proposal)).isEqualTo(merged);
+        assertThat(DiagramPresentation.nodeReason("Original quote", proposal))
+                .isEqualTo("Original quote\n\nCheck storage");
+    }
+
+    @Test
     void localFragmentsSurviveSelectionWithoutInventingScoresOrAiEvidence() {
         var view = new RequirementArchitectureView();
         for (String code : List.of("UA-1001", "CR-1002")) {
@@ -58,6 +71,15 @@ class DiagramPresentationTest {
         relation.setTargetCode("CR-1002");
         relation.setRelationType("REQUIRES");
         relation.setOrigin(RelationOrigin.FRAGMENT_PROPOSAL);
+        var hypothesis = new PreparedRelationGraph.Hypothesis("H-42", "UA-1001", "application-id", "CR-1002",
+                "storage-id", "REQUIRES", List.of(), List.of("condition"), "rationale", "preparation",
+                "revision", PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, "policy");
+        var proposal = new FragmentProposal("mail", "6", "app", new SourceSpan(0, 5, "email"),
+                "storage", new SourceSpan(6, 13, "archive"), hypothesis);
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
+                new DiagramRelationMetadata(null, RelationOrigin.LLM_SUPPORTED, .75, null, null, null, null,
+                        List.of(), true, proposal));
+        relation.setFragmentProposal(proposal);
         relation.setIncludedBecause("Local match");
         relation.setDerivationReason("Dependency rule");
         relation.setPresenceReason("Pending review");
@@ -74,13 +96,22 @@ class DiagramPresentationTest {
         assertThat(edge.relevanceRecorded()).isFalse();
         assertThat(edge.metadata().proposed()).isTrue();
         assertThat(edge.metadata().aiProposed()).isFalse();
+        assertThat(edge.metadata().fragmentProposal()).isEqualTo(proposal);
+        assertThat(edge.metadata().requirementEvidence()).isEmpty();
+        assertThat(DiagramPresentation.relationshipDetails(edge.metadata(), true))
+                .contains("Quellrolle app: email", "Zielrolle storage: archive", "Unbestätigte Hypothese: H-42");
+        assertThat(DiagramPresentation.relationshipReportDetails(edge.metadata(), Map.of(), false))
+                .contains("Source role app: email", "Target role storage: archive", "Unconfirmed hypothesis: H-42");
+        var connector = new VisioDiagramService().convert(graph).getPages().getFirst().getConnects().getFirst();
+        assertThat(connector.getProperties().get("taxonomy.reason").value()).contains("email", "archive", "H-42");
         assertThat(PdfSnapshotEvidence.edge(edge, Map.of(), DiagramLanguage.GERMAN))
                 .extracting(PdfSnapshotEvidence.Item::text).containsExactly("Vorschlag aus einem Architekturbaustein",
-                        "Local match", "Dependency rule", "Pending review");
+                        "mail @ 6", "email", "archive", "H-42", "Local match", "Dependency rule", "Pending review");
         assertThat(new MermaidExportService().export(graph, MermaidLabels.german()))
                 .contains("-.->", "· Bausteinvorschlag").doesNotContain("KI-Vorschlag");
         assertThat(new StructurizrExportService().export(graph))
                 .contains("Taxonomy.proposed", "Fragment proposal", "FRAGMENT_PROPOSAL", "Local role match", "Dependency rule")
+                .contains("taxonomy.provenance.fragmentProposal", "email", "archive", "H-42")
                 .doesNotContain("AI-proposed", "taxonomy.provenance.confidence", "taxonomy.relevance");
         var xml = new ArchiMateXmlExporter().export(new ArchiMateDiagramService().convert(graph));
         var reader = new ArchiMateExchangeReader();

@@ -316,8 +316,17 @@ final class ArchitectureFragmentLibrary {
                 if (found[i] == null || negated) {
                     Finding finding = negated ? Finding.NEGATED
                             : slot.polarity() && UNRESOLVED.matcher(text).find() ? Finding.UNRESOLVED : Finding.PRESENT;
-                    int left = Math.max(0, matcher.start() - 72);
-                    int right = Math.min(text.length(), matcher.end() + 72);
+                    // Retain a readable original clause when it fits. For longer clauses expand
+                    // to nearby word boundaries without splitting a UTF-16 surrogate pair.
+                    int left = text.length() <= 320 ? 0 : Math.max(0, matcher.start() - 72);
+                    int right = text.length() <= 320 ? text.length() : Math.min(text.length(), matcher.end() + 72);
+                    int floor = Math.max(0, left - 32), ceiling = Math.min(text.length(), right + 32);
+                    while (left > floor && !Character.isWhitespace(text.charAt(left - 1))) left--;
+                    while (right < ceiling && !Character.isWhitespace(text.charAt(right))) right++;
+                    if (left > 0 && Character.isLowSurrogate(text.charAt(left))) left--;
+                    if (right < text.length() && Character.isLowSurrogate(text.charAt(right))) right++;
+                    while (left < matcher.start() && Character.isWhitespace(text.charAt(left))) left++;
+                    while (right > matcher.end() && Character.isWhitespace(text.charAt(right - 1))) right--;
                     var span = new SourceSpan(sentence.start() + left, sentence.start() + right, text.substring(left, right));
                     found[i] = new Role(slot.id(), slot.required(), finding, span);
                 }

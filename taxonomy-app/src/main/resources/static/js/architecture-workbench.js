@@ -54,6 +54,15 @@
         return t('node.origin.' + origin.toLowerCase().replace(/_/g, '.'));
     }
 
+    function fragmentTitle(node) {
+        const locale = window.TaxonomyI18n?.getLocale?.() || document.documentElement?.lang || 'en';
+        const term = node.catalogueTerm;
+        // The workbench has its own origin badge. Older snapshots may only carry the export caption.
+        return (locale.toLowerCase().startsWith('de') && term?.nameDe?.trim())
+            || term?.nameEn?.trim() || term?.nameDe?.trim()
+            || node.label?.replace(/^(?:Fragment proposal|Bausteinvorschlag) · /, '') || node.id;
+    }
+
     function relationSignature(edge) {
         return edge.sourceId + '|' + edge.targetId + '|' + edge.relationType;
     }
@@ -61,6 +70,36 @@
     function fragmentReason(edge, recorded) {
         return [edge.metadata?.presenceReason || recorded?.presenceReason, edge.metadata?.derivationReason]
             .filter(Boolean).join('\n') || edge.metadata?.includedBecause;
+    }
+
+    // Frozen role matches are not AI witnesses. Only attribute quotes to the exact saved requirement and edge.
+    function fragmentEvidenceRows(edge, original, t) {
+        const proposal = edge.metadata?.fragmentProposal;
+        const hypothesis = proposal?.hypothesis;
+        const matches = span => typeof original === 'string' && Number.isInteger(span?.start)
+            && Number.isInteger(span.end) && span.start >= 0 && span.start < span.end && span.end <= original.length
+            && original.slice(span.start, span.end) === span.exactText;
+        if (edge.metadata?.origin !== 'FRAGMENT_PROPOSAL' || !hypothesis
+                || hypothesis.sourceCode !== edge.sourceId || hypothesis.targetCode !== edge.targetId
+                || hypothesis.relationType !== edge.relationType
+                || !matches(proposal.evidence) || !matches(proposal.targetEvidence)) return [];
+
+        const quote = (key, role, span) => [
+            t('workbench.ui.detail.' + key) + ' · ' + role + ' [' + span.start + ', ' + span.end + ')', span.exactText
+        ];
+        const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
+        const rows = [
+            [t('analysis.preview.reason.fragmentRole'), proposal.fragmentId + ' · ' + proposal.version],
+            quote('sourceQuote', proposal.role, proposal.evidence),
+            quote('targetQuote', proposal.targetRole, proposal.targetEvidence),
+            [t('workbench.ui.detail.catalogueHypothesis'), hypothesis.id],
+            [t('workbench.ui.detail.preparation'), hypothesis.preparationId + ' · ' + t('analysis.preview.revision', hypothesis.catalogueRevision)],
+            [t('workbench.ui.detail.reason'), content.rationale]
+        ];
+        for (const condition of content.conditions || []) rows.push([t('workbench.ui.detail.catalogueCondition'), condition]);
+        const publications = window.TaxonomyCataloguePublications?.list(hypothesis);
+        if (publications) rows.push([t('analysis.preview.publicationEvidence'), publications.lastElementChild]);
+        return rows;
     }
 
     function nodeEvidenceRows(evidence, metadata, t) {
@@ -151,6 +190,7 @@
             const metadata = (data.elements || {})[node.id] || {};
             const evidence = data.nodeEvidence?.[node.id];
             const origin = evidence?.origin ? nodeOriginLabel(evidence.origin, t) : '';
+            const label = evidence?.origin === 'FRAGMENT_PROPOSAL' ? fragmentTitle(node) : node.label;
             const reason = evidence?.rationale ?? metadata.presenceReason;
             let position = '';
             if (evidence?.origin === 'CONDITIONAL_CONTRIBUTION') position = t('workbench.ui.conditionalProposal');
@@ -160,24 +200,25 @@
             const responsibilityLabel = unit ? t('views.diagram.responsibleUnit', unit.name) : '';
             const relevance = nodeRelevanceText(node, evidence, t);
             return Object.assign({}, node, {
+                label: label,
                 layerKey: String(node.layer),
                 context: node.context === undefined ? !node.anchor : Boolean(node.context),
-                searchText: [node.id, node.label, node.type].join(' ') + (unit ? ' ' + unit.name : ''),
+                searchText: [node.id, label, node.type].join(' ') + (unit ? ' ' + unit.name : ''),
                 prefix: 'architecture',
                 className: 'architecture-node' + (node.anchor ? ' is-anchor' : ''),
                 color: color,
                 textColor: textColor,
-                ariaLabel: t('workbench.ui.nodeLabel', node.id, node.label, node.type, relevance)
+                ariaLabel: t('workbench.ui.nodeLabel', node.id, label, node.type, relevance)
                     + (origin ? ' · ' + origin : '')
                     + (unit ? ' · ' + responsibilityLabel : ''),
                 score: (node.anchor ? '★ ' : '') + relevance,
                 scoreWidth: relevanceMissing(node, evidence) ? node.width / 2 : undefined,
                 scoreFill: common.rgba(textColor, textColor === '#ffffff' ? 0.18 : 0.12),
                 titleFontSize: 13,
-                titleLines: common.wrapLabel(node.label, 32, unit ? 1 : 2),
+                titleLines: common.wrapLabel(label, 32, unit ? 1 : 2),
                 responsibleUnit: unit,
                 meta: evidence?.origin === 'FRAGMENT_PROPOSAL' ? origin : (position ? position + ' · ' + node.type : node.type),
-                tooltip: node.id + ' — ' + node.label + '\n' + node.type + '\n' + relevance
+                tooltip: node.id + ' — ' + label + '\n' + node.type + '\n' + relevance
                     + (unit ? '\n' + responsibilityLabel + '\n' + t('responsibility.source', unit.sourceId) : '')
                     + (origin ? '\n' + origin : '') + (reason ? '\n' + reason : '')
             });
@@ -499,6 +540,8 @@
                 ? translatedOrigin : window.TaxonomyI18n.formatEnum(origin)],
             [t('workbench.ui.detail.review'), window.TaxonomyI18n.formatEnum(metadata.reviewStatus)]
         ];
+        const fragmentRows = fragmentEvidenceRows(edge, projection.requirementText, t);
+        rows.push(...fragmentRows);
         const witnesses = edge.metadata?.requirementEvidence;
         let displayed = 0;
         if (Array.isArray(witnesses)) {
@@ -551,7 +594,7 @@
                 }
             });
         }
-        const allDisplayed = displayed > 0 && displayed === witnesses.length;
+        const allDisplayed = (fragmentRows.length > 0 || displayed > 0) && displayed === (witnesses?.length || 0);
         if (!allDisplayed) rows.push([t('workbench.ui.detail.reason'),
             origin === 'FRAGMENT_PROPOSAL' ? fragmentReason(edge, metadata) : metadata.presenceReason]);
         rows.push([t('workbench.ui.detail.decision'), metadata.decisionComment]);

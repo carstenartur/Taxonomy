@@ -244,7 +244,7 @@ public class DiagramProjectionService {
                     new com.taxonomy.diagram.DiagramRelationMetadata(rel.getRelationId(), rel.getOrigin(),
                             rel.getRecordedConfidence(), rel.getIncludedBecause(), rel.getDerivationReason(),
                             rel.getPresenceReason(), rel.getSeedType(), rel.getRequirementEvidence(),
-                            unscored || rel.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL)));
+                            unscored || rel.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL, rel.getFragmentProposal())));
         }
 
         return new DiagramModel(title, nodes, edges, new DiagramLayout("LR", true));

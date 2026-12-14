@@ -218,6 +218,10 @@ public class ArchitectureWorkbenchService {
             var mapping = elements.get(element.getNodeCode());
             if (mapping != null) reasons.add(mapping.presenceReason());
             reasons.removeIf(value -> value == null || value.isBlank());
+            if (element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL && element.getIncludedBecause() != null
+                    && element.getIncludedBecause().startsWith(element.getPresenceReason() + " · ")) {
+                reasons.remove(element.getPresenceReason());
+            }
             if (!reasons.isEmpty()) nodeReasons.put(element.getNodeCode(), String.join("\n\n", reasons));
             if (element.getOrigin() != null) {
                 nodeEvidence.put(element.getNodeCode(), nodeEvidence(element, sources.get(element.getNodeCode()), version.text(), reasons));

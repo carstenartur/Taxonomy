@@ -77,6 +77,18 @@ class ContinuityFragmentTest {
         }
     }
 
+    @Test void quotesShortClausesInFullAndBoundsLongContextsAtWordBoundaries() {
+        String clause = "Im Notbetrieb müssen berechtigte Nutzer eine neue Sitzung starten können, "
+                + "ohne dabei den zentralen Identitätsdienst der zuständigen Organisation in Anspruch zu nehmen.";
+        var match = find(clause, "CONTINUITY_ACCESS");
+        assertThat(match.roles()).filteredOn(r -> "signIn".equals(r.id())).singleElement()
+                .satisfies(r -> assertThat(r.evidence().exactText()).isEqualTo(clause));
+        String context = "Voraussetzung ".repeat(30);
+        var longer = find(context + clause, "CONTINUITY_ACCESS");
+        assertThat(longer.roles()).filteredOn(r -> "signIn".equals(r.id())).singleElement().satisfies(r ->
+                assertThat(r.evidence().exactText()).startsWith("Voraussetzung ").contains("Sitzung").hasSizeLessThan(320));
+    }
+
     @Test void explicitOperatingServicesBindOnlyToEvidenceAndDoNotCreateWorkflowStepsOrEdges() {
         String scope = "Für jede unterstützte Funktion sind Datenhaltung, Namensauflösung und Zeit- und Vertrauensdienste erforderlich.";
         for (String text : List.of(

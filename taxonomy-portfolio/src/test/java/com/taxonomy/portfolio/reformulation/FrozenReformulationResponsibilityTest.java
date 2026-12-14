@@ -1,9 +1,12 @@
 package com.taxonomy.portfolio.reformulation;
 
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.FragmentProposal;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
+import com.taxonomy.dto.RequirementRelationshipView;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
 import com.taxonomy.identity.StableIdentityHash;
@@ -12,6 +15,7 @@ import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.MappingOrigin;
 import com.taxonomy.portfolio.service.PortfolioJsonCodec;
 import com.taxonomy.reformulation.ReformulationBaseline;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,8 +24,25 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FrozenReformulationResponsibilityTest {
+    private static RequirementRelationshipView proposal(String source, String target, String type, String id) {
+        var relation = new RequirementRelationshipView();
+        relation.setSourceCode(source);
+        relation.setTargetCode(target);
+        relation.setRelationType(type);
+        relation.setOrigin(RelationOrigin.FRAGMENT_PROPOSAL);
+        relation.setPresenceReason("Review " + id);
+        relation.setDerivationReason("Rationale " + id);
+        relation.setIncludedBecause("Reason " + id);
+        var hypothesis = new PreparedRelationGraph.Hypothesis(id, source, "source", target, "target",
+                type, List.of(), List.of(), "Rationale " + id, "preparation", "revision", "model", "policy");
+        relation.setFragmentProposal(new FragmentProposal("example", "1", "role", new SourceSpan(0, 8, "Original"),
+                "target", new SourceSpan(9, 20, "requirement"), hypothesis));
+        return relation;
+    }
+
     @ParameterizedTest
     @CsvSource({"false,false,false", "true,false,false", "false,true,false", "false,false,true"})
     void frozenArchitectureRetainsResponsibilityAndConsistentCatalogueIdentity(boolean conflictingUuid, boolean candidate, boolean fragment) {
@@ -44,14 +65,16 @@ class FrozenReformulationResponsibilityTest {
         target.setCode("CR-2");
         target.setNameEn("Service B");
         target.setLevel(3);
-        var fallback = new com.taxonomy.dto.RequirementRelationshipView();
+        var fallback = new RequirementRelationshipView();
         fallback.setSourceCode(target.getCode());
         fallback.setTargetCode(node.getCode());
         fallback.setRelationType("SUPPORTS");
         fallback.setPropagatedRelevance(candidate || fragment ? 0 : .48);
-        if (fragment) fallback.setOrigin(RelationOrigin.FRAGMENT_PROPOSAL);
         var view = new RequirementArchitectureView();
-        view.setIncludedRelationships(List.of(fallback));
+        view.setIncludedRelationships(fragment ? List.of(
+                proposal(target.getCode(), node.getCode(), "SUPPORTS", "view-1"),
+                proposal(node.getCode(), target.getCode(), "CONSUMES", "edge-6"),
+                proposal(node.getCode(), target.getCode(), "CONSUMES", "view-3")) : List.of(fallback));
         view.setIncludedElements(List.of(element));
         var analysis = new AnalysisResult(Map.of(), List.of(node, target));
         if (candidate) analysis.setCandidateCohortSize(2);
@@ -77,7 +100,8 @@ class FrozenReformulationResponsibilityTest {
                 "sourceVersion", json.write(version),
                 "project", json.write(project)), "en", "1");
 
-        var graph = new FrozenReformulationArchitectureAssembler(json).assemble(baseline).graph();
+        var architecture = new FrozenReformulationArchitectureAssembler(json).assemble(baseline);
+        var graph = architecture.graph();
         var assigned = graph.nodes().stream().filter(n -> n.id().equals(node.getCode())).findFirst().orElseThrow();
         var service = graph.nodes().stream().filter(n -> n.id().equals(target.getCode())).findFirst().orElseThrow();
         assertEquals(1, assigned.depth());
@@ -87,13 +111,20 @@ class FrozenReformulationResponsibilityTest {
         assertEquals(fragment, service.fragmentProposal() != null);
         assertEquals(fragment ? "Fragment proposal · Service B" : "Service B", service.label());
         assertEquals(candidate ? 0 : .7, assigned.relevance());
-        assertEquals(2, graph.edges().size());
+        assertEquals(fragment ? 3 : 2, graph.edges().size());
         for (var edge : graph.edges()) {
             assertEquals(!candidate && !fragment, edge.relevanceRecorded());
             if (fragment) {
                 assertEquals(RelationOrigin.FRAGMENT_PROPOSAL, edge.metadata().origin());
                 assertEquals(true, edge.metadata().proposed());
                 assertEquals(false, edge.metadata().aiProposed());
+                assertEquals("Review " + edge.id(), edge.metadata().presenceReason());
+                assertEquals("Rationale " + edge.id(), edge.metadata().derivationReason());
+                assertEquals("Reason " + edge.id(), edge.metadata().includedBecause());
+                assertEquals(edge.id(), edge.metadata().fragmentProposal().hypothesis().id());
+                assertEquals("requirement", edge.metadata().fragmentProposal().targetEvidence().exactText());
+                assertTrue(architecture.relationDetails().stream().anyMatch(explanation ->
+                        explanation.contains("Rationale " + edge.id()) && explanation.contains("Reason " + edge.id())));
             }
         }
         assertEquals(candidate || fragment ? 0 : .48, graph.edges().stream().filter(e -> e.relationType().equals("SUPPORTS"))

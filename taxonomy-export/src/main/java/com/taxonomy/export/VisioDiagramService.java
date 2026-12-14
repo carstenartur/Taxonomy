@@ -192,6 +192,12 @@ public class VisioDiagramService {
                 if (edge.relevanceRecorded()) values.put("taxonomy.relevance", VisioProperty.number(edge.relevance()));
                 if (edge.relationCategory() != null) values.put("taxonomy.relationCategory", VisioProperty.text(edge.relationCategory()));
                 addProvenance(values, edge.metadata());
+                if (edge.metadata() != null && edge.metadata().fragmentProposal() != null) {
+                    var details = DiagramPresentation.fragmentDetails(edge.metadata(), german).stream()
+                            .map(DiagramPresentation.FragmentDetail::line).collect(java.util.stream.Collectors.joining("\n"));
+                    values.merge("taxonomy.reason", VisioProperty.text(details),
+                            (existing, added) -> VisioProperty.text(existing.value() + "\n" + added.value()));
+                }
                 page.getConnects().add(connector);
             }
         }

@@ -734,7 +734,8 @@ public final class ArchitectureReportTextRenderer {
         var metadata = new com.taxonomy.diagram.DiagramRelationMetadata(relation.getRelationId(),
                 relation.getOrigin(), relation.getRecordedConfidence(), relation.getIncludedBecause(),
                 relation.getDerivationReason(), relation.getPresenceReason(), relation.getSeedType(),
-                relation.getRequirementEvidence());
+                relation.getRequirementEvidence(), relation.getOrigin() == com.taxonomy.dto.RelationOrigin.FRAGMENT_PROPOSAL,
+                relation.getFragmentProposal());
         return String.join("; ", com.taxonomy.export.DiagramPresentation.relationshipDetails(metadata, labels.german()));
     }
 

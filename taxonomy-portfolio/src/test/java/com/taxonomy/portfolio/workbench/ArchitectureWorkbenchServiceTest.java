@@ -243,6 +243,16 @@ class ArchitectureWorkbenchServiceTest {
     }
 
     @Test
+    void rendersTheProposalHeadingOnlyOnceWhenTheQuotationAlreadyIncludesIt() {
+        var snapshot = fragmentSnapshot();
+        var element = snapshot.analysis().getArchitectureView().getIncludedElements().getFirst();
+        element.setIncludedBecause(element.getPresenceReason() + " · " + version().text());
+        prepareSnapshot(snapshot);
+        var loaded = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        assertThat(loaded.nodeEvidence().get(element.getNodeCode()).rationale()).isEqualTo(element.getIncludedBecause());
+    }
+
+    @Test
     void refusesToReopenFragmentProposalsOutsideTheFrozenSelection() {
         var snapshot = fragmentSnapshot();
         var analysis = snapshot.analysis();

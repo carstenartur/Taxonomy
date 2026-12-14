@@ -4,7 +4,6 @@ import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dto.*;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Role;
 import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
-import com.taxonomy.relations.service.AdmittedRelationRules;
 import java.util.*;
 
 /** Project local options only. Never infer a connector from co-occurrence or a requirement score. */
@@ -104,10 +103,10 @@ final class FragmentArchitectureProjection {
                 && uuids.get(target.code()).equalsIgnoreCase(h.targetUuid())
                 && h.id() != null && !h.id().isBlank() && h.rationale() != null && !h.rationale().isBlank()
                 && !h.evidence().isEmpty() && h.relationType() != null && !source.code().equals(target.code())
+                // usesFragments already excludes ADMBw. Apply the frozen C3 selection and
+                // exclusions directly, including on a cluster completion thread without a profile.
                 && !model.excludedRelationTypes().contains(h.relationType())
-                && CatalogueDefinition.standard().allows(source.root(), h.relationType(), target.root())
-                && AdmittedRelationRules.allowsArchitectureRelation(source.code(), source.root(), h.relationType(),
-                        target.code(), target.root());
+                && CatalogueDefinition.standard().allows(source.root(), h.relationType(), target.root());
     }
 
     private static RequirementElementView element(Option o, boolean de) {

@@ -116,9 +116,33 @@ public final class DiagramPresentation {
     }
 
     public static String nodeReason(String recorded, DiagramNode.FragmentProposal proposal) {
-        if (proposal == null || recorded != null && !recorded.isBlank()) return recorded;
-        return java.util.stream.Stream.of(proposal.presenceReason(), proposal.includedBecause())
-                .filter(s -> s != null && !s.isBlank()).distinct().collect(Collectors.joining("\n\n"));
+        if (proposal == null) return recorded;
+        // A workbench reason can already contain the complete frozen paragraphs.
+        var reasons = new java.util.LinkedHashSet<String>();
+        if (recorded != null && !recorded.isBlank()) reasons.add(recorded);
+        String framed = "\n\n" + Objects.toString(recorded, "") + "\n\n";
+        for (var reason : new String[]{proposal.presenceReason(), proposal.includedBecause()}) {
+            if (reason != null && !reason.isBlank() && !framed.contains("\n\n" + reason + "\n\n")) reasons.add(reason);
+        }
+        return String.join("\n\n", reasons);
+    }
+
+    record FragmentDetail(String label, String text, boolean quotation) {
+        String line() { return label + ": " + text; }
+    }
+
+    /** Role quotations justify the candidates. The link between them remains a hypothesis. */
+    static List<FragmentDetail> fragmentDetails(DiagramRelationMetadata metadata, boolean german) {
+        var proposal = metadata.fragmentProposal();
+        if (proposal == null) return List.of();
+        var result = new ArrayList<FragmentDetail>();
+        result.add(new FragmentDetail(german ? "Baustein" : "Fragment", proposal.fragmentId() + " @ " + proposal.version(), false));
+        result.add(new FragmentDetail((german ? "Quellrolle " : "Source role ") + proposal.role(), proposal.evidence().exactText(), true));
+        if (proposal.hypothesis() != null) {
+            result.add(new FragmentDetail((german ? "Zielrolle " : "Target role ") + proposal.targetRole(), proposal.targetEvidence().exactText(), true));
+            result.add(new FragmentDetail(german ? "Unbestätigte Hypothese" : "Unconfirmed hypothesis", proposal.hypothesis().id(), false));
+        }
+        return result;
     }
 
     public static String relationshipStatus(DiagramRelationMetadata metadata) {
@@ -154,6 +178,7 @@ public final class DiagramPresentation {
         if (metadata.includedBecause() != null) lines.add((german ? "Aufgenommen weil: " : "Included because: ") + metadata.includedBecause());
         if (metadata.derivationReason() != null) lines.add((german ? "Herleitungsbegründung: " : "Derivation reason: ") + metadata.derivationReason());
         if (metadata.presenceReason() != null) lines.add((german ? "Begründung der Aufnahme: " : "Presence reason: ") + metadata.presenceReason());
+        fragmentDetails(metadata, german).forEach(item -> lines.add(item.line()));
         if (metadata.requirementEvidence().size() > 1) {
             addScopedEvidence(lines, metadata.requirementEvidence(), german);
             return List.copyOf(lines);
@@ -228,6 +253,7 @@ public final class DiagramPresentation {
                 } : metadata.seedType().name();
                 lines.add((german ? "Ausgangstyp: " : "Seed type: ") + seed);
             }
+            fragmentDetails(metadata, german).forEach(item -> lines.add(item.line()));
             var scopes = metadata.requirementEvidence();
             generatedSummaries = scopes.stream().filter(edge -> edge.evidence() != null
                             && edge.evidence().outcome() == Outcome.VERIFIED

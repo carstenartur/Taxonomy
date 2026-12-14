@@ -221,6 +221,8 @@ final class PdfSnapshotEvidence {
                 case FRAMEWORK_SEED -> lang.text("Architecture framework", "Architekturrahmenwerk");
                 case SOURCE_DERIVED -> lang.text("Source document", "Quelldokument");
             });
+            DiagramPresentation.fragmentDetails(metadata, lang.german())
+                    .forEach(item -> out.add(new Item(item.label(), item.text(), item.quotation())));
             var witnesses = metadata.requirementEvidence();
             for (int i = 0; i < witnesses.size(); i++) {
                 var w = witnesses.get(i);

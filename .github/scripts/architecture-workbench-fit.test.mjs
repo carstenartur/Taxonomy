@@ -58,6 +58,57 @@ test('fragment proposals in a frozen scene retain their conditions without claim
     assert.equal(JSON.stringify(data), before);
 });
 
+for (const [locale, title] of [['de-DE', 'Authentisierungsdienste'], ['en', 'Authentication Services']]) {
+    test(locale + ' fragment cards, inspector titles and search use one localized catalogue name', () => {
+        const catalogueTerm = {nameDe: 'Authentisierungsdienste', nameEn: 'Authentication Services'};
+        const label = 'Fragment proposal · Authentication Services';
+        const data = projection([node('CR-1006', {label, catalogueTerm}), node('legacy', {label}), node('manual', {label, catalogueTerm})]);
+        data.nodeEvidence = {'CR-1006': {origin: 'FRAGMENT_PROPOSAL'}, legacy: {origin: 'FRAGMENT_PROPOSAL'}};
+        const sandbox = vm.createContext({window: {TaxonomyArchitectureDiagram: shared,
+            TaxonomyI18n: {t: context.window.TaxonomyI18n.t, getLocale: () => locale}}, document: context.document});
+        vm.runInContext(snapshotSource, sandbox);
+        const [card, legacy, manual] = sandbox.window.TaxonomyArchitectureSnapshot.prepareScene(data).nodes;
+        assert.equal(card.label, title);
+        assert.equal(card.titleLines.join(' '), title);
+        assert.equal(card.meta, 'node.origin.fragment.proposal');
+        for (const value of [card.searchText, card.ariaLabel, card.tooltip]) {
+            assert.ok(value.includes(title), value);
+            assert.doesNotMatch(value, /Fragment proposal ·|Bausteinvorschlag ·/);
+        }
+        assert.equal(legacy.label, catalogueTerm.nameEn);
+        assert.equal(manual.label, label);
+        assert.equal(data.scene.nodes[0].label, label);
+    });
+}
+
+test('fragment inspector binds both exact UTF-16 passages and the prepared hypothesis to their directed edge', () => {
+    const original = '📨 <Desk> → Mail';
+    const hypothesis = {id: 'H-1', preparationId: 'P-2', catalogueRevision: 'R-3',
+        sourceCode: 'A', targetCode: 'B', relationType: 'USES', rationale: 'Dienst', conditions: ['Mandant prüfen', 'Vertrag prüfen'],
+        english: {rationale: 'Shared service', conditions: ['Check tenant', 'Check contract']}};
+    const fragmentProposal = {fragmentId: 'workplace', version: 'v6', role: 'reader', targetRole: 'sender',
+        evidence: {start: 2, end: 9, exactText: ' <Desk>'}, targetEvidence: {start: 12, end: 16, exactText: 'Mail'}, hypothesis};
+    const edge = {sourceId: 'A', targetId: 'B', relationType: 'USES', metadata: {origin: 'FRAGMENT_PROPOSAL', fragmentProposal}};
+    const sandbox = vm.createContext({window: {TaxonomyContentLanguage: {preparedText: h => h.english}},
+        document: {getElementById: () => null}});
+    vm.runInContext(snapshotSource.replace('window.TaxonomyArchitectureSnapshot=', 'window.rows = fragmentEvidenceRows; window.TaxonomyArchitectureSnapshot='), sandbox);
+    const rows = (value, text = original) => Array.from(sandbox.window.rows(value, text, context.window.TaxonomyI18n.t), pair => Array.from(pair));
+    assert.deepEqual(rows(edge), [
+        ['analysis.preview.reason.fragmentRole', 'workplace · v6'],
+        ['workbench.ui.detail.sourceQuote · reader [2, 9)', ' <Desk>'],
+        ['workbench.ui.detail.targetQuote · sender [12, 16)', 'Mail'],
+        ['workbench.ui.detail.catalogueHypothesis', 'H-1'],
+        ['workbench.ui.detail.preparation', 'P-2 · analysis.preview.revision:R-3'],
+        ['workbench.ui.detail.reason', 'Shared service'],
+        ['workbench.ui.detail.catalogueCondition', 'Check tenant'],
+        ['workbench.ui.detail.catalogueCondition', 'Check contract']
+    ]);
+    assert.deepEqual(rows(edge, original.replace('Mail', 'News')), []);
+    assert.deepEqual(rows({...edge, sourceId: 'B', targetId: 'A'}), []);
+    assert.deepEqual(rows({...edge, metadata: {...edge.metadata, origin: 'LLM_SUPPORTED'}}), []);
+    assert.deepEqual(rows({...edge, metadata: {origin: 'FRAGMENT_PROPOSAL'}}), []);
+});
+
 test('conditional node details preserve their quoted role and condition independently of an action', () => {
     const data = projection([node('reader'), node('isolated')]);
     data.elements.reader = { mappingOrigin: 'PROPAGATED', presenceReason: 'Historical flattened summary.',

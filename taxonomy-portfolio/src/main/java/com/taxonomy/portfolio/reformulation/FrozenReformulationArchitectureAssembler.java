@@ -110,41 +110,51 @@ final class FrozenReformulationArchitectureAssembler {
         var edges = new ArrayList<DiagramEdge>();
         var edgeIds = new HashSet<String>();
         var relationDetails = new ArrayList<String>();
+        record Direction(String source, String target, String type, boolean fragment) {}
+        var saved = view == null || view.getIncludedRelationships() == null
+                ? List.<RequirementRelationshipView>of() : view.getIncludedRelationships();
+        // Consume only one saved occurrence per indexed mapping. Preserve direction, provenance
+        // and original ordinals even when parallel edges have different explanations.
+        var pending = new HashMap<Direction, ArrayDeque<Integer>>();
+        var matched = new BitSet();
+        for (int i = 0; i < saved.size(); i++) {
+            var relation = saved.get(i);
+            var key = new Direction(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType(),
+                    relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL);
+            pending.computeIfAbsent(key, ignored -> new ArrayDeque<>()).add(i);
+        }
         for (var relation : relations) {
             check(relation.id() != null && relation.id() > 0 && baseline.snapshotId().equals(relation.snapshotId()),
                     "Invalid frozen relation mapping identity");
+            var key = new Direction(relation.sourceCode(), relation.targetCode(), relation.relationType(),
+                    RelationOrigin.FRAGMENT_PROPOSAL.name().equals(relation.relationOrigin()));
+            var occurrences = pending.get(key);
+            Integer index = occurrences == null ? null : occurrences.poll();
+            if (index != null) matched.set(index);
             addEdge(edges, edgeIds, nodeIds, "edge-" + relation.id(), relation.sourceCode(), relation.targetCode(),
                     relation.relationType(), relation.relevance(), relation.relationCategory(), candidate,
-                    RelationOrigin.FRAGMENT_PROPOSAL.name().equals(relation.relationOrigin()), relation.presenceReason());
+                    key.fragment(), relation.presenceReason(), index == null ? null : saved.get(index));
             relationDetails.add("edge-" + relation.id() + " · " + relation.sourceCode() + " → " + relation.targetCode()
                     + " · " + relation.relationType() + " · " + Objects.toString(relation.presenceReason(), "")
                     + " · " + relation.reviewStatus());
         }
-        if (view != null && view.getIncludedRelationships() != null) {
-            record Direction(String source, String target, String type, boolean fragment) {}
-            var represented = new HashMap<Direction, Integer>();
-            for (var relation : relations) represented.merge(new Direction(relation.sourceCode(),
-                    relation.targetCode(), relation.relationType(), RelationOrigin.FRAGMENT_PROPOSAL.name().equals(relation.relationOrigin())), 1, Integer::sum);
-            int ordinal = 0;
-            for (var relation : view.getIncludedRelationships()) {
-                String id = "view-" + (++ordinal);
-                var direction = new Direction(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType(),
-                        relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL);
-                int matchingMappings = represented.getOrDefault(direction, 0);
-                // One projection occurrence accounts for one physical mapping occurrence. Do not
-                // erase parallel relations or conflate reverse directions; retain unmatched views.
-                if (matchingMappings > 0) {
-                    represented.put(direction, matchingMappings - 1);
-                    relationDetails.add(id + " · matching saved mapping projection · "
-                            + Objects.toString(relation.getPresenceReason(), ""));
-                    continue;
-                }
-                addEdge(edges, edgeIds, nodeIds, id, relation.getSourceCode(), relation.getTargetCode(),
-                        relation.getRelationType(), relation.getPropagatedRelevance(), relation.getRelationCategory(), candidate,
-                        direction.fragment(), relation.getPresenceReason());
-                relationDetails.add(id + " · " + relation.getSourceCode() + " → " + relation.getTargetCode()
-                        + " · " + relation.getRelationType() + " · " + Objects.toString(relation.getPresenceReason(), ""));
+        for (int i = 0; i < saved.size(); i++) {
+            var relation = saved.get(i);
+            String id = "view-" + (i + 1);
+            boolean fragment = relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL;
+            String explanation = fragment
+                    ? java.util.stream.Stream.of(relation.getPresenceReason(), relation.getDerivationReason(), relation.getIncludedBecause())
+                        .filter(FrozenReformulationArchitectureAssembler::present).distinct().collect(java.util.stream.Collectors.joining(" · "))
+                    : Objects.toString(relation.getPresenceReason(), "");
+            if (matched.get(i)) {
+                relationDetails.add(id + " · matching saved mapping projection · " + explanation);
+                continue;
             }
+            addEdge(edges, edgeIds, nodeIds, id, relation.getSourceCode(), relation.getTargetCode(),
+                    relation.getRelationType(), relation.getPropagatedRelevance(), relation.getRelationCategory(), candidate,
+                    fragment, relation.getPresenceReason(), relation);
+            relationDetails.add(id + " · " + relation.getSourceCode() + " → " + relation.getTargetCode()
+                    + " · " + relation.getRelationType() + " · " + explanation);
         }
         var gaps = new ArrayList<String>();
         if (detail.gapAnalysis() != null) {
@@ -200,11 +210,14 @@ final class FrozenReformulationArchitectureAssembler {
     }
     private static void addEdge(List<DiagramEdge> edges, Set<String> ids, Set<String> nodes, String id,
             String source, String target, String type, double relevance, String category, boolean unscored,
-            boolean fragment, String presenceReason) {
+            boolean fragment, String presenceReason, RequirementRelationshipView saved) {
         check(ids.add(id) && present(source) && present(target) && nodes.contains(source) && nodes.contains(target)
                 && present(type), "Invalid directed frozen relation " + id);
         var metadata = fragment
-                ? new DiagramRelationMetadata(null, RelationOrigin.FRAGMENT_PROPOSAL, null, null, null, presenceReason, null, List.of(), true)
+                ? new DiagramRelationMetadata(null, RelationOrigin.FRAGMENT_PROPOSAL, null,
+                        saved == null ? null : saved.getIncludedBecause(), saved == null ? null : saved.getDerivationReason(),
+                        saved != null && present(saved.getPresenceReason()) ? saved.getPresenceReason() : presenceReason,
+                        null, List.of(), true, saved == null ? null : saved.getFragmentProposal())
                 : unscored ? DiagramRelationMetadata.unscored() : null;
         edges.add(new DiagramEdge(id, source, target, type, fragment ? 0.0 : relevance, category, metadata));
     }
