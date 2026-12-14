@@ -21,6 +21,25 @@ public class FunctionalDesignAnalysis {
     private static final java.util.regex.Pattern DENIED = java.util.regex.Pattern.compile(
             "(?iu)\\b(?:must not|shall not|may not|cannot|must never|is forbidden to|is prohibited from|"
             + "d(?:arf|ürfen)\\b[^;.!?]{0,100}?\\b(?:nicht|nie|niemals|kein(?:e|en|em|er|es)?))\\b");
+    // A deliverable can specify behaviour without performing it. Neither a generic "model"
+    // nor a component name alone distinguishes a document from an operational system.
+    private static final java.util.regex.Pattern DESIGN_DOCUMENT = java.util.regex.Pattern.compile(
+            "(?iuU)(?:(?:the|an?|this|der|das|die|ein|eine|dieser|dieses|diese)\\s+)?"
+            + "(?:proposal|specification|diagram|(?:architecture|architectural|design)\\s+(?:proposal|document|diagram|model|specification)"
+            + "|(?:Architektur|Entwurfs)?(?:vorschlag|spezifikation|diagramm)|Architektur(?:modell|entwurf|beschreibung)|Entwurf|Entwurfsmodell)");
+    private static final java.util.regex.Pattern DOCUMENTATION_DUTY = java.util.regex.Pattern.compile(
+            "(?iuU)\\s+(?:(?:must|shall|should)\\s+(?:describe|document|list|show|depict|specify|identify|include|represent)\\b"
+            + "|(?:muss|soll)\\s+[^;.!?\\n]{0,800}?\\b(?:beschreiben|dokumentieren|auflisten|ausweisen|abbilden|darstellen|"
+            + "aufführen|benennen|enthalten|spezifizieren|vorsehen)\\b(?=\\s*(?:[;.!?]|$)))");
+
+    private static boolean documentationOnly(Step step) {
+        if (step.kind() != RequirementDuty.Kind.FUNCTION || !DESIGN_DOCUMENT.matcher(step.actor()).matches()) return false;
+        String source = step.source().exactText();
+        int at = source.indexOf(step.actor());
+        return at >= 0 && at == source.lastIndexOf(step.actor()) && (at == 0 || Character.isWhitespace(source.charAt(at - 1)))
+                && DOCUMENTATION_DUTY.matcher(source).region(at + step.actor().length(), source.length()).lookingAt();
+    }
+
     private static final int PASSAGES_PER_CALL = 6, MAX_CALLS = 12, MAX_STEPS = 160;
     private static final String INSTRUCTIONS = """
             functional_design_v1: propose logical behaviour from the numbered ORIGINAL passages only.
@@ -335,6 +354,7 @@ public class FunctionalDesignAnalysis {
         final List<SourceSpan> spans;
         final Set<Integer> assessed = new HashSet<>();
         final Set<Integer> unavailable = new HashSet<>();
+        final Set<Integer> documentReviews = new HashSet<>();
         final Set<SourceSpan> unresolved = new HashSet<>();
         final Map<String,Step> steps = new LinkedHashMap<>();
         final Set<Transfer> transfers = new LinkedHashSet<>();
@@ -349,6 +369,7 @@ public class FunctionalDesignAnalysis {
         Draft(Draft previous) {
             this(previous.original, previous.language, previous.spans);
             assessed.addAll(previous.assessed); unavailable.addAll(previous.unavailable); unresolved.addAll(previous.unresolved);
+            documentReviews.addAll(previous.documentReviews);
             steps.putAll(previous.steps); transfers.addAll(previous.transfers); gaps.addAll(previous.gaps);
             clarifications.addAll(previous.clarifications);
             nextId = previous.nextId;
@@ -398,6 +419,8 @@ public class FunctionalDesignAnalysis {
             if (previous == null || !previous.matches(original)) return;
             for (var step : previous.steps()) {
                 steps.put(step.id(), step);
+                // Preserve accepted history, but never infer a new handoff from such a step.
+                if (documentationOnly(step)) unresolved.add(step.source());
                 if (step.id().matches("S[1-9][0-9]{0,4}")) nextId = Math.max(nextId, Integer.parseInt(step.id().substring(1)) + 1);
             }
             transfers.addAll(previous.transfers());
@@ -421,7 +444,9 @@ public class FunctionalDesignAnalysis {
         String nextId() { while (steps.containsKey("S" + nextId)) nextId++; return "S" + nextId; }
 
         boolean needsReview(int index) {
-            return !assessed.contains(index)
+            // A replayed answer may predate actor validation. Leave it open without silently
+            // budgeting another request. Explicitly pending packets still follow their retry path.
+            return !assessed.contains(index) && !documentReviews.contains(index)
                     && (!AnalysisCheckpointSession.skipRetainedFunctionalClarifications()
                     || clarifications.stream().noneMatch(c -> c.source().equals(spans.get(index))));
         }
@@ -472,6 +497,11 @@ public class FunctionalDesignAnalysis {
                         throw new IllegalArgumentException("Duplicate step in retained packet");
                     }
                     if (replay && step.equals(steps.get(id))) { assessed.add(n); reviewed.add(n); continue; }
+                    if (documentationOnly(step)) {
+                        ambiguousIds.add(id);
+                        documentGap(n);
+                        continue;
+                    }
                     if (steps.size() >= MAX_STEPS) {
                         gaps.add(text("The step limit was reached. Review the remaining passages separately.",
                                 "Die Höchstzahl an Schritten ist erreicht. Bitte weitere Textstellen getrennt prüfen."));
@@ -508,7 +538,8 @@ public class FunctionalDesignAnalysis {
                     var link = new Transfer(fromId, toId, field(entry,"object"), state, source, field(entry,"reference"),
                             new Derivation(Origin.MODEL));
                     if (!ambiguousIds.contains(link.fromStep()) && !ambiguousIds.contains(link.toStep())
-                            && link.connects(from, to) && !competingAntecedent(link,from,to)) {
+                            && link.connects(from, to) && (replay && transfers.contains(link) || !documentationOnly(from) && !documentationOnly(to))
+                            && !competingAntecedent(link,from,to)) {
                         if (transfers.stream().noneMatch(t -> t.fromStep().equals(fromId) && t.toStep().equals(toId)))
                             transfers.add(link);
                     } else incomplete(n);
@@ -573,6 +604,13 @@ public class FunctionalDesignAnalysis {
             }
         }
 
+        void documentGap(int index) {
+            documentReviews.add(index);
+            unresolved.add(spans.get(index));
+            gaps.add(text("Review the documentation obligation separately from operational behaviour in passage ",
+                    "Dokumentationspflicht und ausführbare Funktion getrennt prüfen in Passage ") + (index + 1));
+        }
+
         void incomplete(int index) {
             unresolved.add(spans.get(index));
             gaps.add(text("An ungrounded proposal was omitted for passage ", "Ein nicht zuordenbarer Vorschlag wurde ausgelassen für Passage ") + (index + 1));
@@ -603,6 +641,7 @@ public class FunctionalDesignAnalysis {
                             && step.actor().equals(duty.actor()) && step.object().equals(duty.object())
                             && step.condition().equals(duty.condition()) && step.action().equals(quote.exactText()))) break;
                     var step = new Step(nextId(),duty.actor(),"",quote.exactText(),duty.object(),"","",duty.condition(),duty.kind(),span,new Derivation(Origin.DUTY));
+                    if (documentationOnly(step)) { documentGap(n); continue; }
                     if (!preservesPolarity(step)) continue;
                     steps.put(step.id(),step);
                     break;
