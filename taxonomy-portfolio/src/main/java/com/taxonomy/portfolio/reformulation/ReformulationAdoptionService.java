@@ -64,32 +64,11 @@ public class ReformulationAdoptionService {
         return new Preview(data,hash);
     }
     static Set<String> rejectedOutsideText(List<Statement> statements, String finalText) {
-        String normalizedText = normalizedWords(finalText);
-        var removed = new HashSet<String>();
-        var seen = new HashSet<String>();
-        var ambiguous = new HashSet<String>();
-        for (var statement : statements) {
-            if (!seen.add(statement.id())) ambiguous.add(statement.id());
-            if (!"REJECTED".equals(statement.reviewState())) continue;
-            String words = normalizedWords(statement.wording());
-            if (!words.isBlank() && !normalizedText.contains(words)) removed.add(statement.id());
-        }
-        removed.removeAll(ambiguous);
-        return Set.copyOf(removed);
-    }
-
-    private static String normalizedWords(String value) {
-        return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ").strip();
+        return ValidationReport.rejectedOutsideText(statements, finalText);
     }
 
     static boolean historical(ValidationReport.Finding finding, Set<String> removed) {
-        if (finding.statementIds().isEmpty() || !removed.containsAll(finding.statementIds())) return false;
-        return switch (finding.kind()) {
-            case SEMANTIC_REVIEW -> Set.of("MODEL_DRAFT_REVIEW", "UNCONFIRMED_ADDITION").contains(finding.code());
-            case CONFLICT -> "STATEMENT_TEXT_CONFLICT".equals(finding.code());
-            default -> false;
-        };
+        return ValidationReport.historical(finding, removed);
     }
 
     @Transactional(readOnly=true)

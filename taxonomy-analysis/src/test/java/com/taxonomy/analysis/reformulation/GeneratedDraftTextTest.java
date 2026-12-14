@@ -43,6 +43,27 @@ class GeneratedDraftTextTest {
     }
 
     @Test
+    void regeneratedWordingOmitsOnlyHistoricalConflictsOverAbsentRejectedStatements() {
+        var rejected = new Statement("gone", "Store device location.", List.of(), Statement.Provenance.MODEL_ADDITION,
+                List.of(), List.of(), null, Statement.EditingOrigin.HUMAN, "REJECTED");
+        var old = new ValidationReport.Finding(ValidationReport.Kind.CONFLICT, "STATEMENT_TEXT_CONFLICT",
+                "The old draft retained the statement.", List.of("gone"), List.of());
+        var mixed = new ValidationReport.Finding(ValidationReport.Kind.CONFLICT, "STATEMENT_TEXT_CONFLICT",
+                "Another statement remains active.", List.of("gone", "other"), List.of());
+        var other = new ValidationReport.Finding(ValidationReport.Kind.CONFLICT, "REJECTED_ADDITION_REINTRODUCED",
+                "Review a repeated proposal.", List.of("gone"), List.of());
+        var baseline = fixture("Record hours.").baseline();
+
+        var text = GeneratedDraftText.render(baseline, List.of(rejected), List.of(), List.of(), List.of(old, mixed, other));
+
+        assertThat(text).contains(mixed.message(), other.message()).doesNotContain(old.message(), rejected.wording());
+        assertThat(GeneratedDraftText.render(fixture("STORE device  location!").baseline(),
+                List.of(rejected), List.of(), List.of(), List.of(old))).contains(old.message());
+        assertThat(GeneratedDraftText.render(baseline, List.of(rejected, rejected),
+                List.of(), List.of(), List.of(old))).contains(old.message());
+    }
+
+    @Test
     void draftKeepsHumanApprovedUnreviewedAndConditionalWordingAndDecisionEvidence() {
         var fixture = fixture(SOURCE);
         String shared = "Optional reporting uses the recorded role.";

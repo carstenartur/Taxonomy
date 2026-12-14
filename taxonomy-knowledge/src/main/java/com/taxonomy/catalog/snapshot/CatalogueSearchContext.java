@@ -30,9 +30,13 @@ final class CatalogueSearchContext {
     private static final Pattern DEPENDENCY_CONDITION = Pattern.compile("(?iuU)\\b(?:without|ohne)\\b");
     private static final Pattern UNAVAILABLE = Pattern.compile(
             "(?iuU)\\b(?:unavailable|outage|offline|ausgefallen|ausfall|nicht\\s+(?:erreichbar|verfügbar))\\b");
+    // @ stands for exactly the matched cue. Keep the negation attached to its own predicate.
     private static final Pattern PROHIBITED_USE = Pattern.compile(
-            "(?iuU)(?:(?:must|shall) (?:not|never) be (?:used|employed|deployed)"
-            + "|(?:darf|dürfen) (?:nicht|nie|niemals) (?:verwendet|eingesetzt|genutzt|benutzt) werden)");
+            "(?:@ (?:must|shall) (?:not|never) be (?:used|employed|deployed)"
+            + "|@ (?:darf|dürfen) (?:nicht|nie|niemals) (?:verwendet|eingesetzt|genutzt|benutzt) werden"
+            + "|\\b(?:must|shall) (?:not|never) (?:use|employ|deploy)(?: (?:the|a|an|any))? @"
+            + "|\\b(?:darf|dürfen) (?:kein(?:en|e|em|er|es)? @|(?:nicht|nie|niemals) (?:(?:den|die|das) )?@"
+            + "|(?:(?:den|die|das) )?@ (?:nicht|nie|niemals)) (?:verwenden|einsetzen|nutzen|benutzen))$");
     private static final Set<String> TECHNICAL_ROOTS = Set.of("UA", "CR", "CI", "CO");
     // Only an unqualified, independent scope statement can turn off technical suggestions.
     private static final Pattern NO_SYSTEM = Pattern.compile(
@@ -158,20 +162,29 @@ final class CatalogueSearchContext {
                 if (cue.exclusion()) {
                     negative.add(cue.code());
                     (cue.unavailable() ? outages : prohibited).add(cue.code());
+                } else if (asserted && prohibitedUse(tokens, i, end)) {
+                    negative.add(cue.code());
+                    prohibited.add(cue.code());
                 } else {
                     positive.add(cue.code());
-                    // Bind a direct use prohibition to this named subject. Additional guards or
-                    // objects after the predicate are not an unconditional exclusion of its class.
-                    if (asserted && tokens.size() - end == 4
-                            && PROHIBITED_USE.matcher(String.join(" ", tokens.subList(end, tokens.size()))).matches()) {
-                        negative.add(cue.code());
-                        prohibited.add(cue.code());
-                    }
                 }
             }
         }
         outages.removeAll(prohibited);
         return new Matches(positive, negative, outages);
+    }
+
+    private static boolean prohibitedUse(List<String> tokens, int start, int end) {
+        // The longest direct predicate has four words on either side. A trailing guard
+        // ("must not use chat without ...") is not a categorical ban on the application.
+        int stop = end;
+        while (stop < tokens.size() && !Set.of("and", "und").contains(tokens.get(stop))) {
+            if (stop - end == 4) return false;
+            stop++;
+        }
+        String before = String.join(" ", tokens.subList(Math.max(0, start - 4), start));
+        String after = String.join(" ", tokens.subList(end, stop));
+        return PROHIBITED_USE.matcher(before + " @" + (after.isEmpty() ? "" : " " + after)).find();
     }
 
     private Set<String> replacements(String clause, Set<String> outages) {

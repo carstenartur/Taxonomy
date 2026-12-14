@@ -194,6 +194,23 @@ class ProductDemoReplayTest {
         assertThat(gateway).isNotInstanceOf(OpenAiCompatibleGateway.class).isNotInstanceOf(GeminiGateway.class);
     }
 
+    @Test void functionalReplayRejectsOtherIterationsAndUnrecognizedSources() {
+        var r0 = new DemoReplyBook(scenario, "R0");
+        var r1 = new DemoReplyBook(scenario, "R1");
+        String prefix = "functional_design_v1: propose logical behaviour\nINPUT\n";
+        String original = prefix + JSON.writeValueAsString(Map.of("language", "de", "nextStepId", "S1",
+                "sourceSha256", com.taxonomy.identity.StableIdentityHash.sha256(scenario.r0Text()),
+                "passages", Map.of("1", scenario.r0Text())));
+        assertThat(JSON.readTree(r0.reply(original)).at("/steps/0/object").asString()).isEqualTo("Arbeitszeiterfassung");
+        assertThatThrownBy(() -> r1.reply(original)).hasMessageContaining("ITERATION_MISMATCH");
+        String rejected = scenario.demoReviews().getFirst().wording();
+        String other = prefix + JSON.writeValueAsString(Map.of("language", "de", "nextStepId", "S2",
+                "sourceSha256", com.taxonomy.identity.StableIdentityHash.sha256(scenario.r0Text() + "\n" + rejected),
+                "contextPassages", Map.of("1", scenario.r0Text()), "passages", Map.of("2", rejected)));
+        assertThatThrownBy(() -> r0.reply(other)).hasMessageContaining("ITERATION_MISMATCH");
+        assertThatThrownBy(() -> r1.reply(other)).hasMessageContaining("MISSING_REPLY");
+    }
+
     @Test void iterationBindingRejectsTheOtherRequirementVersion() {
         var r1 = new DemoReplyBook(scenario, "R1");
         assertThatThrownBy(() -> r1.reply(scoringPrompt(true, scenario.r0Text(), 0, "UA")))

@@ -193,6 +193,7 @@ class ProductDemoEndToEndTest {
                 a0.items().getFirst().snapshotId(), USER, context).analysis().getWarnings()).isEqualTo(AnalysisStatus.PARTIAL);
         String a0Snapshot = a0.items().getFirst().snapshotId();
         var a0Evidence = analyses.getSnapshot(run.projectId(), a0Snapshot, USER, context).analysis();
+        assertThat(a0Evidence.getFunctionalDesign().fullyAssessed(scenario.r0Text())).isTrue();
         assertThat(a0Evidence.getRawScores()).doesNotContainKey("CO").containsKey("UA-1605");
         assertThat(a0Evidence.getAnalysisCoverage().nodes().get("CO")).satisfies(coverage -> {
             assertThat(coverage.state()).isEqualTo(com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN);
@@ -243,6 +244,11 @@ class ProductDemoEndToEndTest {
         // Explicit adoption: preview plus confirmation; a duplicate confirmation creates no second version.
         var preview = adoptions.preview(run.projectId(), run.requirementId(), proposal.id(),
                 proposal.currentRevision().number(), USER, context);
+        assertThat(preview.content().historicalFindings()).anySatisfy(finding -> {
+            assertThat(finding.code()).isEqualTo("STATEMENT_TEXT_CONFLICT");
+            assertThat(finding.statementIds()).containsExactly(gpsStatement.id());
+            assertThat(reformulated).doesNotContain(finding.message());
+        });
         var confirm = new ReformulationAdoptionDtos.ConfirmRequest(UUID.randomUUID().toString(), preview.content().id(),
                 preview.hash(), true, true, "Produktdemo: geprüfte Neufassung übernehmen");
         var adopted = adoptions.adopt(run.projectId(), run.requirementId(), proposal.id(),
@@ -261,8 +267,13 @@ class ProductDemoEndToEndTest {
         heap("after-A1");
         String a1Snapshot = a1.items().getFirst().snapshotId();
         assertThat(a1.provider()).isEqualTo("DEMO.TIME-TRACKING-V1.R1");
-        assertThat(a1.status()).as(() -> "A1 job " + a1 + " warnings " + analyses.getSnapshot(run.projectId(),
-                a1Snapshot, USER, context).analysis().getWarnings()).isEqualTo(AnalysisStatus.SUCCESS);
+        var a1Evidence = analyses.getSnapshot(run.projectId(), a1Snapshot, USER, context).analysis();
+        assertThat(a1.status()).as(() -> "A1 job " + a1 + " warnings " + a1Evidence.getWarnings()
+                + " recovery " + a1Evidence.getRecovery()).isEqualTo(AnalysisStatus.SUCCESS);
+        var design = a1Evidence.getFunctionalDesign();
+        assertThat(design.fullyAssessed(reformulated)).as("unassessed passages %s", design.unassessedSources()).isTrue();
+        assertThat(design.steps()).filteredOn(step -> step.kind() == com.taxonomy.dto.RequirementDuty.Kind.PROHIBITION)
+                .extracting(step -> step.object()).containsExactlyInAnyOrder("Standortdaten", "biometrische Merkmale");
         var comparison = demos.compare(run.id(), USER, context);
         assertThat(comparison.a0SnapshotId()).isEqualTo(a0Snapshot);
         assertThat(comparison.a1SnapshotId()).isEqualTo(a1Snapshot);
