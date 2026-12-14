@@ -141,6 +141,108 @@ class FunctionalReuseTest {
     }
 
     @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void explicitMessageExchangeHasAHandoffWhileConversationIdentityStaysOpen(String language) {
+        String text = language.equals("de")
+                ? "Zwei berechtigte Testkonten müssen im gewählten Notfallprofil neue Nachrichten austauschen können; das Modell muss die dafür notwendigen gerichteten Kommunikationsbeziehungen enthalten."
+                : "Two authorized test accounts must be able to exchange new messages in the selected emergency profile; the model must contain the directed communication relationships required for this.";
+        var design = FunctionalDesignAnalysis.preview(text,
+                language.equals("de") ? AnalysisLanguage.GERMAN : AnalysisLanguage.ENGLISH,
+                List.of(fragment(text, "PROTECTED_COLLABORATION", "messaging")));
+        assertThat(design).isNotNull();
+        assertThat(design.steps()).hasSize(2).allMatch(step -> step.actor().isEmpty());
+        assertThat(design.transfers()).singleElement().satisfies(transfer -> {
+            assertThat(transfer.connects(design.steps().getFirst(), design.steps().getLast())).isTrue();
+            assertThat(transfer.derivation().origin()).isEqualTo(Origin.FRAGMENT);
+            assertThat(transfer.source()).isEqualTo(span(text));
+            assertThat(transfer.state()).doesNotContain("selben Chat", "same chat");
+        });
+        assertThat(design.gaps()).anySatisfy(gap -> assertThat(gap)
+                .contains(text, language.equals("de") ? "Gesprächskontext" : "conversation context"));
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void coordinatedSharedChangeContinuesTheSingleDocumentWithoutInventingAReread(String language) {
+        String text = language.equals("de")
+                ? "Zwei berechtigte Testkonten müssen ein vorab definiertes Notfalldokument lesen und eine neue gemeinsame Änderung speichern können, ohne die primäre Dateiablage zu verwenden."
+                : "Two authorized test accounts must be able to read a predefined emergency document and save a new shared change, without using the primary file storage.";
+        var design = FunctionalDesignAnalysis.preview(text,
+                language.equals("de") ? AnalysisLanguage.GERMAN : AnalysisLanguage.ENGLISH,
+                List.of(fragment(text, "PROTECTED_COLLABORATION", "documents")));
+        assertThat(design).isNotNull();
+        assertThat(design.steps()).hasSize(2).allMatch(step -> step.derivation().origin() == Origin.FRAGMENT);
+        assertThat(design.steps()).extracting(Step::action).containsExactly(
+                language.equals("de") ? "Dokumentstand lesen" : "Read document version",
+                language.equals("de") ? "Änderung speichern" : "Save change");
+        assertThat(design.steps()).allMatch(step -> step.condition().equals(language.equals("de")
+                ? "ohne die primäre Dateiablage zu verwenden." : "without using the primary file storage."));
+        assertThat(design.transfers()).singleElement().satisfies(transfer -> {
+            assertThat(transfer.connects(design.steps().getFirst(), design.steps().getLast())).isTrue();
+            assertThat(transfer.derivation().origin()).isEqualTo(Origin.FRAGMENT);
+            assertThat(transfer.source()).isEqualTo(span(text));
+            assertThat(transfer.object()).isEqualTo(design.steps().getFirst().object());
+        });
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @CsvSource({"de,profile", "en,profile", "de,document", "en,document",
+            "de,calendar", "en,calendar", "de,context", "en,context", "de,reverse", "en,reverse",
+            "de,before", "en,before", "de,alternative", "en,alternative", "de,prohibition", "en,prohibition"})
+    void coordinatedDocumentActionsDoNotCrossObjectsContextsOrQualifiedOrder(String language, String contrast) {
+        String clause = switch (contrast) {
+            case "profile" -> language.equals("de")
+                    ? "das gemeinsame Dokument lesen und eine neue gemeinsame Änderung im persönlichen Profil speichern."
+                    : "read the shared document and save a new shared change in the personal profile.";
+            case "document" -> language.equals("de")
+                    ? "das gemeinsame Dokument lesen und eine neue gemeinsame Änderung in einem anderen Dokument speichern."
+                    : "read the shared document and save a new shared change in another document.";
+            case "calendar" -> language.equals("de")
+                    ? "das gemeinsame Dokument lesen und eine neue gemeinsame Änderung am Kalender speichern."
+                    : "read the shared document and save a new shared change to the calendar.";
+            case "context" -> language.equals("de")
+                    ? "im Profil Alpha das gemeinsame Dokument lesen und im Profil Beta eine neue gemeinsame Änderung speichern."
+                    : "read the shared document in profile Alpha and save a new shared change in profile Beta.";
+            case "reverse" -> language.equals("de")
+                    ? "erst eine neue gemeinsame Änderung speichern und danach das gemeinsame Dokument lesen."
+                    : "first save a new shared change and then read the shared document.";
+            case "before" -> language.equals("de")
+                    ? "das gemeinsame Dokument lesen, bevor sie eine neue gemeinsame Änderung speichern."
+                    : "read the shared document before they save a new shared change.";
+            case "alternative" -> language.equals("de")
+                    ? "das gemeinsame Dokument lesen oder eine neue gemeinsame Änderung speichern."
+                    : "read the shared document or save a new shared change.";
+            case "prohibition" -> language.equals("de")
+                    ? "das gemeinsame Dokument lesen und dürfen eine neue gemeinsame Änderung nicht speichern."
+                    : "read the shared document and must not save a new shared change.";
+            default -> throw new IllegalArgumentException(contrast);
+        };
+        String text = (language.equals("de") ? "Berechtigte Nutzer müssen " : "Authorized users must ") + clause;
+        var design = local(text, language, "PROTECTED_COLLABORATION", "documents");
+        assertThat(design.transfers()).isEmpty();
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void separateSendAndReceiveContextsDoNotEstablishAnExchange(String language) {
+        String text = language.equals("de")
+                ? "Berechtigte Nutzer müssen im Profil Alpha Nachrichten senden und im Profil Beta Nachrichten empfangen."
+                : "Authorized users must send messages in profile Alpha and receive messages in profile Beta.";
+        var design = local(text, language, "PROTECTED_COLLABORATION", "messaging");
+        assertThat(design.transfers()).isEmpty();
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void anExplicitlyForbiddenReceiptCannotBeInferredFromAnExchangeClause(String language) {
+        String text = language.equals("de")
+                ? "Berechtigte Nutzer müssen Nachrichten austauschen; der Empfang dieser Nachrichten ist verboten."
+                : "Authorized users must exchange messages; receiving these messages is forbidden.";
+        var design = local(text, language, "PROTECTED_COLLABORATION", "messaging");
+        assertThat(design.transfers()).isEmpty();
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
     void explicitConversationIdentitySurvivesAtBothEndsOfTheProposedExchange(String language) {
         String text = language.equals("de")
                 ? "Berechtigte Nutzer müssen im selben Chat Nachrichten austauschen."

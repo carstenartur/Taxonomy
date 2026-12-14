@@ -28,6 +28,7 @@ final class FragmentWorkflow {
     private static final Pattern MESSAGE = words("\\p{L}*nachrichten|messages");
     private static final Pattern EXCHANGE = words("austauschen|wechselseitig|exchange|interchange");
     private static final Pattern DOCUMENT = words("\\p{L}*dokument(?:e|en)?|documents?");
+    private static final Pattern SINGLE_DOCUMENT = words("\\p{L}*dokument|document");
     private static final Pattern READ = words("lesen|read");
     private static final Pattern SAVE = words("speichern|sichern|save");
     private static final Pattern CHANGE = words("Änderung(?:en)?|Bearbeitung|changes?|edits?|revision");
@@ -40,6 +41,11 @@ final class FragmentWorkflow {
     private static final Pattern SAVED_VERSION = words("gespeicherte[nrms]? (?:Stand|Version|Änderung(?:en)?)|"
             + "saved (?:version|changes?)");
     private static final Pattern SEQUENCE = words("danach|dann|anschließend|anschliessend|then|afterwards|subsequently");
+    private static final Pattern COORDINATED_CHANGE_DE = Pattern.compile("(?iuU)\\s+und\\s+"
+            + "(?:(?:eine?|die)\\s+)?(?:neue[nrms]?\\s+)?gemeinsame[nrms]?\\s+");
+    private static final Pattern COORDINATED_CHANGE_EN = Pattern.compile("(?iuU)\\s+"
+            + "(?:(?:a|the|one)\\s+)?(?:new\\s+)?(?:shared|joint|common)\\s+");
+    private static final Pattern NOUN_SCOPE = words("and|or|in|on|to|from|at|for|with|without|of|before|after");
     private static final Pattern DOCUMENTATION = words("dokumentieren|aufzeichnen|beschreiben|enthalten|"
             + "record|document|describe|contain|include");
     private static final Pattern WITHOUT = Pattern.compile("(?iuU)\\b(?:ohne|without)\\b");
@@ -95,7 +101,7 @@ final class FragmentWorkflow {
         int boundary = without.find() ? without.start() : text.length();
         int separator = text.indexOf(';');
         String positive = text.substring(0, separator < 0 ? boundary : Math.min(separator, boundary));
-        if (!REQUIRE.matcher(positive).find() || UNCERTAIN.matcher(positive).find()
+        if (!REQUIRE.matcher(positive).find() || UNCERTAIN.matcher(text.substring(0, boundary)).find()
                 || positive.matches("(?iuU).*\\b(?:oder|or|alternativ|before|bevor)\\b.*")) return;
         String condition = text.substring(boundary);
         switch (match.id()) {
@@ -119,7 +125,7 @@ final class FragmentWorkflow {
                     pair(passage, origin, object, condition, t("Sendende Seite", "Sender"),
                             t("Nachrichten senden", "Send messages"), t("gesendet", "sent"),
                             t("Empfangende Seite", "Recipient"), t("Nachrichten empfangen", "Receive messages"),
-                            t("empfangen", "received"), context, !context.isEmpty());
+                            t("empfangen", "received"), context, true);
                     if (context.isEmpty()) review(passage, t("Welcher Gesprächskontext verbindet die gesendeten und empfangenen Nachrichten?",
                             "Which conversation context connects the sent and received messages?"));
                 }
@@ -140,7 +146,10 @@ final class FragmentWorkflow {
         int saveEnd = save.end();
         var savingClause = sequencedClause(text, read.end(), save.start());
         String context = literal(SAME_DOCUMENT, savingClause);
-        boolean connected = !context.isEmpty();
+        boolean coordinated = context.isEmpty() && coordinatedChange(text, read.start(), read.end(), save.start(), saveEnd);
+        boolean connected = !context.isEmpty() || coordinated;
+        if (coordinated) review(source, t("Wie wird die gemeinsame Änderung dem gelesenen Dokumentstand zugeordnet?",
+                "How is the shared change associated with the document version that was read?"));
         if (!connected) {
             steps.add(new Step(id(), "", t("Lesende Seite", "Reader"), t("Dokumentstand lesen", "Read document version"),
                     document, "", "", condition, RequirementDuty.Kind.FUNCTION, source, origin));
@@ -166,6 +175,33 @@ final class FragmentWorkflow {
             else review(source, t("Welcher gespeicherte Dokumentstand soll beim erneuten Lesen verfügbar sein?",
                     "Which saved document version must be available when it is read again?"));
         }
+    }
+
+    /** A coordinated shared change can refer to the sole document without repeating its name. */
+    private static boolean coordinatedChange(String text, int readStart, int readEnd, int saveStart, int saveEnd) {
+        var document = DOCUMENT.matcher(text);
+        if (!document.find() || !SINGLE_DOCUMENT.matcher(document.group()).matches()) return false;
+        int documentStart = document.start(), documentEnd = document.end();
+        if (document.find() || READ.matcher(text).find(readEnd) || SAVE.matcher(text).find(saveEnd)) return false;
+        var change = CHANGE.matcher(text);
+        if (!change.find(readEnd)) return false;
+        int changeStart = change.start(), changeEnd = change.end();
+        if (change.find()) return false;
+        if (documentEnd <= readStart && changeEnd <= saveStart) {
+            return text.substring(documentEnd, readStart).isBlank()
+                    && COORDINATED_CHANGE_DE.matcher(text.substring(readEnd, changeStart)).matches()
+                    && text.substring(changeEnd, saveStart).isBlank()
+                    && text.substring(saveEnd).matches("(?iuU)\\s*(?:können\\s*)?[,.;]?\\s*");
+        }
+        if (readEnd <= documentStart && documentEnd <= saveStart && saveEnd <= changeStart) {
+            String nounPhrase = text.substring(readEnd, documentStart);
+            return nounPhrase.matches("(?iuU)\\s+(?:[\\p{L}\\p{M}-]+\\s+)*")
+                    && !NOUN_SCOPE.matcher(nounPhrase).find()
+                    && text.substring(documentEnd, saveStart).matches("(?iuU)\\s+and\\s+")
+                    && COORDINATED_CHANGE_EN.matcher(text.substring(saveEnd, changeStart)).matches()
+                    && text.substring(changeEnd).matches("\\s*[,.;]?\\s*");
+        }
+        return false;
     }
 
     /** A list of actions does not establish their order or their shared business object. */
