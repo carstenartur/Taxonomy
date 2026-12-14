@@ -167,7 +167,7 @@ class ArchitectureWorkbenchControllerTest {
         when(service.renderSvg(projection, java.util.Locale.GERMAN))
                 .thenReturn(
                         "<svg><title>Architecture</title></svg>");
-        when(service.renderPdf(projection, java.util.Locale.GERMAN, "alice"))
+        when(service.renderPdf(projection, java.util.Locale.GERMAN, "alice", com.taxonomy.export.FunctionalDesignSections.Profile.BRIEF))
                 .thenReturn(
                         "%PDF-test".getBytes(
                                 StandardCharsets.ISO_8859_1));
@@ -188,7 +188,7 @@ class ArchitectureWorkbenchControllerTest {
                 "Content-Disposition"))
                 .contains("architecture.pdf");
         verify(service).renderSvg(projection, java.util.Locale.GERMAN);
-        verify(service).renderPdf(projection, java.util.Locale.GERMAN, "alice");
+        verify(service).renderPdf(projection, java.util.Locale.GERMAN, "alice", com.taxonomy.export.FunctionalDesignSections.Profile.BRIEF);
     }
 
     @Test
@@ -233,7 +233,7 @@ class ArchitectureWorkbenchControllerTest {
                 42L,
                 "snapshot-1",
                 "alice",
-                context))
+                context, java.util.Locale.GERMAN))
                 .thenReturn(artifact(
                         Format.ARCHIMATE_XML,
                         "application/xml",
@@ -262,7 +262,7 @@ class ArchitectureWorkbenchControllerTest {
                         "PK-bundle".getBytes(StandardCharsets.ISO_8859_1)));
 
         var archiMate =
-                controller.archiMate(42L, "snapshot-1");
+                controller.archiMate(42L, "snapshot-1", "de");
         var visio =
                 controller.visio(42L, "snapshot-1", "de");
         var bundle = controller.visioBundle(42L, "snapshot-1", "de");
@@ -324,7 +324,7 @@ class ArchitectureWorkbenchControllerTest {
                         42L,
                         "snapshot-1",
                         "alice",
-                        context);
+                        context, java.util.Locale.GERMAN);
         verify(snapshotExportService)
                 .exportVisio(
                         42L,

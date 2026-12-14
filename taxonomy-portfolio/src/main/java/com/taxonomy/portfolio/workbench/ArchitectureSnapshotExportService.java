@@ -1,6 +1,6 @@
 package com.taxonomy.portfolio.workbench;
 
-import com.taxonomy.archimate.ArchiMateExportMetadata;
+import com.taxonomy.export.FunctionalExchange;
 import com.taxonomy.archimate.exchange.ArchiMateExchangeProfile;
 import com.taxonomy.archimate.ArchiMateModel;
 import com.taxonomy.diagram.DiagramEdge;
@@ -76,6 +76,18 @@ public class ArchitectureSnapshotExportService {
     }
 
     @Transactional(readOnly = true)
+    public Artifact exportArchiMate(Long projectId, String snapshotId, String username, WorkspaceContext context,
+                                    java.util.Locale language) {
+        return export(projectId, snapshotId, username, context, Format.ARCHIMATE_XML, language);
+    }
+
+    @Transactional(readOnly = true)
+    public Artifact exportArchiMateBundle(Long projectId, String snapshotId, String username, WorkspaceContext context,
+                                          java.util.Locale language) {
+        return export(projectId, snapshotId, username, context, Format.ARCHIMATE_BUNDLE, language);
+    }
+
+    @Transactional(readOnly = true)
     public Artifact exportVisio(
             Long projectId,
             String snapshotId,
@@ -123,7 +135,7 @@ public class ArchitectureSnapshotExportService {
                 context);
         verifyExactCoordinates(projectId, requestedSnapshotId, projection);
 
-        DiagramModel canonicalDiagram = freeze(projection.diagram());
+        DiagramModel canonicalDiagram = freeze(projection, ArchitectureWorkbenchService.diagramLocale(projection, language));
         String graphFingerprint = fingerprint(canonicalDiagram);
         byte[] content = serialize(canonicalDiagram, format, projection, graphFingerprint, username, language);
         if (content == null || content.length == 0) {
@@ -154,14 +166,17 @@ public class ArchitectureSnapshotExportService {
         try {
             return switch (format) {
                 case ARCHIMATE_XML ->
-                        diagramExportService.exportAsArchiMate(canonicalDiagram, ArchiMateSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint));
-                case ARCHIMATE_BUNDLE -> bundle(diagramExportService.prepareArchiMate(canonicalDiagram, ArchiMateSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint)));
+                        diagramExportService.exportAsArchiMate(canonicalDiagram, ArchiMateSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint, language));
+                case ARCHIMATE_BUNDLE -> bundle(diagramExportService.prepareArchiMate(canonicalDiagram,
+                        ArchiMateSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint, language)),
+                        companion(projection, language, FunctionalExchange.Target.ARCHIMATE));
                 case VISIO_VSDX ->
                         diagramExportService.exportAsVisio(canonicalDiagram, VisioSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint,
                                 visioExportContextService.create(projection.projectId(), projection.requirementId(), username), language));
                 case VISIO_BUNDLE ->
                         diagramExportService.exportAsVisioBundle(canonicalDiagram, VisioSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint,
-                                visioExportContextService.create(projection.projectId(), projection.requirementId(), username), language));
+                                visioExportContextService.create(projection.projectId(), projection.requirementId(), username), language),
+                                companion(projection, language, FunctionalExchange.Target.VISIO));
             };
         } catch (IllegalArgumentException exception) {
             throw new PortfolioException(
@@ -171,7 +186,19 @@ public class ArchitectureSnapshotExportService {
         }
     }
 
-    private byte[] bundle(ArchiMateModel model) {
+    private static FunctionalExchange companion(Projection projection, java.util.Locale language, FunctionalExchange.Target target) {
+        var design = projection.functionalDesign();
+        if (!FunctionalExchange.available(design, projection.requirementText())) return null;
+        var dsl = FunctionalDesignDsl.render(design, projection.requirementText(), projection.snapshotId(),
+                projection.requirementKey(), projection.requirementTitle());
+        return FunctionalExchange.create(target, dsl, design, projection.requirementText(),
+                projection.assessmentSource() == null ? null : projection.assessmentSource().requirementEvidence(),
+                projection.requirementKey(), projection.requirementTitle(), projection.snapshotId(),
+                projection.exportProvenance() != null && projection.exportProvenance().recordedReplay(),
+                ArchitectureWorkbenchService.diagramLocale(projection, language));
+    }
+
+    private byte[] bundle(ArchiMateModel model, FunctionalExchange companion) {
         byte[] xml = diagramExportService.serializeArchiMate(model);
         var manifest = new java.util.LinkedHashMap<String, Object>();
         manifest.put("manifestVersion", "taxonomy-architecture-exchange-v1");
@@ -184,9 +211,11 @@ public class ArchitectureSnapshotExportService {
         manifest.put("elements", model.elements().stream().map(element -> element.id()).toList());
         manifest.put("relationships", model.relationships().stream().map(relation -> relation.id()).toList());
         manifest.put("views", model.views().stream().map(view -> java.util.Map.of(
-                "id", view.id(), "elements", view.nodes().stream().map(node -> node.elementId()).toList(),
+                "id", view.id(), "notes", view.notes().stream().map(note -> note.id()).toList(),
+                "elements", view.nodes().stream().map(node -> node.elementId()).toList(),
                 "relationships", view.connections().stream().map(connection -> connection.relationshipId()).toList())).toList());
         manifest.put("losses", model.losses());
+        if (companion != null) manifest.put("functionalDesign", companion.manifest());
         manifest.put("propertyPolicy", java.util.Map.of(
                 "taxonomy.*", "Typed extensions retain original identities, graph semantics and authorized decision data.",
                 "layout", "Generated layered coordinates; view membership is preserved independently of coordinates.",
@@ -196,6 +225,7 @@ public class ArchitectureSnapshotExportService {
             var output = new java.io.ByteArrayOutputStream();
             try (var zip = new java.util.zip.ZipOutputStream(output, StandardCharsets.UTF_8)) {
                 zipEntry(zip, "model.archimate.xml", xml);
+                if (companion != null) companion.writeTo(zip);
                 zipEntry(zip, "manifest.json", tools.jackson.databind.json.JsonMapper.builder()
                         .enable(tools.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build()
                         .writerWithDefaultPrettyPrinter().writeValueAsBytes(manifest));
@@ -260,7 +290,8 @@ public class ArchitectureSnapshotExportService {
         }
     }
 
-    private static DiagramModel freeze(DiagramModel diagram) {
+    private static DiagramModel freeze(Projection projection, java.util.Locale locale) {
+        DiagramModel diagram = projection.diagram();
         if (diagram == null
                 || diagram.nodes() == null
                 || diagram.edges() == null
@@ -268,7 +299,7 @@ public class ArchitectureSnapshotExportService {
             throw PortfolioException.conflict(
                     "The selected snapshot has no complete canonical diagram");
         }
-        if (diagram.nodes().isEmpty()) {
+        if (diagram.nodes().isEmpty() && !FunctionalExchange.available(projection.functionalDesign(), projection.requirementText())) {
             throw PortfolioException.conflict(
                     "The selected snapshot has no exportable architecture elements");
         }
@@ -278,7 +309,7 @@ public class ArchitectureSnapshotExportService {
                     "The selected snapshot contains an incomplete canonical graph");
         }
         return new DiagramModel(
-                diagram.title(),
+                projection.displayTitle(diagram.title(), locale),
                 List.copyOf(diagram.nodes()),
                 List.copyOf(diagram.edges()),
                 diagram.layout());

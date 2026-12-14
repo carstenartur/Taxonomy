@@ -17,7 +17,7 @@ import java.util.Map;
 /** Places measured labels beside a segment of their own route, after all routes are known. */
 final class SvgEdgeCaptions {
     record Label(double x, double baseline, String text) { }
-    private record Stroke(Line2D line, double radius) {
+    private record Stroke(DiagramSceneEdge owner, Line2D line, double radius) {
         boolean intersects(Rectangle2D box) {
             return line.intersects(box.getX() - radius, box.getY() - radius,
                     box.getWidth() + 2 * radius, box.getHeight() + 2 * radius);
@@ -30,6 +30,7 @@ final class SvgEdgeCaptions {
     private static final double[] FINE_OFFSETS = {-9, -11, -13, -15, -17, -19, -21, -23, -26, -28, -30,
             12, 14, 18, 20, 22, 24, 26, 30};
     private final DiagramScene scene;
+    private boolean needsKey;
     private final Font font;
     private final FontRenderContext context = new FontRenderContext(null, true, true);
     private final List<Rectangle2D> occupied = new ArrayList<>();
@@ -43,7 +44,7 @@ final class SvgEdgeCaptions {
             for (int i = 1; i < path.size(); i++) {
                 var a = path.get(i - 1);
                 var b = path.get(i);
-                strokes.add(new Stroke(new Line2D.Double(a.x(), a.y(), b.x(), b.y()), strokeWidth(edge) / 2 + 1));
+                strokes.add(new Stroke(edge, new Line2D.Double(a.x(), a.y(), b.x(), b.y()), strokeWidth(edge) / 2 + 1));
             }
         }
     }
@@ -78,10 +79,11 @@ final class SvgEdgeCaptions {
         } else {
             above = new double[]{-6, 16, -18, 28, -24, 32};
             below = new double[]{16, -6, 28, -18, -24, 32};
-            if (placeLabel(labels, anchors, kind + " · " + status, above, false)) return labels;
+            if (placeLabel(edge, labels, anchors, kind + " · " + status, above, false)) return labels;
         }
-        placeLabel(labels, anchors, kind, above, true);
-        placeLabel(labels, anchors, status, below, true);
+        boolean hasKind = placeLabel(edge, labels, anchors, kind, above, true);
+        boolean hasStatus = placeLabel(edge, labels, anchors, status, below, true);
+        if (!hasKind || !hasStatus) needsKey = true;
         return labels;
     }
 
@@ -98,7 +100,7 @@ final class SvgEdgeCaptions {
         anchors.add(b);
     }
 
-    private boolean placeLabel(List<Label> labels, List<Point> anchors,
+    private boolean placeLabel(DiagramSceneEdge edge, List<Label> labels, List<Point> anchors,
                                String value, double[] offsets, boolean keepVisible) {
         String text = DiagramTextWrapper.wrapMeasured(value, font, 210, 1, "").getFirst();
         var glyphs = font.getStringBounds(text, context);
@@ -133,8 +135,11 @@ final class SvgEdgeCaptions {
         }
         // When every local position has foreign ink, retain the visible label beside its route.
         if (keepVisible && text.contains(" ") && (placeWrapped(labels, anchors, text)
-                || placeAlongRoute(labels, anchors, text, offsets))) return true;
+                || placeAlongRoute(edge, labels, anchors, text, offsets))) return true;
         if (fallback == null) return false;
+        for (Stroke stroke : strokes) {
+            if (stroke.owner() != edge && stroke.intersects(fallbackBox)) needsKey = true;
+        }
         reserve(fallbackBox);
         labels.add(fallback);
         return true;
@@ -186,7 +191,7 @@ final class SvgEdgeCaptions {
     }
 
     /** On thin parallel tracks keep complete words in nearby free intervals when a stack cannot clear the strokes. */
-    private boolean placeAlongRoute(List<Label> labels, List<Point> anchors, String text, double[] offsets) {
+    private boolean placeAlongRoute(DiagramSceneEdge edge, List<Label> labels, List<Point> anchors, String text, double[] offsets) {
         String[] words = text.split(" ");
         var splits = new ArrayList<List<String>>();
         for (int split = 1; split < words.length; split++) {
@@ -199,7 +204,7 @@ final class SvgEdgeCaptions {
             int reserved = occupied.size();
             List<Point> nearby = anchors;
             for (String piece : pieces) {
-                if (!placeLabel(placed, nearby, piece, offsets, false)) break;
+                if (!placeLabel(edge, placed, nearby, piece, offsets, false)) break;
                 var previous = placed.getLast();
                 // Keep successive words on this part of the edge, within one normal caption width.
                 nearby = anchors.stream().filter(a -> Math.hypot(a.x() - previous.x(), a.y() - previous.baseline()) <= 210)
@@ -213,6 +218,53 @@ final class SvgEdgeCaptions {
             occupied.subList(reserved, occupied.size()).clear();
         }
         return false;
+    }
+
+    boolean needsKey() { return needsKey; }
+
+    record Marker(double x, double y, double width, Point anchor) { }
+
+    /** Put the reference on its own stroke, or join it to a clear position with a short leader. */
+    Marker marker(DiagramSceneEdge edge, Detour route, String reference) {
+        double width = Math.ceil(font.getStringBounds(reference, context).getWidth()) + 6;
+        var path = points(edge, route);
+        var anchors = new ArrayList<Point>();
+        for (int i = 1; i < path.size(); i++) addAnchors(anchors, path.get(i - 1), path.get(i));
+        // Reserve the first/last part for the port and its directional arrow.
+        Point source = path.getFirst(), target = path.getLast();
+        anchors.removeIf(point -> Math.hypot(point.x() - source.x(), point.y() - source.y()) < 12
+                || Math.hypot(point.x() - target.x(), point.y() - target.y()) < 12);
+        var foreign = strokes.stream().filter(stroke -> stroke.owner() != edge).toList();
+        var marker = findMarker(edge, anchors, foreign, width, true);
+        // Coincident paths may require a crossing for a dashed leader. The badge always stays clear.
+        return marker != null ? marker : findMarker(edge, anchors, foreign, width, false);
+    }
+
+    private Marker findMarker(DiagramSceneEdge edge, List<Point> anchors, List<Stroke> foreign,
+                              double width, boolean clearLeader) {
+        int[] distances = clearLeader ? new int[]{0, 12, 20, 32, 48} : new int[]{12, 20, 32, 48, 72, 96};
+        for (int distance : distances) {
+            for (Point anchor : anchors) {
+                for (int direction = 0; direction < (distance == 0 ? 1 : 8); direction++) {
+                    double angle = Math.PI * direction / 4;
+                    double x = anchor.x() + distance * Math.cos(angle), y = anchor.y() + distance * Math.sin(angle);
+                    var box = new Rectangle2D.Double(x - width / 2, y - 8, width, 16);
+                    if (!fits(box) || foreign.stream().anyMatch(stroke -> stroke.intersects(box))) continue;
+                    if (distance > 0) {
+                        var leader = new Line2D.Double(anchor.x(), anchor.y(), x, y);
+                        if (occupied.stream().anyMatch(rect -> rect.intersectsLine(leader))
+                                || scene.nodes().stream().anyMatch(n -> leader.intersects(n.x(), n.y(), n.width(), n.height()))
+                                || (clearLeader && foreign.stream().anyMatch(stroke -> stroke.line().intersectsLine(leader)))) continue;
+                        strokes.add(new Stroke(edge, leader, 1));
+                    }
+                    reserve(box);
+                    return new Marker(x, y, width, anchor);
+                }
+            }
+        }
+        // Exactly coincident or obstructed paths can have no individual segment to mark.
+        // Each directed relationship still gets its own visible, linked key entry.
+        return null;
     }
 
     /** Reserve horizontal whitespace so adjacent labels in the same text band remain distinct. */

@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.taxonomy.export.AnalysisDiagramSource;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.diagram.DiagramScene;
 import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
@@ -21,6 +23,11 @@ public final class ArchitectureWorkbenchDtos {
     }
 
     public record PreferredFragment(String fragmentId, String fragmentVersion, com.taxonomy.dto.OrganizationFragmentUse implementation) {}
+
+    /** A component's stated function and its exact passage in the frozen requirement. */
+    public record NodeContribution(String text, String quote, String condition, String actor) {}
+
+    public record NodeEvidence(NodeOrigin origin, String rationale, List<NodeContribution> contributions) {}
 
     public record ElementMetadata(
             String nodeCode,
@@ -85,7 +92,39 @@ public final class ArchitectureWorkbenchDtos {
             String policyTitleKey,
             String persistedViewTitle,
             Map<String, String> nodeReasons,
-            @JsonIgnore AnalysisDiagramSource assessmentSource) {
+            @JsonIgnore AnalysisDiagramSource assessmentSource,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+            Map<String, NodeEvidence> nodeEvidence,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            FunctionalDesign functionalDesign) {
+
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                DiagramModel diagram, DiagramScene scene, Map<String, ElementMetadata> elements,
+                Map<String, RelationMetadata> relations, List<String> warnings, SnapshotProvenance exportProvenance,
+                String policyTitleKey, String persistedViewTitle, Map<String, String> nodeReasons,
+                AnalysisDiagramSource assessmentSource, Map<String, NodeEvidence> nodeEvidence) {
+            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+                    diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle,
+                    nodeReasons, assessmentSource, nodeEvidence, null);
+        }
+
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                DiagramModel diagram, DiagramScene scene, Map<String, ElementMetadata> elements,
+                Map<String, RelationMetadata> relations, List<String> warnings, SnapshotProvenance exportProvenance,
+                String policyTitleKey, String persistedViewTitle, Map<String, String> nodeReasons,
+                AnalysisDiagramSource assessmentSource) {
+            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+                    diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle,
+                    nodeReasons, assessmentSource, Map.of());
+        }
 
         /** Older views have no separately retained assessment source. */
         public Projection(Long projectId, String projectKey, String projectTitle,
@@ -110,15 +149,21 @@ public final class ArchitectureWorkbenchDtos {
                     exportProvenance == null ? null : exportProvenance.repositoryId());
         }
 
-        DiagramScene displayScene(java.util.Locale locale) {
-            if (scene == null || assessmentSource == null || locale == null || !"de".equals(locale.getLanguage())) return scene;
-            String title = scene.title();
+        /** Only translate the generated coverage suffix. The author's title belongs to the saved graph. */
+        String displayTitle(String title, java.util.Locale locale) {
+            if (assessmentSource == null || locale == null || !"de".equals(locale.getLanguage())) return title;
             var coverage = assessmentSource.coverage();
             if (title != null && coverage != null && coverage.hasOpenEvaluations()) {
                 String generated = com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, false);
                 if (title.endsWith(generated)) title = title.substring(0, title.length() - generated.length())
                         + com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, true);
             }
+            return title;
+        }
+
+        DiagramScene displayScene(java.util.Locale locale) {
+            if (scene == null || assessmentSource == null || locale == null || !"de".equals(locale.getLanguage())) return scene;
+            String title = displayTitle(scene.title(), locale);
             var titles = assessmentSource.germanTitles();
             if (titles.isEmpty() && java.util.Objects.equals(title, scene.title())) return scene;
             var nodes = titles.isEmpty() ? scene.nodes() : scene.nodes().stream()
@@ -175,6 +220,7 @@ public final class ArchitectureWorkbenchDtos {
         }
 
         public Projection {
+            nodeEvidence = nodeEvidence == null ? Map.of() : Map.copyOf(nodeEvidence);
             elements = elements == null ? Map.of() : Map.copyOf(elements);
             relations = relations == null ? Map.of() : Map.copyOf(relations);
             warnings = warnings == null ? List.of() : List.copyOf(warnings);

@@ -24,6 +24,11 @@ public class AnalysisResult {
     public String getPortfolioReuseWitness() { return portfolioReuseWitness; }
     public void setPortfolioReuseWitness(String value) { portfolioReuseWitness = value; }
 
+    private FunctionalDesign functionalDesign;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public FunctionalDesign getFunctionalDesign() { return functionalDesign; }
+    public void setFunctionalDesign(FunctionalDesign value) { functionalDesign = value; }
+
     private RequirementEvidenceRegister requirementEvidence;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }

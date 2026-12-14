@@ -17,6 +17,10 @@ import java.util.*;
 @Component
 public final class ArchitectureReportDocxRenderer {
     public byte[] render(ArchitectureReportDocument report) {
+        return render(report, FunctionalDesignSections.Profile.FULL);
+    }
+
+    public byte[] render(ArchitectureReportDocument report, FunctionalDesignSections.Profile profile) {
         try (var document = new XWPFDocument();
                 var output = new ByteArrayOutputStream()) {
             page(document);
@@ -30,27 +34,32 @@ public final class ArchitectureReportDocxRenderer {
             document.getProperties().getCoreProperties().setTitle(report.title());
             document.getProperties().getCoreProperties().setSubjectProperty(report.requirement());
             writer.heading(report.title(), 0, null);
-            writer.beginContentsScope();
-            var evidenceTexts = new WordEvidenceTexts();
-            var glossary = ReportGlossary.from(report, labels);
-            glossary.selectPassages(report.requirementEvidence(), report.requirement());
-            var sections = new ArchitectureWordSectionRenderer(report.requirementEvidence() == null ? null : evidenceTexts);
-            sections.writeIntroduction(document, report);
-            RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), true);
-            var navigation = new LinkedHashMap<String, String>();
-            navigation.put("architecture_requirement", labels.requirement());
-            navigation.put("architecture_figures", labels.architectureOverview());
-            navigation.put("architecture_elements", labels.elements());
-            navigation.put("architecture_relations", labels.relations());
-            navigation.put("architecture_evidence", labels.provenance());
-            writer.contents(navigation, 1);
-            sections.writeDetails(document, report, glossary);
-            RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
-                    report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
-                    report.siblingAssessmentReviews(), labels);
-            RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts, glossary);
-            glossary.writeWord(writer);
-            writer.completeContents();
+            if (profile == FunctionalDesignSections.Profile.BRIEF) {
+                writeBrief(writer, report, labels);
+            } else {
+                if (report.functionalDesign() != null) writeFunctionalSections(writer, report, labels, FunctionalDesignSections.Profile.FULL);
+                writer.beginContentsScope();
+                var evidenceTexts = new WordEvidenceTexts();
+                var glossary = ReportGlossary.from(report, labels);
+                glossary.selectPassages(report.requirementEvidence(), report.requirement());
+                var sections = new ArchitectureWordSectionRenderer(report.requirementEvidence() == null ? null : evidenceTexts);
+                sections.writeIntroduction(document, report);
+                RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), true);
+                var navigation = new LinkedHashMap<String, String>();
+                navigation.put("architecture_requirement", labels.requirement());
+                navigation.put("architecture_figures", labels.architectureOverview());
+                navigation.put("architecture_elements", labels.elements());
+                navigation.put("architecture_relations", labels.relations());
+                navigation.put("architecture_evidence", labels.provenance());
+                writer.contents(navigation, 1);
+                sections.writeDetails(document, report, glossary);
+                RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
+                        report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
+                        report.siblingAssessmentReviews(), labels);
+                RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts, glossary);
+                glossary.writeWord(writer);
+                writer.completeContents();
+            }
             document.write(output);
             return output.toByteArray();
         } catch (com.taxonomy.reporting.render.document.WordReportLayoutException exception) {
@@ -58,6 +67,44 @@ public final class ArchitectureReportDocxRenderer {
         } catch (Exception exception) {
             throw new IllegalStateException("Could not render architecture Word report", exception);
         }
+    }
+
+    private static void writeFunctionalSections(WordDocumentWriter writer, ArchitectureReportDocument report, DecisionReportLabels labels,
+                                                FunctionalDesignSections.Profile profile) {
+        for (var section : FunctionalDesignSections.from(report.functionalDesign(), report.requirement(), report.requirementEvidence(), labels.german(), profile)) {
+            writer.heading(section.title(), 2, null);
+            section.lines().forEach(writer::paragraph);
+        }
+    }
+
+    private static void writeBrief(WordDocumentWriter writer, ArchitectureReportDocument report, DecisionReportLabels labels) throws Exception {
+        boolean de = labels.german();
+        writer.properties(report);
+        writeFunctionalSections(writer, report, labels, FunctionalDesignSections.Profile.BRIEF);
+        writer.heading(labels.architectureOverview(), 1, "architecture_figures");
+        var graph = FunctionalDesignSections.catalogue(report.scene(), report.requirement(), report.requirementEvidence(), de);
+        graph.lines().forEach(writer::paragraph);
+        if (!report.scene().isEmpty()) {
+            var panel = ArchitectureFigurePlanner.overview(report.diagram(), report.scene());
+            var figure = new ArchitectureFigureRenderer().render(panel, report.languageTag(), true);
+            writer.architecturePicture(figure, true);
+            writer.caption(figure.caption(), true);
+        }
+        var notes = FunctionalDesignSections.reviewNotes(report.unresolvedGaps(), de);
+        if (!notes.lines().isEmpty()) {
+            writer.heading(notes.title(), 2, null);
+            notes.lines().forEach(writer::paragraph);
+        }
+        writer.heading(de ? "Ausgangsanforderung" : "Source requirement", 2, null);
+        writer.requirementParagraphs(report.requirement());
+        var evidence = report.evidence();
+        writer.heading(labels.provenance(), 2, null);
+        writer.paragraph(report.scope());
+        writer.paragraph(labels.analysisSnapshot() + " · " + evidence.snapshotId());
+        writer.paragraph(labels.requirementVersion() + " · " + evidence.requirementVersionNumber());
+        writer.paragraph("SHA-256 · " + evidence.graphSha256());
+        writer.paragraph(de ? "Der vollständige Bericht enthält das Kataloginventar, die Detaildiagramme und die Einzelbelege."
+                : "The full report contains the catalogue inventory, detail diagrams and individual evidence records.");
     }
 
     public byte[] render(ArchitectureReport report) {
@@ -82,6 +129,13 @@ public final class ArchitectureReportDocxRenderer {
             glossary.selectPassages(report.getRequirementEvidence(), report.getBusinessText());
             runningIdentity(document, labels, labels.architectureTitle());
             w.heading(labels.architectureTitle(), 0, null);
+            if (report.getFunctionalDesign() != null) {
+                for (var section : FunctionalDesignSections.from(report.getFunctionalDesign(), report.getBusinessText(),
+                        report.getRequirementEvidence(), labels.german())) {
+                    w.heading(section.title(), 2, null);
+                    section.lines().forEach(w::paragraph);
+                }
+            }
             RequirementEvidenceSection.overviewWord(w, report.getRequirementEvidence(), labels.german(), true);
             w.heading(labels.requirement(), 1, null);
             w.requirementParagraphs(report.getBusinessText());

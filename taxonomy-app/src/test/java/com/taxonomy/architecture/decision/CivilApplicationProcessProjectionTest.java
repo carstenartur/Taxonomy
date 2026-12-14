@@ -127,7 +127,8 @@ class CivilApplicationProcessProjectionTest {
         for (int i = 0; i < groups.getLength(); i++) {
             var group = (Element) groups.item(i);
             if (group.hasAttribute("data-node-id")) nodes.put(group.getAttribute("data-node-id"), group.getTextContent());
-            if (group.hasAttribute("data-edge-id")) edges.put(group.getAttribute("data-edge-id"), group.getTextContent());
+            if ("architecture-edge".equals(group.getAttribute("class")))
+                edges.put(group.getAttribute("data-edge-id"), group.getTextContent());
         }
         assertThat(nodes.keySet()).containsExactlyInAnyOrderElementsOf(sceneNodes.keySet());
         expectedOwners.forEach((id, owner) -> assertThat(nodes.get(id)).as(id).contains(owner.name()));

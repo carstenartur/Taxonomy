@@ -232,6 +232,7 @@
                         } else S.currentScores = data.scores || {};
                         S.currentReasons = data.reasons || {};
                         S.currentRequirementEvidence = data.requirementEvidence || null;
+                        S.currentFunctionalDesign = data.functionalDesign || null;
                         S.currentNodeAssessments = data.nodeAssessments || {};
                         S.currentSiblingAssessmentReviews = data.siblingAssessmentReviews || [];
                         // Portable reports remain display evidence, not an owned execution reference.
@@ -1102,7 +1103,7 @@
             .some(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100);
         const hasAssessments = Object.values(S.currentNodeAssessments || {})
             .some(claims => Array.isArray(claims) && claims.length > 0);
-        const hasEvidence = Boolean(hasScores || hasAssessments || S.currentRequirementEvidence || window.TaxonomyDecisionReviewTree?.current(S));
+        const hasEvidence = Boolean(hasScores || hasAssessments || S.currentRequirementEvidence || S.currentFunctionalDesign || window.TaxonomyDecisionReviewTree?.current(S));
         exportGroup.style.display = hasEvidence ? '' : 'none';
         if (exportHint) {
             exportHint.classList.toggle('d-none', hasEvidence);
@@ -1280,6 +1281,7 @@
             var reportRequest = reference ? { analysisReference: reference } : {
                 scores: S.currentScores, businessText: businessText, minScore: 20,
                 requirementEvidence: S.currentRequirementEvidence || null,
+                functionalDesign: S.currentFunctionalDesign || null,
                 siblingAssessmentReviews: S.currentSiblingAssessmentReviews || [],
                 reasons: S.currentReasons || {}, nodeAssessments: S.currentNodeAssessments || {}, analysisLanguage: S.lastAnalysisLanguage || null
             };
@@ -2456,6 +2458,7 @@
         S.analysisProviderId = null;
         S.currentReasons = {};
         S.currentRequirementEvidence = null;
+        S.currentFunctionalDesign = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
         S.lastAnalysisReasonLength = null;
@@ -3282,6 +3285,7 @@
         SC().applyLocalRawScores({}, true);
         S.currentReasons = {};
         S.currentRequirementEvidence = null;
+        S.currentFunctionalDesign = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
 
@@ -3359,6 +3363,7 @@
         window.TaxonomyAnalysisScope?.acceptResult?.(null);
         S.currentReasons = reasons;
         S.currentRequirementEvidence = null;
+        S.currentFunctionalDesign = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
         window._taxonomyCurrentScores = S.currentScores;

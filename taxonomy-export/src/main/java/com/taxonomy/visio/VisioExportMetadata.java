@@ -1,5 +1,8 @@
 package com.taxonomy.visio;
 
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -9,7 +12,16 @@ public record VisioExportMetadata(Map<String, VisioProperty> document,
                                   Map<String, Map<String, VisioProperty>> elements,
                                   Map<String, Map<String, VisioProperty>> relationships,
                                   List<VisioLoss> losses,
-                                  boolean german) {
+                                  boolean german,
+                                  FunctionalDesign functionalDesign,
+                                  List<RequirementDuty> duties) {
+    public VisioExportMetadata(Map<String, VisioProperty> document,
+                               Map<String, Map<String, VisioProperty>> elements,
+                               Map<String, Map<String, VisioProperty>> relationships,
+                               List<VisioLoss> losses, boolean german) {
+        this(document, elements, relationships, losses, german, null, List.of());
+    }
+
     public VisioExportMetadata(Map<String, VisioProperty> document,
                                Map<String, Map<String, VisioProperty>> elements,
                                Map<String, Map<String, VisioProperty>> relationships,
@@ -22,6 +34,12 @@ public record VisioExportMetadata(Map<String, VisioProperty> document,
         elements = freeze(elements);
         relationships = freeze(relationships);
         losses = List.copyOf(losses);
+        duties = List.copyOf(duties);
+        var source = document.get("taxonomy.requirementText");
+        if (functionalDesign != null && (source == null || !functionalDesign.matches(source.value()))
+                || !duties.isEmpty() && (functionalDesign == null || duties.stream().anyMatch(d -> !d.span().matches(source.value())))) {
+            throw new IllegalArgumentException("Functional handoff does not match the saved Visio requirement");
+        }
     }
 
     public static VisioExportMetadata unbound() {
@@ -32,7 +50,7 @@ public record VisioExportMetadata(Map<String, VisioProperty> document,
 
     public VisioExportMetadata withLanguage(java.util.Locale locale) {
         return new VisioExportMetadata(document, elements, relationships, losses,
-                java.util.Locale.GERMAN.getLanguage().equals(locale.getLanguage()));
+                java.util.Locale.GERMAN.getLanguage().equals(locale.getLanguage()), functionalDesign, duties);
     }
 
     private static Map<String, Map<String, VisioProperty>> freeze(Map<String, Map<String, VisioProperty>> values) {

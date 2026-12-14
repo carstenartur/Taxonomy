@@ -7,7 +7,14 @@ import com.taxonomy.extension.api.plugin.PluginInvocation;
 import java.util.List;
 public final class ReformulationDtos {
     private ReformulationDtos(){}
-    public record CreateRequest(Long sourceVersionId, String snapshotId, String language, Boolean includeAnalysisQuestions) {
+    public record CreateRequest(Long sourceVersionId, String snapshotId, String language, Boolean includeAnalysisQuestions,
+                                Boolean includeArchitectureQuestions) {
+        public CreateRequest(Long sourceVersionId, String snapshotId, String language, Boolean includeAnalysisQuestions) {
+            this(sourceVersionId, snapshotId, language, includeAnalysisQuestions, false);
+        }
+        public boolean questionnaire() {
+            return Boolean.TRUE.equals(includeAnalysisQuestions) || Boolean.TRUE.equals(includeArchitectureQuestions);
+        }
         public CreateRequest(Long sourceVersionId, String snapshotId, String language) {
             this(sourceVersionId, snapshotId, language, false);
         }

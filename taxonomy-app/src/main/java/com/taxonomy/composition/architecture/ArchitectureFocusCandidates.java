@@ -105,6 +105,7 @@ final class ArchitectureFocusCandidates {
         if (!adoptedMember) return false;
         return description.startsWith("Requirement-scoped contribution: ")
                 || description.startsWith("Requirement-scoped contribution proposals: ")
+                || description.startsWith(com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING)
                 || description.startsWith("SOURCE_ONLY: quoted requirement contribution proposal; ")
                 || description.startsWith("leaf-enrichment: top-scoring in ")
                 || description.equals("provisional relation endpoint")

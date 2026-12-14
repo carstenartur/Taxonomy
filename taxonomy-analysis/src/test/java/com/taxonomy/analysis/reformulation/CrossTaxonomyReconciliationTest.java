@@ -66,7 +66,7 @@ class CrossTaxonomyReconciliationTest {
         assertThat(out.questions()).hasSize(1);assertThat(out.questions().getFirst().discoveries()).hasSize(3);
         assertThat(out.questions().getFirst().state()).isEqualTo(DecisionQuestion.State.OPEN);
         assertThat(out.questions().getFirst().answerSchema().options()).contains("Terminal","Browser");
-        assertThat(out.text()).contains("Arbeitszeiterfassung","Arbeitsbeginn und Arbeitsende werden erfasst.","MODEL_ADDITION")
+        assertThat(out.text()).contains("Arbeitszeiterfassung","Arbeitsbeginn und Arbeitsende werden erfasst.","[Vorschlag des Modells]")
                 .doesNotContain("Summary BP");
         assertThat(json.valueToTree(out.questions().getFirst()).path("aliases").toString()).contains("q-p","q-s");
         assertThat(json.writeValueAsString(original)).isEqualTo(frozen);
@@ -142,7 +142,7 @@ class CrossTaxonomyReconciliationTest {
         assertThat(wordings.getFirst().path("nodeDescription").asText()).contains("Frozen process description");
         assertThat(wordings.get(1).path("children").get(0).path("summary").asText()).contains("Reconciled summary for BP");
         assertThat(wordings.get(1).path("boundaryEdges").toString()).contains("SUPPLIES");
-        assertThat(out.text()).contains("Offline capture must be possible.","Every booking must be transmitted online immediately.","[CONFLICT] Offline capture conflicts with immediate online transmission.");
+        assertThat(out.text()).contains("Offline capture must be possible.","Every booking must be transmitted online immediately.","[Konflikt] Offline capture conflicts with immediate online transmission.");
         assertThat(out.reconciliation().rounds()).isEqualTo(2);assertThat(out.reconciliation().phaseAResults()).isEqualTo(d.nodeResults());
         assertThat(wordings).extracting(n->n.path("nodeId").asText()).containsExactly("BP","ROOT","BP","ROOT");
         assertThat(out.sections().stream().filter(s->s.id().equals("AP")).findFirst()).contains(d.sections().getFirst());
@@ -188,7 +188,7 @@ class CrossTaxonomyReconciliationTest {
         });
         assertThat(out.validation().findings()).extracting(ValidationReport.Finding::code).doesNotContain("CONFLICTING_ANSWERS");
         assertThat(json.writeValueAsString(answers)).isEqualTo(rawEvidence);
-        assertThat(out.text()).contains("Human decision: 2","Human decision: 20e-1");
+        assertThat(out.text()).contains("Fachentscheidung: 2","Fachentscheidung: 20e-1");
     }
     @Test void equivalentNumericSourceResolutionsAcrossRoundsKeepPriorEvidenceWithoutStickyConflict() {
         var source=sourceResolution("2.00");

@@ -16,12 +16,8 @@ final class SourceHierarchyPrompt {
         String common = null;
         for (int i = 0; i < nodes.size(); i++) {
             Node node = nodes.get(i);
-            if (node.assessedSourceDescription() == null) return;
-            // Both catalogue representations begin with identical, complete node prose.
-            // Compare their actual divergence so delimiter-like text in that prose stays intact.
-            int start = commonLength(node.description(), node.assessedSourceDescription());
-            if (!node.description().startsWith("Source hierarchy context (ancestors, not additional candidates):\n", start)
-                    || !node.assessedSourceDescription().startsWith("Assessed source hierarchy (relation-source-context-v1;", start)) return;
+            int start = ownDescriptionLength(node);
+            if (start < 0) return;
             ownLengths[i] = start;
             String path = node.description().substring(start);
             common = common == null ? path : common.substring(0, commonLength(common, path));
@@ -39,6 +35,15 @@ final class SourceHierarchyPrompt {
         }
         input.put("sharedAncestorContext", common.substring(0, sharedLength));
         input.put(field, descriptions);
+    }
+
+    /** Both catalogue views must begin with the same complete endpoint prose. Check their actual
+     * divergence so words resembling a hierarchy marker in the endpoint text remain intact. */
+    static int ownDescriptionLength(Node node) {
+        if (node.assessedSourceDescription() == null) return -1;
+        int start = commonLength(node.description(), node.assessedSourceDescription());
+        return node.description().startsWith("Source hierarchy context (ancestors, not additional candidates):\n", start)
+                && node.assessedSourceDescription().startsWith("Assessed source hierarchy (relation-source-context-v1;", start) ? start : -1;
     }
 
     private static int commonLength(String left, String right) {

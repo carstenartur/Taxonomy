@@ -27,7 +27,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         this(version, sourceSha256, passages, witnesses, stopReason, duties, externalHandoffs, architectureFragments, null);
     }
     /** Version 9 retains an independently reviewed operational design. Version 8 can retain the admitted edition and independent review guidance from architecture fragments. */
-    public static final int CURRENT_VERSION = 9;
+    public static final int CURRENT_VERSION = 10;
 
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
             List<Witness> witnesses, String stopReason, List<RequirementDuty> duties, List<ExternalHandoffEvidence.View> externalHandoffs) {

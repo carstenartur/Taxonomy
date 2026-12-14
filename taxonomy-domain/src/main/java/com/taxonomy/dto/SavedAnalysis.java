@@ -46,6 +46,11 @@ public class SavedAnalysis {
     public boolean hasCandidateReview() { return candidateCohortSize != null || relationSearchReport != null; }
 
     /** Frozen passage inventory. Historical score files may omit it. */
+    private FunctionalDesign functionalDesign;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public FunctionalDesign getFunctionalDesign() { return functionalDesign; }
+    public void setFunctionalDesign(FunctionalDesign value) { functionalDesign = value; }
+
     private RequirementEvidenceRegister requirementEvidence;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }
@@ -99,6 +104,8 @@ public class SavedAnalysis {
     }
 
     public void validateNodeAssessments() {
+        if (functionalDesign != null && !functionalDesign.matches(requirement))
+            throw new IllegalArgumentException("Functional design belongs to a different requirement");
         if (requirementEvidence != null) requirementEvidence.requireSource(requirement);
         nodeAssessments.forEach((code, assessments) -> {
             if (code.length() > 256 || !code.equals(code.strip()))

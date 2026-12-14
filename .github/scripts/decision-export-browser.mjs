@@ -31,7 +31,8 @@ try {
         const dialog=page.locator('dialog');await dialog.waitFor();
         assert.equal(await page.locator('[name=root]:checked').count(),1);
         assert.equal(await page.locator('[value=IP]').isDisabled(),true);
-        assert.equal(await page.locator('[name=profile]').inputValue(),'STANDARD');
+        assert.equal(await page.locator('[name=profile]').inputValue(),'BRIEF');
+        assert.equal(await page.locator('[name=contents]').inputValue(),'NONE');
         const bounds=await dialog.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width);
         await page.uncheck('[value=CP]');await page.click('[type=submit]');
         assert.match(await page.locator('[role=alert]').textContent(),/mindestens/);
@@ -46,11 +47,16 @@ try {
         await page.click('summary');
         assert.equal(await page.locator('[name=showResponsibilities]').isChecked(), true);
         await page.uncheck('[name=showResponsibilities]');
+        await page.selectOption('[name=contents]', 'FULL');
         if(process.env.TAXONOMY_UI_OUTPUT) await page.screenshot({path:process.env.TAXONOMY_UI_OUTPUT+'/dialog-'+width+'.png'});
         await page.click('[type=submit]');await dialog.waitFor({state:'detached'});
         assert.equal(await page.locator('#open').evaluate(el=>el===document.activeElement),true);
         const attempts=await page.evaluate(()=>window.attempts);
         assert.deepEqual(attempts[1].options.taxonomyRoots,['BP']);
+        assert.equal(attempts[1].options.contents, 'FULL');
+        assert.equal(attempts[1].options.profile,'BRIEF');
+        assert.ok(attempts[1].options.sections.includes('SUMMARY'));
+        assert.ok(!attempts[1].options.sections.includes('TREE'));
         assert.equal(attempts[0].options.showResponsibilities, true);
         assert.equal('showResponsibilities' in attempts[1].options, false);
         await page.click('#open');await page.keyboard.press('Escape');await page.locator('dialog').waitFor({state:'detached'});

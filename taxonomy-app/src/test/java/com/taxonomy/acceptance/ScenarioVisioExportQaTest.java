@@ -1,7 +1,12 @@
 package com.taxonomy.acceptance;
 
 import com.taxonomy.diagram.*;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.export.FunctionalExchange;
 import com.taxonomy.export.VisioDiagramService;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.export.VisioPackageBuilder;
 import com.taxonomy.portfolio.workbench.VisioExportContextService;
 import com.taxonomy.visio.VisioExportMetadata;
@@ -45,6 +50,39 @@ class ScenarioVisioExportQaTest {
         assertThat(bundledManifest.at("/authority/taxonomy.requirementContextPages/value").asText()).isEqualTo("2");
         ScenarioExportQa.verifyVisio(graph(), SNAPSHOT,
                 Map.of("architecture.vsdx", standalone, "architecture.visio.zip", bundle));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void localizedCompanionsMustMatchBothTheSourceAndTheStandaloneDsl(boolean german) throws Exception {
+        String source = "Read the case.";
+        var step = new FunctionalDesign.Step("S1", "", "", "Read", "case", "", "", "",
+                RequirementDuty.Kind.FUNCTION, new SourceSpan(0, source.length(), source));
+        var design = new FunctionalDesign(StableIdentityHash.sha256(source), FunctionalDesign.Status.PROPOSED,
+                List.of(step), List.of(), List.of(), List.of());
+        var properties = new LinkedHashMap<>(new VisioExportContextService(null, "test", "https://taxonomy.example",
+                Clock.fixed(FIRST, ZoneOffset.UTC)).create(42L, 90L, "editor").documentProperties());
+        properties.put("taxonomy.snapshotId", VisioProperty.text(SNAPSHOT));
+        properties.put("taxonomy.requirementText", VisioProperty.text(source));
+        var document = new VisioDiagramService().convert(graph(),
+                new VisioExportMetadata(properties, Map.of(), Map.of(), List.of(), german, design, List.of()));
+        var builder = new VisioPackageBuilder();
+        String dsl = "element S1 type Process { title: \"Read\"; }";
+        var companion = FunctionalExchange.create(FunctionalExchange.Target.VISIO, dsl, design, source, null,
+                "R", "Case", SNAPSHOT, false, german ? java.util.Locale.GERMAN : java.util.Locale.ENGLISH);
+        var bundle = builder.buildBundle(document, companion);
+        var artifacts = new LinkedHashMap<String, byte[]>();
+        artifacts.put("architecture.vsdx", builder.build(document));
+        artifacts.put("architecture.visio.zip", bundle);
+        artifacts.put("functional-design.taxdsl", dsl.getBytes(StandardCharsets.UTF_8));
+        ScenarioExportQa.verifyVisio(graph(), SNAPSHOT, artifacts, JSON.valueToTree(design));
+        artifacts.put("architecture.visio.zip", rewrite(bundle, "index.html", page -> page + "changed"));
+        assertThatThrownBy(() -> ScenarioExportQa.verifyVisio(graph(), SNAPSHOT, artifacts, JSON.valueToTree(design)))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("Digest of index.html");
+        artifacts.put("architecture.visio.zip", bundle);
+        artifacts.put("functional-design.taxdsl", new byte[0]);
+        assertThatThrownBy(() -> ScenarioExportQa.verifyVisio(graph(), SNAPSHOT, artifacts, JSON.valueToTree(design)))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("Standalone TaxDSL");
     }
 
     @Test void differentFrozenAuthorityCannotHideBehindAnIndependentDownloadTime() throws Exception {

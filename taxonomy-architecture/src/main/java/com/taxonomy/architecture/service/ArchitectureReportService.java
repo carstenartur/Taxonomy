@@ -129,11 +129,13 @@ public class ArchitectureReportService {
     /** Render owned retained evidence without re-reading catalogues, proposals or providers. */
     public ArchitectureReport generateRetainedReport(AnalysisResult result, String businessText) {
         var copilot = result.getCopilot();
-        if (copilot == null && result.getNodeAssessments().isEmpty() && result.getScores().isEmpty() && result.getRequirementEvidence() == null)
+        if (copilot == null && result.getNodeAssessments().isEmpty() && result.getScores().isEmpty() && result.getRequirementEvidence() == null && result.getFunctionalDesign() == null)
             throw new IllegalArgumentException("Retained Copilot report, scores or requirement assessments are required");
         ArchitectureReport report = new ArchitectureReport();
         report.setBusinessText(businessText);
         report.setRequirementEvidence(result.getRequirementEvidence());
+        var design = result.getFunctionalDesign();
+        if (design != null && design.matches(businessText)) report.setFunctionalDesign(design);
         report.setNodeAssessments(result.getNodeAssessments());
         report.setSiblingAssessmentReviews(result.activeSiblingAssessmentReviews());
         report.setAnalysisCoverage(result.getAnalysisCoverage());

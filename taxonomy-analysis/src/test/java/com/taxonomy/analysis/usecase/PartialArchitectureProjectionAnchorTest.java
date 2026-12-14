@@ -35,6 +35,54 @@ class PartialArchitectureProjectionAnchorTest {
     }
 
     @Test
+    void aConditionalProposalDoesNotDisplaceAnIndependentDirectAssessmentUnderTheViewLimit() {
+        var result = assessment(Map.of("IP-1018", 70d), List.of(familyTree()));
+        var conditional = new RequirementElementView();
+        conditional.setNodeCode("IP-1021");
+        conditional.setTaxonomySheet("IP");
+        conditional.setOrigin(NodeOrigin.CONDITIONAL_CONTRIBUTION);
+        var evidence = new RequirementArchitectureView();
+        evidence.setIncludedElements(List.of(conditional));
+
+        var view = PartialArchitectureProjection.complete(result, evidence, 1);
+
+        assertThat(view.getIncludedElements()).extracting(RequirementElementView::getNodeCode).containsExactly("IP-1018");
+        assertThat(view.getAnchors()).extracting(RequirementAnchor::getNodeCode).containsExactly("IP-1018");
+        assertThat(view.getNotes()).anyMatch(note -> note.startsWith("NODE_LIMIT"));
+    }
+
+    @Test
+    void directRelevanceOnTheSameCodePreservesTheQuotedPendingConditionAcrossRepeatedProjection() {
+        var result = assessment(Map.of("IP-1018", 70d), List.of(familyTree()));
+        var conditional = new RequirementElementView();
+        conditional.setNodeCode("IP-1018");
+        conditional.setTaxonomySheet("IP");
+        conditional.setTitle("Report");
+        conditional.setOrigin(NodeOrigin.CONDITIONAL_CONTRIBUTION);
+        String reason = "The source says 'provide a report' when a review takes place.";
+        conditional.setPresenceReason(reason);
+        conditional.setIncludedBecause(reason);
+        var evidence = new RequirementArchitectureView();
+        evidence.setIncludedElements(List.of(conditional));
+
+        var projected = PartialArchitectureProjection.complete(result, evidence, 1);
+        var reopened = PartialArchitectureProjection.complete(result, projected, 1);
+
+        assertThat(reopened.getIncludedElements()).singleElement().satisfies(node -> {
+            assertThat(node.getOrigin()).isEqualTo(NodeOrigin.CONDITIONAL_CONTRIBUTION);
+            assertThat(node.getPresenceReason()).isEqualTo(reason);
+            assertThat(node.getIncludedBecause()).isEqualTo(reason);
+            assertThat(node.getScoreDetail().effectiveRelevance()).isEqualTo(70);
+            assertThat(node.getDirectLlmScore()).isEqualTo(70);
+            assertThat(node.recordedRelevance()).isEqualTo(0.7);
+            assertThat(node.isAnchor()).isFalse();
+            assertThat(node.isSelectedForImpact()).isFalse();
+        });
+        assertThat(reopened.getAnchors()).isEmpty();
+        assertThat(reopened.getIncludedRelationships()).isEmpty();
+    }
+
+    @Test
     void multipleDirectAssessmentsAreIdempotentAndKeepVerifiedRelationships() {
         var tree = productTree();
         var result = assessment(Map.of("IP-1065", 80d, "IP-1011", 70d), List.of(tree));

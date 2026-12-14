@@ -10,7 +10,7 @@ class NodeOriginTest {
 
     @Test
     void hasExpectedNumberOfValues() {
-        assertEquals(8, NodeOrigin.values().length);
+        assertEquals(9, NodeOrigin.values().length);
     }
 
     @ParameterizedTest
@@ -22,6 +22,7 @@ class NodeOriginTest {
     @Test
     void allExpectedValuesExist() {
         assertNotNull(NodeOrigin.valueOf("REQUIREMENT_EVIDENCE"));
+        assertNotNull(NodeOrigin.valueOf("CONDITIONAL_CONTRIBUTION"));
         assertNotNull(NodeOrigin.valueOf("RELATION_EVIDENCE"));
         assertNotNull(NodeOrigin.valueOf("DIRECT_SCORED"));
         assertNotNull(NodeOrigin.valueOf("TRACE_INTERMEDIATE"));

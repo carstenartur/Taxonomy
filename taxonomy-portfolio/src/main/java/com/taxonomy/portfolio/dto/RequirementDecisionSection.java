@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.dto;
 
+import com.taxonomy.reformulation.DraftMarkers;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.vladsch.flexmark.ast.Heading;
 import com.vladsch.flexmark.ast.ListBlock;
@@ -45,7 +46,7 @@ public record RequirementDecisionSection(String heading, SourceSpan question, So
         var chars = paragraph.getChars().trim();
         var text = chars.toString();
         // Reformulation appends attributed decision records after the retained original.
-        if (text.matches("(?s)^\\[(?:OPEN|ANSWERED|DEFERRED|NOT_APPLICABLE|CONFLICT)\\]\\s+.*")) return;
+        if (DraftMarkers.startsDecision(text)) return;
         var sentences = BreakIterator.getSentenceInstance(heading.toLowerCase(Locale.ROOT).startsWith("offene")
                 ? Locale.GERMAN : Locale.ENGLISH);
         sentences.setText(text);

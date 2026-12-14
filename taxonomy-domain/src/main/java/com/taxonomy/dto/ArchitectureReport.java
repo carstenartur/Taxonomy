@@ -15,6 +15,11 @@ import java.util.Map;
  * and provisional {@link RelationProposalDto}s.
  */
 public class ArchitectureReport {
+    private FunctionalDesign functionalDesign;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public FunctionalDesign getFunctionalDesign() { return functionalDesign; }
+    public void setFunctionalDesign(FunctionalDesign value) { functionalDesign = value; }
+
     private RequirementEvidenceRegister requirementEvidence;
     public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }
     public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }

@@ -29,7 +29,7 @@ function harness(scoped, language = 'en') {
   return { ...window.probe, elements };
 }
 
-test('the saved-snapshot action excludes architecture-only questions and catalogue refinement', () => {
+test('saved snapshots separate architecture and author questions and omit catalogue refinement', () => {
   const h = harness(false, 'de');
   h.state.account = {architectureMutationAllowed:true};
   const summary = {id:'snapshot-design', requirementVersionId:1};
@@ -38,11 +38,25 @@ test('the saved-snapshot action excludes architecture-only questions and catalog
     {analysisCoverage:{nodes:{CR:{reason:'CLARIFICATION: Which catalogue domain?', questionOwner:'ARCHITECTURE'}}}},
     {relationSearchReport:{sources:[{question:'Which dependency?', questionOwner:'ARCHITECTURE'}]}},
     {relationSearchReport:{result:{unfinished:[{reason:'UNRESOLVED', question:'Which design?', questionOwner:'ARCHITECTURE'}]}}},
-    {relationSearchReport:{result:{unfinished:[{reason:'ENDPOINT_REFINEMENT', question:'Which catalogue endpoint?'}]}}}
+    {functionalDesign:{gaps:['Passage 2: Welche Abhängigkeit?']}}
   ];
-  for (const analysis of variants) assert.equal(h.renderClarificationAction({summary, analysis}), '');
+  for (const analysis of variants) {
+    const buttons = h.renderClarificationAction({summary, analysis});
+    assert.match(buttons, /id="snapshotArchitectureClarification"/);
+    assert.match(buttons, /data-architecture-review="true"/);
+    assert.match(buttons, /data-clarify-snapshot="snapshot-design"/);
+    assert.doesNotMatch(buttons, /id="snapshotClarification"/);
+  }
+  const refinement = {relationSearchReport:{result:{unfinished:[{reason:'ENDPOINT_REFINEMENT', question:'Which catalogue endpoint?'}]}}};
+  assert.equal(h.renderClarificationAction({summary, analysis:refinement}), '');
+  assert.equal(h.renderClarificationAction({summary, analysis:{functionalDesign:{gaps:['Provider unavailable']}}}), '');
   const author = {analysisCoverage:{nodes:{CR:{reason:'CLARIFICATION: Which binding interface?', questionOwner:'REQUIREMENT_AUTHOR'}}}};
-  assert.match(h.renderClarificationAction({summary, analysis:author}), /data-clarify-snapshot/);
+  const authorOnly = h.renderClarificationAction({summary, analysis:author});
+  assert.match(authorOnly, /id="snapshotClarification"/);
+  assert.doesNotMatch(authorOnly, /data-architecture-review/);
+  const mixed = h.renderClarificationAction({summary, analysis:{...author,...variants[0]}});
+  assert.match(mixed, /id="snapshotClarification"/);
+  assert.match(mixed, /id="snapshotArchitectureClarification"/);
   h.state.versions = [{id:1, decisionSectionPresent:true}];
   assert.match(h.renderClarificationAction({summary, analysis:{}}), /data-clarify-snapshot/);
 });

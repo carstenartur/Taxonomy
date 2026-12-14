@@ -62,6 +62,11 @@ public final class RecoveryCatalogueExchangeProbe {
         saved.setAnalysisScope(selected);
         saved.setAnalysisCoverage(new AnalysisCoverage(Map.of("BP", new AnalysisCoverage.NodeAssessment(
                 AnalysisCoverage.State.RELEVANT,70,70,AnalysisCoverage.Descendants.COMPLETE,null)),1,0,0));
+        var original = saved.getRequirement();
+        var proposal = new com.taxonomy.dto.FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(original),
+                com.taxonomy.dto.FunctionalDesign.Status.PARTIAL, List.of(), List.of(),
+                List.of("Who receives the result?"), List.of(new com.taxonomy.reformulation.Statement.SourceSpan(0, original.length(), original)));
+        saved.setFunctionalDesign(proposal);
         var exported = controller.exportScores(MAPPER.convertValue(saved, new tools.jackson.core.type.TypeReference<Map<String,Object>>() {}));
         check(exported.getStatusCode().value() == 200, "Selected evidence export failed");
         var exportedBody = MAPPER.valueToTree(exported.getBody());
@@ -69,6 +74,13 @@ public final class RecoveryCatalogueExchangeProbe {
         var imported = controller.importScores(MAPPER.writeValueAsString(exported.getBody()));
         check(imported.getStatusCode().value() == 200, "Selected evidence import failed");
         var importedBody = MAPPER.valueToTree(imported.getBody());
+        check(proposal.equals(MAPPER.treeToValue(importedBody.path("functionalDesign"), com.taxonomy.dto.FunctionalDesign.class)),
+                "Source-bound proposal lost in native file exchange");
+        var changed = new java.util.LinkedHashMap<>(MAPPER.convertValue(exported.getBody(), new tools.jackson.core.type.TypeReference<Map<String,Object>>() {}));
+        changed.put("requirement", original + " changed");
+        check(controller.exportScores(changed).getStatusCode().value() == 400
+                && controller.importScores(MAPPER.writeValueAsString(changed)).getStatusCode().value() == 400,
+                "Exchanged proposal was accepted for a different source");
         check(MAPPER.treeToValue(importedBody.path("analysisScope"), AnalysisScope.class).equals(selected), "Import lost selected scope");
         check(importedBody.path("analysisCoverage").path("nodes").size() == 1
                 && importedBody.path("analysisCoverage").path("nodes").has("BP"), "Exchange broadened assessment coverage");

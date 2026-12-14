@@ -40,7 +40,7 @@ public record DecisionReportOptions(Profile profile,
         this(profile, taxonomyRoots, contents, treeLayout, sections, null);
     }
 
-    public enum Profile { FULL, STANDARD, COMPACT }
+    public enum Profile { FULL, STANDARD, COMPACT, BRIEF }
     public enum Contents { NONE, SHORT, FULL }
     public enum TreeLayout { TABLE, AUTO, A4_LANDSCAPE, A3_LANDSCAPE }
     public enum Section { TITLE_PAGE, SUMMARY, TREE, CHAPTERS, ARCHITECTURE, EVIDENCE }
@@ -57,9 +57,14 @@ public record DecisionReportOptions(Profile profile,
         }
         if (roots.size() > 100) throw new IllegalArgumentException("Too many export taxonomy roots");
         taxonomyRoots = Collections.unmodifiableSet(roots);
-        contents = contents == null ? (profile == Profile.FULL ? Contents.FULL : Contents.SHORT) : contents;
+        if (contents == null) contents = switch (profile) {
+            case BRIEF -> Contents.NONE;
+            case FULL -> Contents.FULL;
+            case COMPACT, STANDARD -> Contents.SHORT;
+        };
         treeLayout = treeLayout == null ? TreeLayout.AUTO : treeLayout;
         if (sections == null) sections = switch (profile) {
+            case BRIEF -> EnumSet.of(Section.TITLE_PAGE, Section.SUMMARY, Section.ARCHITECTURE);
             case FULL -> EnumSet.allOf(Section.class);
             case STANDARD -> EnumSet.of(Section.SUMMARY, Section.TREE, Section.CHAPTERS, Section.ARCHITECTURE);
             case COMPACT -> EnumSet.of(Section.SUMMARY, Section.TREE);
@@ -83,6 +88,16 @@ public record DecisionReportOptions(Profile profile,
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Boolean serializedResponsibilities() {
         return visio != null || Boolean.TRUE.equals(showResponsibilities) ? showResponsibilities : null;
+    }
+
+    public static DecisionReportOptions brief() {
+        return new DecisionReportOptions(Profile.BRIEF, null, Contents.NONE, null, null);
+    }
+
+    /** Additional detailed sections explicitly selected by the reader use the detailed renderer. */
+    public boolean usesBriefLayout() {
+        return profile == Profile.BRIEF && includes(Section.SUMMARY)
+                && !includes(Section.CHAPTERS) && !includes(Section.EVIDENCE) && !includes(Section.TREE);
     }
 
     public static DecisionReportOptions full() { return new DecisionReportOptions(null, null, null, null, null); }

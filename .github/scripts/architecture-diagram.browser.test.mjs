@@ -474,7 +474,7 @@ for (const embedded of [false,true]) test(`snapshot adapter keeps exact geometry
     } finally { await page.close(); }
 });
 
-async function snapshotFixture(locale = 'en', standaloneUrl = null) {
+async function snapshotFixture(locale = 'en', standaloneUrl = null, fixedCanvas = true) {
     const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
     await page.route('http://snapshot.test/**', route => route.fulfill({body:'',contentType:'text/html'}));
     await page.goto(standaloneUrl || 'http://snapshot.test/');
@@ -496,13 +496,81 @@ async function snapshotFixture(locale = 'en', standaloneUrl = null) {
         window.ArchitectureWorkbenchApi = { load: (projectId,snapshotId,source,signal) => { snapshotRequests.push({ ...source, signal }); return Promise.resolve(snapshotData(source)); } };
     }, {locale,standaloneUrl});
     for (const css of ['architecture-workbench.css','architecture-workspace.css']) await page.addStyleTag({path:path.join(resources,'static/css',css)});
-    await page.addStyleTag({ content: '.d-none {display:none} #architectureCanvasShell {width:1000px;height:540px}' });
+    await page.addStyleTag({ content: '.d-none {display:none}' + (fixedCanvas ? '#architectureCanvasShell {width:1000px;height:540px}' : '') });
     await page.addScriptTag({content:d3Source});
     await page.addScriptTag({path:path.join(resources,'static/js/shared/architecture-diagram.js')});
     await page.addScriptTag({path:path.join(resources,'static/js/architecture-workbench.js')});
     await page.evaluate(() => { window.snapshotAdapter = TaxonomyArchitectureSnapshot.mount(document.body); window.sourceA = {kind:'snapshot',projectId:'42',snapshotId:'snapshot-A',repositoryId:'repository-A',workspaceId:'private-A',branch:'review/A'}; });
     return page;
 }
+async function bootstrapStyles() {
+    if (process.env.BOOTSTRAP_CSS) return readFile(process.env.BOOTSTRAP_CSS, 'utf8');
+    const archive = path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
+        'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar');
+    return execFileSync('unzip', ['-p', archive, 'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'], {encoding:'utf8'});
+}
+
+async function prepareEmbeddedDesign(page) {
+    await (await page.addStyleTag({content:await bootstrapStyles()})).evaluate(style => document.head.prepend(style));
+    await page.addScriptTag({path:path.join(resources, 'static/js/functional-design.js')});
+    await page.evaluate(() => {
+        const workspace = document.getElementById('architectureWorkspace');
+        const source = document.createElement('section');
+        source.id = 'architectureSnapshotSource';
+        source.className = 'architecture-snapshot-surface';
+        workspace.append(source);
+        source.append(document.querySelector('.architecture-snapshot-content'));
+        const grid = source.querySelector('.workbench-grid');
+        grid.style.setProperty('--architecture-snapshot-height', '60vh');
+        source.querySelector('.workbench-detail-panel').append(document.getElementById('architectureStatus'));
+        const original = window.snapshotData;
+        window.snapshotData = context => {
+            const data = original(context);
+            if (context.snapshotId === 'legacy') return data;
+            const text = 'The office receives the document.';
+            data.requirementText = text;
+            data.functionalDesign = {status:'PARTIAL', steps:[{id:'S1', actor:'office', action:'Receive', object:'document',
+                kind:'FUNCTION', source:{start:0,end:text.length,exactText:text}}], transfers:[], gaps:['Name the sender.']};
+            return data;
+        };
+    });
+}
+
+test('embedded snapshot fits every header and node with an expanded design, a collapsed design and a legacy snapshot', async () => {
+    const page = await snapshotFixture('en', null, false);
+    try {
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await prepareEmbeddedDesign(page);
+        for (const width of [1366, 1024, 390]) {
+            await page.setViewportSize({width,height:768});
+            for (const state of ['expanded','collapsed','legacy']) {
+                await page.evaluate(async state => {
+                    await snapshotAdapter.activate({...sourceA, snapshotId:state === 'legacy' ? state : 'design'});
+                    document.getElementById('functionalDesign').open = state === 'expanded';
+                    document.getElementById('fitArchitecture').click();
+                }, state);
+                const shell = page.locator('#architectureCanvasShell');
+                const height = await shell.evaluate(el => el.getBoundingClientRect().height);
+                assert.ok(height > 0, 'canvas has available height for ' + state + ' at ' + width + 'px, got ' + height);
+                await page.waitForFunction(() => document.getElementById('architectureWorkbench').dataset.fitState === 'complete');
+                assert.equal(await shell.locator('.architecture-node').count(), 3);
+                assert.ok(await shell.locator('.architecture-layer-header').count() > 0);
+                const clipped = await shell.evaluate(el => {
+                    const canvas = el.getBoundingClientRect();
+                    return [...el.querySelectorAll('.architecture-layer-header,.architecture-node')].filter(item => {
+                        const box = item.getBoundingClientRect();
+                        return box.left < canvas.left - 2 || box.right > canvas.right + 2
+                            || box.top < canvas.top - 2 || box.bottom > canvas.bottom + 2;
+                    }).map(item => item.getAttribute('class'));
+                });
+                assert.deepEqual(clipped, [], state + ' at ' + width + 'px');
+            }
+        }
+        assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+});
+
 for(const workspace of ['private-A','', '__shared__'])test(`standalone snapshot keeps exact source pins and rejects URL object keys (${workspace||'shared'})`,async()=>{
     const pins={repositoryId:'repository-A',workspaceId:workspace,workspaceScopeKey:workspace||'__shared__',branch:'review/A',
         projectId:'42',requirementId:'7',requirementVersionId:'9',snapshotId:'snapshot-A',element:'A',
@@ -692,9 +760,7 @@ for (const locale of ['de','en']) test(`embedded snapshot resolves translated po
 test('embedded dark export menu retains readable resting text contrast', async () => {
     const page=await snapshotFixture();
     try {
-        const bootstrap=process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS,'utf8')
-            : execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
-        await page.addStyleTag({content:bootstrap});
+        await page.addStyleTag({content:await bootstrapStyles()});
         // Include the actual application overrides between Bootstrap and the source styles.
         for(const css of ['taxonomy.css','taxonomy-ergonomics.css','architecture-workbench.css','architecture-workspace.css'])await page.addStyleTag({path:path.join(resources,'static/css',css)});
         await page.setViewportSize({width:390,height:844});
@@ -740,7 +806,7 @@ test('embedded dark export menu retains readable resting text contrast', async (
         }
         await disclosure.locator('summary').focus();
         if(!await disclosure.evaluate(e=>e.open))await page.keyboard.press('Enter');
-        for(const id of ['workbenchDocumentLanguage',...snapshotControls]){
+        for(const id of ['workbenchDocumentLanguage','workbenchReportProfile',...snapshotControls]){
             await page.keyboard.press('Tab');
             assert.equal(await page.evaluate(()=>document.activeElement.id),id,'Tab reaches '+id);
             assert.equal(await page.locator('#'+id).evaluate(e=>e.matches(':focus-visible')),true,id+' has visible keyboard focus');
@@ -832,6 +898,44 @@ test('responsive panel reordering preserves native input selection in the refere
             start: node.selectionStart, end: node.selectionEnd })), { focused: true, start: 0, end: 6 });
         await page.keyboard.type('new');
         assert.equal(await input.inputValue(), 'new search query');
+    } finally { await page.close(); }
+});
+
+test('native fullscreen leaves the diagram and exit control reachable with the functional design open', async () => {
+    const page = await snapshotFixture('en', null, false);
+    try {
+        await page.setViewportSize({width:1600, height:957});
+        await prepareEmbeddedDesign(page);
+        await snapshotInResponsivePanels(page);
+        await page.evaluate(async () => {
+            await snapshotAdapter.activate(sourceA);
+            window.changes = [];
+            document.addEventListener('fullscreenchange', event => changes.push({
+                trusted:event.isTrusted, active:document.fullscreenElement?.id || null
+            }));
+        });
+        const design = page.locator('#functionalDesign');
+        assert.equal(await design.evaluate(el => el.open), true);
+        const toggle = page.locator('#fullscreenArchitecture');
+        await toggle.click();
+        await page.waitForFunction(() => changes.length && document.fullscreenElement?.id === 'architectureWorkbench');
+        // Real fullscreen changed a 1600 × 957 content area to 800 × 544 in the browser walkthrough.
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setDeviceMetricsOverride', {width:800, height:544, deviceScaleFactor:1, mobile:false});
+        await page.waitForFunction(() => innerWidth === 800 && innerHeight === 544);
+        for (const id of ['fullscreenArchitecture', 'architectureCanvasShell']) {
+            const box = await page.locator('#' + id).boundingBox();
+            assert.ok(box && box.width > 0 && box.height > 0 && box.x >= 0 && box.y >= 0
+                && box.x + box.width <= 800 && box.y + box.height <= 544, id + ' is clipped: ' + JSON.stringify(box));
+        }
+        await toggle.click();
+        await page.waitForFunction(() => changes.length >= 2 && !document.fullscreenElement);
+        assert.deepEqual(await page.evaluate(() => changes), [
+            {trusted:true, active:'architectureWorkbench'}, {trusted:true, active:null}
+        ]);
+        assert.equal(await design.isVisible(), true);
+        assert.equal(await design.evaluate(el => el.open), true);
+        assert.equal(await page.locator('#functionalStep').inputValue(), 'S1');
     } finally { await page.close(); }
 });
 

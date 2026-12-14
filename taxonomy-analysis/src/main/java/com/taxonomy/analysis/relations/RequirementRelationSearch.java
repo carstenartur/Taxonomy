@@ -291,6 +291,7 @@ public final class RequirementRelationSearch {
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
                     : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
                              options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches(), options.protectsBranchReview());
+            intents = unfinishedIntents(intents, previous, sources, plan, options, budget.sourceCalls, selected != null);
             Limits l = options.limits();
             plan.expect(intents);
             var engine = new RelationSearchEngine(node -> {
@@ -710,6 +711,30 @@ public final class RequirementRelationSearch {
         Map<String, Integer> rank = new HashMap<>();
         for (int i = 0; i < nodes.size(); i++) rank.put(nodes.get(i).id(), i);
         sources.sort(Comparator.comparingInt(source -> rank.getOrDefault(source.node().id(), Integer.MAX_VALUE)));
+    }
+
+    private static List<Intent> unfinishedIntents(List<Intent> intents, RelationSearchReport previous,
+            List<SourceAssessment> sources, RelationWorkPlan plan, Options options, int sourceCalls, boolean directCandidates) {
+        // The enclosing continuation binds the frozen catalogue and instructions. Replay
+        // source questions under that provider before trusting a retained completed task.
+        // Candidate reviews can admit different counterparts without replaying sources.
+        if (previous == null || directCandidates || reviewsCandidates(options) || sourceCalls != 0
+                || !reportPolicy(options).equals(previous.policy())
+                || !new HashSet<>(sources).equals(new HashSet<>(previous.sources()))) return intents;
+        var priorScope = new HashSet<List<String>>();
+        previous.tasks().forEach(task -> priorScope.add(List.of(task.sourceId(), task.targetRoot())));
+        var currentScope = new HashSet<List<String>>();
+        plan.tasks().forEach(task -> currentScope.add(List.of(task.sourceId(), task.targetRoot())));
+        if (!priorScope.equals(currentScope)) return intents;
+        var remaining = new ArrayList<Intent>();
+        for (Intent intent : intents) {
+            var roots = intent.roots().stream().filter(root -> !plan.previouslyCompleted(intent, root.root())).toList();
+            if (!roots.isEmpty()) remaining.add(roots.equals(intent.roots()) ? intent
+                    : new Intent(intent.contribution(), intent.type(), intent.direction(), roots));
+        }
+        // Register only the remaining intents. A newly discovered gap can reopen a
+        // completed task; its completion must not wait for the omitted old intents.
+        return List.copyOf(remaining);
     }
 
     private static List<Intent> tryGap(FunctionalGapSearch gaps, Contribution predecessor, Step budgetPhase, int reviewAllowance, List<String> warnings) {

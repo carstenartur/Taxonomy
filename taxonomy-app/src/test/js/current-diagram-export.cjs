@@ -40,7 +40,7 @@ function fixture(view = {viewTitle: 'Existing result', includedElements: [{nodeC
         fetch:(url,options)=>{requests.push({url,options});return pending;},alert(message){alerts.push(message);},Element:class {}};
     canonicalFixture.install(context, ['api/export-api.js','api/plugin-capabilities-api.js','shared/plugin-capabilities.js']);
     vm.runInNewContext(source,context);
-    return {elements,requests,alerts,state,resolve,reject,downloads,window,document,element,events,
+    return {elements,requests,alerts,state,resolve,reject,downloads,window,document,element,events,context,
         emitWindow(type){for(const handler of windowListeners.get(type)||[])handler({type});},
         api:window.TaxonomyExport,run:()=>window.TaxonomyExport.exportVisio('original')};
 }
@@ -990,4 +990,56 @@ test('current export and restored rendering keep top-level candidate availabilit
         assert.equal(await work,true);
     }
     assert.equal(workingView({architectureView:original}), original);
+});
+
+function pngFixture(width, height, canvas) {
+    const f = fixture();
+    const revoked = [];
+    f.context.URL.revokeObjectURL = url => revoked.push(url);
+    f.context.TextEncoder = TextEncoder;
+    f.context.DOMParser = class {
+        parseFromString() {
+            return {documentElement: {localName: 'svg', getAttribute: name => String({width, height}[name])},
+                querySelector: () => null};
+        }
+    };
+    f.context.Image = class {set src(value) { queueMicrotask(() => this.onload()); }};
+    f.document.createElement = tag => tag === 'canvas' ? canvas : f.element(tag);
+    f.resolve({ok: true, redirected: false, headers: {get: () => 'image/svg+xml'},
+        text: async () => '<svg xmlns="http://www.w3.org/2000/svg"/>'});
+    return {...f, revoked};
+}
+
+test('oversized PNG requests fail before allocating an image or canvas, and re-enable the export buttons', async () => {
+    for (const [width, height, scale] of [[4096, 4097, 1], [800, 20000, 1], [1500, 800, 4], [150, 100, -1], [0, 100, 1]]) {
+        const f = pngFixture(width, height);
+        f.document.documentElement.lang = 'de';
+        assert.equal(await f.api.exportPng(null, scale), false);
+        assert.equal(f.downloads.length, 0, 'must reject before allocating a temporary SVG object URL');
+        assert.match(f.alerts[0], /geringere Auflösung.*SVG/);
+        assert.equal(f.elements.get('exportPng').disabled, false);
+    }
+});
+
+test('missing canvas context is recoverable and releases the temporary SVG URL', async () => {
+    const f = pngFixture(400, 200, {getContext() {return null;}});
+    assert.equal(await f.api.exportPng(), false);
+    assert.deepEqual(f.revoked, ['blob:test']);
+    assert.match(f.alerts[0], /PNG conversion failed.*SVG/);
+    assert.equal(f.elements.get('exportSvg').disabled, false);
+});
+
+test('PNG keeps the requested resolution and UTF-8 companion note', async () => {
+    const canvas = {
+        getContext: () => ({fillRect() {}, scale() {}, drawImage() {}}),
+        toBlob(done) {
+            done(new Blob([Buffer.from('89504e470d0a1a0a0000000049454e44ae426082', 'hex')], {type: 'image/png'}));
+        }
+    };
+    const f = pngFixture(400.25, 200.25, canvas);
+    assert.equal(await f.api.exportPng(null, 2), true);
+    assert.deepEqual([canvas.width, canvas.height], [801, 401]);
+    assert.deepEqual(f.revoked, ['blob:test']);
+    assert.equal(f.downloads[1].type, 'image/png');
+    assert.match(await f.downloads[1].text(), /iTXtDescription.*Raster view.*XLSX/);
 });

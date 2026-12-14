@@ -131,14 +131,33 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             configurePage(document);
             WordDocumentWriter.ensureStyles(document);
             addHeaderAndFooter(document, report, labels);
-            if (report.scope().options().includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitlePage(document, report, labels);
+            var options = report.scope().options();
+            var requirement = options.includes(DecisionReportOptions.Section.TITLE_PAGE)
+                    ? renderTitlePage(document, report, labels) : null;
             writeReportBody(document, report, labels);
+            if (options.usesBriefLayout() && requirement != null)
+                leadWithBriefSummary(document, requirement.getCTP().getDomNode());
             document.write(output);
             return output.toByteArray();
         } catch (com.taxonomy.reporting.render.document.WordReportLayoutException exception) {
             throw exception;
         } catch (Exception exception) {
             throw new IllegalStateException("Could not generate decision rationale DOCX", exception);
+        }
+    }
+
+    /** Place the already rendered, bookmarked reader summary before the cover's complete source text. */
+    static void leadWithBriefSummary(XWPFDocument document, org.w3c.dom.Node source) {
+        boolean inSummary = false;
+        for (var paragraph : document.getParagraphs()) {
+            if (!inSummary) {
+                inSummary = paragraph.getCTP().getBookmarkStartList().stream()
+                        .anyMatch(bookmark -> DecisionReaderBrief.anchor(0).equals(bookmark.getName()));
+                if (!inSummary) continue;
+            } else if ("Heading2".equals(paragraph.getStyle())) {
+                break;
+            }
+            source.getParentNode().insertBefore(paragraph.getCTP().getDomNode(), source);
         }
     }
 
@@ -156,6 +175,40 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         WordDocumentWriter writer = new WordDocumentWriter(document, labels);
         configureCoreProperties(document, report);
         var options = report.scope().options();
+        if (options.usesBriefLayout()) {
+            if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null)
+                writer.properties(report.architecture());
+            boolean includeSourceInBody = !options.includes(DecisionReportOptions.Section.TITLE_PAGE);
+            if (includeSourceInBody) writer.heading(report.title(), 0, null);
+            var groups = DecisionReaderBrief.sections(report, labels);
+            var contents = DecisionReaderBrief.navigation(groups);
+            writer.beginContentsScope();
+            if (options.contents() != DecisionReportOptions.Contents.NONE) writer.contents(contents, 2);
+            int index = 0;
+            for (var section : groups) {
+                writer.heading(section.title(), 2, DecisionReaderBrief.anchor(index++));
+                if (section.title().equals(labels.reportProvenance())) {
+                    // Keep the short source record and its reference to the full report on one page.
+                    for (int line = 0; line < section.lines().size(); line++) {
+                        var paragraph = writer.paragraph(section.lines().get(line));
+                        paragraph.setSpacingAfter(35);
+                        paragraph.setKeepNext(line + 1 < section.lines().size());
+                    }
+                } else section.lines().forEach(writer::paragraph);
+                for (var subsection : section.subsections()) {
+                    var heading = writer.heading(subsection.title(), 3, null);
+                    heading.setSpacingBefore(100);
+                    heading.setSpacingAfter(60);
+                    subsection.lines().forEach(writer::paragraph);
+                }
+                if (index == 1 && includeSourceInBody) {
+                    writer.heading(labels.requirement(), 2, null);
+                    writer.requirementParagraphs(report.requirement());
+                }
+            }
+            writer.completeContents();
+            return;
+        }
         var navigation = new LinkedHashMap<String,String>();
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) navigation.put("decision_summary", labels.executiveSummary());
         if (options.includes(DecisionReportOptions.Section.TREE)) navigation.put("decision_tree", labels.treeOverview());
@@ -166,7 +219,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.heading(report.title(), 0, null);
             writer.requirementParagraphs(report.requirement());
         }
-        var evidence = new DecisionNodeEvidence(report);
+        var evidence = DecisionNodeEvidence.withSeparateClaimSection(report);
         boolean shortCompact = options.profile() == DecisionReportOptions.Profile.COMPACT
                 && !options.includes(DecisionReportOptions.Section.CHAPTERS) && !options.includes(DecisionReportOptions.Section.EVIDENCE);
         var sourceDetails = DecisionReportPresentation.sourceDetails(report);
@@ -207,6 +260,10 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         var evidenceTexts = new WordEvidenceTexts();
         var glossary = ReportGlossary.from(architecture ? report.architecture() : null, labels);
         if (architecture) {
+            for (var section : DecisionReportPresentation.functionalDetails(report, labels.german())) {
+                writer.heading(section.title(), 2, null);
+                section.lines().forEach(writer::paragraph);
+            }
             glossary.selectPassages(report.requirementEvidence(), report.requirement());
             boolean shareTexts = options.includes(DecisionReportOptions.Section.EVIDENCE) && report.requirementEvidence() != null;
             new ArchitectureWordSectionRenderer(shareTexts ? evidenceTexts : null, options.showResponsibilities()).write(document, report.architecture(), glossary);
@@ -315,7 +372,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         setTopBorder(rightParagraph, LINE, 4);
     }
 
-    private void renderTitlePage(
+    private XWPFParagraph renderTitlePage(
             XWPFDocument document,
             DecisionRationaleReport report,
             DecisionReportLabels labels) {
@@ -364,7 +421,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
                         ? "745400" : TEAL, ParagraphAlignment.CENTER);
 
         spacer(document, 18);
-        addLabel(document, labels.requirement());
+        var requirementLabel = addLabel(document, labels.requirement());
         XWPFTable requirement = document.createTable(1, 1);
         requirement.setWidth("100%");
         XWPFTableCell requirementCell = requirement.getRow(0).getCell(0);
@@ -380,6 +437,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         if (requirementCell.getParagraphs().isEmpty()) requirementCell.addParagraph();
 
         addBodyParagraph(document, labels.analysisSnapshot() + ": " + report.metadata().analysisSnapshotId(), true);
+        return requirementLabel;
     }
 
     private void renderTitleEvidence(XWPFDocument document, DecisionRationaleReport report, DecisionReportLabels labels) {
@@ -470,7 +528,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             root.setFontFamily(FONT);
             root.setFontSize(9);
             root.setColor("DCE7EF");
-            setCellText(scoreCell, leading.score() + " %", 24, true, "FFFFFF",
+            setCellText(scoreCell, labels.score() + ": " + score(leading.score()), 14, true, "FFFFFF",
                     ParagraphAlignment.CENTER);
             scoreCell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
         }
@@ -743,7 +801,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         run.setFontSize(level == 2 ? 15 : 12);
     }
 
-    private void addLabel(XWPFDocument document, String label) {
+    private XWPFParagraph addLabel(XWPFDocument document, String label) {
         XWPFParagraph paragraph = document.createParagraph();
         if (paragraph.getCTP().getPPr() == null) {
             paragraph.getCTP().addNewPPr();
@@ -758,6 +816,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         run.setBold(true);
         run.setColor(TEAL);
         run.setCharacterSpacing(15);
+        return paragraph;
     }
 
     private void addLeadParagraph(XWPFDocument document, String text) {

@@ -60,6 +60,9 @@ public class AnalyzeRequirementUseCase {
     @Autowired
     private com.taxonomy.analysis.relations.RequirementRelationSearchService requirementRelationSearch;
 
+    @Autowired
+    private FunctionalDesignAnalysis functionalDesign;
+
     private final LlmService llmService;
     private final AiPromptBudgetPolicy promptBudgetPolicy;
     private final RequirementArchitectureViewService architectureViewService;
@@ -94,6 +97,13 @@ public class AnalyzeRequirementUseCase {
      */
     public AnalyzeRequirementResult analyze(AnalyzeRequirementCommand command) {
         return execute(command, command.provenance() == null ? Submission.AD_HOC : Submission.QUEUED, null);
+    }
+
+    /** Finish a locally scored project snapshot under its captured provider, after the worker rechecks ownership. */
+    public void completeProjectDesign(AnalyzeRequirementCommand command, AnalysisResult result) {
+        if (functionalDesign != null && command.provenance() != null && !"ERROR".equals(result.getStatus())) {
+            functionalDesign.completeBound(command, result);
+        }
     }
 
     /** Resume the accepted delivery's durable analysis, or capture its input for first admission. */
@@ -246,6 +256,10 @@ public class AnalyzeRequirementUseCase {
                 result.setCopilot(copilot.analyze(result, command.businessText()));
             result.setAnalysisDurationMillis(Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L));
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
+            if (functionalDesign != null && command.includeArchitectureView() && command.provenance() == null
+                    && !"ERROR".equals(result.getStatus())) {
+                functionalDesign.complete(command, result);
+            }
             return analysisResult(command, target, result);
         } finally {
             if (operation != null) operation.close();

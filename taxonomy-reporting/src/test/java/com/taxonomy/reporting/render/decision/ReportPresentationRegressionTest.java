@@ -6,6 +6,7 @@ import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
 import com.taxonomy.reporting.render.document.ArchitectureReportDocxRenderer;
 import com.taxonomy.reporting.render.document.ArchitectureReportDocuments;
@@ -73,6 +74,35 @@ class ReportPresentationRegressionTest {
                     assertThat(footer.getCTTbl().getTblGrid().getGridColArray(0).getW().toString()).isEqualTo("7600");
                     assertThat(footer.getCTTbl().getTblGrid().getGridColArray(1).getW().toString()).isEqualTo("1400");
                 }
+            }
+            assertThat(source.content()).isEqualTo(original);
+        }
+    }
+
+    @Test void readerBriefLeadsWithSummaryOnBundledCoverAndPreservesCustomCoverOrder() throws Exception {
+        var contract = new DecisionRationaleTemplateContract();
+        byte[] original;
+        try (var input = getClass().getResourceAsStream("/" + DecisionRationaleTemplateContract.DEFAULT_RESOURCE)) {
+            original = input.readAllBytes();
+        }
+        var renderer = new DecisionRationaleTemplateRenderer(mock(DocumentTemplates.class), contract);
+        var delegate = new DecisionRationaleDocxRenderer(new DecisionChapterDiagramRenderer());
+        var base = report("de");
+        var brief = base.withScope(base.scope().withOptions(new DecisionReportOptions(
+                DecisionReportOptions.Profile.BRIEF, null, DecisionReportOptions.Contents.SHORT, null, null)));
+        for (String owner : List.of("taxonomy-bootstrap", "administrator")) {
+            var manifest = new TemplateManifest(1, contract.templateId(), "Review template", "review.dotx",
+                    OoxmlTemplateMediaTypes.DOTX_MEDIA_TYPE, Instant.EPOCH.toString(), owner, original.length, 10, "a".repeat(64));
+            var source = new TemplateFile(manifest, "b".repeat(40), original, Instant.EPOCH);
+            byte[] generated = renderer.renderArtifact(delegate, brief, source).bytes();
+            try (var document = new XWPFDocument(new ByteArrayInputStream(generated)); var extractor = new XWPFWordExtractor(document)) {
+                String text = extractor.getText();
+                String conclusion = brief.executiveSummary().conciseConclusion();
+                assertThat(text).containsOnlyOnce(brief.requirement()).containsOnlyOnce(conclusion);
+                assertThat(document.getDocument().xmlText()).contains("anchor=\"brief_section_1\"", "name=\"brief_section_1\"");
+                if ("taxonomy-bootstrap".equals(owner))
+                    assertThat(text).containsSubsequence("Kurzfassung", conclusion, "Zugrunde liegende Anforderung", brief.requirement());
+                else assertThat(text).containsSubsequence(brief.requirement(), conclusion);
             }
             assertThat(source.content()).isEqualTo(original);
         }

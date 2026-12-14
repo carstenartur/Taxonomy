@@ -15,6 +15,66 @@ class MermaidExportServiceTest {
 
     private final MermaidExportService service = new MermaidExportService();
 
+
+    @Test
+    void proposalCaptionIsReadableEvenWithoutColorsAndTheDottedLine() {
+        var proposal = new DiagramRelationMetadata(8L, com.taxonomy.dto.RelationOrigin.LLM_SUPPORTED, .63, null,
+                "Herkunft\nund Bedingung", null, null, List.of());
+        var graph = new DiagramModel("Übergabe", List.of(
+                new DiagramNode("A", "Ablauf", "Business Processes", .95, true, 1),
+                new DiagramNode("B", "Dokument", "Information Products", .7, false, 2)),
+                List.of(new DiagramEdge("E1", "A", "B", "REQUIRES", .6, "trace", proposal)), null);
+        String result = service.export(graph, MermaidLabels.german());
+        assertTrue(result.contains("A -.->|\"benötigt · KI-Vorschlag\"| B"), result);
+        assertTrue(result.contains("class Business_Processes diagramLayer"), result);
+        assertTrue(service.export(graph).contains("requires · AI-proposed"));
+    }
+
+    @Test
+    void customLayerAndRelationshipLabelsCannotIntroduceMermaidSyntax() {
+        var source = new DiagramNode("A", "Quelle", "Fachlich\n<intern> %%{init:opaque}%%", .2, false, 1);
+        var target = new DiagramNode("B", "Senke", "Systems", .4, false, 2);
+        var graph = new DiagramModel("Übergabe", List.of(source, target),
+                List.of(new DiagramEdge("e", "A", "B", "SEND (PDF | \"XML\")", .7)),
+                new DiagramLayout("LR\nphantom[\"Fremd\"]", false));
+
+        String result = service.export(graph, MermaidLabels.german());
+
+        assertTrue(result.startsWith("flowchart LR\n"), result);
+        assertFalse(result.contains("phantom"), result);
+        assertFalse(result.contains("%%{init:"), result);
+        assertTrue(result.contains("Fachlich &lt;intern&gt;"), result);
+        assertTrue(result.contains("A -->|\"SEND (PDF | &quot;XML&quot;)\"| B"), result);
+        assertTrue(result.contains("subgraph Systems[\"Systeme\"]"), result);
+    }
+
+    @Test
+    void undeclaredEndpointCannotCreateAnEdgeToAnUnrelatedAliasOrAnInventedNode() {
+        var node = new DiagramNode("a-b", "Service", "Services", 1.0, false, 1, 2, false,
+                null, false, null, new DiagramNode.MissingMeasurements(true, false));
+        var graph = new DiagramModel("Test", List.of(node), List.of(
+                new DiagramEdge("E1", "a-b", "a_b", "SUPPORTS", .6),
+                new DiagramEdge("E2", "a-b", "other", "SUPPORTS", .7)), null);
+
+        String result = service.export(graph);
+        assertFalse(result.contains(" -->"), result);
+        assertFalse(result.contains("100%"), result);
+        assertFalse(result.contains("class a_b hotspot"), result);
+    }
+
+    @Test
+    void germanLabelsCoverEveryCanonicalRelationAndEmptyViews() {
+        var de = MermaidLabels.german();
+        for (var relation : com.taxonomy.model.RelationType.values()) {
+            assertTrue(de.relationLabels().containsKey(relation.name()), relation.name());
+        }
+        assertEquals("enthält", de.relationLabel("CONTAINS"));
+        assertEquals("benötigt", de.relationLabel("REQUIRES"));
+        assertTrue(service.export(null, de).contains("Keine Daten"));
+        assertTrue(service.exportShowcase(null, de).contains("Keine Daten"));
+        assertEquals("A…", MermaidExportService.truncateLabel("A📂B", 3));
+    }
+
     @Test
     void nullModelProducesEmptyDiagram() {
         String result = service.export(null);

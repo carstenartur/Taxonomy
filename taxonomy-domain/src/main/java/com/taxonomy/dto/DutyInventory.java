@@ -62,6 +62,12 @@ final class DutyInventory {
     private static final Pattern PREREQUISITE = Pattern.compile(
             "\\b(?:erst|nur)\\s+(?:nach|bei|durch|wenn|sobald|mit)\\b|^(?:erst|nur)\\s+(?:die|der|das|ein(?:e[nmrs]?)?)\\b"
             + "|\\bonly\\s+(?:after|when|upon|with|if)\\b", FLAGS);
+    // Explicit prerequisite statements can be declarative. Preserve their complete sentence,
+    // including the event, the required fact and any exception or negation.
+    private static final Pattern DECLARED_PREREQUISITE = Pattern.compile(
+            "\\b(?:erfordert|erfordern|benötigt|benötigen|requires?)\\b"
+                    + "|\\b(?:setzt|setzen)\\b[^;.!?\\n]+\\bvoraus\\b"
+                    + "|\\b(?:is|are) (?:a prerequisite for|conditional on)\\b", FLAGS);
     private static final Pattern LOSS_OF_VALIDITY = Pattern.compile(
             "\\b(?:entwertet|erlischt|erlöschen|verfällt|verfallen|ungültig|invalidates?|invalidated|expires?|no longer valid)\\b", FLAGS);
     private static final Pattern INSUFFICIENT_ALONE = Pattern.compile(
@@ -165,7 +171,7 @@ final class DutyInventory {
         boolean limited = LIMIT.matcher(quote).find();
         boolean restrictedPermission = RESTRICTED_PERMISSION.matcher(quote).find() && (prohibited || ONLY.matcher(quote).find());
         if (!MANDATORY.matcher(quote).find() && !limited && !restrictedPermission && !PRESERVED_EFFECT.matcher(quote).find()
-                && !businessRule(quote) && !scopedPermission(quote)) return;
+                && !businessRule(quote) && !scopedPermission(quote) && !DECLARED_PREREQUISITE.matcher(quote).find()) return;
         var span = new SourceSpan(start, end, quote);
         if (extracted.contains(span)) return;
         Kind kind = sourceKind(quote, RequirementEvidenceRegister.CURRENT_VERSION);
@@ -283,7 +289,8 @@ final class DutyInventory {
     }
 
     private static Kind sourceKind(String quote, int version) {
-        if (version >= 4 && businessRule(quote) || version >= 5 && scopedPermission(quote)) {
+        if (version >= 4 && businessRule(quote) || version >= 5 && scopedPermission(quote)
+                || version >= 10 && DECLARED_PREREQUISITE.matcher(quote).find()) {
             if (PROHIBITION.matcher(quote).find() && RESTRICTED_PERMISSION.matcher(quote).find()) return Kind.PROHIBITION;
             return Kind.CONSTRAINT;
         }

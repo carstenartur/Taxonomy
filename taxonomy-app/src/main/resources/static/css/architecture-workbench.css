@@ -154,7 +154,7 @@
 
 .architecture-snapshot-surface .architecture-workbench {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(var(--snapshot-canvas-min-height, 0px), 1fr);
     min-height: 0;
     overflow: hidden;
     background: #fff;
@@ -762,7 +762,7 @@
 @media screen and (min-width: 901px) {
     .architecture-snapshot-surface .workbench-context { flex: 0 1 auto; min-height: 0; }
     .architecture-snapshot-surface .workbench-grid { min-height: min-content; }
-    .architecture-snapshot-surface .architecture-workbench { grid-template-rows: auto minmax(50dvh, 1fr); }
+    .architecture-snapshot-surface .architecture-workbench { --snapshot-canvas-min-height: 50dvh; }
 }
 
 @media screen and (max-width: 900px) {
@@ -780,4 +780,50 @@
 .architecture-snapshot-surface[data-empty-snapshot="true"] .workbench-toolbar,
 .architecture-snapshot-surface[data-empty-snapshot="true"] .workbench-status {
     display: none;
+}
+
+.functional-design {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--workbench-border);
+    background: var(--workbench-panel);
+    color: var(--taxonomy-surface-foreground, #0f172a);
+}
+.functional-design > summary {
+    padding: .65rem .85rem;
+    cursor: pointer;
+}
+.functional-design > summary span { margin-inline-start: .5rem; font-size: .875rem; }
+.functional-body { padding: .25rem .85rem .85rem; }
+.functional-body select { max-width: 100%; }
+.functional-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: .25rem .75rem; }
+.functional-fields dd { margin: 0; }
+.functional-quote { border-inline-start: .2rem solid var(--workbench-border); padding-inline-start: .75rem; white-space: pre-wrap; }
+.functional-links { display: grid; gap: .5rem; padding-inline-start: 1.25rem; }
+.functional-links li > * { margin-inline-end: .5rem; margin-block-end: .25rem; }
+.functional-design mark:focus { outline: 2px solid var(--workbench-focus); }
+@media screen {
+    /* Fullscreen is for the diagram. A narrow, expanded design would push the
+       toolbar beyond the viewport. Keep its selection and disclosure state for exit. */
+    .architecture-snapshot-surface .architecture-workbench:fullscreen > .functional-design { display: none; }
+    .architecture-snapshot-surface .architecture-workbench:fullscreen {
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    .architecture-snapshot-surface .architecture-workbench:fullscreen > .architecture-canvas-shell { min-height: 0; }
+    .architecture-snapshot-surface .architecture-workbench:not(:fullscreen):has(> .functional-design:not([hidden])) {
+        grid-template-rows: auto auto minmax(var(--snapshot-canvas-min-height, 0px), 1fr);
+    }
+    .functional-design[open] { max-height: 48dvh; overflow-y: auto; }
+    .architecture-workbench[data-design-only="true"] { align-content: start; }
+    .architecture-workbench[data-design-only="true"] > .functional-design { max-height: 100%; }
+    .architecture-workbench[data-design-only="true"] > .architecture-controls,
+    .architecture-workbench[data-design-only="true"] > .architecture-canvas-shell { display: none; }
+}
+@media screen and (max-width: 900px) {
+    .functional-design[open] { max-height: none; overflow: visible; }
+    .functional-design button, .functional-design select, .functional-design a.btn, .functional-design summary { min-height: 44px; }
+    .architecture-snapshot-surface .architecture-workbench[data-design-only="true"] { min-height: auto; }
+}
+@media print {
+    .functional-design { display: none; }
 }

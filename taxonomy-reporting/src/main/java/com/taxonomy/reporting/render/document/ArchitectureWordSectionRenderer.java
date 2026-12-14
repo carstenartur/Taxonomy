@@ -76,9 +76,10 @@ public final class ArchitectureWordSectionRenderer {
         if (!report.diagram().title().equals(report.title()))
             writer.paragraph(report.diagram().title());
         writer.paragraph(labels.overviewPurpose());
-        var plan = new ArchitectureFigurePlanner().plan(report.diagram(), report.scene());
+        var panels = report.diagram().nodes().isEmpty() ? List.<ArchitectureFigurePlanner.Panel>of()
+                : new ArchitectureFigurePlanner().plan(report.diagram(), report.scene()).figures();
         var renderer = new ArchitectureFigureRenderer();
-        for (var panel : plan.figures()) {
+        for (var panel : panels) {
             var figure = renderer.render(panel, report.languageTag(), showResponsibilities);
             writer.architecturePicture(figure, panel.overview());
             writer.caption(figure.caption(), true);

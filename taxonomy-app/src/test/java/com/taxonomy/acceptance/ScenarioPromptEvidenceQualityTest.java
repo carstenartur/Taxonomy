@@ -44,6 +44,24 @@ class ScenarioPromptEvidenceQualityTest {
         assertThat(report.get("classificationCandidateAssessments")).isEqualTo(2);
     }
 
+    @Test void functionalPacketsRemainBoundToTheirOwnSourcesAndOutsideClassificationTotals() {
+        var calls = calls();
+        var instructions = (String) ReflectionTestUtils.getField(com.taxonomy.analysis.usecase.FunctionalDesignAnalysis.class, "INSTRUCTIONS");
+        String prompt = instructions + JSON.writeValueAsString(Map.of("language", "en", "nextStepId", "S1",
+                "passages", Map.of("1", ORIGINAL), "priorSteps", List.of()));
+        var packet = ScenarioFunctionalDesignPlayback.parse(prompt, ScenarioFunctionalDesignPlayback.SCHEMA);
+        calls.add(call(packet.ruleId(), prompt, "{}"));
+        var report = verify(catalogue(), calls, snapshots());
+        assertThat(report.get("classificationCandidateAssessments")).isEqualTo(2);
+        assertThat(JSON.valueToTree(report).path("requests").valueStream()
+                .filter(row -> row.path("phase").asText().equals("FUNCTIONAL_DESIGN"))).hasSize(1);
+        String changed = prompt.replace(ORIGINAL, "An unrelated but well-formed requirement.");
+        var foreign = ScenarioFunctionalDesignPlayback.parse(changed, ScenarioFunctionalDesignPlayback.SCHEMA);
+        calls.set(calls.size() - 1, call(foreign.ruleId(), changed, "{}"));
+        assertThatThrownBy(() -> verify(catalogue(), calls, snapshots()))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("numbered original source passages");
+    }
+
     @Test void acceptsCurrentCompactExtractionAsRelationEvidence() {
         var calls = calls();
         var extraction = calls.get(2);

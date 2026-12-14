@@ -134,6 +134,13 @@ public final class ArchitectureReportTextRenderer {
 
     private void reportBody(StringBuilder md, ArchitectureReport report, Map<String, String> nodeReasons, DecisionReportLabels labels,
                             ReportGlossary glossary, Map<Integer, Map<Integer, String>> htmlCells) {
+        var design = report.getFunctionalDesign();
+        if (design != null && design.matches(report.getBusinessText())) {
+            for (var section : com.taxonomy.export.FunctionalDesignSections.from(design, report.getBusinessText(), null, labels.german())) {
+                md.append("### ").append(literalMarkdown(section.title())).append("\n\n");
+                for (String line : section.lines()) md.append(literalMarkdown(line)).append("\n\n");
+            }
+        }
         var duties = RequirementEvidenceSection.dutyInventory(report.getRequirementEvidence(), labels.german());
         if (!duties.isEmpty())
             table(md, duties.stream().map(line -> List.of(tableCode(line))).toList(),
@@ -614,7 +621,7 @@ public final class ArchitectureReportTextRenderer {
         for (int i = 0; i < text.length();) {
             char c = text.charAt(i);
             if (c == '\\' && i + 1 < text.length()
-                    && "\\`*[]()|".indexOf(text.charAt(i + 1)) >= 0) {
+                    && "\\`*_{}[]<>()#+-.!|~&".indexOf(text.charAt(i + 1)) >= 0) {
                 html.append(escapeHtml(text.substring(i + 1, i + 2)));
                 i += 2;
                 continue;
@@ -741,6 +748,16 @@ public final class ArchitectureReportTextRenderer {
         if (proposal.getProvenance() != null) reasons.add((labels.german() ? "Herkunft: " : "Provenance: ") + proposal.getProvenance());
         if (proposal.getExplanationBasis() != null) reasons.add(labels.explanation() + ": " + proposal.getExplanationBasis());
         return String.join("; ", reasons);
+    }
+
+    /** Keep source text and model-proposed actions literal in Markdown and its HTML rendering. */
+    private static String literalMarkdown(String text) {
+        StringBuilder escaped = new StringBuilder();
+        for (char c : normalizedTableText(text).toCharArray()) {
+            if ("\\`*_{}[]<>()#+-.!|~&".indexOf(c) >= 0) escaped.append('\\');
+            escaped.append(c);
+        }
+        return escaped.toString();
     }
 
     private static String tableCode(String value) {

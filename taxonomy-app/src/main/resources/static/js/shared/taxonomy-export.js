@@ -105,9 +105,9 @@
 
     // Canvas drops SVG metadata. Keep the projection/companion note as a UTF-8 PNG iTXt chunk.
     async function rasterDescription(png) {
-        const source = new Uint8Array(await png.arrayBuffer());
-        const iend = source.length - 12;
-        if (iend < 8 || source[iend + 4] !== 73 || source[iend + 5] !== 69 || source[iend + 6] !== 78 || source[iend + 7] !== 68)
+        const iend = png.size - 12;
+        const tail = new Uint8Array(await png.slice(-12).arrayBuffer());
+        if (iend < 8 || tail[4] !== 73 || tail[5] !== 69 || tail[6] !== 78 || tail[7] !== 68)
             throw new Error(exportMessage('Invalid PNG data.', 'Ungültige PNG-Daten.'));
         const note = exportMessage('Raster view. Requirement and handoff IDs, selected sequence and source locations are available in the scoped decision report (JSON, CSV, XLSX).',
             'Rasteransicht. IDs der Pflichten und Übergaben, Schrittreihenfolge und Quellstellen sind im zugehörigen Entscheidungsbericht (JSON, CSV, XLSX) enthalten.');
@@ -136,35 +136,48 @@
         var width = dimension(svg, 'width', 800);
         var height = dimension(svg, 'height', 400);
         var resolution = document.getElementById('pngResolution');
-        var scale = scaleFactor || (resolution ? parseInt(resolution.value, 10) : 2) || 2;
+        var scale = Number(scaleFactor ?? (resolution ? resolution.value : 2));
+        var pixelsWide = Math.ceil(width * scale);
+        var pixelsHigh = Math.ceil(height * scale);
+        // Keep one RGBA surface within 64 MiB before decoding the SVG or allocating a canvas.
+        // Never silently rescale or crop the requested image to fit this budget.
+        if (!Number.isFinite(scale) || scale <= 0 || !Number.isSafeInteger(pixelsWide) || !Number.isSafeInteger(pixelsHigh)
+                || pixelsWide <= 0 || pixelsHigh <= 0 || pixelsWide > 16384 || pixelsHigh > 16384
+                || pixelsWide * pixelsHigh > 16 * 1024 * 1024) {
+            return Promise.reject(new Error(exportMessage(
+                'The requested PNG dimensions are unsupported. Choose a lower resolution or download the SVG.',
+                'Diese PNG-Abmessungen werden nicht unterstützt. Wählen Sie eine geringere Auflösung oder laden Sie das SVG herunter.')));
+        }
         var blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
         var url = URL.createObjectURL(blob);
         return new Promise(function (resolve, reject) {
+            function failed() {
+                reject(new Error(exportMessage('PNG conversion failed. Try a lower resolution or download the SVG.',
+                    'PNG-Konvertierung fehlgeschlagen. Wählen Sie eine geringere Auflösung oder laden Sie das SVG herunter.')));
+            }
             var image = new Image();
             image.onload = function () {
-                var canvas = document.createElement('canvas');
-                canvas.width = Math.ceil(width * scale);
-                canvas.height = Math.ceil(height * scale);
-                var context = canvas.getContext('2d');
-                context.fillStyle = '#ffffff';
-                context.fillRect(0, 0, canvas.width, canvas.height);
-                context.scale(scale, scale);
-                context.drawImage(image, 0, 0, width, height);
-                URL.revokeObjectURL(url);
-                canvas.toBlob(function (png) {
-                    if (!png) {
-                        reject(new Error(exportMessage('PNG conversion failed.',
-                            'PNG-Konvertierung fehlgeschlagen.')));
-                        return;
-                    }
-                    rasterDescription(png).then(result => { downloadBlob(result, filename); resolve(true); }).catch(reject);
-                }, 'image/png');
+                try {
+                    var canvas = document.createElement('canvas');
+                    canvas.width = pixelsWide;
+                    canvas.height = pixelsHigh;
+                    var context = canvas.getContext('2d');
+                    if (!context) return failed();
+                    context.fillStyle = '#ffffff';
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.scale(scale, scale);
+                    context.drawImage(image, 0, 0, width, height);
+                    canvas.toBlob(function (png) {
+                        if (!png) return failed();
+                        rasterDescription(png).then(result => { downloadBlob(result, filename); resolve(true); }).catch(reject);
+                    }, 'image/png');
+                } catch (error) {
+                    failed();
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
             };
-            image.onerror = function () {
-                URL.revokeObjectURL(url);
-                reject(new Error(exportMessage('PNG conversion failed.',
-                    'PNG-Konvertierung fehlgeschlagen.')));
-            };
+            image.onerror = function () { URL.revokeObjectURL(url); failed(); };
             image.src = url;
         });
     }
@@ -287,7 +300,7 @@
             return Array.isArray(claims) && claims.length > 0;
         });
         var review = window.TaxonomyDecisionReviewTree?.current(window.TaxonomyState);
-        if (!review && (!scores || Object.keys(scores).length === 0) && !hasAssessments && !window.TaxonomyState?.currentRequirementEvidence) {
+        if (!review && (!scores || Object.keys(scores).length === 0) && !hasAssessments && !window.TaxonomyState?.currentRequirementEvidence && !window.TaxonomyState?.currentFunctionalDesign) {
             return unavailable('export.json.no.scores');
         }
         var isCurrent = window.TaxonomyApiClient.captureContext();
@@ -299,6 +312,7 @@
                 relationSearchReport: review.relationSearchReport ?? review.architectureView?.relationSearchReport}),
             nodeAssessments: nodeAssessments,
             requirementEvidence: window.TaxonomyState?.currentRequirementEvidence || null,
+            functionalDesign: window.TaxonomyState?.currentFunctionalDesign || null,
             siblingAssessmentReviews: window.TaxonomyState?.currentSiblingAssessmentReviews || [],
             provider: provider || '',
             copilot: window.TaxonomyState?.currentCopilot || null,
@@ -688,8 +702,9 @@
     }
 
     function dimension(svg, attribute, fallback) {
-        var explicit = parseFloat(svg.getAttribute(attribute));
-        if (explicit) return explicit;
+        var value = svg.getAttribute(attribute) || '';
+        var explicit = parseFloat(value);
+        if (!value.includes('%') && !Number.isNaN(explicit)) return explicit;
         if (svg.viewBox && svg.viewBox.baseVal) {
             var viewBoxValue = attribute === 'width'
                 ? svg.viewBox.baseVal.width

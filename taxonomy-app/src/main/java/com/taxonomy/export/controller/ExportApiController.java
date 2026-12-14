@@ -330,7 +330,7 @@ public class ExportApiController {
         Map<String, Object> rawScores = body.get("scores") instanceof Map<?, ?>
                 ? (Map<String, Object>) body.get("scores") : null;
         if (rawScores == null && body.get("scores") != null) return ResponseEntity.badRequest().build();
-        if ((rawScores == null || rawScores.isEmpty()) && body.get("nodeAssessments") == null && body.get("requirementEvidence") == null
+        if ((rawScores == null || rawScores.isEmpty()) && body.get("nodeAssessments") == null && body.get("requirementEvidence") == null && body.get("functionalDesign") == null
                 && body.get("candidateCohortSize") == null && body.get("relationSearchReport") == null)
             return ResponseEntity.badRequest().build();
         final Map<String, Double> scores;
@@ -346,6 +346,11 @@ public class ExportApiController {
             exported.setCandidateCohortSize(body.get("candidateCohortSize"));
             if (body.get("relationSearchReport") != null)
                 exported.setRelationSearchReport(recoveryObjectMapper.convertValue(body.get("relationSearchReport"), com.taxonomy.dto.RelationSearchReport.class));
+            if (body.get("functionalDesign") != null) {
+                var design = recoveryObjectMapper.convertValue(body.get("functionalDesign"), com.taxonomy.dto.FunctionalDesign.class);
+                if (!design.matches(requirement)) return ResponseEntity.badRequest().build();
+                exported.setFunctionalDesign(design);
+            }
             if (body.get("requirementEvidence") != null) {
                 var register = recoveryObjectMapper.convertValue(body.get("requirementEvidence"),
                         com.taxonomy.dto.RequirementEvidenceRegister.class);
@@ -363,7 +368,7 @@ public class ExportApiController {
         } catch (IllegalArgumentException | tools.jackson.core.JacksonException invalid) {
             return ResponseEntity.badRequest().build();
         }
-        if (scores.isEmpty() && exported.getNodeAssessments().isEmpty() && exported.getRequirementEvidence() == null && !exported.hasCandidateReview()) return ResponseEntity.badRequest().build();
+        if (scores.isEmpty() && exported.getNodeAssessments().isEmpty() && exported.getRequirementEvidence() == null && exported.getFunctionalDesign() == null && !exported.hasCandidateReview()) return ResponseEntity.badRequest().build();
         if (body.get("modelBinding") != null) {
             try {
                 exported.setModelBinding(recoveryObjectMapper.convertValue(body.get("modelBinding"),
@@ -462,6 +467,7 @@ public class ExportApiController {
             result.put("scores", saved.getScores() != null ? saved.getScores() : Map.of());
             result.put("reasons", saved.getReasons() != null ? saved.getReasons() : Map.of());
             result.put("requirementEvidence", saved.getRequirementEvidence());
+            if (saved.getFunctionalDesign() != null) result.put("functionalDesign", saved.getFunctionalDesign());
             result.put("nodeAssessments", saved.getNodeAssessments());
             result.put("siblingAssessmentReviews", saved.getSiblingAssessmentReviews());
             result.put("provider", saved.getProvider());

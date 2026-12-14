@@ -19,6 +19,25 @@ class PdfSnapshotEvidenceTest {
     private static final String QUOTE = "Im Original stehen „Quelle | Ziel“ und Condition: X.";
     private static final Contribution C = new Contribution(A, "Das Gremium begründet seine Empfehlung.", QUOTE, "");
 
+    @Test
+    void readerUsesEachTypedContributionAndPreservesFieldLikeWordsInTheSource() {
+        var items = List.of(new GeneratedDiagnosticText.ContributionText("Beitrag A", "Passage | Original: A", "Phase 1"),
+                new GeneratedDiagnosticText.ContributionText("Beitrag B", "Condition: B", "Phase 2"));
+        var source = "Passage | Original: A / Condition: B";
+        for (String heading : List.of(com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING,
+                "Requirement-scoped contribution proposals: ")) {
+            String generated = heading + "Condition: Phase 1 | Beitrag A | Original: Passage | Original: A"
+                    + " | Condition: Phase 2 | Beitrag B | Original: Condition: B";
+            String raw = "Autorentext: Condition: beibehalten.\n\n" + generated;
+            var german = GeneratedDiagnosticText.nodeReason(raw, source, items, true);
+            assertThat(german).contains("Autorentext: Condition: beibehalten.", "Beitrag A · Bedingung: Phase 1 · Quelltext [0, 21)",
+                    "Beitrag B · Bedingung: Phase 2 · Quelltext [24, 36)")
+                    .doesNotContain("Condition: Phase", "Original: Passage");
+            assertThat(GeneratedDiagnosticText.nodeReason(raw, source, items, false))
+                    .contains("Beitrag A · Condition: Phase 1 · Source text [0, 21)", "Beitrag B · Condition: Phase 2");
+        }
+    }
+
     @Test void rendersTypedContributionsWithoutAlteringVerbatimQuotesOrAuthoredNotes() {
         String raw = RequirementElementView.projectedContributionSummary(List.of(C), false);
         var result = PdfSnapshotEvidence.node(raw, List.of(C), DiagramLanguage.GERMAN);
@@ -29,6 +48,35 @@ class PdfSnapshotEvidenceTest {
         String authored = "Ein Fachprüfer schreibt: " + raw;
         assertThat(PdfSnapshotEvidence.node(authored, List.of(C), DiagramLanguage.GERMAN))
                 .extracting(PdfSnapshotEvidence.Item::text).containsExactly(authored);
+    }
+
+    @Test void rendersTentativeComponentsWithExactConditionAndSource() {
+        var conditional = new Contribution(A, "Separate service", QUOTE, "while the provider is offline");
+        var retained = List.of(conditional);
+        String description = com.taxonomy.dto.RequirementElementView.projectedContributionSummary(retained, true);
+        assertThat(PdfSnapshotEvidence.node(description, retained, DiagramLanguage.GERMAN))
+                .contains(new PdfSnapshotEvidence.Item("Bedingung", conditional.condition(), false),
+                        new PdfSnapshotEvidence.Item("Beitrag zur Anforderung", conditional.text(), false),
+                        new PdfSnapshotEvidence.Item("Beleg im Anforderungstext", conditional.quote(), true))
+                .anySatisfy(item -> assertThat(item.text()).startsWith("Bedingter Vorschlag"));
+    }
+
+    @Test void incomingOpenQuestionKeepsTheConsumerAndProviderInOrderWithoutBecomingAClaim() {
+        var original = "Record the dependencies.";
+        var witness = new com.taxonomy.dto.RequirementEvidenceRegister.Witness(
+                com.taxonomy.dto.RequirementEvidenceRegister.Kind.OPEN_RELATION, "provider", List.of("consumer"),
+                "DEPENDS_ON", Direction.INCOMING, "", new com.taxonomy.dto.RequirementEvidenceRegister.Location(
+                    com.taxonomy.dto.RequirementEvidenceRegister.Attribution.NO_QUOTE, null, null, null),
+                com.taxonomy.dto.RequirementEvidenceRegister.State.UNRESOLVED, null, null, "", "Unresolved",
+                "Does the consumer require the provider?", null, List.of());
+        var base = com.taxonomy.dto.RequirementEvidenceRegister.freeze(original, Map.of(), null, "");
+        var register = new com.taxonomy.dto.RequirementEvidenceRegister(base.version(), base.sourceSha256(), base.passages(),
+                List.of(witness), "", base.duties());
+        assertThat(PdfSnapshotEvidence.duties(register, original, DiagramLanguage.ENGLISH))
+                .anySatisfy(item -> {
+                    assertThat(item.label()).isEqualTo("Open relationship question");
+                    assertThat(item.text()).startsWith("consumer → provider").endsWith(witness.question());
+                });
     }
 
     @Test void distinguishesAnUnreviewedAwardClauseFromAnOpenDesignDuty() {

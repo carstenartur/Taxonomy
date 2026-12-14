@@ -94,3 +94,14 @@ test('Mermaid tree retains distinct node identities, group identities and reserv
     assert.ok(edges.every(edge => edge[1] === 'ROOT' && /^[A-Za-z_]\w*$/.test(edge[2])
         && !['ROOT', 'cluster_BP', 'end', 'subgraph'].includes(edge[2])));
 });
+
+test('DOT separates literal escapes, line breaks, recorded zeroes and missing scores', () => {
+    const group = {code: 'A"1', name: 'Prüfung "A"\r\nRückmeldung & C:\\neu\\x', decisionReview: {label: 'Offen\rKlärung'},
+        children: [{code: 'B', name: 'Rückfrage'}, {code: 'C', name: 'Keine Messung'}, {code: 'D', name: 'Literal \\N\nZweite Zeile'}]};
+    const dot = window.TaxonomyViews.buildDotExport([group], {'A"1': 84, B: 0, C: NaN});
+    assert.ok(dot.includes(String.raw`"A\"1" [label="A\"1\nPrüfung \"A\"\nRückmeldung & C:\\neu\\x\n84%\nOffen\nKlärung"`));
+    assert.ok(dot.includes(String.raw`"A\"1" -> "B"`));
+    assert.ok(dot.includes(String.raw`"B" [label="B\nRückfrage\n0%"`));
+    assert.ok(dot.includes(String.raw`"C" [label="C\nKeine Messung"`));
+    assert.ok(dot.includes(String.raw`"D" [label="D\nLiteral \\N\nZweite Zeile"`));
+});

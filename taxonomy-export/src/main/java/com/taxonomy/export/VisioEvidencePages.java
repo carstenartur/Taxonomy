@@ -247,7 +247,9 @@ final class VisioEvidencePages {
         return grouped.entrySet().stream().map(entry -> String.join(" / ", entry.getValue()) + ": " + entry.getKey()).toList();
     }
 
-    private static String displayLabel(Map<String, VisioProperty> properties, boolean german) {
+    static String displayLabel(Map<String, VisioProperty> properties, boolean german) {
+        String recorded = value(properties, "taxonomy.displayLabelDe");
+        if (german && !recorded.isBlank()) return recorded;
         String label = value(properties, "taxonomy.label");
         String source = value(properties, german ? "taxonomy.catalogueNameEn" : "taxonomy.catalogueNameDe");
         String target = value(properties, german ? "taxonomy.catalogueNameDe" : "taxonomy.catalogueNameEn");

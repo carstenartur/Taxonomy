@@ -6,6 +6,7 @@ import com.taxonomy.diagram.DiagramNode;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.reporting.render.document.ArchitectureReportDocuments;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.OrganizationFragmentUse;
@@ -34,6 +35,190 @@ class DecisionRequirementEvidenceReportTest {
     private static final String QUOTE = "  Retain <archive> copies.  ";
     private static final String SOURCE = QUOTE + "\nReview recovery targets.";
     private static final String QUESTION = "What recovery target applies?";
+
+    @Test
+    void readerBriefUsesTheSameSourceAndOpenDecisionAcrossRecipientFormats() throws Exception {
+        var full = assessedReport();
+        var report = full.withScope(full.scope().withOptions(DecisionReportOptions.brief()));
+        var diagram = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagram).render(report);
+        assertThat(html).contains("Open questions", QUESTION, "Full export profile", "Retain &lt;archive&gt; copies.",
+                "If archive copies are required", "Source text [0,", "Optional");
+        assertThat(html).doesNotContain("requirement-evidence\"><h2>", "<section class=\"report-section recorded-reasons");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)));
+             var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains("Open questions", QUESTION, "Full export profile", "Retain <archive> copies.",
+                            "If archive copies are required", "Source text [0,", "Optional")
+                    .doesNotContain("Recorded node reasons");
+            assertThat(extractor.getText().split(java.util.regex.Pattern.quote(QUESTION), -1)).hasSize(2);
+        }
+    }
+
+    @Test
+    void decisionReportsKeepSourceBoundHandoffsAndOutstandingQuestionsWithinTheSelectedScope() throws Exception {
+        var base = ReportPresentationRegressionTest.report("de");
+        var source = new SourceSpan(0, base.requirement().length(), base.requirement());
+        var first = new FunctionalDesign.Step("S1", "", "Antragsteller", "Entscheidung beantragen", "decision",
+                "", "beantragt", "", RequirementDuty.Kind.FUNCTION, source);
+        var second = new FunctionalDesign.Step("S2", "", "Prüfstelle", "Antrag prüfen", "decision",
+                "beantragt", "", "", RequirementDuty.Kind.FUNCTION, source);
+        var transfer = new FunctionalDesign.Transfer("S1", "S2", "decision", "beantragt", source);
+        var design = new FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(base.requirement()),
+                FunctionalDesign.Status.PARTIAL, List.of(first, second), List.of(transfer), List.of("Wer erteilt die Freigabe?"), List.of());
+        var report = base.withArchitecture(base.architecture().withFunctionalDesign(design));
+        var diagram = new DecisionChapterDiagramRenderer();
+        var summaryOnly = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, null, null,
+                java.util.Set.of(DecisionReportOptions.Section.SUMMARY));
+        var withoutCover = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, null, null,
+                java.util.Set.of(DecisionReportOptions.Section.SUMMARY, DecisionReportOptions.Section.ARCHITECTURE));
+        for (var options : List.of(DecisionReportOptions.brief(), withoutCover, summaryOnly, base.scope().options())) {
+            var selected = report.withScope(report.scope().withOptions(options));
+            var html = new DecisionRationaleHtmlRenderer(diagram).render(selected);
+            try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(selected)));
+                 var word = new XWPFWordExtractor(docx)) {
+                for (String text : List.of(html, word.getText())) {
+                    if (options == summaryOnly) {
+                        assertThat(text).doesNotContain("Wer erteilt die Freigabe?", "S1 → S2");
+                    } else {
+                        assertThat(text).contains("S1 → S2", "Antragsteller", "Prüfstelle", "Wer erteilt die Freigabe?");
+                        if (options.usesBriefLayout()) {
+                            assertThat(text).containsSubsequence("Kurzfassung", "S1 → S2", "Wer erteilt die Freigabe?", base.requirement());
+                            assertThat(text).containsOnlyOnce(base.requirement());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void explicitCatalogueSelectionRetainsTheRequirementWorkflowInBothDecisionTables() throws Exception {
+        var base = ReportPresentationRegressionTest.report("de");
+        var source = new SourceSpan(0, base.requirement().length(), base.requirement());
+        var design = new FunctionalDesign(com.taxonomy.identity.StableIdentityHash.sha256(base.requirement()),
+                FunctionalDesign.Status.PROPOSED, List.of(
+                        new FunctionalDesign.Step("S1", "", "Antragsteller", "Entscheidung beantragen", "decision",
+                                "", "beantragt", "", RequirementDuty.Kind.FUNCTION, source),
+                        new FunctionalDesign.Step("S2", "", "Prüfstelle", "Antrag prüfen", "decision",
+                                "beantragt", "", "", RequirementDuty.Kind.FUNCTION, source)),
+                List.of(new FunctionalDesign.Transfer("S1", "S2", "decision", "beantragt", source)), List.of(), List.of());
+        var graph = new DiagramModel("Auswahl", List.of(new DiagramNode("CP-1", "Auswahl", "CP", 1, true, 1)),
+                List.of(), new com.taxonomy.diagram.DiagramLayout("LR", false));
+        var evidence = new ArchitectureReportDocument.SnapshotEvidence(1L, 2L, 3L, 4, "fixture-snapshot",
+                "fixture-repository", "fixture-workspace", "fixture-branch", "a".repeat(40), "MOCK", "fixture-model",
+                "fixture-taxonomy", ArchitectureReportDocument.graphSha256(graph));
+        var architecture = ArchitectureReportDocuments.from("Auswahl", "de", base.requirement(), "", "", List.of(),
+                graph, new LayeredDiagramLayoutService().layout(graph), null, evidence, design);
+        var options = new DecisionReportOptions(DecisionReportOptions.Profile.FULL, java.util.Set.of("CP"), null, null, null);
+        var report = base.withArchitecture(architecture).withScope(base.scope().withOptions(options));
+        var context = ReportRenderContext.ofPayload(report);
+        var csv = new String(new DecisionEvidenceTable(false).render(context).bytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).contains("functional_transfer", "source_requirement", "CP-1", "Antrag prüfen", design.sourceSha256())
+                .doesNotContain("CI-1151");
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new ByteArrayInputStream(new DecisionEvidenceTable(true).render(context).bytes()))) {
+            var review = workbook.getSheetAt(workbook.getActiveSheetIndex());
+            assertThat(review.getSheetName()).isEqualTo("Prüfübersicht");
+            assertThat(review.getRow(2).getCell(1).toString()).isEqualTo("CP");
+            var transfer = review.getRow(3);
+            assertThat(transfer.getCell(0).toString()).contains("S1 → S2");
+            var link = new org.apache.poi.ss.util.CellReference(transfer.getCell(3).getHyperlink().getAddress());
+            assertThat(link.getSheetName()).isEqualTo("Requirement trace");
+            var row = workbook.getSheet(link.getSheetName()).getRow(link.getRow());
+            assertThat(row.getCell(0).toString()).isEqualTo("functional_transfer");
+            assertThat(row.getCell(link.getCol()).toString()).isEqualTo(base.requirement());
+        }
+        var summary = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, java.util.Set.of("CP"), null, null,
+                java.util.Set.of(DecisionReportOptions.Section.SUMMARY));
+        var restricted = ReportRenderContext.ofPayload(report.withScope(report.scope().withOptions(summary)));
+        assertThat(new String(new DecisionEvidenceTable(false).render(restricted).bytes(), java.nio.charset.StandardCharsets.UTF_8))
+                .doesNotContain("functional_transfer", "source_requirement", "Antrag prüfen");
+    }
+
+    @Test
+    void generatedContributionIsLocalizedAndItsIdenticalSecondCopyIsOmitted() {
+        String generated = "Requirement-scoped contribution: Inhalt abrufen.";
+        var labels = new DecisionReportLabels("de");
+        assertThat(DecisionReportPresentation.nodeReason(generated + "\n\nInhalt abrufen.", labels))
+                .isEqualTo("Beitrag zur Anforderung: Inhalt abrufen.");
+        assertThat(DecisionReportPresentation.nodeReason(generated + "\n\nAnderer Hinweis.", labels))
+                .isEqualTo("Beitrag zur Anforderung: Inhalt abrufen.\n\nAnderer Hinweis.");
+        String authored = "Quellzitat: " + generated;
+        assertThat(DecisionReportPresentation.nodeReason(authored, labels)).isEqualTo(authored);
+    }
+
+    @Test
+    void briefIdentifiesTheDisplayedGraphInHtmlWordAndDocumentProperties() throws Exception {
+        var base = ReportPresentationRegressionTest.report("en");
+        var diagram = new DecisionChapterDiagramRenderer();
+        var report = base.withScope(base.scope().withOptions(DecisionReportOptions.brief()));
+        var saved = report.architecture().evidence();
+        assertThat(new DecisionRationaleHtmlRenderer(diagram).render(report)).contains(saved.graphSha256());
+        try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)));
+             var text = new XWPFWordExtractor(docx)) {
+            assertThat(text.getText()).contains(saved.graphSha256());
+            var properties = docx.getProperties().getCustomProperties();
+            assertThat(properties.getProperty("taxonomy.snapshot.id").getLpwstr()).isEqualTo(saved.snapshotId());
+            assertThat(properties.getProperty("taxonomy.graph.sha256").getLpwstr()).isEqualTo(saved.graphSha256());
+        }
+    }
+
+    @Test
+    void readerBriefLocalizesAnEmbeddedConditionalProposalAndReferencesTheVerbatimSource() throws Exception {
+        var base = ReportPresentationRegressionTest.report("de");
+        var element = base.architecture().elements().stream().filter(row -> !row.container()).findFirst().orElseThrow();
+        String authored = "Die Fachstelle zitiert den Feldnamen Condition: in ihrer Notiz.";
+        String raw = authored + "\n\n" + com.taxonomy.dto.RequirementElementView.CONDITIONAL_HEADING
+                + "Condition: Nur im Ausfall | Sitzung eröffnen. | Original: " + base.requirement();
+        var report = base.withArchitecture(base.architecture().withNodeReasons(Map.of(element.id(), raw)))
+                .withScope(base.scope().withOptions(DecisionReportOptions.brief()));
+        var diagram = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagram).render(report);
+        try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)));
+             var extractor = new XWPFWordExtractor(docx)) {
+            for (String output : List.of(html, extractor.getText())) {
+                assertThat(output).contains(authored, "Bedingter Beitragsvorschlag", "Bedingung: Nur im Ausfall",
+                                "Sitzung eröffnen.", "Quelltext [0, " + base.requirement().length() + ")")
+                        .doesNotContain("Conditional contribution proposal.", "Condition: Nur im Ausfall", "Original: " + base.requirement());
+            }
+        }
+    }
+
+    @Test
+    void budgetFailuresAppearInReviewNotesAndLeaveTheBusinessQuestionVisible() {
+        var base = ReportPresentationRegressionTest.report("de");
+        var arch = base.architecture();
+        String error = "TECHNICAL_ASSESSMENT_FAILURE: PROMPT_BUDGET: prompt/schema input size 19000 exceeds 16000"
+                + " (characters and UTF-8 bytes checked); catalogue evidence was not truncated";
+        String question = "Welcher Dienst gibt die Freigabe?";
+        var selected = ArchitectureReportDocuments.from(arch.title(), "de", base.requirement(), arch.scope(),
+                arch.recommendation(), List.of("CP-1: " + error, question, "SOURCE_UNRESOLVED CP-1: " + question,
+                        "Hinweis aus der Kandidatenprüfung: SOURCE_UNRESOLVED CP-1: " + question), arch.diagram(), arch.scene(), null, arch.evidence());
+        var report = base.withArchitecture(selected).withScope(base.scope().withOptions(DecisionReportOptions.brief()));
+        var groups = DecisionReaderBrief.sections(report, DecisionReportLabels.forReport(report));
+        assertThat(groups.stream().filter(group -> group.title().equals("Offene Fragen")).findFirst().orElseThrow().lines())
+                .contains(question).noneMatch(line -> line.contains("16000") || line.contains("SOURCE_UNRESOLVED"));
+        assertThat(groups.stream().filter(group -> group.title().equals("Prüfhinweise")).findFirst().orElseThrow().lines())
+                .anyMatch(line -> line.contains("Eingabegrenze von 16000")).noneMatch(line -> line.contains("PROMPT_BUDGET"));
+    }
+
+    @Test
+    void readerBriefSuppliesRequestedNavigationAndOmitsItByDefault() throws Exception {
+        var full = assessedReport();
+        var diagram = new DecisionChapterDiagramRenderer();
+        for (var choice : DecisionReportOptions.Contents.values()) {
+            var options = new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, choice, null, null);
+            var report = full.withScope(full.scope().withOptions(options));
+            var html = new DecisionRationaleHtmlRenderer(diagram).render(report);
+            assertThat(html.contains("href=\"#brief_section_1\"")).isEqualTo(choice != DecisionReportOptions.Contents.NONE);
+            try (var docx = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagram).render(report)))) {
+                assertThat(docx.getDocument().xmlText().contains("anchor=\"brief_section_1\""))
+                        .isEqualTo(choice != DecisionReportOptions.Contents.NONE);
+            }
+        }
+        assertThat(new DecisionReportOptions(DecisionReportOptions.Profile.BRIEF, null, null, null, null).contents())
+                .isEqualTo(DecisionReportOptions.Contents.NONE);
+    }
 
     @Test
     void jsonKeepsTheUneditedSourceAndEveryClaim() {

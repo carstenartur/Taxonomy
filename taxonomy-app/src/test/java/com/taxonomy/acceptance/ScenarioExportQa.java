@@ -45,6 +45,18 @@ public final class ScenarioExportQa {
         return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
     }
 
+    public static void verifyDecisionBrief(byte[] word, byte[] html, String snapshot, DiagramModel graph) throws Exception {
+        String digest = com.taxonomy.reporting.api.document.ArchitectureReportDocument.graphSha256(graph);
+        assertThat(new String(html, StandardCharsets.UTF_8)).contains(snapshot, digest);
+        try (var document = new XWPFDocument(new ByteArrayInputStream(word));
+             var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains(snapshot, digest);
+            var properties = document.getProperties().getCustomProperties();
+            assertThat(properties.getProperty("taxonomy.snapshot.id").getLpwstr()).isEqualTo(snapshot);
+            assertThat(properties.getProperty("taxonomy.graph.sha256").getLpwstr()).isEqualTo(digest);
+        }
+    }
+
     public static Map<String, Object> verify(JsonNode projection, Map<String, byte[]> artifacts,
                                             Path output, boolean render) throws Exception {
         String snapshot = projection.path("snapshotId").asText();
@@ -63,13 +75,22 @@ public final class ScenarioExportQa {
                 .containsExactlyInAnyOrderElementsOf(inbound.relations().stream().map(relation -> relation.id()).toList());
         var archimateBundle = unzip(artifacts.get("architecture.archimate.zip"));
         assertThat(archimateBundle.get("model.archimate.xml")).isEqualTo(artifacts.get("architecture.archimate.xml"));
+        assertThat(archimateBundle.keySet()).containsExactlyInAnyOrder("model.archimate.xml", "manifest.json",
+                "mapping-profile.tsv", "ORIGIN.md", "LICENSE-EPL-2.0.txt", "index.html", "functional-design.taxdsl");
         var archimateManifest = JSON.readTree(archimateBundle.get("manifest.json"));
+        assertThat(archimateManifest.path("mappingProfileSha256").asText())
+                .isEqualTo(sha256(archimateBundle.get("mapping-profile.tsv")));
+        JsonNode design = projection.required("functionalDesign");
+        assertThat(design.required("steps").size()).as("Saved scenario steps").isPositive();
+        assertThat(design.required("sourceSha256").asText()).isEqualTo(
+                sha256(projection.required("requirementText").asText().getBytes(StandardCharsets.UTF_8)));
+        verifyCompanions(archimateBundle, archimateManifest, "model.archimate.xml", design, artifacts.get("functional-design.taxdsl"));
         assertThat(archimateManifest.path("xmlSha256").asText())
                 .isEqualTo(sha256(artifacts.get("architecture.archimate.xml")));
 
         verifySparx(expected, artifacts);
 
-        Set<String> semanticIds = verifyVisio(expected, snapshot, artifacts);
+        Set<String> semanticIds = verifyVisio(expected, snapshot, artifacts, design);
 
         var svg = xml(artifacts.get("architecture.svg"));
         assertThat(svg.getDocumentElement().getLocalName()).isEqualTo("svg");
@@ -201,7 +222,8 @@ public final class ScenarioExportQa {
                 "requiredGates", List.of("classification-quality.json", "relation-quality.json",
                         "architecture-quality.json", "integration-quality.json")));
         report.put("automaticChecks", List.of("ArchiMate semantic round trip", "Visio identity and endpoint parity",
-                "ZIP and manifest checksums", "SVG identity and scene bounds", "PDF text, provenance and minimum 7pt glyph size",
+                "ZIP and manifest checksums", "Editable TaxDSL parity and offline guides in ArchiMate and Visio bundles",
+                "SVG identity and scene bounds", "PDF text, provenance and minimum 7pt glyph size",
                 "DOCX/HTML/JSON report provenance", "All registered diagram adapters, including Sparx fresh-copy handoff",
                 "ArchiMate integration codec round trip", "Structurizr official 6.2.3 parser and local importer parity",
                 "Legacy Markdown/HTML/DOCX/JSON report endpoints"));
@@ -212,19 +234,60 @@ public final class ScenarioExportQa {
         return report;
     }
 
+    private static void verifyCompanions(Map<String, byte[]> bundle, JsonNode manifest, String nativeFile,
+                                 JsonNode design, byte[] editable) throws Exception {
+        var saved = manifest.required("functionalDesign");
+        assertThat(saved.required("sourceSha256")).isEqualTo(design.required("sourceSha256"));
+        assertThat(saved.required("status")).isEqualTo(design.required("status"));
+        for (String field : List.of("steps", "transfers", "gaps", "unassessedSources")) {
+            assertThat(saved.required(field).asInt()).as("Recorded %s", field).isEqualTo(design.path(field).size());
+        }
+        var files = saved.required("files");
+        assertThat(files.propertyNames()).containsExactlyInAnyOrder("functional-design.taxdsl", "index.html");
+        for (String file : files.propertyNames()) {
+            assertThat(bundle.get(file)).as("Bundled %s", file).isNotEmpty();
+            assertThat(files.required(file).asText()).as("Digest of %s", file).isEqualTo(sha256(bundle.get(file)));
+        }
+        assertThat(bundle.get("functional-design.taxdsl")).as("Standalone TaxDSL").isEqualTo(editable);
+        String guide = new String(bundle.get("index.html"), StandardCharsets.UTF_8);
+        assertThat(guide).contains("href=\"" + nativeFile + "\"", "href=\"functional-design.taxdsl\"", "href=\"manifest.json\"")
+                .doesNotContainIgnoringCase("<script");
+        for (var step : design.required("steps")) {
+            assertThat(guide).contains("id=\"" + step.required("id").asText() + "\"");
+        }
+    }
+
     static Set<String> verifyVisio(DiagramModel expected, String snapshot, Map<String, byte[]> artifacts) throws Exception {
+        return verifyVisio(expected, snapshot, artifacts, null);
+    }
+
+    static Set<String> verifyVisio(DiagramModel expected, String snapshot, Map<String, byte[]> artifacts,
+                                   JsonNode design) throws Exception {
         var visioBundle = unzip(artifacts.get("architecture.visio.zip"));
-        assertThat(visioBundle.keySet()).containsExactlyInAnyOrder("diagram.vsdx", "manifest.json", "mapping-profile.json");
         var bundleManifest = JSON.readTree(visioBundle.get("manifest.json"));
+        if (design == null) {
+            assertThat(visioBundle.keySet()).containsExactlyInAnyOrder("diagram.vsdx", "manifest.json", "mapping-profile.json");
+            assertThat(bundleManifest.has("functionalDesign")).isFalse();
+        } else {
+            assertThat(visioBundle.keySet()).containsExactlyInAnyOrder("diagram.vsdx", "manifest.json",
+                    "mapping-profile.json", "index.html", "functional-design.taxdsl");
+            verifyCompanions(visioBundle, bundleManifest, "diagram.vsdx", design, artifacts.get("functional-design.taxdsl"));
+        }
         assertThat(bundleManifest.at("/artifact/file").asText()).isEqualTo("diagram.vsdx");
         assertThat(bundleManifest.at("/artifact/sha256").asText()).isEqualTo(sha256(visioBundle.get("diagram.vsdx")));
         assertThat(bundleManifest.at("/mappingProfile/file").asText()).isEqualTo("mapping-profile.json");
         assertThat(bundleManifest.at("/mappingProfile/sha256").asText()).isEqualTo(sha256(visioBundle.get("mapping-profile.json")));
         var bundledParts = unzip(visioBundle.get("diagram.vsdx"));
         assertThat(visioBundle.get("mapping-profile.json")).isEqualTo(bundledParts.get("taxonomy/mapping-profile.json"));
-        var standalone = verifyVisioPackage(expected, snapshot, unzip(artifacts.get("architecture.vsdx")));
-        var bundled = verifyVisioPackage(expected, snapshot, bundledParts);
+        boolean german = design != null && new String(visioBundle.get("index.html"), StandardCharsets.UTF_8)
+                .startsWith("<!doctype html><html lang=\"de\">");
+        var standalone = verifyVisioPackage(expected, snapshot, unzip(artifacts.get("architecture.vsdx")), german);
+        var bundled = verifyVisioPackage(expected, snapshot, bundledParts, german);
         assertThat(bundleManifest.path("handoff")).isEqualTo(bundled);
+        if (design != null) {
+            assertThat(bundled.at("/authority/taxonomy.functionalSourceSha256/value")).isEqualTo(design.required("sourceSha256"));
+            assertThat(bundled.at("/authority/taxonomy.functionalStatus/value")).isEqualTo(design.required("status"));
+        }
         for (String field : List.of("schemaVersion", "exportProfile", "profileSha256", "certification", "losses")) {
             assertThat(standalone.hasNonNull(field)).as("Standalone Visio %s", field).isTrue();
             assertThat(bundled.hasNonNull(field)).as("Bundled Visio %s", field).isTrue();
@@ -238,14 +301,15 @@ public final class ScenarioExportQa {
         return semanticIds;
     }
 
-    private static JsonNode verifyVisioPackage(DiagramModel expected, String snapshot, Map<String, byte[]> visio) throws Exception {
+    private static JsonNode verifyVisioPackage(DiagramModel expected, String snapshot, Map<String, byte[]> visio,
+                                               boolean german) throws Exception {
         var visioManifest = JSON.readTree(visio.get("taxonomy/manifest.json"));
         assertThat(visioManifest.at("/authority/taxonomy.snapshotId/value").asText()).isEqualTo(snapshot);
         assertThat(visioManifest.path("exportProfile").asText()).isEqualTo(com.taxonomy.export.VisioHandoffProfile.ID);
         assertThat(visio.get("taxonomy/mapping-profile.json")).isEqualTo(
                 com.taxonomy.export.VisioHandoffProfile.profileJson().getBytes(StandardCharsets.UTF_8));
         assertThat(visioManifest.path("profileSha256").asText()).isEqualTo(sha256(visio.get("taxonomy/mapping-profile.json")));
-        verifyVisioExportContext(visioManifest, visio);
+        verifyVisioExportContext(visioManifest, visio, german);
         Set<String> shapeIds = new TreeSet<>();
         Set<String> relationIds = new TreeSet<>();
         for (JsonNode page : visioManifest.path("pages")) {
@@ -300,7 +364,14 @@ public final class ScenarioExportQa {
         return Map.of("shapes", shapes, "relationships", relationships);
     }
 
-    private static void verifyVisioExportContext(JsonNode manifest, Map<String, byte[]> parts) throws Exception {
+    /** Localized labels are presentation. The native ShapeSheet row name encodes the exact Taxonomy property. */
+    private static String nativeProperty(String name) {
+        String id = "t" + HexFormat.of().formatHex(name.getBytes(StandardCharsets.UTF_8));
+        return "//*[local-name()='Shape']/*[local-name()='Section' and @N='Property']"
+                + "/*[local-name()='Row' and @N='" + id + "']/*[local-name()='Cell' and @N='Value']";
+    }
+
+    private static void verifyVisioExportContext(JsonNode manifest, Map<String, byte[]> parts, boolean german) throws Exception {
         JsonNode time = manifest.at("/authority/taxonomy.exportedAt");
         assertThat(time.path("kind").asText()).isEqualTo("STRING");
         String exportedAt = time.path("value").asText();
@@ -326,15 +397,13 @@ public final class ScenarioExportQa {
                 }
                 if (properties.has("taxonomy.generatorName") || properties.has("taxonomy.exportedAt")) {
                     assertThat(properties.path("taxonomy.exportedAt")).isEqualTo(time);
-                    assertThat(shape.path("label").asText().replaceAll("\\s+", " ")).contains("Export created: " + exportedAt);
+                    assertThat(shape.path("label").asText().replaceAll("\\s+", " ")).contains((german ? "Export erstellt am: " : "Export created: ") + exportedAt);
                     contexts.put(shape.path("shapeId").asText(), shape);
                 }
             }
             var nativePage = xml(parts.get("visio/pages/page" + (++pageNumber) + ".xml"));
             var nativeTimes = (org.w3c.dom.NodeList) xpath.evaluate(
-                    "//*[local-name()='Shape']/*[local-name()='Section' and @N='Property']"
-                            + "/*[local-name()='Row'][*[local-name()='Cell' and @N='Label' and @V='taxonomy.exportedAt']]"
-                            + "/*[local-name()='Cell' and @N='Value']", nativePage, XPathConstants.NODESET);
+                    nativeProperty("taxonomy.exportedAt"), nativePage, XPathConstants.NODESET);
             assertThat(nativeTimes.getLength()).isEqualTo(contexts.size());
             for (int i = 0; i < nativeTimes.getLength(); i++) {
                 var cell = (org.w3c.dom.Element) nativeTimes.item(i);
@@ -347,9 +416,7 @@ public final class ScenarioExportQa {
                         .isEqualTo(contexts.get(shape.getAttribute("ID")).path("label").asText());
             }
             var nativeBodies = (org.w3c.dom.NodeList) xpath.evaluate(
-                    "//*[local-name()='Shape']/*[local-name()='Section' and @N='Property']"
-                            + "/*[local-name()='Row'][*[local-name()='Cell' and @N='Label' and @V='taxonomy.requirementContent']]"
-                            + "/*[local-name()='Cell' and @N='Value']", nativePage, XPathConstants.NODESET);
+                    nativeProperty("taxonomy.requirementContent"), nativePage, XPathConstants.NODESET);
             assertThat(nativeBodies.getLength()).isEqualTo(sourceBodies.size());
             for (int i = 0; i < nativeBodies.getLength(); i++) {
                 var cell = (org.w3c.dom.Element) nativeBodies.item(i);

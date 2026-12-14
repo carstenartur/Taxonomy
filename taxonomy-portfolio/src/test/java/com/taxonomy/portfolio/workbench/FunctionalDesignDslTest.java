@@ -1,0 +1,44 @@
+package com.taxonomy.portfolio.workbench;
+
+import com.taxonomy.dsl.mapper.AstToModelMapper;
+import com.taxonomy.dsl.parser.TaxDslParser;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.*;
+
+class FunctionalDesignDslTest {
+    @Test void editableModelPreservesBothEndsOfAnExchangeAndKeepsProhibitionsOutOfPositiveFlow() {
+        String source = "A prepares a \"sample\".\nB receives the sample.\nC cannot release the sample.";
+        var passages = SourceSpan.passages(source);
+        var prepare = new FunctionalDesign.Step("S1", "A", "", "prepare", "sample", "", "prepared", "",
+                RequirementDuty.Kind.FUNCTION, passages.get(0));
+        var receive = new FunctionalDesign.Step("S2", "B", "", "receive", "sample", "prepared", "held", "",
+                RequirementDuty.Kind.FUNCTION, passages.get(1));
+        var denial = new FunctionalDesign.Step("S3", "C", "", "cannot release", "sample", "", "", "",
+                RequirementDuty.Kind.PROHIBITION, passages.get(2));
+        var design = new FunctionalDesign(StableIdentityHash.sha256(source), FunctionalDesign.Status.PARTIAL,
+                List.of(prepare, receive, denial), List.of(new FunctionalDesign.Transfer("S1", "S2", "sample",
+                "prepared", new SourceSpan(0, source.length(), source))), List.of("Who records the handover?"), List.of());
+        var text = FunctionalDesignDsl.render(design, source, "snap-1", "REQ-1", "Lab");
+        var model = new AstToModelMapper().map(new TaxDslParser().parse(text));
+        assertThat(model.getElements()).hasSize(3);
+        assertThat(model.getViews()).singleElement().satisfies(view -> assertThat(view.getIncludes()).hasSize(3));
+        assertThat(model.getRelations()).hasSize(2).allSatisfy(r -> assertThat(r.getStatus()).isEqualTo("proposed"));
+        var produces = model.getRelations().stream().filter(r -> "PRODUCES".equals(r.getRelationType())).findFirst().orElseThrow();
+        var consumes = model.getRelations().stream().filter(r -> "CONSUMES".equals(r.getRelationType())).findFirst().orElseThrow();
+        assertThat(produces.getTargetId()).isEqualTo(consumes.getTargetId());
+        assertThat(produces.getSourceId()).endsWith("-S1");
+        assertThat(consumes.getSourceId()).endsWith("-S2");
+        assertThat(model.getRequirements()).anySatisfy(r -> {
+            assertThat(r.getText()).isEqualTo(source);
+            assertThat(r.getExtensions()).containsEntry("x-open-question-1", design.gaps().getFirst());
+        }).anySatisfy(r -> assertThat(r.getExtensions()).containsEntry("x-kind", "PROHIBITION"));
+        assertThatThrownBy(() -> FunctionalDesignDsl.render(design, source + " X", "snap-2", "REQ-1", "Lab"))
+                .isInstanceOf(PortfolioException.class);
+    }
+}

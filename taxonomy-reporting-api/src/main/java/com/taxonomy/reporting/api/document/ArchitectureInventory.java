@@ -7,4 +7,11 @@ import java.util.Map;
 /** Captured graph and its source metadata for CSV and Excel report extensions. */
 public record ArchitectureInventory(DiagramModel graph, Map<String, String> nodeReasons,
                                    Map<String, Map<String, String>> relationReasons, Map<String, String> metadata,
-                                   boolean german, RequirementEvidenceRegister evidence, String requirement) { }
+                                   boolean german, RequirementEvidenceRegister evidence, String requirement,
+                                   com.taxonomy.dto.FunctionalDesign functionalDesign) {
+    public ArchitectureInventory(DiagramModel graph, Map<String, String> nodeReasons,
+            Map<String, Map<String, String>> relationReasons, Map<String, String> metadata,
+            boolean german, RequirementEvidenceRegister evidence, String requirement) {
+        this(graph, nodeReasons, relationReasons, metadata, german, evidence, requirement, null);
+    }
+}

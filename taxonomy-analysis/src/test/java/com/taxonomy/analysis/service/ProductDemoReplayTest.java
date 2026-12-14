@@ -305,7 +305,7 @@ class ProductDemoReplayTest {
 
         assertThat(second.text()).startsWith(scenario.r0Text() + "\n\n").containsOnlyOnce(scenario.r0Text())
                 .contains(scenario.r1RequiredPhrases().toArray(String[]::new)).doesNotContain(gps);
-        answers.forEach(answer -> assertThat(second.text()).contains("Human decision: " + String.join(", ", answer.values())));
+        answers.forEach(answer -> assertThat(second.text()).contains("Fachentscheidung: " + String.join(", ", answer.values())));
         assertThat(second.statements()).filteredOn(s -> scenario.r1RequiredPhrases().contains(s.wording()))
                 .hasSize(5).allSatisfy(s -> {
                     assertThat(s.provenance()).isEqualTo(Statement.Provenance.MODEL_ADDITION);

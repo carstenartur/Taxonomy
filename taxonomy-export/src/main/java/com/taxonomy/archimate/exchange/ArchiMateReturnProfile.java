@@ -221,7 +221,8 @@ public final class ArchiMateReturnProfile {
         if (!"documentation".equals(value.getLocalName()) || !(value.getParentNode() instanceof Element parent)) return false;
         return switch (parent.getLocalName()) {
             case "model", "view" -> true;
-            case "element" -> "en".equals(value.getAttributeNS(XMLConstants.XML_NS_URI, "lang"));
+            case "element" -> Set.of("en", "de").contains(value.getAttributeNS(XMLConstants.XML_NS_URI, "lang"))
+                    || !value.hasAttributeNS(XMLConstants.XML_NS_URI, "lang");
             default -> false;
         };
     }
@@ -235,11 +236,12 @@ public final class ArchiMateReturnProfile {
             String key = entry.getKey();
             var name = entry.getValue();
             var actual = returned.get(key);
-            if ("en".equals(name.getAttributeNS(XMLConstants.XML_NS_URI, "lang"))
+            String language = name.getAttributeNS(XMLConstants.XML_NS_URI, "lang");
+            if (("en".equals(language) || "de".equals(language) && (key.startsWith("view/") || key.startsWith("element/")))
                     && !actual.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")) {
                 name.removeAttributeNS(XMLConstants.XML_NS_URI, "lang");
                 losses.add(new ArchiMateLoss("return", key, "name.xml:lang", "ARCHI_NAME_LANGUAGE_OMITTED",
-                        "Archi omitted the emitted en name language marker for " + name.getTextContent()));
+                        "Archi omitted the emitted " + language + " name language marker for " + name.getTextContent()));
             }
             if (omittedTrailingTitleSpaces(name, actual)) {
                 name.setTextContent(actual.getTextContent());
@@ -269,9 +271,19 @@ public final class ArchiMateReturnProfile {
         var keys = new TreeSet<>(original.keySet()); keys.addAll(returned.keySet());
         for (String key : keys) {
             var label = original.get(key); var actual = returned.get(key);
-            if (label != null && actual == null && key.startsWith("node/") && emittedEnglishLabel(label)) {
+            if (label != null && key.startsWith("node/") && label.getParentNode() instanceof Element parent
+                    && "Label".equals(ArchiMateExchangeReader.type(parent))) {
+                // In a native note the label IS the entire content. Only a language marker may be lost.
+                if (actual != null && !actual.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")) {
+                    label.removeAttributeNS(XMLConstants.XML_NS_URI, "lang");
+                    losses.add(new ArchiMateLoss("return", key, "label.xml:lang", "ARCHI_NOTE_LANGUAGE_OMITTED",
+                            "The returned note omits its language marker. The original supplies the language."));
+                }
+                requireEqual("note content " + key, field(label), field(actual));
+            } else if (label != null && actual == null && key.startsWith("node/") && (emittedEnglishLabel(label)
+                    || "de".equals(label.getAttributeNS(XMLConstants.XML_NS_URI, "lang")))) {
                 losses.add(new ArchiMateLoss("return", key, "label", "ARCHI_NODE_LABEL_OMITTED",
-                        "The returned XML omits the complete emitted node label, including its en language marker: " + ExchangeXml.xml(label)));
+                        "The returned XML omits the complete emitted node label, including its language marker: " + ExchangeXml.xml(label)));
                 label.getParentNode().removeChild(label);
             } else requireEqual("visual label " + key, field(label), field(actual));
         }

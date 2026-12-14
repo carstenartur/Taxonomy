@@ -23,6 +23,12 @@ public final class ArchitectureReportDocuments {
             DiagramScene scene,
             DecisionTreeOverview tree,
             SnapshotEvidence evidence) {
+        return from(title, language, requirement, scope, recommendation, gaps, graph, scene, tree, evidence, null);
+    }
+
+    public static ArchitectureReportDocument from(String title, String language, String requirement,
+            String scope, String recommendation, List<String> gaps, DiagramModel graph, DiagramScene scene,
+            DecisionTreeOverview tree, SnapshotEvidence evidence, com.taxonomy.dto.FunctionalDesign design) {
         var labels = new com.taxonomy.reporting.render.decision.DecisionReportLabels(language);
         return new ArchitectureReportDocument(
                 title,
@@ -65,7 +71,7 @@ public final class ArchitectureReportDocuments {
                         new LegendEntry("→", labels.directedRelation()),
                         new LegendEntry("□", labels.container())),
                 tree,
-                evidence);
+                evidence, Map.of(), Map.of(), Map.of(), null, List.of(), null, design);
     }
 
 }

@@ -153,6 +153,9 @@ final class VisioContextPages {
 
     private static ArrayList<String> contextLines(VisioDocument document) {
         var lines = new ArrayList<>(analysisSummary(document));
+        if (VisioProperty.bool(true).equals(document.getProperties().get("taxonomy.recordedReplay")))
+            lines.addFirst(text(document, "DEMO · Replay of recorded analysis responses", "DEMO · Wiedergabe gespeicherter Analyseantworten"));
+        if (value(document, "functionalSummary") != null) lines.add(value(document, "functionalSummary"));
         if (!lines.isEmpty() && value(document, "snapshotId") == null
                 && "Server-side requirement analysis.".equals(value(document, "requirementTextProvenance"))) {
             lines.add(label(document, "requirementTextProvenance"));
@@ -191,7 +194,7 @@ final class VisioContextPages {
         return lines;
     }
 
-    private static VisioShape text(String id, List<String> lines, double left, double top, double width) {
+    static VisioShape text(String id, List<String> lines, double left, double top, double width) {
         double height = height(lines);
         var shape = new VisioShape(id, String.join("\n", lines), left + width / 2, top - height / 2,
                 width, height, "Evidence", false);
@@ -199,7 +202,7 @@ final class VisioContextPages {
         return shape;
     }
 
-    private static double height(List<String> lines) { return .25 + lines.size() * LINE_HEIGHT; }
+    static double height(List<String> lines) { return .25 + lines.size() * LINE_HEIGHT; }
 
     private static String requirementPageName(VisioDocument document, int index) {
         String base = text(document, "Requirement ", "Anforderung ") + index;
@@ -220,7 +223,7 @@ final class VisioContextPages {
         }
     }
 
-    private static List<String> wrap(List<String> fields, double width) {
+    static List<String> wrap(List<String> fields, double width) {
         var lines = new ArrayList<String>();
         for (String field : fields) {
             for (String paragraph : field.split("\\R", -1)) {

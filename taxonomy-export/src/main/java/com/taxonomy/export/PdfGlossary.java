@@ -43,7 +43,12 @@ final class PdfGlossary {
     }
 
     PdfGlossary(DiagramScene scene, DiagramLanguage language) {
+        this(scene, language, true);
+    }
+
+    PdfGlossary(DiagramScene scene, DiagramLanguage language, boolean includeGlossary) {
         this.language = language;
+        if (!includeGlossary) return;
         border.setWidth(0);
         boolean german = language.german();
         var order = Collator.getInstance(Locale.forLanguageTag(language.tag()));

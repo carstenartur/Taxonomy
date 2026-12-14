@@ -214,6 +214,18 @@ and [verification limits](../testing/requirement-reformulation.md). Technical pl
 recovery and export tests do not establish general live-model language quality.
 
 <a id="analysis-scope-and-progress"></a>
+### Answer saved architecture questions
+
+In the architecture workbench, open the functional design and choose **Clarify the workflow in the requirement**.
+On the requirement page, choose **Answer saved architecture questions** to review design decisions
+for the selected snapshot. Inspect each source passage before saving an answer. If evidence is
+missing, defer the question and record why. Reopening the same snapshot restores your decisions.
+
+Questions for the requirement author have their own questionnaire. Opening the architecture
+questionnaire and saving decisions require no model calls. Request reformulation explicitly
+after saving the answers. Adopting a new version preserves the original snapshot. Run a new
+analysis to assess the revised text.
+
 ## Select analysis scope and understand incomplete work
 
 The automatic analysis and Copilot controls let you select taxonomy roots and choose

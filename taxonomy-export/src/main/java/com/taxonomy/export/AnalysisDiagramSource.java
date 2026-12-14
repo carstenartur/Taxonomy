@@ -18,7 +18,15 @@ import java.util.Map;
 public record AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
                                     Map<String, String> germanTitles, RelationSearchReport relationSearch,
                                     RequirementEvidenceRegister requirementEvidence,
-                                    @com.fasterxml.jackson.annotation.JsonIgnore Map<String, OrganizationFragmentUse> fragmentPreferences) {
+                                    @com.fasterxml.jackson.annotation.JsonIgnore Map<String, OrganizationFragmentUse> fragmentPreferences,
+                                    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                    com.taxonomy.dto.FunctionalDesign functionalDesign) {
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
+                                 Map<String, String> germanTitles, RelationSearchReport relationSearch,
+                                 RequirementEvidenceRegister requirementEvidence, Map<String, OrganizationFragmentUse> fragmentPreferences) {
+        this(provider, status, branch, commit, coverage, germanTitles, relationSearch, requirementEvidence, fragmentPreferences, null);
+    }
+
     public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
                                  Map<String, String> germanTitles, RelationSearchReport relationSearch,
                                  RequirementEvidenceRegister requirementEvidence) {
@@ -68,7 +76,7 @@ public record AnalysisDiagramSource(String provider, String status, String branc
         var search = result.getRelationSearchReport();
         if (search == null && architecture != null) search = architecture.getRelationSearchReport();
         return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage, titles, search, result.getRequirementEvidence(),
-                model == null ? Map.of() : model.fragmentPreferences());
+                model == null ? Map.of() : model.fragmentPreferences(), result.getFunctionalDesign());
     }
 
     /** Human-readable extent of the actual drawing and its source assessment. */

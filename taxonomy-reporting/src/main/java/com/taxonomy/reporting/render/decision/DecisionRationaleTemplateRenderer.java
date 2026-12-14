@@ -118,14 +118,20 @@ public final class DecisionRationaleTemplateRenderer {
                     rewriteWordPackage(template.content(), layout::extract, true)));
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             contract.validateDocument(document);
-            if ("taxonomy-bootstrap".equals(template.manifest().updatedBy())) {
+            boolean bundled = "taxonomy-bootstrap".equals(template.manifest().updatedBy());
+            if (bundled) {
                 localizeDefaultTemplate(document, labels);
                 com.taxonomy.reporting.render.document.WordDocumentWriter.configureBundledTemplateTypography(document);
             }
+            var options = report.scope().options();
+            // An administrator's layout owns the entire cover before the body marker.
+            var requirement = bundled && options.usesBriefLayout() && options.includes(DecisionReportOptions.Section.TITLE_PAGE)
+                    ? requirementCoverStart(document, labels) : null;
             replaceTokens(document, tokenValues(report, labels, template));
             removeBodyMarker(document, report.scope().options().includes(DecisionReportOptions.Section.TITLE_PAGE));
 
             delegate.writeReportBody(document, report, labels);
+            if (requirement != null) DecisionRationaleDocxRenderer.leadWithBriefSummary(document, requirement);
             writeTemplateProvenanceProperties(document, provenance);
 
             document.write(output);
@@ -140,6 +146,22 @@ public final class DecisionRationaleTemplateRenderer {
                             + ": " + safeMessage(exception),
                     exception);
         }
+    }
+
+    private static org.w3c.dom.Node requirementCoverStart(XWPFDocument document, DecisionReportLabels labels) {
+        XWPFParagraph previous = null;
+        for (var block : document.getBodyElements()) {
+            var paragraph = block instanceof XWPFParagraph p ? p : null;
+            var table = block instanceof XWPFTable t ? t : null;
+            String text = paragraph != null ? paragraph.getText() : table != null ? table.getText() : "";
+            if (text.contains(DecisionRationaleTemplateContract.REQUIREMENT_TOKEN)) {
+                if (previous != null && previous.getText().strip().equalsIgnoreCase(labels.requirement()))
+                    return previous.getCTP().getDomNode();
+                return paragraph != null ? paragraph.getCTP().getDomNode() : table.getCTTbl().getDomNode();
+            }
+            previous = paragraph;
+        }
+        return null;
     }
 
     private static Map<String, String> tokenValues(

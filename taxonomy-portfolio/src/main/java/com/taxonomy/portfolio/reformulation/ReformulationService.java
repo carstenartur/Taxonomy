@@ -54,18 +54,34 @@ public class ReformulationService {
             throw PortfolioException.validation("sourceVersionId and snapshotId are required");
         var version=versions.findByIdAndRequirementIdAndScopeKey(request.sourceVersionId(),requirementId,requirement.getScopeKey())
                 .orElseThrow(()->PortfolioException.notFound("Source version not found in requirement"));
-        boolean questionnaire = Boolean.TRUE.equals(request.includeAnalysisQuestions());
+        boolean architectureReview = Boolean.TRUE.equals(request.includeArchitectureQuestions());
+        if (architectureReview && Boolean.TRUE.equals(request.includeAnalysisQuestions()))
+            throw PortfolioException.validation("Choose one questionnaire for the selected snapshot");
+        if (request.language() != null && !Set.of("de","en").contains(request.language()))
+            throw PortfolioException.validation("language must be de or en");
+        boolean questionnaire = request.questionnaire();
         var snapshot=(questionnaire ? snapshots.lockForClarifications(request.snapshotId(),projectId,requirement.getScopeKey())
                 : snapshots.findByIdAndProjectIdAndScopeKey(request.snapshotId(),projectId,requirement.getScopeKey()))
                 .orElseThrow(()->PortfolioException.notFound("Snapshot not found in project"));
         if(!snapshot.getRequirementId().equals(requirementId) || !snapshot.getRequirementVersionId().equals(version.getId()))
             throw PortfolioException.conflict("Snapshot must match the selected requirement version");
-        String id = questionnaire
-                ? UUID.nameUUIDFromBytes(("analysis-questions:" + snapshot.getId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString()
-                : UUID.randomUUID().toString();
+        String questionSource = architectureReview ? "ARCHITECTURE_REVIEW" : "ANALYSIS_SNAPSHOT";
+        String id;
         if (questionnaire) {
+            // Keep the historical author form address, and isolate design decisions for the same snapshot.
+            String prefix = architectureReview ? "architecture-questions:" : "analysis-questions:";
+            id = UUID.nameUUIDFromBytes((prefix + snapshot.getId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
             var existing = proposals.findByIdAndProjectIdAndRequirementIdAndScopeKey(id,projectId,requirementId,requirement.getScopeKey());
-            if (existing.isPresent()) return view(existing.get());
+            if (existing.isPresent()) {
+                var proposal = existing.get();
+                var baseline = validatedBaseline(proposal, context);
+                if (!snapshot.getId().equals(baseline.snapshotId()) || !version.getText().equals(baseline.originalText())
+                        || !questionSource.equals(baseline.frozenContext().get("questionSource")))
+                    throw PortfolioException.conflict("Stored questionnaire does not match the selected snapshot");
+                return view(proposal, baseline);
+            }
+        } else {
+            id = UUID.randomUUID().toString();
         }
         var detail=analysis.getSnapshot(projectId,snapshot.getId(),actor,context);
         var recordedLanguage=detail.analysis()==null ? null : detail.analysis().getAnalysisLanguage();
@@ -74,14 +90,17 @@ public class ReformulationService {
                 : java.util.Objects.requireNonNullElse(
                         com.taxonomy.analysis.service.AnalysisLanguageContext.resolveCurrentRequest(null),
                         com.taxonomy.dto.AnalysisLanguage.ENGLISH).value();
-        if(!language.equals("de") && !language.equals("en")) throw PortfolioException.validation("language must be de or en");
-        var clarification = questionnaire
-                ? SnapshotClarifications.from(detail.analysis(), snapshot.getId(), json).withSourceQuestions(version.getText(), snapshot.getId(), json)
-                : new SnapshotClarifications(List.of(), List.of());
+        var clarification = new SnapshotClarifications(List.of(), List.of());
+        if (architectureReview) {
+            clarification = SnapshotClarifications.forArchitecture(detail.analysis(), version.getText(), snapshot.getId(), json);
+        } else if (questionnaire) {
+            clarification = SnapshotClarifications.from(detail.analysis(), snapshot.getId(), json)
+                    .withSourceQuestions(version.getText(), snapshot.getId(), json);
+        }
         if (questionnaire && clarification.questions().isEmpty())
             throw PortfolioException.conflict("This snapshot contains no recorded domain questions");
         var content=new TreeMap<>(contextPort.freeze(detail,actor,context));
-        if (!clarification.questions().isEmpty()) content.put("questionSource", "ANALYSIS_SNAPSHOT");
+        if (questionnaire) content.put("questionSource", questionSource);
         content.put("analysisLanguagePolicy", com.taxonomy.analysis.service.AnalysisLanguageContext.POLICY);
         content.put("analysisLanguageContract", com.taxonomy.analysis.service.AnalysisLanguageContext.promptContract(
                 com.taxonomy.dto.AnalysisLanguage.fromValue(language)));
@@ -409,6 +428,9 @@ public class ReformulationService {
         String scope=PortfolioScope.key(actor,context);
         var proposal=(lock?proposals.lockScoped(id,projectId,requirementId,scope):proposals.findByIdAndProjectIdAndRequirementIdAndScopeKey(id,projectId,requirementId,scope))
                 .orElseThrow(()->PortfolioException.notFound("Reformulation proposal not found"));
+        return new ValidatedProposal(proposal,validatedBaseline(proposal, context));
+    }
+    private ReformulationBaseline validatedBaseline(ReformulationProposal proposal, WorkspaceContext context) {
         ReformulationBaseline baseline;
         try {
             baseline=json.read(proposal.getBaselinePayload(),ReformulationBaseline.class);
@@ -420,7 +442,7 @@ public class ReformulationService {
         if(baseline==null || !expected.equals(baseline.scope()) || !Objects.equals(proposal.getSourceVersionId(),baseline.sourceVersionId())
                 || !Objects.equals(proposal.getSnapshotId(),baseline.snapshotId()))
             throw PortfolioException.conflict("Stored reformulation baseline does not match proposal identity");
-        return new ValidatedProposal(proposal,baseline);
+        return baseline;
     }
     private Revision readRevision(ReformulationProposal proposal,long number) {
         return readRevision(proposal,number,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));

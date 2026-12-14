@@ -24,7 +24,7 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
     const value={id,tagName:tag.toUpperCase(),children:[],dataset:{},style:{},value:'',textContent:'',classList:{
       add(...names){names.forEach(name=>values.add(name));},remove(...names){names.forEach(name=>values.delete(name));},
       contains:name=>values.has(name),toggle(name,force){if(force)values.add(name);else values.delete(name);},[Symbol.iterator]:()=>values.values()},
-      append(...children){this.children.push(...children);},appendChild(child){this.append(child);return child;},
+      append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);},appendChild(child){this.append(child);return child;},
       contains(candidate){return candidate != null && (candidate === this
         || this.children.some(child=>child === candidate || child.contains?.(candidate)));},
       replaceChildren(...children){this.children=children;},focus(){activeElement=this;},remove(){this.removed=true;},
@@ -209,6 +209,30 @@ test('lazy reformulation snapshot clarification starts the deferred editor befor
   assert.equal(h.get('reformulationList').querySelector('[data-panel="questions"]').dataset.active,'true');
   assert.equal(h.get('reformulationStatus').textContent,'Questions');
   assert.equal(h.observers[0].disconnected,true);
+});
+
+test('architecture deep link opens the saved design questionnaire only on explicit action for the pinned snapshot', async () => {
+  const snapshot = {id:'selected', requirementVersionId:44, requirementVersionNumber:1, status:'PARTIAL'};
+  const proposal = {id:'design-form', baseline:{sourceVersionId:44, snapshotId:'selected', originalText:'Original',
+    frozenContext:{questionSource:'ARCHITECTURE_REVIEW'}}, currentRevision:{number:1, text:'Original', questions:[], statements:[], validation:{findings:[]}}};
+  const h = detailStartup({reformulationOnly:true, search:'?snapshot=selected&clarify=architecture', lifecycleFetch:async(url, init) => {
+    if(url.pathname.endsWith('/snapshots')) return Response.json([snapshot]);
+    if(url.pathname.endsWith('/reformulations')) return Response.json(init.method === 'POST' ? proposal : []);
+    if(url.pathname.endsWith('/design-form/status')) return Response.json({proposal:{id:'design-form',sourceVersionId:44,snapshotId:'selected',currentRevision:1}, runs:[]});
+  }});
+  h.window.TaxonomyRequirementDetail.architectureQuestionsFor = id => id === 'selected';
+  h.context.history = {replaceState(){}};
+  await settleStartup();
+  const action = h.get('reformulationStart').querySelectorAll('button').find(control => control.id === 'architectureClarification');
+  assert.ok(action);
+  assert.equal(h.requests.some(request => request.init.method === 'POST'), false);
+  action.isConnected = true;
+  h.document.dispatchEvent({type:'click',target:action});
+  await settleStartup();
+  const writes = h.requests.filter(request => request.init.method === 'POST');
+  assert.equal(writes.length, 1);
+  assert.deepEqual(JSON.parse(writes[0].init.body), {snapshotId:'selected',sourceVersionId:44,includeArchitectureQuestions:true});
+  assert.equal(h.get('reformulationList').querySelector('[data-panel="questions"]').dataset.active,'true');
 });
 
 function detailTabViewport(h, left, right) {
@@ -976,6 +1000,25 @@ function reformulationQuestionStartup(kind, {options=[],optionMeanings={},answer
     savedAnswers:()=>h.requests.filter(request=>request.pathname.endsWith('/answers')).map(request=>JSON.parse(request.init.body))
   };
 }
+
+test('deferral saves the rationale without discarding unsent answer wording', async () => {
+  for (const wording of ['', 'Pending confirmation']) {
+    const h = reformulationQuestionStartup('TEXT');
+    await settleStartup();
+    const card = h.question();
+    const rationale = card.querySelector('input');
+    rationale.value = 'Ask the record owner';
+    await rationale.fire('input');
+    if (wording) {
+      card.querySelector('textarea').value = wording;
+      await card.querySelector('textarea').fire('input');
+    }
+    await card.querySelectorAll('button').find(n => n.textContent === 'Still open / defer').fire('click');
+    assert.deepEqual(h.savedAnswers(), [{questionId:'decision', action:'DEFER', values:[], rationale:'Ask the record owner'}]);
+    assert.equal(h.question().querySelector('textarea').value, wording);
+    assert.equal(h.get('reformulationStatus').textContent.includes('Unsaved edit'), Boolean(wording));
+  }
+});
 
 for(const [kind,inputTag,value] of [['TEXT','textarea','Other'],['NUMBER','input','2.5'],['BOOLEAN','select','false']])
   test(`${kind} reformulation answers have no Other explanation or API field`,async()=>{

@@ -171,7 +171,7 @@ final class VisioPresentation {
                 double x = compact ? (endpoint.equals(batch.getFirst().getFromShape()) ? 2.2 : 8.0)
                         : row % 2 == 0 ? 2.2 : 6.2;
                 double y = compact ? compactRow : 9.4 - (row / 2) * 3.3;
-                String label = source.getProperties().get("taxonomy.label").value();
+                String label = VisioEvidencePages.displayLabel(source.getProperties(), german);
                 String text = source.getProperties().get("taxonomy.displayKey").value() + " | "
                         + display(source.getProperties().get("taxonomy.id").value(), 26, 1) + "\n" + display(label, 32, 3)
                         + "\n" + nodeFooter(source.getProperties().get("taxonomy.depth").value(),

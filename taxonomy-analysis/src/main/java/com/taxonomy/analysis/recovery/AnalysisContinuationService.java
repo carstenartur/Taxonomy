@@ -717,6 +717,9 @@ public class AnalysisContinuationService {
                 public RelationSearchReport previousRelations() {
                     return claim.previousRelations();
                 }
+                public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() {
+                    return claim.previousFunctionalDesign();
+                }
                 public int sourceCohortSize() { return relationBudget == null ? 0 : relationBudget.sourceCohortSize(); }
                 public RequirementRelationSearch.BudgetPolicy relationBudget() { return relationBudget; }
                 public int relationCallsSpent() { return store.relationCallsSpent(claim); }

@@ -3,6 +3,13 @@ package com.taxonomy.portfolio.workbench;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramScene;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.RelationSearchModel.SourceAssessment;
+import com.taxonomy.dto.RequirementElementView;
+import com.taxonomy.export.AnalysisDiagramSource;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.NodeContribution;
+import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.NodeEvidence;
 import com.taxonomy.dto.CatalogueSourceUuids;
 import com.taxonomy.dto.CatalogueElementOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
@@ -95,21 +102,27 @@ public class ArchitectureWorkbenchService {
         AnalysisResult analysis = snapshot.analysis();
         RequirementArchitectureView architectureView =
                 analysis != null ? analysis.getArchitectureView() : null;
+        var design = analysis == null ? null : analysis.getFunctionalDesign();
+        boolean designOnly = false;
         if (architectureView == null
                 || architectureView.getIncludedElements() == null
                 || architectureView.getIncludedElements().isEmpty()) {
             boolean noRelationships = architectureView == null || architectureView.getIncludedRelationships() == null
                     || architectureView.getIncludedRelationships().isEmpty();
-            if (analysis != null && noRelationships) {
-                if (optional) return null;
-                if (architectureView == null || architectureView.getTotalElements() == 0 && architectureView.getTotalRelationships() == 0) {
-                    throw new MissingSnapshotArchitecture(snapshot.summary(), context);
+            boolean empty = architectureView == null || architectureView.getTotalElements() == 0
+                    && architectureView.getTotalRelationships() == 0;
+            if (empty && noRelationships && design != null) {
+                designOnly = true;
+                architectureView = new RequirementArchitectureView();
+            } else {
+                if (analysis != null && noRelationships) {
+                    if (optional) return null;
+                    if (empty) throw new MissingSnapshotArchitecture(snapshot.summary(), context);
                 }
+                throw PortfolioException.conflict(
+                        "Snapshot " + snapshotId + " contains no persisted architecture view. "
+                                + "Re-run the requirement analysis with Architecture View enabled.");
             }
-            throw PortfolioException.conflict(
-                    "Snapshot " + snapshotId
-                            + " contains no persisted architecture view. "
-                            + "Re-run the requirement analysis with Architecture View enabled.");
         }
 
         ProjectView project = projectService.getProject(projectId, username, context);
@@ -125,6 +138,13 @@ public class ArchitectureWorkbenchService {
                         "Requirement version for snapshot was not found: "
                                 + snapshot.summary().requirementVersionId()));
 
+        if (design != null && !design.matches(version.text())) {
+            design = null;
+            if (designOnly) {
+                if (optional) return null;
+                throw new MissingSnapshotArchitecture(snapshot.summary(), context);
+            }
+        }
         String fallbackTitle = project.projectKey() + " / " + requirement.requirementKey()
                 + " — " + requirement.title();
         String persistedTitle = architectureView.getViewTitle();
@@ -149,7 +169,7 @@ public class ArchitectureWorkbenchService {
         DiagramModel diagram = diagramProjectionService.projectRetained(architectureView,
                 SnapshotExportLabel.forReplay(recordedReplay).title(title), false, retained,
                 CatalogueElementOrigin.revision(analysis.getModelBinding()), analysis.hasCandidateReview());
-        if (diagram.nodes() == null || diagram.nodes().isEmpty()) {
+        if (!designOnly && (diagram.nodes() == null || diagram.nodes().isEmpty())) {
             throw PortfolioException.conflict(
                     "The persisted architecture view contains no exportable architecture elements");
         }
@@ -177,6 +197,13 @@ public class ArchitectureWorkbenchService {
         }
 
         // Keep the frozen scoring rationale alongside inclusion evidence without changing either source.
+        var assessmentSource = AnalysisDiagramSource.from(analysis, retained);
+        var report = assessmentSource.relationSearch();
+        Map<String, SourceAssessment> sources = new LinkedHashMap<>();
+        if (report != null && version.text() != null && StableIdentityHash.sha256(version.text()).equals(report.originalSha256())) {
+            for (var assessment : report.sources()) sources.put(assessment.node().id(), assessment);
+        }
+        Map<String, NodeEvidence> nodeEvidence = new LinkedHashMap<>();
         Map<String, String> nodeReasons = new LinkedHashMap<>();
         for (var element : architectureView.getIncludedElements()) {
             var reasons = new LinkedHashSet<String>();
@@ -187,6 +214,9 @@ public class ArchitectureWorkbenchService {
             if (mapping != null) reasons.add(mapping.presenceReason());
             reasons.removeIf(value -> value == null || value.isBlank());
             if (!reasons.isEmpty()) nodeReasons.put(element.getNodeCode(), String.join("\n\n", reasons));
+            if (element.getOrigin() != null) {
+                nodeEvidence.put(element.getNodeCode(), nodeEvidence(element, sources.get(element.getNodeCode()), version.text(), reasons));
+            }
         }
 
         Set<String> warnings = new LinkedHashSet<>();
@@ -210,7 +240,29 @@ public class ArchitectureWorkbenchService {
                         context.repositoryId(), version.createdBy(), version.createdAt(), recordedReplay,
                         analysis.getAnalysisLanguage(), snapshot.summary().requirementVersionNumber(), snapshot.summary().createdBy()),
                 policyTitleKey, persistedTitle, nodeReasons,
-                com.taxonomy.export.AnalysisDiagramSource.from(analysis, retained));
+                assessmentSource, nodeEvidence, design);
+    }
+
+    private static NodeEvidence nodeEvidence(RequirementElementView element, SourceAssessment assessment,
+                                              String original, Set<String> reasons) {
+        var origin = element.getOrigin();
+        if (!NodeOrigin.isRequirementEvidence(origin) || assessment == null || assessment.contributions().isEmpty()) {
+            return new NodeEvidence(origin, String.join("\n\n", reasons), List.of());
+        }
+        var contributions = assessment.contributions().stream()
+                .filter(c -> c.source().equals(assessment.node()) && original.contains(c.quote()))
+                .toList();
+        if (contributions.isEmpty()) return new NodeEvidence(origin, String.join("\n\n", reasons), List.of());
+        var projected = origin == NodeOrigin.REQUIREMENT_EVIDENCE
+                ? contributions.stream().filter(c -> c.condition().isBlank()).toList() : contributions;
+        String generated = RequirementElementView.projectedContributionSummary(projected, origin != NodeOrigin.RELATION_EVIDENCE);
+        // Keep authored rationales verbatim. The exact generated summary is represented by typed fields below.
+        var rationale = new LinkedHashSet<>(reasons);
+        rationale.remove(generated);
+        if (assessment.rationale() != null && !assessment.rationale().isBlank()) rationale.add(assessment.rationale());
+        var details = contributions.stream().map(c -> new NodeContribution(c.text(), c.quote(), c.condition(),
+                c.handoff() == null ? null : c.handoff().actorQuote())).toList();
+        return new NodeEvidence(origin, String.join("\n\n", rationale), details);
     }
 
     @Transactional(readOnly = true)
@@ -241,6 +293,10 @@ public class ArchitectureWorkbenchService {
 
     byte[] renderPdf(Projection projection, Locale override, String exportedBy) {
         return pdfRenderer.render(projection, diagramLocale(projection, override), exportedBy);
+    }
+
+    byte[] renderPdf(Projection projection, Locale override, String exportedBy, com.taxonomy.export.FunctionalDesignSections.Profile profile) {
+        return pdfRenderer.render(projection, diagramLocale(projection, override), exportedBy, profile);
     }
 
     static Locale diagramLocale(Projection projection, Locale override) {

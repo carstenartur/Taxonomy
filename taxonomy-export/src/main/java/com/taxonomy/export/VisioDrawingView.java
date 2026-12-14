@@ -34,7 +34,12 @@ final class VisioDrawingView {
             bottom = Math.min(bottom, box.y() - box.height() / 2);
             top = Math.max(top, box.y() + box.height() / 2);
         }
-        if (!Double.isFinite(left)) {
+        if (page.isEvidencePage()) {
+            var sheet = VisioPageLayout.of(page, document.getDrawingOptions());
+            left = bottom = 0;
+            right = sheet.width();
+            top = sheet.height();
+        } else if (!Double.isFinite(left)) {
             left = 0; bottom = 0; right = 11; top = 8.5;
         }
         if (document.getDrawingOptions() != null && document.getDrawingOptions().mode() == VisioDrawingOptions.Mode.WALL) {

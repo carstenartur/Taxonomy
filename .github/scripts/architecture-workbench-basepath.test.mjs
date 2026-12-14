@@ -130,7 +130,7 @@ test('localized diagram and Word downloads carry the document language and exact
     const scope = {repositoryId: 'repo / A', workspaceScopeKey: 'workspace-1', branch: 'analysis/a'};
     for (const [method, expected] of [
         ['svgUrl', 'de-CH'], ['pdfUrl', 'de-CH'], ['csvUrl', 'de-CH'], ['excelUrl', 'de-CH'], ['architectureWordUrl', 'de-CH'],
-        ['decisionWordUrl', 'de-CH'], ['archiMateBundleUrl', null], ['visioBundleUrl', 'de-CH']
+        ['decisionWordUrl', 'de-CH'], ['archiMateBundleUrl', 'de-CH'], ['archiMateUrl', 'de-CH'], ['visioBundleUrl', 'de-CH']
     ]) {
         const url = new URL(app.api[method](5, 'frozen-A0', scope), 'https://example.test');
         assert.ok(url.pathname.startsWith('/teams/blue/taxonomy/api/projects/5/'), method);
@@ -140,6 +140,23 @@ test('localized diagram and Word downloads carry the document language and exact
     }
 });
 
+
+test('full architecture reports retain the exact source and language while compact remains the default', async () => {
+    const app = await boot('/tenant', true, 'de');
+    const scope = {branch:'review/A', repositoryId:'catalogue', workspaceScopeKey:'private'};
+    for (const method of ['architectureWordUrl', 'pdfUrl']) {
+        const full = new URL(app.api[method](4, 'saved', scope, 'FULL'), 'https://example.test');
+        assert.equal(full.searchParams.get('profile'), 'FULL');
+        assert.equal(full.searchParams.get('language'), 'de');
+        assert.equal(full.searchParams.get('branch'), scope.branch);
+        assert.equal(full.searchParams.get('workspaceId'), 'private');
+        const compact = new URL(app.api[method](4, 'saved', scope, 'STANDARD'), 'https://example.test');
+        assert.equal(compact.searchParams.has('profile'), false);
+    }
+    const model = new URL(app.api.functionalDesignUrl(4, 'saved', scope), 'https://example.test');
+    assert.equal(model.pathname, '/tenant/api/projects/4/architecture-workbench/saved/functional-design.taxdsl');
+    assert.equal(model.searchParams.get('repositoryId'), 'catalogue');
+});
 
 for (const button of ['downloadArchitectureWord', 'downloadArchitectureSvg', 'downloadArchitecturePdf', 'downloadArchitectureCsv', 'downloadArchitectureExcel',
     'downloadArchitectureArchiMate', 'downloadArchitectureVisio']) {

@@ -1,7 +1,9 @@
 package com.taxonomy.portfolio.reformulation;
 
 import com.taxonomy.dto.AnalysisClarification;
+import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.portfolio.dto.RequirementDecisionSection;
@@ -11,8 +13,10 @@ import com.taxonomy.reformulation.Section;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /** Human questions recorded by a completed analysis. Interrupted provider work is not a domain question. */
 record SnapshotClarifications(List<DecisionQuestion> questions, List<Section> sections) {
@@ -20,9 +24,13 @@ record SnapshotClarifications(List<DecisionQuestion> questions, List<Section> se
             new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null);
 
     static SnapshotClarifications from(AnalysisResult analysis, String snapshot, PortfolioJsonCodec json) {
+        return catalogueQuestions(analysis, snapshot, AnalysisClarification.from(analysis), json);
+    }
+
+    private static SnapshotClarifications catalogueQuestions(AnalysisResult analysis, String snapshot,
+            List<AnalysisClarification> recorded, PortfolioJsonCodec json) {
         var questions = new LinkedHashMap<String, DecisionQuestion>();
-        if (analysis == null) return new SnapshotClarifications(List.of(), List.of());
-        for (var question : AnalysisClarification.from(analysis)) {
+        for (var question : recorded) {
             // Preserve the historical evidence bytes used in the stable IDs of claim-specific questions.
             String context = question.assessment() == null ? question.context() : json.write(question.assessment());
             add(questions, snapshot, question.kind(), question.nodes(), question.wording(), context, question.contribution(), json);
@@ -36,6 +44,33 @@ record SnapshotClarifications(List<DecisionQuestion> questions, List<Section> se
         var sections = byNode.entrySet().stream().map(entry -> new Section(entry.getKey(),
                 roots.getOrDefault(entry.getKey(), ""), entry.getKey(), "", List.of(), List.of(), entry.getValue())).toList();
         return new SnapshotClarifications(List.copyOf(questions.values()), sections);
+    }
+
+    private static final Pattern PASSAGE_QUESTION = Pattern.compile(
+            "Passage ([1-9][0-9]{0,8}): (.+)", Pattern.DOTALL);
+
+    static SnapshotClarifications forArchitecture(AnalysisResult analysis, String original, String snapshot, PortfolioJsonCodec json) {
+        var catalogue = catalogueQuestions(analysis, snapshot, AnalysisClarification.forArchitecture(analysis), json);
+        var design = analysis == null ? null : analysis.getFunctionalDesign();
+        if (design == null || !design.matches(original)) return catalogue;
+        var language = analysis.getAnalysisLanguage() == AnalysisLanguage.GERMAN
+                ? Locale.GERMAN : Locale.ENGLISH;
+        var passages = FunctionalDesign.passages(original, language);
+        var questions = new ArrayList<>(catalogue.questions());
+        var sections = new ArrayList<>(catalogue.sections());
+        for (String gap : design.gaps().stream().distinct().toList()) {
+            var match = PASSAGE_QUESTION.matcher(gap);
+            if (!match.matches()) continue;
+            int index = Integer.parseInt(match.group(1)) - 1;
+            if (index >= passages.size() || match.group(2).isBlank() || match.group(2).length() > 800) continue;
+            var span = passages.get(index);
+            var id = "design-question-" + StableIdentityHash.sha256(json.write(List.of(snapshot, span, gap)));
+            var discovery = new DecisionQuestion.Discovery(snapshot, gap, "", List.of(span), List.of(), List.of());
+            questions.add(new DecisionQuestion(id, new DecisionQuestion.Key(id, "FUNCTIONAL_DESIGN", id), gap,
+                    List.of(discovery), List.of(), TEXT, List.of(), List.of(), "", DecisionQuestion.State.OPEN));
+            sections.add(new Section(id, "", "Passage " + (index + 1), span.exactText(), List.of(), List.of(), List.of(id)));
+        }
+        return new SnapshotClarifications(List.copyOf(questions), List.copyOf(sections));
     }
 
     SnapshotClarifications withSourceQuestions(String original, String snapshot, PortfolioJsonCodec json) {

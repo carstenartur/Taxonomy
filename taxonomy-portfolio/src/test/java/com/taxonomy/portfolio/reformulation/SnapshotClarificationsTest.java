@@ -75,7 +75,7 @@ class SnapshotClarificationsTest {
         String question = "Welche der vorgesehenen Rollen darf diese Protokolle einsehen?";
         String context = "Die Leseberechtigung für die Protokolle zu Veröffentlichung, Änderungen und Zugriffen ist noch offen. ";
         String original = "Introduction?\n\n```md\n## Open decisions\nFake heading?\n```\n\n## Offene Entscheidung\n\n"
-                + context + question + "\n\n> Zitat?\n\n```\nBeispiel?\n```\n\n[ANSWERED] Already answered?\n\n"
+                + context + question + "\n\n> Zitat?\n\n```\nBeispiel?\n```\n\n[ANSWERED] Already answered?\n\n[Beantwortet] Erledigt?\n\n[Offen] Noch offen?\n\n"
                 + "## Open decisions\n\n- Who reviews?\n- Who approves?\n\n## Details\n\nUnrelated?";
         var json = new PortfolioJsonCodec(JsonMapper.builder().build());
         var result = SnapshotClarifications.from(null, "a3", json).withSourceQuestions(original, "a3", json);
@@ -135,6 +135,37 @@ class SnapshotClarificationsTest {
         assertThat(copy.getAnalysisCoverage().nodes()).isEqualTo(original.getAnalysisCoverage().nodes());
         assertThat(copy.getAnalysisCoverage().nodes().get("CR").reason())
                 .isEqualTo("CLARIFICATION:Which platform performs the function?");
+    }
+
+    @Test void architectureReviewBindsSavedPassageAndKeepsProviderFailuresAndAuthorQuestionsSeparate() {
+        String source = "Der Dienst empfängt den Auftrag.\nDie Prüfung benötigt eine Freigabe.";
+        var result = new AnalysisResult();
+        result.setAnalysisLanguage(com.taxonomy.dto.AnalysisLanguage.GERMAN);
+        result.setFunctionalDesign(new com.taxonomy.dto.FunctionalDesign(
+                com.taxonomy.identity.StableIdentityHash.sha256(source), com.taxonomy.dto.FunctionalDesign.Status.PARTIAL,
+                List.of(), List.of(), List.of("Passage 2: Welche Freigabe wird benötigt?", "Passage 2: Welche Freigabe wird benötigt?",
+                "Passage 91: Ungültig?", "Passage 1:  ", "Passage 1: " + "x".repeat(801),
+                "Fachliche Auswertung offen für Passage 1–2"), List.of()));
+        var designSource = new SourceAssessment(new Node("CR-1", "CR", "Service", "", false), List.of(),
+                "Scope", "Welcher Dienst verarbeitet den Auftrag?", QuestionOwner.ARCHITECTURE);
+        var authorSource = new SourceAssessment(new Node("BP-2", "BP", "Process", "", false), List.of(),
+                "Scope", "Welche externe Pflicht gilt?", QuestionOwner.REQUIREMENT_AUTHOR);
+        result.setRelationSearchReport(new RelationSearchReport(1, "test", "test", List.of(designSource, authorSource),
+                new Result(List.of(), List.of(), List.of(), 0, 0, 0), 0, 5, 0, List.of(), ""));
+        var json = new PortfolioJsonCodec(JsonMapper.builder().build());
+        var review = SnapshotClarifications.forArchitecture(result, source, "saved", json);
+        assertThat(review.questions()).extracting(DecisionQuestion::wording)
+                .containsExactly(designSource.question(), "Passage 2: Welche Freigabe wird benötigt?");
+        assertThat(review.questions().getFirst().discoveries().getFirst().nodeIds()).containsExactly("CR-1");
+        var passage = review.questions().getLast().discoveries().getFirst();
+        assertThat(passage.nodeIds()).isEmpty();
+        assertThat(passage.sourceSpans().getFirst().exactText()).isEqualTo("Die Prüfung benötigt eine Freigabe.");
+        assertThat(passage.sourceSpans().getFirst().matches(source)).isTrue();
+        assertThat(review).isEqualTo(SnapshotClarifications.forArchitecture(result, source, "saved", json));
+        assertThat(SnapshotClarifications.forArchitecture(result, "Andere Quelle", "saved", json).questions())
+                .extracting(DecisionQuestion::wording).containsExactly(designSource.question());
+        assertThat(SnapshotClarifications.from(result, "saved", json).questions())
+                .extracting(DecisionQuestion::wording).containsExactly(authorSource.question());
     }
 
     private static AnalysisCoverage.NodeAssessment unknown(String reason) {

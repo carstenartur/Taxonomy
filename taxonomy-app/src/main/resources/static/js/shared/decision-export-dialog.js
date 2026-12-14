@@ -2,6 +2,7 @@
 (function () {
     'use strict';
     const presets = {
+        BRIEF: ['TITLE_PAGE', 'SUMMARY', 'ARCHITECTURE'],
         COMPACT: ['SUMMARY', 'TREE'],
         STANDARD: ['SUMMARY', 'TREE', 'CHAPTERS', 'ARCHITECTURE'],
         FULL: ['TITLE_PAGE', 'SUMMARY', 'TREE', 'CHAPTERS', 'ARCHITECTURE', 'EVIDENCE']
@@ -14,7 +15,7 @@
         const available = new Set((input.roots || []).filter(r => r.inAnalysisScope !== false).map(r => r.code));
         if (!roots.length || roots.some(code => !available.has(code))) throw new Error(reportText('Select at least one available taxonomy.', 'Wählen Sie mindestens eine verfügbare Taxonomie.'));
         return {profile: input.profile || 'STANDARD', taxonomyRoots: [...new Set(roots)],
-            contents: input.contents || 'SHORT', treeLayout: input.treeLayout || 'AUTO',
+            contents: input.contents || (input.profile === 'BRIEF' ? 'NONE' : 'SHORT'), treeLayout: input.treeLayout || 'AUTO',
             sections: input.sections || presets[input.profile || 'STANDARD'],
             ...(input.showResponsibilities ? {showResponsibilities:true} : {})};
     }
@@ -113,7 +114,7 @@
         });
         updateLanguageNote();
         const presentation = el('div'); fieldset.append(presentation);
-        const profile = select(t('Content', 'Umfang'), 'profile', [['COMPACT',t('Compact','Kompakt')],['STANDARD',t('Standard','Standard')],['FULL',t('Full','Vollständig')]], 'STANDARD', presentation);
+        const profile = select(t('Content', 'Umfang'), 'profile', [['BRIEF',t('Decision brief','Entscheidungsvorlage')],['COMPACT',t('Compact','Kompakt')],['STANDARD',t('Standard','Standard')],['FULL',t('Full','Vollständig')]], 'BRIEF', presentation);
         const profileNote = el('p'); presentation.append(profileNote);
         const rootGroup = el('fieldset'); rootGroup.append(el('legend', t('Taxonomies in this report', 'Taxonomien im Bericht'))); fieldset.append(rootGroup);
         const sourceScope = el('p'); fieldset.append(sourceScope);
@@ -142,7 +143,8 @@
             t('Show responsibilities', 'Zuständigkeiten anzeigen'));
         drawingResponsibilities.checked = true;
         const appendix = choice(drawing, 'checkbox', 'visioAppendix', 'true',
-            t('Include report appendix', 'Berichtsanhang hinzufügen'));
+            t('Include report appendix and any recorded functional design',
+                'Berichtsanhang mit vorhandenem Fachentwurf hinzufügen'));
         const previewArea = el('div'); drawing.append(previewArea);
         const paperSummary = el('p'); previewArea.append(paperSummary);
         const preview = el('button', t('Generate print preview', 'Druckvorschau erstellen'), {type:'button'});
@@ -162,7 +164,7 @@
             preview.disabled = false;
         }
         const advanced = el('details'); advanced.append(el('summary', t('More options','Weitere Optionen'))); fieldset.append(advanced);
-        const contents = select(t('Contents','Inhaltsverzeichnis'),'contents', [['NONE',t('None','Keines')],['SHORT',t('Short — main sections','Kurz – Hauptabschnitte')],['FULL',t('Detailed','Ausführlich')]], 'SHORT', advanced);
+        const contents = select(t('Contents','Inhaltsverzeichnis'),'contents', [['NONE',t('None','Keines')],['SHORT',t('Short — main sections','Kurz – Hauptabschnitte')],['FULL',t('Detailed','Ausführlich')]], 'NONE', advanced);
         const layout = select(t('Decision tree','Entscheidungsbaum'), 'treeLayout', [['AUTO',t('Automatic (landscape)','Automatisch (Querformat)')],['A4_LANDSCAPE',t('A4 landscape — one page','A4 quer – eine Seite')],['A3_LANDSCAPE',t('A3 landscape — one page','A3 quer – eine Seite')],['TABLE',t('Table','Tabelle')]], 'AUTO', advanced);
         advanced.append(el('p', t('Automatic uses A4, A3 or continuation pages. A fixed page size reports when the complete tree cannot fit legibly.', 'Automatisch nutzt A4, A3 oder Folgeseiten. Bei fester Seitengröße erhalten Sie einen Hinweis, falls der vollständige Baum nicht lesbar hineinpasst.')));
         const responsibilityLabel = el('label');
@@ -176,7 +178,7 @@
             const label = el('label'); const input = el('input',null,{type:'checkbox',value:key,name:'section'});label.append(input,document.createTextNode(title));sectionGroup.append(label);return input;
         });
         function preset() {
-            profileNote.textContent = {COMPACT:t('Summary and complete decision tree.','Zusammenfassung und vollständiger Entscheidungsbaum.'),STANDARD:t('Includes decision reasoning.','Mit Entscheidungsbegründungen.'),FULL:t('Includes cover and detailed evidence.','Mit Deckblatt und ausführlichen Nachweisen.')}[profile.value];
+            profileNote.textContent = {BRIEF:t('Findings, open decisions and sources.','Ergebnisse, offene Entscheidungen und Quellen.'),COMPACT:t('Summary and complete decision tree.','Zusammenfassung und vollständiger Entscheidungsbaum.'),STANDARD:t('Includes decision reasoning.','Mit Entscheidungsbegründungen.'),FULL:t('Includes cover and detailed evidence.','Mit Deckblatt und ausführlichen Nachweisen.')}[profile.value];
             sections.forEach(input => {input.checked = !input.disabled && presets[profile.value].includes(input.value);});
             // Content depth selects sections. The reader's layout and navigation
             // choices remain independent, including for a complete report.
@@ -213,7 +215,12 @@
             if (!hasPreview) previewStatus.textContent = t('PDF preview is unavailable here. Open the downloaded drawing to check its print layout.',
                 'Die PDF-Vorschau ist hier nicht verfügbar. Prüfen Sie das Drucklayout in der heruntergeladenen Zeichnung.');
         }
-        profile.addEventListener('change',preset);
+        let contentsChosen = false;
+        contents.addEventListener('change', () => { contentsChosen = true; });
+        profile.addEventListener('change', () => {
+            preset();
+            if (!contentsChosen) contents.value = profile.value === 'BRIEF' ? 'NONE' : 'SHORT';
+        });
         form.addEventListener('change', () => {clearPreview(); updateFormat();});
         preset();
         const error = el('p','', {role:'alert'}); form.append(error);
@@ -307,6 +314,7 @@
             const options = selection({roots,selectedRoots:selected,profile:profile.value,contents:contents.value,treeLayout:layout.value,sections:included,showResponsibilities:responsibility.checked});
             if (dataFormat()) {options.profile='FULL';delete options.sections;delete options.contents;delete options.treeLayout;}
             if (drawingFormat()) {
+                if (options.profile === 'BRIEF') options.profile = 'STANDARD';
                 delete options.contents;
                 delete options.treeLayout;
                 options.showResponsibilities = drawingResponsibilities.checked;

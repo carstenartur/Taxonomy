@@ -44,6 +44,8 @@ import java.util.stream.Collectors;
 public class MermaidExportService {
 
     private static final JsonMapper JSON = new JsonMapper();
+    private static final java.util.regex.Pattern SIMPLE_EDGE_LABEL =
+            java.util.regex.Pattern.compile("[\\p{L}\\p{N} ]+");
     private static final String TITLE_GROUP = "taxonomy_diagram_title";
     private static final Set<String> RESERVED_IDS = Set.of(TITLE_GROUP, "end", "subgraph", "graph", "flowchart",
             "classDef", "class", "style", "click", "linkStyle", "interpolate", "call", "href",
@@ -86,11 +88,14 @@ public class MermaidExportService {
      */
     public String export(DiagramModel model, MermaidLabels labels) {
         if (model == null) {
-            return "flowchart LR\n    empty[\"No data\"]\n";
+            return "flowchart LR\n" + emptyNode(labels);
         }
 
         StringBuilder sb = new StringBuilder();
-        String direction = model.layout() != null ? model.layout().direction() : "LR";
+        String direction = switch (model.layout() == null ? null : model.layout().direction()) {
+            case "TD", "TB", "BT", "RL" -> model.layout().direction();
+            case null, default -> "LR";
+        };
         boolean titled = model.title() != null && !model.title().isBlank();
         // Long nested-subgraph captions are wrapped inside the first layer by Mermaid's auto layout.
         // Mermaid's document title sits above the canvas and is independent of its child layers.
@@ -106,7 +111,7 @@ public class MermaidExportService {
             sb.append("        direction ").append(direction).append('\n');
         }
         if (model.nodes().isEmpty()) {
-            sb.append("    empty[\"No data\"]\n");
+            sb.append(emptyNode(labels));
             if (titleGroup) sb.append("    end\n");
             return sb.toString();
         }
@@ -118,6 +123,7 @@ public class MermaidExportService {
         if (titleGroup) sb.append("    end\n");
 
         appendStyleDefinitions(sb);
+        if (titleGroup) sb.append("    class ").append(TITLE_GROUP).append(" diagramTitle\n");
         appendClassAssignments(sb, model.nodes(), ids);
 
         return sb.toString();
@@ -151,7 +157,7 @@ public class MermaidExportService {
      */
     public String exportShowcase(DiagramModel model, MermaidLabels labels) {
         if (model == null || model.nodes().isEmpty()) {
-            return "flowchart TD\n    empty[\"No data\"]\n";
+            return "flowchart TD\n" + emptyNode(labels);
         }
 
         // Delegate selection to the leaf-only policy
@@ -181,11 +187,11 @@ public class MermaidExportService {
             String displayType = labels.showcaseLayerLabel(type);
 
             sb.append("    subgraph ").append(subId)
-              .append("[\"").append(escape(displayType)).append("\"]\n");
+              .append("[\"").append(escapeTitle(displayType)).append("\"]\n");
             for (DiagramNode node : nodes) {
                 renderNode(sb, node, labels, true, "        ", ids);
             }
-            sb.append("    end\n");
+            sb.append("    end\n    class ").append(subId).append(" diagramLayer\n");
         }
 
         renderEdges(sb, showcaseEdges, labels, ids, false);
@@ -239,7 +245,7 @@ public class MermaidExportService {
             String displayType = showcase ? labels.showcaseLayerLabel(type) : labels.layerLabel(type);
 
             sb.append("    subgraph ").append(subId)
-              .append("[\"").append(escape(displayType)).append("\"]\n");
+              .append("[\"").append(escapeTitle(displayType)).append("\"]\n");
 
             for (DiagramNode node : nodes) {
                 if (node.container()) {
@@ -250,7 +256,7 @@ public class MermaidExportService {
                 }
             }
 
-            sb.append("    end\n");
+            sb.append("    end\n    class ").append(subId).append(" diagramLayer\n");
         }
     }
 
@@ -284,7 +290,7 @@ public class MermaidExportService {
                              boolean showcase, String indent, MermaidIds ids) {
         String nodeId = ids.node(node.id());
         appendCatalogueComment(sb, node);
-        boolean rounded = showcase && (node.anchor() || node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD);
+        boolean rounded = showcase && (node.anchor() || hotspot(node));
         String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), labels.germanLabels());
         String label = showcase
                 ? escapeTitle(truncateLabel(title, MermaidLabels.SHOWCASE_MAX_LABEL_LENGTH))
@@ -292,6 +298,14 @@ public class MermaidExportService {
                 : escapeTitle(node.id() + " " + title + buildSuffix(node, labels));
         sb.append(indent).append(nodeId).append(rounded ? "([\"" : "[\"").append(label)
                 .append(catalogueCaption(node, labels)).append(rounded ? "\"])" : "\"]").append('\n');
+    }
+
+    private static String emptyNode(MermaidLabels labels) {
+        return "    empty[\"" + (labels.germanLabels() ? "Keine Daten" : "No data") + "\"]\n";
+    }
+
+    private static boolean hotspot(DiagramNode node) {
+        return node.relevanceRecorded() && node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD;
     }
 
     private static String catalogueCaption(DiagramNode node, MermaidLabels labels) {
@@ -338,10 +352,16 @@ public class MermaidExportService {
 
     private static void renderEdges(StringBuilder sb, List<DiagramEdge> edges, MermaidLabels labels, MermaidIds ids, boolean includeEvidence) {
         for (DiagramEdge edge : edges) {
+            // Mermaid otherwise creates a phantom vertex, or binds the edge to a colliding sanitized ID.
+            if (!ids.nodes().containsKey(edge.sourceId()) || !ids.nodes().containsKey(edge.targetId())) continue;
             if (includeEvidence && edge.metadata() != null) appendComment(sb, "relationship", edge);
-            String arrow = edge.metadata() != null && edge.metadata().proposed() ? " -.->|" : " -->|";
+            boolean proposed = edge.metadata() != null && edge.metadata().proposed();
+            String arrow = proposed ? " -.->|" : " -->|";
+            // Bare edge labels interpret parentheses, pipes and other punctuation as graph syntax.
+            String label = escapeTitle(labels.relationLabel(edge.relationType()));
+            if (proposed) label += " · " + DiagramPresentation.relationshipStatus(edge.metadata(), labels.germanLabels());
             sb.append("    ").append(ids.node(edge.sourceId())).append(arrow)
-                    .append(escapeTitle(labels.relationLabel(edge.relationType())))
+                    .append(SIMPLE_EDGE_LABEL.matcher(label).matches() ? label : "\"" + label + "\"")
                     .append("| ").append(ids.node(edge.targetId())).append('\n');
         }
     }
@@ -369,11 +389,11 @@ public class MermaidExportService {
         if (node.anchor()) {
             suffix.append(' ').append(labels.anchorMarker());
         }
-        if (node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD) {
+        if (hotspot(node)) {
             suffix.append(' ').append(labels.hotspotMarker());
         }
         double pct = node.relevance() * 100;
-        if (pct > 0) {
+        if (node.relevanceRecorded() && pct > 0) {
             suffix.append(" [").append(com.taxonomy.dto.AnalysisPercentages.display(pct)).append(']');
         }
         return suffix.toString();
@@ -388,12 +408,12 @@ public class MermaidExportService {
         if (node.anchor()) {
             meta.append(labels.anchorMarker());
         }
-        if (node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD) {
+        if (hotspot(node)) {
             if (!meta.isEmpty()) meta.append(' ');
             meta.append(labels.hotspotMarker());
         }
         double pct = node.relevance() * 100;
-        if (pct > 0) {
+        if (node.relevanceRecorded() && pct > 0) {
             if (!meta.isEmpty()) meta.append(' ');
             meta.append(com.taxonomy.dto.AnalysisPercentages.display(pct));
         }
@@ -406,7 +426,9 @@ public class MermaidExportService {
     static String truncateLabel(String label, int maxLength) {
         if (label == null) return "";
         if (label.length() <= maxLength) return label;
-        return label.substring(0, maxLength - 1) + "\u2026";
+        int end = maxLength - 1;
+        if (end > 0 && Character.isHighSurrogate(label.charAt(end - 1))) end--;
+        return label.substring(0, end) + "\u2026";
     }
 
     private void appendStyleDefinitions(StringBuilder sb) {
@@ -417,6 +439,9 @@ public class MermaidExportService {
         appendLayerStyle(sb, "app", "Applications");
         appendLayerStyle(sb, "info", "Information Products");
         appendLayerStyle(sb, "comm", "Communications Services");
+        appendLayerStyle(sb, "neutral", "Systems");
+        sb.append("    classDef diagramTitle fill:#FFFFFF,stroke:#64748B,color:#172033\n");
+        sb.append("    classDef diagramLayer fill:#F8FAFC,stroke:#94A3B8,color:#172033\n");
         sb.append("    classDef hotspot stroke:#334155,stroke-width:3px\n");
     }
 
@@ -429,10 +454,9 @@ public class MermaidExportService {
         for (DiagramNode node : nodes) {
             if (node.container()) continue; // containers are sub-graphs, not styled nodes
             String cls = LAYER_STYLE.getOrDefault(node.type(), DiagramPresentation.layer(node.type()));
-            if (LAYER_STYLE.containsValue(cls)) {
-                sb.append("    class ").append(ids.node(node.id())).append(' ').append(cls).append('\n');
-            }
-            if (node.relevance() >= MermaidLabels.HOTSPOT_THRESHOLD) {
+            sb.append("    class ").append(ids.node(node.id())).append(' ')
+                    .append(LAYER_STYLE.containsValue(cls) ? cls : "neutral").append('\n');
+            if (hotspot(node)) {
                 sb.append("    class ").append(ids.node(node.id())).append(" hotspot\n");
             }
         }

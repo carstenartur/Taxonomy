@@ -90,7 +90,12 @@ public final class ScenarioPromptEvidenceQuality {
         assertThat(call.promptSha256()).as("Actual prompt fingerprint").isEqualTo(ScenarioLlmPlayback.sha256(call.prompt()));
         assertThat(call.responseSha256()).as("Actual response fingerprint").isEqualTo(ScenarioLlmPlayback.sha256(call.response()));
         if (RelationSearchProtocol.hasRelationPromptHeader(call.prompt())) relation(call);
-        else classification(call);
+        else if (call.prompt().startsWith("functional_design_v1:") || call.ruleId().startsWith("functional-design:")) {
+            var packet = ScenarioFunctionalDesignPlayback.parse(call.prompt(), ScenarioFunctionalDesignPlayback.SCHEMA);
+            assertThat(packet.matches(original)).as("Functional design must cite the numbered original source passages").isTrue();
+            assertThat(call.ruleId()).as("Functional design packet identity").isEqualTo(packet.ruleId());
+            requests.add(Map.of("promptSha256", call.promptSha256(), "phase", "FUNCTIONAL_DESIGN", "ruleId", call.ruleId()));
+        } else classification(call);
     }
 
     private void relation(ScenarioLlmPlayback.Call call) {

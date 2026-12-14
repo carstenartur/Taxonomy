@@ -497,6 +497,11 @@ public class ProjectRequirementAnalysisService {
                 } else {
                     analysis = analyzeRequirementUseCase.analyze(execution == null
                             ? command : execution.bind(command)).analysisResult();
+                    // The enriched analysis is part of the same frozen result and is reused on completed replay.
+                    if (analysis != null && !"ERROR".equals(analysis.getStatus())) {
+                        if (owner != null && budgetContinuations != null) budgetContinuations.checkOwner(owner, username, context);
+                        analyzeRequirementUseCase.completeProjectDesign(command, analysis);
+                    }
                     if (execution != null) {
                         if (owner != null) budgetContinuations.checkOwner(owner, username, context);
                         analysis = execution.complete(analysis);

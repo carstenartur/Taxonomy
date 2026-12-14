@@ -33,6 +33,11 @@ class CatalogueGlossaryExportTest {
                 false, null, false, null, null, null, null, term);
         var model = new DiagramModel("Test", List.of(known), List.of(), graph.layout());
         var mermaid = new MermaidExportService();
+        var layout = new LayeredDiagramLayoutService();
+        assertThat(FunctionalDesignSections.catalogue(layout.layout(model), "", null, true).lines())
+                .contains("IP-1158 · Bewertungsbericht");
+        assertThat(FunctionalDesignSections.catalogue(layout.layout(graph), "", null, true).lines())
+                .contains("IP-1158 · Bericht");
         assertThat(mermaid.export(model, MermaidLabels.german()).lines().filter(s -> s.contains("[\"IP-1158 ")))
                 .anyMatch(s -> s.contains("IP-1158 Bewertungsbericht"));
         assertThat(mermaid.export(graph, MermaidLabels.german()).lines().filter(s -> s.contains("[\"IP-1158 ")))

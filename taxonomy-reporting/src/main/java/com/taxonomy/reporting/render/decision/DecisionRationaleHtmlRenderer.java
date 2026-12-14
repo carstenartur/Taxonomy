@@ -98,11 +98,36 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 .append("</span></footer>");
 
         var options = report.scope().options();
+        if (options.usesBriefLayout()) {
+            html.append("<main class=\"report-section\"><h1>").append(text(report.title()))
+                    .append("</h1>");
+            var groups = DecisionReaderBrief.sections(report, labels);
+            if (options.contents() != DecisionReportOptions.Contents.NONE) {
+                html.append("<nav aria-label=\"").append(attr(labels.contents())).append("\"><h2>")
+                        .append(text(labels.contents())).append("</h2><ul>");
+                DecisionReaderBrief.navigation(groups).forEach((anchor, title) -> html.append("<li><a href=\"#")
+                        .append(anchor).append("\">").append(text(title)).append("</a></li>"));
+                html.append("</ul></nav>");
+            }
+            for (int i = 0; i < groups.size(); i++) {
+                var section = groups.get(i);
+                html.append("<h2 id=\"").append(DecisionReaderBrief.anchor(i)).append("\">")
+                        .append(text(section.title())).append("</h2>");
+                section.lines().forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
+                for (var subsection : section.subsections()) {
+                    html.append("<h3>").append(text(subsection.title())).append("</h3>");
+                    subsection.lines().forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
+                }
+                if (i == 0) html.append("<h2>").append(text(labels.requirement())).append("</h2><div class=\"requirement-text\">")
+                        .append(RequirementReportText.html(report.requirement())).append("</div>");
+            }
+            return html.append("</main></body></html>").toString();
+        }
         var glossary = com.taxonomy.reporting.render.document.ReportGlossary.from(
                 options.includes(DecisionReportOptions.Section.ARCHITECTURE) ? report.architecture() : null, labels);
         glossary.selectPassages(report.requirementEvidence(), report.requirement());
         var visibleTree = visibleTree(report);
-        var nodeEvidence = new DecisionNodeEvidence(report);
+        var nodeEvidence = DecisionNodeEvidence.withSeparateClaimSection(report);
         var reasonCodes = nodeEvidence.linkedReasonCodes();
         boolean hasTitlePage = options.includes(DecisionReportOptions.Section.TITLE_PAGE);
         if (hasTitlePage) renderTitlePage(html, report, labels);
@@ -158,12 +183,18 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 architecture.unresolvedGaps().forEach(gap -> html.append("<li>").append(text(com.taxonomy.export.GeneratedDiagnosticText.display(gap, labels.german()))).append("</li>"));
                 html.append("</ul>");
             }
-            var overview = ArchitectureFigurePlanner.overview(architecture.diagram(), architecture.scene());
-            var figure = new ArchitectureFigureRenderer().render(overview, report.languageTag(), options.showResponsibilities());
-            html.append("<figure class=\"architecture-figure\"><img alt=\"")
-                    .append(attr(figure.altDescription())).append("\" src=\"data:image/png;base64,")
-                    .append(java.util.Base64.getEncoder().encodeToString(figure.png()))
-                    .append("\"><figcaption>").append(text(figure.caption())).append("</figcaption></figure>");
+            for (var section : DecisionReportPresentation.functionalDetails(report, labels.german())) {
+                html.append("<h3>").append(text(section.title())).append("</h3>");
+                section.lines().forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
+            }
+            if (!architecture.scene().isEmpty()) {
+                var overview = ArchitectureFigurePlanner.overview(architecture.diagram(), architecture.scene());
+                var figure = new ArchitectureFigureRenderer().render(overview, report.languageTag(), options.showResponsibilities());
+                html.append("<figure class=\"architecture-figure\"><img alt=\"")
+                        .append(attr(figure.altDescription())).append("\" src=\"data:image/png;base64,")
+                        .append(java.util.Base64.getEncoder().encodeToString(figure.png()))
+                        .append("\"><figcaption>").append(text(figure.caption())).append("</figcaption></figure>");
+            }
             html.append("<table><thead><tr><th>").append(text(labels.node())).append("</th><th>")
                     .append(text(labels.titleLabel())).append("</th><th>").append(text(labels.score())).append("</th></tr></thead><tbody>");
             architecture.elements().forEach(e -> html.append("<tr><td>").append(glossary.htmlUse(e.id(), glossary.elementCaption())).append("</td><td>")
@@ -608,6 +639,19 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 @media screen and (max-width:760px){.decision-table-scroll{overflow-x:auto}#architecture_figures p{overflow-wrap:anywhere}}
                 @media print{html,body{background:#fff;box-shadow:none;max-width:none}.running-footer{display:none}
                 @page{size:A4;margin:14mm 12mm 18mm;@bottom-left{content:"FOOTER_TEXT";width:145mm;font:8pt Arial,sans-serif;color:#485568}@bottom-right{content:PAGE_COUNTER;font:8pt Arial,sans-serif;color:#485568;white-space:nowrap}}.title-page,.report-section{padding:12mm 10mm 18mm}.title-page{min-height:255mm;padding:8mm}.title-page .brand-rule{margin-bottom:5mm}.title-page h1{font-size:30pt;margin:3mm 0}.title-page .subtitle{font-size:14pt;margin:2mm 0}.title-page .status{margin-top:3mm}.title-page .requirement-card{margin-top:5mm;padding:3mm 4mm}#decision_source .metadata-grid{margin-top:4mm}#decision_source .metadata-item{padding:2mm 3mm;font-size:10pt;break-inside:avoid}#decision_source>p{margin:.35em 0}}
+                main.report-section{overflow-wrap:anywhere}
+                main.report-section>p,#architecture_figures>p{white-space:pre-wrap;overflow-wrap:anywhere}
+                main.report-section>h2,main.report-section>h3{margin:1em 0 .4em;break-after:avoid}
+                main.report-section>h3{color:var(--teal);font-size:1.12em}
+                @media screen{main.report-section>h1{font-size:clamp(1.7rem,7.5vw,2.75rem);text-wrap:balance}
+                    main.report-section>h2{font-size:clamp(1.3rem,5vw,1.7rem)}
+                    main.report-section>p{margin:.5em 0}
+                    main.report-section>.requirement-text{padding:.75em 1em;border-left:4px solid var(--teal);background:#f6f8fa}}
+                @media print{main.report-section{padding:0;font:10.5pt/1.26 Arial,sans-serif}
+                    main.report-section>h1{font-size:20pt;margin:0 0 .45em;break-after:avoid}
+                    main.report-section>h2{font-size:14pt;margin:.8em 0 .35em}
+                    main.report-section>p{margin:.32em 0;widows:2;orphans:2}
+                    main.report-section>.requirement-text{font-size:inherit}}
                 </style>
                 """.replace("PAGE_COUNTER", pageCounter).replace("FOOTER_TEXT", cssString(footerText(report, labels)));
     }

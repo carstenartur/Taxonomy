@@ -185,6 +185,40 @@ class ArchitectureWorkbenchServiceTest {
     }
 
     @Test
+    void inspectorUsesFrozenNodeOriginAndQuotedContributionsFromTheSelectedRequirementVersion() {
+        var snapshot = snapshotWithArchitecture();
+        var element = snapshot.analysis().getArchitectureView().getIncludedElements().getFirst();
+        var origin = com.taxonomy.dto.NodeOrigin.CONDITIONAL_CONTRIBUTION;
+        element.setOrigin(origin);
+        var source = new Node(element.getNodeCode(), "CP", "Reader", "", false);
+        var contribution = new Contribution(source, "Deliver the authorised record", version().text(), "On request");
+        element.setPresenceReason(RequirementElementView.projectedContributionSummary(List.of(contribution), true));
+        element.setIncludedBecause(element.getPresenceReason());
+        snapshot.analysis().setReasons(Map.of(element.getNodeCode(), "Separate scoring rationale."));
+        var assessment = new com.taxonomy.dto.RelationSearchModel.SourceAssessment(source,
+                List.of(contribution), "The stated result is conditional.", "");
+        var hash = com.taxonomy.identity.StableIdentityHash.sha256(version().text());
+        var result = new Result(List.of(), List.of(), List.of(), 0, 0, 0);
+        snapshot.analysis().setRelationSearchReport(new RelationSearchReport(1, hash, "test",
+                List.of(assessment), result, 1, 1, 0, List.of(), ""));
+        prepareSnapshot(snapshot);
+        var projection = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        var evidence = projection.nodeEvidence().get(element.getNodeCode());
+        assertThat(evidence.origin()).isEqualTo(origin);
+        assertThat(evidence.rationale()).contains("Separate scoring rationale.", assessment.rationale())
+                .doesNotContain(RequirementElementView.CONDITIONAL_HEADING);
+        assertThat(evidence.contributions()).containsExactly(new ArchitectureWorkbenchDtos.NodeContribution(
+                contribution.text(), version().text(), "On request", null));
+        assertThat(new ObjectMapper().writeValueAsString(projection)).contains("\"nodeEvidence\"", "\"CONDITIONAL_CONTRIBUTION\"");
+        snapshot.analysis().setRelationSearchReport(new RelationSearchReport(1, "b".repeat(64), "test",
+                List.of(assessment), result, 1, 1, 0, List.of(), ""));
+        var older = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT).nodeEvidence().get(element.getNodeCode());
+        assertThat(older.origin()).isEqualTo(origin);
+        assertThat(older.contributions()).isEmpty();
+        assertThat(older.rationale()).contains(element.getPresenceReason());
+    }
+
+    @Test
     void frozenExportsRetainScoringAndInclusionExplanationsTogether() throws Exception {
         var snapshot = snapshotWithArchitecture();
         String scoringReason = "The recorded assessment retains the original rationale. ".repeat(70) + "SCORING-REASON-END-927";
@@ -306,8 +340,9 @@ class ArchitectureWorkbenchServiceTest {
     }
 
     @Test
-    void frozenPartialCoverageIsLocalizedForSvgAndPdfWithoutChangingTheCanonicalGraph() throws Exception {
+    void frozenPartialCoverageIsLocalizedForSvgPdfAndNativeExchangeWithoutChangingTheCanonicalGraph() throws Exception {
         var snapshot = snapshotWithArchitecture();
+        snapshot.analysis().getArchitectureView().getIncludedRelationships().getFirst().setRelationType("REALIZES");
         snapshot.analysis().setStatus("PARTIAL");
         var assessment = new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(
                 com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN, (Double) null, null,
@@ -327,7 +362,50 @@ class ArchitectureWorkbenchServiceTest {
             assertThat(document.getDocumentInformation().getTitle()).isEqualTo(projection.requirementTitle());
             assertThat(new PDFTextStripper().getText(document).replaceAll("\\s+", " ")).contains(german.title());
         }
+        var exports = new ArchitectureSnapshotExportService(service,
+                new com.taxonomy.architecture.export.CanonicalDiagramExportService(
+                        new com.taxonomy.export.VisioDiagramService(), new com.taxonomy.export.VisioPackageBuilder(),
+                        new com.taxonomy.export.ArchiMateDiagramService(), new com.taxonomy.archimate.exchange.ArchiMateXmlExporter()));
+        var xml = exports.exportArchiMate(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT, java.util.Locale.GERMAN);
+        var vsdx = exports.exportVisio(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT, java.util.Locale.GERMAN);
+        var original = exports.exportArchiMate(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT, java.util.Locale.ENGLISH);
+        assertThat(xml.canonicalGraphSha256()).isEqualTo(vsdx.canonicalGraphSha256()).isEqualTo(original.canonicalGraphSha256());
+        assertThat(new String(xml.content(), java.nio.charset.StandardCharsets.UTF_8)).contains(german.title());
+        assertThat(new String(original.content(), java.nio.charset.StandardCharsets.UTF_8)).contains(english);
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(vsdx.content()))) {
+            String pages = null;
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if ("visio/pages/pages.xml".equals(entry.getName())) {
+                    pages = new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                    break;
+                }
+            }
+            assertThat(pages).contains(german.title()).doesNotContain("unassessed, including");
+        }
         assertThat(projection.diagram().title()).isEqualTo(english);
+    }
+
+    @Test
+    void exposesTheSavedFunctionalDesignWithoutInventingCatalogueElements() {
+        var analysis = new AnalysisResult(Map.of(), List.of());
+        var original = version().text();
+        var design = new com.taxonomy.dto.FunctionalDesign(
+                com.taxonomy.identity.StableIdentityHash.sha256(original), com.taxonomy.dto.FunctionalDesign.Status.PARTIAL,
+                List.of(), List.of(), List.of("Identify the recipient."),
+                List.of(new com.taxonomy.reformulation.Statement.SourceSpan(0, original.length(), original)));
+        analysis.setFunctionalDesign(design);
+        prepareSnapshot(new SnapshotDetail(summary(), analysis, null, null, null, List.of(), List.of()));
+        var projection = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        assertThat(projection.functionalDesign()).isEqualTo(design);
+        assertThat(projection.scene().nodes()).isEmpty();
+        assertThat(projection.scene().edges()).isEmpty();
+
+        analysis.setFunctionalDesign(new com.taxonomy.dto.FunctionalDesign(
+                com.taxonomy.identity.StableIdentityHash.sha256("Other requirement"), design.status(),
+                design.steps(), design.transfers(), design.gaps(), design.unassessedSources()));
+        assertThat(service.loadIfPresent(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT)).isEmpty();
+        assertThatThrownBy(() -> service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT))
+                .isInstanceOf(MissingSnapshotArchitecture.class);
     }
 
     @Test

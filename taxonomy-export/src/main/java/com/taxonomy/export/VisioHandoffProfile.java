@@ -64,11 +64,15 @@ public final class VisioHandoffProfile {
                 "certification", "EXPERIMENTAL_NOT_MICROSOFT_VISIO_CERTIFIED"));
     }
 
-    static String bundleManifest(byte[] vsdx, String handoff) {
+    static String bundleManifest(byte[] vsdx, String handoff, FunctionalExchange companion) {
         try {
-            return json(Map.of("schemaVersion", 1, "artifact", Map.of("file", "diagram.vsdx", "sha256", sha256(vsdx)),
-                    "mappingProfile", Map.of("file", "mapping-profile.json", "sha256", sha256(PROFILE.getBytes(StandardCharsets.UTF_8))),
-                    "handoff", JSON.readTree(handoff)));
+            var manifest = new java.util.TreeMap<String, Object>();
+            manifest.put("schemaVersion", 1);
+            manifest.put("artifact", Map.of("file", "diagram.vsdx", "sha256", sha256(vsdx)));
+            manifest.put("mappingProfile", Map.of("file", "mapping-profile.json", "sha256", sha256(PROFILE.getBytes(StandardCharsets.UTF_8))));
+            manifest.put("handoff", JSON.readTree(handoff));
+            if (companion != null) manifest.put("functionalDesign", companion.manifest());
+            return json(manifest);
         } catch (IOException e) {
             throw new IllegalStateException("Could not construct Visio manifest", e);
         }

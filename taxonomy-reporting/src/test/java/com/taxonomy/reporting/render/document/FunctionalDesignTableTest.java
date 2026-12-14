@@ -1,0 +1,109 @@
+package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.extension.api.report.ReportRenderContext;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import com.taxonomy.reporting.api.document.ArchitectureInventory;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.PrintSetup;
+import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.*;
+
+class FunctionalDesignTableTest {
+    @Test void savedDesignRemainsTraceableWithoutCatalogueNodesInBothFormats() throws Exception {
+        String original = "A opens a parcel. B checks the parcel.";
+        var passages = SourceSpan.passages(original);
+        var design = new FunctionalDesign(StableIdentityHash.sha256(original), FunctionalDesign.Status.PARTIAL, List.of(
+                new FunctionalDesign.Step("S1", "A", "", "open", "parcel", "", "opened", "", RequirementDuty.Kind.FUNCTION, passages.getFirst()),
+                new FunctionalDesign.Step("S2", "B", "", "check", "parcel", "opened", "", "", RequirementDuty.Kind.FUNCTION, passages.getLast())),
+                List.of(new FunctionalDesign.Transfer("S1", "S2", "parcel", "opened", new SourceSpan(0, original.length(), original))),
+                List.of("Who documents damage?"), List.of());
+        var graph = new DiagramModel("X", List.of(), List.of(), null);
+        var report = ReportRenderContext.ofPayload(new ArchitectureInventory(graph, Map.of(), Map.of(), Map.of("snapshot_id", "snap-7"),
+                true, null, original, design));
+        var csv = new String(new ArchitectureInventoryTable(false).render(report).bytes(), StandardCharsets.UTF_8);
+        assertThat(csv).contains("functional_transfer", "Who documents damage?", design.sourceSha256(), "snap-7").doesNotContain("architecture_relation");
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(new ArchitectureInventoryTable(true).render(report).bytes()))) {
+            var review = wb.getSheetAt(wb.getActiveSheetIndex());
+            assertThat(review.getSheetName()).isEqualTo("Prüfübersicht");
+            assertThat(review.getPrintSetup().getPaperSize()).isEqualTo(PrintSetup.A4_PAPERSIZE);
+            assertThat(review.getPrintSetup().getLandscape()).isTrue();
+            assertThat(review.getPrintSetup().getFitWidth()).isEqualTo((short) 1);
+            assertThat(review.getPrintSetup().getFitHeight()).isZero();
+            assertThat(review.getRepeatingRows().formatAsString()).isEqualTo("1:1");
+            assertThat(review.getPaneInformation().isFreezePane()).isTrue();
+            assertThat(review.getRow(2).getCell(1).toString()).isEqualTo("Who documents damage?");
+            assertThat(review.getRow(3).getCell(0).toString()).contains("Übergabe", "S1 → S2");
+            assertThat(review.getRow(3).getCell(3).toString()).contains("Q3", "[0, " + original.length() + ")");
+            for (int i = 1; i <= 5; i++) {
+                var target = new CellReference(review.getRow(i).getCell(3).getHyperlink().getAddress());
+                assertThat(wb.getSheet(target.getSheetName()).getRow(target.getRow()).getCell(target.getCol()).toString())
+                        .isEqualTo(List.of(original, "Who documents damage?", original, passages.getFirst().exactText(),
+                                passages.getLast().exactText()).get(i - 1));
+            }
+            var sheet = wb.getSheet("Fachentwurf");
+            assertThat(sheet.getLastRowNum()).isEqualTo(5);
+            var head = sheet.getRow(0);
+            var fields = new java.util.HashMap<String,Integer>();
+            for (var cell : head) fields.put(cell.getStringCellValue(), cell.getColumnIndex());
+            var transfer = sheet.getRow(4);
+            assertThat(transfer.getCell(fields.get("from_step")).getStringCellValue()).isEqualTo("S1");
+            assertThat(transfer.getCell(fields.get("to_step")).getStringCellValue()).isEqualTo("S2");
+            assertThat(transfer.getCell(fields.get("source_quote")).getStringCellValue()).isEqualTo(original);
+            assertThat(transfer.getCell(fields.get("snapshot_id")).getStringCellValue()).isEqualTo("snap-7");
+        }
+        var stale = ReportRenderContext.ofPayload(new ArchitectureInventory(graph, Map.of(), Map.of(), Map.of(), true, null, "changed", design));
+        assertThat(new String(new ArchitectureInventoryTable(false).render(stale).bytes(), StandardCharsets.UTF_8))
+                .doesNotContain("functional_transfer", design.sourceSha256());
+    }
+
+    @Test void sourceRevisionAndDutiesAreLiteralAndLinksFollowPhysicalRows() throws Exception {
+        String original = "=open " + "x".repeat(32760) + "📦\nA opens a parcel.";
+        var span = new SourceSpan(0, original.length(), original);
+        var parcel = new SourceSpan(original.indexOf("A opens"), original.length(), "A opens a parcel.");
+        var design = new FunctionalDesign(StableIdentityHash.sha256(original), FunctionalDesign.Status.PROPOSED, List.of(
+                new FunctionalDesign.Step("S1", "A", "", "=open", "parcel", "", "", "", RequirementDuty.Kind.FUNCTION, span)),
+                List.of(), List.of(), List.of(parcel));
+        var duty = new RequirementDuty("d", parcel, RequirementDuty.Kind.FUNCTION, RequirementDuty.Origin.MODEL,
+                "A", "parcel", "", "Check the receipt", RequirementDuty.State.OPEN, List.of());
+        var register = new RequirementEvidenceRegister(10, design.sourceSha256(), List.of(), List.of(), "", List.of(duty));
+        var graph = new DiagramModel("X", List.of(), List.of(), null);
+        var report = ReportRenderContext.ofPayload(new ArchitectureInventory(graph, Map.of(), Map.of(), Map.of(), false,
+                register, original, design));
+        var csv = new String(new ArchitectureInventoryTable(false).render(report).bytes(), StandardCharsets.UTF_8);
+        assertThat(csv).contains("source_requirement", "duty_origin", "required_evidence", "Check the receipt", "'" + original,
+                "source_quote action");
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(new ArchitectureInventoryTable(true).render(report).bytes()))) {
+            var source = wb.getSheet("Sources");
+            var first = source.getRow(1).getCell(9);
+            assertThat(first.getCellType()).isEqualTo(CellType.STRING);
+            assertThat(first.toString() + source.getRow(2).getCell(9)).isEqualTo(original);
+            var review = wb.getSheet("Review");
+            var criterion = review.getRow(4);
+            assertThat(criterion.getCell(0).toString()).contains("Criterion", "Open");
+            var target = new CellReference(criterion.getCell(3).getHyperlink().getAddress());
+            assertThat(target.getSheetName()).isEqualTo("Sources");
+            assertThat(target.getRow()).isEqualTo(3);
+            assertThat(source.getRow(target.getRow()).getCell(target.getCol()).toString()).isEqualTo(parcel.exactText());
+        }
+        var stale = new RequirementEvidenceRegister(10, StableIdentityHash.sha256("another"), List.of(), List.of(), "", List.of(duty));
+        assertThat(FunctionalDesignTable.duties(design, original, stale)).isEmpty();
+    }
+
+    @Test void csvIdentifiesEachProtectivePrefixWithoutChangingLiteralApostrophes() {
+        var table = new TabularReportWriter.Table("Example", List.of("condition", "state", "role", "actor"),
+                write -> write.accept(List.of("\ufeff=1", "\u00a0＠foo", "'-literal", "a,\"b\"")));
+        var csv = new String(TabularReportWriter.csv(table), StandardCharsets.UTF_8);
+        assertThat(csv).endsWith("\"'\ufeff=1\",\"'\u00a0＠foo\",\"'-literal\",\"a,\"\"b\"\"\",condition state\r\n");
+    }
+}

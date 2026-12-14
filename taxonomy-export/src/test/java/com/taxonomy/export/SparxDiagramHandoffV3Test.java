@@ -39,6 +39,24 @@ class SparxDiagramHandoffV3Test {
         assertEquals("not-certified", manifest.path("productCompatibility").asText());
     }
 
+    @Test void missingDepthIsNotTurnedIntoACatalogueRootInEitherEvidenceChannel() throws Exception {
+        var node = new DiagramNode("n1", "Übergabe", "Business Processes", 0, true, 0, 0, false,
+                null, false, null, new DiagramNode.MissingMeasurements(true, true));
+        var root = new DiagramNode("n2", "Abläufe", "Business Processes", 0, false, 0);
+        var graph = new DiagramModel("Partial", List.of(node, root), List.of(), null);
+        var parts = unzip(SparxDiagramHandoff.build(graph, NAMESPACE));
+        var decoded = new SparxXmiCodec("3").read(parts.get("architecture.xmi"), "fresh-copy", false);
+        var manifest = new ObjectMapper().readTree(parts.get("manifest.json")).required("elements");
+        assertEquals(2, decoded.artifacts().size());
+        for (var artifact : decoded.artifacts()) {
+            boolean recorded = root.id().equals(artifact.attributes().get("tag:taxonomy.sourceId"));
+            for (var key : List.of("tag:taxonomy.depth", "tag:taxonomy.relevance")) {
+                assertEquals(recorded, artifact.attributes().containsKey(key));
+                assertEquals(recorded, manifest.get(recorded ? 1 : 0).required("attributes").has(key));
+            }
+        }
+    }
+
     @Test void allRecordedProvenanceQuotesConditionsAndDecisionFieldsRemainReviewable() throws Exception {
         var source = new Node("n1", "BP", "Ausgabe", "Ausgabe für den Lageprozess", false);
         var target = new Node("n2", "IP", "Lagebild", "Überflutungsflächen", false);

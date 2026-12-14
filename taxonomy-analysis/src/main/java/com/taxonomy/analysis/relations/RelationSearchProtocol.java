@@ -60,6 +60,15 @@ public final class RelationSearchProtocol {
             Ask REQUIREMENT_AUTHOR only for binding facts, external constraints, authority or intent. Design, mapping and verification are ARCHITECTURE. Set questionOwner null when settled.
             Full candidate hierarchy is context only (relation-source-context-v1). OUTGOING: source -> candidate. INCOMING: candidate -> source.
             """;
+    private static final String BOUNDED_TARGET_CONTEXT = "endpoint-and-ancestor-identities-v1";
+    private static final String BOUNDED_HANDOFF = """
+            Check actor, SAME object, state transition, operational and catalogue directions and every guard. At VERIFY set handoffConfirmed only if independently supported.
+            For a branch check the same fixed decision, its polarity, full original condition and expected effect; retain other verifier conditions. Unsupported: handoffConfirmed=false.
+            """;
+    private static final String BOUNDED_APPLICABILITY = """
+            Catalogue hints are hypotheses. For MATCH/VERIFIED assess every indexed condition independently via applicability {hypothesisId,conditionIndex,disposition,requirementQuote,rationale}.
+            SATISFIED needs an exact source quote and keeps the guard; runtime is unproved. OPEN/CONTRADICTED: UNRESOLVED with question, or REJECT if excluded. Recheck at VERIFY.
+            """;
     private static final String EXTERNAL_REVIEW_TASK = """
             EXTERNAL_HANDOFF_REVIEW_V1. Independently review the proposed final transfer as a design.
             Read the original and the catalogue function. The predecessor and proposed end are hypotheses.
@@ -641,8 +650,14 @@ public final class RelationSearchProtocol {
             return ConditionalRootNavigation.completionOptions(input, maxOutputTokens,
                     offered -> targetDecisionSchema(input, offered, quote, false, ownership));
         }
-        var decisions = targetDecisionSchema(input, ids, quote, verify, ownership);
-        return responseOptions(verify ? "verify" : "navigate", "decisions", ids.size(), decisions, ownership, maxOutputTokens);
+        var definitions = new LinkedHashMap<String,Object>();
+        boolean packed = BOUNDED_TARGET_CONTEXT.equals(input.path("targetContextPolicy").asString(""));
+        var decisions = targetDecisionSchema(input, ids, quote, verify, ownership, packed ? definitions : null);
+        var options = responseOptions(verify ? "verify" : "navigate", "decisions", ids.size(), decisions, ownership, maxOutputTokens);
+        if (definitions.isEmpty()) return options;
+        var schema = new LinkedHashMap<>(options.schema());
+        schema.put("$defs", definitions);
+        return new com.taxonomy.analysis.service.LlmCompletionOptions(options.schemaName(), schema, options.maxOutputTokens());
     }
 
     private static boolean ownsQuestions(String prompt, int marker) {
@@ -692,6 +707,11 @@ public final class RelationSearchProtocol {
 
     private static Map<String, Object> targetDecisionSchema(JsonNode input, List<String> ids, Map<String, Object> quote,
                                                            boolean verify, boolean ownership) {
+        return targetDecisionSchema(input, ids, quote, verify, ownership, null);
+    }
+
+    private static Map<String, Object> targetDecisionSchema(JsonNode input, List<String> ids, Map<String, Object> quote,
+                                                           boolean verify, boolean ownership, Map<String,Object> definitions) {
         var outcomes = verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED") : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED");
         // The prompt contains precisely the hypotheses for this offered batch, including on retry and frozen worker replay.
         Map<String, List<JsonNode>> conditioned = new LinkedHashMap<>();
@@ -712,7 +732,15 @@ public final class RelationSearchProtocol {
                     nonpositive, ownership, confirm);
             for (var entry : conditioned.entrySet()) {
                 var fields = targetFields(List.of(entry.getKey()), quote, verify, outcomes);
-                fields.put("applicability", applicabilitySchema(entry.getValue(), input.path("original").asString().length()));
+                var applicability = applicabilitySchema(entry.getValue(), input.path("original").asString().length());
+                if (definitions != null) {
+                    // Open and settled responses accept the same per-target evidence grammar.
+                    String name = definitions.isEmpty() ? "applicability" : "applicability" + definitions.size();
+                    definitions.put(name, applicability);
+                    fields.put("applicability", Map.of("$ref", "#/$defs/" + name));
+                } else {
+                    fields.put("applicability", applicability);
+                }
                 addTargetVariants(variants, fields, outcomes, ownership, confirm);
             }
         }
@@ -894,6 +922,13 @@ public final class RelationSearchProtocol {
         int singletonBudget = dutyReview != null && dutyReview.compactsOversizeTargets()
                 && query.candidates().size() == 1 ? maxPromptCharacters : 0;
         String prompt = decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget);
+        if (singletonBudget > 0 && dutyReview.boundedTargetPackets() && templates.usesCompactInstructions() && templates.ownsQuestions()) {
+            int originalSize = requestCharacters(prompt);
+            if (originalSize > singletonBudget) {
+                String packed = decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget, true);
+                if (requestCharacters(packed) < originalSize) prompt = packed;
+            }
+        }
         if (dutyReview != null && dutyReview.reviewsOperationalDesign() && FunctionalHandoffProtocol.offered(query)
                 && query.contribution().handoff().branch() != null) {
             int marker = prompt.lastIndexOf("INPUT\n");
@@ -912,17 +947,25 @@ public final class RelationSearchProtocol {
 
     private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
                                          PreparedRelationGraph.Focus focus, boolean boundedContext, int singletonBudget) {
+        return decisionPrompt(query, errors, templates, focus, boundedContext, singletonBudget, false);
+    }
+
+    private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
+                                         PreparedRelationGraph.Focus focus, boolean boundedContext, int singletonBudget,
+                                         boolean packedTarget) {
         String task = query.phase() == Phase.VERIFY ? instruction(templates.verify(), VERIFY_TASK)
                 : instruction(templates.navigate(), NAVIGATE_TASK);
         Map<String, Object> input = new TreeMap<>();
         input.put("original", query.original()); input.put("contribution", promptContribution(query.contribution()));
         input.put("type", query.type()); input.put("direction", query.direction()); input.put("phase", query.phase());
-        input.put("candidates", query.candidates().stream().map(node -> promptNode(node, false)).toList());
+        input.put("candidates", query.candidates().stream().map(node -> promptNode(node,
+                packedTarget && SourceHierarchyPrompt.ownDescriptionLength(node) >= 0)).toList());
+        if (packedTarget) input.put("targetContextPolicy", BOUNDED_TARGET_CONTEXT);
         if (boundedContext) SourceHierarchyPrompt.share(input, "candidates", query.candidates(), node -> promptNode(node, false));
         if (FunctionalHandoffProtocol.offered(query)) {
             input.put("functionalHandoff", query.contribution().handoff());
-            task += FunctionalHandoffProtocol.CHECK;
-            if (templates.usesBranchReview()) task += FunctionalHandoffProtocol.BRANCH_CHECK;
+            task += packedTarget ? BOUNDED_HANDOFF : FunctionalHandoffProtocol.CHECK;
+            if (!packedTarget && templates.usesBranchReview()) task += FunctionalHandoffProtocol.BRANCH_CHECK;
         }
         input.put("proposal", query.proposal() == null ? null : query.proposal().withPreparedEvidence(List.of()));
         if (query.proposal() != null) {
@@ -938,10 +981,10 @@ public final class RelationSearchProtocol {
                             h.conditions(), h.rationale())).toList();
             if (!hints.isEmpty()) {
                 input.put("preparedCatalogueHypotheses", hints);
-                task += "Catalogue hypotheses describe generic catalogue relationships. Independently ground each decision "
+                if (!packedTarget) task += "Catalogue hypotheses describe generic catalogue relationships. Independently ground each decision "
                         + "in an exact original requirement quote, respecting its conditions and necessity. ";
                 if (hints.stream().anyMatch(h -> !h.conditions().isEmpty()))
-                    task += "For each MATCH or VERIFIED target with catalogue conditions, include an applicability array. "
+                    task += packedTarget ? BOUNDED_APPLICABILITY : "For each MATCH or VERIFIED target with catalogue conditions, include an applicability array. "
                             + "For every condition of every offered hypothesis for that target, provide exactly "
                             + "{hypothesisId,conditionIndex,disposition,requirementQuote,rationale}. Index is zero-based. "
                             + "SATISFIED requires an exact nonempty original quote establishing that the condition applies. "
@@ -956,6 +999,10 @@ public final class RelationSearchProtocol {
         String meaning = relationMeaning(query.type()) + "\n";
         String body = task + (templates.usesCompactInstructions() && errors.isEmpty() ? "" : "validationErrors lists entries to correct.\n")
                 + "INPUT\n" + JSON.writeValueAsString(input);
+        if (packedTarget) return CompactRelationInstructions.OWNED_PREFIX + HEADER + languageInstructions(templates)
+                + SINGLE_TARGET_SCOPE.replace("Full candidate hierarchy is context only",
+                        "Only the endpoint's own function supplies evidence. Ancestor labels are context only")
+                + meaning + body;
         String prompt = preamble(templates) + languageInstructions(templates)
                 + (compactScope ? BOUNDED_DECISION_SCOPE : FUNCTIONAL_SCOPE + ownershipInstructions(templates)) + meaning
                 + "Source context policy: relation-source-context-v1. Ancestors do not broaden the assessed contribution. Candidates keep full context.\n"

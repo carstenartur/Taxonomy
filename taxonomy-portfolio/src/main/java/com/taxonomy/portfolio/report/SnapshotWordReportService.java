@@ -77,11 +77,10 @@ public class SnapshotWordReportService {
                 : decisions.generate(projectId, id, username, context, locale, options);
         Locale language = locale == null ? Locale.forLanguageTag(decision.languageTag()) : locale;
         if (options != null && !options.includes(DecisionReportOptions.Section.ARCHITECTURE)) return new Source(decision, null);
-        if (decision.scope().analysisScope() != null && !decision.scope().analysisScope().includesRelations())
-            return new Source(decision, null);
-        var projection = options == null ? workbench.load(projectId, id, username, context)
+        boolean catalogueExcluded = decision.scope().analysisScope() != null && !decision.scope().analysisScope().includesRelations();
+        var projection = options == null && !catalogueExcluded ? workbench.load(projectId, id, username, context)
                 : workbench.loadIfPresent(projectId, id, username, context).orElse(null);
-        if (projection == null && options != null) return new Source(decision, null);
+        if (projection == null || catalogueExcluded && projection.functionalDesign() == null) return new Source(decision, null);
         try {
             var architecture = frozenDocument(projectId, id, decision, projection, language, wordLayout);
             return new Source(decision.withArchitecture(architecture), architecture, projection.exportLabel());
@@ -128,7 +127,7 @@ public class SnapshotWordReportService {
         if (!m.hierarchyFromImmutableSnapshot())
             throw new IllegalArgumentException(
                     "Decision hierarchy is not frozen snapshot evidence");
-        ArchitectureFigurePlanner.validateEvidence(p.diagram(), p.scene());
+        com.taxonomy.reporting.api.document.ArchitectureEvidence.validateEvidence(p.diagram(), p.scene(), p.functionalDesign() != null);
         var labels = new DecisionReportLabels(locale.toLanguageTag());
         // Explicit saved titles are evidence, including values that collide with a live fallback.
         // Policy keys and missing titles use a stable localized snapshot title.
@@ -151,12 +150,16 @@ public class SnapshotWordReportService {
                         p.scene().nodes(),
                         p.scene().edges());
         String reportScope = labels.frozenScope();
+        if (p.snapshotStatus() != null) reportScope += " · " + (labels.german() ? "Analysestatus: " : "Analysis status: ") + p.snapshotStatus().name();
         if (!decision.scope().options().taxonomyRoots().isEmpty()
                 || (decision.scope().analysisScope() != null
                     && !decision.scope().analysisScope().taxonomyRoots().isEmpty())) {
             var selection = ArchitectureReportSelection.select(graph, scene, decision.scope().selectedNodeCodes());
             graph = selection.graph(); scene = selection.scene();
-            if (graph.nodes().isEmpty()) return null;
+            if (graph.nodes().isEmpty() && p.functionalDesign() == null) return null;
+            if (p.functionalDesign() != null) reportScope += labels.german()
+                    ? " · Die Katalogauswahl gilt für die Katalogelemente. Der Fachentwurf bezieht sich auf den vollständigen Anforderungstext."
+                    : " · The catalogue selection applies to catalogue elements. The functional design covers the entire source requirement.";
             boolean german = "de".equals(locale.getLanguage());
             reportScope += " · " + (german ? "Berichtsauswahl: " : "Report selection: ")
                     + String.join(", ", decision.scope().reportRoots())
@@ -201,7 +204,7 @@ public class SnapshotWordReportService {
                         graph,
                         scene,
                         decision.scope().decisionTree(),
-                        evidence);
+                        evidence, p.functionalDesign());
         var nodeReasons = new LinkedHashMap<String, String>();
         for (var node : graph.nodes()) {
             var reasons = new LinkedHashSet<String>();
@@ -222,7 +225,7 @@ public class SnapshotWordReportService {
                 .withNodeAssessments(decision.nodeAssessments()).withAnalysisCoverage(coverage)
                 .withSiblingAssessmentReviews(decision.siblingAssessmentReviews()).withRequirementEvidence(decision.requirementEvidence());
         // Enforce the complete document ceiling before allocating any PNG or DOCX buffers.
-        if (wordLayout) new ArchitectureFigurePlanner().plan(graph, scene);
+        if (wordLayout && !graph.nodes().isEmpty()) new ArchitectureFigurePlanner().plan(graph, scene);
         return document;
     }
 

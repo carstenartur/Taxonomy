@@ -14,6 +14,9 @@ public enum NodeOrigin {
     /** Quoted source contribution proposal; no separately verified relationship is implied. */
     REQUIREMENT_EVIDENCE("node.origin.requirement.evidence"),
 
+    /** A quoted source proposal applies only under its recorded condition and awaits review. */
+    CONDITIONAL_CONTRIBUTION("node.origin.conditional.contribution"),
+
     /** Endpoint retained by requirement-scoped, separately verified relation evidence. */
     RELATION_EVIDENCE("node.origin.relation.evidence"),
 
@@ -46,6 +49,11 @@ public enum NodeOrigin {
 
     NodeOrigin(String messageKey) {
         this.messageKey = messageKey;
+    }
+
+    /** These origins describe evidence independently of a numeric assessment. */
+    public static boolean isRequirementEvidence(NodeOrigin origin) {
+        return origin == RELATION_EVIDENCE || origin == REQUIREMENT_EVIDENCE || origin == CONDITIONAL_CONTRIBUTION;
     }
 
     /** Returns the i18n message key for the display label of this origin. */

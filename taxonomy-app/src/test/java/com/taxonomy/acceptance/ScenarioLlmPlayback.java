@@ -165,13 +165,22 @@ public final class ScenarioLlmPlayback {
         int promptIndex = prompts.size();
         prompts.add(new LiteralPrompt(compact ? null : prompt));
         try {
+            if (ScenarioFunctionalDesignPlayback.accepts(prompt, responseFormat)) {
+                var packet = ScenarioFunctionalDesignPlayback.parse(prompt, responseFormat);
+                if (!packet.matches(fixture.at("/requirement/text").asText())) {
+                    var adopted = adoptedSources.stream()
+                            .filter(source -> packet.matches(source.fixture.at("/requirement/text").asText()))
+                            .findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown functional design source/passages"));
+                    return delegate(adopted, prompt, responseFormat, promptIndex);
+                }
+                String body = envelope(packet.response());
+                accepted(new Call(packet.ruleId(), sha256(prompt), sha256(body), prompt, body), promptIndex);
+                return body;
+            }
             if (!adoptedSources.isEmpty()) {
                 String source = requestSource(prompt);
                 for (var next : adoptedSources) if (normalize(source).equals(normalize(next.fixture.at("/requirement/text").asText()))) {
-                    String body = next.respond(prompt, responseFormat);
-                    // Parent and adopted source share evidence, not a closure retaining the prompt.
-                    prompts.set(promptIndex, next.prompts.getLast());
-                    return body;
+                    return delegate(next, prompt, responseFormat, promptIndex);
                 }
             }
             if (ScenarioReformulationPlayback.accepts(prompt, responseFormat)) {
@@ -217,6 +226,13 @@ public final class ScenarioLlmPlayback {
             throw failure instanceof IllegalArgumentException invalid ? invalid
                     : new IllegalArgumentException("Invalid scenario request", failure);
         }
+    }
+
+    private String delegate(ScenarioLlmPlayback adopted, String prompt, String responseFormat, int promptIndex) {
+        String body = adopted.respond(prompt, responseFormat);
+        // Keep the original arrival slot without retaining a second copy of the delegated prompt.
+        prompts.set(promptIndex, adopted.prompts.getLast());
+        return body;
     }
 
     private String envelope(String content) {

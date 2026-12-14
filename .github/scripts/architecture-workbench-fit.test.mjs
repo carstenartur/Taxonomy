@@ -36,6 +36,36 @@ function visible(data, state) {
         showContext: true, ...state }) };
 }
 
+test('conditional node details preserve their quoted role and condition independently of an action', () => {
+    const data = projection([node('reader'), node('isolated')]);
+    data.elements.reader = { mappingOrigin: 'PROPAGATED', presenceReason: 'Historical flattened summary.',
+        actionEvidence: 'Recorded acceptance log.' };
+    data.nodeEvidence = {reader: { origin: 'CONDITIONAL_CONTRIBUTION', rationale: 'Authored reason.',
+        contributions: [{ text: 'Read the record', quote: 'An editor can read the original.',
+            condition: 'After approval', actor: 'An editor' }]}};
+    const scene = snapshot.prepareScene(data);
+    assert.match(scene.nodes[0].meta, /workbench.ui.conditionalProposal/);
+    assert.doesNotMatch(scene.nodes[0].meta + scene.nodes[1].meta, /workbench.ui.hop/);
+    assert.match(scene.nodes[0].tooltip, /node.origin.conditional.contribution.*\nAuthored reason/);
+    assert.doesNotMatch(scene.nodes[0].tooltip, /PROPAGATED|Historical flattened/);
+    assert.match(scene.nodes[0].ariaLabel, /node.origin.conditional.contribution/);
+    const sandbox = vm.createContext({window: {}, document: {getElementById: () => null}});
+    vm.runInContext(snapshotSource.replace('window.TaxonomyArchitectureSnapshot=', 'window.rows = nodeEvidenceRows; window.TaxonomyArchitectureSnapshot='), sandbox);
+    const rows = sandbox.window.rows(data.nodeEvidence.reader, data.elements.reader, key => key);
+    assert.deepEqual(Array.from(rows, pair => Array.from(pair)), [
+        ['workbench.ui.detail.reason', 'Authored reason.'], ['workbench.ui.detail.witness', '1'],
+        ['workbench.ui.detail.sourceContribution', 'Read the record'], ['workbench.ui.detail.actor', 'An editor'],
+        ['workbench.ui.detail.sourceCondition', 'After approval'],
+        ['workbench.ui.detail.sourceQuote', 'An editor can read the original.'],
+        ['workbench.ui.detail.actionEvidence', 'Recorded acceptance log.']
+    ]);
+    const legacy = sandbox.window.rows(undefined, data.elements.reader, key => key);
+    assert.deepEqual(Array.from(legacy, pair => Array.from(pair)), [
+        ['workbench.ui.detail.reason', 'Historical flattened summary.'],
+        ['workbench.ui.detail.actionEvidence', 'Recorded acceptance log.']
+    ]);
+});
+
 for (const [name, bounds, viewport] of [
     ['scenario overview on a phone', { x: -14, y: 4, width: 2516, height: 1220 }, { width: 320, height: 540 }],
     ['tall graph', { x: 20, y: -70, width: 900, height: 6000 }, { width: 1100, height: 600 }],

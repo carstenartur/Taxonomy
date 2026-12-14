@@ -76,6 +76,7 @@ public final class RequirementEvidenceSection {
             Map<String, List<RequirementNodeAssessment>> assessments, Collection<String> reportNodes,
             List<SiblingAssessmentReview> reviews, DecisionReportLabels labels) {
         boolean german = labels.german();
+        var quoteIds = new LinkedHashMap<String, String>();
         writer.heading(title(german), 1, null);
         writer.paragraph(summary(assessments, reportNodes, german));
         if (!assessments.isEmpty()) writer.paragraph(reviewNotice(german));
@@ -92,8 +93,23 @@ public final class RequirementEvidenceSection {
                 contribution.setFontSize(10);
                 contribution.setText(" · " + label(claim.contributionType(), german));
                 if (!claim.requirementQuote().isEmpty()) {
-                    paragraphs.add(writer.paragraph(originalQuote(german)));
-                    paragraphs.add(writer.paragraph(claim.requirementQuote()));
+                    String quote = claim.requirementQuote();
+                    String id = quoteIds.get(quote);
+                    if (quote.length() < 60) {
+                        paragraphs.add(writer.paragraph(originalQuote(german)));
+                        paragraphs.add(writer.paragraph(quote));
+                    } else if (id == null) {
+                        id = "Q" + (quoteIds.size() + 1);
+                        quoteIds.put(quote, id);
+                        var original = writer.paragraph(originalQuote(german) + " " + id);
+                        writer.bookmark(original, "claim_quote_" + id);
+                        paragraphs.add(original);
+                        paragraphs.add(writer.paragraph(quote));
+                    } else {
+                        var reference = writer.paragraph("");
+                        writer.link(reference, "claim_quote_" + id, originalQuote(german) + " " + id);
+                        paragraphs.add(reference);
+                    }
                 }
                 fields(claim, german, (name, value) -> paragraphs.add(writer.paragraph(name + ": " + value)));
                 // Keep the claim together and allow a page break before the next claim.
@@ -433,7 +449,7 @@ public final class RequirementEvidenceSection {
         return values.stream().map(value -> label(value, german)).collect(Collectors.joining(", "));
     }
 
-    static String label(Enum<?> value, boolean german) {
+    public static String label(Enum<?> value, boolean german) {
         String[] words = switch (value.name()) {
             case "NODE_ASSESSMENT" -> new String[]{"Node assessment", "Knotenbeurteilung"};
             case "SOURCE_CONTRIBUTION" -> new String[]{"Source contribution", "Quellbeitrag"};

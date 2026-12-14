@@ -108,8 +108,9 @@ public class ArtemisClusterExecutionConfiguration {
 
     @Bean FrozenClusterAnalysisFinalizer frozenClusterAnalysisFinalizer(ClusterAnalysisStore store,
             CatalogueSnapshotService catalogue, RequirementArchitectureViewService architecture,
-            ArchitectureReportMetadataPort metadata, ObjectMapper mapper) {
-        return new FrozenClusterAnalysisFinalizer(store, catalogue, architecture, metadata, mapper, new AnalysisCopilotService());
+            ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
+            com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign) {
+        return new FrozenClusterAnalysisFinalizer(store, catalogue, architecture, metadata, mapper, new AnalysisCopilotService(), functionalDesign);
     }
 
     @Bean(destroyMethod = "close") DurableClusterAnalysisObservation durableClusterAnalysisObservation(

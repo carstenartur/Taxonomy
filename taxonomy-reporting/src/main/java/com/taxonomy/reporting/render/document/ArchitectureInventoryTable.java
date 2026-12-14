@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.reporting.api.document.ArchitectureInventory;
 import com.taxonomy.export.DiagramPresentation;
 import com.taxonomy.export.DiagramProjectionService;
@@ -53,7 +54,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     @Override public ReportRenderResult render(ReportRenderContext context) {
         if (context.payload() instanceof ArchitectureInventory inventory) {
             return new ReportRenderResult(render(inventory.graph(), inventory.nodeReasons(), inventory.relationReasons(),
-                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement()));
+                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement(), inventory.functionalDesign()));
         }
         var report = context.report();
         var labels = new DecisionReportLabels(DecisionReportLanguage.rendererLanguage(context));
@@ -62,7 +63,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                 ? new DiagramModel(labels.architectureTitle(), List.of(), List.of(), null)
                 : PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german());
         return new ReportRenderResult(render(graph, DecisionReportLanguage.rendererReasons(context), Map.of(),
-                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText()));
+                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText(), report.getFunctionalDesign()));
     }
 
     /** Snapshot metadata is repeated on every logical row so filtered or detached rows remain traceable. */
@@ -74,17 +75,36 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     public byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
                          Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
                          String original) {
+        return render(graph, nodeReasons, relationReasons, metadata, german, register, original, null);
+    }
+
+    private byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
+                          Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
+                          String original, FunctionalDesign design) {
+        boolean hasDesign = design != null && design.matches(original);
+        var duties = hasDesign ? FunctionalDesignTable.duties(design, original, register) : List.<com.taxonomy.dto.RequirementDuty>of();
         Consumer<Consumer<Map<String,String>>> elements = write -> writeElements(graph, nodeReasons, true, write);
         Consumer<Consumer<Map<String,String>>> relations = write -> writeRelations(graph, relationReasons, german, write);
         try {
             if (excel) {
-                return workbookWithGlossary(List.of(table(german ? "Elemente" : "Elements", ELEMENTS, metadata, elements),
-                        table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations)), graph, german, register, original, metadata);
+                var tables = new ArrayList<TabularReportWriter.Table>();
+                if (hasDesign) tables.add(table(german ? "Fachentwurf" : "Functional design",
+                        FunctionalDesignTable.COLUMNS, metadata, rows -> FunctionalDesignTable.write(design, rows)));
+                tables.add(table(german ? "Elemente" : "Elements", ELEMENTS, metadata, elements));
+                tables.add(table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations));
+                if (hasDesign) tables.add(table(german ? "Quellen" : "Sources", FunctionalDesignTable.SOURCE_COLUMNS,
+                        metadata, rows -> FunctionalDesignTable.sources(design, original, duties, rows)));
+                return workbookWithGlossary(tables, graph, german, register, original, metadata, hasDesign
+                        ? new ArchitectureReviewSheet(design, duties, graph, metadata.get("snapshot_id"), german, true, "") : null);
             }
-            return TabularReportWriter.csv(table("Architecture", COLUMNS, metadata, row -> {
+            var columns = hasDesign ? joined(joined(COLUMNS, FunctionalDesignTable.COLUMNS),
+                    FunctionalDesignTable.SOURCE_COLUMNS) : COLUMNS;
+            return TabularReportWriter.csv(table("Architecture", columns, metadata, row -> {
+                if (hasDesign) FunctionalDesignTable.write(design, row);
                 elements.accept(row);
                 relations.accept(row);
                 writeUses(graph, register, original, german, row);
+                if (hasDesign) FunctionalDesignTable.sources(design, original, duties, row);
             }));
         } catch (IOException ex) {
             throw new UncheckedIOException("Cannot export architecture inventory", ex);
@@ -93,12 +113,30 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
 
     public static byte[] workbookWithGlossary(List<TabularReportWriter.Table> tables, DiagramModel graph, boolean german,
             com.taxonomy.dto.RequirementEvidenceRegister register, String original, Map<String,String> metadata) throws IOException {
+        return workbookWithGlossary(tables, graph, german, register, original, metadata, null);
+    }
+
+    /** The decision report supplies its already-scoped graph and evidence, never the unfiltered snapshot. */
+    public static byte[] decisionWorkbook(TabularReportWriter.Table table,
+            com.taxonomy.reporting.api.decision.DecisionRationaleReport report, boolean german,
+            com.taxonomy.dto.RequirementEvidenceRegister evidence, FunctionalDesign design) throws IOException {
+        var graph = report.architecture().diagram();
+        var review = design == null ? null : new ArchitectureReviewSheet(design,
+                FunctionalDesignTable.duties(design, report.requirement(), evidence), graph,
+                report.metadata() == null ? null : report.metadata().analysisSnapshotId(), german,
+                report.scope().options().showResponsibilities(), String.join(", ", report.scope().reportRoots()));
+        return workbookWithGlossary(List.of(table), graph, german, evidence, report.requirement(), Map.of(), review);
+    }
+
+    private static byte[] workbookWithGlossary(List<TabularReportWriter.Table> tables, DiagramModel graph, boolean german,
+            com.taxonomy.dto.RequirementEvidenceRegister register, String original, Map<String,String> metadata,
+            ArchitectureReviewSheet review) throws IOException {
         var collation = java.text.Collator.getInstance(german ? java.util.Locale.GERMAN : java.util.Locale.ENGLISH);
         var terms = graph.nodes().stream().filter(n -> !n.container() && n.catalogueTerm() != null)
                 .sorted(java.util.Comparator.comparing((com.taxonomy.diagram.DiagramNode n) ->
                         Objects.toString(n.catalogueTerm().name(german), Objects.toString(n.label(), n.id())), collation)
                         .thenComparing(com.taxonomy.diagram.DiagramNode::id)).toList();
-        if (terms.isEmpty()) return TabularReportWriter.workbook(tables);
+        if (terms.isEmpty()) return TabularReportWriter.workbook(tables, java.util.Set.of(), review);
         var sheets = new ArrayList<>(tables);
         sheets.add(table(german ? "Glossar" : "Glossary", glossaryColumns(german), metadata, write -> {
             for (var node : terms) {
@@ -116,7 +154,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
             writeUses(graph, register, original, german, write);
         }));
         return TabularReportWriter.workbook(sheets, graph.nodes().stream().map(com.taxonomy.diagram.DiagramNode::id)
-                .collect(java.util.stream.Collectors.toSet()));
+                .collect(java.util.stream.Collectors.toSet()), review);
     }
 
     private static void termFields(com.taxonomy.diagram.DiagramNode node, Map<String,String> row) {

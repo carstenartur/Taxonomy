@@ -71,7 +71,13 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
                     node.parentId(), node.container(), null, node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm())).toList();
             architecture = new DiagramModel(architecture.title(), visibleNodes, architecture.edges(), architecture.layout());
         }
-        if (nodes.isEmpty() && architecture.nodes().isEmpty()) {
+        var drawingOptions = options.visio() == null ? VisioDrawingOptions.screen(german) : options.visio().drawingOptions(german);
+        // The authorized graph is already scoped. As in Word and Excel, the proposal covers the requirement.
+        var design = options.includes(Section.ARCHITECTURE) && report.architecture() != null
+                ? report.architecture().functionalDesign() : null;
+        boolean available = design != null && !design.steps().isEmpty() && design.matches(report.requirement());
+        boolean includeDesign = available && drawingOptions.appendix();
+        if (nodes.isEmpty() && architecture.nodes().isEmpty() && !includeDesign) {
             throw new IllegalArgumentException("The selection contains no Visio drawing.");
         }
         var documentProperties = new LinkedHashMap<String, VisioProperty>();
@@ -101,6 +107,16 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
                 "warnings", "OMITTED", "Report warnings and architecture unresolved gaps are outside the visual handoff profile; "
                 + "consult the complete JSON or Word report for the same snapshot and selection.")) : List.<VisioLoss>of();
         String summary = analysisSummary(report, labels, omittedWarnings);
+        if (available) {
+            if (includeDesign && !options.taxonomyRoots().isEmpty()) {
+                summary += "\n" + (german ? "Die Katalogauswahl gilt für die Elemente. Der Fachentwurf gilt für die gesamte Anforderung."
+                        : "The catalogue selection filters elements. The functional design covers the entire requirement.");
+            }
+            summary += "\n" + (includeDesign
+                    ? (german ? "Fachentwurf und Belegstellen im Anhang." : "Functional design and sources in the appendix.")
+                    : (german ? "Für den Fachentwurf den Anhang beim Export auswählen."
+                            : "Select the appendix when exporting to include the functional design."));
+        }
         put(documentProperties, "analysisSummary", summary);
         var elements = new LinkedHashMap<String, Map<String, VisioProperty>>();
         var relations = new LinkedHashMap<String, Map<String, VisioProperty>>();
@@ -114,9 +130,12 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
                 relations.put(id, properties);
             });
         }
-        var drawing = diagrams.convert(architecture, new VisioExportMetadata(documentProperties, elements, relations, losses, german),
-                new VisioDecisionTree(nodes, german),
-                options.visio() == null ? VisioDrawingOptions.screen(german) : options.visio().drawingOptions(german));
+        var register = includeDesign && options.includes(Section.EVIDENCE)
+                ? com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource.select(report.requirementEvidence(),
+                        report.requirement(), report.scope().selectedNodeCodes()) : null;
+        var drawing = diagrams.convert(architecture, new VisioExportMetadata(documentProperties, elements, relations, losses, german,
+                includeDesign ? design : null, register == null ? List.of() : register.duties()),
+                new VisioDecisionTree(nodes, german), drawingOptions);
         // Drawing profiles can omit appendices; saved completeness must still be visible on their pages.
         addDrawingSummary(drawing, summary);
         try {
@@ -163,6 +182,9 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
 
     private static void addDrawingSummary(VisioDocument drawing, String summary) {
         double height = .25 + summary.lines().count() * .20;
+        var designPage = drawing.getPages().stream().filter(page -> page.isEvidencePage() && !page.getShapes().isEmpty()
+                && VisioProperty.text("SUMMARY").equals(page.getShapes().getFirst().getProperties().get("taxonomy.functionalCard")))
+                .findFirst();
         for (var page : drawing.getPages()) {
             if (page.isEvidencePage()) continue;
             double top = page.getShapes().stream().mapToDouble(shape -> shape.getY() + shape.getHeight() / 2).max().orElse(0);
@@ -174,6 +196,7 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             shape.getProperties().put("taxonomy.presentationOnly", VisioProperty.bool(true));
             shape.getProperties().put("taxonomy.contextBlock", VisioProperty.bool(true));
             shape.getProperties().put("taxonomy.analysisSummary", VisioProperty.text(summary));
+            designPage.ifPresent(target -> shape.getProperties().put("taxonomy.functionalTarget", VisioProperty.text(target.getName())));
             page.getShapes().add(shape);
         }
     }

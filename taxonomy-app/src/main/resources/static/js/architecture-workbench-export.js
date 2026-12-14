@@ -41,7 +41,8 @@
                 previousDownloadError = null;
             }
             try {
-                const url = urlFactory(selected.projectId, selected.snapshotId, selected);
+                const profile = document.getElementById('workbenchReportProfile')?.value;
+                const url = urlFactory(selected.projectId, selected.snapshotId, selected, profile);
                 if (!url) return;
                 const result = await ArchitectureWorkbenchApi.download(url, selected, signal);
                 if (signal.aborted) return;
@@ -65,6 +66,7 @@
         });
     }
 
+    bind('downloadFunctionalDesign', ArchitectureWorkbenchApi.functionalDesignUrl);
     bind('downloadArchitectureSvg', ArchitectureWorkbenchApi.svgUrl);
     bind('downloadArchitecturePdf', ArchitectureWorkbenchApi.pdfUrl);
     bind('downloadArchitectureCsv', ArchitectureWorkbenchApi.csvUrl);

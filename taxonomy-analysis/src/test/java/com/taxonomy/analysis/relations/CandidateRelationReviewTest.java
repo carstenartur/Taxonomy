@@ -200,6 +200,48 @@ class CandidateRelationReviewTest {
     }
 
     @Test
+    void onlyNewOversizedSingletonsUseCompleteEndpointDescriptionsAndSharedApplicability() {
+        String text = ("Keep all protected records and retain their conditions. ".repeat(45)
+                + "Read the observed record, unless access is refused. ").repeat(2);
+        String own = TARGET.description() + " Maß, Sperre und Überprüfung.";
+        String ancestry = "IP: Information products";
+        var target = new Node(TARGET.id(), TARGET.root(), TARGET.name(),
+                own + "\nSource hierarchy context (ancestors, not additional candidates):\n  " + ancestry + " - "
+                        + "General context unrelated to the requested effect. ".repeat(180),
+                false, own + "\nAssessed source hierarchy (relation-source-context-v1; ancestor IDs and names are context, not additional candidates):\n  " + ancestry);
+        var contribution = new Contribution(SOURCE, "Read", "Read the observed record, unless access is refused.", "unless access is refused");
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.ADJACENT_TARGET_POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(text), 0, List.of(), List.of());
+        var templates = RelationSearchProtocol.Templates.current(Map.of());
+        var proposal = new Decision(target.id(), Outcome.MATCH, contribution.text(), contribution.quote(),
+                Necessity.REQUIRED, contribution.condition(), "", "The record is the input.", "");
+        for (var phase : List.of(Phase.NAVIGATE, Phase.VERIFY)) {
+            var query = new Query(text, contribution, "CONSUMES", Direction.OUTGOING, phase,
+                    List.of(target), phase == Phase.VERIFY ? proposal : null);
+            var sent = new ArrayList<String>();
+            var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+                sent.add(prompt);
+                return "{\"decisions\":[{\"targetId\":\"" + target.id() + "\",\"outcome\":\"REJECT\","
+                        + "\"rationale\":\"Other scope\",\"question\":\"\",\"questionOwner\":null}]}";
+            }, "local", (step, ids) -> {}, 16_000, templates, focus());
+            protocol.useDutyReview(plan.withCompletePreparedRoutes());
+            assertThat(protocol.decisionRequestCharacters(query)).isGreaterThan(16_000);
+            protocol.useDutyReview(plan.withBoundedTargetPackets());
+            assertThat(protocol.decisionRequestCharacters(query)).isLessThanOrEqualTo(16_000);
+            protocol.evaluateRecovering(query);
+            var wire = sent.getFirst();
+            var input = JSON.readTree(wire.substring(wire.lastIndexOf("INPUT\n") + 6));
+            assertThat(input.path("original").asString()).isEqualTo(text);
+            assertThat(input.path("contribution").path("condition").asString()).isEqualTo(contribution.condition());
+            assertThat(input.path("candidates").get(0).path("description").asString()).isEqualTo(target.assessedSourceDescription());
+            assertThat(input.path("preparedCatalogueHypotheses").get(0).path("conditions").get(0).asString()).isEqualTo("requires prior consent");
+            var schema = JSON.valueToTree(RelationSearchProtocol.completionOptions(wire, 1024).schema());
+            assertThat(schema.path("$defs").has("applicability")).isTrue();
+            assertThat(schema.toString()).contains("#/$defs/applicability");
+        }
+    }
+
+    @Test
     void targetPacketsKeepAllEvidenceAtTheWireBoundaryForBothPhases() {
         String original = "The clerk reads the verified record.";
         var contribution = new Contribution(SOURCE, "Read the record", original, "");

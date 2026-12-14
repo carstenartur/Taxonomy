@@ -880,9 +880,12 @@ class SharedApplicationChromeBrowserIT {
                     .as("The first opening frame fits before the asynchronous positioning handler, including a closed viewport resize: %s", firstFrame)
                     .isEqualTo(true);
             assertThat(geometry.get("valid")).as("The export popup fits the viewport independently of the wrapped trigger: %s", geometry).isEqualTo(true);
+            var profile = disclosure.findElement(By.id("workbenchReportProfile"));
+            assertThat(profile.findElements(By.tagName("option"))).extracting(option -> option.getDomAttribute("value"))
+                    .containsExactly("STANDARD", "FULL");
             var controls = disclosure.findElements(By.cssSelector(":is(select, input, button):enabled"));
             assertThat(controls).extracting(control -> control.getDomAttribute("id")).containsExactly(
-                    "workbenchDocumentLanguage", "downloadArchitectureSvg", "downloadArchitecturePdf",
+                    "workbenchDocumentLanguage", "workbenchReportProfile", "downloadArchitectureSvg", "downloadArchitecturePdf",
                     "downloadArchitectureExcel", "downloadArchitectureCsv", "downloadArchitectureWord", "downloadDecisionWord", "sourceCoverageCheckpoint", "downloadSourceCoverage",
                     "downloadArchitectureArchiMate", "downloadArchitectureVisio");
             for (var control : controls) {

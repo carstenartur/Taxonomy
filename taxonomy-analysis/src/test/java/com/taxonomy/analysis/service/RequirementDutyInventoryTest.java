@@ -38,6 +38,20 @@ class RequirementDutyInventoryTest {
         });
     }
 
+    @Test void keepsExplicitPrerequisitesSeparateFromNegationsAndOpenQuestions() {
+        String run = "Die Abnahme setzt einen erfolgreich beobachteten Nutzerablauf nach der Unterbrechung voraus.";
+        String target = "Eine positive Bewertung erfordert einen vorab vereinbarten Zielwert.";
+        String conditional = "Approval does not require the backup unless the main source has expired.";
+        String source = run + " Eine Vorschau allein genügt nicht.\n" + target + "\n" + conditional
+                + "\nErfordert dies eine schriftliche Freigabe?";
+        var register = RequirementEvidenceRegister.freeze(source, Map.of(), null, null);
+        assertThat(register.duties()).extracting(d -> d.span().exactText())
+                .containsExactly(run, "Eine Vorschau allein genügt nicht.", target, conditional);
+        assertThat(register.duties()).allMatch(d -> d.state() == RequirementDuty.State.OPEN
+                && d.span().matches(source) && d.witnessIndices().isEmpty());
+        assertThat(register.select(Set.of()).duties()).isEqualTo(register.duties());
+    }
+
     @Test void markedClarificationQuestionsStayInTheSourceWithoutCreatingFallbackDuties() {
         String roleQuestion = "[OPEN] Welche Rollen dürfen die kontrollierte erneute Bearbeitung eines fehlgeschlagenen Auftrags auslösen?";
         String deadlineQuestion = "[OPEN] Must the office deliver the record within one day?";

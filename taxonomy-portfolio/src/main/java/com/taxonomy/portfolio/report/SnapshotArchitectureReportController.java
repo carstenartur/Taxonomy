@@ -33,6 +33,10 @@ public class SnapshotArchitectureReportController {
         this.resolver = resolver;
     }
 
+    public ResponseEntity<byte[]> export(Long projectId, String snapshotId, String language) {
+        return export(projectId, snapshotId, language, com.taxonomy.export.FunctionalDesignSections.Profile.BRIEF);
+    }
+
     @GetMapping("/docx")
     @Operation(summary = "Download a frozen architecture report as Word",
             description = "Loads the immutable project-analysis snapshot in the authenticated workspace and renders a DOCX attachment. Does not run another analysis. Optional language overrides the recorded analysis language; legacy snapshots use the current locale. Response headers identify the snapshot and graph, data and analysis fingerprints.")
@@ -40,7 +44,8 @@ public class SnapshotArchitectureReportController {
     public ResponseEntity<byte[]> export(
             @Parameter(description = "Project containing the scoped resource") @PathVariable Long projectId,
             @Parameter(description = "Immutable analysis snapshot identifier") @PathVariable String snapshotId,
-            @Parameter(description = "Optional BCP-47 report language; otherwise the recorded analysis language, then current locale for legacy snapshots") @RequestParam(required = false) String language) {
+            @Parameter(description = "Optional BCP-47 report language; otherwise the recorded analysis language, then current locale for legacy snapshots") @RequestParam(required = false) String language,
+            @RequestParam(defaultValue = "BRIEF") com.taxonomy.export.FunctionalDesignSections.Profile profile) {
         Locale locale = com.taxonomy.reporting.render.decision.DecisionReportLanguage.optionalOverride(language);
         var source =
                 reports.load(
@@ -71,6 +76,6 @@ public class SnapshotArchitectureReportController {
                 .header(
                         "X-Taxonomy-Analysis-SHA256",
                         source.decision().metadata().analysisSnapshotFingerprintSha256())
-                .body(renderer.render(source.architecture()));
+                .body(renderer.render(source.architecture(), profile));
     }
 }

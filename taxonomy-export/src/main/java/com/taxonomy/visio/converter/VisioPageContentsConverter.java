@@ -122,7 +122,10 @@ public class VisioPageContentsConverter implements Converter {
                 writeRegularShape(writer, shape, VisioNativeShape.of(shape), membership.formula(shape.getId()));
             if (page.getLegend() != null) {
                 var box = page.getLegend();
-                var legend = new VisioShape(Long.toString(connectorId + 1), box.text(), box.x(), box.y(), box.width(), box.height(), "Legend", false);
+                boolean workflow = page.isEvidencePage() && !page.getShapes().isEmpty()
+                        && page.getShapes().getFirst().getProperties().containsKey("taxonomy.functionalCard");
+                var legend = new VisioShape(Long.toString(connectorId + 1), box.text(), box.x(), box.y(), box.width(), box.height(),
+                        workflow ? "WorkflowHeading" : "Legend", false);
                 legend.getProperties().put("taxonomy.presentationOnly", VisioProperty.bool(true));
                 writeRegularShape(writer, legend, null, null);
             }
@@ -177,6 +180,19 @@ public class VisioPageContentsConverter implements Converter {
         boolean container = kind == VisioNativeShape.CONTAINER;
         boolean nativePresentation = container || VisioNativeShape.isPresentationOnly(shape);
         String fill = nativePresentation ? com.taxonomy.export.DiagramPresentation.fill(shape.getType()) : theme.nodeFill(shape.getType());
+        boolean heading = nativePresentation && "WorkflowHeading".equals(shape.getType());
+        if (heading) fill = "#183853";
+        var card = shape.getProperties().get("taxonomy.functionalCard");
+        if (evidence && card != null) {
+            fill = switch (card.value()) {
+                case "SUMMARY" -> "#DBEAFE";
+                case "GAP", "UNASSESSED" -> "#FFF4D6";
+                case "TRANSFER" -> "#DFF6EF";
+                case "STEP" -> VisioProperty.text("PROHIBITION").equals(shape.getProperties().get("taxonomy.dutyKind"))
+                        ? "#FFE4E6" : "#F2F7FC";
+                default -> "#F8FAFC";
+            };
+        }
         var assignmentColor = shape.getProperties().get("taxonomy.responsibilityColor");
         writeCell(writer, "FillForegnd", fill);
         writeCell(writer, "FillPattern", container ? "0" : "1");
@@ -221,7 +237,8 @@ public class VisioPageContentsConverter implements Converter {
             writeCell(writer, "BottomMargin", margin);
         }
         int points = !evidence && !container && (shape.getHeight() >= 1 || decisionCard) ? 12 : 10;
-        writeCharacterStyle(writer, points,
+        if (heading) writeCharacterStyle(writer, 13, "#FFFFFF", true);
+        else writeCharacterStyle(writer, points,
                 nativePresentation ? "#172B4D" : theme.nodeText(shape.getType(), "#172B4D"));
         if (evidence) {
             writer.startNode("Section"); writer.addAttribute("N", "Paragraph");
@@ -352,12 +369,17 @@ public class VisioPageContentsConverter implements Converter {
     }
 
     private void writeCharacterStyle(HierarchicalStreamWriter writer, int points, String color) {
+        writeCharacterStyle(writer, points, color, false);
+    }
+
+    private void writeCharacterStyle(HierarchicalStreamWriter writer, int points, String color, boolean bold) {
         writer.startNode("Section");
         writer.addAttribute("N", "Character");
         writer.startNode("Row");
         writer.addAttribute("IX", "0");
         writeCell(writer, "Size", decimal(layout.length(points / 72.0)));
         writeCell(writer, "Color", color);
+        if (bold) writeCell(writer, "Style", "1");
         writer.endNode();
         writer.endNode();
     }
@@ -405,8 +427,18 @@ public class VisioPageContentsConverter implements Converter {
         var requirementUrl = properties.get("taxonomy.requirementUrl");
         var glossary = properties.get("taxonomy.glossaryTarget");
         var back = properties.get("taxonomy.glossaryReturn");
-        if (evidencePage != null || requirementUrl != null || glossary != null || back != null) {
+        var design = properties.get("taxonomy.functionalTarget");
+        var from = properties.get("taxonomy.functionalFrom");
+        var to = properties.get("taxonomy.functionalTo");
+        if (evidencePage != null || requirementUrl != null || glossary != null || back != null
+                || design != null || from != null || to != null) {
             writer.startNode("Section"); writer.addAttribute("N", "Hyperlink");
+            if (design != null) internalLink(writer, "FunctionalDesign",
+                    translated("Functional design", "Fachentwurf"), design, evidencePage == null && requirementUrl == null);
+            if (from != null) internalLink(writer, "FunctionalFrom",
+                    translated("Sending step", "Abgebender Schritt"), from, false);
+            if (to != null) internalLink(writer, "FunctionalTo",
+                    translated("Receiving step", "Empfangender Schritt"), to, false);
             if (evidencePage != null) {
                 writer.startNode("Row"); writer.addAttribute("N", "FullEvidence");
                 writeStringCell(writer, "Description", translated("Full recorded evidence", "Vollständige Nachweise"));
@@ -434,6 +466,16 @@ public class VisioPageContentsConverter implements Converter {
             }
             writer.endNode();
         }
+    }
+
+    private static void internalLink(HierarchicalStreamWriter writer, String name, String description,
+                                     VisioProperty target, boolean primary) {
+        writer.startNode("Row"); writer.addAttribute("N", name);
+        writeStringCell(writer, "Description", description);
+        writeStringCell(writer, "Address", "");
+        writeStringCell(writer, "SubAddress", target.value());
+        writeCell(writer, "Default", primary ? "1" : "0");
+        writer.endNode();
     }
 
     private static void writeConnectionPoints(HierarchicalStreamWriter writer, double width, double height) {

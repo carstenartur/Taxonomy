@@ -157,17 +157,24 @@
             .filter(claim => claim?.evidenceStatus === 'UNRESOLVED' && typeof claim.question === 'string' && claim.question.trim())
             .map(claim => ({code, question:claim.question, requirementQuote:claim.requirementQuote || '', rationale:claim.rationale || ''})));
     }
-    function hasAuthorQuestions(analysis) {
-        const eligible = item => item?.questionOwner !== 'ARCHITECTURE'
+    function hasQuestionsFor(analysis, ownerMatches) {
+        const eligible = item => ownerMatches(item)
             && typeof item?.question === 'string' && item.question.trim().length > 0;
         const report = analysis?.relationSearchReport ?? analysis?.architectureView?.relationSearchReport;
         return Object.values(analysis?.nodeAssessments || {}).some(claims => array(claims)
             .some(claim => claim?.evidenceStatus === 'UNRESOLVED' && eligible(claim)))
-            || Object.values(analysis?.analysisCoverage?.nodes || {}).some(node => node?.questionOwner !== 'ARCHITECTURE'
+            || Object.values(analysis?.analysisCoverage?.nodes || {}).some(node => ownerMatches(node)
                 && typeof node?.reason === 'string' && node.reason.startsWith('CLARIFICATION:')
                 && node.reason.slice('CLARIFICATION:'.length).trim().length > 0)
             || array(report?.sources).some(eligible)
             || array(report?.result?.unfinished).some(work => work?.reason === 'UNRESOLVED' && eligible(work));
+    }
+    function hasAuthorQuestions(analysis) {
+        return hasQuestionsFor(analysis, item => item?.questionOwner !== 'ARCHITECTURE');
+    }
+    function hasArchitectureQuestions(analysis) {
+        return hasQuestionsFor(analysis, item => item?.questionOwner === 'ARCHITECTURE')
+            || array(analysis?.functionalDesign?.gaps).some(gap => typeof gap === 'string' && /^Passage [1-9][0-9]{0,8}: \S/.test(gap));
     }
     function badge(value, text) {
         return '<span class="requirement-evidence-status text-bg-' + (colors[value] || 'secondary')
@@ -772,7 +779,7 @@
         scheduled = true;
         queueMicrotask(() => { scheduled = false; refresh(); });
     }
-    window.TaxonomyRequirementEvidence = {html, status, assessmentText, questions, hasAuthorQuestions, refresh:schedule};
+    window.TaxonomyRequirementEvidence = {html, status, assessmentText, questions, hasAuthorQuestions, hasArchitectureQuestions, refresh:schedule};
     if (typeof document !== 'undefined' && document.addEventListener) {
         compactViewport?.addEventListener?.('change', schedule);
         document.addEventListener('toggle', event => {

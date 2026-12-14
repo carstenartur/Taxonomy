@@ -67,16 +67,27 @@ final class PdfReportLayout implements AutoCloseable {
         line(LEFT, TOP + 17, RIGHT, TOP + 17, RULE, .7f);
         y = TOP;
         if (continued != null) {
-            String marker = continued + language.text(" (continued)", " (Fortsetzung)");
-            for (String part : PdfDiagramText.wrap(marker, bold, 10, WIDTH, 2)) {
+            for (String part : continuationHeading(continued, 2)) {
                 label(LEFT, y - 10, part, bold, 10, muted);
                 y -= 14;
             }
             y -= 5;
         } else if (runningSection != null) {
-            label(LEFT, y - 10, runningSection + language.text(" (continued)", " (Fortsetzung)"), bold, 10, accent);
+            label(LEFT, y - 10, continuationHeading(runningSection, 1).getFirst(), bold, 10, accent);
             y -= 23;
         }
+    }
+
+    private List<String> continuationHeading(String title, int lineLimit) throws IOException {
+        String marker = language.text("(continued)", "(Fortsetzung)");
+        String suffix = " " + marker;
+        var lines = PdfDiagramText.wrap(title + suffix, bold, 10, WIDTH, lineLimit);
+        if (lines.getLast().endsWith(marker)) return lines;
+        // Only the running label may be abbreviated. Keep its leading identifier and the continuation marker.
+        var fitted = new java.util.ArrayList<>(PdfDiagramText.wrap(title, bold, 10,
+                WIDTH - PdfDiagramText.width(bold, 10, suffix), lineLimit));
+        fitted.set(fitted.size() - 1, fitted.getLast() + suffix);
+        return fitted;
     }
 
     void space(float height) { y -= height; }
@@ -232,7 +243,7 @@ final class PdfReportLayout implements AutoCloseable {
         int i = 0;
         while (i < lines.size()) {
             int left = lines.size() - i;
-            ensure(Math.min(left, 2) * leading);
+            ensure((left == 3 ? 3 : Math.min(left, 2)) * leading);
             int count = Math.min(left, (int)(remaining() / leading));
             if (left - count == 1 && count >= 3) count--;
             if (x > LEFT) line(LEFT + 2, y - 1, LEFT + 2, y - count * leading + 2, RULE, 1.8f);

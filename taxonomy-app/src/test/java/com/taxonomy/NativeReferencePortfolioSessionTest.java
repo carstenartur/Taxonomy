@@ -185,12 +185,20 @@ class NativeReferencePortfolioSessionTest {
         return request;
     }
 
+    static boolean hasSourceBoundDesign(JsonNode analysis, String originalRequirement) {
+        JsonNode value = analysis.path("functionalDesign");
+        return value.isObject() && JSON.treeToValue(value, com.taxonomy.dto.FunctionalDesign.class).matches(originalRequirement);
+    }
+
     private void captureArchitectureReports(Path exports, String project, JsonNode snapshot, String originalRequirement) throws Exception {
         JsonNode summary = snapshot.required("summary");
         String id = summary.required("id").asString();
-        JsonNode view = snapshot.required("analysis").path("architectureView");
-        boolean empty = view.path("includedElements").isEmpty() && view.path("includedRelationships").isEmpty()
+        JsonNode analysis = snapshot.required("analysis");
+        JsonNode view = analysis.path("architectureView");
+        boolean emptyCatalogue = view.path("includedElements").isEmpty() && view.path("includedRelationships").isEmpty()
                 && view.path("totalElements").asInt(0) == 0 && view.path("totalRelationships").asInt(0) == 0;
+        boolean hasDesign = hasSourceBoundDesign(analysis, originalRequirement);
+        boolean empty = emptyCatalogue && !hasDesign;
         for (String format : List.of("pdf", "docx")) {
             String path = format.equals("pdf") ? project + "/architecture-workbench/" + id + ".pdf"
                     : project + "/snapshots/" + id + "/architecture-report/docx";
@@ -229,12 +237,19 @@ class NativeReferencePortfolioSessionTest {
             }
         }
         if (!empty && Boolean.getBoolean("taxonomy.reference.exchangeBundles")) {
-            for (String format : List.of("svg", "csv", "xlsx")) {
+            if (hasDesign) {
+                var response = request("GET", project + "/architecture-workbench/" + id + "/functional-design.taxdsl", null, null, 200);
+                assertThat(response.body()).isNotEmpty();
+                Files.write(exports.resolve("functional-design.taxdsl"), response.body(), StandardOpenOption.CREATE_NEW);
+            }
+            List<String> formats = emptyCatalogue ? List.of("csv", "xlsx") : List.of("svg", "csv", "xlsx");
+            for (String format : formats) {
                 var response = request("GET", project + "/architecture-workbench/" + id + "." + format + "?language=de",
                         null, null, 200);
                 assertThat(response.body()).isNotEmpty();
                 Files.write(exports.resolve("architecture." + format), response.body(), StandardOpenOption.CREATE_NEW);
             }
+            if (emptyCatalogue) return;
             for (String format : List.of("archimate", "visio")) {
                 var response = request("GET", project + "/architecture-workbench/" + id + "." + format + ".zip",
                         null, null, 200);

@@ -191,6 +191,16 @@
             }
         } finally { mutationInFlight = false; ++readGeneration; }
     }
+    // A revision renders a new, disabled synthesis button. Recheck active runs before enabling it.
+    async function saveRevision(operation, body, draftKey) {
+        await update(operation, body, draftKey);
+        try {
+            const running = await refreshRuns();
+            if (running === false) announce(t('saved') + (hasDrafts() ? ' ' + t('dirty') : ''));
+        } catch (error) {
+            if (error.code !== 'ABORTED') announce(t('saved') + ' ' + t('refresh') + ' – ' + error.message);
+        }
+    }
     function changeView(view,focus) {
         activeView=view;
         host.querySelectorAll('[data-panel]').forEach(p=>p.dataset.active=String(p.dataset.panel===view));
@@ -238,7 +248,7 @@
         trackDraft('proposal', [editor,reason], () => ({text:editor.value,rationale:reason.value}),
             draft => {editor.value=draft.text;reason.value=draft.rationale;});
         const controls=el('div',undefined,'reformulation-controls');
-        const save=button(t('save'),async()=>{await update('revisions',{text:editor.value,rationale:reason.value},'proposal');host.querySelector('[data-reformulation-save]').focus();},'btn btn-primary');save.dataset.reformulationSave='';controls.append(save);
+        const save=button(t('save'),async()=>{await saveRevision('revisions',{text:editor.value,rationale:reason.value},'proposal');host.querySelector('[data-reformulation-save]').focus();},'btn btn-primary');save.dataset.reformulationSave='';controls.append(save);
         controls.append(button(t('variant'),async()=>{await transition(() => api.updateReformulation(project,requirement,offer.id,'variants',revision.number,{rationale:reason.value}));const url=new URL(location.href);url.searchParams.set('proposal',offer.id);history.replaceState(null,'',url);}),
             button(t('copy'),async()=>{const exact=await api.getReformulationRevision(project,requirement,offer.id,revision.number);await navigator.clipboard.writeText(exact.text);announce(t('copied'));}),
             button(t('compare'),async()=>{const old=revision.predecessor?await api.getReformulationRevision(project,requirement,offer.id,revision.predecessor):{text:offer.baseline.originalText};showComparison(old.text,revision.text,t('compare'));announce(t('compare'));}));
@@ -260,7 +270,7 @@
         }));
         proposal.append(controls);grid.append(proposal);
         const questions=el('section',undefined,'reformulation-panel reformulation-questions');questions.dataset.panel='questions';questions.append(el('h3',t('questions'),'h5'));
-        if (offer.baseline.frozenContext?.questionSource === 'ANALYSIS_SNAPSHOT') {
+        if (['ANALYSIS_SNAPSHOT', 'ARCHITECTURE_REVIEW'].includes(offer.baseline.frozenContext?.questionSource)) {
             questions.append(el('p', lang === 'de'
                 ? 'Antwort speichern, betroffene Abschnitte neu formulieren und die Übernahme prüfen. Anschließend können Sie die übernommene Version analysieren und den neuen Architekturvorschlag vergleichen.'
                 : 'Save an answer, reword the affected sections and review adoption. Then analyze the adopted version to compare the new architecture proposal.'));
@@ -295,8 +305,8 @@
                 const draftKey='statement:'+s.id;
                 trackDraft(draftKey,[edit],()=>({text:edit.value}),draft=>{edit.value=draft.text;});
                 if(drafts.has(draftKey))statements.open=true;
-                item.append(button(t('edit'),()=>update('statements/'+s.id,{action:'EDIT',text:edit.value,rationale:rationale()},draftKey)));
-                if(s.reviewState!=='REJECTED')item.append(button(t('reject'),()=>update('statements/'+s.id,{action:'REJECT',rationale:rationale()}),'btn btn-sm btn-outline-danger ms-2'));
+                item.append(button(t('edit'),()=>saveRevision('statements/'+s.id,{action:'EDIT',text:edit.value,rationale:rationale()},draftKey)));
+                if(s.reviewState!=='REJECTED')item.append(button(t('reject'),()=>saveRevision('statements/'+s.id,{action:'REJECT',rationale:rationale()}),'btn btn-sm btn-outline-danger ms-2'));
             }
             statements.append(item);
         });host.append(statements);
@@ -344,6 +354,7 @@
             otherText:other?.value ?? '',
             rationale:reason.value
         });
+        const recorded = readDraft();
         trackDraft(draftKey,answerInputs.concat(reason),readDraft,draft=>{
             inputs.forEach(input=>{
                 if(choice)input.checked=draft.values.includes(input.value);
@@ -371,10 +382,18 @@
             if(other?.required && !other.reportValidity()){announce(t('otherRequired'));return;}
             const {otherText,...body}=readDraft();
             if(other?.required)body.otherText=otherText;
-            return update('answers',{questionId:q.id,action:'ANSWER',...body},draftKey);
+            return saveRevision('answers',{questionId:q.id,action:'ANSWER',...body},draftKey);
         });
         answer.disabled=!applicable(q);controls.append(answer);
-        ['DEFER','NOT_APPLICABLE'].forEach(action=>controls.append(button(t(action==='DEFER'?'defer':'na'),()=>update('answers',{questionId:q.id,action,values:[],rationale:reason.value}))));answerHost.append(controls);
+        ['DEFER','NOT_APPLICABLE'].forEach(action=>controls.append(button(t(action==='DEFER'?'defer':'na'),()=>{
+            // These decisions submit the rationale only. Keep any unsent wording as a draft.
+            const current = readDraft();
+            const onlyRationale = current.otherText === recorded.otherText
+                && JSON.stringify(current.values) === JSON.stringify(recorded.values);
+            return saveRevision('answers', {questionId:q.id, action, values:[], rationale:reason.value},
+                onlyRationale ? draftKey : undefined);
+        })));
+        answerHost.append(controls);
         if(schema.applicability?.length)answerHost.append(el('p',t('applicable')+': '+schema.applicability.map(c=>c.questionId+' = '+c.anyOf.join(' / ')).join('; ')+(applicable(q)?'':' — '+t('unavailable')),'small'));
         const history=el('details');history.append(el('summary',t('history')));offer.currentRevision.answers.filter(a=>refs(q).includes(a.questionId)).forEach(a=>history.append(el('p',a.author+' · '+a.occurredAt+' · '+t(a.state)+' · '+a.values.join(', ')+' '+(a.otherText || '')+' — '+a.rationale)));box.append(history);return box;
     }
@@ -576,8 +595,10 @@
         await refreshProgress();
         if(offer.id!==selected || generation!==readGeneration)return;
         if(runs.length)target.append(el('p',t('retryHint'),'small'));
-        if(runs.some(activeRun)){announce(t('working'));timer=setTimeout(()=>perform(refreshRuns),1500);}
+        const running = runs.some(activeRun);
+        if(running){announce(t('working'));timer=setTimeout(()=>perform(refreshRuns),1500);}
         else announce(t('state')+(hasDrafts()?' '+t('dirty'):''));
+        return running;
     }
     async function start() {
         document.getElementById('reformulationHeading').textContent=t('heading');announce(t('loading'));
@@ -592,6 +613,34 @@
             return api.createReformulation(project,requirement,{sourceVersionId:snapshot.requirementVersionId,snapshotId:snapshot.id});
         });});
         start.replaceChildren(field(t('snapshot'),select),create);
+        if (new URLSearchParams(location.search).get('clarify') === 'architecture' && requested && select.value === requested) {
+            const version = snapshots.find(snapshot => snapshot.id === requested).requirementVersionId;
+            const available = window.TaxonomyRequirementDetail?.architectureQuestionsFor?.(requested, version);
+            if (available === true) {
+                const action = el('button', lang === 'de' ? 'Gespeicherte Architekturfragen beantworten' : 'Answer saved architecture questions',
+                    'btn btn-primary');
+                action.type = 'button';
+                action.id = 'architectureClarification';
+                action.dataset.clarifySnapshot = requested;
+                action.dataset.sourceVersion = version;
+                action.dataset.architectureReview = 'true';
+                start.prepend(action);
+                const updateAction = () => {
+                    action.hidden = select.value !== requested
+                        || window.TaxonomyRequirementDetail.architectureQuestionsFor(requested, version) !== true;
+                };
+                select.addEventListener('change', updateAction);
+                document.addEventListener('taxonomy:entity-context-changed', () => queueMicrotask(updateAction));
+                if (location.hash === '#reformulationOffers' && (document.activeElement === document.body || document.activeElement === section)) {
+                    action.focus();
+                }
+            } else if (available === false) {
+                const hint = el('p', lang === 'de' ? 'Dieser Stand enthält keine offenen Architekturfragen.'
+                    : 'This snapshot has no open architecture questions.', 'small mb-0');
+                start.append(hint);
+                select.addEventListener('change', () => { hint.hidden = select.value !== requested; });
+            }
+        }
         if(!snapshots.length) {
             select.disabled=true;create.disabled=true;
             const hint=el('p',t('noSnapshot'),'small text-body-secondary mb-0');
@@ -631,7 +680,8 @@
         });
         return initialized;
     }
-    if(new URLSearchParams(location.search).get('proposal') || typeof window.IntersectionObserver!=='function')ensureStarted();
+    if(new URLSearchParams(location.search).get('proposal') || new URLSearchParams(location.search).get('clarify') === 'architecture'
+            || typeof window.IntersectionObserver!=='function')ensureStarted();
     else (async()=>{
         // Observe the populated detail layout, not its temporarily empty placeholders.
         if(window.TaxonomyRequirementDetail?.whenReady)await window.TaxonomyRequirementDetail.whenReady();
@@ -649,14 +699,27 @@
             await window.TaxonomyRequirementDetail.whenReady();
             if (!button.isConnected) return;
             const snapshotId = button.dataset.clarifySnapshot;
-            if (offer?.baseline.snapshotId !== snapshotId
-                    || offer.baseline.frozenContext?.questionSource !== 'ANALYSIS_SNAPSHOT') {
-                await transition(() => api.createReformulation(project, requirement, {
-                    snapshotId, sourceVersionId: Number(button.dataset.sourceVersion), includeAnalysisQuestions: true
-                }));
+            const architecture = button.dataset.architectureReview === 'true';
+            const questionSource = architecture ? 'ARCHITECTURE_REVIEW' : 'ANALYSIS_SNAPSHOT';
+            const sourceVersionId = Number(button.dataset.sourceVersion);
+            const matches = candidate => candidate?.baseline?.snapshotId === snapshotId
+                && candidate.baseline.sourceVersionId === sourceVersionId
+                && candidate.baseline.frozenContext?.questionSource === questionSource;
+            if (architecture && (button.hidden || window.TaxonomyRequirementDetail.architectureQuestionsFor(snapshotId, sourceVersionId) !== true))
+                throw new Error(t('statusMismatch'));
+            if (!matches(offer)) {
+                await transition(async () => {
+                    const next = await api.createReformulation(project, requirement, {
+                        snapshotId, sourceVersionId,
+                        ...(architecture ? {includeArchitectureQuestions: true} : {includeAnalysisQuestions: true})
+                    });
+                    if (!matches(next)) throw new Error(t('statusMismatch'));
+                    return next;
+                });
             }
-            if (!button.isConnected) return;
+            if (!button.isConnected || button.hidden || !matches(offer)) return;
             changeView('questions', true);
+            host.querySelector('[data-panel="questions"]').scrollIntoView?.({block:'start'});
             announce(t('questions') + (hasDrafts() ? ' ' + t('dirty') : ''));
             const url = new URL(location.href);
             url.searchParams.set('proposal', offer.id);

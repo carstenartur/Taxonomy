@@ -225,6 +225,19 @@ und die [Prüfgrenzen](../testing/requirement-reformulation.md). Technische Play
 Wiederanlauf- und Exporttests belegen keine allgemeine Sprachqualität realer Modelle.
 
 <a id="analysis-scope-and-progress"></a>
+### Gespeicherte Architekturfragen beantworten
+
+Öffnen Sie in der Architekturwerkbank den Fachentwurf und wählen Sie **Ablauf in der Anforderung klären**.
+Auf der Anforderungsseite führt **Gespeicherte Architekturfragen beantworten** zu den offenen
+Entwurfsentscheidungen genau dieses Analysestands. Prüfen Sie die Fundstelle, bevor Sie eine
+Antwort speichern. Fehlt die Entscheidungsgrundlage, wählen Sie **Noch offen / zurückstellen**
+und geben Sie einen Grund an. Beim erneuten Öffnen desselben Stands sind diese Angaben erhalten.
+
+Für Fragen zur Anforderung gibt es einen eigenen Fragebogen. Das Öffnen und Speichern der
+Architekturfragen benötigt keinen Modellaufruf. Eine Neuformulierung starten Sie nach dem
+Speichern ausdrücklich. Auch bei einer späteren Übernahme bleibt der ursprüngliche
+Analysestand erhalten. Eine neue Analyse prüft die geänderte Fassung.
+
 ## Analyseumfang wählen und offene Arbeit verstehen
 
 Bei automatischer Analyse und Copilot können Sie Taxonomiewurzeln auswählen und

@@ -6,12 +6,73 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PdfSectionPaginationTest {
+    @Test
+    void threeLineDecisionCannotLeaveASingleLineOnTheNextPage() throws Exception {
+        try (var doc = new PDDocument();
+             var paper = new PdfReportLayout(doc, PdfDiagramText.loadFont(doc, false), PdfDiagramText.loadFont(doc, true),
+                     DiagramLanguage.GERMAN, "QA", ExportTheme.defaults())) {
+            paper.newPage();
+            paper.body("Vorherige Entscheidung");
+            paper.space(paper.remaining() - 34);
+            paper.body("Freigabe\nBedingung\nVerantwortung");
+            paper.numberPages();
+            var reader = new PDFTextStripper();
+            reader.setStartPage(2);
+            assertThat(reader.getText(doc)).contains("Freigabe", "Bedingung", "Verantwortung");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"GERMAN, (Fortsetzung)", "ENGLISH, (continued)"})
+    void repeatedLongHeadingsKeepIdentifierAndMarkerInsideThePrintMargins(DiagramLanguage language, String marker) throws Exception {
+        String heading = "S23 " + "Long functional step with recorded source and condition ".repeat(5) + "terminal word";
+        String identifier = "E31 " + "Long evidence record identifier ".repeat(8);
+        byte[] bytes;
+        try (var doc = new PDDocument(); var out = new ByteArrayOutputStream();
+             var paper = new PdfReportLayout(doc, PdfDiagramText.loadFont(doc, false), PdfDiagramText.loadFont(doc, true),
+                     language, "QA", ExportTheme.defaults())) {
+            paper.newPage();
+            paper.section(heading, false);
+            paper.body("Source detail on the first page");
+            paper.newPage();
+            paper.body("Source detail on the second page");
+            paper.entry("Evidence", identifier, null);
+            paper.newPage();
+            paper.body("Source detail on the third page");
+            paper.numberPages();
+            doc.save(out);
+            bytes = out.toByteArray();
+        }
+        try (var doc = Loader.loadPDF(bytes)) {
+            var reader = new PDFTextStripper() {
+                @Override protected void writeString(String text, java.util.List<org.apache.pdfbox.text.TextPosition> positions)
+                        throws java.io.IOException {
+                    for (var glyph : positions) {
+                        assertThat(glyph.getXDirAdj() + glyph.getWidthDirAdj())
+                                .as("Right print margin for %s", text).isLessThanOrEqualTo(PdfReportLayout.RIGHT + .25f);
+                    }
+                    super.writeString(text, positions);
+                }
+            };
+            assertThat(doc.getNumberOfPages()).isEqualTo(3);
+            reader.setEndPage(1);
+            assertThat(reader.getText(doc).replaceAll("\\s+", " ")).contains(heading, "Source detail on the first page").doesNotContain(marker);
+            for (int page = 2; page <= 3; page++) {
+                reader.setStartPage(page);
+                reader.setEndPage(page);
+                assertThat(reader.getText(doc)).contains(page == 2 ? "S23" : "E31", marker,
+                        page == 2 ? "Source detail on the second page" : "Source detail on the third page");
+            }
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"120, 2", "360, 1"})
     void sectionAndBookmarkShareThePageWhereTheFirstRelationshipStarts(int available, int expectedPage) throws Exception {
