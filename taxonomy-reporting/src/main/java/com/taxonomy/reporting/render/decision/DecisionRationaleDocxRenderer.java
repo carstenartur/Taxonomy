@@ -571,7 +571,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             DecisionChapter chapter = report.chapters().get(chapterIndex);
             addChapterHeading(document, chapter, labels);
             if (chapter.parentDescription() != null && !chapter.parentDescription().isBlank()) {
-                addBodyParagraph(document, chapter.parentDescription(), true);
+                addCatalogueDescription(document, chapter.parentDescription());
             }
 
             var writer = new WordDocumentWriter(document, labels);
@@ -733,7 +733,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             styleDataRow(row, fill);
             rowNumber++;
         }
-        tableWidths(table, 7, 30, 12, 14, 23, 14);
+        tableWidths(table, 7, 26, 12, 16, 23, 16);
         reasons.render(document, labels);
     }
 
@@ -828,6 +828,22 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         run.setFontFamily(FONT);
         run.setFontSize(13);
         run.setColor(NAVY);
+    }
+
+    private void addCatalogueDescription(XWPFDocument document, String text) {
+        int firstParagraph = document.getParagraphs().size();
+        CatalogueReportText.write(text, () -> {
+            XWPFParagraph paragraph = document.createParagraph();
+            paragraph.setSpacingAfter(110);
+            setLineSpacing(paragraph, 1.08);
+            return paragraph;
+        }, 9);
+        for (var paragraph : document.getParagraphs().subList(firstParagraph, document.getParagraphs().size())) {
+            for (var run : paragraph.getRuns()) {
+                if (run.getFontFamily() == null) run.setFontFamily(FONT);
+                run.setColor(MUTED);
+            }
+        }
     }
 
     private void addBodyParagraph(XWPFDocument document, String text, boolean muted) {
