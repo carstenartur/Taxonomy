@@ -206,7 +206,12 @@
                 normalized.sourceOrder = Number.isFinite(node.sourceOrder) ? node.sourceOrder : Infinity;
                 normalized.context = node.retrievalProvenance === 'PREPARED_RELATION';
                 normalized.anchor = normalized.localMatchScore !== null && !normalized.context;
-            } else normalized.relevance = node.relevanceUnrecorded ? null : clamp(safeNumber(node.relevance, 0), 0, 1);
+            } else {
+                const proposed = node.origin === 'FRAGMENT_PROPOSAL';
+                if (proposed) normalized.proposalLabel = t('node.origin.fragment.proposal');
+                normalized.relevance = node.relevanceUnrecorded || proposed
+                    ? null : clamp(safeNumber(node.relevance, 0), 0, 1);
+            }
             normalized.searchText = [normalized.id, normalized.title, normalized.sheetLabel].join(' ');
             if (normalized.responsibleUnit) normalized.searchText += ' ' + normalized.responsibleUnit.name;
             byId.set(id, normalized);
@@ -253,8 +258,10 @@
                 value.bidirectional = edge.bidirectional === true;
                 value.previewEvidence = Array.isArray(edge.previewEvidence) ? edge.previewEvidence : [];
             } else {
-                value.relevance = edge.relevanceUnrecorded ? null : clamp(safeNumber(edge.propagatedRelevance, edge.relevance || 0), 0, 1);
-                value.includedBecause = String(edge.includedBecause || edge.derivationReason || '');
+                const proposed = edge.origin === 'FRAGMENT_PROPOSAL';
+                if (proposed) value.proposalLabel = t('relation.origin.fragment.proposal');
+                value.relevance = edge.relevanceUnrecorded || proposed ? null : clamp(safeNumber(edge.propagatedRelevance, edge.relevance || 0), 0, 1);
+                value.includedBecause = String(edge.includedBecause || edge.presenceReason || edge.derivationReason || '');
             }
             normalized.push(value);
         });
@@ -490,12 +497,14 @@
                     appearance.tooltip = [node.id + ' — ' + node.title + responsibility, node.sheetLabel, local, assessment].join('\n');
                 } else {
                     var score = analysisPercent(node.relevance);
-                    var distance = node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop);
+                    var distance = node.proposalLabel || (node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
                     appearance.ariaLabel = (node.relevance === null ? [node.id, node.title, score, distance].join(', ')
                         : t('impactmap.aria.node', node.id, node.title, Math.round(node.relevance * 100), distance)) + responsibility;
                     appearance.score = (node.anchor ? '★ ' : '') + score;
-                    appearance.meta = distance + ' · ' + node.sheetLabel;
+                    if (node.relevance === null) appearance.scoreWidth = position.width / 2;
+                    appearance.meta = node.proposalLabel || distance + ' · ' + node.sheetLabel;
                     appearance.tooltip = node.id + ' — ' + node.title + responsibility + '\n' + node.sheetLabel + '\n' + score + '\n'
+                        + (node.proposalLabel ? node.proposalLabel + '\n' : '')
                         + (node.includedBecause || '') + (node.hotspotReason ? '\n' + t('impactmap.hotspot') + ': ' + node.hotspotReason : '');
                 }
                 return Object.assign({}, node, appearance);
@@ -504,7 +513,7 @@
                 var source = layout.positions.get(edge.source), target = layout.positions.get(edge.target);
                 var type = slots ? previewType(edge) : edge.type;
                 var kinds = slots ? edgeKinds(edge) : [];
-                var origin = kinds.map(function (kind) { return t(previewKinds[kind]); }).join(' · ');
+                var origin = edge.proposalLabel || kinds.map(function (kind) { return t(previewKinds[kind]); }).join(' · ');
                 var direction = t(edge.bidirectional ? 'analysis.preview.graphBidirectional' : 'impactmap.aria.relationship', type, edge.source, edge.target);
                 var lane = lanes.get(edge.id) || 0;
                 var route = diagramApi.edgeLayout(source, target, lane, captionWidth(type));
@@ -521,7 +530,8 @@
                     path: route.path, color: palette.relation(edge.type),
                     ariaLabel: direction + (origin ? ', ' + origin : ''),
                     tooltip: edge.source + directionArrow(edge) + edge.target + '\n' + [type, origin, edge.includedBecause].filter(Boolean).join('\n'),
-                    label: type, labelX: dense ? route.labelX : (source.x + source.width / 2 + target.x + target.width / 2) / 2,
+                    label: edge.proposalLabel ? type + ' ?' : type,
+                    labelX: dense ? route.labelX : (source.x + source.width / 2 + target.x + target.width / 2) / 2,
                     labelY: dense ? (caption ? caption.y : route.labelY) : (source.y + source.height / 2 + target.y + target.height / 2) / 2 - 5,
                     showLabel: !dense || Boolean(caption)
                 });
@@ -833,7 +843,8 @@
                 }
             } else {
                 appendDetailPair(list, t('impactmap.relevance'), analysisPercent(node.relevance));
-                appendDetailPair(list, t('impactmap.distance'), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
+                if (node.proposalLabel) appendDetailPair(list, t('archview.col.origin'), node.proposalLabel);
+                else appendDetailPair(list, t('impactmap.distance'), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
                 appendDetailPair(list, t('impactmap.reason'), node.includedBecause || node.hotspotReason || '—');
             }
             if (node.catalogueOrigin) {
@@ -984,6 +995,7 @@
                 appendDetailPair(list, t('impactmap.explorer.propagatedRelevance'), explorerPercent(edge.propagatedRelevance));
                 appendDetailPair(list, t('impactmap.distance'), explorerDistance(edge.hop));
             } else if (!preview) {
+                if (edge.proposalLabel) appendDetailPair(list, t('archview.col.origin'), edge.proposalLabel);
                 appendDetailPair(list, t('impactmap.relevance'), analysisPercent(edge.relevance));
                 appendDetailPair(list, t('impactmap.reason'), edge.includedBecause || '—');
             }
@@ -1054,7 +1066,7 @@
                 var label;
                 if (explorer) label = [node.id, node.title, explorerOrigin(node), explorerDistance(node.hop), explorerPercent(node.relevance)].filter(Boolean).join(' · ');
                 else if (preview) label = [node.id, node.title, localCaption(node), assessmentCaption(node)].join(' · ');
-                else label = analysisPercent(node.relevance) + ' · ' + node.id + ' · ' + node.title;
+                else label = (node.proposalLabel || analysisPercent(node.relevance)) + ' · ' + node.id + ' · ' + node.title;
                 return [node.id, label];
             });
             var listKey = JSON.stringify(choices);

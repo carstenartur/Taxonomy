@@ -935,6 +935,23 @@ test('result inventory counts unique draft edges and nodes without connections, 
     f.monitor.stop();
 });
 
+test('fragment proposals count once and remain distinct from AI proposals', async () => {
+    const f = fixture(async () => response(snapshot()), 'workspace-a', true);
+    f.document.documentElement.lang = 'de';
+    const fragment = {sourceCode: 'A', targetCode: 'B', relationType: 'USES',
+        origin: 'FRAGMENT_PROPOSAL', requirementEvidence: [{}]};
+    f.statistics({currentArchView: {
+        includedElements: [{nodeCode: 'A'}, {nodeCode: 'B'}],
+        includedRelationships: [fragment, {...fragment}, {...fragment, targetCode: 'omitted'},
+            {sourceCode: 'B', targetCode: 'A', relationType: 'USES', origin: 'LLM_SUPPORTED'}]
+    }});
+    await new Promise(resolve => setImmediate(resolve));
+    const line = f.elements.get('taxonomyResultStatistics');
+    assert.match(line.textContent, /Eindeutige Beziehungen: 2 · davon KI-Vorschläge: 1 · Bausteinvorschläge: 1/);
+    assert.match(line.textContent, /Fachliche Bestätigung: nicht aufgezeichnet/);
+    f.monitor.stop();
+});
+
 test('German result inventory retains isolated nodes when the architecture has no relationships', async () => {
     const f = fixture(async () => response(snapshot()), 'workspace-a', true);
     f.document.documentElement.lang = 'de';

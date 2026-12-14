@@ -10,8 +10,12 @@
         return String(Number(percentage.toFixed(6)));
     }
 
-    function nodeRelevanceText(node, translate) {
-        return node.missingMeasurements?.relevance ? translate('workbench.ui.unrecorded') : relevanceText(node.relevance) + '%';
+    function relevanceMissing(node, evidence) {
+        return evidence?.origin === 'FRAGMENT_PROPOSAL' || node.missingMeasurements?.relevance;
+    }
+
+    function nodeRelevanceText(node, evidence, translate) {
+        return relevanceMissing(node, evidence) ? translate('workbench.ui.unrecorded') : relevanceText(node.relevance) + '%';
     }
 
     function computeHopDistances(scene) {
@@ -48,6 +52,15 @@
 
     function nodeOriginLabel(origin, t) {
         return t('node.origin.' + origin.toLowerCase().replace(/_/g, '.'));
+    }
+
+    function relationSignature(edge) {
+        return edge.sourceId + '|' + edge.targetId + '|' + edge.relationType;
+    }
+
+    function fragmentReason(edge, recorded) {
+        return [edge.metadata?.presenceReason || recorded?.presenceReason, edge.metadata?.derivationReason]
+            .filter(Boolean).join('\n') || edge.metadata?.includedBecause;
     }
 
     function nodeEvidenceRows(evidence, metadata, t) {
@@ -145,7 +158,7 @@
             else if (hops.has(node.id)) position = t('workbench.ui.hop', hops.get(node.id));
             const unit = node.responsibility && window.TaxonomyResponsibilityDisplay?.unit?.(node.responsibility);
             const responsibilityLabel = unit ? t('views.diagram.responsibleUnit', unit.name) : '';
-            const relevance = nodeRelevanceText(node, t);
+            const relevance = nodeRelevanceText(node, evidence, t);
             return Object.assign({}, node, {
                 layerKey: String(node.layer),
                 context: node.context === undefined ? !node.anchor : Boolean(node.context),
@@ -158,12 +171,12 @@
                     + (origin ? ' · ' + origin : '')
                     + (unit ? ' · ' + responsibilityLabel : ''),
                 score: (node.anchor ? '★ ' : '') + relevance,
-                scoreWidth: node.missingMeasurements?.relevance ? node.width / 2 : undefined,
+                scoreWidth: relevanceMissing(node, evidence) ? node.width / 2 : undefined,
                 scoreFill: common.rgba(textColor, textColor === '#ffffff' ? 0.18 : 0.12),
                 titleFontSize: 13,
                 titleLines: common.wrapLabel(node.label, 32, unit ? 1 : 2),
                 responsibleUnit: unit,
-                meta: position ? position + ' · ' + node.type : node.type,
+                meta: evidence?.origin === 'FRAGMENT_PROPOSAL' ? origin : (position ? position + ' · ' + node.type : node.type),
                 tooltip: node.id + ' — ' + node.label + '\n' + node.type + '\n' + relevance
                     + (unit ? '\n' + responsibilityLabel + '\n' + t('responsibility.source', unit.sourceId) : '')
                     + (origin ? '\n' + origin : '') + (reason ? '\n' + reason : '')
@@ -173,16 +186,21 @@
             nodes: nodes,
             hasAnchors: nodes.some(function (node) { return node.anchor; }),
             edges: edges.map(function (edge, index) {
+                const recorded = data.relations?.[relationSignature(edge)];
+                const proposal = (edge.metadata?.origin ?? recorded?.relationOrigin) === 'FRAGMENT_PROPOSAL';
+                const origin = proposal ? t('relation.origin.fragment.proposal') : '';
+                const reason = proposal && fragmentReason(edge, recorded);
                 return Object.assign({}, edge, {
                     id: edge.id || 'edge-' + index + '-' + edge.sourceId + '-' + edge.targetId,
                     source: edge.sourceId,
                     target: edge.targetId,
-                    score: edge.metadata?.relevanceUnrecorded ? t('workbench.ui.unrecorded') : relevanceText(edge.relevance) + '%',
+                    score: proposal || edge.metadata?.relevanceUnrecorded ? t('workbench.ui.unrecorded') : relevanceText(edge.relevance) + '%',
                     prefix: 'architecture',
                     color: palette.relation(edge.relationType),
-                    ariaLabel: t('workbench.ui.edgeLabel', edge.relationType, edge.sourceId, edge.targetId),
-                    tooltip: edge.sourceId + ' → ' + edge.targetId + '\n' + edge.relationType,
-                    label: edge.relationType
+                    ariaLabel: t('workbench.ui.edgeLabel', edge.relationType, edge.sourceId, edge.targetId)
+                        + (origin ? ' · ' + origin : ''),
+                    tooltip: [edge.sourceId + ' → ' + edge.targetId, edge.relationType, origin, reason].filter(Boolean).join('\n'),
+                    label: proposal ? edge.relationType + ' ?' : edge.relationType
                 });
             })
         });
@@ -430,10 +448,6 @@
         detailHint.classList.remove('d-none');
     }
 
-    function relationSignature(edge) {
-        return edge.sourceId + '|' + edge.targetId + '|' + edge.relationType;
-    }
-
     function renderNodeDetails(node) {
         const metadata = projection.elements[node.id] || {};
         const evidence = projection.nodeEvidence?.[node.id];
@@ -442,8 +456,8 @@
             [t('workbench.ui.detail.element'), node.id],
             [t('workbench.ui.detail.title'), node.label],
             [t('workbench.ui.detail.layer'), node.type],
-            [t('workbench.ui.detail.relevance'), nodeRelevanceText(node, t)],
-            [t('workbench.ui.detail.direct_score'), node.missingMeasurements?.relevance ? t('workbench.ui.unrecorded') : metadata.directScore],
+            [t('workbench.ui.detail.relevance'), nodeRelevanceText(node, evidence, t)],
+            [t('workbench.ui.detail.direct_score'), relevanceMissing(node, evidence) ? t('workbench.ui.unrecorded') : metadata.directScore],
             [t('workbench.ui.detail.anchor'), node.anchor ? t('ui.yes') : t('ui.no')],
             [t('workbench.ui.detail.origin'), evidence?.origin ? nodeOriginLabel(evidence.origin, t) : window.TaxonomyI18n.formatEnum(metadata.mappingOrigin)],
             [t('workbench.ui.detail.review'), window.TaxonomyI18n.formatEnum(metadata.reviewStatus)],
@@ -472,7 +486,7 @@
 
     function renderEdgeDetails(edge) {
         const metadata = projection.relations[relationSignature(edge)] || {};
-        const origin = metadata.relationOrigin;
+        const origin = edge.metadata?.origin ?? metadata.relationOrigin;
         const originKey = 'relation.origin.' + String(origin || '').toLowerCase().replace(/_/g, '.');
         const translatedOrigin = t(originKey);
         const rows = [
@@ -538,7 +552,8 @@
             });
         }
         const allDisplayed = displayed > 0 && displayed === witnesses.length;
-        if (!allDisplayed) rows.push([t('workbench.ui.detail.reason'), metadata.presenceReason]);
+        if (!allDisplayed) rows.push([t('workbench.ui.detail.reason'),
+            origin === 'FRAGMENT_PROPOSAL' ? fragmentReason(edge, metadata) : metadata.presenceReason]);
         rows.push([t('workbench.ui.detail.decision'), metadata.decisionComment]);
         detailRows(rows);
         // Keep the complete stored description available, including older and catalogue-specific evidence.

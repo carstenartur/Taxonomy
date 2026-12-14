@@ -36,6 +36,28 @@ function visible(data, state) {
         showContext: true, ...state }) };
 }
 
+test('fragment proposals in a frozen scene retain their conditions without claiming a score or confirmation', () => {
+    const data = projection([node('A', {relevance: 0}), node('B', {relevance: 0})], [
+        {sourceId: 'A', targetId: 'B', relationType: 'USES', relevance: 0,
+            metadata: {origin: 'FRAGMENT_PROPOSAL', presenceReason: 'Check the tenant boundary.', derivationReason: 'Shared service.'}}
+    ]);
+    data.nodeEvidence = {A: {origin: 'FRAGMENT_PROPOSAL', rationale: 'Check the service role.'}};
+    const before = JSON.stringify(data);
+    const scene = snapshot.prepareScene(data);
+    const [proposal, recorded] = scene.nodes;
+    assert.equal(proposal.meta, 'node.origin.fragment.proposal');
+    assert.match(proposal.ariaLabel, /node\.origin\.fragment\.proposal/);
+    assert.match(proposal.tooltip, /Check the service role/);
+    assert.equal(proposal.score, 'workbench.ui.unrecorded');
+    assert.equal(recorded.score, '0%');
+    const [edge] = scene.edges;
+    assert.equal(edge.label, 'USES ?');
+    assert.match(edge.ariaLabel, /relation\.origin\.fragment\.proposal/);
+    assert.match(edge.tooltip, /Check the tenant boundary\.\nShared service\./);
+    assert.equal(edge.score, 'workbench.ui.unrecorded');
+    assert.equal(JSON.stringify(data), before);
+});
+
 test('conditional node details preserve their quoted role and condition independently of an action', () => {
     const data = projection([node('reader'), node('isolated')]);
     data.elements.reader = { mappingOrigin: 'PROPAGATED', presenceReason: 'Historical flattened summary.',
