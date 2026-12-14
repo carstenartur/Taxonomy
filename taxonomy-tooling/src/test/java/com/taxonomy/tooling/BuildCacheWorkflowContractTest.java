@@ -18,6 +18,34 @@ class BuildCacheWorkflowContractTest {
         assertThat(docker).doesNotContain("--mount=type=cache,target=/root/.m2/repository");
         assertThat(docker).contains("./mvnw -q -DskipTests package");
     }
+    @Test void dockerWrapperBootstrapPrecedesDescriptorsAndPropagatesFailure(@TempDir Path fixture) throws Exception {
+        String docker = Files.readString(root().resolve("Dockerfile"));
+        int start = docker.indexOf("RUN MVNW_VERBOSE=true ./mvnw -B -ntp --version");
+        assertThat(start).as("the pinned wrapper has a required bootstrap layer").isPositive();
+        assertThat(start).isGreaterThan(docker.indexOf("RUN chmod +x mvnw"));
+        assertThat(start).isLessThan(docker.indexOf("COPY pom.xml"));
+        String command = docker.substring(start + "RUN ".length(), docker.indexOf("\n\n", start));
+        Path wrapper = Files.writeString(fixture.resolve("mvnw"), """
+                #!/bin/sh
+                printf '%s\\n' "$*" >> calls
+                printf '%s\\n' "$MVNW_VERBOSE" >> verbosity
+                exit "$WRAPPER_BOOTSTRAP_EXIT"
+                """);
+        assertThat(wrapper.toFile().setExecutable(true)).isTrue();
+
+        for (int code : List.of(0, 23)) {
+            Files.deleteIfExists(fixture.resolve("calls"));
+            Files.deleteIfExists(fixture.resolve("verbosity"));
+            ProcessBuilder process = new ProcessBuilder("sh", "-c", command).directory(fixture.toFile());
+            process.environment().put("WRAPPER_BOOTSTRAP_EXIT", Integer.toString(code));
+            process.redirectErrorStream(true).redirectOutput(fixture.resolve("log").toFile());
+            Process bootstrap = process.start();
+            assertThat(bootstrap.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(bootstrap.exitValue()).as("wrapper exit %s must propagate", code).isEqualTo(code);
+            assertThat(Files.readAllLines(fixture.resolve("calls"))).containsExactly("-B -ntp --version");
+            assertThat(Files.readAllLines(fixture.resolve("verbosity"))).containsExactly("true");
+        }
+    }
     @Test void dockerDependencySeedKeepsArtifactsWithoutCachingFailedLookups(@TempDir Path fixture) throws Exception {
         String docker = Files.readString(root().resolve("Dockerfile"));
         int start = docker.indexOf("RUN ./mvnw -B -ntp org.apache.maven.plugins:maven-dependency-plugin:");
