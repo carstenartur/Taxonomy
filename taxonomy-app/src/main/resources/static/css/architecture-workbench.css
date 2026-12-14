@@ -803,6 +803,13 @@
 .functional-links li > * { margin-inline-end: .5rem; margin-block-end: .25rem; }
 .functional-design mark:focus { outline: 2px solid var(--workbench-focus); }
 @media screen {
+    /* A narrow workbench can share a wide viewport with the diagram details. */
+    #functionalStepDetail { container: functional-step / inline-size; }
+    @container functional-step (max-width: 40rem) {
+        .functional-fields { grid-template-columns: minmax(0, 1fr); row-gap: .15rem; }
+        .functional-fields dt:not(:first-child) { margin-block-start: .5rem; }
+    }
+
     /* Fullscreen is for the diagram. A narrow, expanded design would push the
        toolbar beyond the viewport. Keep its selection and disclosure state for exit. */
     .architecture-snapshot-surface .architecture-workbench:fullscreen > .functional-design { display: none; }

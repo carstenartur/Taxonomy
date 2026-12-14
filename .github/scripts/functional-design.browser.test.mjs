@@ -6,6 +6,32 @@ import {chromium} from 'playwright';
 
 const resources = resolve(process.env.TAXONOMY_TEST_RESOURCE_ROOT || 'taxonomy-app/src/main/resources');
 
+async function checkFieldLayout(detail, stacked) {
+    const fields = await detail.locator('.functional-fields dt').evaluateAll(labels => labels.map(label => {
+        const value = label.nextElementSibling;
+        const term = label.getBoundingClientRect();
+        const description = value.getBoundingClientRect();
+        // A label can wrap at spaces. A single word must stay on one line.
+        const broken = [];
+        for (const word of label.textContent.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(label.firstChild, word.index);
+            range.setEnd(label.firstChild, word.index + word[0].length);
+            if (range.getClientRects().length !== 1) broken.push(word[0]);
+        }
+        return {label:label.textContent, broken,
+            fits:label.scrollWidth <= label.clientWidth && value.scrollWidth <= value.clientWidth,
+            below:description.top >= term.bottom && Math.abs(description.left - term.left) < 1,
+            beside:description.left >= term.right && Math.abs(description.top - term.top) < 1};
+    }));
+    assert.ok(fields.length >= 6, 'step detail must contain the translated fields');
+    for (const field of fields) {
+        assert.deepEqual(field.broken, [], field.label + ' must not split within a word');
+        assert.ok(field.fits, field.label + ' and its value must fit their cells');
+        assert.ok(stacked ? field.below : field.beside, 'unexpected field layout for ' + field.label);
+    }
+}
+
 for (const [locale, width] of [['de', 390], ['en', 1366]]) {
     test('saved design reaches exact passages, counterpart, cited component and clarification · ' + locale, async () => {
         const browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE, headless:true,
@@ -48,7 +74,8 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
                     scene:{nodes:[{id:'C-1', label:'Signing'}, {id:'C-2', label:'Generic'}]},
                     functionalDesign:{status:'PARTIAL', steps:[
                         {id:'S1', actor:'clerk', role:'Sender', action:'Sign', object:'record', outputState:'signed', kind:'FUNCTION', derivation:{origin:'MODEL'}, source:source[0]},
-                        {id:'S2', actor:'office', role:'Recipient', action:'Receive', object:'record', inputState:'signed', kind:'FUNCTION', source:source[1]}],
+                        {id:'S2', actor:'office', role:'Recipient', action:'Receive', object:'record', inputState:'signed',
+                            condition:'Signature reference ' + 'a'.repeat(64), kind:'FUNCTION', source:source[1]}],
                     transfers:[{fromStep:'S1', toStep:'S2', object:'record', state:'signed', derivation:{origin:'STATE_MATCH'}, source:source[1]}],
                     gaps:['Responsibility for archiving is open.'], unassessedSources:[source[2]]}};
                 const panel = document.getElementById('functionalDesign');
@@ -61,6 +88,7 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
             const buttons = page.locator('#functionalStepDetail');
             assert.match(await buttons.textContent(), /Sprachmodell|Language model/);
             assert.match(await buttons.textContent(), /Zustandsabgleich|unique state match/);
+            await checkFieldLayout(buttons, width === 390);
             let show = buttons.getByRole('button', {name:locale === 'de' ? 'Originalstelle anzeigen' : 'Show original passage'});
             await show.first().focus();
             await page.keyboard.press('Enter');
@@ -70,6 +98,13 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
             await buttons.getByRole('button', {name:/Recipient · Receive/}).click();
             assert.equal(await page.locator('#functionalStep').inputValue(), 'S2');
             assert.equal(await page.locator('h3:focus').textContent(), 'Receive');
+            await checkFieldLayout(buttons, width === 390);
+            if (width === 1366) {
+                await buttons.evaluate(el => el.style.maxWidth = '330px');
+                await checkFieldLayout(buttons, true);
+                await buttons.evaluate(el => el.style.removeProperty('max-width'));
+                await checkFieldLayout(buttons, false);
+            }
             await buttons.getByRole('button', {name:/Sender · Sign/}).click();
             assert.equal(await buttons.getByRole('button', {name:/C-2/}).count(), 0, 'ambiguous repeated text must not assign a component');
             await buttons.getByRole('button', {name:/C-1/}).click();
