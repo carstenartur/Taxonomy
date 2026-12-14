@@ -83,6 +83,9 @@ public final class RelationSearchProtocol {
             """;
     private static final String SOURCES_TASK = PromptTemplateService.shippedTemplate("relation-sources");
     private static final String NAVIGATE_TASK = PromptTemplateService.shippedTemplate("relation-navigate");
+    // Candidate review is a closed set of endpoints, even when an endpoint has catalogue children.
+    private static final String CANDIDATE_NAVIGATION = CompactRelationInstructions.compactNavigation()
+            .replaceFirst("(?m)^DESCEND:.*$", "No descent. If too broad, use UNRESOLVED.");
     private static final String VERIFY_TASK = PromptTemplateService.shippedTemplate("relation-verify");
     private static final String PROMPT_POLICY_FINGERPRINT = "relation-functional-scope-v1="
             + AnalysisCheckpointSession.digest(PREAMBLE, FUNCTIONAL_SCOPE, SOURCES_TASK, NAVIGATE_TASK, VERIFY_TASK);
@@ -128,6 +131,8 @@ public final class RelationSearchProtocol {
         if (templates != null && templates.protectsBranchReview()) fingerprint += "/grounded-branch-budget-v1";
         if (templates != null && templates.correctsByPassage())
             fingerprint += "/source-passage-correction-v1=" + AnalysisCheckpointSession.digest(INVALID_QUOTE, PASSAGE_CORRECTION);
+        if (templates != null && Boolean.TRUE.equals(templates.closedCandidateReview()))
+            fingerprint += "/closed-candidate-review-v1=" + AnalysisCheckpointSession.digest(CANDIDATE_NAVIGATION);
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
     }
@@ -137,7 +142,21 @@ public final class RelationSearchProtocol {
     public record Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                             Boolean conditionalRootNavigation, Boolean compactInstructions,
                             Boolean functionalHandoffs, Boolean branchReview, Boolean resultSideSearch,
-                            Boolean groundedBranchBudget, Boolean externalHandoffReview, Boolean indexedSourceCorrection) {
+                            Boolean groundedBranchBudget, Boolean externalHandoffReview, Boolean indexedSourceCorrection,
+                            Boolean closedCandidateReview) {
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs,
+                         Boolean branchReview, Boolean resultSideSearch, Boolean groundedBranchBudget,
+                         Boolean externalHandoffReview, Boolean indexedSourceCorrection) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions,
+                    functionalHandoffs, branchReview, resultSideSearch, groundedBranchBudget, externalHandoffReview,
+                    indexedSourceCorrection, null);
+        }
+        Templates withoutClosedCandidateReview() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
+                    compactInstructions, functionalHandoffs, branchReview, resultSideSearch, groundedBranchBudget,
+                    externalHandoffReview, indexedSourceCorrection);
+        }
         public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                          Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs,
                          Boolean branchReview, Boolean resultSideSearch, Boolean groundedBranchBudget, Boolean externalHandoffReview) {
@@ -181,6 +200,8 @@ public final class RelationSearchProtocol {
                     compactInstructions, functionalHandoffs, branchReview);
         }
         public Templates {
+            if (Boolean.TRUE.equals(closedCandidateReview) && !Boolean.TRUE.equals(indexedSourceCorrection))
+                throw new IllegalArgumentException("Closed candidate review requires the current built-in templates");
             if (Boolean.TRUE.equals(indexedSourceCorrection) && (sources != null || verify != null
                     || !CompactRelationInstructions.compactNavigation().equals(navigate) || !Boolean.TRUE.equals(questionOwnership)
                     || !Boolean.TRUE.equals(compactInstructions) || !Boolean.TRUE.equals(externalHandoffReview)))
@@ -277,7 +298,7 @@ public final class RelationSearchProtocol {
                     .withCompactNavigationDefault().withFunctionalHandoffs(captured == null);
             return captured != null ? current : new Templates(current.sources, current.navigate, current.verify,
                     current.questionOwnership, current.conditionalRootNavigation, current.compactInstructions, current.functionalHandoffs,
-                    current.branchReview, current.resultSideSearch, current.groundedBranchBudget, current.externalHandoffReview, true);
+                    current.branchReview, current.resultSideSearch, current.groundedBranchBudget, current.externalHandoffReview, true, true);
         }
 
         static Templates capture(Map<String, String> effective) {
@@ -307,6 +328,11 @@ public final class RelationSearchProtocol {
     private final Templates templates;
     private final PreparedRelationGraph.Focus preparedFocus;
     private CandidateRetrievalPlan dutyReview;
+    private boolean closedCandidates;
+
+    void useCandidateReview(boolean candidateReview) {
+        closedCandidates = candidateReview && Boolean.TRUE.equals(templates.closedCandidateReview());
+    }
 
     void useDutyReview(CandidateRetrievalPlan plan) { dutyReview = plan; }
     private List<Node> flowCandidates = List.of();
@@ -782,7 +808,9 @@ public final class RelationSearchProtocol {
 
     private static Map<String, Object> targetDecisionSchema(JsonNode input, List<String> ids, Map<String, Object> quote,
                                                            boolean verify, boolean ownership, Map<String,Object> definitions) {
-        var outcomes = verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED") : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED");
+        boolean canDescend = !verify && input.path("canDescend").asBoolean(true);
+        var outcomes = verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED")
+                : canDescend ? List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED") : List.of("MATCH", "REJECT", "UNRESOLVED");
         // The prompt contains precisely the hypotheses for this offered batch, including on retry and frozen worker replay.
         Map<String, List<JsonNode>> conditioned = new LinkedHashMap<>();
         String counterpart = "INCOMING".equals(input.path("direction").asString()) ? "sourceCode" : "targetCode";
@@ -797,7 +825,7 @@ public final class RelationSearchProtocol {
         if (!ordinary.isEmpty()) addTargetVariants(variants, targetFields(ordinary, quote, verify, outcomes), outcomes, ownership, confirm);
         if (!conditioned.isEmpty()) {
             // Providers can reject or leave a conditioned candidate open without making a positive applicability claim.
-            var nonpositive = verify ? List.of("REJECT", "UNRESOLVED") : List.of("REJECT", "UNRESOLVED", "DESCEND");
+            var nonpositive = canDescend ? List.of("REJECT", "UNRESOLVED", "DESCEND") : List.of("REJECT", "UNRESOLVED");
             addTargetVariants(variants, targetFields(List.copyOf(conditioned.keySet()), quote, verify, nonpositive),
                     nonpositive, ownership, confirm);
             for (var entry : conditioned.entrySet()) {
@@ -1000,11 +1028,11 @@ public final class RelationSearchProtocol {
     private String currentDecisionPrompt(Query query, Map<String, String> errors) {
         int singletonBudget = dutyReview != null && dutyReview.compactsOversizeTargets()
                 && query.candidates().size() == 1 ? maxPromptCharacters : 0;
-        String prompt = decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget);
+        String prompt = decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget, false, closedCandidates);
         if (singletonBudget > 0 && dutyReview.boundedTargetPackets() && templates.usesCompactInstructions() && templates.ownsQuestions()) {
             int originalSize = requestCharacters(prompt);
             if (originalSize > singletonBudget) {
-                String packed = decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget, true);
+                String packed = decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext(), singletonBudget, true, closedCandidates);
                 if (requestCharacters(packed) < originalSize) prompt = packed;
             }
         }
@@ -1021,20 +1049,19 @@ public final class RelationSearchProtocol {
 
     private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
                                          PreparedRelationGraph.Focus focus, boolean boundedContext) {
-        return decisionPrompt(query, errors, templates, focus, boundedContext, 0);
-    }
-
-    private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
-                                         PreparedRelationGraph.Focus focus, boolean boundedContext, int singletonBudget) {
-        return decisionPrompt(query, errors, templates, focus, boundedContext, singletonBudget, false);
+        return decisionPrompt(query, errors, templates, focus, boundedContext, 0, false, false);
     }
 
     private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
                                          PreparedRelationGraph.Focus focus, boolean boundedContext, int singletonBudget,
-                                         boolean packedTarget) {
+                                         boolean packedTarget, boolean closedCandidates) {
         String task = query.phase() == Phase.VERIFY ? instruction(templates.verify(), VERIFY_TASK)
                 : instruction(templates.navigate(), NAVIGATE_TASK);
         Map<String, Object> input = new TreeMap<>();
+        if (closedCandidates && query.phase() == Phase.NAVIGATE) {
+            task = CANDIDATE_NAVIGATION;
+            input.put("canDescend", false);
+        }
         input.put("original", query.original()); input.put("contribution", promptContribution(query.contribution()));
         input.put("type", query.type()); input.put("direction", query.direction()); input.put("phase", query.phase());
         input.put("candidates", query.candidates().stream().map(node -> promptNode(node,
@@ -1148,6 +1175,8 @@ public final class RelationSearchProtocol {
                 copy.remove("handoffConfirmed"); core = copy;
             }
             var decision = parseDecision(query, id, core);
+            if (closedCandidates && decision.outcome() == Outcome.DESCEND)
+                invalid("No descent in candidate review. Use UNRESOLVED with a question if the target is too broad.");
             if (verifyHandoff) {
                 if (confirmation.asBoolean() && decision.outcome() != Outcome.VERIFIED)
                     invalid("Unverified transfer cannot be confirmed");

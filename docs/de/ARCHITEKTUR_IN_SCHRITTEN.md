@@ -48,6 +48,13 @@ Starten Sie die Kandidatenanalyse mit Beziehungen und Architektursicht.
 2. **Beziehung begründen.** Auch eine unvollständige Analyse kann technische Vorschläge enthalten. Für eine vorbereitete Verbindung müssen beide freigegebenen Katalogelemente im selben vorgeschlagenen Baustein belegt sein. Profil, Projektentscheidungen und Platzgrenzen gelten weiterhin. Fragen Sie bei `CR-1060 DEPENDS_ON CR-1080`, ob der Nachrichtendienst zur Zustellung Domänennamen auflösen muss. Bei festen IP-Adressen entfällt diese Begründung.
 3. **Lücken klären.** Prüfen Sie gesondert, wer was an wen übergibt. Wählen Sie unter **Analysen** das gespeicherte Ergebnis und **Analysefragen beantworten…**. Analysieren Sie eine geänderte Textversion erneut.
 
+### Zwei typische Fehlinterpretationen erkennen
+
+- „Der Entwurf muss den Freigabeweg darstellen.“ beschreibt eine Dokumentationspflicht. Der Entwurf erteilt keine Freigabe. Bei eindeutigen deutschen und englischen Formulierungen hält Taxonomy solche vom Modell erfundenen Arbeitsschritte und ihre Übergaben zurück. Die Passage bleibt für die Prüfung offen. Ergänzen Sie den tatsächlich zuständigen Akteur und den Gegenstand der Freigabe erst, wenn die Quelle beides hergibt.
+- In der Kandidatenprüfung steht die Auswahl fest. Ist ein Ziel zu allgemein, soll das Modell eine Rückfrage stellen. Die aktuelle Standardvorlage bietet hier keinen Abstieg zu weiteren Unterknoten an. Die reguläre Baumsuche kann weiterhin verfeinern. Für bestehende Prüfstände und eigene Vorlagen gilt das jeweils gespeicherte Protokoll.
+
+Öffnen Sie für einen Vergleich mit den neuen Regeln eine neue Analyse. Ein gespeicherter Stand behält seine ursprünglichen Entscheidungen. Ein Status `PARTIAL` kann trotz vollständiger Textbelege auf offene fachliche Fragen oder nicht geprüfte Beziehungen hinweisen.
+
 ## 5. Änderungen am Modell nachvollziehen
 
 1. Wählen Sie unter **Realisierung prüfen** das beitragende Projekt und die benötigten Architekturabhängigkeiten. Eine Bausteinzuordnung muss für genau diese Anforderung bestätigt sein. Abgelehnte Zuordnungen bleiben in der Historie. Ältere manuell angelegte Zuordnungen können ohne Prüfstatus zulässig sein.
