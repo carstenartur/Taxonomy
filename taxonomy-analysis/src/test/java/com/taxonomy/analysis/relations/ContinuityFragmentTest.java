@@ -224,6 +224,44 @@ class ContinuityFragmentTest {
                 .satisfies(r -> assertThat(r.evidence().exactText()).doesNotContain("keine"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "DNS and data storage are required for all archive applications.",
+            "DNS and data storage are required for all applications in the archive.",
+            "For all applications used by the archive, DNS and data storage are mandatory.",
+            "In the archive, DNS and data storage are required for all applications.",
+            "DNS und Datenhaltung sind für alle archivierten Anwendungen erforderlich.",
+            "DNS und Datenhaltung sind für alle Anwendungen des Archivs erforderlich.",
+            "Für alle Anwendungen im Archiv sind DNS und Datenhaltung erforderlich.",
+            "Im Archiv sind DNS und Datenhaltung für alle Anwendungen erforderlich."
+    })
+    void restrictedServiceListsDoNotApplyToCollaboration(String declaration) {
+        var match = find("We need an internal chat. Only authorized users may edit shared documents. "
+                + declaration, "PROTECTED_COLLABORATION");
+        assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+        assertThat(match.candidates()).extracting(Binding::code).doesNotContain("CR-1075", "CR-1080");
+        assertThat(match.roles()).extracting(Role::id).doesNotContain("dataStorage", "nameResolution");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "DNS and data storage are required for all applications.",
+            "For all applications, DNS and data storage are mandatory.",
+            "DNS and data storage are required for each selected user function.",
+            "DNS und Datenhaltung sind für alle Anwendungen erforderlich.",
+            "Für jede unterstützte Funktion sind Datenhaltung und Namensauflösung erforderlich.",
+            "Das System muss für jede gewählte Nutzerfunktion DNS, Zeit- und Vertrauensdienste "
+                    + "und Datenhaltung als Abhängigkeiten ausweisen."
+    })
+    void globalServiceListsKeepTheWholeDeclarationAsCollaborationEvidence(String declaration) {
+        var match = find("Wir brauchen Teamchat und gemeinsame Dokumente mit Zugriffsprüfung. "
+                + declaration, "PROTECTED_COLLABORATION");
+        assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+        assertThat(match.candidates()).extracting(Binding::code).contains("CR-1075", "CR-1080");
+        assertThat(match.roles()).filteredOn(r -> Set.of("dataStorage", "nameResolution").contains(r.id()))
+                .hasSize(2).allSatisfy(r -> assertThat(r.evidence().exactText().strip()).isEqualTo(declaration));
+    }
+
     @Test void shortSemicolonClausesDoNotDisplaceTheActionOrExtendTheMatchingWindow() {
         String context = "Wir brauchen Teamchat und gemeinsame Dokumente. Die Rollen sind definiert. "
                 + "Die Anmeldung ist verbindlich. Die Zugriffsprüfung für gemeinsame Dokumente ist erforderlich; "

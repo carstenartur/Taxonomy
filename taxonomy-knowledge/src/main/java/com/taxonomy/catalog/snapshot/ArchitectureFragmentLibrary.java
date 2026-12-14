@@ -62,9 +62,19 @@ final class ArchitectureFragmentLibrary {
                     + "it|this|we|the (?:system|application|service)|required)\\b");
     private static final Pattern ARTICLE = Pattern.compile("(?iuU)^\\s*(?:(?:der|die|das|ein|eine|an?|the)\\s+)?");
     private static final Pattern SYSTEM_SCOPE = Pattern.compile(
-            "(?iuU)\\b(?:systemweit|system[- ]wide|für (?:jede[nrs]?|alle)(?: [\\p{L}-]+){0,3} "
-                    + "(?:[\\p{L}-]*funktion(?:en)?|anwendung(?:en)?|dienste?)|for (?:each|every|all)(?: [\\p{L}-]+){0,3} "
-                    + "(?:functions?|applications?|services?))\\b");
+            "(?iuU)\\b(?:systemweit|system[- ]wide|für (?:jede anwendung|jeden dienst|alle (?:anwendungen|dienste)|"
+                    + "(?:jede|alle) (?:(?:aus)?gewählte[n]? |unterstützte[n]? )?(?:nutzer|benutzer)?funktion(?:en)?)|"
+                    + "for (?:each|every|all) (?:applications?|services?|(?:(?:selected|chosen|supported) )?(?:user )?functions?))\\b");
+    // Shared roles have no local evidence. Only inherit a service list when the entire clause is
+    // accounted for, so a restriction on either side of the scope cannot silently disappear.
+    private static final List<Pattern> SERVICE_NAMES = CATALOGUE.definitions().stream()
+            .flatMap(definition -> definition.services().stream()).map(Slot::expression).distinct().toList();
+    private static final Pattern DECLARATION_WORDS = Pattern.compile(
+            "(?iuU)[\\s,.:;!]+|\\b(?:der|die|das|und|sowie|ist|sind|sein|werden|verfügbar|bereitgestellt|"
+                    + "system|vorschlag|notwendige[n]?|erforderliche[n]?|anwendungen|identitätsdienste|"
+                    + "als|prüfbare[n]?|abhängigkeiten|ausweisen|nachweisen|"
+                    + "the|and|is|are|be|available|provided|proposal|applications|identity services|"
+                    + "as|verifiable|testable|dependencies|list|identify|document)\\b");
 
     /** Reserve bounded slots for evidenced roles before expanding recorded relations. */
     static Ranking augment(List<ArchitectureFragmentMatch> matches, RetainedCataloguePreview.Selection selection,
@@ -331,12 +341,20 @@ final class ArchitectureFragmentLibrary {
                     && (definition.systemScopeOnly().contains(service.id())
                         || i < start || i >= end || !localServiceContext(definition, text))) continue;
             if (mentions[i].finding() != Finding.PRESENT || QUALIFIED_SERVICE.matcher(text).find()) return null;
+            if (definition.systemScopeOnly().contains(service.id()) && !unrestrictedServiceList(text)) continue;
             if (SERVICE_REQUIRED.matcher(text).find()) {
                 // Retain the whole declaration, including scope and obligation at the head of a long list.
                 result = new Role(service.id(), false, Finding.PRESENT, sentence);
             }
         }
         return result;
+    }
+
+    private static boolean unrestrictedServiceList(String text) {
+        String remainder = SYSTEM_SCOPE.matcher(text).replaceFirst(" ");
+        for (Pattern name : SERVICE_NAMES) remainder = name.matcher(remainder).replaceAll(" ");
+        remainder = SERVICE_REQUIRED.matcher(remainder).replaceAll(" ");
+        return DECLARATION_WORDS.matcher(remainder).replaceAll("").isEmpty();
     }
 
     // Proximity alone does not connect another application's service obligation to this fragment.
