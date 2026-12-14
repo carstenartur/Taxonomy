@@ -88,6 +88,16 @@ jobs:
         if: ${{ steps.package.outputs.exit_code != '0' }}
         run: exit 1
 
+      - name: Preload POM metadata for external integration plugins
+        shell: bash
+        run: |
+          # Their independently versioned dependencies are outside the application reactor.
+          # Collect POMs for Trivy; the preceding install supplies the local SDK metadata.
+          for pom in plugins/taxonomy-{alfabet,leanix}-plugin/pom.xml; do
+            ./mvnw -B -ntp -N -f "$pom" -Dmaven.build.cache.enabled=false \
+              org.apache.maven.plugins:maven-dependency-plugin:3.11.0:collect
+          done
+
       - name: Scan repository and packaged application
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
