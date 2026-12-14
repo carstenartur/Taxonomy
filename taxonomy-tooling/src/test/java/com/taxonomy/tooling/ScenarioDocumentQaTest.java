@@ -173,6 +173,92 @@ class ScenarioDocumentQaTest {
                 .hasMessageContaining("corpus mismatch: graph, scoped evidence or decision inventory");
     }
 
+    @Test
+    void exactCapturedFunctionalPayloadHasAnExplicitNewReferenceWithoutChangingHistoricalLimits() throws Exception {
+        var run = completeFixture("run");
+        var decision = completeFixture("decision");
+        var architecture = completeWithNodeReasons();
+        assertThat(ScenarioDocumentQa.pageProfile(run, decision, architecture))
+                .isEqualTo(new ScenarioDocumentQa.PageProfile(178, 59));
+
+        var design = capturedFunctionalDesign();
+        architecture.put("functionalDesign", design);
+        decision.put("architecture", Map.of("functionalDesign", design));
+        var profile = ScenarioDocumentQa.pageProfile(run, decision, architecture);
+        assertThat(profile).isEqualTo(new ScenarioDocumentQa.PageProfile(178, 62));
+        assertThat(ScenarioDocumentQa.checkText("report.docx", xml(page("Source").repeat(62)), "",
+                List.of("Source"), true, profile)).containsEntry("pages", 62);
+        assertThatThrownBy(() -> ScenarioDocumentQa.checkText("report.docx", xml(page("Source").repeat(63)), "",
+                List.of("Source"), true, profile)).hasMessageContaining("limit 62");
+        assertThatThrownBy(() -> ScenarioDocumentQa.checkText("report.docx", xml(page("Source")), "",
+                List.copyOf(ScenarioDocumentQa.expectedFunctionalDesignText(architecture)), true, profile))
+                .hasMessageContaining("missing text");
+        // Wire-level property order does not change the identity of the captured design.
+        var reordered = new java.util.LinkedHashMap<String, Object>();
+        new java.util.TreeMap<>(design).descendingMap().forEach(reordered::put);
+        architecture.put("functionalDesign", reordered);
+        assertThat(ScenarioDocumentQa.pageProfile(run, decision, architecture)).isEqualTo(profile);
+    }
+
+    @Test
+    void changedFunctionalWordingInventoryOrFrozenCopyCannotBorrowTheNewReference() throws Exception {
+        for (String change : List.of("step", "action", "quote", "transfer", "gap", "unassessed", "source", "status", "frozen")) {
+            var decision = completeFixture("decision");
+            var architecture = completeWithNodeReasons();
+            var design = capturedFunctionalDesign();
+            architecture.put("functionalDesign", design);
+            decision.put("architecture", Map.of("functionalDesign", capturedFunctionalDesign()));
+            switch (change) {
+                case "step" -> mutableArray(design.get("steps")).removeFirst();
+                case "action" -> mutableObject(mutableArray(design.get("steps")).getFirst()).put("action", "Different action");
+                case "quote" -> mutableObject(mutableObject(mutableArray(design.get("steps")).getFirst()).get("source"))
+                        .put("exactText", "Different source wording");
+                case "transfer" -> mutableArray(design.get("transfers")).add(Map.of("fromStep", "S1", "toStep", "S2"));
+                case "gap" -> mutableArray(design.get("gaps")).removeFirst();
+                case "unassessed" -> mutableArray(design.get("unassessedSources")).removeFirst();
+                case "source" -> design.put("sourceSha256", "0".repeat(64));
+                case "status" -> design.put("status", "COMPLETE");
+                case "frozen" -> decision.put("architecture", Map.of());
+                default -> throw new AssertionError(change);
+            }
+            if (!change.equals("frozen")) decision.put("architecture", Map.of("functionalDesign", design));
+            assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(completeFixture("run"), decision, architecture))
+                    .as(change).hasMessageContaining("corpus mismatch: functional design inventory");
+        }
+    }
+
+    @Test
+    void newRenderedContentOracleRequiresFunctionalConditionsSourcesAndUnassessedPassages() {
+        var source = Map.of("start", 0, "end", 14, "exactText", "Original quote");
+        var design = Map.of("steps", List.of(Map.of("id", "S1", "action", "Approve request", "condition", "Only after review", "source", source)),
+                "transfers", List.of(Map.of("fromStep", "S1", "toStep", "S2", "object", "request", "state", "approved", "reference", "case reference", "source", source)),
+                "gaps", List.of("Who accepts this handoff?"), "unassessedSources", List.of(Map.of("exactText", "Unreviewed assumption")));
+        assertThat(ScenarioDocumentQa.expectedFunctionalDesignText(Map.of("functionalDesign", design)))
+                .containsExactlyInAnyOrder("S1", "Approve request", "Only after review", "Original quote", "S2", "request", "approved", "case reference",
+                        "Who accepts this handoff?", "Unreviewed assumption");
+        var origin = Map.of("source", "Full publication", "reference", "Section 4", "edition", "revision:complete-identity");
+        assertThat(ScenarioDocumentQa.expectedCatalogueSourcesText(Map.of("diagram", Map.of("nodes", List.of(
+                Map.of("id", "N1", "catalogueOrigin", origin), Map.of("id", "N2", "catalogueOrigin", origin))))))
+                .containsExactlyInAnyOrder("Full publication", "Section 4", "revision:complete-identity");
+    }
+
+    private static Map<String, Object> completeWithNodeReasons() throws Exception {
+        var architecture = completeFixture("architecture");
+        var reasons = new java.util.LinkedHashMap<String, Object>();
+        for (Object node : mutableArray(mutableObject(architecture.get("diagram")).get("nodes")))
+            reasons.put((String) mutableObject(node).get("id"), "Recorded reason");
+        architecture.put("nodeReasons", reasons);
+        return architecture;
+    }
+
+    private static Map<String, Object> capturedFunctionalDesign() throws Exception {
+        try (var source = ScenarioDocumentQaTest.class.getResourceAsStream(
+                "/scenario-documents/complete-flood-v1/functional-design-2026-12-14.json")) {
+            assertThat(source).as("exact functional design captured in CI run 49204554086").isNotNull();
+            return FlatJson.parseObject(new String(source.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
     private static void addTerminalChapter(List<Object> chapters, List<Object> rows, String code,
                                            double score, int number, List<String> children) {
         var row = rows.stream().map(ScenarioDocumentQaTest::mutableObject)

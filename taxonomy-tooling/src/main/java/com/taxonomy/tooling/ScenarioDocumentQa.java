@@ -39,6 +39,10 @@ final class ScenarioDocumentQa {
             "e258ed6440d1dd0a99edaf2ef2a4acb40a374520f19a5d3da210bca656463ba2");
     private static final String COMPLETE_FLOOD_REQUIREMENT_SHA256 =
             "a5546798b6117e9d66cc3c63ce316ae9985b980aa949df7669d3c28fb5d9d989";
+    // Canonical, key-sorted JSON of the exact captured PARTIAL design from CI run 49204554086:
+    // six steps, no transfers, three gaps and two unassessed source passages, including all wording.
+    private static final String COMPLETE_FLOOD_FUNCTIONAL_DESIGN_SHA256 =
+            "c34af3b894e60d0707d83d172c74f15aad2d409955cc7dd2a5e532aa6df80b38";
 
     static PageProfile pageProfile(Map<?, ?> run, Map<?, ?> decision, Map<?, ?> architecture) {
         if (!"flood-information-v1".equals(run.get("scenario"))
@@ -67,6 +71,18 @@ final class ScenarioDocumentQa {
             require(reasons.keySet().equals(nodeIds)
                             && reasons.values().stream().allMatch(value -> value instanceof String reason && !reason.isBlank()),
                     "Reviewed complete flood corpus mismatch: recorded node evidence");
+            if (architecture.get("functionalDesign") != null) {
+                var design = object(architecture.get("functionalDesign"));
+                require(COMPLETE_FLOOD_FUNCTIONAL_DESIGN_SHA256.equals(
+                                sha256(FlatJson.pretty(canonicalJson(design)).getBytes(StandardCharsets.UTF_8)))
+                                && decision.get("architecture") instanceof Map<?, ?> frozen
+                                && design.equals(frozen.get("functionalDesign")),
+                        "Reviewed complete flood corpus mismatch: functional design inventory");
+                // The additional mandatory functional introduction exceeded the historical 59-page
+                // contract (61 pages). A lossless shared catalogue revision reduces it to 60 pages.
+                // Retain the same two-page margin only for this exact reviewed payload; see the QA log.
+                return new PageProfile(178, 62);
+            }
             // Full visible node evidence is a new report payload, not renderer variance.
             // Measured after exact relationship-reason deduplication: 175/57 pages;
             // retain the same 3/2-page margin and require every saved reason below.
@@ -250,6 +266,8 @@ final class ScenarioDocumentQa {
                 expected.addAll(expectedRecordedArchitectureText(architecture));
                 expected.addAll(expectedScopedEvidenceText(architecture));
                 expected.addAll(expectedWitnessInventory(decision, name));
+                expected.addAll(expectedCatalogueSourcesText(architecture));
+                if (name.equals("report.docx")) expected.addAll(expectedFunctionalDesignText(architecture));
                 expected.add(wordGraphHash);
                 for(String collection:List.of("nodes","edges"))for(Object value:array(object(architecture.get("diagram")).get(collection)))expected.add(text(object(value),"id"));
             }
@@ -491,6 +509,36 @@ final class ScenarioDocumentQa {
         return expected;
     }
 
+    /** Complete visible source values remain required even when a shared edition is printed once. */
+    static Set<String> expectedCatalogueSourcesText(Map<String, Object> architecture) {
+        var expected = new LinkedHashSet<String>();
+        for (Object node : array(object(architecture.get("diagram")).get("nodes"))) {
+            if (object(node).get("catalogueOrigin") instanceof Map<?, ?> origin)
+                addRecordedFields(expected, origin, List.of("source", "reference", "edition"));
+        }
+        return expected;
+    }
+
+    /** The new page profile does not permit a report to drop the functional payload that justifies it. */
+    static Set<String> expectedFunctionalDesignText(Map<String, Object> architecture) {
+        var expected = new LinkedHashSet<String>();
+        if (!(architecture.get("functionalDesign") instanceof Map<?, ?> design)) return expected;
+        for (Object item : array(design.get("steps"))) {
+            var step = object(item);
+            addRecordedFields(expected, step, List.of("id", "actor", "role", "action", "object", "inputState", "outputState", "condition"));
+            addRecordedFields(expected, object(step.get("source")), List.of("exactText"));
+        }
+        for (Object item : array(design.get("transfers"))) {
+            var transfer = object(item);
+            addRecordedFields(expected, transfer, List.of("fromStep", "toStep", "object", "state", "reference"));
+            addRecordedFields(expected, object(transfer.get("source")), List.of("exactText"));
+        }
+        for (Object gap : array(design.get("gaps"))) if (gap instanceof String text && !text.isBlank()) expected.add(text);
+        for (Object source : array(design.get("unassessedSources")))
+            addRecordedFields(expected, object(source), List.of("exactText"));
+        return expected;
+    }
+
     private static List<String> expectedDiagramText(Map<String, Object> architecture) {
         List<String> expected = new ArrayList<>();
         for (Object value : array(object(architecture.get("diagram")).get("nodes"))) {
@@ -589,6 +637,16 @@ final class ScenarioDocumentQa {
 
     private static String sha256(Path file) throws IOException {
         return sha256(Files.readAllBytes(file));
+    }
+
+    private static Object canonicalJson(Object value) {
+        if (value instanceof Map<?, ?> object) {
+            var sorted = new java.util.TreeMap<String, Object>();
+            object.forEach((key, field) -> sorted.put((String) key, canonicalJson(field)));
+            return sorted;
+        }
+        if (value instanceof List<?> items) return items.stream().map(ScenarioDocumentQa::canonicalJson).toList();
+        return value;
     }
 
     private static String sha256(byte[] bytes) {

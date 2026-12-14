@@ -251,6 +251,51 @@ und prüft die tatsächliche Viewport-Breite. Eine bloße Fenstergrößenanforde
 nicht aus: Chrome begrenzt normale Fenster in dieser Umgebung auf mindestens 500 Pixel.
 Die Emulation verändert weder Anwendungsdaten noch Netzwerkantworten.
 
+### Dokumentreferenz mit funktionaler Einleitung vom 14. Dezember 2026
+
+Der Lauf [49204554086](https://github.com/carstenartur/Taxonomy/actions/runs/49204554086)
+an Head `a800f0e126e896dce8fb64ade19d538c413aaa8e` bestand die Szenariotests,
+scheiterte aber im anschließenden Dokumentgate: Der vollständige Architekturbericht
+umfasste **61 Seiten bei der historischen Grenze 59**. LibreOffice 26.2.7.3 in der CI
+und LibreOfficeDev 26.8.0.0.alpha0 im lokalen Replay ergaben beide 61 Seiten.
+Eine ausschließlich diagnostische Kopie ohne die zusätzliche funktionale Einleitung
+ergab 59 Seiten. Diese Pflichtinhalte bleiben im gelieferten Bericht vollständig enthalten.
+
+Die Quellenübersicht wiederholte dieselbe vollständige Katalogrevision in 31 schmalen
+Tabellenzellen; der dreizeilige Revisionswert bestimmte fast jede Zeilenhöhe.
+Der Word-Renderer nennt eine gemeinsame Revision nun einmal vollständig und ausdrücklich
+für alle Zeilen der folgenden Tabelle. Jede Element-, Quellen- und Referenzzuordnung
+bleibt sichtbar. Unterschiedliche oder fehlende Revisionen bleiben in ihrer jeweiligen
+Zeile. Der echte Renderer-Replay aus der unveränderten `decision.json` reduzierte
+den vollständigen Bericht dadurch **von 61 auf 60 Seiten**, ohne Schriftgrößen,
+Bildabmessungen, Quellen, Bedingungen oder Begründungen zu verändern.
+
+Die **alte Grenze wurde damit weiterhin nicht erfüllt**. Für genau die zusätzlich
+geprüfte funktionale Inventur gilt deshalb eine neue, ausdrückliche Referenz von
+**60 Seiten plus unverändert zwei Seiten Renderertoleranz = 62 Seiten**.
+Historische Berichte mit vollständigen Knotenbegründungen behalten ihre Grenze 59;
+die Entscheidungsgrenze bleibt unverändert 178. Es gibt keine dynamische Formel,
+die beliebig viele zusätzliche Inhalte oder Seiten zulässt. Die neue Referenz verlangt
+neben der bestehenden Anforderungs-, Graph- und Entscheidungsinventur den exakten
+kanonischen Fingerabdruck des [gespeicherten Fachentwurfs](../../taxonomy-tooling/src/test/resources/scenario-documents/complete-flood-v1/functional-design-2026-12-14.json):
+sechs Schritte, keine Übergaben, drei offene Punkte und zwei noch ungeprüfte Quellstellen
+mit Status `PARTIAL`, einschließlich aller Texte und Quellpositionen. Die Kopien im
+Architekturexport und im eingefrorenen Entscheidungsbericht müssen übereinstimmen.
+Ein abweichender Entwurf erhält diesen Spielraum nicht.
+
+Der Replay erhielt alle 31 vollständigen Herkunftszuordnungen und sämtliche übrigen
+1.106 Textblöcke exakt. Die 21 Bildabmessungen sowie Snapshot- und Graph-Fingerabdruck
+blieben unverändert. Alle 896 bisherigen Inhaltsprüfungen hinter dem zuvor abbrechenden
+Seitenlimit bestanden; zusätzliche Prüfungen verlangen nun auch die sichtbaren
+Katalogquellen sowie funktionale Schritte, Bedingungen, Übergaben, Fragen und Quelltexte.
+Die Quellenübersicht und der reguläre Glossarabschluss wurden visuell geprüft.
+Es gab keine Leerseiten oder überlaufenden Quellentabellen. Der anschließende vollständige
+produktive CLI-Lauf mit LibreOfficeDev 26.8 bestand: Entscheidungsbericht 170 Seiten
+mit 1.354 Inhaltsprüfungen, Architekturbericht 60 Seiten mit 952 Inhaltsprüfungen,
+nativer Visio-Export 75 Seiten mit 50 Textprüfungen und allen 36 gerichteten Beziehungen.
+Die 30 fokussierten Renderer-/Quellentests und 24 Dokument-QA-Tests bestanden ebenfalls.
+Ein neuer CI-Lauf muss die vollständige Dokumentprüfung auf dem geänderten Head erneut bestätigen.
+
 ## Bedienelemente des dokumentierten Ablaufs
 
 | Ansicht / Bedienelement | Funktion und erwartetes Ergebnis |
