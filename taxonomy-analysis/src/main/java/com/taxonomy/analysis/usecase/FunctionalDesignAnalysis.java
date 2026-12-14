@@ -333,6 +333,7 @@ public class FunctionalDesignAnalysis {
         final Locale language;
         final List<SourceSpan> spans;
         final Set<Integer> assessed = new HashSet<>();
+        final Set<Integer> unavailable = new HashSet<>();
         final Set<SourceSpan> unresolved = new HashSet<>();
         final Map<String,Step> steps = new LinkedHashMap<>();
         final Set<Transfer> transfers = new LinkedHashSet<>();
@@ -346,7 +347,7 @@ public class FunctionalDesignAnalysis {
 
         Draft(Draft previous) {
             this(previous.original, previous.language, previous.spans);
-            assessed.addAll(previous.assessed); unresolved.addAll(previous.unresolved);
+            assessed.addAll(previous.assessed); unavailable.addAll(previous.unavailable); unresolved.addAll(previous.unresolved);
             steps.putAll(previous.steps); transfers.addAll(previous.transfers); gaps.addAll(previous.gaps);
             clarifications.addAll(previous.clarifications);
             nextId = previous.nextId;
@@ -358,10 +359,19 @@ public class FunctionalDesignAnalysis {
                 int start = spans.indexOf(answer.passages().getFirst()), end = start + answer.passages().size();
                 if (start < 0 || end > spans.size() || !spans.subList(start, end).equals(answer.passages()))
                     throw new IllegalStateException("Retained functional answer differs from its admitted source");
-                try { accept(JSON.readTree(answer.response()), start, end, sourceText, true); }
-                catch (RuntimeException invalid) { AnalysisExecutionFailures.rethrow(invalid); }
-                if (answer.requiresRetry()) for (int n = start; n < end; n++) requiresRetry.add(n);
+                var reviewed = new HashSet<Integer>();
+                boolean valid = false;
+                try {
+                    var data = JSON.readTree(answer.response());
+                    accept(data, start, end, sourceText, true, reviewed);
+                    valid = validEnvelope(data) && !answer.requiresRetry();
+                } catch (RuntimeException invalid) { AnalysisExecutionFailures.rethrow(invalid); }
+                if (!valid) for (int n = start; n < end; n++) requiresRetry.add(n);
+                // Older terminal failures remain in the journal. Only this reply's validated
+                // assessments or retained questions may close their corresponding passages.
+                else requiresRetry.removeAll(reviewed);
             }
+            unavailable.addAll(requiresRetry);
             return requiresRetry;
         }
 
@@ -425,6 +435,14 @@ public class FunctionalDesignAnalysis {
         }
 
         boolean accept(JsonNode data, int start, int end, Set<String> sourceText, boolean replay) {
+            var reviewed = new HashSet<Integer>();
+            boolean question = accept(data, start, end, sourceText, replay, reviewed);
+            // A newly authorized retry may resolve a replayed failure in this same completion.
+            if (validEnvelope(data)) unavailable.removeAll(reviewed);
+            return question;
+        }
+
+        boolean accept(JsonNode data, int start, int end, Set<String> sourceText, boolean replay, Set<Integer> reviewed) {
             if (data == null || !data.isObject()) return false;
             boolean acceptedQuestion = false;
             var ambiguousIds = new HashSet<String>();
@@ -446,7 +464,7 @@ public class FunctionalDesignAnalysis {
                         ambiguousIds.add(id);
                         throw new IllegalArgumentException("Duplicate step in retained packet");
                     }
-                    if (replay && step.equals(steps.get(id))) { assessed.add(n); continue; }
+                    if (replay && step.equals(steps.get(id))) { assessed.add(n); reviewed.add(n); continue; }
                     if (steps.size() >= MAX_STEPS) {
                         gaps.add(text("The step limit was reached. Review the remaining passages separately.",
                                 "Die Höchstzahl an Schritten ist erreicht. Bitte weitere Textstellen getrennt prüfen."));
@@ -460,7 +478,7 @@ public class FunctionalDesignAnalysis {
                         ambiguousIds.add(step.id());
                         throw new IllegalArgumentException("Duplicate step");
                     }
-                    assessed.add(n);
+                    assessed.add(n); reviewed.add(n);
                 } catch (IllegalArgumentException invalid) { incomplete(n); }
             }
             for (var entry : data.path("transfers")) {
@@ -502,8 +520,10 @@ public class FunctionalDesignAnalysis {
                         gaps.add("Passage " + (n + 1) + ": " + question);
                         // An invalid packet may still expose useful sibling proposals, but cannot
                         // establish durable permission to skip a technically unfinished passage.
-                        if (validEnvelope(data))
+                        if (validEnvelope(data)) {
                             clarifications.add(new FunctionalDesign.Clarification(spans.get(n), question));
+                            reviewed.add(n);
+                        }
                         acceptedQuestion = true;
                     } else {
                         incomplete(n);
@@ -587,6 +607,14 @@ public class FunctionalDesignAnalysis {
             var open = new ArrayList<SourceSpan>();
             for (int n = 0; n < spans.size(); n++) if (!assessed.contains(n)) open.add(spans.get(n));
             var visibleGaps = new LinkedHashSet<>(gaps);
+            for (int start = 0; start < spans.size();) {
+                if (!unavailable.contains(start)) { start++; continue; }
+                int end = start + 1;
+                while (end < spans.size() && unavailable.contains(end)) end++;
+                visibleGaps.add(text("Functional analysis unavailable for passage ", "Fachliche Auswertung offen für Passage ")
+                        + (start + 1) + "–" + end);
+                start = end;
+            }
             if (!open.isEmpty()) visibleGaps.add(openReview());
             return new FunctionalDesign(StableIdentityHash.sha256(original), visibleGaps.isEmpty() && !steps.isEmpty()
                     ? Status.PROPOSED : Status.PARTIAL, List.copyOf(steps.values()),List.copyOf(transfers),List.copyOf(visibleGaps),open,

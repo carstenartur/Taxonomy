@@ -225,6 +225,124 @@ class FunctionalClarificationContinuationTest {
     }
 
     @Test
+    void fullyAssessedRetryCannotEraseSavedTechnicalFailure() {
+        assertMalformedCommittedReplyRemainsPartial(true, "not-json");
+    }
+
+    @Test
+    void malformedCommittedReplyBeforeSavingTheDesignRemainsPartial() {
+        assertMalformedCommittedReplyRemainsPartial(false, "not-json");
+    }
+
+    @Test
+    void validJsonWithoutAFunctionalEnvelopeCannotEraseSavedTechnicalFailure() {
+        assertMalformedCommittedReplyRemainsPartial(true, "[]");
+    }
+
+    private static void assertMalformedCommittedReplyRemainsPartial(boolean savedFailure, String reply) {
+        String source = "A clerk prepares and archives the invoice.";
+        String technicalGap = "Functional analysis unavailable for passage 1–1";
+        var spans = FunctionalDesign.passages(source, Locale.ENGLISH);
+        var first = new FunctionalDesign.Step("S1", "A clerk", "", "Prepare", "the invoice", "", "Prepared", "",
+                com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, spans.getFirst(),
+                new FunctionalDesign.Derivation(FunctionalDesign.Origin.MODEL));
+        var saved = new FunctionalDesign(StableIdentityHash.sha256(source), savedFailure
+                ? FunctionalDesign.Status.PARTIAL : FunctionalDesign.Status.PROPOSED,
+                List.of(first), List.of(), savedFailure ? List.of(technicalGap) : List.of(), List.of());
+        assertThat(saved.fullyAssessed(source)).isTrue();
+        var store = mock(AnalysisCheckpointSession.Store.class);
+        when(store.previousFunctionalDesign()).thenReturn(saved);
+        when(store.pendingFunctionalPackets()).thenReturn(List.of());
+        when(store.functionalAnswers()).thenReturn(List.of(new AnalysisCheckpointSession.FunctionalAnswer(spans, reply, true)));
+        var llm = mock(LlmService.class);
+        var budget = mock(AiPromptBudgetPolicy.class);
+        var service = new FunctionalDesignAnalysis(llm, budget);
+        try (var session = new AnalysisCheckpointSession(store)) {
+            var result = new AnalysisResult();
+            service.completeBound(command(source), result);
+            var recovered = result.getFunctionalDesign();
+            assertThat(recovered.status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
+            assertThat(recovered.gaps()).contains(technicalGap);
+            assertThat(recovered.retains(saved)).isTrue();
+            assertThat(recovered.fullyAssessed(source)).isTrue();
+            service.complete(command(source), result);
+            assertThat(result.getFunctionalDesign()).isEqualTo(recovered);
+        }
+        verifyNoInteractions(llm, budget);
+        verify(store, never()).prepare(any());
+    }
+
+    @Test
+    void partialDesignKeepsItsTechnicalFailureWhenTheCommittedReplyCannotBeParsed() {
+        String source = "A clerk prepares the invoice.\nA clerk archives the invoice.";
+        String technicalGap = "Functional analysis unavailable for passage 2–2";
+        var spans = FunctionalDesign.passages(source, Locale.ENGLISH);
+        var first = new FunctionalDesign.Step("S1", "A clerk", "", "Prepare", "the invoice", "", "Prepared", "",
+                com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, spans.getFirst(),
+                new FunctionalDesign.Derivation(FunctionalDesign.Origin.MODEL));
+        var saved = new FunctionalDesign(StableIdentityHash.sha256(source), FunctionalDesign.Status.PARTIAL,
+                List.of(first), List.of(), List.of(technicalGap), List.of(spans.getLast()));
+        var store = mock(AnalysisCheckpointSession.Store.class);
+        when(store.previousFunctionalDesign()).thenReturn(saved);
+        when(store.functionalAnswers()).thenReturn(List.of(new AnalysisCheckpointSession.FunctionalAnswer(
+                List.of(spans.getLast()), "not-json", true)));
+        var llm = mock(LlmService.class);
+        var budget = mock(AiPromptBudgetPolicy.class);
+        try (var session = new AnalysisCheckpointSession(store)) {
+            var result = new AnalysisResult();
+            new FunctionalDesignAnalysis(llm, budget).complete(command(source), result);
+            var recovered = result.getFunctionalDesign();
+            assertThat(recovered.status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
+            assertThat(recovered.gaps()).contains(technicalGap);
+            assertThat(recovered.unassessedSources()).isEqualTo(saved.unassessedSources());
+            assertThat(recovered.retains(saved)).isTrue();
+        }
+        verify(llm).isMockMode();
+        verifyNoMoreInteractions(llm);
+        verifyNoInteractions(budget);
+        verify(store, never()).prepare(any());
+    }
+
+    @Test
+    void authorizedReadyRetryClosesReplayedTechnicalFailureInTheSameCompletion() {
+        String source = "A clerk prepares and archives the invoice.";
+        var spans = FunctionalDesign.passages(source, Locale.ENGLISH);
+        var first = new FunctionalDesign.Step("S1", "A clerk", "", "Prepare", "the invoice", "", "Prepared", "",
+                com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, spans.getFirst(),
+                new FunctionalDesign.Derivation(FunctionalDesign.Origin.MODEL));
+        var saved = new FunctionalDesign(StableIdentityHash.sha256(source), FunctionalDesign.Status.PARTIAL,
+                List.of(first), List.of(), List.of("Functional analysis unavailable for passage 1–1"), List.of());
+        var store = mock(AnalysisCheckpointSession.Store.class);
+        when(store.previousFunctionalDesign()).thenReturn(saved);
+        when(store.pendingFunctionalPackets()).thenReturn(List.of(spans));
+        when(store.functionalAnswers()).thenReturn(List.of(new AnalysisCheckpointSession.FunctionalAnswer(spans, "not-json", true)));
+        when(store.prepare(any())).thenAnswer(call -> new AnalysisCheckpointSession.Checkpoint(call.getArgument(0), "ATTEMPT", null));
+        var llm = mock(LlmService.class);
+        when(llm.getActiveProviderId()).thenReturn(LlmProvider.CUSTOM_OPENAI.id());
+        when(llm.callLlmRaw(anyString(), any())).thenReturn("""
+                {"steps":[{"id":"S2","passage":1,"actor":"A clerk","role":"","action":"Archive","object":"the invoice",
+                "inputState":"Prepared","outputState":"Archived","condition":"","kind":"FUNCTION"}],
+                "transfers":[{"fromStep":"S1","toStep":"S2","object":"the invoice","state":"Prepared",
+                "firstPassage":1,"passage":1,"reference":""}],"gaps":[]}
+                """);
+        var budget = mock(AiPromptBudgetPolicy.class);
+        try (var session = new AnalysisCheckpointSession(store)) {
+            var result = new AnalysisResult();
+            new FunctionalDesignAnalysis(llm, budget).complete(command(source), result);
+            var recovered = result.getFunctionalDesign();
+            assertThat(recovered.status()).isEqualTo(FunctionalDesign.Status.PROPOSED);
+            assertThat(recovered.gaps()).isEmpty();
+            assertThat(recovered.retains(saved)).isTrue();
+            assertThat(recovered.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1", "S2");
+            assertThat(recovered.transfers()).hasSize(1);
+        }
+        verify(llm, times(1)).callLlmRaw(anyString(), any());
+        verify(budget, times(1)).requireWithinBudget(anyString(), anyString());
+        verify(store, times(1)).prepare(any());
+        verify(store, times(1)).finish(any(), eq("SUCCESS"), any());
+    }
+
+    @Test
     void replayKeepsDuplicateIdsAmbiguousAndCannotReviveTheirRejectedTransfer() {
         String source = "A clerk sends the map and an editor receives the map.\nTitle.";
         String reply = """
