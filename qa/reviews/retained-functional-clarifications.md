@@ -62,12 +62,22 @@ The old EN capture remains untouched. The final combined `ScenarioFunctionalPlay
 
 Root has preserved all three completed negative attempts in a verified archive with per-file hashes. Only closed large LOBs were moved out of the worktree; the corresponding `evidence-archive.json` records exact restoration, and JSON, script, and log evidence remains available. No negative result has been discarded or reclassified as green.
 
+## Final combined attempt on d6a1472
+
+The source pin is `d6a147239f0aa7846059e50dfda7765f6254e51b`, tree `9c6a5f13aa8d9876294dd5f1ba8fc392d4939b98`, directly after policy follow-up `b94bc001434882a90b168024cddcd602674b417c` and checkpoint `034e032ccf0302315ae5f4e89e646b942477570d`. The independent reviewer checked the final 12-line product guard and the four real SQL regressions, including the retained active crash/READY cases in the 69-test green cohort.
+
+The single authorized combined invocation ran offline with `ScenarioFunctionalPlaybackTest,ReformulationScenarioAcceptanceTest`, `-Xmx1024m`, and four active processors. **ScenarioFunctionalPlaybackTest passed 7/7** on this exact final source pin. The separate final capture is byte-for-byte equal to the untouched original: both contain 3260 bytes and SHA256 `55a80ca4fe2511e602b07916c04ba5f4569959e75c2e0f4e9b972ce33fed56b6`. This directly binds the already rendered native document data to the final functional-analysis source; it does not imply that the application lifecycle passed.
+
+The outer Maven wrapper then exited with value 247 approximately 117 seconds after invocation. This is compatible with an inner subprocess return value of -9 propagated through Python `SystemExit`; that inner return value was not separately recorded. The log ends during `ReformulationScenarioAcceptanceTest`, without a Surefire result, final assertion, or exception. Its new application folder is `run-89524fee-83bf-4685-88ab-bc58abf3ec64`; only the write startup ran, ending in Hibernate Search initialization before any analysis snapshot. Actual startup flags confirm `MaxHeapSize=1073741824` and `ActiveProcessorCount=4`. The read phase did not start. No additional own Java process was present after the tool session ended. This is **an incomplete lifecycle qualification**, not a passed test or a newly proven product regression; the exit value alone does not establish the termination cause.
+
+Evidence is `functional-clarification-app-lifecycle-final.log`, `functional-clarification-app-final-jvm-settings.json`, `functional-clarification-capture-final.json`, and the new run folder. The observer only read startup logs after Maven exited, did not attach to a JVM, and could not terminate the running lifecycle. No automatic repeat, timeout increase, budget change, or new external download followed this result. Available disk space was 653 MiB before invocation and 141 MiB on the first post-run check; the new application run itself contains only about 120 KiB and no LOB, so the disk delta is not attributed to that database.
+
 ## Gates still open at the WIP checkpoint
 
 1. **Completed after 034e032:** the existing `FunctionalDesignTableTest` and `ScenarioFunctionalPlaybackTest` against the pinned compiled modules.
 2. **Completed after 034e032:** real English Flood DTO from unchanged authored playback via `FunctionalDesignAnalysis.completeBound`, with exactly two functional packets, six steps, and two typed questions. Capture: `/workspace/scratch/99b1edd59a51/qa/reviews/functional-clarification-capture.json`; no production capture path was added.
-3. Run the actual local `ReformulationScenarioAcceptanceTest` application write/read lifecycle. Both API and browser scenarios use the same strengthened functional assertions; the browser execution itself has not been newly qualified here.
-4. Let the document reviewer qualify the actual derived native documents and fingerprints. No new document hash exception or page/rendering threshold has been added.
+3. **Still open:** a completed actual local `ReformulationScenarioAcceptanceTest` application write/read lifecycle. The bounded completed attempt diagnosed and fixed the source-offset assertion; the final source-pinned attempt terminated before a lifecycle result. Both API and browser scenarios use the same strengthened functional assertions; the browser execution itself has not been newly qualified here.
+4. The document reviewer has reported completed rendering, static oracles, and visual inspection from the original capture; the final 7/7 playback run now confirms the same exact DTO bytes. The reviewer/Root owns the separate native qualification and any narrowly evidenced fingerprint update. No new document hash exception or page/rendering threshold has been added in this branch.
 5. Complete independent final review, then let Root combine/publish and assess public CI before a new reference inference run.
 
 ## Compatibility and remaining risks

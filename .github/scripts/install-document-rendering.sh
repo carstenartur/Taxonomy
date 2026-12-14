@@ -18,6 +18,18 @@ fi
 trap 'status=$?; echo "::error title=Document rendering packages::Package setup failed (exit $status); document verification has not started." >&2; exit "$status"' ERR
 
 if [[ "$mode" == --only-download ]]; then
+    if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+        # LibreOffice and Poppler come from Ubuntu. An unrelated runner-image
+        # repository must not block their signed metadata refresh. Select the
+        # existing source for this invocation without editing global sources.
+        ubuntu_sources="${TAXONOMY_UBUNTU_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}"
+        if [[ ! -s "$ubuntu_sources" ]]; then
+            echo "Ubuntu package source is missing or empty: $ubuntu_sources" >&2
+            exit 1
+        fi
+        apt_options+=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-
+            -o APT::Get::List-Cleanup=0)
+    fi
     prefer_hosted_apt_mirror
     prepare_package_cache "$packages_dir"
     sudo apt-get "${apt_options[@]}" update

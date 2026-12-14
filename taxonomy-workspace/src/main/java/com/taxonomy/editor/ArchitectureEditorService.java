@@ -1257,6 +1257,20 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
                     parts.add(Integer.toString(a.relations().size()));
                     a.relations().forEach(relation -> parts.add(relation.id()));
                     properties(parts, a.provenance());
+                    if (!a.compositions().isEmpty()) {
+                        parts.add("snapshot-instance-compositions-v1");
+                        parts.add(Integer.toString(a.compositions().size()));
+                        for (var composition : a.compositions()) {
+                            var installation = composition.installation();
+                            parts.add(installation.instanceId());
+                            buildingBlockPin(parts, installation.source());
+                            parts.add(installation.publication().digest());
+                            properties(parts, installation.interfaceBindings());
+                            buildingBlockPin(parts, installation.previousSource());
+                            parts.add(Integer.toString(composition.rejectedRelations().size()));
+                            composition.rejectedRelations().forEach(relation -> parts.add(relation.id()));
+                        }
+                    }
                 }
                 case SetArchitectureBrief brief -> properties(parts, brief.fields());
                 case SetArchitectureReference reference -> { parts.add(reference.id()); properties(parts, reference.values()); }
@@ -1295,6 +1309,7 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
                 case DeleteRequirementMapping m -> { parts.add(m.requirementIdentity()); parts.add(m.elementId()); }
                 case CreateArchitectureElement e -> { parts.add(e.id()); parts.add(e.type()); properties(parts, e.properties()); }
                 case UpdateArchitectureElement e -> { parts.add(e.id()); parts.add(e.type()); properties(parts, e.properties()); }
+                case RetainCatalogueIdentity e -> { parts.add(e.elementId()); parts.add(e.catalogueUuid()); }
                 case DeleteArchitectureElement e -> parts.add(e.id());
                 case CreateArchitectureRelation r -> { parts.add(r.relation().id()); parts.add(r.status()); properties(parts, r.properties()); }
                 case CreateArchitectureRelations batch -> {

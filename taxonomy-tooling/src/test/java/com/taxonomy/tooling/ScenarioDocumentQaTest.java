@@ -221,6 +221,70 @@ class ScenarioDocumentQaTest {
     }
 
     @Test
+    void capturedClarificationsRetainAllPriorEvidenceAndTheReviewedPageLimits() throws Exception {
+        var run = completeFixture("run");
+        var decision = completeFixture("decision");
+        var architecture = completeWithNodeReasons();
+        var design = capturedFunctionalDesign("functional-design-clarifications-2026-12-14.json");
+        var priorFields = new java.util.LinkedHashMap<>(design);
+        var clarifications = mutableArray(priorFields.remove("clarifications"));
+        assertThat(priorFields).isEqualTo(capturedFunctionalDesign("functional-design-model-origin-2026-12-14.json"));
+        assertThat(clarifications).hasSize(2);
+        for (int i = 0; i < clarifications.size(); i++) {
+            var clarification = mutableObject(clarifications.get(i));
+            var source = mutableObject(clarification.get("source"));
+            assertThat(source).isEqualTo(mutableArray(design.get("unassessedSources")).get(i));
+            assertThat(((String) decision.get("requirement")).substring(
+                    ((Number) source.get("start")).intValue(), ((Number) source.get("end")).intValue()))
+                    .isEqualTo(source.get("exactText"));
+            assertThat((String) mutableArray(design.get("gaps")).get(i)).endsWith((String) clarification.get("question"));
+        }
+        architecture.put("functionalDesign", design);
+        decision.put("architecture", Map.of("functionalDesign", design));
+        var profile = ScenarioDocumentQa.pageProfile(run, decision, architecture);
+        assertThat(profile).isEqualTo(new ScenarioDocumentQa.PageProfile(178, 62));
+        assertThatThrownBy(() -> ScenarioDocumentQa.checkText("decision.docx", xml(page("Source").repeat(179)), "",
+                List.of("Source"), true, profile)).hasMessageContaining("limit 178");
+        assertThatThrownBy(() -> ScenarioDocumentQa.checkText("report.docx", xml(page("Source").repeat(63)), "",
+                List.of("Source"), true, profile)).hasMessageContaining("limit 62");
+    }
+
+    @Test
+    void changedClarificationPairsOrFrozenCopiesCannotBorrowTheReviewedReference() throws Exception {
+        for (String change : List.of("question", "quote", "offset", "pairing", "missing", "source", "status", "frozen")) {
+            var decision = completeFixture("decision");
+            var architecture = completeWithNodeReasons();
+            var design = capturedFunctionalDesign("functional-design-clarifications-2026-12-14.json");
+            var clarifications = mutableArray(design.get("clarifications"));
+            var first = mutableObject(clarifications.getFirst());
+            architecture.put("functionalDesign", design);
+            decision.put("architecture", Map.of("functionalDesign", design));
+            switch (change) {
+                case "question" -> first.put("question", "A different question?");
+                case "quote" -> mutableObject(first.get("source")).put("exactText", "Different source wording");
+                case "offset" -> mutableObject(first.get("source")).put("start", 1);
+                case "pairing" -> {
+                    var second = mutableObject(clarifications.getLast());
+                    var firstSource = first.get("source");
+                    first.put("source", second.get("source"));
+                    second.put("source", firstSource);
+                }
+                case "missing" -> clarifications.removeFirst();
+                case "source" -> design.put("sourceSha256", "0".repeat(64));
+                case "status" -> design.put("status", "COMPLETE");
+                case "frozen" -> {
+                    var frozen = capturedFunctionalDesign("functional-design-clarifications-2026-12-14.json");
+                    mutableObject(mutableArray(frozen.get("clarifications")).getFirst()).put("question", "A different frozen question?");
+                    decision.put("architecture", Map.of("functionalDesign", frozen));
+                }
+                default -> throw new AssertionError(change);
+            }
+            assertThatThrownBy(() -> ScenarioDocumentQa.pageProfile(completeFixture("run"), decision, architecture))
+                    .as(change).hasMessageContaining("corpus mismatch: functional design inventory");
+        }
+    }
+
+    @Test
     void changedFunctionalWordingInventoryOrFrozenCopyCannotBorrowTheNewReference() throws Exception {
         for (String change : List.of("step", "action", "quote", "transfer", "gap", "unassessed", "source", "status", "frozen")) {
             var decision = completeFixture("decision");
@@ -252,10 +316,19 @@ class ScenarioDocumentQaTest {
         var source = Map.of("start", 0, "end", 14, "exactText", "Original quote");
         var design = Map.of("steps", List.of(Map.of("id", "S1", "action", "Approve request", "condition", "Only after review", "source", source)),
                 "transfers", List.of(Map.of("fromStep", "S1", "toStep", "S2", "object", "request", "state", "approved", "reference", "case reference", "source", source)),
-                "gaps", List.of("Who accepts this handoff?"), "unassessedSources", List.of(Map.of("exactText", "Unreviewed assumption")));
-        assertThat(ScenarioDocumentQa.expectedFunctionalDesignText(Map.of("functionalDesign", design)))
+                "gaps", List.of("Who accepts this handoff?"), "unassessedSources", List.of(Map.of("exactText", "Unreviewed assumption")),
+                "clarifications", List.of(Map.of("question", "Which condition needs clarification?",
+                        "source", Map.of("exactText", "A distinct clarification source"))));
+        var expected = ScenarioDocumentQa.expectedFunctionalDesignText(Map.of("functionalDesign", design));
+        assertThat(expected)
                 .containsExactlyInAnyOrder("S1", "Approve request", "Only after review", "Original quote", "S2", "request", "approved", "case reference",
-                        "Who accepts this handoff?", "Unreviewed assumption");
+                        "Who accepts this handoff?", "Unreviewed assumption", "Which condition needs clarification?", "A distinct clarification source");
+        for (String missing : List.of("Which condition needs clarification?", "A distinct clarification source")) {
+            var remaining = new java.util.ArrayList<>(expected);
+            remaining.remove(missing);
+            assertThatThrownBy(() -> ScenarioDocumentQa.checkText("report.docx", xml(page(String.join(" ", remaining))), "",
+                    List.copyOf(expected), true)).as(missing).hasMessageContaining("missing text");
+        }
         var origin = Map.of("source", "Full publication", "reference", "Section 4", "edition", "revision:complete-identity");
         assertThat(ScenarioDocumentQa.expectedCatalogueSourcesText(Map.of("diagram", Map.of("nodes", List.of(
                 Map.of("id", "N1", "catalogueOrigin", origin), Map.of("id", "N2", "catalogueOrigin", origin))))))

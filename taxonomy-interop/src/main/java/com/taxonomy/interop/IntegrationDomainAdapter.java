@@ -330,6 +330,16 @@ public class IntegrationDomainAdapter {
                 if (type.equals("PRODUCES")) extension.put("accessType", "Write");
                 String mappedType = fileProfile != null ? fileProfile.relationTypes().get(type)
                         : SparxSnapshots.isSparx(connection.connectorId()) ? SparxMappingProfile.eaRelation(type, connection.profileVersion()) : archimateRelation(type);
+                if (ArchiMateExchangeCodec.PROFILE.equals(connection.connectorId()) && Set.of("USES", "DEPENDS_ON").contains(type)) {
+                    var mapped = com.taxonomy.archimate.exchange.ArchiMateExchangeProfile.relationshipForNativeTypes(type,
+                            archimateType(blocks.get("element:" + block.getHeaderTokens().get(0)).getHeaderTokens().get(2)),
+                            archimateType(blocks.get("element:" + block.getHeaderTokens().get(2)).getHeaderTokens().get(2)));
+                    // Reuse the declared provider-to-consumer rule; an approximation still requires export review.
+                    if ("MAPPED".equals(mapped.kind()) && "Serving".equals(mapped.targetType())) {
+                        mappedType = mapped.targetType();
+                        extension.put(com.taxonomy.exchange.ArchiMateEndpointOrder.RELATION_PROFILE, mapped.profileVersion());
+                    }
+                }
                 String externalId = externalId(connection, "export-relation:" + key, fileProfile);
                 if (SparxSnapshots.isSparx(connection.connectorId()) || fileProfile != null) extension.putIfAbsent("direction", type.equals("RELATED_TO") ? "Unspecified" : "Source -> Destination");
                 if (mappedType == null) losses.add(new MappingLoss(externalId, "type", "UNSUPPORTED_RELATION_TYPE", LossDisposition.UNSUPPORTED,
@@ -504,12 +514,17 @@ public class IntegrationDomainAdapter {
         var origin = CatalogueElementOrigin.of(block.property(CatalogueReference.SOURCE),
                 block.property(CatalogueReference.REFERENCE), block.property(CatalogueReference.EDITION));
         var term = CatalogueTermJson.read(block.property(CatalogueReference.TERM));
-        if (origin == null && term == null) return;
+        var identity = CatalogueReference.from(block.property(CatalogueReference.UUID_PROPERTY), null, null);
+        if (origin == null && term == null && identity == null) return;
 
         // A bound artifact can have both effective values and the original ArchiMate property XML.
         // Replace only the sections authored on this native element. Other source metadata stays intact.
         var keys = new java.util.HashSet<String>();
         var values = new LinkedHashMap<String, String>();
+        if (identity != null) {
+            keys.add("taxonomy.catalogueUuid");
+            values.put("taxonomy.catalogueUuid", identity.uuid());
+        }
         if (origin != null) {
             keys.addAll(List.of("taxonomy.catalogueSource", "taxonomy.catalogueReference", "taxonomy.catalogueEdition"));
             values.putAll(CatalogueExportProperties.from(origin));
@@ -790,6 +805,10 @@ public class IntegrationDomainAdapter {
             ArchitectureDslCommands.ELEMENT_PROPERTIES.stream().filter(p -> !Set.of("title", "description").contains(p))
                     .forEach(p -> { if (artifact.extensions().containsKey("taxonomy:" + p)) properties.put(p, artifact.extensions().get("taxonomy:" + p)); });
             commands.add(blocks.containsKey("element:" + internalId) ? new UpdateArchitectureElement(internalId, type, properties) : new CreateArchitectureElement(internalId, type, properties));
+            if (ArchiMateExchangeCodec.PROFILE.equals(connection.connectorId()) || SparxMappingProfile.PROFILE.equals(connection.connectorId())) {
+                String catalogueUuid = catalogueIdentity(artifact);
+                if (catalogueUuid != null) commands.add(new RetainCatalogueIdentity(internalId, catalogueUuid));
+            }
             BlockAst priorBlock = blocks.get("element:" + internalId);
             if (priorBlock != null) {
                 Set<String> cleared = priorBlock.getProperties().stream().map(com.taxonomy.dsl.ast.PropertyAst::key)
@@ -832,6 +851,24 @@ public class IntegrationDomainAdapter {
         }
         if (commands.size() > 2000) throw new IntegrationProblem("APPLY_COMMAND_LIMIT", 422, "Review at most 1000 semantic objects per import; the preview can contain a larger scope");
         return List.copyOf(commands);
+    }
+
+    /** Both native file conventions describe a catalogue reference, never the external element identity. */
+    private static String catalogueIdentity(Artifact artifact) {
+        var values = new ArrayList<String>();
+        if (artifact.extensions().containsKey("taxonomy:catalogueUuid")) values.add(artifact.extensions().get("taxonomy:catalogueUuid"));
+        if (artifact.attributes().containsKey("tag:taxonomy.catalogueUuid")) values.add(artifact.attributes().get("tag:taxonomy.catalogueUuid"));
+        artifact.extensions().forEach((key, name) -> {
+            if (key.startsWith("definition:") && Set.of("Taxonomy.catalogueUuid", "taxonomy.catalogueUuid").contains(name)) {
+                String raw = artifact.attributes().get(key.substring("definition:".length()));
+                if (raw != null) values.add(ExchangeXml.text(ExchangeXml.parse(raw.getBytes(StandardCharsets.UTF_8)).getDocumentElement(), "value"));
+            }
+        });
+        var normalized = values.stream().map(com.taxonomy.dto.CatalogueSourceUuids::normalize).distinct().toList();
+        if (normalized.isEmpty()) return null;
+        if (normalized.size() != 1 || normalized.getFirst() == null)
+            throw new IntegrationProblem("CATALOGUE_IDENTITY_CONFLICT", 422, "Native catalogue UUID properties are invalid or disagree");
+        return normalized.getFirst();
     }
 
     public static boolean nativePackages(Connection connection) {

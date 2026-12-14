@@ -17,6 +17,10 @@ COPY mvnw .
 COPY .mvn/wrapper .mvn/wrapper
 RUN chmod +x mvnw
 
+# Resolve the pinned distribution before POM changes can invalidate its layer.
+# Wrapper bootstrap is required; only dependency prefetch below is optional.
+RUN MVNW_VERBOSE=true ./mvnw -B -ntp --version
+
 # Copy the reactor descriptors first so dependency downloads remain cacheable.
 COPY pom.xml .
 COPY taxonomy-tooling/pom.xml taxonomy-tooling/pom.xml

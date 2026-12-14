@@ -18,6 +18,34 @@ class BuildCacheWorkflowContractTest {
         assertThat(docker).doesNotContain("--mount=type=cache,target=/root/.m2/repository");
         assertThat(docker).contains("./mvnw -q -DskipTests package");
     }
+    @Test void dockerWrapperBootstrapPrecedesDescriptorsAndPropagatesFailure(@TempDir Path fixture) throws Exception {
+        String docker = Files.readString(root().resolve("Dockerfile"));
+        int start = docker.indexOf("RUN MVNW_VERBOSE=true ./mvnw -B -ntp --version");
+        assertThat(start).as("the pinned wrapper has a required bootstrap layer").isPositive();
+        assertThat(start).isGreaterThan(docker.indexOf("RUN chmod +x mvnw"));
+        assertThat(start).isLessThan(docker.indexOf("COPY pom.xml"));
+        String command = docker.substring(start + "RUN ".length(), docker.indexOf("\n\n", start));
+        Path wrapper = Files.writeString(fixture.resolve("mvnw"), """
+                #!/bin/sh
+                printf '%s\\n' "$*" >> calls
+                printf '%s\\n' "$MVNW_VERBOSE" >> verbosity
+                exit "$WRAPPER_BOOTSTRAP_EXIT"
+                """);
+        assertThat(wrapper.toFile().setExecutable(true)).isTrue();
+
+        for (int code : List.of(0, 23)) {
+            Files.deleteIfExists(fixture.resolve("calls"));
+            Files.deleteIfExists(fixture.resolve("verbosity"));
+            ProcessBuilder process = new ProcessBuilder("sh", "-c", command).directory(fixture.toFile());
+            process.environment().put("WRAPPER_BOOTSTRAP_EXIT", Integer.toString(code));
+            process.redirectErrorStream(true).redirectOutput(fixture.resolve("log").toFile());
+            Process bootstrap = process.start();
+            assertThat(bootstrap.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(bootstrap.exitValue()).as("wrapper exit %s must propagate", code).isEqualTo(code);
+            assertThat(Files.readAllLines(fixture.resolve("calls"))).containsExactly("-B -ntp --version");
+            assertThat(Files.readAllLines(fixture.resolve("verbosity"))).containsExactly("true");
+        }
+    }
     @Test void dockerDependencySeedKeepsArtifactsWithoutCachingFailedLookups(@TempDir Path fixture) throws Exception {
         String docker = Files.readString(root().resolve("Dockerfile"));
         int start = docker.indexOf("RUN ./mvnw -B -ntp org.apache.maven.plugins:maven-dependency-plugin:");
@@ -123,6 +151,24 @@ class BuildCacheWorkflowContractTest {
         }
     }
 
+    @Test void releaseTransitionPluginIsDeclaredForTheSeedAndInvokedWithoutPrefixLookup() throws Exception {
+        var tooling = XmlSupport.parse(root().resolve("taxonomy-tooling/pom.xml")).getDocumentElement();
+        var plugins = XmlSupport.children(XmlSupport.child(XmlSupport.child(tooling, "build"), "plugins"), "plugin").stream()
+                .filter(plugin -> "org.codehaus.mojo".equals(XmlSupport.childText(plugin, "groupId"))
+                        && "versions-maven-plugin".equals(XmlSupport.childText(plugin, "artifactId"))).toList();
+        assertThat(plugins).as("the normal seed must see the fixture's Versions Plugin in build/plugins").hasSize(1);
+        var plugin = plugins.getFirst();
+        String version = XmlSupport.childText(plugin, "version");
+        assertThat(version).isEqualTo("2.21.0");
+        assertThat(XmlSupport.child(plugin, "executions"))
+                .as("declaring a release-tool dependency must not change versions during the build").isNull();
+        String goal = "org.codehaus.mojo:versions-maven-plugin:" + version + ":set";
+        String script = Files.readString(root().resolve(".github/scripts/set-maven-versions.sh"));
+        assertThat(script.lines().filter(line -> line.contains(goal)).count())
+                .as("the reactor and standalone plugins use the same fully qualified goal").isEqualTo(2);
+        assertThat(script).doesNotContain(" versions:set");
+    }
+
     @Test void dependencyCacheHasOneWriterOnlyAfterSuccessfulFullSeed() throws Exception {
         Path root = root();
         assertThat(root.resolve(".mvn/dependency-cache-epoch")).exists();
@@ -186,6 +232,63 @@ class BuildCacheWorkflowContractTest {
                 "key: ${{ steps.scenario-maven-seed.outputs.cache-primary-key }}",
                 "steps.scenario-maven-seed.outputs.cache-hit != 'true'",
                 "steps.scenario-maven-seed.outputs.cache-primary-key != ''");
+    }
+
+    @Test void independentJobsRestoreTheSameTrustedSeedOnlyAfterAnExactCacheMiss() throws Exception {
+        String key = "taxonomy-scenario-maven-seed-v1-${{ runner.os }}-${{ runner.arch }}-"
+                + "${{ hashFiles('.mvn/dependency-cache-epoch') }}";
+        int consumers = 0;
+        for (String file : List.of("codeql.yml", "document-template-report-e2e.yml", "documentation-screenshots.yml",
+                "catalogue-overlay-proposal.yml")) {
+            String workflow = Files.readString(root().resolve(".github/workflows/" + file));
+            for (String job : workflow.split("(?m)^  [a-z][a-z-]*:\\n")) {
+                if (!job.contains("actions/setup-java@")) continue;
+                consumers++;
+                assertThat(workflowStep(job, "Set up Java 25")).as(file)
+                        .contains("id: java-cache", "cache-read-only: true");
+                String restore = workflowStep(job, "Restore Maven dependency seed for this epoch");
+                assertThat(restore).as(file).contains("actions/cache/restore@", "path: ~/.m2/repository", "key: " + key,
+                                "steps.java-cache.outputs.cache-hit != 'true'",
+                                "steps.java-cache.outputs.cache-primary-key != ''",
+                                "hashFiles('.mvn/dependency-cache-epoch') != ''")
+                        .doesNotContain("restore-keys:");
+                String cleanup = workflowStep(job, "Discard failed Maven lookups from restored dependencies");
+                assertThat(cleanup).as(file).contains("steps.java-cache.outputs.cache-hit == 'true' ||",
+                        "steps.scenario-maven-seed.outputs.cache-hit == 'true'",
+                        "find \"$HOME/.m2/repository\" -type f -name '*.lastUpdated' -delete");
+                assertThat(job.indexOf("Restore Maven dependency seed for this epoch"))
+                        .isLessThan(job.indexOf("Discard failed Maven lookups from restored dependencies"));
+                assertThat(job.indexOf("Discard failed Maven lookups from restored dependencies"))
+                        .isLessThan(job.indexOf("./mvnw"));
+                assertThat(job).as("independent consumers must not become cache writers: %s", file)
+                        .doesNotContain("actions/cache/save@");
+            }
+        }
+        assertThat(consumers).isEqualTo(5);
+    }
+
+    @Test void restoredMavenDependenciesDiscardOnlyNegativeLookups(@TempDir Path fixture) throws Exception {
+        String workflow = Files.readString(root().resolve(".github/workflows/codeql.yml"));
+        String cleanup = workflowStep(workflow, "Discard failed Maven lookups from restored dependencies");
+        String command = cleanup.substring(cleanup.indexOf("run:") + "run:".length()).strip()
+                .replace("\"$HOME/.m2/repository\"", "\"$TAXONOMY_MAVEN_REPOSITORY\"");
+        Path repository = fixture.resolve("repository");
+        Path extension = repository.resolve("org/apache/maven/extensions/maven-build-cache-extension/1.3.0");
+        Files.createDirectories(extension);
+        Path marker = Files.writeString(extension.resolve("maven-build-cache-extension-1.3.0.pom.lastUpdated"), "cached 429");
+        List<Path> retained = new ArrayList<>();
+        for (String file : List.of("maven-build-cache-extension-1.3.0.jar", "maven-build-cache-extension-1.3.0.pom",
+                "_remote.repositories", "resolver-status.properties")) {
+            retained.add(Files.writeString(extension.resolve(file), "resolved dependency"));
+        }
+        ProcessBuilder process = new ProcessBuilder("bash", "-eu", "-c", command);
+        process.environment().put("TAXONOMY_MAVEN_REPOSITORY", repository.toString());
+        process.redirectErrorStream(true).redirectOutput(fixture.resolve("log").toFile());
+        Process cleaned = process.start();
+        assertThat(cleaned.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(cleaned.exitValue()).as(Files.readString(fixture.resolve("log"))).isZero();
+        assertThat(marker).doesNotExist();
+        for (Path artifact : retained) assertThat(artifact).hasContent("resolved dependency");
     }
 
     @Test void wrapperCacheProducerAndConsumerUseTheSameRawPathAndKey(@TempDir Path fixture) throws Exception {

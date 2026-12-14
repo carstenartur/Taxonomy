@@ -48,6 +48,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Java 25
+        id: java-cache
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
@@ -62,6 +63,23 @@ jobs:
             **/.mvn/wrapper/maven-wrapper.properties
             **/.mvn/extensions.xml
             .mvn/dependency-cache-epoch
+
+      # Reuse the main-only, epoch-bound seed when standalone jobs race the
+      # exact dependency-cache warmup. The existing writer remains unchanged.
+      - name: Restore Maven dependency seed for this epoch
+        id: scenario-maven-seed
+        if: >-
+          steps.java-cache.outputs.cache-hit != 'true' &&
+          steps.java-cache.outputs.cache-primary-key != '' &&
+          hashFiles('.mvn/dependency-cache-epoch') != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: ~/.m2/repository
+          key: taxonomy-scenario-maven-seed-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.mvn/dependency-cache-epoch') }}
+
+      - name: Discard failed Maven lookups from restored dependencies
+        if: steps.java-cache.outputs.cache-hit == 'true' || steps.scenario-maven-seed.outputs.cache-hit == 'true'
+        run: find "$HOME/.m2/repository" -type f -name '*.lastUpdated' -delete
 
       - name: Configure and verify Docker Hub cache
         run: bash .github/scripts/configure-docker-mirror.sh
