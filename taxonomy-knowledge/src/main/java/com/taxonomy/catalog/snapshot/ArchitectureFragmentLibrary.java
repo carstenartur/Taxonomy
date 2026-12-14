@@ -325,8 +325,6 @@ final class ArchitectureFragmentLibrary {
                     while (right < ceiling && !Character.isWhitespace(text.charAt(right))) right++;
                     if (left > 0 && Character.isLowSurrogate(text.charAt(left))) left--;
                     if (right < text.length() && Character.isLowSurrogate(text.charAt(right))) right++;
-                    while (left < matcher.start() && Character.isWhitespace(text.charAt(left))) left++;
-                    while (right > matcher.end() && Character.isWhitespace(text.charAt(right - 1))) right--;
                     var span = new SourceSpan(sentence.start() + left, sentence.start() + right, text.substring(left, right));
                     found[i] = new Role(slot.id(), slot.required(), finding, span);
                 }
