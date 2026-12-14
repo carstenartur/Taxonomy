@@ -39,10 +39,12 @@ final class ScenarioDocumentQa {
             "e258ed6440d1dd0a99edaf2ef2a4acb40a374520f19a5d3da210bca656463ba2");
     private static final String COMPLETE_FLOOD_REQUIREMENT_SHA256 =
             "a5546798b6117e9d66cc3c63ce316ae9985b980aa949df7669d3c28fb5d9d989";
-    // Canonical, key-sorted JSON of the exact captured PARTIAL design from CI run 49204554086:
-    // six steps, no transfers, three gaps and two unassessed source passages, including all wording.
-    private static final String COMPLETE_FLOOD_FUNCTIONAL_DESIGN_SHA256 =
-            "c34af3b894e60d0707d83d172c74f15aad2d409955cc7dd2a5e532aa6df80b38";
+    // Canonical, key-sorted JSON of the exact captured PARTIAL designs from CI runs 49204554086
+    // and 49222137320: six steps, no transfers, three gaps and two unassessed source passages.
+    // The latter adds six explicit MODEL origins; all other wording and source evidence is identical.
+    private static final Set<String> COMPLETE_FLOOD_FUNCTIONAL_DESIGN_HASHES = Set.of(
+            "c34af3b894e60d0707d83d172c74f15aad2d409955cc7dd2a5e532aa6df80b38",
+            "06f041143ba131f6098fb8428b2ba844c9df25e99d8e6f90ba500ef9ba7ea04b");
 
     static PageProfile pageProfile(Map<?, ?> run, Map<?, ?> decision, Map<?, ?> architecture) {
         if (!"flood-information-v1".equals(run.get("scenario"))
@@ -73,7 +75,7 @@ final class ScenarioDocumentQa {
                     "Reviewed complete flood corpus mismatch: recorded node evidence");
             if (architecture.get("functionalDesign") != null) {
                 var design = object(architecture.get("functionalDesign"));
-                require(COMPLETE_FLOOD_FUNCTIONAL_DESIGN_SHA256.equals(
+                require(COMPLETE_FLOOD_FUNCTIONAL_DESIGN_HASHES.contains(
                                 sha256(FlatJson.pretty(canonicalJson(design)).getBytes(StandardCharsets.UTF_8)))
                                 && decision.get("architecture") instanceof Map<?, ?> frozen
                                 && design.equals(frozen.get("functionalDesign")),

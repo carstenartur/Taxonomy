@@ -1,0 +1,138 @@
+{
+  "sourceSha256": "a5546798b6117e9d66cc3c63ce316ae9985b980aa949df7669d3c28fb5d9d989",
+  "status": "PARTIAL",
+  "steps": [
+    {
+      "id": "S1",
+      "actor": "",
+      "role": "",
+      "action": "Present published warnings",
+      "object": "published flood warnings",
+      "inputState": "",
+      "outputState": "",
+      "condition": "",
+      "kind": "FUNCTION",
+      "source": {
+        "start": 49,
+        "end": 220,
+        "exactText": "F1: Give residents and public authorities an understandable view of published flood warnings, affected areas and water observations, including source and observation time."
+      },
+      "derivation": {
+        "origin": "MODEL"
+      }
+    },
+    {
+      "id": "S2",
+      "actor": "",
+      "role": "",
+      "action": "Support oversight",
+      "object": "administrative oversight",
+      "inputState": "",
+      "outputState": "",
+      "condition": "",
+      "kind": "FUNCTION",
+      "source": {
+        "start": 221,
+        "end": 273,
+        "exactText": "F2: Support administrative oversight of the service."
+      },
+      "derivation": {
+        "origin": "MODEL"
+      }
+    },
+    {
+      "id": "S3",
+      "actor": "",
+      "role": "",
+      "action": "Maintain area subscriptions",
+      "object": "area subscriptions",
+      "inputState": "",
+      "outputState": "",
+      "condition": "",
+      "kind": "FUNCTION",
+      "source": {
+        "start": 274,
+        "end": 366,
+        "exactText": "F3: Support area subscriptions and user-selected text, phone or email notification channels."
+      },
+      "derivation": {
+        "origin": "MODEL"
+      }
+    },
+    {
+      "id": "S4",
+      "actor": "",
+      "role": "",
+      "action": "Update contact details",
+      "object": "contact details",
+      "inputState": "",
+      "outputState": "",
+      "condition": "",
+      "kind": "FUNCTION",
+      "source": {
+        "start": 367,
+        "end": 490,
+        "exactText": "F4: Let users update contact details, remove areas and delete accounts; state that surface-water flooding is outside scope."
+      },
+      "derivation": {
+        "origin": "MODEL"
+      }
+    },
+    {
+      "id": "S5",
+      "actor": "",
+      "role": "",
+      "action": "Consume the latest observation batch",
+      "object": "latest observation batch",
+      "inputState": "",
+      "outputState": "",
+      "condition": "",
+      "kind": "FUNCTION",
+      "source": {
+        "start": 491,
+        "end": 630,
+        "exactText": "F5: Consume the latest observation batch at most every 15 minutes; show stale or unavailable data and retain the official warning channels."
+      },
+      "derivation": {
+        "origin": "MODEL"
+      }
+    },
+    {
+      "id": "S6",
+      "actor": "",
+      "role": "",
+      "action": "Exclude replacement of official alerts",
+      "object": "safety-critical replacement",
+      "inputState": "",
+      "outputState": "",
+      "condition": "",
+      "kind": "PROHIBITION",
+      "source": {
+        "start": 774,
+        "end": 870,
+        "exactText": "This supplementary information service is not a safety-critical replacement for official alerts."
+      },
+      "derivation": {
+        "origin": "MODEL"
+      }
+    }
+  ],
+  "transfers": [],
+  "gaps": [
+    "Passage 1: Which detailed passages define the scope of this title?",
+    "Passage 7: Which of these design assumptions have been reviewed?",
+    "The listed source passages still require a functional review."
+  ],
+  "unassessedSources": [
+    {
+      "start": 0,
+      "end": 48,
+      "exactText": "FLOOD-001 — Flood information and subscriptions."
+    },
+    {
+      "start": 631,
+      "end": 773,
+      "exactText": "A1 (test design assumption): use a durable delivery queue, idempotent retries, protected subscriber details and an auditable delivery history."
+    }
+  ]
+}
