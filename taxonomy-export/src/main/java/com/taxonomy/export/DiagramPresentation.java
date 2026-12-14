@@ -145,6 +145,22 @@ public final class DiagramPresentation {
         return result;
     }
 
+    /** A brief has no detailed evidence section. Keep each assumption next to its proposed link. */
+    public static String briefRelationshipStatus(DiagramRelationMetadata metadata, boolean german) {
+        String status = relationshipStatus(metadata, german);
+        if (metadata == null || metadata.fragmentProposal() == null) return status;
+        var hypothesis = metadata.fragmentProposal().hypothesis();
+        var conditions = !german && hypothesis.english() != null
+                ? hypothesis.english().conditions() : hypothesis.conditions();
+        var text = new StringBuilder(status);
+        for (String condition : conditions) {
+            if (!condition.isBlank()) {
+                text.append(german ? " · Bedingung zur Prüfung · " : " · Condition to verify · ").append(condition);
+            }
+        }
+        return text.toString();
+    }
+
     public static String relationshipStatus(DiagramRelationMetadata metadata) {
         return relationshipStatus(metadata, false);
     }

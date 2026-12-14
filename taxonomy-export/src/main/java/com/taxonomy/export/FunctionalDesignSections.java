@@ -1,7 +1,6 @@
 package com.taxonomy.export;
 
 import com.taxonomy.diagram.DiagramScene;
-import com.taxonomy.dto.CatalogueTerm;
 import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementEvidenceRegister;
@@ -141,7 +140,7 @@ public final class FunctionalDesignSections {
         lines.add((de ? "Elemente: " : "Elements: ") + nodes.size() + (de ? " · Gerichtete Beziehungen: " : " · Directed relationships: ") + scene.edges().size());
         for (var node : nodes.stream().limit(12).toList()) {
             var fields = new ArrayList<String>();
-            fields.add(node.id() + " · " + CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), de));
+            fields.add(node.id() + " · " + DiagramPresentation.nodeLabel(node, de));
             var origin = node.catalogueOrigin();
             if (origin != null) {
                 String citation = java.util.stream.Stream.of(origin.source(), origin.reference(), origin.edition())
@@ -159,7 +158,7 @@ public final class FunctionalDesignSections {
             lines.add(String.join(" · ", fields));
         }
         for (var edge : scene.edges().stream().limit(12).toList()) {
-            String state = DiagramPresentation.relationshipStatus(edge.metadata(), de);
+            String state = DiagramPresentation.briefRelationshipStatus(edge.metadata(), de);
             lines.add(edge.id() + " · " + edge.sourceId() + " → " + edge.targetId() + " · " + edge.relationType() + " · " + state);
         }
         if (scene.edges().isEmpty()) lines.add(de ? "Es ist keine gerichtete Katalogbeziehung gespeichert."
