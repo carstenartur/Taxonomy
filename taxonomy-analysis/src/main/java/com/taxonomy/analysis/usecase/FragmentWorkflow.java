@@ -21,6 +21,7 @@ final class FragmentWorkflow {
             + "weder|statt|falls|sofern|wenn|ggf|optional|unklar|offen|entfällt|entfallen|ausgeschlossen|"
             + "no|not|never|cannot|forbidden|prohibited|unauthori[sz]ed|unless|if|whether|excluded|might|may|should not");
     private static final Pattern REQUIRE = words("muss|müssen|soll|sollen|erforderlich|verpflichtend|must|shall|required|needs? to");
+    private static final Pattern ALTERNATIVE = words("oder|or|alternativ|before|bevor");
     private static final Pattern SHARED_CONTEXT = words("Chat|Chatnachrichten|Sofortnachrichten|Notfall\\p{L}*|"
             + "Ausfall\\p{L}*|berechtigte[nrms]?|emergency|outage|contingency|instant|authori[sz]ed");
     private static final Pattern SESSION = words("Sitzung|session");
@@ -102,7 +103,7 @@ final class FragmentWorkflow {
         int separator = text.indexOf(';');
         String positive = text.substring(0, separator < 0 ? boundary : Math.min(separator, boundary));
         if (!REQUIRE.matcher(positive).find() || UNCERTAIN.matcher(text.substring(0, boundary)).find()
-                || positive.matches("(?iuU).*\\b(?:oder|or|alternativ|before|bevor)\\b.*")) return;
+                || ALTERNATIVE.matcher(positive).find()) return;
         String condition = text.substring(boundary);
         switch (match.id()) {
             case "CONTINUITY_ACCESS" -> {
@@ -191,7 +192,7 @@ final class FragmentWorkflow {
             return text.substring(documentEnd, readStart).isBlank()
                     && COORDINATED_CHANGE_DE.matcher(text.substring(readEnd, changeStart)).matches()
                     && text.substring(changeEnd, saveStart).isBlank()
-                    && text.substring(saveEnd).matches("(?iuU)\\s*(?:können\\s*)?[,.;]?\\s*");
+                    && changeEnding(text, saveEnd, true);
         }
         if (readEnd <= documentStart && documentEnd <= saveStart && saveEnd <= changeStart) {
             String nounPhrase = text.substring(readEnd, documentStart);
@@ -199,9 +200,32 @@ final class FragmentWorkflow {
                     && !NOUN_SCOPE.matcher(nounPhrase).find()
                     && text.substring(documentEnd, saveStart).matches("(?iuU)\\s+and\\s+")
                     && COORDINATED_CHANGE_EN.matcher(text.substring(saveEnd, changeStart)).matches()
-                    && text.substring(changeEnd).matches("\\s*[,.;]?\\s*");
+                    && changeEnding(text, changeEnd, false);
         }
         return false;
+    }
+
+    /** Scan forwards so whitespace is never partitioned by backtracking. */
+    static boolean changeEnding(String text, int start, boolean german) {
+        int next = endingWhitespace(text, start, german);
+        String modal = "können";
+        if (german && text.regionMatches(true, next, modal, 0, modal.length())) {
+            next = endingWhitespace(text, next + modal.length(), true);
+        }
+        if (next < text.length() && ",.;".indexOf(text.charAt(next)) >= 0) next++;
+        return endingWhitespace(text, next, german) == text.length();
+    }
+
+    private static int endingWhitespace(String text, int start, boolean german) {
+        int next = start;
+        while (next < text.length()) {
+            char character = text.charAt(next);
+            boolean ascii = character == ' ' || character >= '\t' && character <= '\r';
+            // The German grammar used Unicode White_Space; the English grammar used ASCII whitespace.
+            if (!ascii && !(german && (character == '\u0085' || Character.isSpaceChar(character)))) break;
+            next++;
+        }
+        return next;
     }
 
     /** A list of actions does not establish their order or their shared business object. */

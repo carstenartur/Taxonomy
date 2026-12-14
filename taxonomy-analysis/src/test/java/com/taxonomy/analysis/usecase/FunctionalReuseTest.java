@@ -243,6 +243,90 @@ class FunctionalReuseTest {
     }
 
     @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void repeatedPartialAlternativeWordsKeepTheirTokenBoundaries(String language) {
+        String text = language.equals("de")
+                ? "Berechtigte Nutzer müssen unter der Kennung " + "borb".repeat(150) + " Nachrichten austauschen."
+                : "Authorized users must exchange messages under the identifier " + "borb".repeat(150) + ".";
+        assertThat(text.length()).isLessThanOrEqualTo(800);
+        var design = local(text, language, "PROTECTED_COLLABORATION", "messaging");
+        assertThat(design.steps()).hasSize(2);
+        assertThat(design.transfers()).singleElement().satisfies(transfer -> {
+            assertThat(transfer.derivation().origin()).isEqualTo(Origin.FRAGMENT);
+            assertThat(transfer.connects(design.steps().getFirst(), design.steps().getLast())).isTrue();
+        });
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @CsvSource({"de,ODER", "en,or", "de,bevor", "en,before"})
+    void standaloneAlternativesRemainExcludedAcrossLineBreaks(String language, String qualifier) {
+        String text = (language.equals("de") ? "Berechtigte Nutzer müssen Nachrichten austauschen "
+                : "Authorized users must exchange messages ") + "borb".repeat(150) + "\n" + qualifier + " review.";
+        assertThat(text.length()).isLessThanOrEqualTo(800);
+        var workflow = FragmentWorkflow.compose(List.of(fragment(text, "PROTECTED_COLLABORATION", "messaging")),
+                Locale.forLanguageTag(language), List.of(span(text)));
+        assertThat(workflow.steps()).isEmpty();
+        assertThat(workflow.transfers()).isEmpty();
+    }
+
+    @ParameterizedTest @CsvSource({"de,true", "en,true", "de,false", "en,false"})
+    void longWhitespaceSuffixesPreserveOnlyCompleteDocumentActions(String language, boolean complete) {
+        String text = (language.equals("de")
+                ? "Berechtigte Nutzer müssen das gemeinsame Dokument lesen und eine gemeinsame Änderung speichern"
+                : "Authorized users must read the shared document and save a shared change")
+                + "\t".repeat(500) + (complete ? "." : "x.");
+        assertThat(text.length()).isLessThanOrEqualTo(800);
+        var design = local(text, language, "PROTECTED_COLLABORATION", "documents");
+        assertThat(design.steps()).hasSize(2).allMatch(step -> step.derivation().origin() == Origin.FRAGMENT);
+        if (complete) {
+            assertThat(design.transfers()).singleElement().satisfies(transfer -> {
+                assertThat(transfer.derivation().origin()).isEqualTo(Origin.FRAGMENT);
+                assertThat(transfer.connects(design.steps().getFirst(), design.steps().getLast())).isTrue();
+            });
+        } else {
+            assertThat(design.transfers()).isEmpty();
+            assertThat(design.gaps()).anySatisfy(gap -> assertThat(gap).contains(text));
+        }
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void changeEndingsRetainTheirLanguageSpecificWhitespaceAndModalRules(String language) {
+        boolean german = language.equals("de");
+        for (String tail : List.of("", " \t\n\u000b\f\r", " \t,\t", ";")) {
+            assertThat(FragmentWorkflow.changeEnding(tail, 0, german)).as("ASCII ending %s", tail).isTrue();
+        }
+        for (String tail : List.of("\u00a0,", "\u0085,", "\u2007\u202f,", "\tKÖNNEN\t,\t")) {
+            assertThat(FragmentWorkflow.changeEnding(tail, 0, german)).as("Language-specific ending %s", tail)
+                    .isEqualTo(german);
+        }
+        for (String tail : List.of("\u001c,", "\t,,\t", "\tKÖNNENx,", "\t. text")) {
+            assertThat(FragmentWorkflow.changeEnding(tail, 0, german)).as("Incomplete ending %s", tail).isFalse();
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void longWhitespaceRunsRequireACompleteChangeEnding(String language) {
+        boolean german = language.equals("de");
+        String prefix = "retained source";
+        String padded = prefix + "\t".repeat(100_000);
+        assertThat(FragmentWorkflow.changeEnding(padded, prefix.length(), german)).isTrue();
+        assertThat(FragmentWorkflow.changeEnding(padded + ",\t", prefix.length(), german)).isTrue();
+        assertThat(FragmentWorkflow.changeEnding(padded + "x", prefix.length(), german)).isFalse();
+        assertThat(FragmentWorkflow.changeEnding(padded + ",,\t", prefix.length(), german)).isFalse();
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void oversizedSourceStillRemainsUnassessedWithoutFragmentActions(String language) {
+        String text = (language.equals("de") ? "Berechtigte Nutzer müssen Nachrichten austauschen "
+                : "Authorized users must exchange messages ") + "borb".repeat(300) + ".";
+        assertThat(text.length()).isGreaterThan(800);
+        var design = local(text, language, "PROTECTED_COLLABORATION", "messaging");
+        assertThat(design.steps()).isEmpty();
+        assertThat(design.transfers()).isEmpty();
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
     void explicitConversationIdentitySurvivesAtBothEndsOfTheProposedExchange(String language) {
         String text = language.equals("de")
                 ? "Berechtigte Nutzer müssen im selben Chat Nachrichten austauschen."
