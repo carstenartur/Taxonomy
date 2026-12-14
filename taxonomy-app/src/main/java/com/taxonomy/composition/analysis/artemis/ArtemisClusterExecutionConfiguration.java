@@ -73,8 +73,9 @@ public class ArtemisClusterExecutionConfiguration {
 
     @Bean FrozenClusterAnalysisComputation frozenClusterAnalysisComputation(ClusterAnalysisStore store,
             CatalogueSnapshotService catalogue, LlmService llm, LlmProviderConfig providers,
-            Supplier<AnalysisMemoryGuard> guards, ObjectMapper mapper, LocalEmbeddingService embeddings) {
-        return new FrozenClusterAnalysisComputation(store, catalogue, llm, providers, guards, mapper, embeddings);
+            Supplier<AnalysisMemoryGuard> guards, ObjectMapper mapper, LocalEmbeddingService embeddings,
+            com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign) {
+        return new FrozenClusterAnalysisComputation(store, catalogue, llm, providers, guards, mapper, embeddings, functionalDesign);
     }
 
     @Bean ClusterAnalysisService clusterAnalysisService(ClusterAnalysisStore store,

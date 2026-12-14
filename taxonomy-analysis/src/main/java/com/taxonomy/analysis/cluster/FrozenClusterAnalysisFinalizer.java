@@ -110,7 +110,7 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
         result.setCopilot(copilot.analyze(result, command.businessText()));
         if (functionalDesign != null && command.includeArchitectureView()) {
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
-            functionalDesign.completeBound(command, result);
+            functionalDesign.retain(command, result);
         }
         // The store rechecks authority, FINALIZING state and cancellation under its short lock.
         store.finalizeResult(context, result);

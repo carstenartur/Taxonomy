@@ -15,7 +15,14 @@ final class ClusterAnalysisProgress {
     record Worker(String execution, int delivery, long revision, String phase, String node,
                   Map<String, Double> scores, RelationSearchProgress relations,
                   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-                  Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+                  Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                  FunctionalDesign functionalDesign) {
+        Worker(String execution, int delivery, long revision, String phase, String node,
+               Map<String, Double> scores, RelationSearchProgress relations,
+               Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            this(execution, delivery, revision, phase, node, scores, relations, nodeAssessments, null);
+        }
         Worker(String execution, int delivery, long revision, String phase, String node,
                Map<String, Double> scores, RelationSearchProgress relations) {
             this(execution, delivery, revision, phase, node, scores, relations, Map.of());
@@ -31,14 +38,17 @@ final class ClusterAnalysisProgress {
                     || entry.getValue() < 0 || entry.getValue() > 100) throw new IllegalArgumentException("Invalid worker coverage");
             validateRelations(relations);
         }
-        Worker at(long sequence) { return new Worker(execution, delivery, sequence, phase, node, scores, relations, nodeAssessments); }
+        Worker at(long sequence) { return new Worker(execution, delivery, sequence, phase, node, scores, relations, nodeAssessments, functionalDesign); }
         Worker phase(String value, String current) { return new Worker(execution, delivery, revision, value,
-                current == null ? node : ClusterAnalysisDiagnostics.clip(current, 512), scores, relations, nodeAssessments); }
+                current == null ? node : ClusterAnalysisDiagnostics.clip(current, 512), scores, relations, nodeAssessments, functionalDesign); }
         Worker evidence(Map<String, Double> values, Map<String, List<RequirementNodeAssessment>> assessments) {
-            return new Worker(execution, delivery, revision, phase, node, values, relations, assessments);
+            return new Worker(execution, delivery, revision, phase, node, values, relations, assessments, functionalDesign);
         }
         Worker relations(RelationSearchProgress value) {
-            return new Worker(execution, delivery, revision, phase, node, scores, value, nodeAssessments);
+            return new Worker(execution, delivery, revision, phase, node, scores, value, nodeAssessments, functionalDesign);
+        }
+        Worker functionalDesign(FunctionalDesign value) {
+            return new Worker(execution, delivery, revision, phase, node, scores, relations, nodeAssessments, value);
         }
     }
     record View(AnalysisNodeProgress nodes, RelationSearchProgress relations, String phase, String node,

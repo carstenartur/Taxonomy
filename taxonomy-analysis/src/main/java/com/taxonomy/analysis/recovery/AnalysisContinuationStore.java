@@ -231,7 +231,7 @@ public class AnalysisContinuationStore {
                 var reopened = new LinkedHashSet<String>();
                 for (var question : selected) {
                     if ("RETRY".equals(action) && "CLARIFICATION".equals(question.state)
-                            && !AnalysisCheckpointSession.isRelationQuestion(question.questionKey)) {
+                            && AnalysisCheckpointSession.isNodeQuestion(question.questionKey)) {
                         reopened.addAll(payloads.parseLayout(question.nodeCodes).nodes());
                         run.payloadCharacters -= storedCharacters(null, question.detailJson);
                         question.detailJson = null;
@@ -606,7 +606,7 @@ public class AnalysisContinuationStore {
         String json = em.createQuery("select r.resultJson from AnalysisContinuationRun r where r.id=:id", String.class)
                 .setParameter("id", claim.id()).getSingleResult();
         var membership = TaxonomyExtensionEvidence.membership(resultPayload(json).getTree());
-        return question -> AnalysisCheckpointSession.isRelationQuestion(question.key())
+        return question -> !AnalysisCheckpointSession.isNodeQuestion(question.key())
                 || TaxonomyExtensionEvidence.requested(requested, membership, question.nodes());
     }
 
@@ -640,7 +640,7 @@ public class AnalysisContinuationStore {
             question.state = "READY";
             em.persist(question);
         }
-        if (!allowAttempt && !AnalysisCheckpointSession.isRelationQuestion(request.key())) {
+        if (!allowAttempt && AnalysisCheckpointSession.isNodeQuestion(request.key())) {
             // Keep absent/unfinished evidence explicit without admitting a provider attempt.
             question.state = "SKIPPED";
             question.error = "UNSELECTED_WORK: retained scope is outside the requested taxonomy work";
@@ -682,6 +682,7 @@ public class AnalysisContinuationStore {
         if (candidates.size() > 1) throw conflict("Ambiguous saved question scope; use the original distributed context");
         return candidates.size() == 1 && payloads.parseLayout(candidates.getFirst().nodeCodes).nodes().equals(request.nodes())
                 && AnalysisCheckpointSession.isRelationQuestion(candidates.getFirst().questionKey) == AnalysisCheckpointSession.isRelationQuestion(request.key())
+                && AnalysisCheckpointSession.isFunctionalQuestion(candidates.getFirst().questionKey) == AnalysisCheckpointSession.isFunctionalQuestion(request.key())
                 ? candidates.getFirst() : null;
     }
 
@@ -697,6 +698,7 @@ public class AnalysisContinuationStore {
         String key = (String) candidate[0];
         return payloads.parseLayout((String) candidate[1]).nodes().equals(request.nodes())
                 && AnalysisCheckpointSession.isRelationQuestion(key) == AnalysisCheckpointSession.isRelationQuestion(request.key())
+                && AnalysisCheckpointSession.isFunctionalQuestion(key) == AnalysisCheckpointSession.isFunctionalQuestion(request.key())
                 ? key : null;
     }
 
@@ -775,7 +777,8 @@ public class AnalysisContinuationStore {
 
     private static String distributedQuestionKey(AnalysisCheckpointSession.Question input, QuestionOwner owner) {
         String key = AnalysisCheckpointSession.digest("distributed-question-v1", owner.namespace(), input.key(), input.inputHash());
-        return AnalysisCheckpointSession.isRelationQuestion(input.key()) ? "R" + key.substring(1) : key;
+        return AnalysisCheckpointSession.isRelationQuestion(input.key()) ? "R" + key.substring(1)
+                : AnalysisCheckpointSession.isFunctionalQuestion(input.key()) ? "F" + key.substring(1) : key;
     }
 
     private AnalysisQuestionCheckpoint distributedQuestion(CheckpointOwner run, AnalysisCheckpointSession.Question input, QuestionOwner owner) {
@@ -1028,6 +1031,14 @@ public class AnalysisContinuationStore {
         return resultPayload(rows.getFirst()).getRelationSearchReport();
     }
 
+    @Transactional(readOnly = true)
+    public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign(Claim claim) {
+        var rows = em.createQuery("select r.resultJson from AnalysisContinuationRun r where r.id=:id and r.claimToken=:token", String.class)
+                .setParameter("id", claim.id()).setParameter("token", claim.token()).getResultList();
+        if (rows.isEmpty() || rows.getFirst() == null) return null;
+        return resultPayload(rows.getFirst()).getFunctionalDesign();
+    }
+
     /** Claimed, scalar accounting; only a legacy journal needs its saved report loaded once. */
     @Transactional
     public int relationCallsSpent(Claim claim) {
@@ -1146,6 +1157,9 @@ public class AnalysisContinuationStore {
             // The local search returns its accepted partial report after observing cancellation.
             // Only that report may enrich the canonical cancelled result; node evidence is immutable.
             retainRelationReport(run, previous, result.getRelationSearchReport());
+            var design = result.getFunctionalDesign();
+            if (design != null && design.matches(frozenRequest.getBusinessText()) && design.retains(previous.getFunctionalDesign()))
+                previous.setFunctionalDesign(design);
             completeCopilot(frozenRequest, previous);
             writeResult(run, previous); em.flush();
             previous.setRecovery(view(run));
@@ -1163,9 +1177,14 @@ public class AnalysisContinuationStore {
         result.setAnalysisReasonLength(frozenRequest.getAnalysisReasonLength());
         result.setAnalysisLanguage(frozenRequest.getAnalysisLanguage());
         result.setModelBinding(frozenRequest.getModelBinding());
-        // The authorized grant opens relation questions. It cannot replace the already published functional design.
-        if (claim.previousFunctionalDesign() != null && claim.previousFunctionalDesign().matches(frozenRequest.getBusinessText()))
-            result.setFunctionalDesign(claim.previousFunctionalDesign());
+        // Keep accepted steps, but do not replace a resumed design with its older partial snapshot.
+        var design = result.getFunctionalDesign();
+        if (design != null && !design.matches(frozenRequest.getBusinessText()))
+            throw conflict("Functional design differs from the admitted requirement source");
+        var previousDesign = claim.previousFunctionalDesign() != null ? claim.previousFunctionalDesign()
+                : previous == null ? null : previous.getFunctionalDesign();
+        if (previousDesign != null && previousDesign.matches(frozenRequest.getBusinessText())
+                && (design == null || !design.retains(previousDesign))) result.setFunctionalDesign(previousDesign);
         if (previous != null && result.getRelationSearchReport() == null)
             result.setRelationSearchReport(previous.getRelationSearchReport());
         if (!relationBudgetRetained)
@@ -1192,7 +1211,7 @@ public class AnalysisContinuationStore {
         if (!open.isEmpty() && !"CANCELLED".equals(result.getStatus()) && !"ERROR".equals(result.getStatus()))
             result.setStatus("PARTIAL");
         Map<String, AnalysisCoverage.Diagnostic> missing = new LinkedHashMap<>();
-        for (var question : open) if (!AnalysisCheckpointSession.isRelationQuestion(question.key())) {
+        for (var question : open) if (AnalysisCheckpointSession.isNodeQuestion(question.key())) {
             var clarifications = rootClarifications.getOrDefault(question.key(), Map.of());
             for (String node : question.nodes()) {
                 var clarification = clarifications.get(node);
@@ -1257,7 +1276,7 @@ public class AnalysisContinuationStore {
         // A root clarification has a typed diagnostic. Other unanswered and relation payloads remain opaque.
         var rootKeys = new HashSet<String>();
         for (var question : metadata) {
-            if ("CLARIFICATION".equals(question.state) && !AnalysisCheckpointSession.isRelationQuestion(question.key)
+            if ("CLARIFICATION".equals(question.state) && AnalysisCheckpointSession.isNodeQuestion(question.key)
                     && question.error != null && question.error.startsWith(RootAssessmentEvidence.DIAGNOSTIC_PREFIX)) {
                 rootKeys.add(question.key);
             }
@@ -1269,7 +1288,7 @@ public class AnalysisContinuationStore {
                 + "(q.state='CLARIFICATION' and q.error like :rootDiagnostic escape '!')";
         var query = em.createQuery("select q.nodeCodes, q.prompt, q.detailJson, q.state, q.questionKey from AnalysisQuestionCheckpoint q "
                         + "where q.run.id=:id and (" + states + ") and q.detailJson is not null "
-                        + "and q.questionKey not like 'R%' order by q.startedAt, q.questionKey", Object[].class)
+                        + "and q.questionKey not like 'R%' and q.questionKey not like 'F%' order by q.startedAt, q.questionKey", Object[].class)
                 .setParameter("id", run.id);
         if (!rootKeys.isEmpty()) query.setParameter("rootDiagnostic", RootAssessmentEvidence.DIAGNOSTIC_PREFIX.replace("_", "!_") + "%");
         var raw = new LinkedHashMap<>(includeCategory ? result.getRawScores() : Map.<String, Double>of());

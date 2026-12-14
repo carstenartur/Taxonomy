@@ -131,6 +131,8 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         public DeferredException(String reason) { super(reason); }
     }
     public static boolean isRelationQuestion(String key) { return key != null && key.startsWith("R"); }
+    public static boolean isFunctionalQuestion(String key) { return key != null && key.startsWith("F"); }
+    public static boolean isNodeQuestion(String key) { return !isRelationQuestion(key) && !isFunctionalQuestion(key); }
 
     public static void supersedeEvidence(String kind, String provider, java.util.function.Predicate<Question> covered) {
         var current = CURRENT.get();
@@ -145,7 +147,8 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
 
     public static Question evidenceQuestion(String kind, String provider, List<String> nodes, String input) {
         // 252-bit namespace-separated identity fits the existing 64-character schema.
-        String key = "R" + digest(kind, provider, String.join("\n", nodes), input).substring(1);
+        String key = ("FUNCTIONAL_DESIGN".equals(kind) ? "F" : "R")
+                + digest(kind, provider, String.join("\n", nodes), input).substring(1);
         return new Question(key, digest(provider, input), provider, nodes, input);
     }
 
@@ -164,7 +167,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         return current == null || current.store.adoptRelationEvidence(parent, child, parentDigest, detail);
     }
 
-    /** Relation evidence uses the same scoped journal without fabricating node scores. */
+    /** Source and relation evidence use the same scoped journal without fabricating node scores. */
     public static LlmCallDetail evaluateEvidence(String kind, String provider, List<String> nodes,
                                                 String input, Supplier<LlmCallDetail> operation) {
         return evaluateEvidence(kind, provider, nodes, input, operation, () -> { });
@@ -201,6 +204,11 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
             ready.setError(deferred.getMessage()); current.store.finish(question, "READY", ready);
             throw deferred;
         } catch (AnalysisStoppedException stopped) {
+            var completed = stopped.completedCallEvidence();
+            if (isFunctionalQuestion(question.key()) && completed != null && Objects.equals(input, completed.getPrompt())
+                    && completed.getRawResponse() != null && !completed.getRawResponse().isBlank()) {
+                current.store.finish(question, evidenceState(completed), copy(completed));
+            }
             if (dispatch.definitelyUnsent() && (stopped.reason() == AnalysisStoppedException.Reason.MEMORY_PRESSURE
                     || stopped.reason() == AnalysisStoppedException.Reason.TIME_LIMIT)) {
                 var ready = new LlmCallDetail(); ready.setProvider(provider); ready.setScores(Map.of());
@@ -210,24 +218,38 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         } catch (RuntimeException failed) {
             com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(failed);
             result = new LlmCallDetail(); result.setProvider(provider); result.setPrompt(input);
-            result.setScores(Map.of()); result.setError("RELATION_FAILURE: " + failed.getClass().getSimpleName());
+            result.setScores(Map.of()); result.setError((isFunctionalQuestion(question.key()) ? "FUNCTIONAL_DESIGN_FAILURE: " : "RELATION_FAILURE: ")
+                    + failed.getClass().getSimpleName());
         }
-        if (result.getError() != null && !result.getError().isBlank()
-                || result.getRawResponse() == null || result.getRawResponse().isBlank()) {
+        String state = evidenceState(result);
+        if (!"SUCCESS".equals(state)) {
             // A valid answer with a question may contain useful sibling decisions.
             // Preserve it for strict protocol replay, without marking it a success.
-            boolean clarification = result.getError() != null && result.getError().startsWith("RELATION_UNRESOLVED:")
-                    && result.getRawResponse() != null && !result.getRawResponse().isBlank();
             // A decomposed response is retained verbatim. Independently keyed corrective
             // questions own the failed entries; replay reconstructs the same validated siblings.
-            boolean decomposed = result.getError() != null && result.getError().startsWith("RELATION_DECOMPOSED:");
-            current.store.finish(question, decomposed ? "DECOMPOSED" : clarification ? "CLARIFICATION" : "UNASSESSED", copy(result));
-            current.store.checkActive(); // Storage/ownership failures remain blocking.
-            return clarification ? copy(result) : unassessed(result);
+            current.store.finish(question, state, copy(result));
+            try { current.store.checkActive(); } // Storage/ownership failures remain blocking.
+            catch (AnalysisStoppedException stopped) {
+                throw isFunctionalQuestion(question.key()) ? stopped.withCompletedCall(result) : stopped;
+            }
+            return "CLARIFICATION".equals(state) ? copy(result) : unassessed(result);
         }
         current.store.finish(question, "SUCCESS", copy(result));
-        current.store.checkActive();
+        try { current.store.checkActive(); }
+        catch (AnalysisStoppedException stopped) {
+            throw isFunctionalQuestion(question.key()) ? stopped.withCompletedCall(result) : stopped;
+        }
         return copy(result);
+    }
+
+    private static String evidenceState(LlmCallDetail result) {
+        String error = result.getError();
+        boolean response = result.getRawResponse() != null && !result.getRawResponse().isBlank();
+        if ((error == null || error.isBlank()) && response) return "SUCCESS";
+        if (error != null && error.startsWith("RELATION_DECOMPOSED:")) return "DECOMPOSED";
+        if (response && error != null && (error.startsWith("RELATION_UNRESOLVED:")
+                || error.startsWith("FUNCTIONAL_DESIGN_UNRESOLVED:"))) return "CLARIFICATION";
+        return "UNASSESSED";
     }
     public static void checkpoint() {
         var current = CURRENT.get();
