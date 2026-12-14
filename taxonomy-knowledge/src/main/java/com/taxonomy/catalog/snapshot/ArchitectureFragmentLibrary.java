@@ -273,8 +273,9 @@ final class ArchitectureFragmentLibrary {
         // Optional infrastructure must neither improve a partial match nor move the selected workflow window.
         if (!best.isEmpty() && best.stream().allMatch(r -> !r.required() || r.finding() == Finding.PRESENT)) {
             if (definition.id().equals("PROTECTED_COLLABORATION")) {
-                preferAction(best, sentences, bestStart, bestStart + window + 2, "messaging", MESSAGE_EXCHANGE);
-                preferAction(best, sentences, bestStart, bestStart + window + 2, "documents", DOCUMENT_CHANGE);
+                int actionEnd = actionWindowEnd(sentences, bestStart, window + 2);
+                preferAction(best, sentences, bestStart, actionEnd, "messaging", MESSAGE_EXCHANGE);
+                preferAction(best, sentences, bestStart, actionEnd, "documents", DOCUMENT_CHANGE);
             }
             for (var service : definition.services()) {
                 var role = serviceRole(definition, service, sentences, bestStart, bestStart + window + 2);
@@ -284,7 +285,18 @@ final class ArchitectureFragmentLibrary {
         return List.copyOf(best);
     }
 
-    // Refine a confirmed lexical match only within its original window. A secondary clause cannot
+    // Keep at most two semicolon continuations with their sentence for citation only. Qualification,
+    // refusals, service scope and the initial slot match continue to use individual clauses.
+    private static int actionWindowEnd(List<SourceSpan> sentences, int start, int size) {
+        int end = Math.min(start + size, sentences.size());
+        int limit = Math.min(end + 2, sentences.size());
+        for (int i = start; i < end && end < limit; i++) {
+            if (sentences.get(i).exactText().endsWith(";")) end++;
+        }
+        return end;
+    }
+
+    // Refine a confirmed lexical match only within its bounded context. A secondary clause cannot
     // establish a missing role, decide a tie between windows, or lift a prior refusal.
     private static void preferAction(List<Role> roles, List<SourceSpan> sentences, int start, int end,
                                      String key, Pattern action) {

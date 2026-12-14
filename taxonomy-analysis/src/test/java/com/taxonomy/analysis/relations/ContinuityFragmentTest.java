@@ -224,6 +224,23 @@ class ContinuityFragmentTest {
                 .satisfies(r -> assertThat(r.evidence().exactText()).doesNotContain("keine"));
     }
 
+    @Test void shortSemicolonClausesDoNotDisplaceTheActionOrExtendTheMatchingWindow() {
+        String context = "Wir brauchen Teamchat und gemeinsame Dokumente. Die Rollen sind definiert. "
+                + "Die Anmeldung ist verbindlich. Die Zugriffsprüfung für gemeinsame Dokumente ist erforderlich; "
+                + "Gäste haben keine Rechte. Berechtigte Benutzer müssen Nachrichten austauschen; "
+                + "der Kanal ist verschlüsselt. ";
+        String change = "Berechtigte Benutzer müssen ein Projektdokument lesen und die Änderung speichern, ohne eine Kopie anzulegen.";
+        String unrelated = "Eine andere Organisation ist zuständig. Ein weiteres System ist vorgesehen. ";
+        for (var entry : Map.of(context + change, true, context.replace(';', '.') + change, false,
+                context + unrelated + change, false).entrySet()) {
+            var match = find(entry.getKey(), "PROTECTED_COLLABORATION");
+            assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+            assertThat(match.roles()).filteredOn(r -> "documents".equals(r.id())).singleElement()
+                    .satisfies(r -> assertThat(r.evidence().exactText().strip().equals(change))
+                            .as(entry.getKey()).isEqualTo(entry.getValue()));
+        }
+    }
+
     @Test void openServiceQuestionsNeverSubstituteForAuthenticationTechnologyOrStartupOrder() {
         var match = find(ACCESS + "Vertrauensdienste und Startvoraussetzungen sind systemweit erforderlich.",
                 "CONTINUITY_ACCESS");
