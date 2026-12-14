@@ -174,21 +174,23 @@ public class ReformulationService {
     }
     @Transactional
     public Proposal answer(Long projectId,Long requirementId,String id,long expected,AnswerRequest request,String actor,WorkspaceContext context) {
-        var proposal=require(projectId,requirementId,id,actor,context,true);
+        var validated=requireValidated(projectId,requirementId,id,actor,context,true);
+        var proposal=validated.proposal();
         if(proposal.getCurrentRevision()!=expected) throw new ReformulationPreconditionException();
-        var previous=readRevision(proposal,expected);
-        var next=ReformulationQuestionService.answer(id,previous,request,PortfolioScope.username(actor,context),json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+        var previous=readRevision(proposal,expected,validated.baseline());
+        var next=ReformulationQuestionService.answer(id,previous,request,PortfolioScope.username(actor,context),validated.baseline());
         proposal.advanceRevision();
         revisions.save(new ReformulationRevision(id,proposal.getScopeKey(),next.number(),json.write(next)));
-        return view(proposal);
+        return view(proposal,validated.baseline());
     }
     @Transactional
     public Proposal statement(Long projectId,Long requirementId,String id,long expected,String statementId,StatementRequest request,String actor,WorkspaceContext context) {
-        var proposal=require(projectId,requirementId,id,actor,context,true);
+        var validated=requireValidated(projectId,requirementId,id,actor,context,true);
+        var proposal=validated.proposal();
         if(proposal.getCurrentRevision()!=expected) throw new ReformulationPreconditionException();
         if(request==null)throw PortfolioException.validation("Statement operation required");
         ReformulationQuestionService.rationale(request.rationale());
-        var previous=readRevision(proposal,expected);
+        var previous=readRevision(proposal,expected,validated.baseline());
         var old=previous.statements().stream().filter(s->s.id().equals(statementId)).findFirst().orElseThrow(()->PortfolioException.notFound("Statement not found"));
         boolean reject="REJECT".equals(request.action());
         if(!reject && !"EDIT".equals(request.action()))throw PortfolioException.validation("Invalid statement operation");
@@ -199,7 +201,7 @@ public class ReformulationService {
         var statements=previous.statements().stream().map(s->s.id().equals(statementId)?updated:s).toList();
         var question=new DecisionQuestion("edit-"+statementId,new DecisionQuestion.Key(statementId,"edit","local"),"Human statement operation",List.of(),List.of(statementId),
                 new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT,List.of(),null,null,null),List.of(),List.of(),"Review affected architecture",DecisionQuestion.State.ANSWERED);
-        var impact=ReformulationQuestionService.impact(previous,question,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+        var impact=ReformulationQuestionService.impact(previous,question,validated.baseline());
         // Recompose by stable IDs only when the entire flat layout can be proven and the
         // selected wording is unambiguous. Never replace matching substrings in manual prose.
         String canonical = String.join("\n\n", previous.statements().stream()
@@ -223,7 +225,7 @@ public class ReformulationService {
         var next=new Revision(expected+1,expected,text,previous.sections(),statements,previous.questions(),previous.answers(),new ValidationReport(findings),
                 PortfolioScope.username(actor,context),Instant.now(),request.rationale(),impact,previous.variantOrigin());
         proposal.advanceRevision();revisions.save(new ReformulationRevision(id,proposal.getScopeKey(),next.number(),json.write(next)));
-        return view(proposal);
+        return view(proposal,validated.baseline());
     }
     @Transactional
     public Proposal variant(Long projectId,Long requirementId,String id,long expected,VariantRequest request,String actor,WorkspaceContext context) {
