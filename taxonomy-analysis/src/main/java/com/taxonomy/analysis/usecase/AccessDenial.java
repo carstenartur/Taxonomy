@@ -48,8 +48,12 @@ record AccessDenial(String actor, List<String> objects, List<Operation> operatio
     private static final Pattern QUALIFIER = Pattern.compile("(?iuU)\\b(?:if|unless|when|falls|sofern|wenn|außer|nur|only)\\b");
     private static final Pattern ARTICLE = Pattern.compile("(?iuU)^(?:eine?|der|die|das|den|a|an|the)\\s++");
     private static final Pattern NOUN = Pattern.compile("(?U)" + WORD + "(?:\\s++" + WORD + "){0,2}");
-    private static final Pattern AMBIGUOUS = Pattern.compile("(?iuU)\\b(?:und|and|oder|or|but|aber|für|for|mit|with|ohne|without)\\b");
-    private static final Pattern CHECK = Pattern.compile("(?iuU)\\b(?:prüfen|prüft|kontrollieren|check|checks|verify|verifies)\\b");
+    private static final Pattern AMBIGUOUS = Pattern.compile(
+            "(?iuU)\\b(?:und|and|oder|or|but|aber|für|for|mit|with|ohne|without|sie|es|them|it$)\\b");
+    // A check can name the permission being verified, but cannot also perform the operation.
+    private static final Pattern PERMISSION_CHECK = Pattern.compile(
+            "(?iuU)(?:check|checks|verify|verifies) (?:the )?(?:read|edit|modify|change|delete) (?:access|permissions?|rights?)"
+            + "|(?:die )?(?:Berechtigung|Erlaubnis) zum (?:Lesen|Ändern|Bearbeiten|Löschen) (?:prüfen|kontrollieren)");
 
     static Optional<AccessDenial> parse(String text) {
         int separator = text.indexOf(';');
@@ -65,6 +69,8 @@ record AccessDenial(String actor, List<String> objects, List<Operation> operatio
         var access = (de ? ACCESS_DE : ACCESS_EN).matcher(check);
         if (!access.find()) return Optional.empty();
         String targets = check.substring(access.end());
+        // A subsequent instruction is not another target of the access check.
+        if (StateHandoffs.SEQUENCE.matcher(targets).find()) return Optional.empty();
         if (de) targets = targets.replaceFirst("(?iuU) (?:vorsehen|durchführen|übernehmen|gewährleisten)$", "");
 
         var objects = new ArrayList<String>();
@@ -90,7 +96,7 @@ record AccessDenial(String actor, List<String> objects, List<Operation> operatio
         // This actor may still check access or carry out a different operation on the same object.
         return ARTICLE.matcher(actor).replaceFirst("").equalsIgnoreCase(ARTICLE.matcher(step.actor()).replaceFirst(""))
                 && objects.stream().anyMatch(ARTICLE.matcher(step.object()).replaceFirst("")::equalsIgnoreCase)
-                && !CHECK.matcher(step.action()).find()
+                && !PERMISSION_CHECK.matcher(step.action().strip()).matches()
                 && operations.stream().anyMatch(operation -> operation.action.matcher(step.action()).find());
     }
 }

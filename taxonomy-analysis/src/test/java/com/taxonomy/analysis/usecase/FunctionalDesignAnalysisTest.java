@@ -411,7 +411,9 @@ class FunctionalDesignAnalysisTest {
         String reviewer = de ? "Die Leitung" : "Management";
         String guest = de ? "ein externer Gast" : "an external guest";
         for (String object : de ? List.of("Entwürfe", "Pläne") : List.of("drafts", "plans")) {
-            for (String action : de ? List.of("lesen", "bearbeiten") : List.of("read", "edit")) {
+            for (String action : de
+                    ? List.of("lesen", "bearbeiten", "Zugriff prüfen und lesen", "Bearbeiten und Zugriff prüfen")
+                    : List.of("read", "edit", "Check access and read", "Edit and verify access")) {
                 var check = new java.util.HashMap<>(step("S1", 1, reviewer, object, "", "checked", "FUNCTION"));
                 check.put("action", de ? "Zugriff prüfen" : "Check access");
                 var invalid = new java.util.HashMap<>(step("S2", 1, guest, object, "checked", "done", "FUNCTION"));
@@ -454,11 +456,14 @@ class FunctionalDesignAnalysisTest {
         String text = de
                 ? "Lea muss die Prüfung des Zugriffs auf Rezepte und Preise übernehmen; Lea darf diese Inhalte nicht lesen oder ändern."
                 : "Lea must check access to recipes and prices; Lea must not read or change these contents.";
-        var check = new java.util.HashMap<>(step("S1", 1, "Lea", de ? "Rezepte" : "recipes", "", "", "FUNCTION"));
-        check.put("action", de ? "Zugriff prüfen" : "Check access");
-        var draft = FunctionalDesignAnalysis.propose(text, Locale.forLanguageTag(language), null,
-                prompt -> JSON.writeValueAsString(Map.of("steps", List.of(check), "transfers", List.of(), "gaps", List.of())));
-        assertThat(draft.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1");
+        for (String action : de ? List.of("Zugriff prüfen", "Berechtigung zum Lesen prüfen")
+                : List.of("Check access", "Check read access")) {
+            var check = new java.util.HashMap<>(step("S1", 1, "Lea", de ? "Rezepte" : "recipes", "", "", "FUNCTION"));
+            check.put("action", action);
+            var draft = FunctionalDesignAnalysis.propose(text, Locale.forLanguageTag(language), null,
+                    prompt -> JSON.writeValueAsString(Map.of("steps", List.of(check), "transfers", List.of(), "gaps", List.of())));
+            assertThat(draft.steps()).extracting(FunctionalDesign.Step::id).containsExactly("S1");
+        }
     }
 
     @Test
