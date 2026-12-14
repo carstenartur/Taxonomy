@@ -11,6 +11,11 @@ const installer = path.join(root, '.github/scripts/install-document-rendering.sh
 const actionFile = path.join(root, '.github/actions/document-rendering/action.yml');
 const mirrors = 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n'
   + 'https://archive.ubuntu.com/ubuntu/\tpriority:2\n';
+const ubuntuSources = 'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\n'
+  + 'Suites: resolute resolute-updates\nComponents: main universe\n'
+  + 'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n';
+const unrelatedSource = 'deb [signed-by=/usr/share/keyrings/microsoft-prod.gpg] '
+  + 'https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n';
 const installedPackages = [
   'base-files\t14.0\tamd64\tamd64v3\tinstall ok installed',
   'libjson-glib-1.0-0\t1.10.8\tamd64\tamd64v3\tinstall ok installed',
@@ -28,9 +33,13 @@ async function fixture(t) {
   const bin = path.join(directory, 'bin');
   const cache = path.join(directory, 'cache');
   const mirrorFile = path.join(directory, 'apt-mirrors.txt');
+  const ubuntuSourceFile = path.join(directory, 'ubuntu.sources');
+  const unrelatedSourceFile = path.join(directory, 'microsoft-prod.list');
   const log = path.join(directory, 'commands.log');
   await mkdir(bin);
   await writeFile(mirrorFile, mirrors);
+  await writeFile(ubuntuSourceFile, ubuntuSources);
+  await writeFile(unrelatedSourceFile, unrelatedSource);
   for (const [name, script] of Object.entries({
     sudo: 'exec "$@"',
     'dpkg-query': 'printf \'%s\\n\' "$DPKG_STATE"; exit "${DPKG_QUERY_EXIT:-0}"',
@@ -38,6 +47,12 @@ async function fixture(t) {
     'apt-get': `
 echo "apt-get $*" >> "$COMMAND_LOG"
 cat "$TAXONOMY_APT_MIRROR_LIST" >> "$COMMAND_LOG"
+if [[ "\${BROKEN_UNRELATED_REPOSITORY:-false}" == true && "$*" == *' update'* &&
+      ( "$*" != *"Dir::Etc::sourcelist=$TAXONOMY_UBUNTU_SOURCES"* ||
+        "$*" != *'Dir::Etc::sourceparts=-'* ) ]]; then
+  echo 'Unrelated Microsoft repository returned HTTP 403.' >&2
+  exit 100
+fi
 [[ "\${APT_FAILURE:-0}" == 0 ]] || exit "$APT_FAILURE"
 if [[ "$*" == *--download-only* && "\${PREINSTALLED:-false}" != true ]]; then
   for option in "$@"; do
@@ -54,7 +69,7 @@ fi`,
     await chmod(file, 0o755);
   }
   return {
-    directory, cache, mirrorFile,
+    directory, cache, mirrorFile, ubuntuSourceFile, unrelatedSourceFile,
     baselineEnv: { PATH: `${bin}:${process.env.PATH}`, DPKG_STATE: installedPackages,
       APT_ARCHITECTURES: aptArchitectures },
     async run(mode, variant = 'writer', extraEnv = {}) {
@@ -64,6 +79,7 @@ fi`,
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, COMMAND_LOG: log,
           GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted',
           TAXONOMY_APT_MIRROR_LIST: mirrorFile, TAXONOMY_DOCUMENT_PACKAGES_DIR: cache,
+          TAXONOMY_UBUNTU_SOURCES: ubuntuSourceFile,
           ...extraEnv }
       });
       return { ...result, commands: await readFile(log, 'utf8') };
@@ -100,6 +116,34 @@ test('document cache preparation uses the protected mirror and retains the compl
   const manifest = await readFile(path.join(f.cache, 'SHA256SUMS'), 'utf8');
   assert.match(manifest, /dependency\.deb/);
   assert.match(manifest, /writer\.deb/);
+});
+
+test('hosted document downloads use existing Ubuntu sources despite an unrelated repository outage', async t => {
+  const f = await fixture(t);
+  const result = await f.run('--only-download', 'writer', { BROKEN_UNRELATED_REPOSITORY: 'true' });
+  assert.equal(result.status, 0, result.stderr);
+  const calls = result.commands.split('\n').filter(line => line.startsWith('apt-get '));
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.ok(call.includes(`Dir::Etc::sourcelist=${f.ubuntuSourceFile}`), call);
+    assert.ok(call.includes('Dir::Etc::sourceparts=-'), call);
+    assert.ok(call.includes('APT::Get::List-Cleanup=0'), call);
+    assert.doesNotMatch(call, /AllowInsecure|AllowUnauthenticated|allow-unauthenticated|trusted=yes/);
+  }
+  assert.equal(await readFile(f.ubuntuSourceFile, 'utf8'), ubuntuSources);
+  assert.equal(await readFile(f.unrelatedSourceFile, 'utf8'), unrelatedSource);
+});
+
+test('hosted downloads fail before apt when the Ubuntu source is missing; other runners retain their sources', async t => {
+  const f = await fixture(t);
+  await rm(f.ubuntuSourceFile);
+  const hosted = await f.run('--only-download');
+  assert.notEqual(hosted.status, 0);
+  assert.equal(hosted.commands, '');
+  const selfHosted = await f.run('--only-download', 'writer', { RUNNER_ENVIRONMENT: 'self-hosted' });
+  assert.equal(selfHosted.status, 0, selfHosted.stderr);
+  assert.doesNotMatch(selfHosted.commands, /Dir::Etc::source/);
+  assert.equal(await readFile(f.mirrorFile, 'utf8'), mirrors);
 });
 
 test('a warm document cache installs offline and does not update apt or alter mirrors', async t => {
