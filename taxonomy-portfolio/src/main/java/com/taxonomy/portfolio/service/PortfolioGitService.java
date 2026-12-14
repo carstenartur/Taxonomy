@@ -514,7 +514,8 @@ public class PortfolioGitService {
                         .getOrDefault(requirement.getId(), List.of())) {
                     // A fragment supplies review candidates, never a measured or automatically adopted mapping.
                     boolean fragment = mapping.mappingOrigin() == MappingOrigin.FRAGMENT_PROPOSAL;
-                    if (fragment && mapping.reviewStatus() != ReviewStatus.CONFIRMED) continue;
+                    if (fragment && mapping.reviewStatus() != ReviewStatus.CONFIRMED
+                            && mapping.reviewStatus() != ReviewStatus.REJECTED) continue;
                     result.add(block("mapping",
                             List.of(canonicalId, "->", mapping.nodeCode()), properties(
                                     "score", fragment ? null : com.taxonomy.dto.AnalysisPercentages.canonical(mapping.directScore()),

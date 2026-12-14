@@ -68,7 +68,9 @@ Für eine neue Kandidatenanalyse **Architekturbausteine** einschalten, die benö
 1. Im gespeicherten Ergebnis die Rolle und die markierte Originalstelle prüfen. Ein Baustein bezeichnet eine mögliche Umsetzung. Eine Anforderung an Kurznachrichten legt beispielsweise noch kein konkretes Produkt fest.
 2. Bei einer vorgeschlagenen Abhängigkeit beide Endpunkte und die Voraussetzung prüfen. Für eine Verbindung müssen beide freigegebenen Katalogeinträge im selben vorgeschlagenen Baustein vorkommen und eine passende redaktionell vorbereitete Beziehung besitzen. Der Vorschlag bleibt unbewertet. Fachliche Übergaben und bestätigte Beziehungen werden separat geführt.
 3. Für den Zugang bei Ausfall können ausdrücklich geforderte Datenhaltung, Namensauflösung und Zeitsynchronisation hinzukommen. Prüfen, ob diese Dienste im Ausfallfall unabhängig verfügbar sind. Die Nennung eines Dienstes allein erzeugt keine Verbindung.
-4. Nur fachlich geprüfte Änderungen übernehmen. Die Analyse übernimmt diese Vorschläge weder automatisch in die Architektur noch in den Git-Bestand. Ein ausgeschalteter Bausteinmodus, eine reine Taxonomiebewertung und ältere Aufnahmen erhalten keine nachträglichen Vorschläge.
+4. Nur fachlich geprüfte Änderungen übernehmen. Die Analyse ändert das Modell nicht automatisch. Beim nächsten Git-Prüfpunkt dokumentiert das Portfolio bestätigte und abgelehnte Elementzuordnungen mit Entscheidungsstatus. Ungeprüfte Vorschläge bleiben im Analyseergebnis. Die Übernahme eines gesamten Ergebnisses in den Editor ist eine eigene Aktion und enthält auch offene Vorschläge.
+
+Ein ausgeschalteter Bausteinmodus, eine reine Taxonomiebewertung und ältere Aufnahmen erhalten keine nachträglichen Vorschläge.
 
 ## Prüfung im Projekt
 

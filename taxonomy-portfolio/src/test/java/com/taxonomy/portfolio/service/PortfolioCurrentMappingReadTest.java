@@ -29,6 +29,7 @@ import java.util.Set;
 
 import static com.taxonomy.portfolio.service.PortfolioSnapshotPayloadReadTest.Fixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -133,16 +134,17 @@ class PortfolioCurrentMappingReadTest {
                     repositories.getRepository(ProjectRequirementVersionRepository.class),
                     repository, mock(WorkspacePortfolioDocumentPort.class)));
             String contributed = service.contributeTo("", "owner", f.scope);
-            assertThat(contributed).doesNotContain("CP-3100", "CP-3300");
+            assertThat(contributed).doesNotContain("CP-3100");
             assertThat(new TaxDslParser().parse(contributed).getBlocks())
                     .filteredOn(block -> "mapping".equals(block.getKind()) && "FRAGMENT_PROPOSAL".equals(block.property("x-origin")))
-                    .singleElement().satisfies(mapping -> {
-                        assertThat(mapping.getHeaderTokens()).containsExactly("READ__REQ-1", "->", "CP-3200");
-                        assertThat(mapping.property("x-review-status")).isEqualTo("CONFIRMED");
+                    .hasSize(2).allSatisfy(mapping -> {
+                        assertThat(mapping.property("x-decision-by")).isEqualTo("reviewer");
+                        assertThat(mapping.property("x-decision-at")).isNotBlank();
                         assertThat(mapping.property("score")).isNull();
                         assertThat(mapping.property("x-relevance")).isNull();
                         assertThat(mapping.property("x-confidence")).isNull();
-                    });
+                    }).extracting(mapping -> mapping.getHeaderTokens().get(2), mapping -> mapping.property("x-review-status"))
+                    .containsExactlyInAnyOrder(tuple("CP-3200", "CONFIRMED"), tuple("CP-3300", "REJECTED"));
         }
     }
 
