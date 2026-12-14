@@ -123,6 +123,24 @@ class BuildCacheWorkflowContractTest {
         }
     }
 
+    @Test void releaseTransitionPluginIsDeclaredForTheSeedAndInvokedWithoutPrefixLookup() throws Exception {
+        var tooling = XmlSupport.parse(root().resolve("taxonomy-tooling/pom.xml")).getDocumentElement();
+        var plugins = XmlSupport.children(XmlSupport.child(XmlSupport.child(tooling, "build"), "plugins"), "plugin").stream()
+                .filter(plugin -> "org.codehaus.mojo".equals(XmlSupport.childText(plugin, "groupId"))
+                        && "versions-maven-plugin".equals(XmlSupport.childText(plugin, "artifactId"))).toList();
+        assertThat(plugins).as("the normal seed must see the fixture's Versions Plugin in build/plugins").hasSize(1);
+        var plugin = plugins.getFirst();
+        String version = XmlSupport.childText(plugin, "version");
+        assertThat(version).isEqualTo("2.21.0");
+        assertThat(XmlSupport.child(plugin, "executions"))
+                .as("declaring a release-tool dependency must not change versions during the build").isNull();
+        String goal = "org.codehaus.mojo:versions-maven-plugin:" + version + ":set";
+        String script = Files.readString(root().resolve(".github/scripts/set-maven-versions.sh"));
+        assertThat(script.lines().filter(line -> line.contains(goal)).count())
+                .as("the reactor and standalone plugins use the same fully qualified goal").isEqualTo(2);
+        assertThat(script).doesNotContain(" versions:set");
+    }
+
     @Test void dependencyCacheHasOneWriterOnlyAfterSuccessfulFullSeed() throws Exception {
         Path root = root();
         assertThat(root.resolve(".mvn/dependency-cache-epoch")).exists();
@@ -192,7 +210,8 @@ class BuildCacheWorkflowContractTest {
         String key = "taxonomy-scenario-maven-seed-v1-${{ runner.os }}-${{ runner.arch }}-"
                 + "${{ hashFiles('.mvn/dependency-cache-epoch') }}";
         int consumers = 0;
-        for (String file : List.of("codeql.yml", "document-template-report-e2e.yml", "documentation-screenshots.yml")) {
+        for (String file : List.of("codeql.yml", "document-template-report-e2e.yml", "documentation-screenshots.yml",
+                "catalogue-overlay-proposal.yml")) {
             String workflow = Files.readString(root().resolve(".github/workflows/" + file));
             for (String job : workflow.split("(?m)^  [a-z][a-z-]*:\\n")) {
                 if (!job.contains("actions/setup-java@")) continue;
@@ -217,7 +236,7 @@ class BuildCacheWorkflowContractTest {
                         .doesNotContain("actions/cache/save@");
             }
         }
-        assertThat(consumers).isEqualTo(4);
+        assertThat(consumers).isEqualTo(5);
     }
 
     @Test void restoredMavenDependenciesDiscardOnlyNegativeLookups(@TempDir Path fixture) throws Exception {
