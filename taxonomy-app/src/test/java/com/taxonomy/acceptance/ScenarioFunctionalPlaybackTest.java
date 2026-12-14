@@ -34,6 +34,9 @@ class ScenarioFunctionalPlaybackTest {
         when(llm.callLlmRaw(anyString(), any())).thenAnswer(invocation -> {
             String prompt = invocation.getArgument(0);
             LlmCompletionOptions options = invocation.getArgument(1);
+            var packet = JSON.readTree(prompt.substring(prompt.indexOf("\nINPUT\n") + "\nINPUT\n".length()));
+            assertThat(packet.path("sourceSha256").isString()).isTrue();
+            assertThat(packet.path("sourceSha256").asText()).isEqualTo(ScenarioLlmPlayback.sha256(source));
             var wire = JSON.valueToTree(Map.of("response_format", Map.of("type", "json_schema", "json_schema",
                     Map.of("name", options.schemaName(), "strict", true, "schema", options.schema()))));
             ScenarioFunctionalDesignPlayback.validateWire(wire);
@@ -89,6 +92,7 @@ class ScenarioFunctionalPlaybackTest {
         var second = playback.fixture().at("/requirement/text").asText().substring(first.length()).strip();
         String prompt = SCHEMA + ": authored test\nINPUT\n" + JSON.writeValueAsString(Map.of("language", "en",
                 "nextStepId", "S3", "passages", Map.of("2", second), "priorSteps", List.of(),
+                "sourceSha256", ScenarioLlmPlayback.sha256(playback.fixture().at("/requirement/text").asText()),
                 "contextPassages", Map.of("1", first)));
         assertThat(playback.respond(prompt, SCHEMA)).contains("Respect the delivery time limit")
                 .doesNotContain("Deliver user-selected notices");
@@ -103,7 +107,8 @@ class ScenarioFunctionalPlaybackTest {
         var playback = new ScenarioLlmPlayback(ReformulationScenarioCorpus.scenario("cross-taxonomy"));
         var first = "Acquire observations and deliver user-selected text notices.";
         String prompt = SCHEMA + ": authored test\nINPUT\n" + JSON.writeValueAsString(Map.of("language", "en",
-                "nextStepId", "S1", "passages", Map.of("1", first), "priorSteps", List.of()));
+                "nextStepId", "S1", "passages", Map.of("1", first), "priorSteps", List.of(),
+                "sourceSha256", ScenarioLlmPlayback.sha256(playback.fixture().at("/requirement/text").asText())));
         assertThat(playback.respond(prompt, SCHEMA)).contains("Deliver user-selected notices");
         assertThatThrownBy(() -> playback.respond(prompt.replace("Acquire observations", "Release funds"), SCHEMA))
                 .hasMessageContaining("Unknown functional design source");
@@ -116,5 +121,57 @@ class ScenarioFunctionalPlaybackTest {
         assertThatThrownBy(() -> ScenarioFunctionalDesignPlayback.validateWire(badSchema))
                 .hasMessageContaining("schema fields");
         assertThat(playback.acceptedCalls()).hasSize(1);
+    }
+
+    @Test void sourceHashIsMandatoryTypedCanonicalAndUnknownPacketFieldsRemainRejected() throws Exception {
+        var playback = new ScenarioLlmPlayback(ReformulationScenarioCorpus.scenario("cross-taxonomy"));
+        String original = playback.fixture().at("/requirement/text").asText();
+        String hash = ScenarioLlmPlayback.sha256(original);
+        var packet = JSON.createObjectNode().put("language", "en").put("nextStepId", "S1")
+                .put("sourceSha256", hash);
+        packet.putObject("passages").put("1", "Acquire observations and deliver user-selected text notices.");
+        packet.putArray("priorSteps");
+        var invalid = new java.util.ArrayList<tools.jackson.databind.node.ObjectNode>();
+        var missing = packet.deepCopy(); missing.remove("sourceSha256"); invalid.add(missing);
+        invalid.add(packet.deepCopy().putNull("sourceSha256"));
+        invalid.add(packet.deepCopy().put("sourceSha256", true));
+        invalid.add(packet.deepCopy().put("sourceSha256", 1));
+        var array = packet.deepCopy(); array.putArray("sourceSha256").add(hash); invalid.add(array);
+        var object = packet.deepCopy(); object.putObject("sourceSha256").put("value", hash); invalid.add(object);
+        for (String malformed : List.of("", "0".repeat(63), "0".repeat(65), "g".repeat(64), hash.toUpperCase(java.util.Locale.ROOT)))
+            invalid.add(packet.deepCopy().put("sourceSha256", malformed));
+        invalid.add(packet.deepCopy().put("unreviewedField", "not part of the protocol"));
+        for (var malformed : invalid) {
+            String prompt = SCHEMA + ": authored test\nINPUT\n" + JSON.writeValueAsString(malformed);
+            assertThatThrownBy(() -> playback.respond(prompt, SCHEMA)).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(playback.acceptedCalls()).isEmpty();
+    }
+
+    @Test void partialPacketsCannotBorrowAnotherSourcesIdenticalOpeningPassage() throws Exception {
+        var playback = new ScenarioLlmPlayback(ReformulationScenarioCorpus.scenario("cross-taxonomy"));
+        String original = playback.fixture().at("/requirement/text").asText();
+        String adopted = original + "\n\nUpdated scope after review.";
+        playback.registerAdoptedSource(adopted);
+        var input = JSON.createObjectNode().put("language", "en").put("nextStepId", "S1")
+                .put("sourceSha256", ScenarioLlmPlayback.sha256(original));
+        input.putObject("passages").put("1", "Acquire observations and deliver user-selected text notices.");
+        input.putArray("priorSteps");
+        String prefix = SCHEMA + ": authored test\nINPUT\n";
+        var first = ScenarioFunctionalDesignPlayback.parse(prefix + input, SCHEMA);
+        assertThat(first.matches(original)).isTrue();
+        assertThat(first.matches(adopted)).isFalse();
+        playback.respond(prefix + input, SCHEMA);
+        input.put("sourceSha256", ScenarioLlmPlayback.sha256(adopted));
+        var second = ScenarioFunctionalDesignPlayback.parse(prefix + input, SCHEMA);
+        assertThat(second.matches(adopted)).isTrue();
+        assertThat(second.matches(original)).isFalse();
+        playback.respond(prefix + input, SCHEMA);
+        assertThat(playback.acceptedCalls()).as("The adopted source uses its own registered playback").hasSize(1);
+        assertThat(playback.calls()).hasSize(2);
+        input.put("sourceSha256", ScenarioLlmPlayback.sha256(original + " unregistered source"));
+        assertThatThrownBy(() -> playback.respond(prefix + input, SCHEMA))
+                .hasMessageContaining("Unknown functional design source");
+        assertThat(playback.calls()).hasSize(2);
     }
 }

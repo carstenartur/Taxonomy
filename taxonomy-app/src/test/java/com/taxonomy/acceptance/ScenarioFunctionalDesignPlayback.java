@@ -70,7 +70,7 @@ public final class ScenarioFunctionalDesignPlayback {
         int boundary = prompt.indexOf(INPUT);
         require(boundary >= 0, "Missing functional design source packet");
         var input = JSON.readTree(prompt.substring(boundary + INPUT.length()));
-        var keys = new java.util.HashSet<>(Set.of("language", "nextStepId", "passages", "priorSteps"));
+        var keys = new java.util.HashSet<>(Set.of("language", "nextStepId", "sourceSha256", "passages", "priorSteps"));
         if (input.has("contextPassages")) keys.add("contextPassages");
         if (input.has("localSteps")) keys.add("localSteps");
         if (input.has("reviewHints")) {
@@ -85,6 +85,9 @@ public final class ScenarioFunctionalDesignPlayback {
         }
         require(input.isObject() && input.propertyNames().equals(keys),
                 "Malformed functional design packet");
+        var sourceHash = input.path("sourceSha256");
+        require(sourceHash.isString() && sourceHash.asText().matches("[a-f0-9]{64}"),
+                "Invalid functional design source hash");
         var language = input.path("language").asText();
         require(Set.of("de", "en").contains(language), "Unsupported functional design fixture language");
         var next = input.path("nextStepId").asText();
@@ -131,13 +134,15 @@ public final class ScenarioFunctionalDesignPlayback {
             });
         }
         return new Packet(language, Integer.parseInt(next.substring(1)), java.util.Collections.unmodifiableMap(values),
-                Map.copyOf(context), ScenarioLlmPlayback.sha256(input.toString()));
+                Map.copyOf(context), sourceHash.asText(), ScenarioLlmPlayback.sha256(input.toString()));
     }
 
-    record Packet(String language, int next, Map<Integer, String> passages, Map<Integer, String> context, String inputSha256) {
+    record Packet(String language, int next, Map<Integer, String> passages, Map<Integer, String> context,
+                  String sourceSha256, String inputSha256) {
         String ruleId() { return "functional-design:" + inputSha256; }
 
         boolean matches(String original) {
+            if (!sourceSha256.equals(ScenarioLlmPlayback.sha256(original))) return false;
             var sentences = BreakIterator.getSentenceInstance(Locale.forLanguageTag(language));
             sentences.setText(original);
             var units = new ArrayList<String>();
