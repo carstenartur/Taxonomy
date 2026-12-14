@@ -9,6 +9,7 @@ import com.taxonomy.reformulation.Statement.SourceSpan;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Source-bound proposals. A service dependency alone must never create a business step. */
@@ -37,11 +38,14 @@ final class FragmentWorkflow {
             + "(?:same|shared) (?:chat|conversation|thread)");
     private static final Pattern SAME_DOCUMENT = words("(?:demselben|dasselbe|desselben|selben|gleichen) Dokument(?:s|es)?|"
             + "same (?:shared )?document");
-    private static final Pattern DOCUMENT_REFERENCE = words("(?:dieses|desselben|demselben) Dokument(?:s|es)?|"
-            + "(?:that|same) document");
-    private static final Pattern SAVED_VERSION = words("gespeicherte[nrms]? (?:Stand|Version|Änderung(?:en)?)|"
-            + "saved (?:version|changes?)");
-    private static final Pattern SEQUENCE = words("danach|dann|anschließend|anschliessend|then|afterwards|subsequently");
+    private static final Pattern ARTICLE = Pattern.compile("(?iuU)^(?:the|das|die|den)\\s+");
+    private static final Pattern DOCUMENT_REFERENCE = words(
+            "(?:dieses|dasselbe|desselben|demselben|gleiche|selbe) Dokument(?:s|es)?(?: erneut| wieder)?|"
+            + "(?:that|same) (?:shared )?document(?: again)?");
+    private static final Pattern SAVED_VERSION = Pattern.compile("(?iuU)^(?:gespeicherte[nrms]? (?:Stand|Version|Änderung(?:en)?) "
+            + "|saved (?:version|changes?) of (?:the )?)");
+    private static final Pattern CLAUSE_BOUNDARY = Pattern.compile(
+            "(?iuU)[,.;]|\\b(?:und|and)\\b|(" + StateHandoffs.SEQUENCE.pattern() + ")");
     private static final Pattern COORDINATED_CHANGE_DE = Pattern.compile("(?iuU)\\s+und\\s+"
             + "(?:(?:eine?|die)\\s+)?(?:neue[nrms]?\\s+)?gemeinsame[nrms]?\\s+");
     private static final Pattern COORDINATED_CHANGE_EN = Pattern.compile("(?iuU)\\s+"
@@ -145,8 +149,9 @@ final class FragmentWorkflow {
         var read = READ.matcher(text); read.find();
         var save = SAVE.matcher(text); save.find(read.end());
         int saveEnd = save.end();
-        var savingClause = sequencedClause(text, read.end(), save.start());
-        String context = literal(SAME_DOCUMENT, savingClause);
+        var saving = predicate(text, read.end(), save);
+        String change = literal(CHANGE, saving.argument());
+        String context = saving.sequenced() && !change.isEmpty() ? literal(SAME_DOCUMENT, saving.argument()) : "";
         boolean coordinated = context.isEmpty() && coordinatedChange(text, read.start(), read.end(), save.start(), saveEnd);
         boolean connected = !context.isEmpty() || coordinated;
         if (coordinated) review(source, t("Wie wird die gemeinsame Änderung dem gelesenen Dokumentstand zugeordnet?",
@@ -156,7 +161,7 @@ final class FragmentWorkflow {
                     document, "", "", condition, RequirementDuty.Kind.FUNCTION, source, origin));
             // A change elsewhere must not inherit the document's identity or version.
             steps.add(new Step(id(), "", t("Bearbeitende Seite", "Editor"), t("Änderung speichern", "Save change"),
-                    literal(CHANGE, text), "", "", condition, RequirementDuty.Kind.FUNCTION, source, origin));
+                    change, "", "", condition, RequirementDuty.Kind.FUNCTION, source, origin));
             review(source, t("Bezieht sich die gespeicherte Änderung auf dasselbe Dokument? Welche Übergabe verbindet Lesen und Speichern?",
                     "Does the saved change belong to the same document? What handoff connects reading and saving?"));
         }
@@ -165,9 +170,18 @@ final class FragmentWorkflow {
                 t("Bearbeitende Seite", "Editor"), t("Änderung speichern", "Save change"),
                 t("Änderung gespeichert", "change saved"), context, true) : null;
         if (read.find(saveEnd)) {
-            String rereadingClause = sequencedClause(text, saveEnd, read.start());
-            boolean sameVersion = connected && SAVED_VERSION.matcher(rereadingClause).find()
-                    && DOCUMENT_REFERENCE.matcher(rereadingClause).find();
+            var reading = predicate(text, saveEnd, read);
+            String object = ARTICLE.matcher(reading.argument()).replaceFirst("");
+            var version = SAVED_VERSION.matcher(object);
+            boolean explicitVersion = version.find();
+            String reference = explicitVersion ? object.substring(version.end()) : object;
+            if (!DOCUMENT_REFERENCE.matcher(reference).matches()) {
+                steps.add(new Step(id(), "", t("Lesende Seite", "Reader"), t("Lesen", "Read"), object,
+                        "", "", condition, RequirementDuty.Kind.FUNCTION, source, origin));
+                if (object.isBlank()) review(source, t("Was soll gelesen werden?", "What should be read?"));
+                return;
+            }
+            boolean sameVersion = connected && reading.sequenced() && explicitVersion;
             var reread = new Step(id(), "", t("Lesende Seite", "Reader"),
                     t("Dokumentstand erneut lesen", "Read document version again"), document,
                     sameVersion ? saved.outputState() : "", "", condition, RequirementDuty.Kind.FUNCTION, source, origin);
@@ -228,16 +242,22 @@ final class FragmentWorkflow {
         return next;
     }
 
-    /** A list of actions does not establish their order or their shared business object. */
-    private static String sequencedClause(String text, int after, int action) {
-        var sequence = SEQUENCE.matcher(text);
-        int start = -1, end = text.length();
-        while (sequence.find(after)) {
-            if (sequence.start() > action) { end = sequence.start(); break; }
-            start = sequence.start();
-            after = sequence.end();
+    private record Predicate(String argument, boolean sequenced) { }
+
+    /** In these modal clauses German objects precede the verb and English objects follow it.
+     * A conjunction starts a separate predicate without establishing an order. */
+    private static Predicate predicate(String text, int after, Matcher verb) {
+        var boundary = CLAUSE_BOUNDARY.matcher(text).region(after, text.length());
+        int start = after, end = text.length();
+        boolean sequenced = false;
+        while (boundary.find()) {
+            if (boundary.start() >= verb.end()) { end = boundary.start(); break; }
+            start = boundary.end();
+            sequenced = boundary.group(1) != null;
         }
-        return start < 0 ? "" : text.substring(start, end);
+        boolean english = verb.group().equalsIgnoreCase("read") || verb.group().equalsIgnoreCase("save");
+        String argument = english ? text.substring(verb.end(), end) : text.substring(start, verb.start());
+        return new Predicate(argument.strip(), sequenced);
     }
 
     private static boolean explicitWorkflow(ArchitectureFragmentMatch match, SourceSpan passage) {

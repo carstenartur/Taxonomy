@@ -111,6 +111,12 @@ class ReleaseVersionTransitionTest {
 
     private static void prepareFixture(Path fixture) throws Exception {
         Path repository = repositoryRoot();
+        var tooling = XmlSupport.parse(repository.resolve("taxonomy-tooling/pom.xml")).getDocumentElement();
+        var versionsPlugin = XmlSupport.children(XmlSupport.child(XmlSupport.child(tooling, "build"), "plugins"), "plugin").stream()
+                .filter(plugin -> "org.codehaus.mojo".equals(XmlSupport.childText(plugin, "groupId"))
+                        && "versions-maven-plugin".equals(XmlSupport.childText(plugin, "artifactId")))
+                .findFirst().orElseThrow(() -> new AssertionError("The release fixture plugin must be included in the dependency seed"));
+        String versionsPluginVersion = XmlSupport.childText(versionsPlugin, "version");
         for (String relative : List.of(
                 "mvnw",
                 ".mvn/wrapper/maven-wrapper.properties",
@@ -142,10 +148,10 @@ class ReleaseVersionTransitionTest {
                   <build><pluginManagement><plugins><plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>versions-maven-plugin</artifactId>
-                    <version>2.21.0</version>
+                    <version>%s</version>
                   </plugin></plugins></pluginManagement></build>
                 </project>
-                """);
+                """.formatted(versionsPluginVersion));
         write(fixture.resolve("child/pom.xml"), """
                 <project xmlns="http://maven.apache.org/POM/4.0.0">
                   <modelVersion>4.0.0</modelVersion>

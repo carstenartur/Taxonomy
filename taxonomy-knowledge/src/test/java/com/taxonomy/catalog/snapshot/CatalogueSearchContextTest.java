@@ -147,6 +147,48 @@ class CatalogueSearchContextTest {
     }
 
     @Test
+    void activeUseProhibitionsExcludeOnlyTheNamedApplicationAcrossRetrievalModes() {
+        var context = new CatalogueSearchContext(workbook);
+        for (String request : List.of(
+                "Users must not use group chat.",
+                "Users shall never use the group chat.",
+                "Nutzer dürfen keinen Gruppenchat benutzen.",
+                "Nutzer dürfen den Gruppenchat nicht verwenden.",
+                "Nutzer dürfen nicht den Gruppenchat nutzen.",
+                "Users must not use group chat and must use authentication.",
+                "Nutzer dürfen keinen Gruppenchat nutzen und müssen die Authentifizierung verwenden.")) {
+            var evidence = context.match(request);
+            assertThat(evidence.supported()).as(request).doesNotContain("UA-1277");
+            assertThat(evidence.excluded()).as(request).contains("UA-1277");
+            assertThat(index.liveQuery(request).whole(SERVICES, 12, Optional.empty()).matches())
+                    .as(request).extracting(Match::code).doesNotContain("UA-1277");
+            assertThat(index.query(request, SERVICES, 12, true).matches())
+                    .as(request).extracting(Match::code).doesNotContain("UA-1277");
+            assertThat(index.hybrid(request, SERVICES, Map.of("UA-1277", 100d), 12, true).matches())
+                    .as(request).extracting(Match::code).doesNotContain("UA-1277");
+        }
+    }
+
+    @Test
+    void useProhibitionPreservesSeparateDutiesAndConditionalUse() {
+        var context = new CatalogueSearchContext(workbook);
+        for (String request : List.of(
+                "Users must not use group chat and must use authentication.",
+                "Nutzer dürfen keinen Gruppenchat nutzen und müssen die Authentifizierung verwenden.")) {
+            assertThat(context.match(request).supported()).as(request).contains("CR-1006");
+        }
+        for (String request : List.of(
+                "Guests must not use group chat. Operators must use group chat without email.",
+                "Gäste dürfen keinen Gruppenchat nutzen. Die Leitstelle muss den Gruppenchat ohne E-Mail nutzen.",
+                "Users must not use group chat without authentication.",
+                "Nutzer dürfen den Gruppenchat nicht ohne Authentifizierung verwenden.")) {
+            var evidence = context.match(request);
+            assertThat(evidence.supported()).as(request).contains("UA-1277");
+            assertThat(evidence.excluded()).as(request).doesNotContain("UA-1277");
+        }
+    }
+
+    @Test
     void pinsHintsAndEmbeddingsToWorkbookAndIdentityWithoutEmbeddingTheDisqualifiers() {
         var root = workbook.stream().filter(r -> "UA".equals(r.rootCode())).findFirst().orElseThrow();
         var node = index.node("UA-1277");

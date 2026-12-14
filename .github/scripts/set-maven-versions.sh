@@ -3,7 +3,7 @@ set -euo pipefail
 
 version=${1:?A target project version is required}
 
-./mvnw -B versions:set \
+./mvnw -B org.codehaus.mojo:versions-maven-plugin:2.21.0:set \
   -DprocessAllModules=true \
   -DnewVersion="$version" \
   -DgenerateBackupPoms=false

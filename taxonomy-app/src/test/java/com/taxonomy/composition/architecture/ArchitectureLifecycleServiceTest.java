@@ -20,7 +20,10 @@ import org.springframework.security.test.context.support.WithMockUser;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +43,34 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 @Tag("ci-app-shard-spring-context-b")
 class ArchitectureLifecycleServiceTest extends LifecycleTestSupport {
     @Autowired ObjectMapper json;
+
+    @Test
+    void githubReviewRejectsAnArtifactAfterTheActualCheckpointMoves(@org.junit.jupiter.api.io.TempDir Path temporary)
+            throws Exception {
+        var context = workspace("github-review");
+        var saved = create(context, null, "HISTORY", "REQ-1", "Export <script>alert(1)</script> [events] @team");
+        var reviewed = decide(context, saved.projectId(), saved.requirementId(), null, "COMPLETE",
+                List.of("relation:recorder DEPENDS_ON exporter"));
+        var before = lifecycle.overview(context, null, null);
+        var checkpoint = lifecycle.overview(context, reviewed.checkpoint().commitId(), null);
+        // The selected requirement stays unchanged. Even an unrelated commit invalidates the package.
+        var second = create(context, saved.projectId(), null, "REQ-2", "DO NOT EXPORT");
+        var after = lifecycle.overview(context, null, null);
+        var moved = lifecycle.overview(context, second.publication().checkpoint().commitId(), null);
+        assertThat(before.context().commit()).isNotEqualTo(after.context().commit());
+        var inputs = temporary.resolve("inputs.json");
+        Files.writeString(inputs, json.writeValueAsString(List.of(before, checkpoint, after, moved)));
+        var log = temporary.resolve("probe.log");
+        var process = new ProcessBuilder(System.getProperty("taxonomy.node.executable", "node"),
+                "src/test/js/github-review-bridge.mjs", inputs.toString())
+                .redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        try {
+            assertThat(process.waitFor(40, TimeUnit.SECONDS)).isTrue();
+            assertThat(process.exitValue()).as(Files.readString(log)).isZero();
+        } finally {
+            if (process.isAlive()) process.destroyForcibly();
+        }
+    }
 
     @Test
     void briefPinsUseScopedCurrentVersionsAndRejectTheWholeStaleOrForeignSelection() throws Exception {

@@ -344,6 +344,40 @@ class FunctionalReuseTest {
     }
 
     @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void aLaterDocumentReferenceCannotBindAProfileSave(String language) {
+        String text = language.equals("de")
+                ? "Berechtigte Nutzer müssen das gemeinsame Dokument lesen, dann Änderungen an ihrem privaten Profil speichern und dasselbe Dokument erneut lesen."
+                : "Authorized users must read the shared document, then save changes to their private profile and read the same document again.";
+        var design = local(text, language, "PROTECTED_COLLABORATION", "documents");
+        String document = language.equals("de") ? "Dokument" : "document";
+        assertThat(design.steps()).extracting(Step::object).containsExactly(
+                document, language.equals("de") ? "Änderungen" : "changes", document);
+        assertThat(design.steps()).allMatch(step -> step.inputState().isEmpty() && step.outputState().isEmpty());
+        assertThat(design.transfers()).isEmpty();
+        assertThat(design.gaps()).anySatisfy(gap -> assertThat(gap)
+                .contains(text, language.equals("de") ? "Welche Übergabe" : "What handoff"));
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
+    void aSeparateReadKeepsItsOwnObjectAndNoDocumentState(String language) {
+        String text = language.equals("de")
+                ? "Berechtigte Nutzer müssen das gemeinsame Dokument lesen, dann Änderungen in demselben Dokument speichern, dann den Kalender lesen."
+                : "Authorized users must read the shared document, then save changes in the same document, then read the calendar.";
+        var design = local(text, language, "PROTECTED_COLLABORATION", "documents");
+        assertThat(design.steps()).hasSize(3);
+        var read = design.steps().getLast();
+        assertThat(read.action()).isEqualTo(language.equals("de") ? "Lesen" : "Read");
+        assertThat(read.object()).isEqualTo(language.equals("de") ? "Kalender" : "calendar");
+        assertThat(read.inputState()).isEmpty();
+        assertThat(read.outputState()).isEmpty();
+        assertThat(design.transfers()).singleElement().satisfies(transfer ->
+                assertThat(transfer.connects(design.steps().getFirst(), design.steps().get(1))).isTrue());
+        assertThat(design.gaps()).noneMatch(gap -> gap.contains("Dokumentstand") || gap.contains("document version"));
+        assertPartialSource(design, text);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"de", "en"})
     void requestedRereadKeepsTheSavedVersionOfTheSameSharedDocument(String language) {
         String text = language.equals("de")
                 ? "Berechtigte Nutzer müssen das gemeinsame Dokument lesen, danach Änderungen in demselben Dokument speichern und anschließend den gespeicherten Stand dieses Dokuments erneut lesen."
@@ -459,13 +493,16 @@ class FunctionalReuseTest {
         assertThat(StateHandoffs.infer(List.of(from, to), List.of(), Set.of())).isEmpty();
     }
 
-    @ParameterizedTest @CsvSource({"de,before", "en,before", "de,after", "en,after"})
-    void temporalClausesRequireExplicitHandoffsInsteadOfMatchingModelStateLabels(String language, String timing) {
-        String text = language.equals("de")
-                ? (timing.equals("before") ? "Bevor Anna den Bericht genehmigt, empfängt Ben ihn."
-                        : "Nachdem Ben den Bericht empfangen hat, genehmigt Anna ihn.")
-                : (timing.equals("before") ? "Before Alice approves the report, Bob receives it."
-                        : "After Bob receives the report, Alice approves it.");
+    @ParameterizedTest @CsvSource(delimiter = '|', value = {
+            "de|Bevor Anna den Bericht genehmigt, empfängt Ben ihn.",
+            "de|Nachdem Ben den Bericht empfangen hat, genehmigt Anna ihn.",
+            "de|Zuerst empfängt Ben den Bericht, dann genehmigt Anna ihn.",
+            "de|Erst empfängt Ben den Bericht, danach genehmigt Anna ihn.",
+            "de|Zunächst empfängt Ben den Bericht, anschließend genehmigt Anna ihn.",
+            "en|Before Alice approves the report, Bob receives it.",
+            "en|After Bob receives the report, Alice approves it.",
+            "en|First Bob receives the report, then Alice approves it."})
+    void temporalClausesRequireExplicitHandoffsInsteadOfMatchingModelStateLabels(String language, String text) {
         String object = language.equals("de") ? "Bericht" : "report";
         var source = span(text);
         var approval = new Step("S1", "", "", "approve", object, "", "approved", "", Kind.FUNCTION,

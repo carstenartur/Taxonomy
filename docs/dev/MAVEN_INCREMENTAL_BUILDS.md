@@ -96,7 +96,9 @@ helper defaults to ordinary local `docker build`. CI can select Buildx with a
 persistent local BuildKit layer export; only main pushes save missing daily
 archives, and PRs restore only. A missing/invalid index builds cold. An imported
 cache failure retries the real build without external cache arguments; a failed
-real build remains a failure. The helper replaces only its own current export
+real build remains a failure. The same builder can still reuse its internal
+layers, so this fallback does not guarantee a cold build.
+The helper replaces only its own current export
 and records configured imports plus observed `CACHED` steps for each target.
 
 Delivery/release use distinct stable GHA cache scopes for standard and ONNX
@@ -106,6 +108,10 @@ and volatile build identity arguments. Dependencies live in a reusable image
 layer; host Maven caches are not mounted into Docker. Reactor siblings remain
 source-built. Optional prefetch failure falls through to actual Maven packaging,
 which remains authoritative; no Maven test-output cache is enabled in Docker.
+The pinned Maven Wrapper distribution is bootstrapped in a separate required
+layer before any reactor descriptors are copied. Wrapper failures stop that
+layer, and POM-only changes can reuse an existing successful wrapper layer
+without coupling it to the optional dependency seed.
 
 Actual cold/warm image timings and cache-service hit rates require hosted CI.
 Local command/contract tests and descriptor prefetch do not establish those

@@ -11,6 +11,8 @@ final class StateHandoffs {
     private static final Pattern ALTERNATIVE = Pattern.compile(
             "(?iu)\\b(?:oder|or|sonst|otherwise|alternativ|alternatively|nicht|not|weder|neither|unless|falls|wenn|if)\\b");
     private static final Pattern TEMPORAL = Pattern.compile("(?iuU)\\b(?:before|after|bevor|nachdem)\\b");
+    static final Pattern SEQUENCE = Pattern.compile(
+            "(?iuU)\\b(?:danach|dann|anschließend|anschliessend|then|afterwards|subsequently)\\b");
 
     private StateHandoffs() { }
 
@@ -56,7 +58,7 @@ final class StateHandoffs {
                     || to.outputState().equals(key.state()) || cycle(from.id(), to.id(), known, result)) continue;
             // Equal state labels cannot establish whether a qualified clause places receipt before or after approval.
             // Supplied handoffs have already been excluded above; only a missing inferred connector stays open.
-            if (TEMPORAL.matcher(key.passage().exactText()).find()) {
+            if (TEMPORAL.matcher(key.passage().exactText()).find() || SEQUENCE.matcher(key.passage().exactText()).find()) {
                 ambiguous.add(key.passage());
                 continue;
             }
