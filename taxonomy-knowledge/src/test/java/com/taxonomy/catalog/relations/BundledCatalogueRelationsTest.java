@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -80,6 +81,15 @@ class BundledCatalogueRelationsTest {
                     var mapper = new ObjectMapper();
                     assertThat(mapper.readValue(mapper.writeValueAsBytes(h), PreparedRelationGraph.Hypothesis.class)).isEqualTo(h);
                 });
+        // The authentication entry calls out credentialing. Its examples distinguish certificates from passwords.
+        assertThat(roots.stream().flatMap(root -> root.nodes().stream()).filter(n -> n.code().equals("CR-1017")))
+                .singleElement().satisfies(n -> assertThat(n.descriptionEn()).contains("software certificates or passwords"));
+        assertServiceDependency(roots, "CR-1006", "CR-1021", "digitale Zertifikate als Identitätsnachweis",
+                "digital certificates as identity credentials");
+        assertServiceDependency(roots, "CR-1038", "CR-1075", "gemeinsamen Datenspeicherdienst",
+                "shared data storage service");
+        assertServiceDependency(roots, "CR-1060", "CR-1080", "Domänennamen der Kommunikationsendpunkte über DNS",
+                "messaging endpoint domain names through DNS");
         assertThat(BundledCatalogueRelations.read(roots).orElseThrow()).isSameAs(graph);
         var incident = java.util.Set.of("UA-1168", "CR-1012");
         var expected = graph.hypotheses().stream().filter(h -> incident.contains(h.sourceCode())
@@ -96,6 +106,22 @@ class BundledCatalogueRelationsTest {
         assertThat(filtered.hypotheses()).isSubsetOf(graph.hypotheses());
         assertThat(filtered.hypotheses()).anyMatch(h -> h.sourceCode().equals("UA-1168") && h.targetCode().equals("CR-1012"));
         assertThat(filtered.hypotheses()).noneMatch(h -> h.sourceCode().startsWith("BP-") || h.targetCode().startsWith("BP-"));
+    }
+
+    private static void assertServiceDependency(List<RootCatalogueSnapshot> roots, String source, String target,
+                                                String german, String english) {
+        // Discovery from either end must preserve the direction and the same applicability condition.
+        var outgoing = BundledCatalogueRelations.read(roots, Set.of(source), null).orElseThrow().hypotheses();
+        var incoming = BundledCatalogueRelations.read(roots, Set.of(target), null).orElseThrow().hypotheses();
+        assertThat(outgoing).filteredOn(h -> h.sourceCode().equals(source) && h.targetCode().equals(target))
+                .singleElement().satisfies(h -> {
+                    assertThat(incoming).contains(h);
+                    assertThat(h.relationType()).isEqualTo("DEPENDS_ON");
+                    assertThat(h.conditions()).singleElement().satisfies(text -> assertThat(text).contains(german));
+                    assertThat(h.english().conditions()).singleElement().satisfies(text -> assertThat(text).contains(english));
+                    assertThat(h.evidence()).extracting(PreparedRelationGraph.Evidence::code)
+                            .containsExactlyInAnyOrder(source, target);
+                });
     }
 
     @Test

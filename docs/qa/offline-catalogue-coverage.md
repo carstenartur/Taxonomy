@@ -1,5 +1,13 @@
 # Abdeckung der vorinstallierten C3-Katalogbeziehungen
 
+## Paketabgleich vom 14. Dezember 2026 · 535 Hypothesen
+
+Die drei neuen Vorschläge betreffen die Anmeldung mit Zertifikaten (`CR-1006 → CR-1021`), die gemeinsame Datenhaltung (`CR-1038 → CR-1075`) und die DNS-Auflösung für Textkommunikation (`CR-1060 → CR-1080`). Ihre Bedingungen und Gegenbeispiele sind [in der Anleitung](../de/KATALOGVORBEREITUNG.md#betriebsabhängigkeiten-prüfen) beschrieben. Die UUIDs und wörtlichen Belege stimmen mit beiden Arbeitsmappen überein.
+
+Alle drei Richtungen liegen außerhalb der jeweils sechs höchstplatzierten Ziele beider Arbeitsmappen. Die beiden Ranglisten und ihre Prüfergebnisse bleiben daher unverändert. Von den 535 Vorschlägen liegen 210 außerhalb des zweisprachigen Plans und 169 außerhalb beider Pläne. Das Prüfprotokoll enthält 1.066 Entscheidungen. Zusammen ergeben Ranglisten, Protokoll und Vorschläge 12.865 verschiedene gerichtete Paare.
+
+Die Vorschläge betreffen 433 verschiedene Katalogelemente, davon 66 im Entwurf. 145 Vorschläge berühren mindestens einen Entwurf. 86 Vorschläge mit 39 beteiligten C3-Prozessen haben externe Belegstellen. Die SHA-256-Prüfsumme des Pakets ist `3581b0710b07ccf8b6535d99dc065e99fad4a64591ec4bb26f7c35a011736bd5`.
+
 ## Messung vom 8. Dezember 2026 · 532 Hypothesen
 
 Beide Arbeitsmappen wurden mit dem produktiven lexikalischen Planer vollständig neu berechnet. Jede enthält 1.493 zulässige Ausgangselemente mit je sechs gerichteten Kandidaten. Der Audit vergleicht Rangfolge, Beziehungsstatus und Originalbelege mit den Paketressourcen.
