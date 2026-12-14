@@ -29,6 +29,8 @@ class ContinuityFragmentTest {
     private static final String COMMIT = "a".repeat(40), REVISION = "00000000-0000-0000-0000-000000000001";
     private static final String HASH = "a".repeat(64);
     private static final Set<String> ROOTS = Set.of("UA", "CR", "IP", "BP");
+    private static final String ACCESS = "Im Notbetrieb müssen berechtigte Nutzer eine neue Sitzung starten können. "
+            + "Der Identitätsdienst fällt aus. ";
     private static final String RECOVERY = "Der Notfallplan legt die Rollen fest. Die Einsatzleitung gibt den Notbetrieb frei. "
             + "Das Team übernimmt die Aktivierung. Nach erfolgreicher Prüfung gibt die Betriebsleitung die Rückkehr zum Normalbetrieb frei.";
     private static RetainedCataloguePreview.Selection selection;
@@ -54,7 +56,7 @@ class ContinuityFragmentTest {
 
     @Test void accessRequiresEvidenceOfAnUnavailableIdentityDependencyAndAnActualSignIn() {
         for (String text : List.of(
-                "Im Notbetrieb müssen berechtigte Nutzer eine neue Sitzung starten können. Der Identitätsdienst fällt aus.",
+                ACCESS.strip(),
                 "During an outage, authorized users must start a new session. This works without the corporate identity provider.")) {
             var match = find(text, "CONTINUITY_ACCESS");
             assertThat(match.status()).isEqualTo(Status.SUGGESTED);
@@ -73,6 +75,54 @@ class ContinuityFragmentTest {
                 "A login is required for the document archive.")) {
             assertThat(matches(text, ROOTS, null)).as(text).noneMatch(m -> m.status() == Status.SUGGESTED);
         }
+    }
+
+    @Test void explicitOperatingServicesBindOnlyToEvidenceAndDoNotCreateWorkflowStepsOrEdges() {
+        String scope = "Für jede unterstützte Funktion sind Datenhaltung, Namensauflösung und Zeit- und Vertrauensdienste erforderlich.";
+        for (String text : List.of(
+                ACCESS + "Weitere Einzelheiten folgen. ".repeat(6) + scope,
+                "During an outage, authorized users must start a new session. This works without the corporate identity provider. "
+                        + "The sign-in service requires data storage, DNS and time synchronization.")) {
+            var match = find(text, "CONTINUITY_ACCESS");
+            assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+            assertThat(match.candidates()).extracting(Binding::code)
+                    .containsExactly("CR-1006", "CR-1007", "CR-1075", "CR-1080", "CR-1079");
+            assertThat(match.candidates()).extracting(Binding::role)
+                    .endsWith("dataStorage", "nameResolution", "commonTime");
+            assertThat(match.roles()).filteredOn(r -> r.reviewRole() != null).extracting(Role::id).containsExactly("sessionOpening");
+            assertThat(match.recordedRelationships()).isEmpty();
+            if (text.endsWith(scope)) {
+                assertThat(match.roles()).filteredOn(r -> r.id().equals("commonTime")).singleElement()
+                        .satisfies(r -> assertThat(r.evidence().exactText().strip()).isEqualTo(scope));
+            }
+        }
+        assertThat(find(ACCESS + "Für die Anmeldung ist DNS erforderlich.", "CONTINUITY_ACCESS").candidates())
+                .extracting(Binding::code).containsExactly("CR-1006", "CR-1007", "CR-1080");
+        assertThat(matches(ACCESS + scope, Set.of("UA"), null)).filteredOn(m -> m.id().equals("CONTINUITY_ACCESS"))
+                .singleElement().satisfies(m -> {
+                    assertThat(m.status()).isEqualTo(Status.INCOMPLETE);
+                    assertThat(m.candidates()).isEmpty();
+                });
+    }
+
+    @Test void unsupportedServicesCannotFillMissingAccessRolesOrBecomeImplicitDependencies() {
+        for (String extra : List.of(
+                "Ein Dokument muss ohne die primäre Dateiablage verfügbar bleiben.",
+                "Keine Datenhaltung, Namensauflösung oder Zeitdienste sind erforderlich.",
+                "Ob DNS erforderlich ist, bleibt noch offen.",
+                "Are data storage, DNS and time services required?",
+                "The system must work without data storage, DNS or NTP.",
+                "DNS is required. DNS is no longer required.",
+                "The archive requires DNS.",
+                "The system must avoid NTP.",
+                "A time limit and trust services are required.",
+                "Datenhaltung und Namensauflösung stehen im Glossar.",
+                "Unrelated material. ".repeat(6) + "DNS is required.")) {
+            assertThat(find(ACCESS + extra, "CONTINUITY_ACCESS").candidates()).as(extra)
+                    .extracting(Binding::code).containsExactly("CR-1006", "CR-1007");
+        }
+        assertThat(matches("Der Identitätsdienst fällt aus. DNS ist erforderlich.", ROOTS, null))
+                .noneMatch(m -> m.status() == Status.SUGGESTED || !m.candidates().isEmpty());
     }
 
     @Test void collaborationRequiresAllThreeRolesAndHonorsWithdrawalsAndLocalPreferences() {
@@ -119,6 +169,13 @@ class ContinuityFragmentTest {
 
     @Test void historicalWorkflowEditionsRemainReadableAndCannotClaimNewerFamilies() {
         var json = JsonMapper.builder().build();
+        var access = find(ACCESS, "CONTINUITY_ACCESS");
+        var v5 = json.writeValueAsString(access).replace(ArchitectureFragmentMatch.VERSION, "c3-fragments-v5");
+        assertThat(json.writeValueAsString(json.readValue(v5, ArchitectureFragmentMatch.class))).isEqualTo(v5);
+        var withService = find(ACCESS + "DNS ist erforderlich.", "CONTINUITY_ACCESS");
+        var mislabeled = json.writeValueAsString(withService).replace(ArchitectureFragmentMatch.VERSION, "c3-fragments-v5");
+        assertThatThrownBy(() -> json.readValue(mislabeled, ArchitectureFragmentMatch.class))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
         var match = find(RECOVERY, "SERVICE_RECOVERY");
         var historical = json.writeValueAsString(match).replace(ArchitectureFragmentMatch.VERSION, "c3-fragments-v4");
         assertThatThrownBy(() -> json.readValue(historical, ArchitectureFragmentMatch.class))

@@ -25,7 +25,8 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
             List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships) {
         this(id, version, status, roles, candidates, recordedRelationships, List.of(), List.of(), List.of());
     }
-    public static final String VERSION = "c3-fragments-v5";
+    public static final String VERSION = "c3-fragments-v6";
+    private static final Set<String> V6_SERVICE_ROLES = Set.of("dataStorage", "nameResolution", "commonTime");
     private static final Set<String> V1_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER");
     private static final Set<String> V2_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER", "RESOURCE_BOOKING");
     private static final Set<String> V3_SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE", "ATTRIBUTE_ACCESS_DECISION");
@@ -101,7 +102,8 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
 
     public ArchitectureFragmentMatch {
         Objects.requireNonNull(status);
-        boolean known = VERSION.equals(version) && CURRENT_IDS.contains(id)
+        boolean continuityEdition = VERSION.equals(version) || "c3-fragments-v5".equals(version);
+        boolean known = continuityEdition && CURRENT_IDS.contains(id)
                 || "c3-fragments-v4".equals(version) && (V2_IDS.contains(id) || V4_SOURCE_IDS.contains(id))
                 || "c3-fragments-v3".equals(version) && (V2_IDS.contains(id) || V3_SOURCE_IDS.contains(id))
                 || "c3-fragments-v2".equals(version) && V2_IDS.contains(id)
@@ -114,7 +116,10 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         references = references == null ? List.of() : List.copyOf(references);
         checks = checks == null ? List.of() : List.copyOf(checks);
         questions = questions == null ? List.of() : List.copyOf(questions);
-        boolean workflowEdition = VERSION.equals(version) || "c3-fragments-v4".equals(version);
+        boolean workflowEdition = continuityEdition || "c3-fragments-v4".equals(version);
+        if (roles.stream().anyMatch(r -> V6_SERVICE_ROLES.contains(r.id()) && (!VERSION.equals(version)
+                || !"CONTINUITY_ACCESS".equals(id) || r.required() || r.reviewRole() != null)))
+            throw new IllegalArgumentException("Invalid operational service role for fragment edition");
         if (localImplementation != null && (!workflowEdition || status != Status.SUGGESTED || candidates.isEmpty()))
             throw new IllegalArgumentException("A local implementation requires a supported fragment with admitted candidates");
         boolean sourceEdition = workflowEdition || "c3-fragments-v3".equals(version);
