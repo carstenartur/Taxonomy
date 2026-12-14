@@ -66,6 +66,18 @@ public interface ProjectRequirementRepository extends JpaRepository<ProjectRequi
     Slice<ProjectRequirementReadRow> findIntakeRows(
             @Param("scopeKey") String scopeKey, @Param("projectId") Long projectId, Pageable pageable);
 
+    /** A bounded second look beyond the first page, restricted to the inspected projects. */
+    @Query(READ_ROW + """
+             where requirement.scopeKey = :scopeKey and requirement.projectId in :projectIds
+               and (currentVersion.contentHash = :contentHash
+                    or (:term <> '' and locate(:term, lower(requirement.title)) > 0))
+             order by case when currentVersion.contentHash = :contentHash then 0 else 1 end,
+                      requirement.requirementKey asc, requirement.id asc
+            """)
+    List<ProjectRequirementReadRow> findPriorityIntakeRows(
+            @Param("scopeKey") String scopeKey, @Param("projectIds") List<Long> projectIds,
+            @Param("contentHash") String contentHash, @Param("term") String term, Pageable pageable);
+
     @Query(READ_ROW + """
              where requirement.projectId = :projectId and requirement.scopeKey = :scopeKey
                and requirement.status = :status

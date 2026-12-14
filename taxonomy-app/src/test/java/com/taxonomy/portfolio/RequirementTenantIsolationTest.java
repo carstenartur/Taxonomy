@@ -17,6 +17,7 @@ import com.taxonomy.portfolio.repository.ProjectRequirementVersionRepository;
 import com.taxonomy.portfolio.service.PortfolioException;
 import com.taxonomy.portfolio.service.PortfolioScope;
 import com.taxonomy.portfolio.service.ProjectPortfolioService;
+import com.taxonomy.portfolio.service.RequirementIntakeService;
 import com.taxonomy.workspace.model.RepositoryVisibility;
 import com.taxonomy.workspace.service.SystemRepositoryService;
 import com.taxonomy.workspace.service.WorkspaceContext;
@@ -25,8 +26,10 @@ import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -135,6 +138,38 @@ class RequirementTenantIsolationTest {
                 .hasSize(1);
     }
 
+    @Test
+    void priorityIntakeQueryFindsCurrentDuplicateBeyondFirstPageOnlyInInspectedProjectsAndBranch() {
+        String repository = repository("Intake scope");
+        var context = context(repository, null, "main");
+        var branch = context(repository, null, "draft");
+        var project = createProject(context);
+        var other = projectService.createProject(new CreateProjectRequest(
+                "OTHER", "Other project", null, ProjectStatus.ACTIVE, null, null, null, null), "architect", context);
+        var draft = createProject(branch);
+        var previous = createRequirement(project.id(), context, "A-OLD", "Shared requirement text");
+        projectService.addRequirementVersion(project.id(), previous.id(),
+                new CreateRequirementVersionRequest("Changed", "Superseded", null), "architect", context);
+        for (int i = 0; i < 32; i++)
+            createRequirement(project.id(), context, "B-" + i, "Unrelated " + i);
+        var target = createRequirement(project.id(), context);
+        createRequirement(other.id(), context);
+        createRequirement(draft.id(), branch);
+        entityManager.flush();
+        entityManager.clear();
+
+        String scope = PortfolioScope.key("architect", context);
+        String hash = RequirementIntakeService.inputHash("Shared requirement text");
+        var first = requirementRepository.findIntakeRows(scope, project.id(), PageRequest.of(0, 32));
+        assertThat(first.hasNext()).isTrue();
+        assertThat(first.getContent()).noneMatch(row -> target.id().equals(row.id()));
+        // All titles contain "tenant". Exact text must win even with just one slot.
+        assertThat(requirementRepository.findPriorityIntakeRows(scope, List.of(project.id(), draft.id()),
+                hash, "tenant", PageRequest.of(0, 1))).singleElement().satisfies(row -> assertThat(row.id()).isEqualTo(target.id()));
+        assertThat(requirementRepository.findPriorityIntakeRows(scope, List.of(project.id(), draft.id()),
+                hash, "", PageRequest.of(0, 32))).singleElement().satisfies(row -> assertThat(row.id()).isEqualTo(target.id()));
+    }
+
     private ProjectView createProject(WorkspaceContext context) {
         return projectService.createProject(
                 new CreateProjectRequest(
@@ -151,12 +186,16 @@ class RequirementTenantIsolationTest {
     }
 
     private RequirementView createRequirement(Long projectId, WorkspaceContext context) {
+        return createRequirement(projectId, context, "SAME-REQUIREMENT", "Shared requirement text");
+    }
+
+    private RequirementView createRequirement(Long projectId, WorkspaceContext context, String key, String text) {
         return projectService.createRequirement(
                 projectId,
                 new CreateRequirementRequest(
-                        "SAME-REQUIREMENT",
+                        key,
                         "Exact tenant requirement",
-                        "Shared requirement text",
+                        text,
                         RequirementStatus.APPROVED,
                         50,
                         Criticality.HIGH,
