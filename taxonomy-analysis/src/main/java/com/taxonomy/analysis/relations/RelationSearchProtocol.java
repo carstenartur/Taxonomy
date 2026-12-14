@@ -399,7 +399,7 @@ public final class RelationSearchProtocol {
             if (requestCharacters(prompt) > maxPromptCharacters) continue;
             var ids = List.of(node.id());
             return exchange(budgetPhase, ids, prompt,
-                    raw -> parseContributions(original, batch, ids, raw, offered, externalEnd).getFirst(), SourceAssessment::question);
+                    raw -> parseContributions(original, batch, ids, raw, prompt, offered, externalEnd).getFirst(), SourceAssessment::question);
         }
         return null;
     }
@@ -501,7 +501,7 @@ public final class RelationSearchProtocol {
         String prompt = currentSourcePrompt(original, nodes, Map.of());
         List<Node> offeredNodes = nodes;
         return exchange(Step.SOURCES, candidateIds, prompt,
-                raw -> parseContributions(original, offeredNodes, candidateIds, raw, peersIn(prompt)),
+                raw -> parseContributions(original, offeredNodes, candidateIds, raw, prompt, peersIn(prompt)),
                 answers -> answers.stream().filter(a -> !a.question().isBlank())
                         .map(a -> a.node().id() + ": " + a.question()).collect(java.util.stream.Collectors.joining("\n")));
     }
@@ -562,6 +562,12 @@ public final class RelationSearchProtocol {
             excerpts.add(entry.asString());
         }
         return List.copyOf(excerpts);
+    }
+
+    private static List<String> sourceQuoteChoices(JsonNode input, String original) {
+        var nodes = input.path("nodes");
+        return nodes.isArray() && nodes.size() == 1 && input.path("useInspectWording").asBoolean(false)
+                ? sourceExcerpts(input, original, nodes.get(0).path("id").asString()) : List.of();
     }
 
     private String sourcePromptWithPeers(String original, List<Node> nodes, Map<String, String> errors,
@@ -676,8 +682,7 @@ public final class RelationSearchProtocol {
         input.get(source ? "nodes" : "candidates").forEach(node -> ids.add(node.get("id").asString()));
         String original = input.get("original").asString();
         if (source) {
-            var excerpts = ids.size() == 1 && input.path("useInspectWording").asBoolean(false)
-                    ? sourceExcerpts(input, original, ids.getFirst()) : List.<String>of();
+            var excerpts = sourceQuoteChoices(input, original);
             var quote = excerpts.isEmpty() ? quoteSchema(original, true) : Map.<String, Object>of("type", "string", "enum", excerpts);
             return sourceOptions(quote, ids, ownership, input.get("flowPeers"), input.path("branchReview").asBoolean(false), maxOutputTokens);
         }
@@ -877,12 +882,13 @@ public final class RelationSearchProtocol {
     }
 
     private List<SourceAssessment> parseContributions(String original, List<Node> nodes,
-                                                      List<String> candidateIds, String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers) {
-        return parseContributions(original, nodes, candidateIds, raw, suppliedPeers, false);
+            List<String> candidateIds, String raw, String prompt, List<FunctionalHandoffProtocol.Peer> suppliedPeers) {
+        return parseContributions(original, nodes, candidateIds, raw, prompt, suppliedPeers, false);
     }
 
     private List<SourceAssessment> parseContributions(String original, List<Node> nodes, List<String> candidateIds,
-            String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers, boolean externalEnd) {
+            String raw, String prompt, List<FunctionalHandoffProtocol.Peer> suppliedPeers, boolean externalEnd) {
+        var choices = sourceQuoteChoices(JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6)), original);
         JsonNode response = read(raw);
         fields(response, "selections");
         JsonNode selections = array(response, "selections");
@@ -910,6 +916,7 @@ public final class RelationSearchProtocol {
                 else fields(part, "text", evidenceField, "condition");
                 String quote = text(part, evidenceField, false);
                 if (!original.contains(quote)) invalid("Contribution quote is not present in the original");
+                if (!choices.isEmpty() && !choices.contains(quote)) invalid("Contribution quote was not offered in this request");
                 String condition = text(part, "condition", true);
                 Handoff handoff = FunctionalHandoffProtocol.parse(part.get("handoff"), original, offered.get(id),
                         suppliedPeers, templates.usesBranchReview());
@@ -1231,7 +1238,7 @@ public final class RelationSearchProtocol {
         var result = recover(Step.SOURCES, nodes, "selections", "nodeId",
                 offered -> currentSourcePrompt(original, offered, Map.of()),
                 (node, error) -> currentSourcePrompt(original, List.of(node), Map.of(node.id(), error)),
-                (offered, raw, sent) -> parseContributions(original, offered, offered.stream().map(Node::id).toList(), raw, peersIn(sent)),
+                (offered, raw, sent) -> parseContributions(original, offered, offered.stream().map(Node::id).toList(), raw, sent, peersIn(sent)),
                 SourceAssessment::question, accepted);
         return new SourceBatch(List.copyOf(result.accepted().values()), result.failures());
     }
