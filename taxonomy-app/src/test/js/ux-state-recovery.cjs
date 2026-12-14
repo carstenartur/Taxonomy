@@ -87,6 +87,7 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
         {id:'CONTINUITY_ACCESS',version:'c3-fragments-v6',status:'SUGGESTED',roles:[],candidates:[]},
         {id:'BACKGROUND_JOB',version:'c3-fragments-v6',status:'SUGGESTED',roles:[],candidates:[]},
         {id:'ARCHIVE_TRANSFER',version:'c3-fragments-v6',status:'SUGGESTED',roles:[],candidates:[]},
+        {id:'PROTECTED_COLLABORATION',version:'c3-fragments-v7',status:'SUGGESTED',roles:[],candidates:[]},
         {id:'CONTINUITY_ACCESS',version:'c3-fragments-v4',status:'SUGGESTED',roles:[],candidates:[]},
         {id:'WAITLIST_OFFER',version:'c3-administrative-fragments-v1',status:'SUGGESTED',roles:[],candidates:[]}]};
     const evidence = {start:offset,end:offset+quotation.length,exactText:quotation};
@@ -117,7 +118,7 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     assert.ok(region.querySelectorAll('li').some(n => n.textContent === 'UA-1 → USES → CR-1065'));
     assert.ok(region.querySelectorAll('div').some(n => n.textContent === 'sent → Receive'));
     const downloads = f.all.filter(n => n.tagName === 'a' && n.download);
-    assert.equal(downloads.length, 8, 'Downloads require a suggested match and a shipped model for that edition');
+    assert.equal(downloads.length, 9, 'Downloads require a suggested match and a shipped model for that edition');
     assert.equal(downloads[1].href, '/tenant/architecture-fragments/c3-fragments-v3/DATA_CATALOGUE.xml');
     assert.equal(downloads[2].href, '/tenant/architecture-fragments/c3-fragments-v5/SERVICE_RECOVERY.xml');
     assert.equal(downloads[3].href, '/tenant/architecture-fragments/c3-fragments-v4/BACKGROUND_JOB.xml');
@@ -125,6 +126,7 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     assert.equal(downloads[5].href, '/tenant/architecture-fragments/c3-fragments-v5/CONTINUITY_ACCESS.xml');
     assert.equal(downloads[6].href, '/tenant/architecture-fragments/c3-fragments-v4/BACKGROUND_JOB.xml');
     assert.equal(downloads[7].href, '/tenant/architecture-fragments/c3-fragments-v3/ARCHIVE_TRANSFER.xml');
+    assert.equal(downloads[8].href, '/tenant/architecture-fragments/c3-fragments-v5/PROTECTED_COLLABORATION.xml');
     const sources = region.querySelectorAll('a').filter(a => a.href === 'https://www.w3.org/TR/vocab-dcat-3/');
     assert.equal(sources.length,1);
     assert.match(sources[0].textContent,/DCAT · 3 · § 6/);

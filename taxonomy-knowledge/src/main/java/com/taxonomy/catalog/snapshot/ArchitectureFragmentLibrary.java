@@ -46,7 +46,17 @@ final class ArchitectureFragmentLibrary {
     private static final Pattern QUALIFIED_SERVICE = Pattern.compile(
             "(?iuU)\\?|\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|entfällt|entfallen|ausgeschlossen|zurückgezogen|"
                     + "vermeiden|verzichten|ausgefallen|unverfügbar|ob|falls|eventuell|optional|offen|außer|ausgenommen|"
+                    + "ausser|mit\\s+ausnahme|bis\\s+auf|es\\s+sei\\s+denn|"
                     + "no|not|never|without|cannot|excluded|withdrawn|avoid|unavailable|except|unless|if|whether|maybe|may)\\b");
+    private static final Pattern ACTION_SUBJECT = Pattern.compile(
+            "(?iuU)\\b(?:berechtigte[nrms]?|authori[sz]ed|teamchat|chat|gemeinsame[nrms]?|shared)\\b");
+    private static final Pattern MESSAGE_EXCHANGE = Pattern.compile(
+            "(?iuU)\\b(?:(?:chat|sofort|kurz)?nachrichten\\s+austauschen|exchange\\s+(?:new\\s+)?(?:(?:chat|instant)\\s+)?messages)\\b");
+    private static final Pattern DOCUMENT_CHANGE = Pattern.compile(
+            "(?iuU)\\b\\p{L}*(?:dokument(?:e|en)?|documents?)\\b.{0,110}\\b(?:speichern|bearbeiten|save|edit)\\b");
+    private static final Pattern UNRELATED_CHANNEL = Pattern.compile(
+            "(?iuU)\\b(?:sms|e-?mail|postfach|mailbox|fax|oder|or|unberechtigte[nrms]?|unauthori[sz]ed)\\b");
+    private static final Pattern WITHOUT = Pattern.compile("(?iuU)\\b(?:ohne|without)\\b");
     private static final Pattern LOCAL_SUBJECT = Pattern.compile(
             "(?iuU)^\\s*(?:dafür|hierfür|dazu|benötigt|erforderlich|das system|die anwendung|der dienst|"
                     + "it|this|we|the (?:system|application|service)|required)\\b");
@@ -176,13 +186,23 @@ final class ArchitectureFragmentLibrary {
             boolean includeGuidance = !bindings.isEmpty() && status != Status.EXCLUDED;
             result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION, status, roles, bindings, edges,
                     includeGuidance ? definition.references() : List.of(), includeGuidance ? definition.checks() : List.of(),
-                    includeGuidance ? definition.questions() : List.of(),
+                    includeGuidance ? questions(definition, present) : List.of(),
                     model != null && status == Status.SUGGESTED ? model.fragmentPreferences().get(definition.id()) : null));
         }
         // Stable within each group. This ordering also feeds the bounded candidate-review pass.
         if (model != null && !model.fragmentPreferences().isEmpty())
             result.sort(Comparator.comparing(match -> match.localImplementation() == null));
         return List.copyOf(result);
+    }
+
+    private static List<LocalizedText> questions(Definition definition, List<String> present) {
+        if (definition.serviceQuestions().isEmpty()) return definition.questions();
+        var result = new ArrayList<>(definition.questions());
+        for (String id : present) {
+            var question = definition.serviceQuestions().get(id);
+            if (question != null) result.add(question);
+        }
+        return result;
     }
 
     private static List<SourceSpan> sentences(String original) {
@@ -252,12 +272,40 @@ final class ArchitectureFragmentLibrary {
         }
         // Optional infrastructure must neither improve a partial match nor move the selected workflow window.
         if (!best.isEmpty() && best.stream().allMatch(r -> !r.required() || r.finding() == Finding.PRESENT)) {
+            if (definition.id().equals("PROTECTED_COLLABORATION")) {
+                preferAction(best, sentences, bestStart, bestStart + window + 2, "messaging", MESSAGE_EXCHANGE);
+                preferAction(best, sentences, bestStart, bestStart + window + 2, "documents", DOCUMENT_CHANGE);
+            }
             for (var service : definition.services()) {
                 var role = serviceRole(definition, service, sentences, bestStart, bestStart + window + 2);
                 if (role != null) best.add(role);
             }
         }
         return List.copyOf(best);
+    }
+
+    // Refine a confirmed lexical match only within its original window. A secondary clause cannot
+    // establish a missing role, decide a tie between windows, or lift a prior refusal.
+    private static void preferAction(List<Role> roles, List<SourceSpan> sentences, int start, int end,
+                                     String key, Pattern action) {
+        for (int i = 0; i < roles.size(); i++) {
+            Role role = roles.get(i);
+            if (!key.equals(role.id()) || role.finding() != Finding.PRESENT) continue;
+            SourceSpan selected = null;
+            for (int j = start; j < Math.min(end, sentences.size()); j++) {
+                SourceSpan sentence = sentences.get(j);
+                String text = sentence.exactText();
+                if (text.length() > 320 || text.contains("?") || UNRELATED_CHANNEL.matcher(text).find()) continue;
+                var boundary = WITHOUT.matcher(text);
+                String positive = boundary.find() ? text.substring(0, boundary.start()) : text;
+                if (!SERVICE_REQUIRED.matcher(positive).find() || QUALIFIED_SERVICE.matcher(positive).find()
+                        || !ACTION_SUBJECT.matcher(positive).find() || !action.matcher(positive).find()) continue;
+                if (selected != null) return; // Several distinct actions require manual attribution.
+                selected = sentence;
+            }
+            if (selected != null) roles.set(i, new Role(key, role.required(), role.finding(), selected, role.reviewRole()));
+            return;
+        }
     }
 
     private static Role serviceRole(Definition definition, Slot service, List<SourceSpan> sentences, int start, int end) {
@@ -268,7 +316,8 @@ final class ArchitectureFragmentLibrary {
             var sentence = sentences.get(i);
             String text = sentence.exactText();
             if (!SYSTEM_SCOPE.matcher(text).find()
-                    && (i < start || i >= end || !localServiceContext(definition, text))) continue;
+                    && (definition.systemScopeOnly().contains(service.id())
+                        || i < start || i >= end || !localServiceContext(definition, text))) continue;
             if (mentions[i].finding() != Finding.PRESENT || QUALIFIED_SERVICE.matcher(text).find()) return null;
             if (SERVICE_REQUIRED.matcher(text).find()) {
                 // Retain the whole declaration, including scope and obligation at the head of a long list.

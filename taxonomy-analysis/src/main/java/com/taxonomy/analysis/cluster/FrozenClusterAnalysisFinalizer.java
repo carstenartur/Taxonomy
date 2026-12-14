@@ -139,7 +139,7 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
         }
         if (cohort != null && cohort.retrievalPlan() != null) {
             for (var fragment : cohort.retrievalPlan().architectureFragments()) {
-                if (!com.taxonomy.dto.ArchitectureFragmentMatch.VERSION.equals(fragment.version())
+                if (!fragment.supportsTechnicalProposals()
                         || fragment.status() != com.taxonomy.dto.ArchitectureFragmentMatch.Status.SUGGESTED) continue;
                 for (var candidate : fragment.candidates()) evidenceCodes.add(candidate.code());
             }

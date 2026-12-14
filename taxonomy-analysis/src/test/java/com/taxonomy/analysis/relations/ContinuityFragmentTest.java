@@ -197,6 +197,51 @@ class ContinuityFragmentTest {
         }
     }
 
+    @Test void sharedServicesNeedTheirOwnAffirmativeScopeAndActionsRemainTraceable() {
+        String context = "Wir brauchen Teamchat und gemeinsame Dokumente mit Zugriffsprüfung. ";
+        String exchange = "Berechtigte Benutzer müssen Nachrichten austauschen können.";
+        String editing = "Berechtigte Benutzer müssen das gemeinsame Dokument lesen und Änderungen speichern.";
+        String services = "Für alle Anwendungen sind DNS und Datenhaltung erforderlich.";
+        String text = context + exchange + " " + editing + " " + services;
+        var match = find(text, "PROTECTED_COLLABORATION");
+        assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+        assertThat(match.candidates()).extracting(Binding::code).contains("CR-1075", "CR-1080");
+        var evidence = match.roles().stream().filter(r -> r.evidence() != null)
+                .collect(Collectors.toMap(Role::id, r -> r.evidence().exactText().strip()));
+        assertThat(evidence).containsEntry("messaging", exchange).containsEntry("documents", editing)
+                .containsEntry("nameResolution", services).containsEntry("dataStorage", services);
+        match.requireSource(text);
+        for (String unrelated : List.of("Für die Anmeldung ist DNS erforderlich.",
+                "DNS ist systemweit erforderlich, mit Ausnahme des Notbetriebs.",
+                "DNS ist für alle Anwendungen erforderlich, es sei denn, der Ersatzbetrieb ist aktiv.",
+                "The archive requires data storage.", "No DNS or data storage is required system-wide.")) {
+            assertThat(find(context + unrelated, "PROTECTED_COLLABORATION").candidates())
+                    .as(unrelated).extracting(Binding::code).doesNotContain("CR-1075", "CR-1080");
+        }
+        var negative = find(context + "Berechtigte Nutzer dürfen keine Nachrichten austauschen.",
+                "PROTECTED_COLLABORATION");
+        assertThat(negative.roles()).filteredOn(r -> r.id().equals("messaging")).singleElement()
+                .satisfies(r -> assertThat(r.evidence().exactText()).doesNotContain("keine"));
+    }
+
+    @Test void openServiceQuestionsNeverSubstituteForAuthenticationTechnologyOrStartupOrder() {
+        var match = find(ACCESS + "Vertrauensdienste und Startvoraussetzungen sind systemweit erforderlich.",
+                "CONTINUITY_ACCESS");
+        assertThat(match.candidates()).extracting(Binding::code).containsExactly("CR-1006", "CR-1007");
+        assertThat(match.roles()).extracting(Role::id).contains("trustServices", "startupPrerequisites");
+        assertThat(match.questions()).anySatisfy(q -> assertThat(q.de()).contains("Vertrauensanker"))
+                .anySatisfy(q -> assertThat(q.en()).contains("startup"));
+        assertThat(match.recordedRelationships()).isEmpty();
+        for (String text : List.of("Für die Anmeldung sind digitale Zertifikate erforderlich.",
+                "The sign-in service requires digital certificates.")) {
+            assertThat(find(ACCESS + text, "CONTINUITY_ACCESS").candidates()).extracting(Binding::code).contains("CR-1021");
+        }
+        for (String text : List.of("Die Anmeldung muss ohne digitale Zertifikate funktionieren.",
+                "Digital certificates are optional.", "The archive requires digital certificates.")) {
+            assertThat(find(ACCESS + text, "CONTINUITY_ACCESS").candidates()).extracting(Binding::code).doesNotContain("CR-1021");
+        }
+    }
+
     @Test void recoveryCannotInventProcessBindingsOutsideTheSelectedBranches() {
         var recovery = find(RECOVERY, "SERVICE_RECOVERY");
         assertThat(recovery.status()).isEqualTo(Status.SUGGESTED);
@@ -221,6 +266,17 @@ class ContinuityFragmentTest {
         var v5 = json.writeValueAsString(access).replace(ArchitectureFragmentMatch.VERSION, "c3-fragments-v5");
         assertThat(json.writeValueAsString(json.readValue(v5, ArchitectureFragmentMatch.class))).isEqualTo(v5);
         var withService = find(ACCESS + "DNS ist erforderlich.", "CONTINUITY_ACCESS");
+        var v6 = json.writeValueAsString(withService).replace(ArchitectureFragmentMatch.VERSION, "c3-fragments-v6");
+        var restoredService = json.readValue(v6, ArchitectureFragmentMatch.class);
+        assertThat(restoredService.supportsTechnicalProposals()).isTrue();
+        assertThat(json.writeValueAsString(restoredService)).isEqualTo(v6);
+        var collaboration = find("Das Intranet bietet einen Teamchat. Nur berechtigte Nutzer dürfen gemeinsame "
+                + "Dokumente bearbeiten. DNS ist systemweit erforderlich.", "PROTECTED_COLLABORATION");
+        assertThat(collaboration.roles()).anyMatch(role -> role.id().equals("nameResolution"));
+        var mislabeledCollaboration = json.writeValueAsString(collaboration)
+                .replace(ArchitectureFragmentMatch.VERSION, "c3-fragments-v6");
+        assertThatThrownBy(() -> json.readValue(mislabeledCollaboration, ArchitectureFragmentMatch.class))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
         var mislabeled = json.writeValueAsString(withService).replace(ArchitectureFragmentMatch.VERSION, "c3-fragments-v5");
         assertThatThrownBy(() -> json.readValue(mislabeled, ArchitectureFragmentMatch.class))
                 .hasRootCauseInstanceOf(IllegalArgumentException.class);
