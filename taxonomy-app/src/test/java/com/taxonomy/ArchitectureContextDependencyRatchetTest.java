@@ -183,6 +183,45 @@ class ArchitectureContextDependencyRatchetTest {
     }
 
     @Test
+    void organizationBlocksRetainOnlyTheReviewedAdmissionPortPairs() throws Exception {
+        String port = "com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort$OrganizationBlocks";
+        var classes = new ClassFileImporter().importClasses(
+                Class.forName("com.taxonomy.composition.analysis.SelectedArchitectureAdmissionModel"),
+                Class.forName("com.taxonomy.composition.analysis.OrganizationBlockSuggestions"));
+        Set<String> pairs = new TreeSet<>();
+        for (JavaClass origin : classes) {
+            for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+                if (dependency.getTargetClass().getName().equals(port))
+                    pairs.add(origin.getName() + " -> " + port);
+            }
+        }
+        assertThat(pairs).containsExactly(
+                "com.taxonomy.composition.analysis.OrganizationBlockSuggestions -> " + port,
+                "com.taxonomy.composition.analysis.SelectedArchitectureAdmissionModel -> " + port);
+    }
+
+    @ParameterizedTest
+    @MethodSource("organizationBlockFragmentGuardSources")
+    void organizationBlockCompositionUsesOnlyTheReviewedFragmentPredicate(String source) throws Exception {
+        String predicate = "com.taxonomy.catalog.snapshot.RetainedCataloguePreview";
+        JavaClass origin = new ClassFileImporter().importClass(Class.forName(source));
+        Set<String> calls = new TreeSet<>();
+        for (var access : origin.getCodeUnitAccessesFromSelf()) {
+            if (access.getTargetOwner().getName().equals(predicate)) calls.add(callSignature(access));
+        }
+        assertThat(calls).as("%s must only inspect fragment eligibility, never open a catalogue", source)
+                .containsExactly(predicate + ".permitsArchitectureFragments(com.taxonomy.dto.AnalysisModelBinding)");
+        assertThat(origin.getFieldAccessesFromSelf())
+                .as("%s has no catalogue predicate state access", source)
+                .noneMatch(access -> access.getTargetOwner().getName().equals(predicate));
+    }
+
+    private static java.util.stream.Stream<String> organizationBlockFragmentGuardSources() {
+        return java.util.stream.Stream.of("com.taxonomy.composition.analysis.OrganizationBlockSuggestions",
+                "com.taxonomy.composition.architecture.AnalysisSnapshotAdoptionService");
+    }
+
+    @Test
     void snapshotAdoptionBridgeRetainsOnlyItsReviewedPortfolioAndWorkspaceEdges() throws Exception {
         ContextPolicy policy = readAndValidateContextPolicy(
                 findRepositoryRoot().resolve(".github/architecture-contexts.json"));
@@ -203,9 +242,10 @@ class ArchitectureContextDependencyRatchetTest {
                 }
             }
         }
-        // Composition reads retained portfolio evidence and workspace authorization, then
-        // uses the editor command boundary and its reviewed checkpoint receipts. A same-count
-        // substitution must not admit portfolio repositories, direct journal writes, storage or model execution.
+        // Composition reads retained portfolio evidence and workspace authorization, checks
+        // the stateless fragment predicate, then uses the editor command boundary and its
+        // reviewed checkpoint receipts. A same-count substitution must not admit portfolio
+        // repositories, direct journal writes, catalogue opening, storage or model execution.
         assertThat(pairs).containsExactly(
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.editor.ArchitectureCommandPort$Accepted",
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.editor.ArchitectureCommandPort$CheckpointAccepted",
@@ -215,6 +255,7 @@ class ArchitectureContextDependencyRatchetTest {
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.portfolio.controller.PortfolioExceptionHandler",
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.portfolio.service.PortfolioException",
                 "AnalysisSnapshotAdoptionController -> com.taxonomy.workspace.service.WorkspaceResolver",
+                "AnalysisSnapshotAdoptionService -> com.taxonomy.catalog.snapshot.RetainedCataloguePreview",
                 "AnalysisSnapshotAdoptionService -> com.taxonomy.editor.ArchitectureCommandPort$Command",
                 "AnalysisSnapshotAdoptionService -> com.taxonomy.editor.ArchitectureCommandPort$Context",
                 "AnalysisSnapshotAdoptionService -> com.taxonomy.editor.ArchitectureCommandPort$Metadata",
