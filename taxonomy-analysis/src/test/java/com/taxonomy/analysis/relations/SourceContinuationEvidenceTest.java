@@ -54,6 +54,18 @@ class SourceContinuationEvidenceTest {
         }
     }
 
+    @Test void aTotalBudgetStopSupersedesOnlyTheSameDeferredBatch() {
+        var old = new Unfinished("process", "CONSUMES", Direction.OUTGOING, List.of("IP"), "CALL_BUDGET", "", "key", "IP");
+        var other = new Unfinished("process", "CONSUMES", Direction.OUTGOING, List.of("IP"), "CALL_BUDGET", "", "key2", "IP");
+        var open = new Unfinished("process", "CONSUMES", Direction.OUTGOING, List.of("IP"), "UNRESOLVED", QUESTION, "key", "IP");
+        var previous = new RelationSearchReport(2, "source", "policy", List.of(),
+                new Result(List.of(), List.of(old, other, open), List.of(), 1, 0, 0), 1, 1, 0, List.of(), "");
+        var exhausted = new Unfinished("process", "CONSUMES", Direction.OUTGOING, List.of("IP"), "TOTAL_CALL_BUDGET", "", "key", "IP");
+        var current = new Result(List.of(), List.of(exhausted), List.of(), 1, 0, 0);
+        assertEquals(List.of(other, open, exhausted),
+                RequirementRelationSearch.retainedUnfinished(previous, current, Set.of(), Set.of(), new HashSet<>()));
+    }
+
     @Test void budgetCannotReclassifyInterruptedQuestionsOrLegacyWorkWithoutReplayIdentity() {
         var retained = List.of(
                 new Unfinished("process", "CONSUMES", Direction.OUTGOING, List.of("IP"), "INTERRUPTED", QUESTION, "key", "IP"),

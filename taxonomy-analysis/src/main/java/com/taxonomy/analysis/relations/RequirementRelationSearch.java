@@ -382,7 +382,16 @@ public final class RequirementRelationSearch {
                 if (question.targetRoot() == null) retainedLegacySources.add(question.sourceId());
             }
         }
-        retained.addAll(current.unfinished());
+        for (var pending : current.unfinished()) {
+            // At the final limit an identical batch carries a stronger stop reason.
+            // Replace only the exact empty per-slice marker, never a clarification or failure.
+            if ("TOTAL_CALL_BUDGET".equals(pending.reason()) && "".equals(pending.question())
+                    && pending.questionOwner() == null && pending.contributionKey() != null && pending.targetRoot() != null) {
+                retained.remove(new Unfinished(pending.sourceId(), pending.type(), pending.direction(), pending.targets(),
+                        "CALL_BUDGET", "", pending.contributionKey(), pending.targetRoot()));
+            }
+            retained.add(pending);
+        }
         return List.copyOf(retained);
     }
 
