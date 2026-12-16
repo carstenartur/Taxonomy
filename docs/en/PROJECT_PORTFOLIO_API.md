@@ -430,10 +430,16 @@ When analysis is requested, the endpoint returns `202 Accepted` and a canonical 
 ```text
 POST   /api/projects/{projectId}/analyses
 POST   /api/projects/{projectId}/requirements/{requirementId}/analyses
+GET    /api/projects/analysis-jobs/recent
 GET    /api/projects/{projectId}/analysis-jobs
 GET    /api/projects/{projectId}/analysis-jobs/{jobId}
 POST   /api/projects/{projectId}/analysis-jobs/{jobId}/retry-failed
 ```
+
+The personal overview includes the caller's pending and running jobs plus the
+20 most recently finished jobs in the current repository, workspace and branch.
+Reading this overview keeps the selected project unchanged. Authorized readers
+still see the shared job history within the open project.
 
 Analyse all current requirements separately:
 

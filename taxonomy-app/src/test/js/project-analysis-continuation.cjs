@@ -412,7 +412,7 @@ function portfolioContinuationFixture(postResponse, observedResponse) {
     };
     const window = {location: {pathname: '/projects', href: 'http://localhost/projects', origin: 'http://localhost'}};
     const context = vm.createContext({window, document: d.document, fetch, URL, URLSearchParams,
-        jobs, event, locale: 'en', applicationBasePath: '',
+        jobs, event, pageActive: true, locale: 'en', applicationBasePath: '',
         terminalStatuses: new Set(['SUCCESS', 'PARTIAL', 'FAILED', 'CANCELLED']),
         continuationDecisions: new Map([['saved-decision', {decision}]]),
         // Isolate card layout and storage, while retaining the actual registry, API,

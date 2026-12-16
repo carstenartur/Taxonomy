@@ -321,6 +321,7 @@ final class PortfolioContextHttpFixture implements AutoCloseable {
     private static boolean fixturePath(String path) {
         return path.equals("/api/projects") || path.equals("/api/products") || path.equals("/api/git/state")
                 || path.endsWith("/api/architecture/lifecycle")
+                || path.endsWith("/api/projects/analysis-jobs/recent")
                 || path.equals("/api/projects/git/export")
                 || path.matches(".*/api/projects/(739101|739102)(/.*)?")
                 || path.endsWith("/api/projects") || path.endsWith("/api/products")
@@ -331,6 +332,7 @@ final class PortfolioContextHttpFixture implements AutoCloseable {
         if (path.equals("/api/architecture/lifecycle")) return lifecycleOverview();
         if (path.equals("/api/projects")) return projectsAvailable ? projects : List.of();
         if (path.equals("/api/products")) return List.of();
+        if (path.equals("/api/projects/analysis-jobs/recent")) return analysisJobs;
         if (path.equals("/api/git/state")) return new RepositoryState(BRANCHES.getFirst(), head, TIME,
                 "qa-fixture", "QA read fixture", BRANCHES, false, null, head, BRANCHES.getFirst(), TIME,
                 false, head, false, 2, false);

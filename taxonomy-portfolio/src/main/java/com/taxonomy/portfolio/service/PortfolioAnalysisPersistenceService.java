@@ -48,6 +48,8 @@ import com.taxonomy.workspace.service.WorkspaceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,6 +63,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -70,7 +73,8 @@ public class PortfolioAnalysisPersistenceService {
 
     private static final Logger log = LoggerFactory.getLogger(PortfolioAnalysisPersistenceService.class);
     private static final String AUTOMATIC_IDEMPOTENCY_PREFIX = "auto:";
-    private static final int MAX_OPERATION_JOB_IDS_PER_READ = 256;
+    private static final int MAX_JOB_IDS_PER_READ = 256;
+    private static final int RECENT_FINISHED_JOBS = 20;
 
     @Value("${taxonomy.portfolio.snapshot.packed-writes:false}")
     private boolean packedWrites;
@@ -559,6 +563,24 @@ public class PortfolioAnalysisPersistenceService {
     }
 
     @Transactional(readOnly = true)
+    public List<AnalysisJobView> listRecentJobs(String username, WorkspaceContext context) {
+        String scopeKey = PortfolioScope.key(username, context);
+        String owner = PortfolioScope.username(username, context);
+        // Read active jobs first: a job finishing between reads is still included exactly once.
+        var active = jobRepository.findOwnedJobKeys(scopeKey, owner,
+                List.of(AnalysisStatus.PENDING, AnalysisStatus.RUNNING), Pageable.unpaged());
+        var finished = jobRepository.findOwnedJobKeys(scopeKey, owner,
+                List.of(AnalysisStatus.SUCCESS, AnalysisStatus.FAILED, AnalysisStatus.PARTIAL, AnalysisStatus.CANCELLED),
+                PageRequest.ofSize(RECENT_FINISHED_JOBS));
+        var ids = Stream.concat(active.stream(), finished.stream())
+                // A database collation may compare distinct owner or scope strings as equal.
+                .filter(key -> owner.equals(key.requestedBy()) && scopeKey.equals(key.scopeKey()))
+                .map(RequirementAnalysisJobRepository.OwnedJobKey::id)
+                .distinct().toList();
+        return readJobBatches(ids, scopeKey, batch -> jobRepository.findOwnedJobRows(batch, scopeKey, owner));
+    }
+
+    @Transactional(readOnly = true)
     public List<AnalysisJobView> listJobsForOperation(Long projectId, String operationId,
                                                       String username, WorkspaceContext context) {
         String scopeKey = PortfolioScope.key(username, context);
@@ -576,17 +598,20 @@ public class PortfolioAnalysisPersistenceService {
                 .map(RequirementAnalysisJobRepository.OperationKeyCandidate::id)
                 .distinct()
                 .toList();
-        if (ids.isEmpty()) return List.of();
-        if (ids.size() <= MAX_OPERATION_JOB_IDS_PER_READ) {
-            return toJobViews(jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(ids, projectId, scopeKey), scopeKey);
-        }
+        return readJobBatches(ids, scopeKey,
+                batch -> jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(batch, projectId, scopeKey));
+    }
 
-        // A direct import can contain many distinct keys that strip to the same pass.
-        // Partition their reads to stay under database statement bind limits.
+    private List<AnalysisJobView> readJobBatches(List<String> ids, String scopeKey,
+                                                 Function<List<String>, List<AnalysisJobReadRow>> read) {
+        if (ids.isEmpty()) return List.of();
+        if (ids.size() <= MAX_JOB_IDS_PER_READ) return toJobViews(read.apply(ids), scopeKey);
+
+        // Partition large sets of job IDs to stay under database statement bind limits.
         List<AnalysisJobReadRow> rows = new ArrayList<>();
-        for (int start = 0; start < ids.size(); start += MAX_OPERATION_JOB_IDS_PER_READ) {
-            int end = Math.min(start + MAX_OPERATION_JOB_IDS_PER_READ, ids.size());
-            rows.addAll(jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(ids.subList(start, end), projectId, scopeKey));
+        for (int start = 0; start < ids.size(); start += MAX_JOB_IDS_PER_READ) {
+            int end = Math.min(start + MAX_JOB_IDS_PER_READ, ids.size());
+            rows.addAll(read.apply(ids.subList(start, end)));
         }
         // The stable sort restores newest-job ordering and preserves SQL item ordering within each job.
         rows.sort(Comparator.comparing(AnalysisJobReadRow::createdAt).reversed());

@@ -648,7 +648,7 @@
         document.getElementById('noProjectSelected').classList.add('d-none');
         workspace.classList.remove('d-none');
         document.dispatchEvent(new CustomEvent('taxonomy:portfolio-project-selected', {
-            detail: { projectId: projectId }
+            detail: { projectId: projectId, projectIds: state.projects.map(project => project.id) }
         }));
     }
 
