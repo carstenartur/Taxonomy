@@ -1,8 +1,6 @@
 package com.taxonomy.architecture.service;
 
 import com.taxonomy.dsl.model.RelationRationales;
-import com.taxonomy.dto.GraphEdgeEvidence;
-import com.taxonomy.relations.service.RelationProjectionReadService.SnapshotRelation;
 import com.taxonomy.dsl.mapper.AstToModelMapper;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver;
 import com.taxonomy.dsl.parser.TaxDslParser;
@@ -79,10 +77,8 @@ public class GraphSnapshotReadService {
             reasons = Map.copyOf(reasons);
         }
 
-        public GraphEdgeEvidence evidenceFor(SnapshotRelation edge) {
-            return new GraphEdgeEvidence(edge.authoritativeCommitId(), edge.causationId(), edge.provenance(),
-                    edge.status(), edge.confidence(), reasons.get(new RelationRationales.Edge(
-                    edge.sourceCode(), edge.relationType().name(), edge.targetCode())));
+        String rationale(String source, String type, String target) {
+            return reasons.get(new RelationRationales.Edge(source, type, target));
         }
     }
 }

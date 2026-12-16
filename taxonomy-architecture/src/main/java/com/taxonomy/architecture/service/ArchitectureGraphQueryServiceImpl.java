@@ -144,9 +144,21 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
         var selected = snapshots.read(context, commitId);
         int limit = clampHops(maxHops);
         var proof = evidence(selected.proof(), maxHops, limit, "git-present-structure-v1");
-        var result = GraphStructureTraversal.traverse(selected, nodeCode, direction, limit, proof);
+        var adjacency = selected.proof().relations().stream().collect(Collectors.groupingBy(switch (direction) {
+            case DOWNSTREAM -> SnapshotRelation::sourceCode;
+            case UPSTREAM -> SnapshotRelation::targetCode;
+        }));
+        var result = GraphStructureTraversal.traverse(selected.nodes(), nodeCode, direction, proof, adjacency,
+                (edge, hop) -> new GraphStructureView.Edge(edge.id(), edge.sourceCode(), edge.targetCode(),
+                        edge.relationType().name(), hop, edgeEvidence(selected, edge)));
         snapshots.verifyHead(selected);
         return result;
+    }
+
+    private static GraphEdgeEvidence edgeEvidence(SelectedGraphSnapshot selected, SnapshotRelation edge) {
+        return new GraphEdgeEvidence(edge.authoritativeCommitId(), edge.causationId(), edge.provenance(),
+                edge.status(), edge.confidence(), selected.rationale(
+                        edge.sourceCode(), edge.relationType().name(), edge.targetCode()));
     }
 
     private GraphNeighborhoodView findNeighborhood(RepositoryContext context, String commitId, String nodeCode, int maxHops, Direction direction) {
@@ -333,7 +345,7 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
                         ir.setRelationType(rel.relationType().name());
                         ir.setPropagatedRelevance(propagated);
                         ir.setHopDistance(hop);
-                        ir.setEvidence(selected.evidenceFor(rel));
+                        ir.setEvidence(edgeEvidence(selected, rel));
                         relationships.add(ir);
                     }
                 }
