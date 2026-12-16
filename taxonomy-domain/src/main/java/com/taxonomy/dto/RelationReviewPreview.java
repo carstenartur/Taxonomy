@@ -1,5 +1,6 @@
 package com.taxonomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 import static com.taxonomy.dto.RelationSearchModel.*;
@@ -26,5 +27,24 @@ public record RelationReviewPreview(String policy, List<Source> sources, Finding
     }
     public record Relationship(Part contribution, Endpoint target, String type, Direction direction, Evidence evidence) { }
     public record Evidence(String targetId, Outcome outcome, String contribution, String quote,
-                           Necessity necessity, String condition, String alternativeGroup, String rationale) { }
+                           Necessity necessity, String condition, String alternativeGroup, String rationale,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Guard> preparedEvidence) {
+        public Evidence {
+            preparedEvidence = preparedEvidence == null ? List.of() : List.copyOf(preparedEvidence);
+        }
+    }
+
+    /** Preserve condition indices and their language variants without copying the entire preparation. */
+    public record Guard(Origin hypothesis, List<ConditionAssessment> applicability) {
+        public Guard { applicability = List.copyOf(applicability); }
+        public static Guard from(PreparedEvidence evidence) {
+            var h = evidence.hypothesis();
+            return new Guard(new Origin(h.id(), h.preparationId(), h.conditions(), h.rationale(), h.english()),
+                    evidence.applicability());
+        }
+    }
+    public record Origin(String id, String preparationId, List<String> conditions, String rationale,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) PreparedRelationGraph.English english) {
+        public Origin { conditions = List.copyOf(conditions); }
+    }
 }

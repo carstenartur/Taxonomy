@@ -64,7 +64,8 @@ public final class LiveCandidateReview {
         if (proof == null || proof.outcome() != Outcome.VERIFIED || !edge.target().id().equals(proof.targetId())) return;
         var item = new Relationship(part(edge.contribution()), new Endpoint(edge.target().id()), edge.type(), edge.direction(),
                 new Evidence(proof.targetId(), proof.outcome(), proof.contribution(), proof.quote(), proof.necessity(),
-                        proof.condition(), proof.alternativeGroup(), proof.rationale()));
+                        proof.condition(), proof.alternativeGroup(), proof.rationale(),
+                        proof.preparedEvidence().stream().map(Guard::from).toList()));
         cached = null;
         int bytes = JSON.writeValueAsBytes(item).length + 1;
         if (bytes > MAX_SECTION_BYTES - edgeBytes) { truncated = true; return; }

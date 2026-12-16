@@ -2,6 +2,7 @@ package com.taxonomy.analysis.relations;
 
 import com.taxonomy.analysis.service.AnalysisProgressRegistry;
 import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.RelationReviewPreview;
 import com.taxonomy.dto.RelationSearchProgress;
 import com.taxonomy.dsl.model.CatalogueDefinition;
@@ -60,6 +61,33 @@ class RelationReviewPreviewTest {
             run.finish("SUCCESS");
             assertNull(registry.snapshot(run.id(), "alice", scope).relationProgress().review());
         }
+    }
+
+    private static Edge guardedEdge(String rationale) {
+        var hypothesis = new PreparedRelationGraph.Hypothesis("guard-01", TARGET.id(), null, SOURCE.id(), null,
+                "SUPPORTS", List.of(), List.of("Nur bei Freigabe"), "Nachweis", "edition-01",
+                "catalogue", "fingerprint", "policy", new PreparedRelationGraph.English("Proof", List.of("On approval")), List.of());
+        var assessment = new ConditionAssessment(0, Applicability.SATISFIED, "approved", rationale);
+        var guard = new PreparedEvidence(hypothesis, List.of(assessment));
+        return new Edge(PART, TARGET, "SUPPORTS", Direction.INCOMING, new Decision(TARGET.id(), Outcome.VERIFIED,
+                "Preserves the record", "preserve", Necessity.REQUIRED, "", "", "For audit", "", List.of(guard)));
+    }
+
+    @Test void catalogueConditionsKeepTheirReferencesAndChecksWithinTheLiveBudget() {
+        var review = new LiveCandidateReview(CandidateCohort.REVIEW_POLICY);
+        review.verified(guardedEdge("Freigegeben"));
+        review.verified(guardedEdge("Ä".repeat(32_768)));
+        var preview = review.snapshot();
+        assertTrue(preview.truncated());
+        assertEquals(1, preview.result().edges().size());
+        var guard = preview.result().edges().getFirst().evidence().preparedEvidence().getFirst();
+        assertEquals("guard-01", guard.hypothesis().id());
+        assertEquals("edition-01", guard.hypothesis().preparationId());
+        assertEquals(List.of("On approval"), guard.hypothesis().english().conditions());
+        assertEquals(List.of(new ConditionAssessment(0, Applicability.SATISFIED, "approved", "Freigegeben")),
+                guard.applicability());
+        assertEquals(preview, JSON.readValue(JSON.writeValueAsBytes(preview), RelationReviewPreview.class));
+        assertFalse(JSON.writeValueAsString(preview).contains("fingerprint"));
     }
 
     @Test void aLargeReplacementWithdrawsTheOldReasonAndLeavesRoomForVerifiedRelationships() {
