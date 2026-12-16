@@ -1,5 +1,7 @@
 package com.taxonomy.relations.service;
 
+import com.taxonomy.dsl.model.RelationRationales;
+import com.taxonomy.dsl.parser.TaxDslParser;
 import com.taxonomy.relations.model.RelationDecisionProjection;
 import com.taxonomy.relations.model.RelationDecisionProjectionCheckpoint;
 import com.taxonomy.relations.repository.RelationDecisionProjectionCheckpointRepository;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -141,6 +144,20 @@ public class RelationBranchProjectionReadinessService {
                 headBefore,
                 checkpoint.getAuthoritativeCommitId(),
                 List.copyOf(rows));
+    }
+
+    /** Join reasons only after the selected projection has been verified, never against a newer branch head. */
+    Map<RelationRationales.Edge, String> rationalesAt(RepositoryContext context, String commitId) {
+        var repository = reads.openRead(context);
+        try {
+            var source = repository.dslAtCommit(commitId)
+                    .orElseThrow(() -> new IllegalStateException("Missing selected relation source"));
+            var document = new TaxDslParser().parse(source, "architecture.taxdsl");
+            repository.verifyExpectedHead(commitId);
+            return RelationRationales.from(document);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Cannot verify selected relation source", failure);
+        }
     }
 
     public List<RelationDecisionProjection> requireReady(RepositoryContext context) {

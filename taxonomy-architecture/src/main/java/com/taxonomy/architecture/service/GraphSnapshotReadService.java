@@ -1,5 +1,8 @@
 package com.taxonomy.architecture.service;
 
+import com.taxonomy.dsl.model.RelationRationales;
+import com.taxonomy.dto.GraphEdgeEvidence;
+import com.taxonomy.relations.service.RelationProjectionReadService.SnapshotRelation;
 import com.taxonomy.dsl.mapper.AstToModelMapper;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver;
 import com.taxonomy.dsl.parser.TaxDslParser;
@@ -36,7 +39,8 @@ public class GraphSnapshotReadService {
         try {
             String dsl = repository.dslAtCommit(proof.commitId())
                     .orElseThrow(() -> new IllegalStateException("Selected commit has no canonical DSL evidence"));
-            var model = new AstToModelMapper().map(new TaxDslParser().parse(dsl, "architecture.taxdsl"));
+            var document = new TaxDslParser().parse(dsl, "architecture.taxdsl");
+            var model = new AstToModelMapper().map(document);
             var catalogue = catalogues.forModel(model);
             Map<String, SnapshotNode> nodes = new LinkedHashMap<>();
             model.getElements().forEach(element -> {
@@ -50,7 +54,7 @@ public class GraphSnapshotReadService {
                     .filter(mapping -> requirements.contains(mapping.getRequirementId()))
                     .map(mapping -> new SnapshotMapping(mapping.getRequirementId(), mapping.getElementId(),
                             mapping.getSource(), mapping.getScore())).toList();
-            return new SelectedGraphSnapshot(proof, nodes, mappings, repository);
+            return new SelectedGraphSnapshot(proof, nodes, mappings, repository, RelationRationales.from(document));
         } catch (IOException error) {
             throw new IllegalStateException("Selected graph snapshot is not readable", error);
         }
@@ -66,11 +70,19 @@ public class GraphSnapshotReadService {
     }
     public record SnapshotMapping(String requirementId, String elementId, String source, Double score) { }
     public record SelectedGraphSnapshot(Snapshot proof, Map<String, SnapshotNode> nodes,
-                                        List<SnapshotMapping> mappings, WorkspaceDslReadPort.RepositoryRead repository) {
+                                        List<SnapshotMapping> mappings, WorkspaceDslReadPort.RepositoryRead repository,
+                                        Map<RelationRationales.Edge, String> reasons) {
         public SelectedGraphSnapshot {
             Objects.requireNonNull(proof); Objects.requireNonNull(repository);
             nodes = Collections.unmodifiableMap(new LinkedHashMap<>(nodes));
             mappings = List.copyOf(mappings);
+            reasons = Map.copyOf(reasons);
+        }
+
+        public GraphEdgeEvidence evidenceFor(SnapshotRelation edge) {
+            return new GraphEdgeEvidence(edge.authoritativeCommitId(), edge.causationId(), edge.provenance(),
+                    edge.status(), edge.confidence(), reasons.get(new RelationRationales.Edge(
+                    edge.sourceCode(), edge.relationType().name(), edge.targetCode())));
         }
     }
 }

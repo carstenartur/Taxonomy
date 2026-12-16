@@ -3,6 +3,7 @@ package com.taxonomy.architecture.service;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.dto.ChangeImpactView;
 import com.taxonomy.dto.GraphNeighborhoodView;
+import com.taxonomy.dto.GraphStructureView;
 import com.taxonomy.dto.RequirementImpactView;
 
 /**
@@ -15,11 +16,15 @@ import com.taxonomy.dto.RequirementImpactView;
  *   <li><b>Failure / Change Impact</b> — What is affected if an element fails or changes?</li>
  * </ol>
  *
- * <p>Queries traverse Git-present relations (SUPPORTS, REALIZES, USES) under
+ * <p>Weighted queries traverse Git-present relations (SUPPORTS, REALIZES, USES) under
  * their declared score and hop policy. Canonical presence does not imply human
  * acceptance. Every query requires an explicitly selected exact revision.
  */
 public interface ArchitectureGraphQueryService {
+    /** All declared relation types, without any inference about impact, strength or acceptance. */
+    GraphStructureView findStructure(RepositoryContext context, String commitId, String nodeCode,
+                                     int maxHops, GraphStructureView.Direction direction);
+
     /** Internal composition entry point, reusing the same frozen snapshot for enriched answers. */
     ChangeImpactView findFailureImpact(GraphSnapshotReadService.SelectedGraphSnapshot snapshot, String nodeCode, int maxHops);
 

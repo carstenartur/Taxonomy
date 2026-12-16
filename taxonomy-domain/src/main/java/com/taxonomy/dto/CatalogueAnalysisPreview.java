@@ -174,7 +174,12 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
 
     /** One directed assertion from a retained catalogue or selected architecture model. */
     public record Relationship(String sourceCode, String targetCode, String relationType, String provenance,
-                               String status, boolean bidirectional) { }
+                               String status, boolean bidirectional, String rationale) {
+        public Relationship(String sourceCode, String targetCode, String relationType, String provenance,
+                            String status, boolean bidirectional) {
+            this(sourceCode, targetCode, relationType, provenance, status, bidirectional, null);
+        }
+    }
 
     public record Neighborhood(String repositoryId, String workspaceId, String branch, long semanticRevision,
                                String commitId, String modelSha256, String catalogueRevision,

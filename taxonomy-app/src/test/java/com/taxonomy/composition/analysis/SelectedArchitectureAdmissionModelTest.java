@@ -76,6 +76,7 @@ class SelectedArchitectureAdmissionModelTest {
                 relation UA-1 USES CR-1 {
                   status: "proposed";
                   provenance: "municipal architecture review";
+                  x-rationale: "Check the permit against its data service.";
                 }
                 relation UA-1 USES CR-unknown {
                   status: "accepted";
@@ -89,7 +90,7 @@ class SelectedArchitectureAdmissionModelTest {
         assertEquals(4L, preview.binding().semanticRevision());
         assertEquals(StableIdentityHash.sha256(dsl), preview.binding().modelSha256());
         assertEquals(List.of(new Relationship("UA-1", "CR-1", "USES",
-                "municipal architecture review", "proposed", false)),
+                "municipal architecture review", "proposed", false, "Check the permit against its data service.")),
                 preview.projectRelations().stream().map(row -> row.relationship()).toList());
         assertEquals("UA", preview.projectRelations().getFirst().sourceRoot());
         assertEquals("CR", preview.projectRelations().getFirst().targetRoot());

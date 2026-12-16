@@ -237,6 +237,37 @@ class CataloguePreviewIndexTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void emptyLongPreviewRecoversOnlyAnAffirmedRareTitleThatLeadsSemanticRetrieval() {
+        var items = new ArrayList<RootCatalogueSnapshot.Node>();
+        items.add(node("UA", null, "UA", 0, "Applications", "Anwendungen", null));
+        items.add(node("UA.clock", "UA", "UA", 1, "Time tracking", "Anwendungen für Arbeitszeiterfassung", null));
+        var scores = new java.util.HashMap<String, Double>();
+        scores.put("UA.clock", 58.0);
+        for (int i = 0; i < 80; i++) {
+            var code = "UA." + i;
+            items.add(node(code, "UA", "UA", 1, "Task " + i, "Vorgang " + i, null));
+            scores.put(code, i % 2 == 0 ? 20d : 40d);
+        }
+        var index = new CataloguePreviewIndex(List.of(root("UA", items)));
+        var roots = Set.of("UA");
+        String detail = " Beschäftigte aller Standorte erfassen Beginn, Ende und Pausen im Browser. "
+                + "Jede Änderung verlangt eine erneute Freigabe durch die zuständige Führungskraft.";
+        String original = "Wir benötigen eine unternehmensweite Arbeitszeiterfassung." + detail;
+        var live = index.liveQuery(original);
+        assertThat(live.whole(roots, 12, java.util.Optional.empty()).matches()).isEmpty();
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.clock");
+        for (String phrase : List.of("Keine Arbeitszeiterfassung.", "Arbeitszeiterfassung?", "Ein Browser genügt.")) {
+            assertThat(index.liveQuery(phrase + detail).whole(roots, 12, java.util.Optional.of(scores)).matches())
+                    .as(phrase).isEmpty();
+        }
+        scores.put("UA.1", 58.0);
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches()).isEmpty();
+        scores.put("UA.clock", 39.0);
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches()).isEmpty();
+    }
+
     private static CataloguePreviewIndex index() {
         return new CataloguePreviewIndex(List.of(
                 root("BP", List.of(node("BP", null, "BP", 0, "Tasks", "Aufgaben", null),
