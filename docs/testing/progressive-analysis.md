@@ -20,6 +20,9 @@ Confirming a manual node assessment retires the active preview-owned refinement 
 2. Enable the live preview and select a component in Graph. Start **Refine architecture** using a full review. Check that the selected card stays in place and the local match remains unchanged. Read an interim assessment before the request completes.
 3. Hover over the connection, then focus it with the keyboard and press Enter. Open **Reason for …**. Verify the direction, the two participants, the quoted text and each condition. Check that the final report replaces the provisional evidence on the same connection.
 4. Edit the text during another review. The earlier assessment must disappear immediately. A delayed response must leave the new draft unchanged. Confirm that an unavailable search projection exposes only direct hits.
+5. Open a workspace revision with a new link and a rejected link. Search from both endpoints. Confirm that the graph includes the new link, omits the rejected one and shows the workspace revision. Repeat with a second revision sharing the same Git parent. Change the catalogue or model between batches. Only direct hits should remain.
+6. Review a relationship whose only condition comes from a catalogue hypothesis. In the conditions view check the hypothesis ID, preparation ID, condition, disposition, requirement quote and rationale before and after the final report.
+7. With a wide system font at 390 × 450, return from the graph to the requirement. Verify that both the input and the complete diagram viewport fit. Repeat with a virtual keyboard. In the FLOOD-001 benchmark, open the same directed relation by its accessible name before and after its explanation becomes available.
 
 ## Focused verification
 

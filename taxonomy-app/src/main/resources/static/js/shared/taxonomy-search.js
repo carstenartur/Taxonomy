@@ -395,7 +395,7 @@
         html += navigationButton('next', orientationText('next'), '→');
         html += navigationButton('summary', orientationText('back'), '↩');
         if (resultState.mode === 'hybrid' && document.getElementById('searchArchitectureDialog')?.showModal
-                && window.d3 && window.TaxonomyPreviewModel && window.TaxonomyImpactMap?.render) {
+                && window.d3 && window.TaxonomyPreviewModel && window.TaxonomyArchitecturePreview && window.TaxonomyImpactMap?.render) {
             html += '<button type="button" class="btn btn-sm btn-outline-primary" id="searchArchitectureBtn" '
                 + 'aria-haspopup="dialog" aria-controls="searchArchitectureDialog">'
                 + escapeHtml(t('search.architecture.open')) + '</button>';
@@ -503,7 +503,8 @@
         closeArchitecture();
         const dialog = document.getElementById('searchArchitectureDialog');
         architecture = {dialog, controller:new AbortController(), checked:0, relationships:new Map(),
-            selection:selectedArchitecture()};
+            selection:selectedArchitecture(),
+            viewer:window.TaxonomyArchitecturePreview.graph(document.getElementById('searchArchitectureGraph'), {profile:'hybrid'})};
         document.getElementById('searchArchitectureQuery').textContent = t('search.architecture.query', resultState.query);
         document.getElementById('searchArchitectureMore').hidden = true;
         dialog.showModal();
@@ -533,11 +534,11 @@
             view.truncated ||= truncated;
             for (const edge of edges) {
                 if (!edge.sourceCode || !edge.targetCode || edge.sourceCode === edge.targetCode || !edge.relationType) continue;
-                const key = JSON.stringify([edge.sourceCode, edge.targetCode, edge.relationType, edge.bidirectional === true]);
+                const key = window.TaxonomyPreviewModel.edgeKey(edge);
                 view.relationships.set(key, edge);
             }
             status.textContent = t('search.architecture.source', view.checked, hits.length, source.repositoryId,
-                source.workspaceId || t('relations.projection.central'), source.branch, source.commit.slice(0, 12));
+                source.workspaceId || t('relations.projection.central'), source.branch, source.revision != null ? t('search.architecture.revision', source.revision) : source.commit.slice(0, 12));
             if (view.truncated) status.textContent += ' ' + t('search.architecture.truncated');
             more.hidden = view.checked === hits.length;
         } catch (error) {
@@ -554,53 +555,12 @@
         }
     }
 
-    // Keep rank separate from percentages. A hit stays direct even when it is also
-    // another hit's neighbour. Only the original search rows can anchor a lookup.
     function renderArchitecture(view, hits) {
-        const nodes = new Map();
-        hits.forEach((hit, index) => {
-            if (!hit.code || nodes.has(hit.code)) return;
-            nodes.set(hit.code, {code:hit.code, nameEn:hit.nameEn || hit.name, nameDe:hit.nameDe,
-                taxonomyRoot:hit.taxonomyRoot, architectureCandidate:true, retrievalProvenance:'DIRECT',
-                searchRank:index + 1, sourceOrder:index});
-        });
-        const relationships = [...view.relationships.values()];
-        function addNeighbor(code, name) {
-            if (!nodes.has(code)) nodes.set(code, {code, nameEn:name, architectureCandidate:true,
-                retrievalProvenance:'RECORDED_RELATION', sourceOrder:hits.length + nodes.size});
-        }
-        for (const edge of relationships) {
-            addNeighbor(edge.sourceCode, edge.sourceName);
-            addNeighbor(edge.targetCode, edge.targetName);
-        }
-        // The relation DTO has English display names only. Resolve translated
-        // titles and layers from the browser's existing reference catalogue.
-        function localize(entries) {
-            for (const entry of entries || []) {
-                const node = nodes.get(entry.code);
-                if (node) {
-                    node.taxonomyRoot ||= entry.taxonomyRoot;
-                    node.nameDe ||= entry.nameDe;
-                    node.nameEn ||= entry.nameEn || entry.name;
-                }
-                if (entry.children) localize(entry.children);
-            }
-        }
-        if (relationships.length) localize(window.TaxonomyState?.taxonomyData);
-        const model = window.TaxonomyPreviewModel.create({method:'CATALOGUE_HYBRID', nodes:[...nodes.values()], relationships},
-            {language:document.documentElement.lang, sourceKey:view.source?.commit});
-        const graph = document.getElementById('searchArchitectureGraph');
-        if (!view.viewer) {
-            view.viewer = window.TaxonomyImpactMap.render(graph, model.includedElements,
-                model.includedRelationships, {preview:true, hybrid:true});
-        } else {
-            view.viewer.update(model.includedElements, model.includedRelationships);
-            const state = view.viewer.diagram.getState();
-            if (!state.selectedNodeId && !state.selectedEdgeId && state.mode === 'overview'
-                    && graph.querySelector('.impact-map-workbench')?.dataset.fitState !== 'user-controlled') {
-                view.viewer.diagram.fit({initial:true});
-            }
-        }
+        const model = window.TaxonomyPreviewModel.fromRankedHits(hits, [...view.relationships.values()],
+            window.TaxonomyState?.taxonomyData, {language:document.documentElement.lang,
+                sourceKey:view.source?.revision ?? view.source?.commit});
+        // A search dialog owns exactly one search. The first page may arrive after the user has zoomed.
+        view.viewer.present(model, {sourceKey:view.controller, fitIfUnchanged:true});
     }
 
     function navigateByAction(action) {

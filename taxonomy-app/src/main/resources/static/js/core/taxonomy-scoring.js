@@ -14,28 +14,30 @@
     function B() { return window.TaxonomyBrowse || {}; }
 
     // ── Architecture Summary View ─────────────────────────────────────────────
-    var LAYER_CONFIG = {
-        // Full sheet names (used by fallback HTML and future backend changes)
-        'Capabilities':           { order: 1, cls: 'layer-cap',  icon: '◆', label: 'Capabilities' },
-        'Business Processes':     { order: 2, cls: 'layer-proc', icon: '▰', label: 'Business Processes' },
-        'Business Roles':         { order: 2, cls: 'layer-proc', icon: '▰', label: 'Business Roles' },
-        'Services':               { order: 3, cls: 'layer-svc',  icon: '⬡', label: 'Services' },
-        'COI Services':           { order: 3, cls: 'layer-svc',  icon: '⬡', label: 'COI Services' },
-        'Core Services':          { order: 3, cls: 'layer-svc',  icon: '⬡', label: 'Core Services' },
-        'Applications':           { order: 4, cls: 'layer-app',  icon: '▣', label: 'Applications' },
-        'User Applications':      { order: 4, cls: 'layer-app',  icon: '▣', label: 'User Applications' },
-        'Information Products':   { order: 5, cls: 'layer-info', icon: '◇', label: 'Information Products' },
-        'Communications Services':{ order: 6, cls: 'layer-comm', icon: '↔', label: 'Communications Services' },
-        // 2-letter taxonomy-root prefixes (returned by RequirementArchitectureViewService)
-        'CP':                     { order: 1, cls: 'layer-cap',  icon: '◆', label: 'Capabilities' },
-        'BP':                     { order: 2, cls: 'layer-proc', icon: '▰', label: 'Business Processes' },
-        'BR':                     { order: 2, cls: 'layer-proc', icon: '▰', label: 'Business Roles' },
-        'CI':                     { order: 3, cls: 'layer-svc',  icon: '⬡', label: 'COI Services' },
-        'CO':                     { order: 6, cls: 'layer-comm', icon: '↔', label: 'Communications Services' },
-        'CR':                     { order: 3, cls: 'layer-svc',  icon: '⬡', label: 'Core Services' },
-        'IP':                     { order: 5, cls: 'layer-info', icon: '◇', label: 'Information Products' },
-        'UA':                     { order: 4, cls: 'layer-app',  icon: '▣', label: 'User Applications' }
-    };
+    // The full sheet name and its abbreviated root share the same presentation.
+    const architectureLayers = [
+        ['CP', 'Capabilities', 1, 'layer-cap', '◆'],
+        ['BP', 'Business Processes', 2, 'layer-proc', '▰'],
+        ['BR', 'Business Roles', 2, 'layer-proc', '▰'],
+        [null, 'Services', 3, 'layer-svc', '⬡'],
+        ['CI', 'COI Services', 3, 'layer-svc', '⬡'],
+        ['CR', 'Core Services', 3, 'layer-svc', '⬡'],
+        [null, 'Applications', 4, 'layer-app', '▣'],
+        ['UA', 'User Applications', 4, 'layer-app', '▣'],
+        ['IP', 'Information Products', 5, 'layer-info', '◇'],
+        ['CO', 'Communications Services', 6, 'layer-comm', '↔']
+    ];
+
+    function layerConfiguration(translate) {
+        const config = Object.create(null);
+        for (const [code, name, order, cls, icon] of architectureLayers) {
+            const key = 'mermaid.layer.' + name.toLowerCase().replaceAll(' ', '.');
+            const local = translate?.(key);
+            config[name] = {order, cls, icon, label:local && local !== key ? local : name};
+            if (code) config[code] = config[name];
+        }
+        return config;
+    }
 
     // ── Utility ───────────────────────────────────────────────────────────────
     var escapeHtml = TaxonomyUtils.escapeHtml;
@@ -136,15 +138,6 @@
         if (parse) return t(quotationFailures.has(parse[1]) ? 'analysis.failure.quotation' : 'analysis.failure.format');
         if (/\btimed out after \d+s\b/i.test(message)) return t('analysis.failure.timeout');
         return null;
-    }
-
-    function displayArchitectureElements(elements) {
-        if (!isGermanLocale()) return elements;
-        return elements.map(function (element) {
-            var titles = element.catalogueTitles;
-            return titles && element.title === titles.en && typeof titles.de === 'string' && titles.de.trim()
-                ? Object.assign({}, element, {title: titles.de, originalTitle: titles.en !== titles.de ? titles.en : null}) : element;
-        });
     }
 
     function architectureTitleWithOriginal(element) {
@@ -1752,6 +1745,66 @@
         return relation.derivationReason || relation.includedBecause || '';
     }
 
+    // Pure projection for the graph, layers, tables and filtered summary. The saved
+    // architecture remains authoritative. Never sort or decorate its own collections.
+    function projectArchitecture(view, {candidate = view?.candidateReview === true, german = false,
+            visibleCodes = null, requireEndpoints = false, layerConfig = layerConfiguration()} = {}) {
+        const byCode = new Map(), bySheet = new Map();
+        const elements = [];
+        for (const original of view?.includedElements || []) {
+            if (visibleCodes && !visibleCodes.has(original.nodeCode)) continue;
+            const item = {...original, includedBecause:architectureReason(original),
+                relevanceUnrecorded:relevanceUnrecorded(original, candidate)};
+            const names = original.catalogueTitles;
+            if (german && names && item.title === names.en && typeof names.de === 'string' && names.de.trim()) {
+                item.title = names.de;
+                item.originalTitle = names.en !== names.de ? names.en : null;
+            }
+            elements.push(item);
+            byCode.set(item.nodeCode, item);
+            const sheet = item.taxonomySheet || 'Unknown';
+            if (!bySheet.has(sheet)) {
+                const config = Object.prototype.hasOwnProperty.call(layerConfig, sheet) ? layerConfig[sheet]
+                    : {order:99, cls:'', icon:'⬜', label:sheet};
+                bySheet.set(sheet, {sheet, config, elements:[]});
+            }
+            bySheet.get(sheet).elements.push(item);
+        }
+        const layers = [...bySheet.values()].sort((a,b) => a.config.order - b.config.order);
+        const anchors = (view?.anchors || []).filter(anchor => !visibleCodes || byCode.has(anchor.nodeCode));
+        const relationships = (view?.includedRelationships || [])
+            .filter(r => (!visibleCodes && !requireEndpoints) || (byCode.has(r.sourceCode) && byCode.has(r.targetCode)))
+            .map(r => ({...r, includedBecause:relationshipReason(r),
+                relevanceUnrecorded:candidate || r.origin === 'FRAGMENT_PROPOSAL'}));
+        return {elements, relationships, anchors, byCode, layers, layerConfig, candidate};
+    }
+
+    // Fragment proposals remain visible but cannot establish a change risk.
+    function changeHotspots({byCode, elements, relationships}) {
+        const outgoing = new Map(), reaching = new Map(), risks = new Map();
+        for (const {sourceCode, targetCode, origin} of relationships) {
+            if (origin === 'FRAGMENT_PROPOSAL' || !byCode.get(sourceCode)?.anchor) continue;
+            outgoing.set(sourceCode, (outgoing.get(sourceCode) || 0) + 1);
+            if (!reaching.has(targetCode)) reaching.set(targetCode, new Set());
+            reaching.get(targetCode).add(sourceCode);
+        }
+        for (const {nodeCode} of elements) {
+            const out = outgoing.get(nodeCode) || 0, incoming = reaching.get(nodeCode)?.size || 0;
+            if (out >= 2 || incoming >= 2) risks.set(nodeCode, {out, incoming});
+        }
+        return risks;
+    }
+
+    function presentHotspots(model) {
+        const hotspotReasons = Object.create(null);
+        const risks = changeHotspots(model);
+        for (const [code, {out, incoming}] of risks) {
+            hotspotReasons[code] = [out >= 2 && t('archview.hotspot.outgoing', out),
+                incoming >= 2 && t('archview.hotspot.incoming', incoming)].filter(Boolean).join(', ');
+        }
+        return {hotspotCodes:new Set(risks.keys()), hotspotReasons};
+    }
+
     function catalogueOriginDetails(origin) {
         if (!origin) return '';
         const lines = ['source', 'reference', 'edition'].filter(field => origin[field]).map(field =>
@@ -1761,13 +1814,15 @@
             + '</summary><dl>' + lines + '</dl></details>' : '';
     }
 
-    function renderElementsTable(elems, hotspotCodes, candidate) {
+    function renderElementsTable(elems, hotspotCodes, {candidate = false, layerConfig = layerConfiguration(t)} = {}) {
         var tbl = '';
         tbl += '<div class="table-responsive"><table class="table table-sm table-bordered small mb-2">';
-        tbl += '<thead><tr><th>Code</th><th>Title</th><th>' + t('archview.col.scoring.path') + '</th><th>Sheet</th><th>Relevance</th><th>' + t('archview.col.llm.score') + '</th><th>' + t('archview.col.origin') + '</th><th>' + t('archview.col.impact') + '</th></tr></thead><tbody>';
+        const columns = ['analyze.table.code','analyze.table.title','archview.col.scoring.path','analyze.table.sheet',
+            'analyze.table.relevance','archview.col.llm.score','archview.col.origin','archview.col.impact'];
+        tbl += '<thead><tr>' + columns.map(key => '<th>' + escapeHtml(t(key)) + '</th>').join('') + '</tr></thead><tbody>';
         elems.forEach(function(e) {
             var rowClass = e.selectedForImpact ? 'table-warning' : (e.anchor ? 'table-success' : '');
-            var sheetCfg = LAYER_CONFIG[e.taxonomySheet];
+            var sheetCfg = layerConfig[e.taxonomySheet];
             var sheetLabel = sheetCfg ? sheetCfg.label : (e.taxonomySheet || '');
             var pathLabel = e.scoringPath || e.hierarchyPath || e.nodeCode;
             var originKey = e.origin ? 'node.origin.' + e.origin.replace(/_/g, '.').toLowerCase() : '';
@@ -1811,15 +1866,15 @@
     /**
      * Renders a single swimlane node (used by both flat and containment rendering).
      */
-    function renderSwimNode(el, hotspotCodes, hotspotReasons, candidate) {
-        var score = relevanceUnrecorded(el, candidate) ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(el.relevance * 100) + '%';
+    function renderSwimNode(el, hotspotCodes, hotspotReasons) {
+        var score = el.relevanceUnrecorded ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(el.relevance * 100) + '%';
         var nodeClasses = 'impact-node';
         if (el.anchor) nodeClasses += ' impact-node-anchor';
         if (hotspotCodes.has(el.nodeCode)) nodeClasses += ' impact-node-hotspot';
-        var opacity = relevanceUnrecorded(el, candidate) ? 1 : 0.6 + (el.relevance * 0.4);
+        var opacity = el.relevanceUnrecorded ? 1 : 0.6 + (el.relevance * 0.4);
         var titleParts = el.nodeCode + ' ' + architectureTitleWithOriginal(el) + ' — ' + architectureReason(el);
         if (hotspotCodes.has(el.nodeCode)) {
-            titleParts += ' | ⚠️ hotspot: ' + (hotspotReasons[el.nodeCode] || t('analyze.hotspot.risk'));
+            titleParts += ' | ⚠️ ' + hotspotReasons[el.nodeCode];
         }
         var h = '<span class="' + nodeClasses + '" style="opacity:' + opacity.toFixed(2) + '"' +
             ' title="' + escapeHtml(titleParts) + '">';
@@ -1836,7 +1891,7 @@
         }
         if (hotspotCodes.has(el.nodeCode)) {
             h += ' <span class="impact-badge impact-badge-hotspot">⚠️ ' +
-                escapeHtml((hotspotReasons[el.nodeCode] || 'hotspot').substring(0, 40)) + '</span>';
+                escapeHtml(hotspotReasons[el.nodeCode].substring(0, 40)) + '</span>';
         }
         if (el.origin === 'CONDITIONAL_CONTRIBUTION' || el.origin === 'FRAGMENT_PROPOSAL') {
             h += ' <span class="badge bg-warning text-dark">' + escapeHtml(t('node.origin.' + el.origin.replace(/_/g, '.').toLowerCase())) + '</span>';
@@ -2033,12 +2088,202 @@
         return html;
     }
 
-    function renderArchitectureView(view, analysis) {
-        const unscored = window.TaxonomyCandidateEvidence?.isCandidate(analysis || {architectureView: view});
-        function relationshipRelevance(relation) {
-            return unscored || relation.origin === 'FRAGMENT_PROPOSAL'
-                ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(relation.propagatedRelevance * 100) + '%';
+    // The impact, trace and seed tables differ only in presentation and one optional column.
+    const relationTables = {
+        impact: {name:'impact', columns:'impact', row:'table-info', badge:'primary',
+            reason:'archview.col.derivation', extra:'archview.col.confidence',
+            value:r => r.confidence ? (r.confidence * 100).toFixed(0) + '%' : ''},
+        trace: {name:'trace', columns:'trace', row:'', badge:'secondary',
+            reason:'archview.trace.col.reason', extra:'archview.trace.col.hops', value:r => String(r.hopDistance ?? '')},
+        seed: {name:'seed', columns:'trace', row:'table-warning', badge:'warning text-dark',
+            reason:'archview.trace.col.reason', collapsed:true}
+    };
+
+    function renderRelationshipTable(rows, profile) {
+        if (!rows.length) return '';
+        const heading = t('archview.' + profile.name + '.relations.title')
+            + ' <span class="badge bg-' + profile.badge + '">' + rows.length + '</span>';
+        let html = profile.collapsed ? '<details class="mt-2"><summary class="small text-muted">' + heading + '</summary>'
+            : '<h6 class="mb-1">' + heading + '</h6>';
+        const style = profile.columns === 'impact' ? 'table-bordered small mb-2' : 'table-hover proposal-table mb-0';
+        const column = key => 'archview.' + profile.columns + '.col.' + key;
+        const columns = [column('source'), null, column('target'), column('type'), column('relevance')];
+        if (profile.extra) columns.push(profile.extra);
+        columns.push('archview.col.origin', profile.reason);
+        html += '<div class="table-responsive"><table class="table table-sm ' + style + '"><thead><tr>'
+            + columns.map(key => '<th>' + (key ? escapeHtml(t(key)) : '→') + '</th>').join('') + '</tr></thead><tbody>';
+        for (const r of rows) {
+            const origin = r.origin ? '<span class="badge bg-' + originBadgeColor(r.origin) + ' text-dark">'
+                + escapeHtml(t('relation.origin.' + r.origin.replace(/_/g, '.').toLowerCase())) + '</span>' : '';
+            const relevance = r.relevanceUnrecorded ? t('graph.evidence.notRecorded') : scoreText(r.propagatedRelevance * 100) + '%';
+            html += (profile.row ? '<tr class="' + profile.row + '">' : '<tr>')
+                + '<td>' + escapeHtml(r.sourceCode) + '</td><td>→</td><td>' + escapeHtml(r.targetCode) + '</td>'
+                + '<td>' + escapeHtml(r.relationType) + '</td><td>' + escapeHtml(relevance) + '</td>'
+                + (profile.extra ? '<td>' + escapeHtml(profile.value(r)) + '</td>' : '')
+                + '<td>' + origin + '</td><td class="small text-muted">' + escapeHtml(r.includedBecause) + '</td></tr>';
         }
+        return html + '</tbody></table></div>' + (profile.collapsed ? '</details>' : '');
+    }
+
+    function renderArchitectureTables(model, hotspotCodes) {
+        const rows = {impact:[], trace:[], seed:[]};
+        for (const r of model.relationships) {
+            if (Object.prototype.hasOwnProperty.call(rows, r.relationCategory)) rows[r.relationCategory].push(r);
+        }
+        function section(name, selected, groups) {
+            const count = groups.reduce((sum, group) => sum + rows[group].length, 0);
+            if (!selected.length && !count) return '';
+            let html = name === 'impact' ? '<details class="impact-details" open><summary>🎯 '
+                : '<details class="impact-details mt-2"><summary>🔍 ';
+            html += t('archview.section.' + name) + ': ' + selected.length + ' ' + t('archview.section.elements')
+                + ', ' + count + ' ' + t('archview.section.relations') + '</summary>';
+            if (selected.length) {
+                html += '<h6 class="mb-1 mt-2">' + t('archview.' + name + '.elements.title') + '</h6>'
+                    + renderElementsTable(selected, hotspotCodes, model);
+            }
+            for (const group of groups) html += renderRelationshipTable(rows[group], relationTables[group]);
+            return html + '</details>';
+        }
+        return section('impact', model.elements.filter(e => e.selectedForImpact), ['impact'])
+            + section('trace', model.elements.filter(e => !e.selectedForImpact), ['trace', 'seed']);
+    }
+
+    function renderImpactSummary(view, {anchors, elements, relationships, layers, byCode}, hotspotCodes, savedEvidence) {
+        let html = '';
+
+        // ── View title + legend (generated from the active policy) ──
+        if (view.viewTitle) {
+            html += '<div class="archview-header mb-2">';
+            html += '<h6 class="archview-title mb-1">' + escapeHtml(t(view.viewTitle)) + '</h6>';
+            if (view.viewDescription) {
+                html += '<p class="archview-description text-muted small mb-1">' + escapeHtml(t(view.viewDescription)) + '</p>';
+            }
+            if (view.activeRules && view.activeRules.length > 0) {
+                html += '<div class="archview-legend small">';
+                view.activeRules.forEach(function (rule) {
+                    html += '<span class="badge bg-light text-dark border me-1 mb-1">' + escapeHtml(t(rule)) + '</span>';
+                });
+                html += '</div>';
+            }
+            html += '</div>';
+        }
+
+        html += savedEvidence;
+
+        // ── Part 1: Impact Summary Bar ──
+        html += '<div class="impact-summary-bar">';
+        html += '<span class="impact-kpi">🎯 ' + anchors.length + ' ' + t('archview.kpi.direct.matches') + '</span>';
+        html += '<span class="impact-kpi">📦 ' + elements.length + ' ' + t('archview.kpi.affected.elements') + '</span>';
+        html += '<span class="impact-kpi">🔗 ' + relationships.length + ' ' + t('archview.kpi.relations') + '</span>';
+        html += '<span class="impact-kpi">🏗️ ' + layers.length + ' ' + t('archview.kpi.layers') + '</span>';
+        if (hotspotCodes.size > 0) {
+            const names = Array.from(hotspotCodes, code => byCode.get(code)?.title || code);
+            html += '<span class="impact-kpi impact-kpi-hotspot">⚠️ '
+                + escapeHtml(t('archview.hotspot.names', names.join(', '))) + '</span>';
+        }
+        html += '</div>';
+
+        return html;
+    }
+
+    function renderImpactLayers({elements, relationships, layers, byCode}, {hotspotCodes, hotspotReasons}, containmentEnabled) {
+        if (!elements.length) return '';
+        let html = '';
+        // Collect relationship types between layers for swimlane edge labels
+        const layerRelations = Object.create(null);
+        relationships.forEach(r => {
+            const srcSheet = byCode.get(r.sourceCode)?.taxonomySheet;
+            const tgtSheet = byCode.get(r.targetCode)?.taxonomySheet;
+            if (srcSheet && tgtSheet && srcSheet !== tgtSheet) {
+                const key = srcSheet + '→' + tgtSheet;
+                if (!layerRelations[key]) layerRelations[key] = new Set();
+                layerRelations[key].add(r.origin === 'FRAGMENT_PROPOSAL'
+                    ? r.relationType + ' · ' + t('relation.origin.fragment.proposal') : r.relationType);
+            }
+        });
+
+        // Toggle buttons
+        html += '<div class="impact-graph-toggle">';
+        html += '<button type="button" class="btn btn-sm btn-primary impact-view-btn" aria-pressed="true" aria-controls="impactGraphView" data-mode="graph">🔗 ' + escapeHtml(t('scoring.ui.network')) + '</button>';
+        html += '<button type="button" class="btn btn-sm btn-outline-secondary impact-view-btn" aria-pressed="false" aria-controls="impactSwimView" data-mode="swimlane">🏗️ ' + escapeHtml(t('scoring.ui.layers')) + '</button>';
+        html += '</div>';
+
+        // Graph container (shown by default)
+        html += '<div id="impactGraphView"></div>';
+
+        // Swimlane fallback (hidden by default)
+        html += '<div id="impactSwimView" style="display:none;">';
+        html += '<div class="impact-map">';
+
+        // ── Containment: build parent→children map ──
+        var parentChildren = Object.create(null);
+        var childCodes = Object.create(null);
+        var suppressedParents = Object.create(null);
+        if (containmentEnabled) {
+            elements.forEach(function (el) {
+                if (el.parentNodeCode && byCode.has(el.parentNodeCode)) {
+                    if (!parentChildren[el.parentNodeCode]) parentChildren[el.parentNodeCode] = [];
+                    parentChildren[el.parentNodeCode].push(el);
+                    childCodes[el.nodeCode] = true;
+                }
+            });
+            // Single-child parents → suppress parent, lift child
+            Object.keys(parentChildren).forEach(function (parentCode) {
+                if (parentChildren[parentCode].length === 1) {
+                    suppressedParents[parentCode] = true;
+                    delete childCodes[parentChildren[parentCode][0].nodeCode];
+                    delete parentChildren[parentCode];
+                }
+            });
+        }
+
+        for (let i = 0; i < layers.length; i++) {
+            const {sheet, config:cfg, elements:layerElements} = layers[i];
+
+            // Edge between swimlanes
+            if (i > 0) {
+                html += renderSwimlaneRelations(layerRelations, layers[i - 1].sheet, sheet);
+            }
+
+            html += '<div class="impact-swimlane ' + cfg.cls + '">';
+            html += '<div class="impact-swimlane-title">' + cfg.icon + ' ' + escapeHtml(cfg.label) +
+                ' <span class="badge bg-secondary" style="font-size:0.7rem;">' + layerElements.length + '</span></div>';
+
+            html += '<div class="impact-swimlane-nodes">';
+            layerElements.slice().sort(function(a, b) {
+                var aIsLeaf = a.nodeCode.includes('-') ? 0 : 1;
+                var bIsLeaf = b.nodeCode.includes('-') ? 0 : 1;
+                if (aIsLeaf !== bIsLeaf) return aIsLeaf - bIsLeaf;
+                return b.relevance - a.relevance;
+            }).forEach(el => {
+                // Skip suppressed single-child parents
+                if (suppressedParents[el.nodeCode]) return;
+                // Skip children rendered inside their container
+                if (childCodes[el.nodeCode]) return;
+
+                // Multi-child parent → render as container with children inside
+                if (parentChildren[el.nodeCode] && parentChildren[el.nodeCode].length >= 2) {
+                    html += '<div class="impact-container">';
+                    html += '<div class="impact-container-label">' + escapeHtml(el.title || el.nodeCode) +
+                        ' <span class="impact-node-code">' + escapeHtml(el.nodeCode) + '</span>' + responsibilityLabel(el) + '</div>';
+                    html += '<div class="impact-container-children">';
+                    parentChildren[el.nodeCode].forEach(function (child) {
+                        html += renderSwimNode(child, hotspotCodes, hotspotReasons);
+                    });
+                    html += '</div></div>';
+                    return;
+                }
+
+                html += renderSwimNode(el, hotspotCodes, hotspotReasons);
+            });
+            html += '</div></div>';
+        }
+        html += '</div>';
+        html += '</div>'; // end impactSwimView
+        return html;
+    }
+
+    function renderArchitectureView(view, analysis) {
         var summaryButton = document.getElementById('viewSummary');
         if (summaryButton) summaryButton.style.display = view ? '' : 'none';
         if (!view && S.currentView === 'summary') {
@@ -2055,8 +2300,9 @@
         const oldGraph = document.getElementById('impactGraphView');
         if (typeof oldGraph?.__taxonomyImpactMapCleanup === 'function') oldGraph.__taxonomyImpactMapCleanup();
 
-        const elements = view ? displayArchitectureElements(view.includedElements || []) : [];
-        const relationships = view?.includedRelationships || [];
+        const model = projectArchitecture(view, {candidate:window.TaxonomyCandidateEvidence?.isCandidate(analysis || {architectureView:view}),
+            german:isGermanLocale(), layerConfig:layerConfiguration(t)});
+        const {elements, relationships, anchors} = model;
         const empty = Array.isArray(view?.includedElements) && !elements.length && !relationships.length
             && !(view.totalElements > 0 || view.totalRelationships > 0);
         const navigation = document.getElementById('architectureOverviewNavigation');
@@ -2088,347 +2334,22 @@
             return;
         }
 
-        let html = '';
+        const hotspots = presentHotspots(model);
+        const {hotspotCodes, hotspotReasons} = hotspots;
+        // Keep the diagram next to its lens, even with multi-line notes and hotspot names.
+        content.innerHTML = renderImpactLayers(model, hotspots, view.containmentEnabled)
+            + renderImpactSummary(view, model, hotspotCodes, savedEvidence)
+            + renderArchitectureTables(model, hotspotCodes);
 
-        // ── View title + legend (generated from the active policy) ──
-        if (view.viewTitle) {
-            html += '<div class="archview-header mb-2">';
-            html += '<h6 class="archview-title mb-1">' + escapeHtml(t(view.viewTitle)) + '</h6>';
-            if (view.viewDescription) {
-                html += '<p class="archview-description text-muted small mb-1">' + escapeHtml(t(view.viewDescription)) + '</p>';
-            }
-            if (view.activeRules && view.activeRules.length > 0) {
-                html += '<div class="archview-legend small">';
-                view.activeRules.forEach(function (rule) {
-                    html += '<span class="badge bg-light text-dark border me-1 mb-1">' + escapeHtml(t(rule)) + '</span>';
-                });
-                html += '</div>';
-            }
-            html += '</div>';
-        }
-
-        html += savedEvidence;
-
-        const anchors = view.anchors || [];
-
-        // ── Build element-to-sheet lookup ──
-        const elByCode = {};
-        elements.forEach(el => { elByCode[el.nodeCode] = el; });
-
-        // ── Detect change hotspots ──
-        // A hotspot is an anchor with ≥2 outgoing relationships, or a node reached from ≥2 different anchors
-        const outCount = {};
-        const reachingAnchors = {};
-        relationships.forEach(r => {
-            if (r.origin === 'FRAGMENT_PROPOSAL') return;
-            outCount[r.sourceCode] = (outCount[r.sourceCode] || 0) + 1;
-            // track which anchor reaches each target
-            const srcEl = elByCode[r.sourceCode];
-            if (srcEl && srcEl.anchor) {
-                if (!reachingAnchors[r.targetCode]) reachingAnchors[r.targetCode] = new Set();
-                reachingAnchors[r.targetCode].add(r.sourceCode);
-            }
-        });
-        const hotspotCodes = new Set();
-        const hotspotReasons = {};
-        elements.forEach(el => {
-            const reasons = [];
-            if (el.anchor && (outCount[el.nodeCode] || 0) >= 2) {
-                hotspotCodes.add(el.nodeCode);
-                reasons.push('anchor with ' + outCount[el.nodeCode] + ' outgoing relations');
-            }
-            if (reachingAnchors[el.nodeCode] && reachingAnchors[el.nodeCode].size >= 2) {
-                hotspotCodes.add(el.nodeCode);
-                reasons.push('reached from ' + reachingAnchors[el.nodeCode].size + ' anchors');
-            }
-            if (reasons.length > 0) {
-                hotspotReasons[el.nodeCode] = reasons.join(', ');
-            }
-        });
-
-        // ── Group elements by taxonomy sheet ──
-        const groups = {};
-        elements.forEach(el => {
-            const sheet = el.taxonomySheet || 'Unknown';
-            if (!groups[sheet]) groups[sheet] = [];
-            groups[sheet].push(el);
-        });
-        const sortedSheets = Object.keys(groups).sort((a, b) => {
-            const oa = LAYER_CONFIG[a] ? LAYER_CONFIG[a].order : 99;
-            const ob = LAYER_CONFIG[b] ? LAYER_CONFIG[b].order : 99;
-            return oa - ob;
-        });
-
-        // ── Part 1: Impact Summary Bar ──
-        html += '<div class="impact-summary-bar">';
-        html += '<span class="impact-kpi">🎯 ' + anchors.length + ' ' + t('archview.kpi.direct.matches') + '</span>';
-        html += '<span class="impact-kpi">📦 ' + elements.length + ' ' + t('archview.kpi.affected.elements') + '</span>';
-        html += '<span class="impact-kpi">🔗 ' + relationships.length + ' ' + t('archview.kpi.relations') + '</span>';
-        html += '<span class="impact-kpi">🏗️ ' + sortedSheets.length + ' ' + t('archview.kpi.layers') + '</span>';
-        if (hotspotCodes.size > 0) {
-            // Show concrete hotspot element names, not just a count
-            var hotspotNames = [];
-            hotspotCodes.forEach(function (code) {
-                var el = elByCode[code];
-                var name = el && el.title ? el.title : code;
-                hotspotNames.push(name);
-            });
-            html += '<span class="impact-kpi impact-kpi-hotspot">⚠️ Hotspots: ' +
-                escapeHtml(hotspotNames.join(', ')) + '</span>';
-        }
-        html += '</div>';
-
-        // Keep the diagram next to its lens, even when rules, notes or hotspot names span many rows.
-        const viewSummary = html;
-        html = '';
-        // ── Part 2: Interactive Impact Network Graph + Swimlane Toggle ──
-        if (elements.length > 0) {
-            // Collect relationship types between layers for swimlane edge labels
-            const layerRelations = {};
-            relationships.forEach(r => {
-                const srcSheet = elByCode[r.sourceCode] ? elByCode[r.sourceCode].taxonomySheet : null;
-                const tgtSheet = elByCode[r.targetCode] ? elByCode[r.targetCode].taxonomySheet : null;
-                if (srcSheet && tgtSheet && srcSheet !== tgtSheet) {
-                    const key = srcSheet + '→' + tgtSheet;
-                    if (!layerRelations[key]) layerRelations[key] = new Set();
-                    layerRelations[key].add(r.origin === 'FRAGMENT_PROPOSAL'
-                        ? r.relationType + ' · ' + t('relation.origin.fragment.proposal') : r.relationType);
-                }
-            });
-
-            // Toggle buttons
-            html += '<div class="impact-graph-toggle">';
-            html += '<button type="button" class="btn btn-sm btn-primary impact-view-btn" aria-pressed="true" aria-controls="impactGraphView" data-mode="graph">🔗 ' + escapeHtml(t('scoring.ui.network')) + '</button>';
-            html += '<button type="button" class="btn btn-sm btn-outline-secondary impact-view-btn" aria-pressed="false" aria-controls="impactSwimView" data-mode="swimlane">🏗️ ' + escapeHtml(t('scoring.ui.layers')) + '</button>';
-            html += '</div>';
-
-            // Graph container (shown by default)
-            html += '<div id="impactGraphView"></div>';
-
-            // Swimlane fallback (hidden by default)
-            html += '<div id="impactSwimView" style="display:none;">';
-            html += '<div class="impact-map">';
-
-            // ── Containment: build parent→children map ──
-            var parentChildren = {};
-            var childCodes = {};
-            var suppressedParents = {};
-            if (view.containmentEnabled) {
-                elements.forEach(function (el) {
-                    if (el.parentNodeCode && elByCode[el.parentNodeCode]) {
-                        if (!parentChildren[el.parentNodeCode]) parentChildren[el.parentNodeCode] = [];
-                        parentChildren[el.parentNodeCode].push(el);
-                        childCodes[el.nodeCode] = true;
-                    }
-                });
-                // Single-child parents → suppress parent, lift child
-                Object.keys(parentChildren).forEach(function (parentCode) {
-                    if (parentChildren[parentCode].length === 1) {
-                        suppressedParents[parentCode] = true;
-                        delete childCodes[parentChildren[parentCode][0].nodeCode];
-                        delete parentChildren[parentCode];
-                    }
-                });
-            }
-
-            for (let i = 0; i < sortedSheets.length; i++) {
-                const sheet = sortedSheets[i];
-                const cfg = LAYER_CONFIG[sheet] || { order: 99, cls: '', icon: '⬜', label: sheet };
-                const layerElements = groups[sheet];
-
-                // Edge between swimlanes
-                if (i > 0) {
-                    html += renderSwimlaneRelations(layerRelations, sortedSheets[i - 1], sheet);
-                }
-
-                html += '<div class="impact-swimlane ' + cfg.cls + '">';
-                html += '<div class="impact-swimlane-title">' + cfg.icon + ' ' + escapeHtml(cfg.label) +
-                    ' <span class="badge bg-secondary" style="font-size:0.7rem;">' + layerElements.length + '</span></div>';
-
-                html += '<div class="impact-swimlane-nodes">';
-                layerElements.sort(function(a, b) {
-                    var aIsLeaf = a.nodeCode.includes('-') ? 0 : 1;
-                    var bIsLeaf = b.nodeCode.includes('-') ? 0 : 1;
-                    if (aIsLeaf !== bIsLeaf) return aIsLeaf - bIsLeaf;
-                    return b.relevance - a.relevance;
-                });
-                layerElements.forEach(el => {
-                    // Skip suppressed single-child parents
-                    if (suppressedParents[el.nodeCode]) return;
-                    // Skip children rendered inside their container
-                    if (childCodes[el.nodeCode]) return;
-
-                    // Multi-child parent → render as container with children inside
-                    if (parentChildren[el.nodeCode] && parentChildren[el.nodeCode].length >= 2) {
-                        html += '<div class="impact-container">';
-                        html += '<div class="impact-container-label">' + escapeHtml(el.title || el.nodeCode) +
-                            ' <span class="impact-node-code">' + escapeHtml(el.nodeCode) + '</span>' + responsibilityLabel(el) + '</div>';
-                        html += '<div class="impact-container-children">';
-                        parentChildren[el.nodeCode].forEach(function (child) {
-                            html += renderSwimNode(child, hotspotCodes, hotspotReasons, unscored);
-                        });
-                        html += '</div></div>';
-                        return;
-                    }
-
-                    html += renderSwimNode(el, hotspotCodes, hotspotReasons, unscored);
-                });
-                html += '</div></div>';
-            }
-            html += '</div>';
-            html += '</div>'; // end impactSwimView
-        }
-
-        html += viewSummary;
-
-        // ── Part 3: Detail Tables (collapsible) ──
-        const hasElements = elements.length > 0;
-        const hasRelationships = relationships.length > 0;
-        if (hasElements || hasRelationships) {
-
-            // Split elements into impact-selected and scoring trace
-            var impactElements = elements.filter(function(e) { return e.selectedForImpact; });
-            var traceElements = elements.filter(function(e) { return !e.selectedForImpact; });
-
-            // ── Architecture Impact section (always open) ──
-            if (impactElements.length > 0 || relationships.filter(function(r) { return r.relationCategory === 'impact'; }).length > 0) {
-                html += '<details class="impact-details" open>';
-                html += '<summary>🎯 ' + t('archview.section.impact') + ': ' + impactElements.length + ' ' + t('archview.section.elements') + ', ' +
-                    relationships.filter(function(r) { return r.relationCategory === 'impact'; }).length + ' ' + t('archview.section.relations') + '</summary>';
-
-                if (impactElements.length > 0) {
-                    html += '<h6 class="mb-1 mt-2">' + t('archview.impact.elements.title') + '</h6>';
-                    html += renderElementsTable(impactElements, hotspotCodes, unscored);
-                }
-
-                var impactRels = relationships.filter(function(r) { return r.relationCategory === 'impact'; });
-                if (impactRels.length > 0) {
-                    html += '<h6 class="mb-1">' + t('archview.impact.relations.title') + ' <span class="badge bg-primary">' + impactRels.length + '</span></h6>';
-                    html += '<div class="table-responsive"><table class="table table-sm table-bordered small mb-2">';
-                    html += '<thead><tr><th>' + t('archview.impact.col.source') + '</th><th>\u2192</th><th>' + t('archview.impact.col.target') + '</th><th>' + t('archview.impact.col.type') + '</th><th>' + t('archview.impact.col.relevance') + '</th><th>' + t('archview.col.confidence') + '</th><th>' + t('archview.col.origin') + '</th><th>' + t('archview.col.derivation') + '</th></tr></thead><tbody>';
-                    impactRels.forEach(r => {
-                        const relOriginKey = r.origin ? 'relation.origin.' + r.origin.replace(/_/g, '.').toLowerCase() : '';
-                        const relOriginLabel = relOriginKey ? '<span class="badge bg-' + originBadgeColor(r.origin) + ' text-dark">' + escapeHtml(t(relOriginKey)) + '</span>' : '';
-                        html += '<tr class="table-info">' +
-                            '<td>' + escapeHtml(r.sourceCode) + '</td>' +
-                            '<td>\u2192</td>' +
-                            '<td>' + escapeHtml(r.targetCode) + '</td>' +
-                            '<td>' + escapeHtml(r.relationType) + '</td>' +
-                            '<td>' + relationshipRelevance(r) + '</td>' +
-                            '<td>' + (r.confidence ? (r.confidence * 100).toFixed(0) + '%' : '') + '</td>' +
-                            '<td>' + relOriginLabel + '</td>' +
-                            '<td class="small text-muted">' + escapeHtml(relationshipReason(r)) + '</td>' +
-                            '</tr>';
-                    });
-                    html += '</tbody></table></div>';
-                }
-                html += '</details>';
-            }
-
-            // ── Scoring Trace section (collapsed by default) ──
-            var traceRels = relationships.filter(function(r) { return r.relationCategory === 'trace'; });
-            var seedRels = relationships.filter(function(r) { return r.relationCategory === 'seed'; });
-
-            if (traceElements.length > 0 || traceRels.length > 0 || seedRels.length > 0) {
-                html += '<details class="impact-details mt-2">';
-                html += '<summary>🔍 ' + t('archview.section.trace') + ': ' + traceElements.length + ' ' + t('archview.section.elements') + ', ' +
-                    (traceRels.length + seedRels.length) + ' ' + t('archview.section.relations') + '</summary>';
-
-                if (traceElements.length > 0) {
-                    html += '<h6 class="mb-1 mt-2">' + t('archview.trace.elements.title') + '</h6>';
-                    html += renderElementsTable(traceElements, hotspotCodes, unscored);
-                }
-
-                if (traceRels.length > 0) {
-                    html += '<h6 class="mb-1">' + t('archview.trace.relations.title') + ' <span class="badge bg-secondary">' + traceRels.length + '</span></h6>';
-                    html += '<div class="table-responsive"><table class="table table-sm table-hover proposal-table mb-0">';
-                    html += '<thead><tr><th>' + t('archview.trace.col.source') + '</th><th>\u2192</th><th>' + t('archview.trace.col.target') + '</th><th>' + t('archview.trace.col.type') + '</th><th>' + t('archview.trace.col.relevance') + '</th><th>' + t('archview.trace.col.hops') + '</th><th>' + t('archview.col.origin') + '</th><th>' + t('archview.trace.col.reason') + '</th></tr></thead><tbody>';
-                    traceRels.forEach(r => {
-                        const traceOriginKey = r.origin ? 'relation.origin.' + r.origin.replace(/_/g, '.').toLowerCase() : '';
-                        const traceOriginLabel = traceOriginKey ? '<span class="badge bg-' + originBadgeColor(r.origin) + ' text-dark">' + escapeHtml(t(traceOriginKey)) + '</span>' : '';
-                        html += '<tr>' +
-                            '<td>' + escapeHtml(r.sourceCode) + '</td>' +
-                            '<td>\u2192</td>' +
-                            '<td>' + escapeHtml(r.targetCode) + '</td>' +
-                            '<td>' + escapeHtml(r.relationType) + '</td>' +
-                            '<td>' + relationshipRelevance(r) + '</td>' +
-                            '<td>' + r.hopDistance + '</td>' +
-                            '<td>' + traceOriginLabel + '</td>' +
-                            '<td class="small text-muted">' + escapeHtml(r.derivationReason || r.includedBecause || '') + '</td>' +
-                            '</tr>';
-                    });
-                    html += '</tbody></table></div>';
-                }
-
-                if (seedRels.length > 0) {
-                    html += '<details class="mt-2"><summary class="small text-muted">' + t('archview.seed.relations.title') + ' <span class="badge bg-warning text-dark">' + seedRels.length + '</span></summary>';
-                    html += '<div class="table-responsive"><table class="table table-sm table-hover proposal-table mb-0">';
-                    html += '<thead><tr><th>' + t('archview.trace.col.source') + '</th><th>\u2192</th><th>' + t('archview.trace.col.target') + '</th><th>' + t('archview.trace.col.type') + '</th><th>' + t('archview.trace.col.relevance') + '</th><th>' + t('archview.col.origin') + '</th><th>' + t('archview.trace.col.reason') + '</th></tr></thead><tbody>';
-                    seedRels.forEach(r => {
-                        const seedOriginKey = r.origin ? 'relation.origin.' + r.origin.replace(/_/g, '.').toLowerCase() : '';
-                        const seedOriginLabel = seedOriginKey ? '<span class="badge bg-' + originBadgeColor(r.origin) + ' text-dark">' + escapeHtml(t(seedOriginKey)) + '</span>' : '';
-                        html += '<tr class="table-warning">' +
-                            '<td>' + escapeHtml(r.sourceCode) + '</td>' +
-                            '<td>\u2192</td>' +
-                            '<td>' + escapeHtml(r.targetCode) + '</td>' +
-                            '<td>' + escapeHtml(r.relationType) + '</td>' +
-                            '<td>' + relationshipRelevance(r) + '</td>' +
-                            '<td>' + seedOriginLabel + '</td>' +
-                            '<td class="small text-muted">' + escapeHtml(r.derivationReason || r.includedBecause || '') + '</td>' +
-                            '</tr>';
-                    });
-                    html += '</tbody></table></div></details>';
-                }
-
-                html += '</details>';
-            }
-        }
-
-        if (!html) {
-            html = '<p class="text-muted small mb-0">' + escapeHtml(t('scoring.ui.empty')) + '</p>';
-        }
-
-        content.innerHTML = html;
-
-        // The shared diagram also supports small results; the old force graph
-        // needed three nodes but that restriction no longer applies.
         var graphContainer = document.getElementById('impactGraphView');
         var graphReady = false;
         if (graphContainer && elements.length > 0 &&
             typeof TaxonomyImpactMap !== 'undefined' && typeof TaxonomyImpactMap.render === 'function') {
 
-            var graphNodes = elements.map(function (el) {
-                return {
-                    nodeCode: el.nodeCode,
-                    title: el.title || el.nodeCode,
-                    taxonomySheet: el.taxonomySheet,
-                    hopDistance: el.hopDistance,
-                    relevance: el.relevance,
-                    origin: el.origin,
-                    relevanceUnrecorded: relevanceUnrecorded(el, unscored),
-                    anchor: el.anchor,
-                    includedBecause: architectureReason(el),
-                    responsibility: el.responsibility
-                };
-            });
-
-            var graphEdges = relationships.map(function (r) {
-                return {
-                    sourceCode: r.sourceCode,
-                    targetCode: r.targetCode,
-                    relationType: r.relationType,
-                    propagatedRelevance: r.propagatedRelevance,
-                    origin: r.origin,
-                    relevanceUnrecorded: unscored || r.origin === 'FRAGMENT_PROPOSAL',
-                    includedBecause: relationshipReason(r)
-                };
-            });
-
-            graphReady = Boolean(TaxonomyImpactMap.render(graphContainer, graphNodes, graphEdges, {
-                anchorCodes: new Set(anchors.map(function (a) { return a.nodeCode; })),
-                hotspotCodes: hotspotCodes,
-                hotspotReasons: hotspotReasons,
-                layerConfig: LAYER_CONFIG,
+            graphReady = Boolean(TaxonomyImpactMap.render(graphContainer, elements, relationships, {
+                profile: 'analysis',
+                anchorCodes: new Set(anchors.map(a => a.nodeCode)),
+                hotspotCodes, hotspotReasons, layerConfig:model.layerConfig,
                 fullscreenSurface: panel,
                 policyTitle: view.viewTitle ? t(view.viewTitle) : ''
             }));
@@ -2661,25 +2582,17 @@
 
         // Project the display only; the saved architecture remains authoritative for exports.
         // "All" also preserves external/legacy elements absent from the current catalogue.
-        var displayElements = displayArchitectureElements(view.includedElements);
-        var displayAnchors = view.anchors || [];
-        var filtered = B().isRelevanceFilterActive?.();
-        if (filtered) {
-            var retainedCodes = new Set();
+        const visibleCodes = B().isRelevanceFilterActive?.() ? new Set() : null;
+        if (visibleCodes) {
             function retain(node) {
-                retainedCodes.add(node.code);
+                visibleCodes.add(node.code);
                 (node.children || []).forEach(retain);
             }
             (data || []).forEach(retain);
-            displayElements = displayElements.filter(function (el) { return retainedCodes.has(el.nodeCode); });
         }
-        var displayedCodes = new Set(displayElements.map(function (element) { return element.nodeCode; }));
-        if (filtered) {
-            displayAnchors = displayAnchors.filter(function (anchor) { return displayedCodes.has(anchor.nodeCode); });
-        }
-        var displayRelationships = (view.includedRelationships || []).filter(function (relation) {
-            return displayedCodes.has(relation.sourceCode) && displayedCodes.has(relation.targetCode);
-        });
+        const {elements:displayElements, anchors:displayAnchors, relationships:displayRelationships, byCode, layers} =
+            projectArchitecture(view, {visibleCodes, requireEndpoints:true, german:isGermanLocale(),
+                candidate:window.TaxonomyCandidateEvidence?.isCandidate({architectureView:view}), layerConfig:layerConfiguration(t)});
         if (displayElements.length === 0) {
             if (summarySelection && summarySelection.view === view) summarySelection = null;
             container.innerHTML = '<div class="summary-view"><p class="text-muted" role="status">' + escapeHtml(t('view.relevance.empty')) + '</p></div>';
@@ -2689,22 +2602,6 @@
         var bt = document.getElementById('businessText');
         var requirement = bt ? bt.value.trim() : '';
 
-        // Group elements by taxonomy sheet
-        var groups = {};
-        displayElements.forEach(function (el) {
-            var sheet = el.taxonomySheet || 'Unknown';
-            if (!groups[sheet]) groups[sheet] = [];
-            groups[sheet].push(el);
-        });
-
-        // Sort groups by layer order
-        var sortedSheets = Object.keys(groups).sort(function (a, b) {
-            var oa = LAYER_CONFIG[a] ? LAYER_CONFIG[a].order : 99;
-            var ob = LAYER_CONFIG[b] ? LAYER_CONFIG[b].order : 99;
-            return oa - ob;
-        });
-
-        const candidate = window.TaxonomyCandidateEvidence?.isCandidate({architectureView: view});
         var html = '<div class="summary-view">';
         html += '<div class="summary-header">📋 ' + escapeHtml(t('scoring.ui.summary')) + '</div>';
         if (requirement) {
@@ -2712,18 +2609,13 @@
                 (requirement.length > 200 ? '…' : '') + '"</div>';
         }
 
-        for (var i = 0; i < sortedSheets.length; i++) {
-            var sheet = sortedSheets[i];
-            var cfg = LAYER_CONFIG[sheet] || { order: 99, cls: '', icon: '⬜', label: sheet };
-            var elements = groups[sheet];
-
+        for (const {config:cfg, elements} of layers) {
             html += '<div class="summary-layer ' + cfg.cls + '">';
             html += '<div class="summary-layer-title">' + cfg.icon + ' ' + escapeHtml(cfg.label) +
                 ' <span class="badge bg-secondary" style="font-size:0.7rem;">' + elements.length + '</span></div>';
 
-            elements.sort(function (a, b) { return b.relevance - a.relevance; });
-            elements.forEach(function (el) {
-                var score = relevanceUnrecorded(el, candidate) ? t('graph.evidence.notRecorded')
+            elements.slice().sort((a, b) => b.relevance - a.relevance).forEach(function (el) {
+                var score = el.relevanceUnrecorded ? t('graph.evidence.notRecorded')
                     : scoreText(el.relevance * 100) + '%';
                 if (el.origin === 'FRAGMENT_PROPOSAL') score = t('node.origin.fragment.proposal');
                 // Use full hierarchy path from backend (e.g. "CP > CP-1000 > CP-1023")
@@ -2762,7 +2654,7 @@
         var elemCount = displayElements.length;
         var relCount = displayRelationships.length;
         html += '<div class="summary-stats">';
-        html += escapeHtml(t('scoring.ui.stats', anchorCount, elemCount, relCount, sortedSheets.length));
+        html += escapeHtml(t('scoring.ui.stats', anchorCount, elemCount, relCount, layers.length));
         html += '</div>';
         html += '</div>';
 
@@ -2775,7 +2667,7 @@
         container.querySelector('.summary-view').appendChild(details);
 
         function select(code) {
-            var selected = displayElements.find(function (item) { return item.nodeCode === code; });
+            var selected = byCode.get(code);
             if (!selected) {
                 summarySelection = null;
                 return;
@@ -2846,6 +2738,7 @@
         canRequestFollowUp: canRequestFollowUp,
         showLeafJustificationModal: showLeafJustificationModal,
         renderRelationSearchReport: renderRelationSearchReport,
+        projectArchitecture: projectArchitecture,
         renderArchitectureView: renderArchitectureView,
         renderAnalysisFeedback: renderAnalysisFeedback,
         explainDiagnostic: explainDiagnostic,

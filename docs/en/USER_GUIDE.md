@@ -1230,7 +1230,7 @@ The input example and visible help change with the selected mode. **Full-text** 
 4. Click **🔍 Search** or press Enter.
 5. Results appear as a clickable list. Click any result to highlight the node in the taxonomy tree.
 
-For **Hybrid**, choose **Show architecture** to open the same graph as the live preview. The number on each direct hit is its rank in the reference catalogue results. The graph adds indirect hits one recorded relationship away in the selected Git version. **Load more relationships** checks the next five direct hits. If the version cannot be verified, the direct hits remain available. **Back to results** returns to the original search.
+For **Hybrid**, choose **Show architecture** to open the same graph as the live preview. The number on each direct hit is its rank in the reference catalogue results. Indirect hits are one recorded relationship away in the selected model. For an unpublished draft the graph uses the exact workspace revision and its catalogue. For Git it verifies the projection against the selected commit. **Load more relationships** checks the next five direct hits. If the version cannot be verified, the direct hits remain available. **Back to results** returns to the original search.
 
 Activating a result by mouse or keyboard also selects its node in **Graph Explorer**, retaining the current query mode and hop limit. **Previous** and **Next** use the same linked selection. The architecture diagram retains its selection, focus mode, filters and viewport. Your current work area, architecture source and editor drafts are preserved.
 

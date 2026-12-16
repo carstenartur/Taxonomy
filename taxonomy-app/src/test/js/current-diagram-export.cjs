@@ -891,7 +891,7 @@ test('architecture result cards use the frozen German title and preserve edits a
     assert.equal((tree.innerHTML.match(/\[0%\]/g) || []).length, 1);
 });
 
-function analysisArchitectureFixture() {
+function analysisArchitectureFixture(locale = 'en', translate = key => key) {
     function element() {
         const classes = new Set();
         return {
@@ -904,16 +904,53 @@ function analysisArchitectureFixture() {
     const ids = ['architectureViewPanel', 'architectureViewContent', 'architecturePlaceholder',
         'architectureViewHeader', 'architectureOverviewNavigation', 'architectureNextStepsAction'];
     const elements = Object.fromEntries(ids.map(id => [id, element()]));
-    const document = {documentElement: {lang: 'en'}, getElementById: id => elements[id] || null};
+    const document = {documentElement: {lang: locale}, getElementById: id => elements[id] || null};
     const window = {TaxonomyState: {}};
-    const i18n = {t: key => key, getLocale: () => 'en'};
+    const i18n = {t: translate, getLocale: () => locale};
     const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
     const captured = [];
     const context = {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String},
-        TaxonomyImpactMap: {render(target, nodes, edges) { captured.push({nodes, edges}); return true; }}};
+        TaxonomyImpactMap: {render(target, nodes, edges, options) { captured.push({nodes, edges, options}); return true; }}};
     vm.runInNewContext(readFileSync(path.resolve(__dirname, '../../main/resources/static/js/portfolio/candidate-review-evidence.js'), 'utf8'), context);
     vm.runInNewContext(script, context);
     return {elements, element, captured, render: window.TaxonomyScoring.renderArchitectureView};
+}
+
+for (const locale of ['de', 'en']) {
+    test('architecture tables and graph share localized layers, reasons and confirmed hotspots in ' + locale, () => {
+        const de = locale === 'de';
+        const filename = de ? 'messages_de.properties' : 'messages.properties';
+        const bundle = readFileSync(path.resolve(__dirname, '../../main/resources/i18n', filename), 'utf8')
+            .replace(/\\u([\da-f]{4})/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
+        const labels = Object.fromEntries(Array.from(bundle.matchAll(/^([\w.]+)=(.*)$/gm), ([,key,value]) => [key,value]));
+        const translate = (key, ...args) => (labels[key] || key).replace(/\{(\d+)\}/g, (_, i) => args[i]);
+        const {elements, element, captured, render} = analysisArchitectureFixture(locale, translate);
+        elements.impactGraphView = element();
+        const includedElements = ['A','B','C','D'].map((nodeCode, i) => ({nodeCode, title:nodeCode,
+            taxonomySheet:i < 2 ? 'BP' : 'IP', anchor:i < 2, selectedForImpact:i < 2, relevance:0.5}));
+        const relation = (sourceCode, targetCode, relationCategory, extra = {}) => ({sourceCode, targetCode,
+            relationCategory, relationType:'CONSUMES', propagatedRelevance:0.4, ...extra});
+        render({includedElements, anchors:includedElements.slice(0, 2), includedRelationships:[
+            relation('A','C','impact',{confidence:0.8}), relation('A','D','trace',{hopDistance:2}),
+            relation('B','C','seed'), relation('B','D','trace',{origin:'FRAGMENT_PROPOSAL',
+                presenceReason:'Document', derivationReason:'Use it'})
+        ]});
+        const {options, edges} = captured.at(-1);
+        assert.equal(options.profile, 'analysis');
+        assert.deepEqual(Array.from(options.hotspotCodes), ['A','C']);
+        assert.equal(options.hotspotReasons.A, de ? 'Direkter Treffer mit 2 ausgehenden Beziehungen' : 'anchor with 2 outgoing relationships');
+        assert.equal(options.hotspotReasons.C, de ? 'Von 2 direkten Treffern aus erreichbar' : 'reached from 2 anchors');
+        assert.equal(options.layerConfig.BP.label, de ? 'Geschäftsprozesse' : 'Business Processes');
+        const html = elements.architectureViewContent.innerHTML;
+        assert.ok(html.includes(options.layerConfig.BP.label));
+        assert.ok(html.includes(de ? '<th>Titel</th>' : '<th>Title</th>'));
+        assert.ok(html.includes(de ? 'Besonders betroffene Elemente: A, C' : 'Hotspots: A, C'));
+        assert.ok(html.includes(de ? 'Seed-Kontextbeziehungen' : 'Seed Context Relationships'));
+        assert.ok(html.includes('<td>40%</td><td>80%</td>'));
+        assert.ok(html.includes('<td>40%</td><td>2</td>'));
+        assert.equal(edges.at(-1).includedBecause, 'Document · Use it');
+        assert.ok(html.includes(edges.at(-1).includedBecause));
+    });
 }
 
 test('an empty analysis architecture keeps the review action and restores diagram controls for a populated result', () => {

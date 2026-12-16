@@ -55,6 +55,13 @@ async function loadD3(page) {
     await page.addScriptTag({content:source});
 }
 
+async function loadPreview(page) {
+    for (const script of ['core/taxonomy-preview-model.js', 'shared/architecture-preview.js', 'portfolio/candidate-review-evidence.js',
+            'core/taxonomy-analysis-preview.js']) {
+        await page.addScriptTag({path: path.join(resources, 'static/js', script)});
+    }
+}
+
 async function architectureFixture(withGraph = true, withoutD3 = false) {
     const page = await fixture();
     await page.evaluate(() => {
@@ -789,7 +796,8 @@ async function searchFixture(locale = 'de', withArchitecture = false, delayedTra
 
 async function hybridArchitectureFixture() {
     const page = await searchFixture('de', true);
-    await page.addScriptTag({path:path.join(resources, 'static/js/core/taxonomy-preview-model.js')});
+    for (const script of ['core/taxonomy-preview-model.js', 'shared/architecture-preview.js'])
+        await page.addScriptTag({path:path.join(resources, 'static/js', script)});
     await page.evaluate(() => {
         window.relationRequests = [];
         window.searchNodes = Array.from({length:6}, (_, i) => ({
@@ -864,6 +872,45 @@ test('hybrid search architecture keeps direct ranks, deduplicates recorded links
         await expect(page.locator('#searchArchitectureBtn')).toBeFocused();
         await expect(page.locator('.search-result-item')).toHaveCount(6);
         await expect(graph.locator('.impact-map-workbench')).toHaveCount(0);
+    } finally { await finish(page); }
+});
+
+test('hybrid search reads the chosen working revision, discarding pages when its catalogue or digest changes', async () => {
+    const page = await hybridArchitectureFixture();
+    try {
+        await page.evaluate(() => {
+            window.TaxonomyArchitectureLifecycle = {selectedAnalysisModel:() => ({expectedSemanticRevision:7})};
+            const original = window.__taxonomyFixtureFetch;
+            window.__taxonomyFixtureFetch = async (input, init) => {
+                const url = new URL(input, location.href);
+                if (url.pathname !== '/api/relations/workspace-neighbors') return original(input, init);
+                const codes = url.searchParams.getAll('code');
+                relationRequests.push([url.pathname, url.searchParams.get('revision'), codes]);
+                const changed = codes.includes('BP-5');
+                return Response.json({repositoryId:'fixture-repo', workspaceId:'', branch:'fixture',
+                    semanticRevision:7, commitId:graphContext.commit, catalogueRevision:changed && window.changeCatalogue ? 'cat-2' : 'cat-1',
+                    modelSha256:changed && !window.changeCatalogue ? 'd'.repeat(64) : 'c'.repeat(64),
+                    relations:[{sourceCode:'IP-1',targetCode:codes[0],relationType:'SUPPORTS',provenance:'TaxDSL'}]});
+            };
+        });
+        const graph = page.locator('#searchArchitectureGraph');
+        for (const changeCatalogue of [false,true]) {
+            await page.evaluate(value => {window.changeCatalogue = value;}, changeCatalogue);
+            await page.locator('#searchArchitectureBtn').click();
+            await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+            await expect(page.locator('#searchArchitectureStatus')).toContainText('Arbeitsstand 7');
+            assert.deepEqual(await page.evaluate(() => relationRequests.at(-1)), [
+                '/api/relations/workspace-neighbors','7',['BP-0','BP-1','BP-2','BP-3','BP-4']]);
+            await page.locator('#searchArchitectureMore').click();
+            await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+            await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+            await expect(graph.locator('.impact-map-edge-group')).toHaveCount(0);
+            await page.locator('#searchArchitectureDialog form button').click();
+        }
+        await page.evaluate(() => history.replaceState(null, '', '?revision=8'));
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+        assert.equal(await page.evaluate(() => relationRequests.length), 4, 'Conflicting pins must never query Git');
     } finally { await finish(page); }
 });
 
@@ -2882,8 +2929,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 }};
                 document.getElementById('analysisPreview').hidden = false;
             },{messages:await applicationMessages(locale),nodes:recordsCandidates});
-            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
+            await loadPreview(page);
             const input = page.locator('#businessText');
             await input.fill(locale === 'de' ? 'Wir brauchen eine Anwendung zur Schriftgutverwaltung.' : 'We need an application for formal records management.');
             await page.locator('#analysisPreview > summary').click();
@@ -3052,8 +3098,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             },{messages:await applicationMessages(locale),locale,bundled:width===1180});
             await page.addScriptTag({path:path.join(resources,'static/js/shared/catalogue-publications.js')});
             await page.addScriptTag({path:path.join(resources,'static/js/shared/content-language.js')});
-            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js','catalogue-relation-preparation.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
+            await loadPreview(page);
+            await page.addScriptTag({path:path.join(resources,'static/js/core/catalogue-relation-preparation.js')});
             await page.locator('#businessText').fill(locale==='de'?'Elektronische Behandlungsakten organisationsübergreifend austauschen.':'Exchange electronic treatment records across organizations.');
             await page.locator('#analysisPreview > summary').click();
             await page.locator('#analysisPreviewComponents li').first().waitFor();
@@ -3195,8 +3241,7 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
                 document.getElementById('analysisPreview').hidden=false;
                 document.getElementById('analysisPreviewLiveControl').hidden=false;
             },{messages:await applicationMessages(locale)});
-            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
+            await loadPreview(page);
             const toggle=page.locator('#analysisPreviewLive'),input=page.locator('#businessText'),tree=page.locator('#analysisPreviewTree');
             assert.equal(await toggle.isChecked(),false);assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),false);
             await toggle.check();assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),true);
@@ -3412,9 +3457,10 @@ async function liveWritingPage(viewport) {
     }, await applicationMessages('de', ['messages_task_focus', 'messages_security', 'messages_onboarding']));
     await loadD3(page);
     for (const script of ['shared/application-chrome.js', 'shared/architecture-diagram.js', 'shared/taxonomy-impact-map.js',
-        'shared/taxonomy-onboarding.js', 'core/taxonomy-copilot-session-ui.js', 'core/taxonomy-preview-model.js', 'core/taxonomy-analysis-preview.js']) {
+        'shared/taxonomy-onboarding.js', 'core/taxonomy-copilot-session-ui.js']) {
         await page.addScriptTag({path: path.join(resources, 'static/js', script)});
     }
+    await loadPreview(page);
     await page.locator('#analysisTaskProgress').waitFor({state: 'attached'});
     return page;
 }
@@ -3708,7 +3754,10 @@ test('live architecture keeps its camera and exposes evolving node and edge reas
                 const part = {source:{id:'IP-2'}, text:'Enthält die Bewertung',quote:'Bericht <A>',condition:'Nach Freigabe'};
                 const edge = {direction:'INCOMING', type:'PRODUCES',contribution:part,target:{id:'BP-1'},
                     evidence:{targetId:'BP-1',outcome:'VERIFIED',contribution:'Erstellt den Bericht',
-                        quote:'erstellt',necessity:'REQUIRED',condition:'Im Auftrag',rationale:'Der Bericht ist das Arbeitsergebnis.'}};
+                        quote:'erstellt',necessity:'REQUIRED',condition:'Im Auftrag',rationale:'Der Bericht ist das Arbeitsergebnis.',
+                        preparedEvidence:[{hypothesis:{id:'hyp-17',preparationId:'prep-23',conditions:['Nur nach Auftrag']},
+                            applicability:[{conditionIndex:0,disposition:'SATISFIED',requirementQuote:'im Auftrag',
+                                rationale:'Der Auftrag ist dokumentiert.'}]}]}};
                 const draft = {policy:'candidate-review-v9/decision-polarity-v1', sources:[
                     {node:{id:'IP-2'},rationale:'Das Gremium braucht den Bericht.',contributions:[part]}],
                     result:{edges:[edge]}};
@@ -3748,6 +3797,8 @@ test('live architecture keeps its camera and exposes evolving node and edge reas
         await expect(inspector).toContainText('Bericht <A>');
         await expect(inspector).toContainText('IP-2 · BedingungNach Freigabe');
         await expect(inspector).toContainText('BP-1 · BedingungIm Auftrag');
+        for (const field of ['hyp-17', 'prep-23', 'Nur nach Auftrag', 'Erfüllt', 'im Auftrag', 'Der Auftrag ist dokumentiert.'])
+            await expect(inspector).toContainText(field);
         await page.evaluate(() => window.finalizeReview());
         await expect(inspector).toContainText('Der freigegebene Bericht dokumentiert die Bewertung.');
         await expect(inspector).not.toContainText('Vorläufiges Analyseergebnis');
@@ -3930,6 +3981,28 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720}, 
         } finally { await finish(page); }
     });
 }
+
+test('wide button labels keep the refine action and live diagram in view with the editor on a short screen', async () => {
+    const page = await liveWritingPage({width: 390, height: 450});
+    try {
+        // A wider system font can push the action onto an extra row. Recreate
+        // that pressure even on runners without the same fonts installed.
+        await page.addStyleTag({content: '.analysis-preview-controls .btn { letter-spacing: .1em; }'});
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Das Gremium erstellt den Bewertungsbericht.');
+        await page.locator('#analysisPreviewGraph .impact-map-node').first().waitFor();
+        await page.locator('#analysisPreview .analysis-preview-input-link').press('Enter');
+        await expect(page.locator('#businessText')).toBeFocused();
+        const layout = await page.evaluate(measureWritingViewport);
+        assert.equal(layout.overflow, 0);
+        assert.equal(layout.input.visibleH, layout.input.h);
+        assert.equal(layout.canvas.visibleH, layout.canvas.h);
+        const action = page.locator('#analysisPreviewRefine');
+        await expect(action).toBeInViewport({ratio: 1});
+        assert.equal((await action.boundingBox()).y, (await page.locator('#analysisPreviewGraphButton').boundingBox()).y);
+        assert.ok(await action.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight));
+    } finally { await finish(page); }
+});
 
 test('a visual-viewport-only keyboard leaves the focused requirement and a readable diagram visible', async () => {
     const page = await liveWritingPage({width: 390, height: 844});

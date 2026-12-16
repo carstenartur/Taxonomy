@@ -74,7 +74,28 @@ The existing distributed machinery still persists prerequisite root tasks, but c
 
 The operation monitor can carry a display-only `relationProgress.review` for the admitted candidate review. It contains source assessments and verified directed findings. It omits whole entries beyond 32 KiB per section and sets `truncated`. The current operation owns this projection. A final report replaces the interim evidence and can contain additional findings. The UI intersects both endpoints with the visible candidates. Incoming findings reverse the graph direction while keeping evidence bound to its original participant. The preview does not save these intermediate changes.
 
-Hybrid search opens the same graph on demand. A direct hit keeps its reference catalogue rank even when another hit also points to it. `GET /api/relations/neighbors` accepts up to five repeated `code` parameters, returns up to 256 incident relationships and signals truncation. Subsequent requests pin the first verified commit. A missing, stale or mixed projection clears all indirect hits. The reader can inspect provenance and decision references even when the projection contains no explanatory text.
+Hybrid search keeps the original rank when another hit also points to a direct hit. The shared `RelationNeighborhood` contract accepts one to five search hits and returns at most 256 links. It reads one extra record to flag truncation. An unavailable or inconsistent source clears indirect hits.
+
+- `GET /api/relations/neighbors` checks the Git branch before and after the read. An aggregate validates the checkpoint count and row integrity across the branch. Only the selected neighbourhood is materialized in Java. All subsequent requests pin the first verified commit.
+- `GET /api/relations/workspace-neighbors` takes the exact semantic revision. It uses the admission path, retained catalogue, project overrides and profile restrictions of the live preview. Batches must agree on the repository, workspace, branch, revision, model hash and catalogue. A shared Git parent alone cannot identify a draft.
+
+The inspector uses the same indexed catalogue conditions and applicability records in interim and completed reviews. Keep both language variants in the same order. A relationship may qualify for the conditions view through these records alone. The 32 KiB relationship budget includes the checks, references and quotes.
+
+### Extending a graph view
+
+Use `TaxonomyPreviewModel.create` for catalogue candidates or `fromRankedHits` for a search list. Each returns immutable elements and directed relationships. Use `edgeKey` for deduplication and `hitKind` for classification. The latter distinguishes a scoreless direct hit from a neighbour.
+
+The built-in profiles are `live`, `hybrid`, `analysis` and `explorer`. For another candidate source, pass a profile created by `TaxonomyImpactMap.candidateProfile`. This example displays a reference code as an additional reason.
+
+```javascript
+const profile = TaxonomyImpactMap.candidateProfile({
+    reasons: node => [[referenceLabel, node.id]]
+});
+const view = TaxonomyArchitecturePreview.graph(host, {profile});
+view.present(model, {sourceKey: revisionKey, fitIfUnchanged: true});
+```
+
+Keep the same view while results arrive. A change to the source key resets the camera and selection. Call `view.destroy()` when leaving the surface. The shared `fragments` view accepts a target and an optional source-selection callback so that read-only pages can render the same workflow evidence.
 
 ## Recorded relationships and limits
 

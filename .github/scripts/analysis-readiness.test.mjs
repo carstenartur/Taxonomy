@@ -8,6 +8,78 @@ import { webcrypto } from 'node:crypto';
 const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js', import.meta.url), 'utf8');
 const recoverySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
 const candidateEvidenceSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
+
+test('standalone architecture projection filters the graph and preserves the saved evidence and titles', () => {
+    const window = {TaxonomyState:{}};
+    vm.runInNewContext(source, {window, TaxonomyI18n:{t:key => key}, TaxonomyUtils:{escapeHtml:String}});
+    const view = Object.freeze({candidateReview:true, includedElements:Object.freeze([
+        Object.freeze({nodeCode:'IP-1', title:'Result', taxonomySheet:'IP', catalogueTitles:{en:'Result', de:'Ergebnis'}, relevance:0}),
+        Object.freeze({nodeCode:'BP-2', title:'My process', taxonomySheet:'BP', catalogueTitles:{en:'Process', de:'Prozess'},
+            relevance:0, scoreDetail:{rawScore:0, effectiveRelevance:0}}),
+        {nodeCode:'BP-3', taxonomySheet:'BP'}
+    ]), includedRelationships:Object.freeze([
+        Object.freeze({sourceCode:'BP-2', targetCode:'IP-1', origin:'FRAGMENT_PROPOSAL', presenceReason:'Document', derivationReason:'Use it'}),
+        {sourceCode:'BP-2', targetCode:'BP-3'}
+    ]), anchors:[{nodeCode:'BP-2'},{nodeCode:'BP-3'}]});
+    const project = window.TaxonomyScoring.projectArchitecture;
+    const result = project(view, {visibleCodes:new Set(['IP-1','BP-2']), german:true});
+    assert.deepEqual(Array.from(result.layers, layer => layer.sheet), ['BP','IP']);
+    assert.deepEqual(Array.from(result.anchors, anchor => anchor.nodeCode), ['BP-2']);
+    assert.equal(result.byCode.get('IP-1').title, 'Ergebnis');
+    assert.equal(result.byCode.get('IP-1').originalTitle, 'Result');
+    assert.equal(result.byCode.get('BP-2').title, 'My process');
+    assert.equal(result.byCode.get('IP-1').relevanceUnrecorded, true);
+    assert.equal(result.byCode.get('BP-2').relevanceUnrecorded, false);
+    assert.equal(result.relationships.length, 1);
+    assert.equal(result.relationships[0].includedBecause, 'Document · Use it');
+    assert.equal(result.relationships[0].relevanceUnrecorded, true);
+    const full = project(view);
+    assert.equal(full.elements[0].title, 'Result');
+    assert.equal(full.relationships.length, 2);
+});
+
+test('portfolio and live review accept each Java candidate policy with exactly the supported route suffix', () => {
+    const window = {};
+    vm.runInNewContext(candidateEvidenceSource, {window});
+    const {isReviewPolicy, isCandidate, projectCandidates} = window.TaxonomyCandidateEvidence;
+    const dto = name => readFileSync(new URL('../../taxonomy-domain/src/main/java/com/taxonomy/dto/' + name + '.java', import.meta.url), 'utf8');
+    const policies = Array.from(dto('CandidateCohort').matchAll(/String\s+\w+\s*=\s*"(candidate-review-[^"]+)"/g), match => match[1]);
+    const suffix = '/' + dto('CandidateRetrievalPlan').match(/COMPLETE_PREPARED_ROUTES\s*=\s*"([^"]+)"/)[1];
+    assert.ok(policies.length > 0);
+    for (const base of policies) {
+        for (const policy of [base, base + suffix]) {
+            const report = {policy, sources:[]};
+            assert.equal(isReviewPolicy(policy), true, policy);
+            assert.equal(isCandidate({architectureView:{relationSearchReport:report}}), true);
+            assert.equal(projectCandidates([], report, String).reviewedCount, 0);
+            assert.equal(isCandidate({relationSearchReport:null, architectureView:{relationSearchReport:report}}), false);
+        }
+        assert.equal(isReviewPolicy(base + suffix + suffix), false);
+    }
+    for (const policy of [null, 1, 'candidate-review-v999', 'candidate-review-v1/unknown', 'hierarchical']) {
+        assert.equal(isReviewPolicy(policy), false);
+        assert.equal(projectCandidates([], {policy, sources:[]}, String), null);
+    }
+});
+
+test('review projection limits evidence and counts to the displayed candidates without numeric inference', () => {
+    const window = {};
+    vm.runInNewContext(candidateEvidenceSource, {window});
+    const nodes = ['parent','open','yes','no','pending'].map(code => ({code, architectureCandidate:code !== 'parent', score:98}));
+    const report = {policy:'candidate-review-v1', sources:[
+        {node:{id:'parent'}, rationale:'No contribution'}, {node:{id:'elsewhere'}, rationale:'Out of scope'},
+        {node:{id:'open'}, question:'Who signs?', contributions:[{text:'Draft'}]},
+        {node:{id:'yes'}, rationale:'Confirmed', contributions:[{text:'Approved', quote:'order'}]},
+        {node:{id:'no'}, rationale:'Not required'}]};
+    const {assessments, reviewedCount} = window.TaxonomyCandidateEvidence.projectCandidates(nodes, report, state => 'label-' + state);
+    assert.equal(reviewedCount, 3);
+    assert.deepEqual(Object.keys(assessments), ['open','yes','no','pending']);
+    assert.deepEqual(Object.values(assessments).map(row => row.state), ['QUESTIONED','SUPPORTED','REJECTED','UNREVIEWED']);
+    assert.equal(assessments.open.label,'label-QUESTIONED');
+    assert.equal(assessments.yes.contributions[0].quote,'order');
+    assert.equal(assessments.pending.relevance,undefined);
+});
+
 function fixture(options = {}) {
     const statuses = [], calls = [], observations = [], renders = [], order = [], progressActions = [];
     const recoveryUi = { opened: false, openCount: 0, message: '',

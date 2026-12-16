@@ -210,3 +210,38 @@ test('branch shares sum direct candidate weight once and switch to recorded cont
     assert.equal(reviewed.includedElements.find(node=>node.nodeCode==='UA-1').localMatchScore,81);
     assert.equal(api.previewShares(api.withAssessments(reviewed,{})).kind,'local');
 });
+
+test('ranked and live sources share directional identity and a related direct hit retains its rank',()=>{
+    const {api,data,options}=fixture();
+    const [edge]=data.relationships;
+    const hybrid=api.fromRankedHits([{code:'UA-1', nameEn:'Records'},{code:'CR-1'}],[edge],data.nodes,options);
+    const live=api.create(data,options);
+    assert.equal(hybrid.includedRelationships[0].id,live.includedRelationships[0].id);
+    assert.notEqual(api.edgeKey(edge),api.edgeKey({...edge,bidirectional:true}));
+    assert.notEqual(api.edgeKey(edge),api.edgeKey({...edge,sourceCode:edge.targetCode,targetCode:edge.sourceCode}));
+    assert.equal(api.hitKind(hybrid.includedElements[1]),'direct');
+    assert.equal(hybrid.includedElements[1].searchRank,2);
+    assert.equal(hybrid.includedElements[1].title,'Archiv');
+    assert.equal(hybrid.includedElements[1].localMatchScore,null);
+    assert.equal(data.nodes[1].searchRank,undefined);
+});
+
+test('catalogue-only conditions retain their quotes and preparation in provisional and final views',()=>{
+    const {api,data,options}=fixture();
+    const model=api.create({nodes:data.nodes},options);
+    const origin={hypothesis:{id:'hyp-1',preparationId:'prep-7',conditions:['Explicit consent']},
+        applicability:[{conditionIndex:0,disposition:'SATISFIED',requirementQuote:'I consent',rationale:'Recorded in writing'}]};
+    const edge={contribution:{source:{id:'CR-1'}},target:{id:'UA-1'},direction:'INCOMING',type:'USES',
+        evidence:{targetId:'UA-1',outcome:'VERIFIED',preparedEvidence:[origin]}};
+    for (const provisional of [true,false]) {
+        const view=api.withAssessments(model,{},[edge],provisional);
+        const [related]=api.perspective(view,'conditions').includedRelationships;
+        const [review]=related.previewEvidence;
+        assert.equal(review.provisional,provisional);
+        assert.deepEqual(Array.from(api.preparedRows(review,key=>key),row=>row[1]),
+            ['hyp-1','prep-7','Explicit consent','ui.enum.SATISFIED','I consent','Recorded in writing']);
+        assert.equal(Object.isFrozen(origin.applicability),false);
+    }
+    origin.hypothesis.targetCode='elsewhere';
+    assert.equal(api.perspective(api.withAssessments(model,{},[edge]),'conditions').includedRelationships.length,0);
+});

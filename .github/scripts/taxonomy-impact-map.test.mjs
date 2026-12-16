@@ -462,7 +462,8 @@ function mountUi(input) {
   document.exitFullscreen = () => { document.fullscreenElement = null; document.fire('fullscreenchange'); };
   document.dispatchEvent = event => { document.events.push(event); document.fire(event.type, event); };
   const container = new UiElement('div'), controllers = [], graphSelections = [], graphOpens = [];
-  const loaded = loadApi({document, withPreviewModel: input?.options?.preview, configure(window) {
+  const withPreviewModel = input?.candidatePolicy || input?.options?.preview || ['live', 'hybrid'].includes(input?.options?.profile);
+  const loaded = loadApi({document, withPreviewModel, configure(window) {
     if (input?.messages) window.TaxonomyI18n.t = (key, ...values) => values.reduce(
       (text, value, index) => text.replaceAll('{' + index + '}', String(value)), input.messages.get(key) || key);
     window.d3 = {}; // Any adapter-owned D3 call would fail this boundary test.
@@ -502,7 +503,8 @@ function mountUi(input) {
   const nodes = input?.nodes || ['A', 'B', 'C'].map(id => ({nodeCode: id, title: `Evidence ${id}`, taxonomySheet: 'CP', relevance: 0.9,
     includedBecause: `Evidence for ${id}`}));
   const edges = input?.edges || [{sourceCode: 'A', targetCode: 'B', relationType: 'SUPPORTS', derivationReason: 'Retained reason'}];
-  const result = loaded.api.render(container, nodes, edges, input?.options || {anchorCodes: ['A', 'B', 'C']});
+  const options = input?.candidatePolicy ? {profile:loaded.api.candidateProfile(input.candidatePolicy)} : input?.options;
+  const result = loaded.api.render(container, nodes, edges, options || {anchorCodes: ['A', 'B', 'C']});
   function button(label) {
     return container.descendants().find(element => element.tagName === 'button'
       && (element.getAttribute('aria-label') === label || element.textContent === label));
@@ -778,6 +780,79 @@ for (const [locale, suffix, caption] of [['en', '', 'is realized by'], ['de', '_
     assert.ok(edge.ariaLabel.includes(caption), edge.ariaLabel);
   });
 }
+
+test('the accessible name of a recorded edge stays stable when its explanation arrives', () => {
+  const link = { ...previewFixture.edges[0], bidirectional: false, previewEvidence: [{kind:'RECORDED'}] };
+  const h = mountUi({...previewFixture, options: {profile:'live'}, edges:[link]});
+  const name = 'SUPPORTS from A to B, Recorded relationships';
+  h.controller.emit({...h.controller.getState(), selectedNodeId: 'A'});
+  const item = () => h.container.querySelector('.impact-map-related-item');
+  assert.equal(item().getAttribute('aria-label'), name);
+  h.result.update(h.nodes, [{...link, previewEvidence:[{kind:'RECORDED', rationale:'Needed for acceptance.'}]}]);
+  const edge = h.controller.getModel().edges[0];
+  assert.equal(edge.ariaLabel, name);
+  assert.equal(item().getAttribute('aria-label'), name);
+  assert.equal(item().getAttribute('aria-description'), 'Needed for acceptance.');
+  assert.equal(edge.ariaDescription, 'Needed for acceptance.');
+  assert.match(edge.tooltip, /Needed for acceptance/);
+});
+
+test('the hybrid profile displays search ranks without inventing review status or scores', () => {
+  const h = mountUi({...previewFixture, options: {profile:'hybrid'}, nodes: [
+    {nodeCode:'A', title:'First', searchRank:1, retrievalProvenance:'DIRECT'},
+    {nodeCode:'B', title:'Second', retrievalProvenance:'RECORDED_RELATION'}
+  ]});
+  const [a,b] = h.controller.getModel().nodes;
+  assert.equal(a.score, '#1');
+  assert.equal(a.meta, 'Direct');
+  assert.equal(b.meta, 'Indirect');
+  assert.match(a.ariaLabel, /Search rank 1/);
+  assert.doesNotMatch(a.ariaLabel, /Unreviewed|\/100/);
+  h.controller.emit({...h.controller.getState(), selectedNodeId:'A'});
+  assert.doesNotMatch(h.container.querySelector('.impact-map-details').textContent, /Assessment|Unreviewed/);
+  assert.deepEqual(h.graphSelections, []);
+});
+
+test('a caller can supply its own candidate assessment and reasons without a renderer mode', () => {
+  const policy = {
+    assessment: node => 'Source ' + node.id,
+    reasons: node => [['Imported from', node.previewNode.reference]]
+  };
+  const h = mountUi({candidatePolicy: policy, edges:[], nodes:[
+    {nodeCode:'A', title:'External service', retrievalProvenance:'DIRECT', reference:'Catalogue 3'}
+  ]});
+  policy.reasons = () => [];
+  const card = h.controller.getModel().nodes[0];
+  assert.equal(card.meta, 'Direct · Source A');
+  assert.match(card.tooltip, /Catalogue 3/);
+  h.controller.emit({...h.controller.getState(), selectedNodeId:'A'});
+  const details = h.container.querySelector('.impact-map-details').textContent;
+  assert.match(details, /Source A/);
+  assert.match(details, /Imported fromCatalogue 3/);
+  assert.throws(() => h.api.candidateProfile({}), /candidate reasons/);
+  assert.throws(() => h.api.normalizeNodes([], {profile:'not-a-profile'}), /Unknown impact-map profile/);
+});
+
+test('automatic fitting on expansion respects user control, selection and focus', () => {
+  const h = mountUi({...previewFixture, options:{profile:'hybrid'}});
+  const diagram = h.controller;
+  const auto = () => h.result.update(h.nodes, h.edges, {fitIfUnchanged:true});
+  const fits = () => diagram.calls.filter(([cmd]) => cmd === 'fit').length;
+  auto();
+  assert.equal(fits(), 2);
+  for (const state of [{selectedNodeId:'A'}, {selectedEdgeId:'stable-ab'}, {mode:'focus'}, {searchQuery:'A'}]) {
+    diagram.emit({...diagram.getState(), selectedNodeId:null, selectedEdgeId:null, mode:'overview', ...state});
+    auto();
+    assert.equal(fits(), 2);
+  }
+  diagram.emit({...diagram.getState(), searchQuery:''});
+  diagram.options.onFitState('user-controlled', 1.5);
+  auto();
+  assert.equal(fits(), 2);
+  diagram.options.onFitState('complete', 1);
+  auto();
+  assert.equal(fits(), 3);
+});
 
 test('preview edge inspector exposes both kinds of literal evidence and explicit direction', () => {
   const h = mountUi(previewFixture), diagram = h.controller;

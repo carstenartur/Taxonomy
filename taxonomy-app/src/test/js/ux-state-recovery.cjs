@@ -2,12 +2,12 @@ const canonicalFixture = require('../../../../.github/scripts/canonical-api-fixt
 const {test, afterEach} = require('node:test');
 afterEach(() => canonicalFixture.dispose());
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
+const {readFileSync, readdirSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const resources = path.resolve(__dirname, '../../main/resources');
 const source = name => (name === 'core/taxonomy-analysis-preview.js'
-    ? readFileSync(path.join(resources, 'static/js/core/taxonomy-preview-model.js'), 'utf8') + '\n' : '')
+    ? source('shared/architecture-preview.js') + '\n' + source('portfolio/candidate-review-evidence.js') + '\n' + source('core/taxonomy-preview-model.js') + '\n' : '')
     + readFileSync(path.join(resources, 'static/js', name), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject}; }
@@ -2337,7 +2337,7 @@ test('Explorer forwards direction and evidence while diagram and table switches 
     await tick();
     assert.equal(renders.length, 1);
     assert.equal(renders[0].container, graph);
-    assert.equal(renders[0].options.explorer, true);
+    assert.equal(renders[0].options.profile, 'explorer');
     assert.equal(renders[0].options.active, true);
     assert.equal(renders[0].options.originCode, 'BP-1040');
     assert.deepEqual(JSON.parse(JSON.stringify(renders[0].nodes)), [node,
@@ -3145,6 +3145,29 @@ function livePreviewFixture(withGraph = false, locale = 'de') {
         fireWindow: async name => { for (const fn of events.get(name) || []) await fn(); }};
 }
 
+test('each fragment edition links only to files published up to that edition', async () => {
+    const f = livePreviewFixture();
+    f.element('input','analysisArchitectureFragments').checked = true;
+    const panel = f.element('div','analysisPreviewFragments');
+    const root = path.join(resources,'static/architecture-fragments');
+    const links = new Map(), expected = [], matches = [];
+    for (const version of readdirSync(root).sort((a,b) => a.localeCompare(b,'en',{numeric:true}))) {
+        for (const file of readdirSync(path.join(root,version)).filter(name => name.endsWith('.xml'))) {
+            links.set(file.slice(0,-4), '/architecture-fragments/' + version + '/' + file);
+        }
+        for (const [id, href] of links) {
+            matches.push({version, id, status:'SUGGESTED'});
+            expected.push(href);
+        }
+    }
+    assert.ok(expected.length > 0);
+    matches.push({version:'c3-fragments-v7', id:'../outside', status:'SUGGESTED'},
+        {version:'c3-fragments-v999', id:'APPLICATION_DECISION', status:'SUGGESTED'});
+    await f.enable('Published architecture');
+    await f.resolve(f.requests[0], {...f.data, architectureFragments:matches});
+    assert.deepEqual(panel.querySelectorAll('a').map(link => link.href), expected);
+});
+
 test('live affected requirements only opens a published checkpoint, even when drafts have the same parent', async () => {
     for (const publishedCheckpoint of [false, undefined, true]) {
         const f = livePreviewFixture();
@@ -3201,7 +3224,7 @@ test('live architecture views share admitted candidates and preserve their own g
     const f=livePreviewFixture(true);
     await f.enable('Initial');await f.resolve(f.requests[0]);
     assert.equal(f.graphs.length,1);const graph=f.graphs[0];
-    assert.equal(graph.options.preview,true);
+    assert.equal(graph.options.profile,'live');
     assert.deepEqual(Array.from(graph.nodes,n=>n.nodeCode),['BP-1','BP-2']);
     assert.equal(graph.nodes[1].localMatchScore,null);
     assert.equal(graph.edges[0].previewEvidence[0].kind,'PREPARED');
@@ -3221,6 +3244,17 @@ test('live architecture views share admitted candidates and preserve their own g
     f.selected.source={...f.selected.source,branch:'other'};
     await f.document.fire('taxonomy:repository-context-changed');
     assert.equal(graph.destroyed,true);assert.equal(f.el('Graph').children.length,0);
+});
+
+test('an explicitly direct hit without a local score is direct in both the summary and the graph', async () => {
+    const f = livePreviewFixture(true);
+    Object.assign(f.data.nodes[1], {score:null, retrievalProvenance:'DIRECT', searchRank:2});
+    await f.enable('Ranked match'); await f.resolve(f.requests[0]);
+    assert.match(f.el('Status').textContent, /directMatches 1/);
+    assert.doesNotMatch(f.el('Status').textContent, /otherSuggestions/);
+    const node = f.graphs[0].nodes[0];
+    assert.equal(node.localMatchScore,null);
+    assert.equal(f.window.TaxonomyPreviewModel.hitKind(node),'direct');
 });
 
 test('legacy scores count as direct hits while missing origins and relationship data remain unspecified', async () => {
