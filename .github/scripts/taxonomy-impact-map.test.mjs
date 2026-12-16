@@ -681,7 +681,10 @@ test('preview cards, tooltips, accessibility labels and inspector keep unknown s
   assert.equal(c.score, '0/100');
   assert.match(c.tooltip, /Assessed relevance 0\/100/);
   assert.equal(b.score, '—');
-  assert.equal(b.meta, 'Unreviewed');
+  assert.equal(b.meta, 'Indirect · Unreviewed');
+  assert.equal(a.meta, 'Direct · Assessed relevance 74/100');
+  assert.match(b.className, /is-indirect/);
+  assert.match(b.ariaLabel, /Indirect/);
   for (const text of [b.tooltip, b.ariaLabel]) {
     assert.match(text, /prepared relationship.*no local match score/i);
     assert.match(text, /Unreviewed/);

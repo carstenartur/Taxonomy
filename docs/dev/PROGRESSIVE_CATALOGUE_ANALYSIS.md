@@ -6,7 +6,7 @@ Administrators can also [prepare additional evidence-backed catalogue relationsh
 
 ## Using the preview
 
-Enable **Live preview while typing** below the primary analysis commands in the Analyze page, select the required sub-taxonomies, and enter the requirement. Opening **Preview changes to the requirement** enables the same mode; closing it or switching the control off stops the preview. The mode is off by default.
+Enable **Live preview while typing** below the primary analysis commands in the Analyze page, select the required sub-taxonomies, and enter the requirement. Opening **Live architecture** enables the same mode; closing it or switching the control off stops the preview. The mode is off by default.
 
 Choose **Tree**, **Graph** or **Layers** to inspect the same provisional model. Graph is the initial view; Layers remains available if the diagram runtime is unavailable. Switching views does not issue another analysis request. Tree includes unscored ancestor paths. Graph and Layers contain substantive component candidates; the graph shows recorded and prepared typed relationships between those candidates.
 
@@ -20,7 +20,7 @@ An immutable, source-bound projection drives all three views. Hidden graph updat
 
 Typing uses the local catalogue preview and does not invoke a generative model. Its response time still depends on source readiness, optional embedding inference and transport. Opening an empty preview starts preparation before the first requirement is submitted.
 
-Select a generative provider for **Run detailed analysis for this version**. The optional **Automatically refine after a pause** control is unchecked by default. When enabled, it waits 1.5 seconds after a successful current preview and checks provider availability before starting. An embedding-only `LOCAL_ONNX` provider cannot perform this review. A configured vLLM endpoint can use the existing `CUSTOM_OPENAI` transport.
+Select a generative provider for **Refine architecture**. The optional **Automatically refine after a pause** control is unchecked by default. When enabled, it waits 1.5 seconds after a successful current preview and checks provider availability before starting. An embedding-only `LOCAL_ONNX` provider cannot perform this review. A configured vLLM endpoint can use the existing `CUSTOM_OPENAI` transport.
 
 Changing text or selection invalidates the preview-owned operation. An unchanged generated candidate result can be replaced by a later opted-in review; manually edited scores, reasons, and node assessments remain protected. Imported results without a matching saved execution do not authorize replacement.
 
@@ -69,6 +69,12 @@ Historical detailed results use policy `candidate-review-v1`:
 `TAXONOMIES_ONLY` reviews source contributions without scheduling relationship-target work. `FULL` routes the admitted substantive target candidates through the existing relationship proposal and verification protocol. Selected-root limits apply to result trees, target grants, cancellation, and resumed results. Changing the root selection requires a new candidate review. An explicit source-only to FULL extension retains settled contributions and only reoffers the unresolved original subset.
 
 The existing distributed machinery still persists prerequisite root tasks, but candidate mode avoids provider calls for hierarchical scoring. Existing cancellation, prompt budgets, checkpoint validation, and provider concurrency controls remain in force.
+
+## Live review evidence and hybrid search
+
+The operation monitor can carry a display-only `relationProgress.review` for the admitted candidate review. It contains source assessments and verified directed findings. It omits whole entries beyond 32 KiB per section and sets `truncated`. The current operation owns this projection. A final report replaces the interim evidence and can contain additional findings. The UI intersects both endpoints with the visible candidates. Incoming findings reverse the graph direction while keeping evidence bound to its original participant. The preview does not save these intermediate changes.
+
+Hybrid search opens the same graph on demand. A direct hit keeps its reference catalogue rank even when another hit also points to it. `GET /api/relations/neighbors` accepts up to five repeated `code` parameters, returns up to 256 incident relationships and signals truncation. Subsequent requests pin the first verified commit. A missing, stale or mixed projection clears all indirect hits. The reader can inspect provenance and decision references even when the projection contains no explanatory text.
 
 ## Recorded relationships and limits
 

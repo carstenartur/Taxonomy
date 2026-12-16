@@ -1243,6 +1243,8 @@
                     ? snapshot.omittedCalls + text(' ältere Diagnoseeinträge in dieser Ansicht ausgeblendet.', ' older diagnostic entries omitted from this view.') : '')
                     + (snapshot.scoresTruncated ? text(' Live-Bewertungen gekürzt; das Endergebnis bleibt vollständig.',
                         ' Live score preview truncated; the final result remains complete.') : '')
+                    + (snapshot.relationProgress?.review?.truncated ? text(' Weitere Begründungen für Elemente und Beziehungen folgen im Ergebnis.',
+                        ' Further explanations for elements and relationships follow in the result.') : '')
                     + (snapshot.reasonsTruncated ? text(' Weitere gespeicherte Begründungen sind im Endergebnis enthalten.',
                         ' Additional saved explanations are included in the final result.') : '');
             }

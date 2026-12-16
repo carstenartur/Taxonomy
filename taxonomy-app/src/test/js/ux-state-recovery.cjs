@@ -4052,6 +4052,104 @@ test('one live element requests a pinned LLM explanation in the selected languag
     assert.equal(f.graphs[0].nodes[0].llmExplanation,null);
 });
 
+function liveCandidateReport() {
+    const part = {source:{id:'BP-1'},text:'Archive the record',quote:'record',condition:'When accepted'};
+    const edge = {contribution:part,target:{id:'BP-2'},direction:'OUTGOING',type:'USES',evidence:{
+        targetId:'BP-2',outcome:'VERIFIED',quote:'authenticate',contribution:'User identity',condition:'If signed',
+        necessity:'OPTIONAL',rationale:'Verify the signer <verbatim>'}};
+    return {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+        {node:{id:'BP-1'},contributions:[part],rationale:'Draft finding'},
+        {node:{id:'BP-2'},contributions:[],question:'Who is the signer?'}],result:{edges:[edge,
+            {...edge,direction:'INCOMING'}, {...edge,type:'OTHER',evidence:{...edge.evidence,outcome:'MATCH'}},
+            {...edge,type:'MISMATCH',evidence:{...edge.evidence,targetId:'BP-3'}},
+            {...edge,target:{id:'BP-3'},evidence:{...edge.evidence,targetId:'BP-3'}},
+            {...edge,direction:'UNKNOWN'}]}};
+}
+
+test('the visible draft receives scoped candidate reviews and directed findings before the final report replaces them',async()=>{
+    const f=livePreviewFixture(true);
+    f.window.TaxonomyState={};
+    await f.enable('Please authenticate the record'); await f.resolve(f.requests[0]);
+    const graph=f.graphs[0], original=graph.edges[0].id;
+    const disclosure=f.el('Components').querySelector('details');
+    disclosure.open=true; await disclosure.fire('toggle');
+    await f.window.TaxonomyAnalysisPreview.prepareAndRefine();
+    assert.equal(f.requests.length,1,'an admitted visible draft needs no new retrieval');
+    const job=f.jobs[0].owner;
+    assert.equal(job.expectedScope.repositoryId,'repo');
+    assert.equal(job.expectedScope.branch,'draft');
+    const draft=liveCandidateReport();
+    const update={status:'IN_PROGRESS',relationSearchReport:draft,sequence:5};
+    job.present('wrong-run',update);
+    assert.equal(graph.updates,0);
+    job.present('run-1',update);
+    assert.equal(f.graphs.length,1);
+    assert.equal(graph.nodes[0].reviewProvisional,true);
+    assert.equal(graph.nodes[1].assessmentState,'QUESTIONED');
+    assert.match(f.textOf(disclosure),/Draft finding/);
+    assert.match(f.textOf(f.el('Tree')),/reviewProvisional.*reviewSupported/);
+    assert.equal(graph.edges.length,2,'only verified, in-scope, known directions, matching target evidence');
+    const [existing,incoming]=graph.edges;
+    assert.equal(existing.id,original);
+    assert.deepEqual(Array.from(existing.previewEvidence,item=>item.kind),['PREPARED','REVIEWED']);
+    const proof=existing.previewEvidence[1];
+    assert.equal(proof.provisional,true);
+    assert.equal(proof.rationale,'Verify the signer <verbatim>');
+    assert.equal(proof.necessity,'OPTIONAL');
+    assert.deepEqual(Array.from(proof.conditions),['When accepted','If signed']);
+    assert.equal(incoming.sourceCode,'BP-2');
+    assert.equal(incoming.targetCode,'BP-1');
+    assert.equal(f.window.TaxonomyState.currentRelationSearchReport,undefined);
+    assert.equal(f.el('Decision').hidden,true);
+    const changes=graph.updates;
+    const counts=f.el('Refinement').textContent;
+    assert.match(counts,/runningReview/);
+    job.present('run-1',{...update,sequence:6});
+    job.present('run-1',{...update,sequence:4,relationSearchReport:null});
+    assert.equal(f.el('Refinement').textContent,counts);
+    assert.equal(graph.updates,changes,'unchanged and out-of-order observations preserve the visible evidence');
+    const report=liveCandidateReport();
+    report.sources[0].rationale='Final finding';
+    report.result.edges=[report.result.edges[0]];
+    f.window.TaxonomyState.currentRelationSearchReport=report;
+    job.present('run-1',{status:'PARTIAL',relationSearchReport:report});
+    job.present('run-1',{...update,sequence:7});
+    assert.equal(graph.nodes[0].reviewProvisional,false);
+    assert.doesNotMatch(f.textOf(f.el('Tree')),/reviewProvisional/);
+    assert.match(f.textOf(disclosure),/Final finding/);
+    assert.equal(graph.edges.length,1);
+    assert.equal(graph.edges[0].previewEvidence[1].provisional,false);
+    assert.equal(graph.edges[0].id,original);
+    assert.equal(f.el('Decision').hidden,false);
+});
+
+for (const end of ['edit','branch','rejected','retainLocalEvidence','cancelled']) {
+    test('a provisional verified edge without source rows is withdrawn on '+end,async()=>{
+        const f=livePreviewFixture(true);
+        f.window.TaxonomyState={};
+        await f.enable('Please authenticate the record'); await f.resolve(f.requests[0]);
+        await f.el('Refine').click();
+        const job=f.jobs[0].owner, graph=f.graphs[0];
+        const report={...liveCandidateReport(),sources:[],truncated:true};
+        const update={status:'IN_PROGRESS',relationSearchReport:report};
+        job.present('run-1',update);
+        assert.equal(graph.edges.length,2);
+        if (end==='edit') await f.type('New request');
+        else if (end==='branch') {
+            f.selected.source.branch='main';
+            await f.document.fire('taxonomy:architecture-scope-changed');
+            assert.ok(graph.destroyed);
+            assert.equal(job.current(),false);
+            return;
+        }
+        else if (end==='cancelled') job.present('run-1',{status:'CANCELLED',relationSearchReport:report});
+        else job[end]();
+        job.present('run-1',update);
+        assert.equal(graph.edges.length,1);
+        assert.deepEqual(Array.from(graph.edges[0].previewEvidence,item=>item.kind),['PREPARED']);
+    });
+}
+
 test('the main candidate action waits for a current preview and retains the existing replacement guard', async () => {
     const f = livePreviewFixture();
     f.window.TaxonomyState = {};

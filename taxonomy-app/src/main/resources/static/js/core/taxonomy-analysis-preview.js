@@ -65,10 +65,14 @@
     const localScore = value => t('localScore', window.TaxonomyPreviewModel.formatLocalScore(value, decimal));
     const unreviewed = node => node.architectureCandidate === true ? t('reviewUnassessed') : '';
 
-    function assessmentLabel(node, span = element('span', '', 'analysis-preview-assessed d-inline-block ms-2')) {
-        const assessed = node.architectureCandidate && previewModel?.includedElements.find(item => item.nodeCode === node.code);
-        span.textContent = assessed?.assessmentLabel || (assessed?.assessedRelevance != null
+    function assessmentLabelText(node, span, assessed = node.architectureCandidate && previewModel?.includedElements.find(item => item.nodeCode === node.code)) {
+        const label = assessed?.assessmentLabel || (assessed?.assessedRelevance != null
             ? t('assessed', decimal.format(assessed.assessedRelevance * 100)) : unreviewed(node));
+        span.textContent = assessed?.reviewProvisional ? t('reviewProvisional', label) : label;
+    }
+
+    function assessmentLabel(node, span = element('span', '', 'analysis-preview-assessed d-inline-block ms-2')) {
+        assessmentLabelText(node, span);
         if (!assessedLabels.has(node.code)) assessedLabels.set(node.code, []);
         assessedLabels.get(node.code).push(span);
         return span;
@@ -363,6 +367,14 @@
         else parent.append(child);
     }
 
+    function matchCaption(node) {
+        const kind = window.TaxonomyPreviewModel.hitKind(node);
+        const description = node.retrievalProvenance === 'PREPARED_RELATION' ? t('preparedOrigin')
+            : node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT' ? t('fragments.origin')
+            : node.score == null ? '' : localScore(node.score);
+        return [kind && t('hit.' + kind), description].filter(Boolean).join(' · ');
+    }
+
     function componentLayout(nodes, byCode, source) {
         if (!components) return;
         const groups = new Map();
@@ -409,8 +421,7 @@
                     card.row.append(card.reasons);
                     group.cards.set(node.code,card);
                 }
-                card.local.textContent = node.retrievalProvenance === 'PREPARED_RELATION'
-                    ? t('preparedOrigin') : node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT' ? t('fragments.origin') : node.score == null ? '' : localScore(node.score);
+                card.local.textContent = matchCaption(node);
                 assessmentLabel(node, card.assessed);
                 responsibility(node,card.responsibility);
                 nodeReasons(node.code, card.reasons);
@@ -515,7 +526,8 @@
             for (const span of assessedLabels.get(node.code) || []) span.textContent = unreviewed(node);
         }
         assessedLabels.clear();
-        if (hadExplanation || previewModel?.includedElements.some(node => node.assessmentState !== 'UNREVIEWED')) {
+        if (hadExplanation || previewModel?.includedElements.some(node => node.assessmentState !== 'UNREVIEWED')
+            || previewModel?.includedRelationships.some(edge => edge.previewEvidence.some(item => item.kind === 'REVIEWED'))) {
             previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, {});
             if (question?.value && question.value !== 'overview') renderProjection();
             else presentArchitecture();
@@ -632,15 +644,34 @@
         attemptedBasis = basis;
         const source = confirmed, selected = basis, entity = currentEntity(), lifetime = new AbortController();
         const candidates = source.nodes;
+        const scope = window.TaxonomyArchitectureWorkflow.getScope();
+        let lastSequence = -1, lastReview;
+        function applyReview(assessments, report, provisional) {
+            if (!previewModel) return;
+            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments, report?.result?.edges, provisional);
+            const assessed = new Map(previewModel.includedElements.map(item => [item.nodeCode,item]));
+            for (const node of candidates) {
+                for (const span of assessedLabels.get(node.code) || []) assessmentLabelText(node, span, assessed.get(node.code) || null);
+            }
+            updateReasons();
+            if (question?.value && question.value !== 'overview') renderProjection();
+            else presentArchitecture();
+        }
+        function withdrawPending() {
+            const retained = currentReview() && source.sourceKey === completedReview.sourceKey ? completedReview : null;
+            applyReview(retained?.assessments || {}, retained?.report, false);
+        }
         let operation, cancelRun, finishRecovered, canonicalView, accepted = false, terminal = false, awaitingReview = false;
         const job = {
             signal:lifetime.signal,
             forceNew,
             manual,
+            expectedScope:{repositoryId:scope?.repositoryId, branch:scope?.branch, sourceCommit:source.commit},
             pins:{expectedCommit:source.commit, expectedSemanticRevision:source.semanticRevision,
                 expectedCatalogueRevision:source.catalogueRevision, candidateReview:true},
             current() {
-                return !lifetime.signal.aborted && owner === job && selected === basis && basisMatches(selected) && entity === currentEntity();
+                return !lifetime.signal.aborted && owner === job && source === confirmed
+                    && selected === basis && basisMatches(selected) && entity === currentEntity();
             },
             canOpenArchitecture() { return job.current() && terminal && canonicalView
                     && canonicalView === window.TaxonomyState?.currentArchView; },
@@ -653,12 +684,14 @@
             rejected() {
                 if (!job.current() || terminal) return;
                 terminal = true;
+                withdrawPending();
                 refinement.textContent = t('failed');
                 finishRecovered?.('REJECTED');
             },
             retainLocalEvidence(status) {
                 if (!job.current() || terminal || awaitingReview) return;
                 awaitingReview = true;
+                withdrawPending();
                 finishRecovered?.(status);
                 refinement.textContent = t('review');
                 architectureLink.hidden = true;
@@ -676,26 +709,36 @@
             },
             // A scoped presentation callback. Only the managed scorer that bound this operation may publish.
             present(id, update) {
-                if (!job.current() || id !== operation || terminal) return;
+                if (!job.current() || !operation || id !== operation || terminal) return;
                 if (awaitingReview && ['IN_PROGRESS','CHECKING'].includes(update.status)) return;
                 if (update.status === 'CHECKING') { refinement.textContent = t('checking'); return; }
-                const report = update.relationSearchReport;
+                const provisional = update.status === 'IN_PROGRESS';
+                const usable = provisional || ['SUCCESS','PARTIAL'].includes(update.status);
+                const report = usable ? update.relationSearchReport : null;
+                if (provisional) {
+                    if (Number.isSafeInteger(update.sequence)) {
+                        if (update.sequence <= lastSequence) return;
+                        lastSequence = update.sequence;
+                    }
+                    // Calls, timers and diagnostic counters also advance the monitor sequence.
+                    // Keep the open explanation and reader's focus if its evidence did not change.
+                    const key = report && JSON.stringify(report);
+                    if (key && key === lastReview) return;
+                    lastReview = key;
+                }
                 const reviewed = candidatePolicy(report?.policy) && Array.isArray(report.sources)
                     ? new Map(report.sources.map(source => [source.node.id, source])) : null;
                 let reviewedCount = 0;
                 const assessments = Object.create(null);
-                if (update.status === 'IN_PROGRESS') refinement.textContent = t('running', providerLabel());
                 for (const node of candidates) {
-                    const labels = assessedLabels.get(node.code) || [];
                     if (reviewed) {
                         const review = node.architectureCandidate && reviewed.get(node.code);
                         if (review) reviewedCount++;
                         assessments[node.code] = candidateAssessment(node,review);
-                        for (const span of labels) span.textContent = assessments[node.code].label;
                         continue;
                     }
-                    let score = update.scores?.[node.code];
-                    if (update.status === 'IN_PROGRESS') {
+                    let score = usable ? update.scores?.[node.code] : null;
+                    if (provisional) {
                         const detail = update.details?.[node.code];
                         const kind = node.analysisRole === 'PRODUCT' ? 'PRODUCT_SUITABILITY'
                             : node.parentCode ? 'HIERARCHICAL_RELEVANCE' : 'ROOT_RELEVANCE';
@@ -705,16 +748,15 @@
                             || detail.effectiveRelevance !== score) score = null;
                     }
                     const validScore = Number.isFinite(score) && score >= 0 && score <= 100;
-                    for (const span of labels) span.textContent = validScore ? t('assessed',decimal.format(score)) : unreviewed(node);
                     if (validScore) assessments[node.code] = {relevance:score / 100,state:'ASSESSED',reason:update.reasons?.[node.code]};
                 }
-                if (previewModel) {
-                    previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments);
-                    updateReasons();
-                    if (question?.value && question.value !== 'overview') renderProjection();
-                    else presentArchitecture();
+                applyReview(assessments, reviewed ? report : null, provisional);
+                if (provisional) {
+                    const verified = previewModel.includedRelationships.filter(edge =>
+                        edge.previewEvidence.some(item => item.kind === 'REVIEWED')).length;
+                    refinement.textContent = reviewed ? t('runningReview', reviewedCount, verified) : t('running', providerLabel());
+                    return;
                 }
-                if (update.status === 'IN_PROGRESS') return;
                 terminal = true; accepted = true;
                 if (reviewed && ['SUCCESS','PARTIAL'].includes(update.status) && report === window.TaxonomyState?.currentRelationSearchReport) {
                     completedReview = {basis:selected, entity, sourceKey:source.sourceKey, report, assessments};
@@ -778,6 +820,12 @@
             if (owner.hasAcceptedResult?.() && (forceNew || continuation)) clearDetail();
             else return Promise.reject(new Error(owner.hasAcceptedResult?.() ? t('review') : t('running',providerLabel())));
         }
+        // The visible draft already carries all admission pins. A forced replacement or
+        // a continuation still refreshes the catalogue before accepting its new cohort.
+        if (!forceNew && panel.open && page === 'analyze' && confirmed && !composing && basisMatches(basis)) {
+            return beginDetail({forceNew, manual}) ? Promise.resolve({started:true})
+                : Promise.reject(new Error(refinement?.textContent || t('review')));
+        }
         panel.open = true;
         if (live) live.checked = true;
         refresh(true,true);
@@ -825,13 +873,8 @@
             for (const node of children.get(parent) || []) {
                 const item = element('li');
                 item.append(element('span', label(node)));
-                if (node.score != null) {
-                    item.append(element('span', ' ' + localScore(node.score), 'analysis-preview-score'));
-                } else if (node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT') {
-                    item.append(element('small', ' ' + t('fragments.origin'), 'text-body-secondary'));
-                } else if (node.retrievalProvenance === 'PREPARED_RELATION') {
-                    item.append(element('small', ' ' + t('preparedOrigin'), 'text-body-secondary'));
-                }
+                const hit = matchCaption(node);
+                if (hit) item.append(element('small', ' ' + hit, node.score == null ? 'text-body-secondary' : 'analysis-preview-score'));
                 item.append(assessmentLabel(node));
                 const share = shares.shares.get(node.code);
                 const branch = element('small',share > 0 ? t('share.' + shares.kind,decimal.format(share)) : '', 'd-block text-body-secondary');
@@ -1055,7 +1098,7 @@
         }
         if (!completedReview) completedReview = restoredReview(previewModel);
         if (currentReview() && completedReview.sourceKey === previewModel.sourceKey) {
-            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments);
+            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments, completedReview.report.result?.edges);
         } else {
             completedReview = null;
         }
@@ -1540,7 +1583,7 @@
         if (restoreCanonicalReview && !owner && !completedReview && confirmed && basisMatches(basis)) {
             completedReview = restoredReview(previewModel);
             if (completedReview && currentReview()) {
-                previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments);
+                previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments, completedReview.report.result?.edges);
                 renderProjection();
             }
         }
@@ -1608,7 +1651,7 @@
     retry.addEventListener('click', () => refresh(true));
     document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; updateSavedLink(); refresh(); });
     for (const name of ['taxonomy:analysis-selection-changed',
-        'taxonomy:analysis-source-ready', 'taxonomy:repository-context-changed']) {
+        'taxonomy:analysis-source-ready', 'taxonomy:repository-context-changed', 'taxonomy:architecture-scope-changed']) {
         document.addEventListener(name, () => refresh());
     }
     let presentedEntity = currentEntity();

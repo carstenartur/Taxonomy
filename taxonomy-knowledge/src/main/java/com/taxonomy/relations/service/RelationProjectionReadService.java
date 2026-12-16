@@ -12,6 +12,7 @@ import com.taxonomy.workspace.model.SystemRepository;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.RepositoryScope;
 import com.taxonomy.workspace.service.SystemRepositoryService;
+import com.taxonomy.workspace.service.WorkspaceDslReadPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,8 @@ public class RelationProjectionReadService {
 
     private static final Logger log = LoggerFactory.getLogger(
             RelationProjectionReadService.class);
+    private static final int MAX_NEIGHBOR_SEEDS = 5;
+    private static final int MAX_NEIGHBOR_RELATIONS = 256;
 
     private final RelationBranchProjectionReadinessService readinessService;
     private final RelationProjectionRecoveryService recoveryService;
@@ -70,9 +73,17 @@ public class RelationProjectionReadService {
     /** Strict, detached snapshot: graph/evidence queries never use the migration fallback. */
     public Snapshot readSnapshot(RepositoryContext context, String commitId) {
         Objects.requireNonNull(context, "context");
-        String expected = com.taxonomy.workspace.service.WorkspaceDslReadPort.normalizeCommitId(commitId);
+        String expected = WorkspaceDslReadPort.normalizeCommitId(commitId);
+        Readiness proof = strictProjection(context, expected);
+        return new Snapshot(context, expected, proof.rows().stream().map(row -> new SnapshotRelation(
+                row.getId(), row.getSourceCode(), row.getTargetCode(), row.getRelationType(), row.getStatus(),
+                row.getConfidence(), row.getProvenance(), row.getAuthoritativeCommitId(), row.getCausationId())).toList());
+    }
+
+    private Readiness strictProjection(RepositoryContext context, String pin) {
         Readiness proof = readinessService.inspect(context);
-        if (proof.state() != ReadinessState.READY || !expected.equals(proof.currentHeadCommit())
+        String expected = pin == null ? proof.currentHeadCommit() : pin;
+        if (proof.state() != ReadinessState.READY || expected == null || !expected.equals(proof.currentHeadCommit())
                 || !expected.equals(proof.projectedCommit())) {
             throw unavailable(context, proof.state() == ReadinessState.READY
                     ? new Readiness(ReadinessState.STALE, proof.currentHeadCommit(), proof.projectedCommit(), List.of())
@@ -88,10 +99,45 @@ public class RelationProjectionReadService {
         if (invalid) throw unavailable(context,
                 new Readiness(ReadinessState.CORRUPT, expected, proof.projectedCommit(), List.of()),
                 recoveryService.pendingCount(context));
-        return new Snapshot(context, expected, proof.rows().stream().map(row -> new SnapshotRelation(
-                row.getId(), row.getSourceCode(), row.getTargetCode(), row.getRelationType(), row.getStatus(),
-                row.getConfidence(), row.getProvenance(), row.getAuthoritativeCommitId(), row.getCausationId())).toList());
+        return proof;
     }
+
+    /** One verified branch read for a page of hybrid hits, without materializing unrelated DTOs. */
+    public NeighborResult readNeighbors(RepositoryContext context, List<String> codes, String commitId) {
+        Objects.requireNonNull(context, "context");
+        if (codes == null || codes.isEmpty() || codes.size() > MAX_NEIGHBOR_SEEDS) {
+            throw new IllegalArgumentException("Expected one to " + MAX_NEIGHBOR_SEEDS + " node codes");
+        }
+        Set<String> seeds = new LinkedHashSet<>();
+        for (String code : codes) seeds.add(requireText(code, "code"));
+        Readiness proof = strictProjection(context, commitId == null ? null : WorkspaceDslReadPort.normalizeCommitId(commitId));
+        var matches = proof.rows().stream()
+                .filter(row -> seeds.contains(row.getSourceCode()) || seeds.contains(row.getTargetCode()))
+                .limit(MAX_NEIGHBOR_RELATIONS + 1).toList();
+        boolean truncated = matches.size() > MAX_NEIGHBOR_RELATIONS;
+        var selected = truncated ? matches.subList(0, MAX_NEIGHBOR_RELATIONS) : matches;
+        Set<String> endpoints = new LinkedHashSet<>();
+        for (var row : selected) {
+            endpoints.add(row.getSourceCode());
+            endpoints.add(row.getTargetCode());
+        }
+        var names = names(endpoints);
+        var relations = selected.stream().map(row -> new NeighborRelation(
+                row.getSourceCode(), names.getOrDefault(row.getSourceCode(), row.getSourceCode()),
+                row.getTargetCode(), names.getOrDefault(row.getTargetCode(), row.getTargetCode()),
+                row.getRelationType(), row.getStatus(), row.getProvenance(), row.getCausationId())).toList();
+        return new NeighborResult(proof.currentHeadCommit(), relations, truncated);
+    }
+
+    public record NeighborResult(String commitId, List<NeighborRelation> relations, boolean truncated) {
+        public NeighborResult {
+            commitId = WorkspaceDslReadPort.normalizeCommitId(commitId);
+            relations = List.copyOf(relations);
+        }
+    }
+
+    public record NeighborRelation(String sourceCode, String sourceName, String targetCode, String targetName,
+                                   RelationType relationType, String status, String provenance, String causationId) { }
 
     public record Snapshot(RepositoryContext context, String commitId, List<SnapshotRelation> relations) {
         public Snapshot {

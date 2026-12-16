@@ -983,6 +983,33 @@ test('authoritative terminal reasons replace the live preview and reject late pr
     assert.equal(f.state.lastAnalysisStatus, 'SUCCESS');
 });
 
+test('a live candidate review reaches only its bound preview until the canonical response arrives', async () => {
+    const f = readyFixture(), updates = [];
+    const expectedScope = {repositoryId:'repo',branch:'draft',sourceCommit:'a'.repeat(40)};
+    const refinement = {expectedScope,current:() => true,bind:() => true,present:(_operation, update) => updates.push(update)};
+    const continuation = {resumable:true,continuationId:'cb2a3d71-e849-4a50-9855-1f9cb8f81402',
+        continuationAction:'START',candidateReview:true,analysisScope:{taxonomyRoots:['CP'],mode:'FULL'}};
+    f.window.TaxonomyScoring.runAnalysis({refinement,continuation,recoveryManaged:true,newOperation:true});
+    assert.equal(f.observations[0][3],expectedScope,'the initial cluster observation uses the visible catalogue identity');
+    const receive = f.observations[0][1];
+    const review = {policy:'candidate-review-v1',sources:[
+        {node:{id:'CP-1'},contributions:[],question:'Which service?'}],result:{edges:[]}};
+    receive({status:'RUNNING', sequence:5, rawScores:{}, relationProgress:{review}});
+    assert.equal(updates[0].status,'IN_PROGRESS');
+    assert.equal(updates[0].relationSearchReport,review);
+    assert.equal(updates[0].sequence,5);
+    assert.equal(f.state.currentRelationSearchReport,null);
+    receive({status:'COMPLETED', sequence:6, rawScores:{}});
+    assert.equal(updates.length,1,'terminal telemetry cannot erase the open rationale before the response');
+    const relationSearchReport = {...review, totalCalls:1};
+    f.requests[0].resolve({ok:true,json:async () => ({...completedResult(),relationSearchReport})});
+    await flushResults();
+    assert.equal(updates.at(-1).status,'SUCCESS');
+    assert.equal(f.state.currentRelationSearchReport,relationSearchReport);
+    receive({status:'RUNNING', sequence:7, rawScores:{}, relationProgress:{review}});
+    assert.equal(updates.length,2);
+});
+
 test('managed refinement receives candidate assessments from its accepted response', async () => {
     const f = readyFixture(), updates = [];
     const refinement = {current:() => true,bind:() => true,present:(_operation, update) => updates.push(update)};

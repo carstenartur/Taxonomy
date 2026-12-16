@@ -10,6 +10,7 @@
     var t = TaxonomyI18n.t;
 
     const RESULT_WINDOW_SIZE = 50;
+    const RELATION_BATCH_SIZE = 5;
     const NAVIGATION_COMPLETE_EVENT = 'taxonomy:search-navigation-complete';
     const MAX_FOCUS_ATTEMPTS = 4;
     let embeddingAvailable = false;
@@ -18,6 +19,7 @@
     let resultState = emptyResultState();
     let searchGeneration = 0;
     let activeSearchController = null;
+    let architecture = null;
 
     const orientationMessages = {
         en: {
@@ -96,10 +98,18 @@
         if (resultArea) {
             resultArea.addEventListener('click', onResultAreaClick);
         }
+        const dialog = document.getElementById('searchArchitectureDialog');
+        dialog?.addEventListener('close', () => { if (!dialog.open) closeArchitecture(); });
+        document.getElementById('searchArchitectureMore')?.addEventListener('click', loadRelationships);
 
         checkEmbeddingStatus();
     });
     document.addEventListener('taxonomy-i18n-loaded', updateSearchInputHelp);
+    for (const event of ['taxonomy:architecture-scope-changed', 'taxonomy:architecture-source-changed',
+            'taxonomy-api-auth-failure']) document.addEventListener(event, closeArchitecture);
+    document.addEventListener('taxonomy:entity-context-changed', () => {
+        if (architecture && architecture.selection !== selectedArchitecture()) closeArchitecture();
+    });
     document.addEventListener('taxonomy:repository-context-changed', function (event) {
         if (event.detail?.selectionChanged === false || !document.getElementById('searchModeSelect')) return;
         discardResults();
@@ -384,6 +394,12 @@
         html += navigationButton('previous', orientationText('previous'), '←');
         html += navigationButton('next', orientationText('next'), '→');
         html += navigationButton('summary', orientationText('back'), '↩');
+        if (resultState.mode === 'hybrid' && document.getElementById('searchArchitectureDialog')?.showModal
+                && window.d3 && window.TaxonomyPreviewModel && window.TaxonomyImpactMap?.render) {
+            html += '<button type="button" class="btn btn-sm btn-outline-primary" id="searchArchitectureBtn" '
+                + 'aria-haspopup="dialog" aria-controls="searchArchitectureDialog">'
+                + escapeHtml(t('search.architecture.open')) + '</button>';
+        }
         html += '</div></div>';
         html += '<div class="list-group list-group-flush search-results-list" '
             + 'role="list" aria-label="' + escapeHtml(orientationText('results')) + '">';
@@ -448,6 +464,10 @@
     }
 
     function onResultAreaClick(event) {
+        if (event.target.closest('#searchArchitectureBtn')) {
+            openArchitecture();
+            return;
+        }
         var navigation = event.target.closest('[data-search-result-nav]');
         if (navigation) {
             event.preventDefault();
@@ -461,6 +481,126 @@
             parseInt(item.dataset.resultIndex, 10),
             false,
             'select');
+    }
+
+    function closeArchitecture() {
+        if (!architecture) return;
+        const {controller, viewer, dialog} = architecture;
+        architecture = null;
+        controller.abort();
+        viewer?.destroy();
+        if (dialog.open) dialog.close();
+    }
+
+    function selectedArchitecture() {
+        const source = window.TaxonomyAppChrome?.getContext?.()?.architecture;
+        return JSON.stringify([source?.repositoryId, source?.workspaceId, source?.workspaceScopeKey,
+            source?.branch, source?.commit, source?.commitId, source?.revision]);
+    }
+
+    function openArchitecture() {
+        if (resultState.mode !== 'hybrid' || !resultState.nodes.length || architecture?.dialog.open) return;
+        closeArchitecture();
+        const dialog = document.getElementById('searchArchitectureDialog');
+        architecture = {dialog, controller:new AbortController(), checked:0, relationships:new Map(),
+            selection:selectedArchitecture()};
+        document.getElementById('searchArchitectureQuery').textContent = t('search.architecture.query', resultState.query);
+        document.getElementById('searchArchitectureMore').hidden = true;
+        dialog.showModal();
+        renderArchitecture(architecture, resultState.nodes);
+        loadRelationships();
+    }
+
+    async function loadRelationships() {
+        const view = architecture;
+        if (!view || view.loading) return;
+        const more = document.getElementById('searchArchitectureMore');
+        const status = document.getElementById('searchArchitectureStatus');
+        const hits = resultState.nodes;
+        const batch = hits.slice(view.checked, view.checked + RELATION_BATCH_SIZE);
+        if (!batch.length) return;
+        const restoreFocus = document.activeElement === more;
+        view.loading = more.disabled = true;
+        const previousSize = view.relationships.size;
+        status.textContent = t('search.architecture.loading', view.checked + 1, view.checked + batch.length, hits.length);
+        try {
+            const {source, edges, truncated} = await window.TaxonomySearchApi.hybridRelationships(
+                batch.map(node => node.code), view.source, view.controller.signal);
+            if (view !== architecture || !view.dialog.open) return;
+            if (view.selection !== selectedArchitecture()) return closeArchitecture();
+            view.source = source;
+            view.checked += batch.length;
+            view.truncated ||= truncated;
+            for (const edge of edges) {
+                if (!edge.sourceCode || !edge.targetCode || edge.sourceCode === edge.targetCode || !edge.relationType) continue;
+                const key = JSON.stringify([edge.sourceCode, edge.targetCode, edge.relationType, edge.bidirectional === true]);
+                view.relationships.set(key, edge);
+            }
+            status.textContent = t('search.architecture.source', view.checked, hits.length, source.repositoryId,
+                source.workspaceId || t('relations.projection.central'), source.branch, source.commit.slice(0, 12));
+            if (view.truncated) status.textContent += ' ' + t('search.architecture.truncated');
+            more.hidden = view.checked === hits.length;
+        } catch (error) {
+            if (view !== architecture || !view.dialog.open) return;
+            view.controller.abort();
+            view.relationships.clear();
+            more.hidden = true;
+            status.textContent = t('search.architecture.unavailable');
+        }
+        view.loading = more.disabled = false;
+        if (previousSize !== view.relationships.size) renderArchitecture(view, hits);
+        if (restoreFocus && document.activeElement === document.body) {
+            (more.hidden ? view.dialog.querySelector('form button') : more).focus({preventScroll:true});
+        }
+    }
+
+    // Keep rank separate from percentages. A hit stays direct even when it is also
+    // another hit's neighbour. Only the original search rows can anchor a lookup.
+    function renderArchitecture(view, hits) {
+        const nodes = new Map();
+        hits.forEach((hit, index) => {
+            if (!hit.code || nodes.has(hit.code)) return;
+            nodes.set(hit.code, {code:hit.code, nameEn:hit.nameEn || hit.name, nameDe:hit.nameDe,
+                taxonomyRoot:hit.taxonomyRoot, architectureCandidate:true, retrievalProvenance:'DIRECT',
+                searchRank:index + 1, sourceOrder:index});
+        });
+        const relationships = [...view.relationships.values()];
+        function addNeighbor(code, name) {
+            if (!nodes.has(code)) nodes.set(code, {code, nameEn:name, architectureCandidate:true,
+                retrievalProvenance:'RECORDED_RELATION', sourceOrder:hits.length + nodes.size});
+        }
+        for (const edge of relationships) {
+            addNeighbor(edge.sourceCode, edge.sourceName);
+            addNeighbor(edge.targetCode, edge.targetName);
+        }
+        // The relation DTO has English display names only. Resolve translated
+        // titles and layers from the browser's existing reference catalogue.
+        function localize(entries) {
+            for (const entry of entries || []) {
+                const node = nodes.get(entry.code);
+                if (node) {
+                    node.taxonomyRoot ||= entry.taxonomyRoot;
+                    node.nameDe ||= entry.nameDe;
+                    node.nameEn ||= entry.nameEn || entry.name;
+                }
+                if (entry.children) localize(entry.children);
+            }
+        }
+        if (relationships.length) localize(window.TaxonomyState?.taxonomyData);
+        const model = window.TaxonomyPreviewModel.create({method:'CATALOGUE_HYBRID', nodes:[...nodes.values()], relationships},
+            {language:document.documentElement.lang, sourceKey:view.source?.commit});
+        const graph = document.getElementById('searchArchitectureGraph');
+        if (!view.viewer) {
+            view.viewer = window.TaxonomyImpactMap.render(graph, model.includedElements,
+                model.includedRelationships, {preview:true, hybrid:true});
+        } else {
+            view.viewer.update(model.includedElements, model.includedRelationships);
+            const state = view.viewer.diagram.getState();
+            if (!state.selectedNodeId && !state.selectedEdgeId && state.mode === 'overview'
+                    && graph.querySelector('.impact-map-workbench')?.dataset.fitState !== 'user-controlled') {
+                view.viewer.diagram.fit({initial:true});
+            }
+        }
     }
 
     function navigateByAction(action) {
@@ -807,6 +947,7 @@
     }
 
     function resetResultState() {
+        closeArchitecture();
         resultState = emptyResultState();
         document.querySelectorAll('.search-highlight').forEach(function (element) {
             element.classList.remove('search-highlight');

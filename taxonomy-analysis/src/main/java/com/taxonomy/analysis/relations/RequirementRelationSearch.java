@@ -268,7 +268,8 @@ public final class RequirementRelationSearch {
             var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections(), options.completesPreparedRoutes());
             budget.targetRoutes(routes.available());
             budget.reviewedCandidates = selected == null ? List.of() : sources;
-            plan = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true);
+            plan = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true,
+                    selected == null ? null : reportPolicy(options));
             plan.restore(previous);
             if (options.budget() != null) plan.budget(() -> options.budget().usage(budget.calls, budget.totalSources.size(), budget.newWork));
             budget.plan = plan;
@@ -428,7 +429,8 @@ public final class RequirementRelationSearch {
                 frozenOptions = options.withAdmittedDirections(routes.canonicalDirections(nodes));
             int[] sourceAllowance = { routes.available()
                     ? sourceCallAllowance(options.limits().maxCalls()) : options.limits().maxCalls() };
-            var progress = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true);
+            var progress = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true,
+                    selected == null ? null : reportPolicy(options));
             if (options.budget() != null) progress.budget(() -> options.budget().usage(charged[0], charged[1], 0));
             Set<String> admittedSources = new HashSet<>();
             var protocol = new RelationSearchProtocol((step, ids, prompt) -> {

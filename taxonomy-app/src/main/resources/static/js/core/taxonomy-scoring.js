@@ -905,7 +905,13 @@
                 var previousDetails = S.currentScoreDetails || {};
                 applyLocalRawScores(options.continuation
                     ? Object.assign({}, previousRaw, snapshot.rawScores || {}) : snapshot.rawScores || {}, true, true, true);
-                refinement?.present(operationId, {status:'IN_PROGRESS', scores:S.currentEffectiveScores, details:S.currentScoreDetails, reasons:snapshot.reasons || {}});
+                // Keep bounded candidate reviews out of the saved analysis. A terminal poll can
+                // precede the authoritative POST/result response and must not blank the draft.
+                if (!['COMPLETED','PARTIAL'].includes(snapshot.status)) {
+                    refinement?.present(operationId, {status:'IN_PROGRESS', scores:S.currentEffectiveScores,
+                        details:S.currentScoreDetails, reasons:snapshot.reasons || {}, sequence:snapshot.sequence,
+                        relationSearchReport:snapshot.relationProgress?.review});
+                }
                 mergeSiblingAssessmentReviews(snapshot.siblingAssessmentReviews);
                 var reasonChanges = mergeAnalysisReasons(snapshot.reasons, snapshot.nodeAssessments);
                 options.rememberProgressEvidence?.();
@@ -930,7 +936,7 @@
                 clusterObserved = true; // Result delivery by the durable run monitor.
                 var accepted = acceptResult(result);
                 if (accepted) resolveRecovered(accepted);
-            });
+            }, refinement?.expectedScope);
 
 
         setAnalyzing(true);

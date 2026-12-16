@@ -32,6 +32,7 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     private final Set<Edge> verified = new HashSet<>();
     private final int sources, maximum;
     private final boolean publish;
+    private final LiveCandidateReview review;
     private int calls, completed, unresolved;
     private Step step = Step.SOURCES;
     private Current current;
@@ -50,6 +51,11 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     }
 
     RelationWorkPlan(List<Node> sources, RelationTargetRoutes routes, int maximum, boolean publish) {
+        this(sources, routes, maximum, publish, null);
+    }
+
+    RelationWorkPlan(List<Node> sources, RelationTargetRoutes routes, int maximum, boolean publish, String reviewPolicy) {
+        review = publish && reviewPolicy != null ? new LiveCandidateReview(reviewPolicy) : null;
         this.sources = sources.size(); this.maximum = maximum; this.publish = publish;
         sources.forEach(source -> sourceRoots.put(source.id(), source.root()));
         for (Node source : sources) {
@@ -76,6 +82,7 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
             if (!source.question().isBlank()) unresolvedSources.add(source.node().id());
         });
         verified.addAll(previous.result().edges());
+        if (review != null) review.retain(previous);
         for (Task task : previous.tasks()) {
             Work value = work.get(new Pair(task.sourceId(), task.targetRoot()));
             if (value != null && (task.state() == State.COMPLETED || task.state() == State.UNRESOLVED)) {
@@ -118,6 +125,7 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         publish();
     }
     void assessed(SourceAssessment source) {
+        if (review != null) review.assessed(source);
         assessedSources.add(source.node().id());
         if (source.question().isBlank()) unresolvedSources.remove(source.node().id());
         else unresolvedSources.add(source.node().id());
@@ -181,7 +189,10 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     private static List<String> intentRoots(Intent intent) {
         return intent.roots().stream().map(Node::root).distinct().toList();
     }
-    @Override public void verified(Edge edge) { verified.add(edge); publish(); }
+    @Override public void verified(Edge edge) {
+        if (verified.add(edge) && review != null) review.verified(edge);
+        publish();
+    }
     void finish(boolean exhausted) {
         step = exhausted ? Step.FINISHED : Step.PAUSED; current = null;
         work.values().stream().filter(w -> w.state == State.RUNNING).forEach(w -> state(w, State.PENDING));
@@ -217,5 +228,8 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         if (next == State.COMPLETED) { completed++; value.counts.completed++; }
         if (next == State.UNRESOLVED) { unresolved++; value.counts.unresolved++; }
     }
-    private void publish() { if (publish) AnalysisRunControl.relations(snapshot()); }
+    private void publish() {
+        // Keep the live subset out of the authoritative report returned by snapshot().
+        if (publish) AnalysisRunControl.relations(review == null ? snapshot() : snapshot().withReview(review.snapshot()));
+    }
 }

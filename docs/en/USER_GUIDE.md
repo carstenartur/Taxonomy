@@ -464,9 +464,9 @@ Document language controls generated headings and labels in Word, HTML and Markd
 
 ### Standard Analysis
 
-For an optional check while drafting, open **Preview changes to the requirement** in the requirement form and select one or more taxonomy roots. Try “We need an application for payroll” and replace “payroll” with “email”. After a pause in typing, local matching on the application server updates the **Provisional decision tree** and **Provisional architecture components**. The tree shows up to twelve matches per selected root with their paths. The preview reports its method, using catalogue terms when local vectors are unavailable and ONNX similarity when they are ready. **Connections across taxonomies** identifies independently matched entries that share a title term from the requirement.
+Enable **Live preview while typing** in the requirement form and select one or more taxonomy roots. Try “We need an application for payroll” and replace “payroll” with “email”. After a pause in typing, local matching on the application server updates the **Provisional decision tree** and **Provisional architecture components**. The tree shows up to twelve matches per selected root with their paths. The preview reports its method, using catalogue terms when local vectors are unavailable and ONNX similarity when they are ready. **Shared vocabulary across taxonomies** identifies independently matched entries that share a title term from the requirement.
 
-In a ready, writable workspace with automatic analysis enabled, choose **Run detailed analysis for this version** to start the selected provider for the current text and scope. As assessments arrive, **Assessed relevance** appears beside the **Local match** on matching components and tree entries. If the run produces an architecture, select **View assessed architecture** to open the result and review its available relationships.
+In **Live architecture**, choose **Refine architecture** next to **Tree**, **Graph** and **Layers**. This requires a writable workspace and a generative provider in automatic mode. The review updates the visible draft while retaining selection and zoom. If the run produces a separate architecture, open it with **View assessed architecture**.
 
 1. Type your requirement in the textarea.
 2. Select the taxonomy roots and full or **Node assessment only** mode. Leave **Interactive Mode** unchecked for an automatic hierarchical run. [Analysis scope and progress](#analysis-scope-and-progress)
@@ -674,7 +674,13 @@ Tree and Decision offer **Expand all** and **Collapse all**. **Reason** shows th
 
 The decision map follows the reviewed requirement text. A numeric analysis offers relevance filters. In a candidate review, **Review findings** shows the reviewed catalogue nodes in their hierarchy. Choose **With contribution** for contributions or **Open source questions** for questions about a reviewed candidate. Open relationship questions appear in the relation search report. Ancestors provide navigation context. Open a node’s reason to read its recorded quotations and conditions. A relationship reference identifies the direction and kind of a link, for example which process produces a report.
 
-**From typing to a reason.** Enable the live preview and select a component in the diagram, or open **Reason** beside an entry in the tree or layers view. Before detailed review, the text explains where the suggestion came from, such as a local match, an architecture fragment or a prepared relationship. Choose **Run detailed analysis for this version** to examine its contribution to the requirement. The same entry then shows the recorded rationale, contributions, quotes, conditions and questions when supplied.
+**Reasons in the live graph**
+
+**Direct** marks entries found by local retrieval. **Indirect** marks candidates from a fragment or prepared relationship. Clear **Show indirect hits** to hide them. The local match score remains separate from the requirement assessment.
+
+Hover over a card or connection for a short explanation. Select it with a click, tap or Enter, then choose **Reason for …** below the diagram for the available origin, rationale, source passages, conditions and open questions. In Tree and Layers, open **Reason** beside an entry.
+
+An ellipsis marks a provisional assessment. Full analysis can add verified relationships between displayed elements. Dashed connections show prepared hypotheses. Emphasised connections carry evidence from the requirement review. The final report replaces the interim findings. The working architecture stays unchanged.
 
 **Open the reviewed decision tree** switches from the live preview to the decision map for that version. You can also turn off the live switch yourself. If you edit the wording, the previous assessment belongs to the earlier version. Start a detailed review for the edited text to obtain reasons for that version.
 
@@ -1223,6 +1229,8 @@ The input example and visible help change with the selected mode. **Full-text** 
 3. Choose the **max results** count (10, 20, or 50).
 4. Click **🔍 Search** or press Enter.
 5. Results appear as a clickable list. Click any result to highlight the node in the taxonomy tree.
+
+For **Hybrid**, choose **Show architecture** to open the same graph as the live preview. The number on each direct hit is its rank in the reference catalogue results. The graph adds indirect hits one recorded relationship away in the selected Git version. **Load more relationships** checks the next five direct hits. If the version cannot be verified, the direct hits remain available. **Back to results** returns to the original search.
 
 Activating a result by mouse or keyboard also selects its node in **Graph Explorer**, retaining the current query mode and hop limit. **Previous** and **Next** use the same linked selection. The architecture diagram retains its selection, focus mode, filters and viewport. Your current work area, architecture source and editor drafts are preserved.
 

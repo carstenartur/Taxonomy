@@ -483,9 +483,9 @@ Die Dokumentsprache steuert generierte Überschriften und Beschriftungen in Word
 
 ### Standardanalyse
 
-Für eine Vorschau beim Schreiben öffnen Sie im Anforderungsformular **Änderungen am Anforderungstext ausprobieren** und wählen eine oder mehrere Teiltaxonomien. Schreiben Sie beispielsweise „Wir benötigen eine Gehaltsabrechnung“ und ersetzen Sie „Gehaltsabrechnung“ durch „E-Mail-Verwaltung“. Nach einer Schreibpause aktualisiert der Anwendungsserver anhand lokaler Katalogtreffer die Ansichten **Vorläufiger Decision Tree** und **Vorläufige Architekturbausteine**. Der Baum zeigt bis zu zwölf Treffer je gewählter Teiltaxonomie samt Pfad. Die Vorschau nennt das Verfahren. Solange lokale Vektoren fehlen, gleicht sie Katalogbegriffe ab. Mit verfügbaren Vektoren nutzt sie die ONNX-Ähnlichkeitssuche. Unter **Zusammenhänge zwischen Teiltaxonomien** stehen unabhängig gefundene Einträge mit einem gemeinsamen Titelbegriff aus der Anforderung.
+Aktivieren Sie im Anforderungsformular **Live-Vorschau beim Schreiben** und wählen Sie eine oder mehrere Teiltaxonomien. Schreiben Sie beispielsweise „Wir benötigen eine Gehaltsabrechnung“ und ersetzen Sie „Gehaltsabrechnung“ durch „E-Mail-Verwaltung“. Nach einer Schreibpause aktualisiert der Anwendungsserver anhand lokaler Katalogtreffer die Ansichten **Vorläufiger Entscheidungsbaum** und **Vorläufige Architekturbausteine**. Der Baum zeigt bis zu zwölf Treffer je gewählter Teiltaxonomie samt Pfad. Die Vorschau nennt das Verfahren. Solange lokale Vektoren fehlen, gleicht sie Katalogbegriffe ab. Mit verfügbaren Vektoren nutzt sie die ONNX-Ähnlichkeitssuche. Unter **Gemeinsame Begriffe in Teiltaxonomien** stehen unabhängig gefundene Einträge mit einem gemeinsamen Titelbegriff aus der Anforderung.
 
-Wählen Sie in einem bereiten, beschreibbaren Arbeitsbereich mit automatischer Analyse **Detailanalyse für diesen Stand starten**. Damit startet der ausgewählte Anbieter für den aktuellen Text und Analyseumfang. Sobald Bewertungen vorliegen, zeigen die passenden Bausteine und Baumeinträge neben **Lokaler Treffer** auch **Bewertete Relevanz**. Liefert der Lauf eine Architektur, öffnen Sie über **Bewertete Architektur ansehen** das zugehörige Ergebnis mit den darin verfügbaren Beziehungen.
+Wählen Sie in der **Live-Architektur** neben **Baum**, **Graph** und **Schichten** die Schaltfläche **Analyse starten**. Dafür benötigen Sie einen beschreibbaren Arbeitsbereich und ein generatives Modell im automatischen Modus. Die Prüfung ergänzt den sichtbaren Entwurf. Die Ansicht behält Auswahl und Zoom bei. **Bewertete Architektur ansehen** öffnet das separate Ergebnis, sofern der Lauf eine Architektur erzeugt hat.
 
 1. Geben Sie Ihre Anforderung im Textbereich ein.
 2. Wählen Sie die Teiltaxonomien und den vollständigen Modus oder **Nur Knotenbewertung**. Für einen automatischen hierarchischen Lauf bleibt **Interaktiver Modus** ausgeschaltet. [Analyseumfang und Fortschritt](#analysis-scope-and-progress)
@@ -696,7 +696,13 @@ Baum und Entscheidungskarte bieten **Alles ausklappen** und **Alles zuklappen**.
 
 Die Entscheidungskarte zeigt das Ergebnis für den geprüften Anforderungstext. Bei einer numerischen Analyse können Sie nach Relevanz filtern. Bei einer Kandidatenprüfung zeigt **Prüfergebnisse** die ausgewerteten Katalogknoten mit ihren Pfaden. **Mit Beitrag** führt zu den fachlichen Beiträgen, **Offene Quellenfragen** zu den Rückfragen an einen geprüften Kandidaten. Offene Fragen zu einer Beziehung finden Sie unter **Offene Prüfungen und Entscheidungsfragen**. Die Elternknoten helfen beim Einordnen. Die Begründung am geprüften Knoten enthält die vorliegenden Zitate und Bedingungen. Ein fachlicher Querverweis benennt Richtung und Art einer Beziehung, beispielsweise welcher Prozess einen Bericht erzeugt.
 
-**Vom Schreiben zur Begründung.** Aktivieren Sie die Live-Vorschau und wählen Sie im Diagramm ein Element aus. In der Baum- und Ebenenansicht öffnen Sie **Begründung** beim Element. Vor der Detailprüfung erklärt die Anzeige, aus welchem Suchtreffer, Architekturbaustein oder vorbereiteten Zusammenhang der Vorschlag stammt. Über **Detailanalyse für diesen Stand starten** können Sie seine Bedeutung für die Anforderung prüfen lassen. Danach finden Sie hier die gespeicherte Begründung, Beiträge, Zitate, Bedingungen und offene Fragen, soweit sie beim Lauf erfasst wurden.
+**Begründungen im Live-Graphen**
+
+**Direkt** bezeichnet einen Treffer der lokalen Suche. **Indirekt** kennzeichnet einen Vorschlag aus einem Baustein oder einer vorbereiteten Beziehung. Über **Indirekte Treffer anzeigen** können Sie diese Ergänzungen ausblenden. Der lokale Trefferwert bleibt von der fachlichen Prüfung getrennt.
+
+Zeigen Sie mit der Maus auf eine Karte oder Verbindung. Für die vollständigen Angaben wählen Sie die Karte oder Verbindung per Klick, Touch oder Eingabetaste und öffnen **Begründung für …** unter dem Diagramm. In Baum und Schichten öffnen Sie **Begründung** am Element. Die Detailansicht nennt Herkunft, Begründung, Textstellen, Bedingungen und offene Fragen, soweit sie vorliegen.
+
+Während der Prüfung kennzeichnet „…“ einen Zwischenstand. In der vollständigen Analyse können neue geprüfte Beziehungen zwischen angezeigten Elementen hinzukommen. Eine gestrichelte Verbindung ist eine vorbereitete Hypothese. Eine hervorgehobene Verbindung enthält einen Nachweis aus der Anforderungsprüfung. Der Abschlussbericht ersetzt die Zwischenstände. Die Arbeitsarchitektur bleibt unverändert.
 
 **Geprüften Entscheidungsbaum öffnen** wechselt aus der Live-Vorschau in den Entscheidungsbaum für diese Fassung. Sie können Live auch am Schalter ausschalten. Wenn Sie anschließend den Wortlaut ändern, gehören die bisherigen Prüfungsergebnisse weiterhin zur vorherigen Fassung. Starten Sie für den geänderten Text eine Detailprüfung, um neue Begründungen zu erhalten.
 
@@ -1259,6 +1265,8 @@ Eingabebeispiel und sichtbare Hilfe passen sich dem gewählten Modus an. **Full-
 3. Wählen Sie die **maximale Ergebnisanzahl** (10, 20 oder 50).
 4. Klicken Sie auf **🔍 Search** oder drücken Sie die Eingabetaste.
 5. Die Ergebnisse erscheinen als anklickbare Liste. Klicken Sie auf ein Ergebnis, um den Knoten im Taxonomie-Baum hervorzuheben.
+
+Bei **Hybrid** öffnet **Architektur anzeigen** denselben Graphen wie die Live-Vorschau. Die Nummer auf der Karte ist der Rang in der Trefferliste. Direkte Treffer stammen aus dem Referenzkatalog. Der Graph ergänzt indirekte Treffer über eine erfasste Beziehung des gewählten Git-Stands. **Mehr Beziehungen** prüft jeweils die nächsten fünf direkten Treffer. Kann die Anwendung den Stand nicht verifizieren, bleiben die direkten Treffer sichtbar. Über **Zur Trefferliste** kommen Sie zur ursprünglichen Suche zurück.
 
 Wenn Sie ein Ergebnis per Maus oder Tastatur aktivieren, wird sein Knoten auch im **Graph Explorer** ausgewählt; der aktuelle Abfragemodus und die Hop-Grenze bleiben erhalten. **Vorheriges** und **Nächstes** verwenden dieselbe verknüpfte Auswahl. Auswahl, Fokusmodus, Filter und Ausschnitt des Architekturdiagramms bleiben erhalten. Ihr aktueller Arbeitsbereich, die Architekturquelle und Editorentwürfe bleiben erhalten.
 

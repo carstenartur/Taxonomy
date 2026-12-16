@@ -164,6 +164,33 @@ test('the fragment view admits suggested C3 roles and only their recorded direct
     assert.equal(view.associations.length,0);
 });
 
+test('fragment roles gain verified links without borrowing unrelated recorded or prepared evidence', () => {
+    const {api,data,options}=fixture();
+    data.architectureFragments=[{status:'SUGGESTED',candidates:[{code:'UA-1'},{code:'CR-1'}],recordedRelationships:[]}];
+    const model=api.create(data,{...options,roots:[]});
+    const edge={contribution:{source:{id:'UA-1'},text:'Preserve',quote:'file'},target:{id:'CR-1'},type:'USES',direction:'OUTGOING',
+        evidence:{targetId:'CR-1',outcome:'VERIFIED',rationale:'Required for retention',necessity:'REQUIRED'}};
+    const findings=[edge,{...edge,direction:'INCOMING'}, {...edge,target:{id:'IP-1'},evidence:{...edge.evidence,targetId:'IP-1'}}];
+    for (const provisional of [true,false]) {
+        const updated=api.withAssessments(model,{},findings,provisional);
+        const view=api.perspective(updated,'fragments');
+        assert.deepEqual(Array.from(view.includedElements,item=>item.nodeCode),['UA-1','CR-1']);
+        assert.deepEqual(Array.from(view.includedRelationships,item=>item.sourceCode),['UA-1','CR-1']);
+        for (const item of view.includedRelationships) {
+            assert.deepEqual(Array.from(item.previewEvidence,entry=>entry.kind),['REVIEWED']);
+            assert.equal(item.previewEvidence[0].provisional,provisional);
+            assert.equal(item.previewEvidence[0].reviewedSource,'UA-1');
+            assert.equal(item.previewEvidence[0].reviewedTarget,'CR-1');
+        }
+        assert.equal(view.relationships.length,0);
+        assert.equal(view.preparedFocus.hypotheses.length,0);
+        assert.equal(api.perspective(api.withAssessments(updated,{}),'fragments').includedRelationships.length,0);
+    }
+    data.architectureFragments[0].recordedRelationships.push(data.relationships[0]);
+    const combined=api.perspective(api.withAssessments(api.create(data,options),{},findings),'fragments');
+    assert.deepEqual(Array.from(combined.includedRelationships[0].previewEvidence,item=>item.kind),['RECORDED','REVIEWED']);
+});
+
 test('branch shares sum direct candidate weight once and switch to recorded contributions without inventing relevance', () => {
     const {api,data,options}=fixture();
     data.nodes.push({code:'UA-2',parentCode:'UA',taxonomyRoot:'UA',nameEn:'Other records',architectureCandidate:true,score:27});

@@ -6,6 +6,8 @@ import com.taxonomy.catalog.service.TaxonomyRelationService;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.TaxonomyRelationDto;
 import com.taxonomy.model.RelationType;
+import com.taxonomy.relations.model.RelationDecisionProjection;
+import com.taxonomy.relations.model.RelationDecisionProjectionCheckpoint;
 import com.taxonomy.relations.repository.RelationDecisionProjectionCheckpointRepository;
 import com.taxonomy.relations.repository.RelationDecisionProjectionRepository;
 import com.taxonomy.relations.repository.RelationProjectionRecoveryRepository;
@@ -143,6 +145,50 @@ class TaxonomyRelationTests {
                         "NOT_BUILT"))
                 .andExpect(header().exists("ETag"))
                 .andExpect(jsonPath("$.count").value(0));
+    }
+
+    @Test
+    void hybridNeighborsRequireACompleteProjectionAtOneCommit() throws Exception {
+        var empty = mockMvc.perform(get("/api/relations/neighbors").param("code", "BP", "CP"))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("X-Taxonomy-Relation-Projection-State", "NOT_BUILT"))
+                .andReturn().getResponse();
+        String commit = empty.getHeader("X-Taxonomy-Commit");
+        var row = new RelationDecisionProjection();
+        row.setRepositoryId(empty.getHeader("X-Taxonomy-Repository"));
+        row.setBranch(empty.getHeader("X-Taxonomy-Branch"));
+        row.setWorkspaceId(empty.getHeader("X-Taxonomy-Workspace-Id"));
+        row.setSourceCode("BP");
+        row.setTargetCode("CP");
+        row.setRelationType(RelationType.SUPPORTS);
+        row.setRelationPresent(true);
+        row.setAuthoritativeCommitId(commit);
+        row.setCausationId("decision-17");
+        row.setStatus("accepted");
+        row.setProvenance("manual");
+        projectionRepository.saveAndFlush(row);
+        var checkpoint = new RelationDecisionProjectionCheckpoint();
+        checkpoint.setRepositoryId(row.getRepositoryId());
+        checkpoint.setBranch(row.getBranch());
+        checkpoint.setWorkspaceId(row.getWorkspaceId());
+        checkpoint.setAuthoritativeCommitId(commit);
+        checkpoint.setRelationCount(1);
+        checkpointRepository.saveAndFlush(checkpoint);
+
+        mockMvc.perform(get("/api/relations/neighbors")
+                        .param("code", "BP", "CP").param("commitId", commit))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Taxonomy-Relation-Read-Model", "PROJECTION"))
+                .andExpect(header().string("X-Taxonomy-Commit", commit))
+                .andExpect(jsonPath("$.commitId").value(commit))
+                .andExpect(jsonPath("$.truncated").value(false))
+                .andExpect(jsonPath("$.relations.length()").value(1))
+                .andExpect(jsonPath("$.relations[0].relationType").value("SUPPORTS"))
+                .andExpect(jsonPath("$.relations[0].causationId").value("decision-17"));
+        mockMvc.perform(get("/api/relations/neighbors")
+                        .param("code", "CP").param("commitId", "a".repeat(40)))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("X-Taxonomy-Relation-Projection-State", "STALE"));
     }
 
     @Test

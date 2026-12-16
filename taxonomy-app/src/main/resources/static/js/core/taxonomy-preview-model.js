@@ -46,15 +46,26 @@
                 ? node.nameDe || node.nameEn : node.nameEn || node.nameDe) || node.code,
             localMatchScore: numeric(node.score, 100), assessedRelevance: null, assessmentLabel: null,
             assessmentState: 'UNREVIEWED', retrievalMethod: snapshot.method,
+            ...(Number.isInteger(node.searchRank) && node.searchRank > 0 ? {searchRank: node.searchRank} : {}),
             matchedTerms: [...(sharedTerms.get(node.code) || [])], fragmentSources: fragmentSources.get(node.code) || [], ...(node.catalogueOrigin ? {catalogueOrigin: node.catalogueOrigin} : {}),
             ...(node.catalogueTerm ? {catalogueTerm: node.catalogueTerm} : {}),
             ...(node.responsibility ? {responsibility:node.responsibility} : {}),
-            retrievalProvenance: node.retrievalProvenance || 'DIRECT', sourceOrder: node.sourceOrder
+            retrievalProvenance: node.retrievalProvenance || (node.score != null ? 'DIRECT' : null), sourceOrder: node.sourceOrder
         }));
         const candidates = new Set(includedElements.map(node => node.nodeCode));
         const admitted = edge => candidates.has(edge.sourceCode) && candidates.has(edge.targetCode) && edge.relationType;
         const relationships = (snapshot.relationships || []).filter(admitted);
         const hypotheses = (snapshot.preparedFocus?.hypotheses || []).filter(admitted);
+        return freeze({...snapshot, nodes, relationships,
+            associations,
+            preparedFocus: snapshot.preparedFocus ? {...snapshot.preparedFocus, hypotheses} : null,
+            sourceKey: options.sourceKey, textVersion: options.textVersion,
+            includedElements, includedRelationships: groupRelationships(relationships, hypotheses, candidates)});
+    }
+
+    // Every snapshot replaces the previous review. Catalogue and prepared evidence retain
+    // their identity, even when the same directed edge later acquires requirement evidence.
+    function groupRelationships(relationships, hypotheses, candidates, findings, provisional) {
         const edges = new Map();
         function include(edge, kind) {
             const key = JSON.stringify([edge.sourceCode, edge.targetCode, edge.relationType, edge.bidirectional === true]);
@@ -66,18 +77,32 @@
         }
         relationships.forEach(edge => include(edge, 'RECORDED'));
         hypotheses.forEach(edge => include(edge, 'PREPARED'));
-        return freeze({...snapshot, nodes, relationships,
-            associations,
-            preparedFocus: snapshot.preparedFocus ? {...snapshot.preparedFocus, hypotheses} : null,
-            sourceKey: options.sourceKey, textVersion: options.textVersion,
-            includedElements, includedRelationships: [...edges.values()]});
+        for (const edge of Array.isArray(findings) ? findings : []) {
+            const part = edge?.contribution, proof = edge?.evidence;
+            const source = part?.source?.id, target = edge?.target?.id;
+            if (proof?.outcome !== 'VERIFIED' || proof.targetId !== target || !edge.type
+                || !['INCOMING','OUTGOING'].includes(edge.direction) || source === target
+                || !candidates.has(source) || !candidates.has(target)) continue;
+            const incoming = edge.direction === 'INCOMING';
+            const conditions = [...new Set([part.condition,proof.condition].filter(value => typeof value === 'string' && value.trim()))];
+            include({sourceCode:incoming ? target : source, targetCode:incoming ? source : target,
+                relationType:edge.type, status:proof.outcome, provisional:provisional === true,
+                reviewedSource:source, reviewedTarget:target, sourceContribution:part.text, sourceQuote:part.quote, sourceCondition:part.condition,
+                rationale:proof.rationale, contribution:proof.contribution, quote:proof.quote, necessity:proof.necessity,
+                condition:proof.condition, conditions, alternativeGroup:proof.alternativeGroup}, 'REVIEWED');
+        }
+        return [...edges.values()];
     }
 
     const assessmentStates = new Set(['UNREVIEWED','QUESTIONED','SUPPORTED','REJECTED','ASSESSED']);
-    function withAssessments(model, assessments) {
-        return freeze({...model, includedElements: model.includedElements.map(node => {
+    function withAssessments(model, assessments, findings, provisional = false) {
+        const candidates = new Set(model.includedElements.map(node => node.nodeCode));
+        const includedRelationships = groupRelationships(model.relationships, model.preparedFocus?.hypotheses || [],
+            candidates, findings, provisional);
+        return freeze({...model, includedRelationships, includedElements: model.includedElements.map(node => {
             const assessment = Object.hasOwn(assessments, node.nodeCode) ? assessments[node.nodeCode] : null;
             return {...node, assessmentLabel: assessment?.label || null,
+                reviewProvisional: provisional && Boolean(assessment) && assessment.state !== 'UNREVIEWED',
                 reviewReason: assessment?.reason || '', reviewQuestion: assessment?.question || '',
                 reviewContributions: copy(assessment?.contributions || []),
                 assessmentState: !assessment ? 'UNREVIEWED' : assessmentStates.has(assessment.state) ? assessment.state : 'UNKNOWN',
@@ -119,10 +144,18 @@
         return {kind:reviewed.length ? 'contributions' : 'local', shares:branchShares(model.nodes, weights)};
     }
 
+    // A hit stays direct when a relationship also points to it. A missing score is not a classification.
+    function hitKind(node) {
+        const origin = node.retrievalProvenance;
+        if (origin === 'DIRECT' || !origin && (node.score != null || node.localMatchScore != null)) return 'direct';
+        if (['PREPARED_RELATION', 'RECORDED_RELATION', 'ARCHITECTURE_FRAGMENT'].includes(origin)) return 'indirect';
+        return null;
+    }
+
     // Labels identify the provenance of each original statement, even for a scoreless or negative review.
     function reasonRows(node, translate) {
         const method = {CATALOGUE_LEXICAL:'lexical', CATALOGUE_ONNX:'semantic', CATALOGUE_HYBRID:'hybrid'}[node.retrievalMethod];
-        const origin = {ARCHITECTURE_FRAGMENT:'fragment', PREPARED_RELATION:'prepared', ANCESTOR:'ancestor'}[node.retrievalProvenance];
+        const origin = {ARCHITECTURE_FRAGMENT:'fragment', PREPARED_RELATION:'prepared', RECORDED_RELATION:'recorded', ANCESTOR:'ancestor'}[node.retrievalProvenance];
         const rows = [[translate('reason.origin'), translate('reason.' + (origin || method || 'catalogue'))]];
         function add(key, value) {
             if (typeof value === 'string' && value.trim()) rows.push([translate(key), value]);
@@ -163,15 +196,22 @@
         const identity = edge => JSON.stringify([edge.sourceCode,edge.targetCode,edge.relationType,edge.bidirectional === true]);
         const fragments = id === 'fragments' ? (model.architectureFragments || []).filter(f => f.status === 'SUGGESTED') : [];
         const fragmentCodes = new Set(fragments.flatMap(f => f.candidates.map(c => c.code)));
-        const fragmentEdges = new Set(fragments.flatMap(f => f.recordedRelationships.map(identity)));
+        const fragmentEdges = new Set(fragments.flatMap(f => (f.recordedRelationships || []).map(identity)));
         const elements = model.includedElements.filter(node => id === 'overview'
             || id === 'open' && ['UNREVIEWED','QUESTIONED'].includes(node.assessmentState)
             || id === 'conditions' && endpoints.has(node.nodeCode)
             || id === 'fragments' && fragmentCodes.has(node.nodeCode));
         const codes = new Set(elements.map(node => node.nodeCode));
         const includedRelationships = edges.filter(edge => codes.has(edge.sourceCode) && codes.has(edge.targetCode)
-            && (id !== 'conditions' || conditional.has(edge.id)) && (id !== 'fragments' || fragmentEdges.has(identity(edge))))
-            .map(edge => id === 'fragments' ? {...edge, previewEvidence:edge.previewEvidence.filter(item => item.kind === 'RECORDED')} : edge);
+            && (id !== 'conditions' || conditional.has(edge.id)))
+            .map(edge => {
+                if (id !== 'fragments') return edge;
+                // Keep checks between visible roles, but do not import unrelated catalogue
+                // links or prepared hypotheses that happen to have the same endpoints.
+                const recorded = fragmentEdges.has(identity(edge));
+                return {...edge, previewEvidence:edge.previewEvidence.filter(item =>
+                    item.kind === 'REVIEWED' || recorded && item.kind === 'RECORDED')};
+            }).filter(edge => edge.previewEvidence.length);
         const admittedEdges = new Set(includedRelationships.map(identity));
         const admittedEdge = edge => admittedEdges.has(identity(edge));
         const paths = new Set(codes), byCode = new Map(model.nodes.map(node => [node.code,node]));
@@ -186,7 +226,7 @@
             nodes: id === 'overview' ? model.nodes : model.nodes.filter(node => paths.has(node.code)).map(node =>
                 codes.has(node.code) ? node : {...node, architectureCandidate:false, score:null, perspectiveContext:true}),
             includedElements:elements, includedRelationships,
-            relationships:model.relationships.filter(admittedEdge),
+            relationships:model.relationships.filter(edge => admittedEdge(edge) && (id !== 'fragments' || fragmentEdges.has(identity(edge)))),
             preparedFocus:model.preparedFocus ? {...model.preparedFocus,
                 hypotheses:id === 'fragments' ? [] : model.preparedFocus.hypotheses.filter(admittedEdge)} : null,
             associations:id === 'fragments' ? [] : id === 'overview' ? model.associations : model.associations.filter(pair => codes.has(pair.sourceCode) && codes.has(pair.targetCode)),
@@ -203,5 +243,5 @@
             ? 'analysis.preview.bundledSource' : 'analysis.preview.localSource';
     }
     window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, withExplanation, branchShares, previewShares,
-        perspective, formatLocalScore, reasonRows, preparedSourceKey});
+        perspective, formatLocalScore, hitKind, reasonRows, preparedSourceKey});
 }());

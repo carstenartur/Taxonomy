@@ -99,6 +99,17 @@
             'analysis.preview.assessed': 'Assessed relevance {0}/100',
             'analysis.preview.preparedOrigin': 'Found through a prepared relationship; no local match score',
             'analysis.preview.reviewUnassessed': 'Unreviewed',
+            'analysis.preview.hit.direct': 'Direct',
+            'analysis.preview.hit.indirect': 'Indirect',
+            'analysis.preview.hit.filter': 'Show indirect hits',
+            'analysis.preview.hit.rank': 'Search rank {0}',
+            'analysis.preview.hit.relationship': 'From a recorded relationship',
+            'analysis.preview.reason.showFor': 'Reason for {0}',
+            'analysis.preview.reason.missingRelation': 'No rationale has been recorded for this relationship.',
+            'analysis.preview.reviewProvisional': 'Provisional · {0}',
+            'analysis.preview.reviewedLinks': 'Relationships checked for this requirement',
+            'analysis.preview.reviewedLink': 'Verified by the analysis',
+            'analysis.preview.reviewingLink': 'Preliminary analysis result',
             'analysis.preview.recordedLinks': 'Recorded relationships',
             'analysis.preview.preparedLinks': 'Prepared catalogue hypotheses',
             'analysis.preview.bundledSource': 'Shipped with the catalogue',
@@ -204,8 +215,11 @@
                 normalized.retrievalProvenance = node.retrievalProvenance || '';
                 normalized.previewNode = node;
                 normalized.sourceOrder = Number.isFinite(node.sourceOrder) ? node.sourceOrder : Infinity;
-                normalized.context = node.retrievalProvenance === 'PREPARED_RELATION';
-                normalized.anchor = normalized.localMatchScore !== null && !normalized.context;
+                normalized.hybrid = options.hybrid === true;
+                var kind = window.TaxonomyPreviewModel.hitKind(node);
+                normalized.matchLabel = kind ? t('analysis.preview.hit.' + kind) : '';
+                normalized.context = kind === 'indirect';
+                normalized.anchor = kind === 'direct';
             } else {
                 const proposed = node.origin === 'FRAGMENT_PROPOSAL';
                 if (proposed) normalized.proposalLabel = t('node.origin.fragment.proposal');
@@ -290,6 +304,7 @@
     }
 
     function rankPreviewNodes(left, right) {
+        if (left.anchor !== right.anchor) return left.anchor ? -1 : 1;
         if (left.localMatchScore !== right.localMatchScore) {
             if (left.localMatchScore === null) return 1;
             if (right.localMatchScore === null) return -1;
@@ -417,15 +432,46 @@
 
     function localCaption(node) {
         if (node.localMatchScore !== null) return t('analysis.preview.localScore', localScore(node));
-        return t(node.context ? 'analysis.preview.preparedOrigin' : 'analysis.preview.graphNoLocalScore');
+        if (node.previewNode.searchRank) return t('analysis.preview.hit.rank', node.previewNode.searchRank);
+        if (node.retrievalProvenance === 'RECORDED_RELATION') return t('analysis.preview.hit.relationship');
+        if (node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT') return t('analysis.preview.fragments.origin');
+        return t(node.retrievalProvenance === 'PREPARED_RELATION' ? 'analysis.preview.preparedOrigin' : 'analysis.preview.graphNoLocalScore');
     }
 
     function assessmentCaption(node) {
         var score = node.assessedRelevance === null ? '' : t('analysis.preview.assessed', previewNumberFormat.format(node.assessedRelevance * 100));
-        return [score, node.assessmentLabel].filter(Boolean).join(' · ') || t('analysis.preview.reviewUnassessed');
+        if (node.hybrid) return '';
+        var label = [score, node.assessmentLabel].filter(Boolean).join(' · ') || t('analysis.preview.reviewUnassessed');
+        return node.previewNode.reviewProvisional ? t('analysis.preview.reviewProvisional', label) : label;
     }
 
-    var previewKinds = { RECORDED: 'analysis.preview.recordedLinks', PREPARED: 'analysis.preview.preparedLinks' };
+    var previewKinds = { RECORDED: 'analysis.preview.recordedLinks', PREPARED: 'analysis.preview.preparedLinks',
+        REVIEWED: 'analysis.preview.reviewedLinks' };
+
+    function previewReasons(node) {
+        if (node.hybrid) return [[t('analysis.preview.reason.origin'),
+            t(node.context ? 'analysis.preview.reason.recorded' : 'analysis.preview.reason.search')]];
+        return window.TaxonomyPreviewModel.reasonRows(node.previewNode, key => t('analysis.preview.' + key));
+    }
+
+    // The title gives a short, literal excerpt. Selection opens all evidence, including conditions.
+    function excerpt(value) {
+        const text = String(value || '').trim().replace(/\s+/g, ' ');
+        return text.length > 240 ? text.slice(0, 239) + '…' : text;
+    }
+
+    function previewContent(entry) {
+        return entry.kind === 'PREPARED' ? window.TaxonomyContentLanguage?.preparedText?.(entry) || entry : entry;
+    }
+
+    function previewEdgeSummary(edge) {
+        const reviewed = edge.previewEvidence.find(entry => entry.kind === 'REVIEWED');
+        const statements = edge.previewEvidence.map(previewContent);
+        const reason = reviewed?.rationale || reviewed?.contribution || statements.find(entry => entry.rationale)?.rationale;
+        const status = reviewed && t(reviewed.provisional ? 'analysis.preview.reviewingLink' : 'analysis.preview.reviewedLink');
+        return {reviewed, reason, text: [status, reason ? excerpt(reason) : t('analysis.preview.reason.missingRelation')]
+            .filter(Boolean).join('\n')};
+    }
 
     function previewType(edge) {
         var key = 'mermaid.relation.' + edge.type.toLowerCase().replaceAll('_', '.');
@@ -490,11 +536,22 @@
                     appearance.tooltip = values.concat(node.includedBecause || []).join('\n');
                 } else if (slots) {
                     var local = localCaption(node), assessment = assessmentCaption(node);
-                    appearance.score = node.localMatchScore === null ? '—' : localScore(node) + '/100';
-                    // The shared renderer already gives the organizational unit its own caption.
-                    appearance.meta = node.assessmentLabel || assessment;
-                    appearance.ariaLabel = [node.id, node.title, node.sheetLabel, local, assessment].join(', ') + responsibility;
-                    appearance.tooltip = [node.id + ' — ' + node.title + responsibility, node.sheetLabel, local, assessment].join('\n');
+                    if (node.context) appearance.className += ' is-indirect';
+                    var item = node.previewNode;
+                    var reason = item.reviewReason || item.reviewContributions?.[0]?.text || item.reviewQuestion;
+                    var explanation = reason || (item.llmExplanation && t('analysis.preview.reason.generated') + ' · ' + item.llmExplanation);
+                    var hint = excerpt(explanation || previewReasons(node)[0][1]);
+                    if (!explanation && node.context) {
+                        const link = model.edges.find(edge => edge.source === node.id || edge.target === node.id);
+                        if (link) hint += '\n' + link.source + directionArrow(link) + link.target + ' · ' + previewType(link);
+                    }
+                    var caption = [node.matchLabel, local, assessment].filter(Boolean).join(', ');
+                    appearance.score = item.searchRank ? '#' + item.searchRank : node.localMatchScore === null ? '—' : localScore(node) + '/100';
+                    const cardState = item.reviewProvisional && item.assessmentLabel ? item.assessmentLabel + ' …' : assessment;
+                    appearance.meta = [node.matchLabel, cardState].filter(Boolean).join(' · ') + (explanation ? ' ⓘ' : '');
+                    appearance.ariaLabel = [node.id, node.title, node.sheetLabel, caption,
+                        explanation && t('analysis.preview.reason.available')].filter(Boolean).join(', ') + responsibility;
+                    appearance.tooltip = [node.id + ' — ' + node.title + responsibility, caption, hint].join('\n');
                 } else {
                     var score = analysisPercent(node.relevance);
                     var distance = node.proposalLabel || (node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
@@ -516,8 +573,19 @@
                 var origin = edge.proposalLabel || kinds.map(function (kind) { return t(previewKinds[kind]); }).join(' · ');
                 var direction = t(edge.bidirectional ? 'analysis.preview.graphBidirectional' : 'impactmap.aria.relationship', type, edge.source, edge.target);
                 var lane = lanes.get(edge.id) || 0;
-                var route = diagramApi.edgeLayout(source, target, lane, captionWidth(type));
+                var summary = slots && previewEdgeSummary(edge);
+                var label = type;
+                if (edge.proposalLabel) label += ' ?';
+                if (summary?.reviewed) label += summary.reviewed.provisional ? ' …' : ' ✓';
+                if (summary?.reason) label += ' ⓘ';
+                var route = diagramApi.edgeLayout(source, target, lane, captionWidth(label));
                 var caption = dense && diagramApi.placeEdgeCaption(route, positions, occupiedCaptions);
+                // Keep the relationship name readable in narrow lanes, even if its indicators do not fit.
+                if (slots && !caption && label !== type) {
+                    label = type;
+                    route = diagramApi.edgeLayout(source, target, lane, captionWidth(label));
+                    caption = diagramApi.placeEdgeCaption(route, positions, occupiedCaptions);
+                }
                 var left = Math.min(bounds.x, route.bounds.left - 4), top = Math.min(bounds.y, route.bounds.top - 4);
                 bounds.width = Math.max(bounds.x + bounds.width, route.bounds.right + 4) - left;
                 bounds.height = Math.max(bounds.y + bounds.height, route.bounds.bottom + 4) - top;
@@ -528,9 +596,9 @@
                     className: ['impact-map-edge-group'].concat(kinds.map(function (kind) { return 'is-preview-' + kind.toLowerCase(); })).join(' '),
                     pathClass: 'impact-map-edge',
                     path: route.path, color: palette.relation(edge.type),
-                    ariaLabel: direction + (origin ? ', ' + origin : ''),
-                    tooltip: edge.source + directionArrow(edge) + edge.target + '\n' + [type, origin, edge.includedBecause].filter(Boolean).join('\n'),
-                    label: edge.proposalLabel ? type + ' ?' : type,
+                    ariaLabel: [direction, origin, summary?.reason && t('analysis.preview.reason.available')].filter(Boolean).join(', '),
+                    tooltip: edge.source + directionArrow(edge) + edge.target + '\n' + [type, origin, edge.includedBecause, summary?.text].filter(Boolean).join('\n'),
+                    label: label,
                     labelX: dense ? route.labelX : (source.x + source.width / 2 + target.x + target.width / 2) / 2,
                     labelY: dense ? (caption ? caption.y : route.labelY) : (source.y + source.height / 2 + target.y + target.height / 2) / 2 - 5,
                     showLabel: !dense || Boolean(caption)
@@ -625,9 +693,12 @@
         root.appendChild(header);
         if (preview) {
             var legend = createElement('div', 'impact-map-preview-legend');
-            legend.appendChild(createElement('span', '', t('analysis.preview.graphLocalLegend')));
+            var legendKeys = new Map();
+            if (!options.hybrid) legend.appendChild(createElement('span', '', t('analysis.preview.graphLocalLegend')));
             Object.keys(previewKinds).forEach(function (kind) {
-                legend.appendChild(createElement('span', 'impact-map-preview-legend-key is-preview-' + kind.toLowerCase(), t(previewKinds[kind])));
+                const key = createElement('span', 'impact-map-preview-legend-key is-preview-' + kind.toLowerCase(), t(previewKinds[kind]));
+                legendKeys.set(kind, key);
+                legend.appendChild(key);
             });
             root.appendChild(legend);
         }
@@ -655,7 +726,7 @@
         contextCheckbox.type = 'checkbox';
         contextCheckbox.checked = true;
         contextLabel.appendChild(contextCheckbox);
-        contextLabel.appendChild(createElement('span', '', t('impactmap.context')));
+        contextLabel.appendChild(createElement('span', '', t(preview ? 'analysis.preview.hit.filter' : 'impactmap.context')));
         if (!explorer) toolbar.appendChild(contextLabel);
 
         var modeGroup = createElement('div', 'impact-map-button-group');
@@ -715,7 +786,23 @@
         details.setAttribute('aria-live', 'polite');
         if (preview || explorer) details.setAttribute('tabindex', '-1');
         // In the live editor the model is the primary keyboard and visual target.
-        if (preview) root.appendChild(canvas);
+        var reasonLink;
+        if (preview) {
+            root.appendChild(canvas);
+            details.id = instanceId + '-reasons';
+            const strip = createElement('div', 'impact-map-reason-strip');
+            const help = createElement('span', '', t('analysis.preview.reason.legend'));
+            reasonLink = createElement('button', 'btn btn-link btn-sm');
+            reasonLink.type = 'button';
+            reasonLink.setAttribute('aria-controls', details.id);
+            reasonLink.addEventListener('click', function () {
+                details.focus({preventScroll: true});
+                details.scrollIntoView({block: 'start'});
+            });
+            strip.appendChild(reasonLink);
+            strip.appendChild(help);
+            root.appendChild(strip);
+        }
         root.appendChild(toolbar);
         root.appendChild(inspectLabel);
         if (!preview) root.appendChild(canvas);
@@ -778,6 +865,11 @@
 
         function updateKpis() {
             var visibleNodes = currentView.model.nodes;
+            if (preview) {
+                const shown = new Set(currentView.model.edges.flatMap(edgeKinds));
+                legend.hidden = options.hybrid && !shown.size;
+                legendKeys.forEach((key, kind) => { key.hidden = !shown.has(kind); });
+            }
             var direct = visibleNodes.filter(function (node) { return node.anchor; }).length;
             var hotspots = visibleNodes.filter(function (node) { return node.hotspot; }).length;
             directKpi._value.textContent = t('impactmap.kpi.direct', direct);
@@ -836,9 +928,10 @@
             appendDetailPair(list, t('impactmap.layer'), node.sheetLabel);
             if (explorer) renderExplorerNodeEvidence(list, node);
             else if (preview) {
+                if (node.matchLabel) appendDetailPair(list, t('analysis.preview.hit.type'), node.matchLabel);
                 appendDetailPair(list, t('analysis.preview.graphLocalMatch'), node.localMatchScore === null ? localCaption(node) : localScore(node) + '/100');
-                appendDetailPair(list, t('analysis.preview.graphAssessment'), assessmentCaption(node));
-                for (const [label, text] of window.TaxonomyPreviewModel.reasonRows(node.previewNode, key => t('analysis.preview.' + key))) {
+                if (!node.hybrid) appendDetailPair(list, t('analysis.preview.graphAssessment'), assessmentCaption(node));
+                for (const [label, text] of previewReasons(node)) {
                     appendDetailPair(list, label, text);
                 }
             } else {
@@ -930,7 +1023,9 @@
 
         function renderPreviewEvidence(parent, edge) {
             var statuses = { ACCEPTED: 'linkAccepted', PROPOSED: 'linkProposed', PROVISIONAL: 'linkProvisional' };
-            edge.previewEvidence.forEach(function (entry) {
+            // Show the requirement evidence first, keeping catalogue evidence separate and intact.
+            const entries = edge.previewEvidence.slice().sort((a, b) => Number(b.kind === 'REVIEWED') - Number(a.kind === 'REVIEWED'));
+            entries.forEach(function (entry) {
                 if (!Object.hasOwn(previewKinds, entry.kind)) return;
                 var section = createElement('section', 'impact-map-preview-evidence');
                 section.appendChild(createElement('h6', 'impact-map-related-title', t(previewKinds[entry.kind])));
@@ -938,14 +1033,31 @@
                 if (entry.kind === 'PREPARED' && window.TaxonomyPreviewModel)
                     appendDetailPair(list, t('graph.evidence.provenance'), t(window.TaxonomyPreviewModel.preparedSourceKey(entry)));
                 if (entry.provenance) appendDetailPair(list, t('graph.evidence.provenance'), entry.provenance);
-                if (entry.status) {
+                if (entry.causationId) appendDetailPair(list, t('graph.evidence.causation'), entry.causationId);
+                var content = previewContent(entry);
+                if (entry.kind === 'REVIEWED') {
+                    appendDetailPair(list, t('analysis.preview.graphAssessment'),
+                        t(entry.provisional ? 'analysis.preview.reviewingLink' : 'analysis.preview.reviewedLink'));
+                    if (entry.rationale) appendDetailPair(list, t('impactmap.reason'), entry.rationale);
+                    if (entry.necessity) appendDetailPair(list, t('workbench.ui.detail.necessity'), t('views.review.' + entry.necessity));
+                    if (entry.alternativeGroup) appendDetailPair(list, t('workbench.ui.detail.alternativeGroup'), entry.alternativeGroup);
+                    const addParticipant = (id, contribution, quote, condition) => {
+                        if (contribution) appendDetailPair(list, id + ' · ' + t('analysis.preview.reason.contribution'), contribution);
+                        if (quote) appendDetailPair(list, id + ' · ' + t('analysis.preview.reason.quote'), quote);
+                        if (condition) appendDetailPair(list, id + ' · ' + t('analysis.preview.reason.condition'), condition);
+                    };
+                    addParticipant(entry.reviewedSource, entry.sourceContribution, entry.sourceQuote, entry.sourceCondition);
+                    addParticipant(entry.reviewedTarget, entry.contribution, entry.quote, entry.condition);
+                } else if (entry.status) {
                     var statusKey = statuses[String(entry.status).toUpperCase()];
                     appendDetailPair(list, t('graph.evidence.status'), statusKey ? t('analysis.preview.' + statusKey) : entry.status);
                 }
-                var content = entry.kind === 'PREPARED' ? window.TaxonomyContentLanguage?.preparedText?.(entry) || entry : entry;
-                if (content.rationale) appendDetailPair(list, t('impactmap.reason'), content.rationale);
+                if (entry.kind !== 'REVIEWED' || !content.rationale)
+                    appendDetailPair(list, t('impactmap.reason'), content.rationale || t('analysis.preview.reason.missingRelation'));
+                if (entry.kind !== 'REVIEWED' && content.condition && !content.conditions?.includes(content.condition))
+                    appendDetailPair(list, t('analysis.preview.reason.condition'), content.condition);
                 if (list.children.length) section.appendChild(list);
-                if (content.conditions?.length) {
+                if (entry.kind !== 'REVIEWED' && content.conditions?.length) {
                     section.appendChild(createElement('strong', 'small', t('analysis.preview.preparedConditions')));
                     var conditions = createElement('ul', 'small');
                     content.conditions.forEach(function (condition) { conditions.appendChild(createElement('li', '', condition)); });
@@ -1065,7 +1177,7 @@
             var choices = view.model.nodes.slice().sort(rank).map(function (node) {
                 var label;
                 if (explorer) label = [node.id, node.title, explorerOrigin(node), explorerDistance(node.hop), explorerPercent(node.relevance)].filter(Boolean).join(' · ');
-                else if (preview) label = [node.id, node.title, localCaption(node), assessmentCaption(node)].join(' · ');
+                else if (preview) label = [node.id, node.title, node.matchLabel, localCaption(node), assessmentCaption(node)].filter(Boolean).join(' · ');
                 else label = (node.proposalLabel || analysisPercent(node.relevance)) + ' · ' + node.id + ' · ' + node.title;
                 return [node.id, label];
             });
@@ -1091,6 +1203,12 @@
             updateKpis();
             updateModeButtons();
             updateStatus();
+            if (reasonLink) {
+                const edge = view.state.selectedEdgeId && normalizedEdges.find(item => item.id === view.state.selectedEdgeId);
+                const name = view.state.selectedNodeId || (edge && edge.source + directionArrow(edge) + edge.target);
+                reasonLink.hidden = !name;
+                reasonLink.textContent = name ? t('analysis.preview.reason.showFor', name) : '';
+            }
             renderDetails();
             if (focusedAction) {
                 var replacement = Array.from(details.querySelectorAll('button')).find(function (button) {

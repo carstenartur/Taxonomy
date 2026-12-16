@@ -5,6 +5,7 @@ import com.taxonomy.model.RelationType;
 import com.taxonomy.relations.service.RelationBranchProjectionReadinessService.ReadinessState;
 import com.taxonomy.relations.service.RelationProjectionReadService;
 import com.taxonomy.relations.service.RelationProjectionReadService.CountResult;
+import com.taxonomy.relations.service.RelationProjectionReadService.NeighborResult;
 import com.taxonomy.relations.service.RelationProjectionReadService.ReadModel;
 import com.taxonomy.relations.service.RelationProjectionReadService.ReadResult;
 import com.taxonomy.relations.service.RelationProjectionReadService.RelationProjectionUnavailableException;
@@ -79,6 +80,23 @@ public class RelationApiController {
             }
             return selectedResponse(context, commitId, result.readModel(), result.readinessState(),
                     result.authoritativeCommitId(), result.relations());
+        } catch (RelationProjectionUnavailableException error) {
+            return unavailable(error).build();
+        }
+    }
+
+    @Operation(summary = "Get recorded neighbors for hybrid search hits",
+            description = "Pass one to five code parameters. Returns up to 256 incoming or outgoing relations from a single "
+                    + "verified Git projection, with truncated=true when more match. Pass commitId to retain the same version.")
+    @GetMapping("/relations/neighbors")
+    public ResponseEntity<NeighborResult> getNeighbors(@RequestParam("code") List<String> codes,
+            @RequestParam(required = false) String commitId) {
+        RepositoryContext context = workspaceResolver.resolveUnambiguousRepositoryForRead();
+        try {
+            var result = relationReadService.readNeighbors(context, codes, commitId);
+            return selectedResponse(context, commitId, ReadModel.PROJECTION, ReadinessState.READY, result.commitId(), result);
+        } catch (IllegalArgumentException invalid) {
+            return ResponseEntity.badRequest().build();
         } catch (RelationProjectionUnavailableException error) {
             return unavailable(error).build();
         }

@@ -787,6 +787,130 @@ async function searchFixture(locale = 'de', withArchitecture = false, delayedTra
     return page;
 }
 
+async function hybridArchitectureFixture() {
+    const page = await searchFixture('de', true);
+    await page.addScriptTag({path:path.join(resources, 'static/js/core/taxonomy-preview-model.js')});
+    await page.evaluate(() => {
+        window.relationRequests = [];
+        window.searchNodes = Array.from({length:6}, (_, i) => ({
+            code:'BP-' + i, taxonomyRoot:'BP', nameEn:'Result ' + i, nameDe:'Treffer ' + i
+        }));
+        TaxonomyState.taxonomyData = [{code:'IP-1', taxonomyRoot:'IP', nameDe:'Protokollierung'}];
+        const original = window.__taxonomyFixtureFetch;
+        window.__taxonomyFixtureFetch = async (input, init) => {
+            const url = new URL(input, location.href);
+            if (url.pathname !== '/api/relations/neighbors') return original(input, init);
+            const codes = url.searchParams.getAll('code');
+            url.searchParams.delete('code');
+            relationRequests.push({codes, ...Object.fromEntries(url.searchParams)});
+            if (window.holdRelations) await window.holdRelations;
+            const edges = [
+                {sourceCode:'BP-0', targetCode:'BP-1', relationType:'USES', provenance:'manual'},
+                {sourceCode:'IP-1', targetCode:'BP-1', sourceName:'Logging', relationType:'SUPPORTS',
+                    provenance:'manual', status:'accepted', causationId:'decision-17'},
+                {sourceCode:'BP-5', targetCode:'IP-2', targetName:'Monitoring', relationType:'USES'},
+                {sourceCode:'IP-1', targetCode:'IP-3', relationType:'USES'}
+            ];
+            const commitId = window.moved && codes.includes('BP-5') ? 'b'.repeat(40) : graphContext.commit;
+            return Response.json({relations:[edges[0], ...edges], commitId, truncated:window.truncated === true}, {headers:{
+                'X-Taxonomy-Repository':'fixture-repo', 'X-Taxonomy-Workspace-Id':'', 'X-Taxonomy-Branch':'fixture',
+                'X-Taxonomy-Commit':commitId,
+                'X-Taxonomy-Relation-Read-Model':window.legacy ? 'LEGACY_FALLBACK' : 'PROJECTION',
+                'X-Taxonomy-Relation-Projection-State':window.legacy ? 'NOT_BUILT' : 'READY'
+            }});
+        };
+        TaxonomySearch.performSearch('Eingang <img src=x>', 'hybrid', 10);
+    });
+    await page.locator('#searchArchitectureBtn').waitFor();
+    return page;
+}
+
+test('hybrid search architecture keeps direct ranks, deduplicates recorded links and only expands hits on demand', async () => {
+    const page = await hybridArchitectureFixture();
+    try {
+        assert.deepEqual(await page.evaluate(() => relationRequests), []);
+        const graph = page.locator('#searchArchitectureGraph');
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(page.locator('#searchArchitectureMore')).toBeVisible();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(2);
+        await expect(graph.locator('[data-node-id="BP-1"] .impact-map-node-meta')).toContainText('Direkt');
+        await expect(graph.locator('[data-node-id="BP-1"] .impact-map-node-score')).toContainText('#2');
+        await expect(graph.locator('[data-node-id="IP-1"] .impact-map-node-meta')).toContainText('Indirekt');
+        await expect(graph.locator('[data-node-id="IP-1"]')).toContainText('Protokollierung');
+        assert.equal(await page.locator('#searchArchitectureDialog img').count(), 0);
+        const scope = {repositoryId:'fixture-repo',workspaceId:'',branch:'fixture'};
+        const first = {...scope, codes:['BP-0','BP-1','BP-2','BP-3','BP-4']};
+        assert.deepEqual(await page.evaluate(() => relationRequests), [first]);
+        await graph.locator('.impact-map-edge-hit[data-edge-id*="BP-0"]').press('Enter');
+        await expect(graph.locator('.impact-map-details')).toContainText('keine fachliche Begründung');
+        await graph.locator('.impact-map-edge-hit[data-edge-id*="IP-1"]').press('Enter');
+        await graph.locator('.impact-map-reason-strip button').click();
+        await expect(graph.locator('.impact-map-details')).toBeFocused();
+        await expect(graph.locator('.impact-map-details')).toContainText('decision-17');
+        await expect(graph.locator('.impact-map-details')).toContainText('akzeptiert');
+        await graph.locator('.impact-map-toggle input').uncheck();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+        await graph.locator('.impact-map-toggle input').check();
+        await page.evaluate(() => {window.truncated = true;});
+        await page.locator('#searchArchitectureMore').click();
+        await expect(graph.locator('[data-node-id="IP-2"]')).toHaveCount(1);
+        await expect(graph.locator('[data-node-id="IP-3"]')).toHaveCount(0);
+        assert.deepEqual(await page.evaluate(() => relationRequests), [first,
+            {...scope, codes:['BP-5'], commitId:'a'.repeat(40)}]);
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('höchstens 256');
+        await expect(page.locator('#searchArchitectureMore')).toBeHidden();
+        await page.locator('#searchArchitectureDialog form button').click();
+        await expect(page.locator('#searchArchitectureBtn')).toBeFocused();
+        await expect(page.locator('.search-result-item')).toHaveCount(6);
+        await expect(graph.locator('.impact-map-workbench')).toHaveCount(0);
+    } finally { await finish(page); }
+});
+
+test('hybrid search architecture discards mixed or unverified snapshots and out-of-order results', async () => {
+    const page = await hybridArchitectureFixture();
+    try {
+        const graph = page.locator('#searchArchitectureGraph');
+        await page.evaluate(() => {window.moved = true;});
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+        await page.locator('#searchArchitectureMore').click();
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+        await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(0);
+        await page.locator('#searchArchitectureDialog form button').press('Escape');
+        await page.evaluate(() => {window.legacy = true;});
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(0);
+        await page.locator('#searchArchitectureDialog form button').click();
+        await page.evaluate(() => {
+            window.legacy = false;
+            window.TaxonomyAppChrome = {getContext:() => ({architecture:graphContext})};
+        });
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+        await page.evaluate(() => {
+            graphContext.commit = 'b'.repeat(40);
+            document.dispatchEvent(new CustomEvent('taxonomy:entity-context-changed', {detail:TaxonomyAppChrome.getContext()}));
+        });
+        await expect(page.locator('#searchArchitectureDialog')).not.toBeVisible();
+        await page.evaluate(() => {
+            window.holdRelations = new Promise(resolve => {window.release = resolve;});
+        });
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+        await page.evaluate(() => {
+            TaxonomySearch.performSearch('new', 'fulltext', 10);
+            window.release();
+        });
+        await expect(page.locator('.search-result-item')).toHaveCount(6);
+        await expect(page.locator('#searchArchitectureDialog')).not.toBeVisible();
+        await expect(page.locator('#searchArchitectureBtn')).toHaveCount(0);
+        await expect(graph.locator('.impact-map-workbench')).toHaveCount(0);
+    } finally { await finish(page); }
+});
+
 for (const locale of ['de', 'en']) test(`${locale}: search explains accepted input for each mode and submits natural language unchanged`, async () => {
     const page = await searchFixture(locale);
     try {
@@ -3568,6 +3692,71 @@ test('live graph and tree show source-bound reasons and hand off only the review
         await expect(page.locator('#analysisPreviewDecision')).toBeHidden();
         await expect(page.locator('#analysisPreviewTree')).not.toContainText('Der Prozess liefert den Bericht.');
     } finally {await finish(page);}
+});
+
+test('live architecture keeps its camera and exposes evolving node and edge reasons before completion', async () => {
+    const page = await liveWritingPage({width:1366, height:768});
+    try {
+        await page.evaluate(() => {
+            const provider = document.getElementById('providerSelect');
+            provider.add(new Option('Review model','CUSTOM_OPENAI',true,true));
+            document.getElementById('analyzeBtn').disabled = false;
+            window.TaxonomyState = {};
+            window.TaxonomyAnalysisSession = {state:() => ({ready:true,workspaceId:'fixture'})};
+            window.TaxonomyAnalysisRecovery = {startPlan:() => ({kind:'NEW'}), startManagedAnalysis(job) {
+                job.bind('review',() => {});
+                const part = {source:{id:'IP-2'}, text:'Enthält die Bewertung',quote:'Bericht <A>',condition:'Nach Freigabe'};
+                const edge = {direction:'INCOMING', type:'PRODUCES',contribution:part,target:{id:'BP-1'},
+                    evidence:{targetId:'BP-1',outcome:'VERIFIED',contribution:'Erstellt den Bericht',
+                        quote:'erstellt',necessity:'REQUIRED',condition:'Im Auftrag',rationale:'Der Bericht ist das Arbeitsergebnis.'}};
+                const draft = {policy:'candidate-review-v9/decision-polarity-v1', sources:[
+                    {node:{id:'IP-2'},rationale:'Das Gremium braucht den Bericht.',contributions:[part]}],
+                    result:{edges:[edge]}};
+                job.present('review',{status:'IN_PROGRESS',sequence:1,relationSearchReport:draft});
+                window.finalizeReview = () => {
+                    edge.evidence.rationale = 'Der freigegebene Bericht dokumentiert die Bewertung.';
+                    window.TaxonomyState.currentRelationSearchReport = draft;
+                    job.present('review',{status:'SUCCESS',relationSearchReport:draft});
+                };
+            }};
+        });
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Das Gremium erstellt den Bericht <A>.');
+        const graph = page.locator('#analysisPreviewGraph');
+        const card = graph.locator('[data-node-id="IP-2"]');
+        const link = graph.locator('.impact-map-reason-strip button');
+        const inspector = graph.locator('.impact-map-details');
+        await expect(graph.locator('.impact-map-workbench')).toHaveAttribute('data-fit-state','complete');
+        const camera = await graph.evaluate(el => el.__taxonomyImpactMapDiagram.captureViewport());
+        await card.press('Enter');
+        await expect(link).toHaveText('Begründung für IP-2');
+        await page.locator('#analysisPreviewRefine').click();
+        await expect(card).toHaveAttribute('aria-pressed','true');
+        await expect(card.locator('.impact-map-node-meta')).toContainText('ⓘ');
+        assert.ok(await card.locator('.impact-map-node-meta').evaluate(el =>
+            el.getBBox().x + el.getBBox().width < el.parentElement.querySelector('rect').getBBox().width));
+        await expect(card.locator('title')).toContainText('Das Gremium braucht den Bericht.');
+        await expect(inspector).toContainText('Vorläufig');
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(1);
+        const edge = graph.locator('.is-preview-reviewed .impact-map-edge-hit');
+        await expect(edge.locator('title')).toContainText('Der Bericht ist das Arbeitsergebnis.');
+        await edge.press('Enter');
+        await expect(link).toHaveText('Begründung für BP-1 → IP-2');
+        await link.press('Enter');
+        await expect(inspector).toBeFocused();
+        await expect(inspector).toContainText('Vorläufiges Analyseergebnis');
+        await expect(inspector).toContainText('Bericht <A>');
+        await expect(inspector).toContainText('IP-2 · BedingungNach Freigabe');
+        await expect(inspector).toContainText('BP-1 · BedingungIm Auftrag');
+        await page.evaluate(() => window.finalizeReview());
+        await expect(inspector).toContainText('Der freigegebene Bericht dokumentiert die Bewertung.');
+        await expect(inspector).not.toContainText('Vorläufiges Analyseergebnis');
+        await expect(edge).toHaveAttribute('aria-pressed','true');
+        assert.deepEqual(await graph.evaluate(el => el.__taxonomyImpactMapDiagram.captureViewport()),camera);
+        await page.locator('#businessText').fill('Neuer Text.');
+        await expect(graph.locator('.impact-map-edge-group.is-preview-reviewed')).toHaveCount(0);
+        await expect(inspector).not.toContainText('freigegebene Bericht');
+    } finally { await finish(page); }
 });
 
 test('empty live preview leads from the editor to the source options and the available full analysis', async () => {

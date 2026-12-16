@@ -1159,6 +1159,20 @@
 }
 
 /* ── Search Panel ──────────────────────────────────────────────────────── */
+#searchArchitectureDialog {
+    width: min(80rem, 96vw);
+    max-width: 96vw;
+    max-height: 94dvh;
+    overscroll-behavior: contain;
+}
+#searchArchitectureDialog::backdrop { background: rgb(15 23 42 / 45%); }
+#searchArchitectureGraph .impact-map-preview-legend { padding: .25rem .75rem; }
+@media (max-width: 36rem) {
+    /* The dialog title and source line already identify this single-source graph. */
+    #searchArchitectureGraph .impact-map-workbench-header,
+    #searchArchitectureGraph .impact-map-preview-legend { display: none; }
+    #searchArchitectureGraph .impact-map-canvas { height: clamp(14rem, 40dvh, 26rem); min-height: 14rem; }
+}
 .search-results-list {
     font-size: 0.85em;
 }
@@ -2161,8 +2175,14 @@ html:has(#analysisLiveWorkspace:focus-within, #analysisPreview:focus-within) { s
     font-size: 1.1rem;
 }
 .analysis-preview-question { margin-top: .75rem; max-width: 38rem; }
-.analysis-preview-views { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .5rem; }
-.analysis-preview-views .btn { min-height: 2.5rem; }
+.analysis-preview-controls, .analysis-preview-views { display: flex; flex-wrap: wrap; gap: .35rem; }
+.analysis-preview-controls { justify-content: space-between; margin-bottom: .35rem; }
+.analysis-preview-controls .btn { min-height: 2.5rem; }
+/* Leave room for a second line of progress without moving the graph or the editor. */
+#analysisPreviewResults { container: live-results / inline-size; }
+@container live-results (max-width: 32rem) {
+    #analysisPreviewRefinement { min-block-size: 3em; }
+}
 #analysisWorkspacePreviewJump { display: none; }
 body.analysis-live-workspace:has(#analysisPreviewResults:not([hidden]), #analysisPreviewEmptyActions:not([hidden])) #analysisWorkspacePreviewJump {
     display: inline-block;
@@ -2183,6 +2203,9 @@ body.analysis-live-workspace:has(#analysisPreviewResults:not([hidden]), #analysi
 @media (min-width: 992px) {
     #analysisRequirementCard #businessText { height: clamp(7rem, 26dvh, 18rem); }
     #analysisPreviewGraph .impact-map-canvas { height: clamp(12rem, 53dvh, 38rem); }
+}
+@media (max-width: 36rem) {
+    .analysis-preview-controls .btn { padding-inline: .3rem; }
 }
 @media (max-width: 23rem) {
     #analysisRequirementCard > .card-body { padding-inline: .5rem; }
@@ -2227,7 +2250,7 @@ body.analysis-live-workspace:has(#analysisPreviewResults:not([hidden]), #analysi
 .impact-map-preview-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .85rem; }
 .impact-map-preview-legend-key::before { content: ''; display: inline-block; inline-size: 1.5rem; margin-inline-end: .4rem; border-block-start: 2px solid currentColor; vertical-align: middle; }
 .impact-map-preview-legend-key.is-preview-prepared::before { border-block-start-style: dashed; }
-.impact-map-edge-group.is-preview-prepared:not(.is-preview-recorded) .impact-map-edge { stroke-dasharray: 6 4; }
+.impact-map-edge-group.is-preview-prepared:not(.is-preview-recorded, .is-preview-reviewed) .impact-map-edge { stroke-dasharray: 6 4; }
 .analysis-preview-assessed { color: var(--bs-emphasis-color); font-weight: 600; }
 .analysis-preview-scroll {
     max-height: min(40vh, 24rem);
