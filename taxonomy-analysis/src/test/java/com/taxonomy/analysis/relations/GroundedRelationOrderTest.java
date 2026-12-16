@@ -29,6 +29,25 @@ class GroundedRelationOrderTest {
     private static final Intent REVERSE = new Intent(INPUT, "CONSUMES", Direction.INCOMING, List.of(PROCESS));
     private static final List<Intent> ALL = List.of(BROAD, REVERSE, WRITE, READ);
 
+    @Test void anAlternativeNeedsItsOwnAssessmentAndANamedPeerInThatPassage() {
+        var spans = CandidateRetrievalPlan.sourceSpans(TEXT, CandidateRetrievalPlan.ADJACENT_TARGET_POLICY);
+        var old = new CandidateRetrievalPlan(CandidateRetrievalPlan.ADJACENT_TARGET_POLICY,
+                StableIdentityHash.sha256(TEXT), 2, CODES, List.of(
+                        new CandidateRetrievalPlan.Query(spans.get(0), "CATALOGUE_HYBRID", CODES, List.of("order")),
+                        new CandidateRetrievalPlan.Query(spans.get(1), "CATALOGUE_HYBRID", CODES, List.of())))
+                .withGroundedPairPriority();
+        var current = old.withSharedPassagePriority();
+        var reviewed = sources(INSPECT, INPUT, OUTPUT);
+        assertThat(GroundedRelationOrder.prioritize(TEXT, ALL, Set.of(), reviewed, old)).isEqualTo(ALL);
+        assertThat(GroundedRelationOrder.prioritize(TEXT, ALL, Set.of(), reviewed, current))
+                .containsExactly(READ, BROAD, REVERSE, WRITE);
+        assertThat(GroundedRelationOrder.prioritize(TEXT, ALL, Set.of(), sources(INPUT), current)).isEqualTo(ALL);
+        assertThat(GroundedRelationOrder.prioritize(TEXT, ALL, Set.of(), sources(INSPECT, OUTPUT), current)).isEqualTo(ALL);
+        assertThat(GroundedRelationOrder.prioritize(TEXT + " " + TEXT, ALL, Set.of(), reviewed, current)).isEqualTo(ALL);
+        assertThat(CandidateCohort.isReviewPolicy(CandidateCohort.reviewPolicy(current))).isTrue();
+        assertThat(CandidateCohort.reviewPolicy(current)).isNotEqualTo(CandidateCohort.reviewPolicy(old));
+    }
+
     @Test void firstRoundRequiresIndependentSourceContributionsAndKeepsTheCompleteSet() {
         var order = GroundedRelationOrder.prioritize(TEXT, ALL, Set.of(), sources(INSPECT, INPUT, OUTPUT), plan());
         assertThat(order).containsExactly(READ, WRITE, BROAD, REVERSE);

@@ -1029,6 +1029,7 @@ test('live architecture relationship table and impact map use the saved candidat
         ['candidate-review-v6/bounded-single-target-v1', 0, 'graph.evidence.notRecorded'],
         ['candidate-review-v7/adjacent-source-targets-v1', 0, 'graph.evidence.notRecorded'],
         ['candidate-review-v7/adjacent-source-targets-v1/complete-prepared-routes-grounded-pairs-v5', 0, 'graph.evidence.notRecorded'],
+        ['candidate-review-v7/adjacent-source-targets-v1/complete-prepared-routes-shared-passage-v6', 0, 'graph.evidence.notRecorded'],
         ['candidate-review-v8/operational-design-v1', 0, 'graph.evidence.notRecorded'],
         ['candidate-review-v9/decision-polarity-v1', 0, 'graph.evidence.notRecorded'],
         ['hierarchical', 0, '0%'], ['hierarchical', 0.48, '48%']]) {

@@ -10,7 +10,8 @@ final class GroundedRelationOrder {
     private GroundedRelationOrder() { }
 
     private record Lane(String sourceRoot, String type, String targetRoot) { }
-    private record Lead(Intent intent, Lane lane, boolean local, int partners) { }
+    private enum Evidence { BOTH_LOCAL, SHARED_PASSAGE, SEPARATE_PASSAGES }
+    private record Lead(Intent intent, Lane lane, Evidence evidence, int partners) { }
 
     static List<Intent> prioritize(String original, List<Intent> baseline, Set<Intent> prepared,
                                    List<SourceAssessment> sources, CandidateRetrievalPlan plan) {
@@ -21,41 +22,61 @@ final class GroundedRelationOrder {
         var grounded = new HashSet<String>();
         var byQuote = new HashMap<String, Integer>();
         var byPassage = new HashMap<Integer, Set<String>>();
+        var reviewed = new HashMap<Integer, Set<String>>();
         for (var source : sources) for (var part : source.contributions()) {
             int index = byQuote.computeIfAbsent(part.quote(), quote -> passage(original, quote, plan));
-            if (index >= 0 && cues.contains(source.node().id())) {
+            if (index < 0) continue;
+            if (plan.prioritizesSharedPassages() && plan.queries().get(index).codes().contains(source.node().id()))
+                reviewed.computeIfAbsent(index, unused -> new HashSet<>()).add(source.node().id());
+            if (cues.contains(source.node().id())) {
                 grounded.add(source.node().id());
                 byPassage.computeIfAbsent(index, unused -> new HashSet<>()).add(source.node().id());
             }
         }
-        if (grounded.size() < 2) return baseline;
+        if (grounded.isEmpty() || grounded.size() < 2 && !plan.prioritizesSharedPassages()) return baseline;
         var leads = new ArrayList<Lead>();
         for (Intent intent : baseline) {
             var source = intent.contribution().source();
-            var local = byPassage.getOrDefault(byQuote.get(intent.contribution().quote()), Set.of());
+            int index = byQuote.getOrDefault(intent.contribution().quote(), -1);
+            var local = byPassage.getOrDefault(index, Set.of());
+            var assessed = reviewed.getOrDefault(index, Set.of());
             // The reverse exploration remains in the normal queue. Start with the canonical
             // direction so that several compatible partners can share one navigation packet.
-            if (intent.direction() != Direction.OUTGOING || !local.contains(source.id()))
-                continue;
+            if (intent.direction() != Direction.OUTGOING || local.isEmpty()) continue;
+            boolean named = local.contains(source.id());
+            if (!named && !assessed.contains(source.id())) continue;
             int partners = 0;
-            boolean shared = false;
-            for (Node target : intent.roots()) if (grounded.contains(target.id())) {
-                partners++;
-                if (local.contains(target.id())) shared = true;
+            Evidence evidence = Evidence.SEPARATE_PASSAGES;
+            for (Node target : intent.roots()) {
+                if (named && grounded.contains(target.id())) {
+                    partners++;
+                    if (local.contains(target.id())) evidence = Evidence.BOTH_LOCAL;
+                } else if (assessed.contains(source.id()) && assessed.contains(target.id())
+                        && (named || local.contains(target.id()))) {
+                    // Both endpoints supplied a contribution here. One also has a direct cue
+                    // in this very passage. A retrieval hint alone cannot satisfy either test.
+                    var corroborated = plan.queries().get(index).corroboratedCodes();
+                    if (!corroborated.contains(source.id()) && !corroborated.contains(target.id())) continue;
+                    partners++;
+                    if (evidence != Evidence.BOTH_LOCAL) evidence = Evidence.SHARED_PASSAGE;
+                }
             }
             if (partners > 0) leads.add(new Lead(intent,
-                    new Lane(source.root(), intent.type(), intent.roots().getFirst().root()), shared, partners));
+                    new Lane(source.root(), intent.type(), intent.roots().getFirst().root()), evidence, partners));
         }
         if (leads.isEmpty()) return baseline;
         // A shared, unambiguous passage wins. Stable ties keep the original coverage ordering.
-        leads.sort(Comparator.comparing(Lead::local).thenComparingInt(Lead::partners).reversed());
+        leads.sort(Comparator.comparing(Lead::evidence).thenComparing(Comparator.comparingInt(Lead::partners).reversed()));
         var lanes = new HashSet<Lane>();
         var front = new LinkedHashSet<Intent>();
         // Allow one prepared route to open the round. A catalogue with many hypotheses
         // must not use the whole budget before independent cross-root leads get a turn.
         baseline.stream().filter(prepared::contains).findFirst().ifPresent(front::add);
-        for (var lead : leads) if (lanes.add(lead.lane())) {
-            front.add(lead.intent());
+        int alternatives = 0;
+        for (var lead : leads) {
+            if (lead.evidence() == Evidence.SHARED_PASSAGE && alternatives >= 2) continue;
+            if (!lanes.add(lead.lane())) continue;
+            if (front.add(lead.intent()) && lead.evidence() == Evidence.SHARED_PASSAGE) alternatives++;
             if (front.size() == FIRST_ROUND) break;
         }
         var result = new ArrayList<Intent>(baseline.size());
