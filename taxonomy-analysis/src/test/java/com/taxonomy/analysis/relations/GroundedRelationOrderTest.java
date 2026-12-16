@@ -38,6 +38,19 @@ class GroundedRelationOrderTest {
                 .containsExactly(REVERSE, READ, BROAD, WRITE);
     }
 
+    @Test void unrelatedPreparedAlternativesDoNotConsumeEveryTurnBeforeTheFirstSupportedPair() {
+        var order = GroundedRelationOrder.prioritize(TEXT, ALL, Set.of(BROAD, REVERSE), sources(INSPECT, INPUT, OUTPUT), plan());
+        assertThat(order).containsExactly(BROAD, READ, WRITE, REVERSE);
+    }
+
+    @Test void aFunctionNamedOnceMayHaveItsOnlyContributionInAnotherPassage() {
+        var later = contribution(PROCESS, "Record the inspection result.");
+        var produce = new Intent(later, "PRODUCES", Direction.OUTGOING, List.of(RESULT));
+        var unrelated = new Intent(later, "CONSUMES", Direction.OUTGOING, List.of(EXTRA));
+        var order = GroundedRelationOrder.prioritize(TEXT, List.of(unrelated, produce), Set.of(), sources(later, OUTPUT), plan());
+        assertThat(order).containsExactly(produce, unrelated);
+    }
+
     @Test void historicalAndAmbiguousEvidenceCannotPromoteAFirstRound() {
         var old = plan().withBoundedTargetPackets();
         assertThat(GroundedRelationOrder.prioritize(TEXT, ALL, Set.of(), sources(INSPECT, INPUT), old)).isEqualTo(ALL);
