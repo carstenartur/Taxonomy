@@ -674,11 +674,13 @@ Tree and Decision offer **Expand all** and **Collapse all**. **Reason** shows th
 
 The decision map follows the reviewed requirement text. A numeric analysis offers relevance filters. In a candidate review, **Review findings** shows the reviewed catalogue nodes in their hierarchy. Choose **With contribution** for contributions or **Open source questions** for questions about a reviewed candidate. Open relationship questions appear in the relation search report. Ancestors provide navigation context. Open a node’s reason to read its recorded quotations and conditions. A relationship reference identifies the direction and kind of a link, for example which process produces a report.
 
-**Reasons in the live graph**
+**Reasons in the live architecture**
 
 **Direct** marks entries found by local retrieval. **Indirect** marks candidates from a fragment or prepared relationship. Clear **Show indirect hits** to hide them. The local match score remains separate from the requirement assessment.
 
 Hover over a card or connection for a short explanation. Select it with a click, tap or Enter, then choose **Reason for …** below the diagram for the available origin, rationale, source passages, conditions and open questions. In Tree and Layers, open **Reason** beside an entry.
+
+In **Tree** or **Layers**, expand **Relationships and evidence**. Under **Relationships in this draft**, open **Reason** for a connection. A review can also add new connections. The arrow shows the direction. If the catalogue and the review identify the same connection, you can compare both sources in a single disclosure. It stays open as you switch views.
 
 An ellipsis marks a provisional assessment. Full analysis can add verified relationships between displayed elements. Dashed connections show prepared hypotheses. Emphasised connections carry evidence from the requirement review. The final report replaces the interim findings. The working architecture stays unchanged.
 

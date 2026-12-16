@@ -4,15 +4,7 @@
 
     var diagramApi = window.TaxonomyArchitectureDiagram;
     var MAX_VISIBLE_NODES = 80;
-    var CARD_WIDTH = 230;
-    var CARD_HEIGHT = 86;
-    var DENSE_CARD_WIDTH = 206;
-    var DENSE_CARD_HEIGHT = 72;
-    var NODE_GAP = 18;
-    var LAYER_GAP = 68;
-    var OUTER_MARGIN = 38;
     var LAYER_HEADER_HEIGHT = 36;
-    var CONTENT_TOP = 62;
     var instanceSequence = 0;
 
     function t(key) {
@@ -137,18 +129,6 @@
         });
     }
 
-    function clamp(value, min, max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
-    function safeNumber(value, fallback) {
-        var number = Number(value);
-        return Number.isFinite(number) ? number : fallback;
-    }
-
-    function knownNumber(value) { return Number.isFinite(value) ? value : null; }
-    function copyEvidence(value) { return value ? Object.freeze(Object.assign({}, value)) : null; }
-
     function createElement(tagName, className, text) {
         var element = document.createElement(tagName);
         if (className) element.className = className;
@@ -156,12 +136,14 @@
         return element;
     }
 
-    function prefixForSheet(sheet) {
-        if (!sheet) return '';
-        if (/^[A-Z]{2}$/.test(sheet)) return sheet;
-        var match = String(sheet).match(/^([A-Z]{2})(?:\b|[-_])/);
-        return match ? match[1] : '';
-    }
+    const models = window.TaxonomyImpactMapModel.create({
+        translate: t,
+        hitKind: node => window.TaxonomyPreviewModel.hitKind(node),
+        responsibleUnit: value => window.TaxonomyResponsibilityDisplay?.unit(value)
+    });
+
+    const {kinds:previewKinds, excerpt} = window.TaxonomyRelationshipEvidence;
+    const relationshipEvidence = window.TaxonomyRelationshipEvidence.create(t);
 
     // A caller can supply a candidate policy to render(..., {profile}) without branching in the
     // renderer. reasons(node) returns [label, text] pairs and assessment(node) an optional caption.
@@ -175,8 +157,8 @@
         const policy = {reasons, assessment};
         const profile = Object.freeze({
             title, description: 'analysis.preview.graphDescription', aria: 'analysis.preview.graphAria',
-            candidate: true, className: ' is-preview', filter: 'analysis.preview.hit.filter', rank: rankPreviewNodes,
-            adapt: adaptCandidate, edge: normalizeCandidateEdge, edgeType: previewType, evidence: renderPreviewEvidence,
+            ...models.candidate, candidate: true, className: ' is-preview', filter: 'analysis.preview.hit.filter',
+            edgeType: relationshipEvidence.type, evidence: relationshipEvidence.render,
             choice: node => candidateChoice(node, policy),
             card: (node, appearance, responsibility, model) => candidateCard(node, appearance, responsibility, model, policy),
             nodeDetails: (list, node) => candidateDetails(list, node, policy),
@@ -192,15 +174,14 @@
         hybrid: candidateProfile({reasons: searchReasons}),
         explorer: Object.freeze({
             title: 'impactmap.explorer.title', description: 'impactmap.explorer.description', aria: 'impactmap.explorer.aria',
-            explorer: true, className: ' is-explorer', rank: rankExplorerNodes,
-            adapt: adaptExplorer, edge: normalizeExplorerEdge, choice: explorerChoice, card: explorerCard,
+            ...models.explorer, className: ' is-explorer', choice: explorerChoice, card: explorerCard,
             nodeDetails: renderExplorerNodeEvidence, actions: useOriginAction, edgeType: edge => edge.type,
             edgeDetails: explorerEdgeDetails, evidence: renderExplorerEdgeEvidence
         }),
         analysis: Object.freeze({
             title: 'impactmap.title', description: 'impactmap.description', aria: 'impactmap.aria.diagram',
-            className: '', filter: 'impactmap.context', rank: rankNodes, refitOnResize: true,
-            adapt: adaptAnalysis, edge: normalizeAnalysisEdge, choice: analysisChoice, card: analysisCard,
+            ...models.analysis, className: '', filter: 'impactmap.context', refitOnResize: true,
+            choice: analysisChoice, card: analysisCard,
             nodeDetails: analysisDetails, actions: graphAction, edgeType: edge => edge.type,
             edgeDetails: analysisEdgeDetails, relatedLimit: 12, publish: publishAnalysisSelection
         })
@@ -218,245 +199,26 @@
         return options === true || options?.preview ? profiles.live : profiles.analysis;
     }
 
-    function adaptExplorer(normalized, node, originCode) {
-        normalized.isOrigin = normalized.id === originCode;
-        normalized.displayOnlyOrigin = normalized.isOrigin && node.displayOnlyOrigin === true;
-        normalized.anchor = normalized.isOrigin;
-        normalized.context = false;
-        normalized.taxonomySheet = node.taxonomySheet ?? null;
-        normalized.relevance = normalized.displayOnlyOrigin ? null : knownNumber(node.relevance);
-        normalized.hop = normalized.hopDistance = normalized.displayOnlyOrigin ? 0 : knownNumber(node.hopDistance);
-        normalized.includedBecause = node.includedBecause ?? null;
-        normalized.nodeEvidence = normalized.displayOnlyOrigin ? null : copyEvidence(node.nodeEvidence);
-    }
-
-    function adaptCandidate(normalized, node) {
-        normalized.localMatchScore = Number.isFinite(node.localMatchScore) ? clamp(node.localMatchScore, 0, 100) : null;
-        normalized.assessedRelevance = Number.isFinite(node.assessedRelevance) ? clamp(node.assessedRelevance, 0, 1) : null;
-        normalized.assessmentLabel = node.assessmentLabel || '';
-        normalized.retrievalProvenance = node.retrievalProvenance || '';
-        normalized.previewNode = node;
-        normalized.sourceOrder = Number.isFinite(node.sourceOrder) ? node.sourceOrder : Infinity;
-        var kind = window.TaxonomyPreviewModel.hitKind(node);
-        normalized.matchLabel = kind ? t('analysis.preview.hit.' + kind) : '';
-        normalized.context = kind === 'indirect';
-        normalized.anchor = kind === 'direct';
-    }
-
-    function adaptAnalysis(normalized, node) {
-        const proposed = node.origin === 'FRAGMENT_PROPOSAL';
-        if (proposed) normalized.proposalLabel = t('node.origin.fragment.proposal');
-        normalized.relevance = node.relevanceUnrecorded || proposed
-            ? null : clamp(safeNumber(node.relevance, 0), 0, 1);
-    }
-
     function normalizeNodes(nodes, options) {
-        options = options || {};
-        const profile = profileFor(options);
-        var originCode = profile.explorer ? String(options.originCode || '').trim() : '';
-        var anchors = options.anchorCodes instanceof Set ? options.anchorCodes : new Set(options.anchorCodes || []);
-        var hotspots = options.hotspotCodes instanceof Set ? options.hotspotCodes : new Set(options.hotspotCodes || []);
-        var reasons = options.hotspotReasons || {};
-        var layerConfig = options.layerConfig || {};
-        var byId = new Map();
-
-        var rows = Array.isArray(nodes) ? nodes : [];
-        if (originCode) rows = rows.concat({nodeCode: originCode, displayOnlyOrigin: true});
-        rows.forEach(function (node) {
-            var id = String(node.nodeCode || node.id || '').trim();
-            if (!id || byId.has(id)) return;
-            var sheet = node.taxonomySheet || node.taxonomyRoot;
-            var config = layerConfig[sheet || 'Unknown'] || layerConfig[prefixForSheet(sheet)] || {};
-            var hop = Math.max(0, Math.round(safeNumber(node.hopDistance, 0)));
-            var anchor = anchors.has(id) || Boolean(node.anchor);
-            var normalized = {
-                id: id,
-                title: String(node.title || node.name || id),
-                sheet: String(sheet || 'Unknown'),
-                sheetLabel: String(config.label || sheet || t('impactmap.layer.unknown')),
-                layerOrder: safeNumber(config.order, 99),
-                hop: hop,
-                anchor: anchor,
-                context: !anchor && hop > 0,
-                hotspot: hotspots.has(id),
-                hotspotReason: String(reasons[id] || ''),
-                includedBecause: String(node.includedBecause || node.presenceReason || ''),
-                catalogueOrigin: node.catalogueOrigin,
-                catalogueTerm: node.catalogueTerm,
-                responsibleUnit: node.responsibility && window.TaxonomyResponsibilityDisplay?.unit(node.responsibility)
-            };
-            profile.adapt(normalized, node, originCode);
-            normalized.searchText = [normalized.id, normalized.title, normalized.sheetLabel].join(' ');
-            if (normalized.responsibleUnit) normalized.searchText += ' ' + normalized.responsibleUnit.name;
-            byId.set(id, normalized);
-        });
-        return Array.from(byId.values());
-    }
-
-    function normalizeExplorerEdge(edge, source, target, type) {
-        var relationId = edge.relationId ?? null;
-        var relevance = knownNumber(edge.propagatedRelevance), hop = knownNumber(edge.hopDistance);
-        var evidence = copyEvidence(edge.evidence);
-        var row = JSON.stringify([relationId, source, target, type, relevance, hop, evidence && [
-            evidence.commitId, evidence.causationId, evidence.provenance, evidence.status, evidence.confidence
-        ]]);
-        return {id: relationId === null ? 'edge:' + row : 'relation:' + relationId,
-            source: source, target: target, type: type, relevance: relevance, propagatedRelevance: relevance,
-            hop: hop, hopDistance: hop, evidence: evidence, relationId: relationId, row: row};
-    }
-
-    function normalizeCandidateEdge(edge, source, target, type) {
-        return {id: edge.id, row: edge.id, source, target, type, bidirectional: edge.bidirectional === true,
-            previewEvidence: Array.isArray(edge.previewEvidence) ? edge.previewEvidence : []};
-    }
-
-    function normalizeAnalysisEdge(edge, source, target, type, index) {
-        const proposed = edge.origin === 'FRAGMENT_PROPOSAL';
-        const value = {id: 'edge-' + index + '-' + source + '-' + target, source, target, type,
-            row: source + '\u0000' + target + '\u0000' + type,
-            relevance: edge.relevanceUnrecorded || proposed ? null : clamp(safeNumber(edge.propagatedRelevance, edge.relevance || 0), 0, 1),
-            includedBecause: String(edge.includedBecause || edge.presenceReason || edge.derivationReason || '')};
-        if (proposed) value.proposalLabel = t('relation.origin.fragment.proposal');
-        return value;
+        return profileFor(options).normalizeNodes(nodes, options);
     }
 
     function normalizeEdges(edges, nodeById, options) {
-        const profile = profileFor(options);
-        const seen = new Set(), identities = new Map(), normalized = [];
-        (Array.isArray(edges) ? edges : []).forEach(function (edge, index) {
-            var source = String(edge.sourceCode || (edge.source && edge.source.id) || edge.source || '').trim();
-            var target = String(edge.targetCode || (edge.target && edge.target.id) || edge.target || '').trim();
-            var type = String(edge.relationType || edge.type || 'RELATED_TO');
-            if (!source || !target || !nodeById.has(source) || !nodeById.has(target)) return;
-            const candidate = profile.edge(edge, source, target, type, index);
-            if (!candidate.row || seen.has(candidate.row)) return;
-            seen.add(candidate.row);
-            identities.set(candidate.id, (identities.get(candidate.id) || 0) + 1);
-            normalized.push(candidate);
-        });
-        normalized.forEach(function (edge) {
-            if (identities.get(edge.id) > 1) edge.id += ':' + edge.row;
-            delete edge.row;
-        });
-        return normalized;
-    }
-
-    function rankNodes(left, right) {
-        if (left.anchor !== right.anchor) return left.anchor ? -1 : 1;
-        if (left.hotspot !== right.hotspot) return left.hotspot ? -1 : 1;
-        if (right.relevance !== left.relevance) return right.relevance - left.relevance;
-        return left.id.localeCompare(right.id);
-    }
-
-    function rankExplorerNodes(left, right) {
-        if (left.isOrigin !== right.isOrigin) return left.isOrigin ? -1 : 1;
-        if (left.hop !== right.hop) return (left.hop ?? Infinity) - (right.hop ?? Infinity);
-        return (right.relevance ?? -1) - (left.relevance ?? -1) || left.id.localeCompare(right.id);
-    }
-
-    function orderPreviewNodes(left, right) {
-        return left.sourceOrder - right.sourceOrder || left.id.localeCompare(right.id);
-    }
-
-    function rankPreviewNodes(left, right) {
-        if (left.anchor !== right.anchor) return left.anchor ? -1 : 1;
-        if (left.localMatchScore !== right.localMatchScore) {
-            if (left.localMatchScore === null) return 1;
-            if (right.localMatchScore === null) return -1;
-            return right.localMatchScore - left.localMatchScore;
-        }
-        return orderPreviewNodes(left, right);
+        return profileFor(options).normalizeEdges(edges, nodeById);
     }
 
     function visibleModel(state) {
         return diagramApi.visibleModel({ nodes: state.allNodes, edges: state.allEdges }, state,
-            { modelNodes: MAX_VISIBLE_NODES, rankNodes: rankNodes });
+            { modelNodes: MAX_VISIBLE_NODES, rankNodes: models.analysis.rank });
     }
 
-    function groupLayers(nodes) {
-        var groups = new Map();
-        nodes.forEach(function (node) {
-            var key = node.sheet;
-            if (!groups.has(key)) {
-                groups.set(key, {
-                    sheet: key,
-                    label: node.sheetLabel,
-                    order: node.layerOrder,
-                    nodes: []
-                });
-            }
-            groups.get(key).nodes.push(node);
-        });
-
-        return Array.from(groups.values()).sort(function (left, right) {
-            if (left.order !== right.order) return left.order - right.order;
-            return left.label.localeCompare(right.label);
-        });
-    }
-
-    // Reuse vacant slots without moving any retained node or layer.
-    function assignSlots(keys, slots) {
-        var members = new Set(keys);
-        for (var key of slots.keys()) if (!members.has(key)) slots.delete(key);
-        var occupied = new Set(slots.values()), slot = 0;
-        keys.forEach(function (key) {
-            if (slots.has(key)) return;
-            while (occupied.has(slot)) slot++;
-            slots.set(key, slot);
-            occupied.add(slot);
-        });
+    // Preserve the public geometry helpers used by older consumers.
+    function layoutProfile(slots, explorer) {
+        return explorer ? profiles.explorer : slots ? profiles.live : profiles.analysis;
     }
 
     function buildLayout(model, palette, slots, explorer) {
-        palette = palette || diagramApi.taxonomyPalette();
-        var dense = Boolean(slots) || explorer;
-        var cardWidth = dense ? DENSE_CARD_WIDTH : CARD_WIDTH;
-        var cardHeight = dense ? DENSE_CARD_HEIGHT : CARD_HEIGHT;
-        var layers = groupLayers(model.nodes);
-        if (slots) layers.sort(function (a, b) { return slots.columns.get(a.sheet) - slots.columns.get(b.sheet); });
-        var columns = slots && layers.length ? slots.columns.get(layers[layers.length - 1].sheet) + 1 : layers.length;
-        var maxRows = 1;
-        layers.forEach(function (layer) {
-            if (!slots) {
-                layer.nodes.sort(explorer ? rankExplorerNodes : rankNodes);
-                maxRows = Math.max(maxRows, layer.nodes.length);
-                return;
-            }
-            var rows = slots.rows.get(layer.sheet);
-            layer.nodes.forEach(function (node) { maxRows = Math.max(maxRows, rows.get(node.id) + 1); });
-        });
-
-        var width = OUTER_MARGIN * 2 + columns * cardWidth + Math.max(0, columns - 1) * LAYER_GAP;
-        var height = CONTENT_TOP + maxRows * cardHeight + Math.max(0, maxRows - 1) * NODE_GAP + OUTER_MARGIN;
-        var positions = new Map();
-
-        layers.forEach(function (layer, layerIndex) {
-            if (slots) layerIndex = slots.columns.get(layer.sheet);
-            layer.color = palette.layer(layer.sheet);
-            layer.x = OUTER_MARGIN + layerIndex * (cardWidth + LAYER_GAP);
-            layer.y = 12;
-            layer.width = cardWidth;
-            layer.height = height - 24;
-            layer.nodes.forEach(function (node, rowIndex) {
-                if (slots) rowIndex = slots.rows.get(layer.sheet).get(node.id);
-                positions.set(node.id, {
-                    x: layer.x,
-                    y: CONTENT_TOP + rowIndex * (cardHeight + NODE_GAP),
-                    width: cardWidth,
-                    height: cardHeight,
-                    layerIndex: layerIndex,
-                    rowIndex: rowIndex,
-                    node: node
-                });
-            });
-        });
-
-        return {
-            layers: layers,
-            positions: positions,
-            width: Math.max(width, 360),
-            height: Math.max(height, 300)
-        };
+        return layoutProfile(slots, explorer).buildLayout(model, palette || diagramApi.taxonomyPalette(), slots);
     }
 
     var previewNumberFormat = new Intl.NumberFormat(document.documentElement?.lang || undefined, { maximumFractionDigits: 1 });
@@ -499,9 +261,6 @@
         return node.previewNode.reviewProvisional ? t('analysis.preview.reviewProvisional', label) : label;
     }
 
-    var previewKinds = { RECORDED: 'analysis.preview.recordedLinks', PREPARED: 'analysis.preview.preparedLinks',
-        REVIEWED: 'analysis.preview.reviewedLinks' };
-
     function searchReasons(node) {
         return [[t('analysis.preview.reason.origin'),
             t(node.context ? 'analysis.preview.reason.recorded' : 'analysis.preview.reason.search')]];
@@ -509,31 +268,6 @@
 
     function previewReasons(node) {
         return window.TaxonomyPreviewModel.reasonRows(node.previewNode, key => t('analysis.preview.' + key));
-    }
-
-    // The title gives a short, literal excerpt. Selection opens all evidence, including conditions.
-    function excerpt(value) {
-        const text = String(value || '').trim().replace(/\s+/g, ' ');
-        return text.length > 240 ? text.slice(0, 239) + '…' : text;
-    }
-
-    function previewContent(entry) {
-        return entry.kind === 'PREPARED' ? window.TaxonomyContentLanguage?.preparedText?.(entry) || entry : entry;
-    }
-
-    function previewEdgeSummary(edge) {
-        const reviewed = edge.previewEvidence.find(entry => entry.kind === 'REVIEWED');
-        const statements = edge.previewEvidence.map(previewContent);
-        const reason = reviewed?.rationale || reviewed?.contribution || statements.find(entry => entry.rationale)?.rationale;
-        const status = reviewed && t(reviewed.provisional ? 'analysis.preview.reviewingLink' : 'analysis.preview.reviewedLink');
-        return {reviewed, reason, text: [status, reason ? excerpt(reason) : t('analysis.preview.reason.missingRelation')]
-            .filter(Boolean).join('\n')};
-    }
-
-    function previewType(edge) {
-        var key = 'mermaid.relation.' + edge.type.toLowerCase().replaceAll('_', '.');
-        var translated = t(key);
-        return translated === key ? edge.type : translated;
     }
 
     function edgeKinds(edge) {
@@ -585,7 +319,7 @@
         var hint = excerpt(explanation || profile.reasons(node)[0]?.[1]);
         if (!explanation && node.context) {
             const link = model.edges.find(edge => edge.source === node.id || edge.target === node.id);
-            if (link) hint += '\n' + link.source + directionArrow(link) + link.target + ' · ' + previewType(link);
+            if (link) hint += '\n' + link.source + directionArrow(link) + link.target + ' · ' + relationshipEvidence.type(link);
         }
         var caption = [node.matchLabel, local, assessment].filter(Boolean).join(', ');
         appearance.score = item.searchRank ? '#' + item.searchRank : node.localMatchScore === null ? '—' : localScore(node) + '/100';
@@ -596,9 +330,9 @@
         appearance.tooltip = [node.id + ' — ' + node.title + responsibility, caption, hint].join('\n');
     }
 
-    function layoutScene(model, slots, explorer, profile = explorer ? profiles.explorer : slots ? profiles.live : profiles.analysis) {
-        var dense = Boolean(slots) || explorer;
-        var palette = diagramApi.taxonomyPalette(), layout = buildLayout(model, palette, slots, explorer);
+    function layoutScene(model, slots, explorer, profile = layoutProfile(slots, explorer)) {
+        const {dense} = profile;
+        var palette = diagramApi.taxonomyPalette(), layout = profile.buildLayout(model, palette, slots);
         var lanes = diagramApi.relationshipLanes(model.edges, dense);
         var positions = dense ? Array.from(layout.positions.values()) : [], occupiedCaptions = [];
         var bounds = {x: 0, y: 0, width: layout.width, height: layout.height};
@@ -636,7 +370,7 @@
                 var origin = edge.proposalLabel || kinds.map(function (kind) { return t(previewKinds[kind]); }).join(' · ');
                 var direction = t(edge.bidirectional ? 'analysis.preview.graphBidirectional' : 'impactmap.aria.relationship', type, edge.source, edge.target);
                 var lane = lanes.get(edge.id) || 0;
-                var summary = slots && previewEdgeSummary(edge);
+                var summary = slots && relationshipEvidence.summary(edge);
                 var label = type;
                 if (edge.proposalLabel) label += ' ?';
                 if (summary?.reviewed) label += summary.reviewed.provisional ? ' …' : ' ✓';
@@ -795,63 +529,6 @@
         appendDetailPair(list, t('graph.evidence.commit'), notRecorded(evidence?.commitId));
         appendDetailPair(list, t('impactmap.explorer.membership'), typeof membership === 'boolean'
             ? t(membership ? 'impactmap.explorer.membership.yes' : 'impactmap.explorer.membership.no') : notRecorded(null));
-    }
-
-    function renderPreviewEvidence(parent, edge) {
-        var statuses = { ACCEPTED: 'linkAccepted', PROPOSED: 'linkProposed', PROVISIONAL: 'linkProvisional' };
-        // Show the requirement evidence first, keeping catalogue evidence separate and intact.
-        const entries = edge.previewEvidence.slice().sort((a, b) => Number(b.kind === 'REVIEWED') - Number(a.kind === 'REVIEWED'));
-        entries.forEach(function (entry) {
-            if (!Object.hasOwn(previewKinds, entry.kind)) return;
-            var section = createElement('section', 'impact-map-preview-evidence');
-            section.appendChild(createElement('h6', 'impact-map-related-title', t(previewKinds[entry.kind])));
-            var list = createElement('dl', 'impact-map-detail-grid');
-            if (entry.kind === 'PREPARED' && window.TaxonomyPreviewModel)
-                appendDetailPair(list, t('graph.evidence.provenance'), t(window.TaxonomyPreviewModel.preparedSourceKey(entry)));
-            if (entry.provenance) appendDetailPair(list, t('graph.evidence.provenance'), entry.provenance);
-            if (entry.causationId) appendDetailPair(list, t('graph.evidence.causation'), entry.causationId);
-            var content = previewContent(entry);
-            if (entry.kind === 'REVIEWED') {
-                appendDetailPair(list, t('analysis.preview.graphAssessment'),
-                    t(entry.provisional ? 'analysis.preview.reviewingLink' : 'analysis.preview.reviewedLink'));
-                if (entry.rationale) appendDetailPair(list, t('impactmap.reason'), entry.rationale);
-                if (entry.necessity) appendDetailPair(list, t('workbench.ui.detail.necessity'), t('views.review.' + entry.necessity));
-                if (entry.alternativeGroup) appendDetailPair(list, t('workbench.ui.detail.alternativeGroup'), entry.alternativeGroup);
-                const addParticipant = (id, contribution, quote, condition) => {
-                    if (contribution) appendDetailPair(list, id + ' · ' + t('analysis.preview.reason.contribution'), contribution);
-                    if (quote) appendDetailPair(list, id + ' · ' + t('analysis.preview.reason.quote'), quote);
-                    if (condition) appendDetailPair(list, id + ' · ' + t('analysis.preview.reason.condition'), condition);
-                };
-                addParticipant(entry.reviewedSource, entry.sourceContribution, entry.sourceQuote, entry.sourceCondition);
-                addParticipant(entry.reviewedTarget, entry.contribution, entry.quote, entry.condition);
-                for (const [label, value] of window.TaxonomyPreviewModel?.preparedRows?.(entry, t) || []) {
-                    appendDetailPair(list, label, value);
-                }
-            } else if (entry.status) {
-                var statusKey = statuses[String(entry.status).toUpperCase()];
-                appendDetailPair(list, t('graph.evidence.status'), statusKey ? t('analysis.preview.' + statusKey) : entry.status);
-            }
-            if (entry.kind !== 'REVIEWED' || !content.rationale)
-                appendDetailPair(list, t('impactmap.reason'), content.rationale || t('analysis.preview.reason.missingRelation'));
-            if (entry.kind !== 'REVIEWED' && content.condition && !content.conditions?.includes(content.condition))
-                appendDetailPair(list, t('analysis.preview.reason.condition'), content.condition);
-            if (list.children.length) section.appendChild(list);
-            if (entry.kind !== 'REVIEWED' && content.conditions?.length) {
-                section.appendChild(createElement('strong', 'small', t('analysis.preview.preparedConditions')));
-                var conditions = createElement('ul', 'small');
-                content.conditions.forEach(function (condition) { conditions.appendChild(createElement('li', '', condition)); });
-                section.appendChild(conditions);
-            }
-            (entry.evidence || []).forEach(function (evidence) {
-                var key = 'analysis.preview.evidenceField.' + evidence.field;
-                var field = t(key);
-                section.appendChild(createElement('small', 'text-body-secondary', evidence.code + ' · ' + (field === key ? evidence.field : field)));
-                section.appendChild(createElement('blockquote', 'small border-start ps-2 text-break', evidence.quote));
-            });
-            const publications = window.TaxonomyCataloguePublications?.list(entry);
-            if (publications) section.appendChild(publications);
-            parent.appendChild(section);
-        });
     }
 
     function renderExplorerEdgeEvidence(parent, edge) {
@@ -1291,15 +968,13 @@
             return null;
         }
 
-        var normalizedNodes = normalizeNodes(nodes, options), slotNodes = getSlotNodes(options.layoutNodes);
-        if (!preview && normalizedNodes.length === 0) {
+        let snapshot = profile.project(nodes, edges, options);
+        if (!preview && snapshot.nodes.length === 0) {
             container.appendChild(createElement('div', 'impact-map-empty', t('impactmap.empty')));
             return null;
         }
 
-        var nodeById = new Map(normalizedNodes.map(function (node) { return [node.id, node]; }));
-        var normalizedEdges = normalizeEdges(edges, nodeById, options);
-        var slots = preview ? { columns: new Map(), rows: new Map() } : null;
+        let slots;
         var active = options.active !== false, pending = true, initialFitRequested = false, destroyed = false;
         var instanceId = 'taxonomy-impact-map-' + (++instanceSequence);
         var diagram = null;
@@ -1316,7 +991,7 @@
         var canvas = createElement('div', 'impact-map-canvas');
         var svg = diagramApi.element('svg', {
             'role': 'group',
-            'aria-label': t(ariaKey, normalizedNodes.length, 0),
+            'aria-label': t(ariaKey, snapshot.nodes.length, 0),
             'tabindex': '0'
         });
         canvas.appendChild(svg);
@@ -1342,12 +1017,6 @@
             strip.appendChild(help);
             root.appendChild(strip);
         }
-        function getSlotNodes(layoutNodes) {
-            if (!preview || !Array.isArray(layoutNodes)) return normalizedNodes;
-            var all = normalizeNodes(layoutNodes, options);
-            var known = new Set(all.map(function (node) { return node.id; }));
-            return all.concat(normalizedNodes.filter(function (node) { return !known.has(node.id); }));
-        }
 
         function onDiagramChange(view) {
             var sameSelection = currentView && currentView.state.selectedNodeId === view.state.selectedNodeId
@@ -1356,15 +1025,15 @@
                 ? document.activeElement.dataset.impactMapAction : null;
             currentView = view;
             updateSummary(view.model);
-            controls.update(view, normalizedNodes);
+            controls.update(view, snapshot.nodes);
             selector.update(view);
             if (reasonLink) {
-                const edge = view.state.selectedEdgeId && normalizedEdges.find(item => item.id === view.state.selectedEdgeId);
+                const edge = view.state.selectedEdgeId && snapshot.edges.find(item => item.id === view.state.selectedEdgeId);
                 const name = view.state.selectedNodeId || (edge && edge.source + directionArrow(edge) + edge.target);
                 reasonLink.hidden = !name;
                 reasonLink.textContent = name ? t('analysis.preview.reason.showFor', name) : '';
             }
-            renderDetails({profile, details, options, diagram, selectRelatedNode: selector.selectRelatedNode, nodeById, currentView});
+            renderDetails({profile, details, options, diagram, selectRelatedNode: selector.selectRelatedNode, nodeById: snapshot.nodeById, currentView});
             if (focusedAction) {
                 var replacement = Array.from(details.querySelectorAll('button')).find(function (button) {
                     return button.dataset.impactMapAction === focusedAction;
@@ -1418,25 +1087,16 @@
         }
         function renderPending() {
             // Empty preview snapshots clear selection even while the pane is hidden.
-            if (!pending || (!active && (!preview || normalizedNodes.length))) return;
+            if (!pending || (!active && (!preview || snapshot.nodes.length))) return;
             pending = false;
-            if (slots) {
-                var layers = groupLayers(slotNodes);
-                assignSlots(layers.map(function (layer) { return layer.sheet; }), slots.columns);
-                for (var sheet of slots.rows.keys()) if (!slots.columns.has(sheet)) slots.rows.delete(sheet);
-                layers.forEach(function (layer) {
-                    if (!slots.rows.has(layer.sheet)) slots.rows.set(layer.sheet, new Map());
-                    var ids = layer.nodes.sort(orderPreviewNodes).map(function (node) { return node.id; });
-                    assignSlots(ids, slots.rows.get(layer.sheet));
-                });
-            }
+            slots = profile.reserveSlots?.(snapshot.layoutNodes, slots);
             // Capture intent before render can drop a selection that has disappeared.
             const state = currentView?.state;
             const canRefit = fitIfUnchanged && !userControlled && state?.mode === 'overview'
                 && !state.selectedNodeId && !state.selectedEdgeId && !state.searchQuery;
             fitIfUnchanged = false;
-            diagram.render({ nodes: normalizedNodes, edges: normalizedEdges });
-            if ((!initialFitRequested || canRefit) && normalizedNodes.length && active) {
+            diagram.render({ nodes: snapshot.nodes, edges: snapshot.edges });
+            if ((!initialFitRequested || canRefit) && snapshot.nodes.length && active) {
                 initialFitRequested = true;
                 diagram.fit({initial: true});
             }
@@ -1444,10 +1104,7 @@
         function update(nextNodes, nextEdges, settings) {
             if (destroyed) return;
             fitIfUnchanged = settings?.fitIfUnchanged === true;
-            normalizedNodes = normalizeNodes(nextNodes, options);
-            slotNodes = getSlotNodes(settings?.layoutNodes);
-            nodeById = new Map(normalizedNodes.map(function (node) { return [node.id, node]; }));
-            normalizedEdges = normalizeEdges(nextEdges, nodeById, options);
+            snapshot = profile.project(nextNodes, nextEdges, {...options, layoutNodes: settings?.layoutNodes});
             pending = true;
             renderPending();
         }

@@ -13,32 +13,6 @@
     // B (browse functions) resolved lazily — script may load before taxonomy-browse.js
     function B() { return window.TaxonomyBrowse || {}; }
 
-    // ── Architecture Summary View ─────────────────────────────────────────────
-    // The full sheet name and its abbreviated root share the same presentation.
-    const architectureLayers = [
-        ['CP', 'Capabilities', 1, 'layer-cap', '◆'],
-        ['BP', 'Business Processes', 2, 'layer-proc', '▰'],
-        ['BR', 'Business Roles', 2, 'layer-proc', '▰'],
-        [null, 'Services', 3, 'layer-svc', '⬡'],
-        ['CI', 'COI Services', 3, 'layer-svc', '⬡'],
-        ['CR', 'Core Services', 3, 'layer-svc', '⬡'],
-        [null, 'Applications', 4, 'layer-app', '▣'],
-        ['UA', 'User Applications', 4, 'layer-app', '▣'],
-        ['IP', 'Information Products', 5, 'layer-info', '◇'],
-        ['CO', 'Communications Services', 6, 'layer-comm', '↔']
-    ];
-
-    function layerConfiguration(translate) {
-        const config = Object.create(null);
-        for (const [code, name, order, cls, icon] of architectureLayers) {
-            const key = 'mermaid.layer.' + name.toLowerCase().replaceAll(' ', '.');
-            const local = translate?.(key);
-            config[name] = {order, cls, icon, label:local && local !== key ? local : name};
-            if (code) config[code] = config[name];
-        }
-        return config;
-    }
-
     // ── Utility ───────────────────────────────────────────────────────────────
     var escapeHtml = TaxonomyUtils.escapeHtml;
 
@@ -1725,84 +1699,14 @@
         }
     }
 
-    function requiresScoreDetail(element, candidate) {
-        return candidate || element.origin === 'RELATION_EVIDENCE' || element.origin === 'REQUIREMENT_EVIDENCE'
-            || element.origin === 'CONDITIONAL_CONTRIBUTION' || element.origin === 'FRAGMENT_PROPOSAL';
+    // Score-only consumers do not need to load the architecture projection.
+    function projectArchitecture(view, options) {
+        return window.TaxonomyArchitectureProjection.projectArchitecture(view, options);
     }
 
-    function relevanceUnrecorded(element, candidate) {
-        return element.origin === 'FRAGMENT_PROPOSAL' || (!element.scoreDetail && requiresScoreDetail(element, candidate));
-    }
-
-    function architectureReason(element) {
-        return element.includedBecause || element.presenceReason || '';
-    }
-
-    function relationshipReason(relation) {
-        if (relation.origin === 'FRAGMENT_PROPOSAL') {
-            return [relation.presenceReason, relation.derivationReason].filter(Boolean).join(' · ') || relation.includedBecause || '';
-        }
-        return relation.derivationReason || relation.includedBecause || '';
-    }
-
-    // Pure projection for the graph, layers, tables and filtered summary. The saved
-    // architecture remains authoritative. Never sort or decorate its own collections.
-    function projectArchitecture(view, {candidate = view?.candidateReview === true, german = false,
-            visibleCodes = null, requireEndpoints = false, layerConfig = layerConfiguration()} = {}) {
-        const byCode = new Map(), bySheet = new Map();
-        const elements = [];
-        for (const original of view?.includedElements || []) {
-            if (visibleCodes && !visibleCodes.has(original.nodeCode)) continue;
-            const item = {...original, includedBecause:architectureReason(original),
-                relevanceUnrecorded:relevanceUnrecorded(original, candidate)};
-            const names = original.catalogueTitles;
-            if (german && names && item.title === names.en && typeof names.de === 'string' && names.de.trim()) {
-                item.title = names.de;
-                item.originalTitle = names.en !== names.de ? names.en : null;
-            }
-            elements.push(item);
-            byCode.set(item.nodeCode, item);
-            const sheet = item.taxonomySheet || 'Unknown';
-            if (!bySheet.has(sheet)) {
-                const config = Object.prototype.hasOwnProperty.call(layerConfig, sheet) ? layerConfig[sheet]
-                    : {order:99, cls:'', icon:'⬜', label:sheet};
-                bySheet.set(sheet, {sheet, config, elements:[]});
-            }
-            bySheet.get(sheet).elements.push(item);
-        }
-        const layers = [...bySheet.values()].sort((a,b) => a.config.order - b.config.order);
-        const anchors = (view?.anchors || []).filter(anchor => !visibleCodes || byCode.has(anchor.nodeCode));
-        const relationships = (view?.includedRelationships || [])
-            .filter(r => (!visibleCodes && !requireEndpoints) || (byCode.has(r.sourceCode) && byCode.has(r.targetCode)))
-            .map(r => ({...r, includedBecause:relationshipReason(r),
-                relevanceUnrecorded:candidate || r.origin === 'FRAGMENT_PROPOSAL'}));
-        return {elements, relationships, anchors, byCode, layers, layerConfig, candidate};
-    }
-
-    // Fragment proposals remain visible but cannot establish a change risk.
-    function changeHotspots({byCode, elements, relationships}) {
-        const outgoing = new Map(), reaching = new Map(), risks = new Map();
-        for (const {sourceCode, targetCode, origin} of relationships) {
-            if (origin === 'FRAGMENT_PROPOSAL' || !byCode.get(sourceCode)?.anchor) continue;
-            outgoing.set(sourceCode, (outgoing.get(sourceCode) || 0) + 1);
-            if (!reaching.has(targetCode)) reaching.set(targetCode, new Set());
-            reaching.get(targetCode).add(sourceCode);
-        }
-        for (const {nodeCode} of elements) {
-            const out = outgoing.get(nodeCode) || 0, incoming = reaching.get(nodeCode)?.size || 0;
-            if (out >= 2 || incoming >= 2) risks.set(nodeCode, {out, incoming});
-        }
-        return risks;
-    }
-
-    function presentHotspots(model) {
-        const hotspotReasons = Object.create(null);
-        const risks = changeHotspots(model);
-        for (const [code, {out, incoming}] of risks) {
-            hotspotReasons[code] = [out >= 2 && t('archview.hotspot.outgoing', out),
-                incoming >= 2 && t('archview.hotspot.incoming', incoming)].filter(Boolean).join(', ');
-        }
-        return {hotspotCodes:new Set(risks.keys()), hotspotReasons};
+    function projectDisplay(view, analysis, filters) {
+        return projectArchitecture(view, {...filters, german:isGermanLocale(), translate:t,
+            candidate:window.TaxonomyCandidateEvidence?.isCandidate(analysis || {architectureView:view})});
     }
 
     function catalogueOriginDetails(origin) {
@@ -1814,7 +1718,11 @@
             + '</summary><dl>' + lines + '</dl></details>' : '';
     }
 
-    function renderElementsTable(elems, hotspotCodes, {candidate = false, layerConfig = layerConfiguration(t)} = {}) {
+    function recordedScore(item, relevance = item.relevance) {
+        return item.relevanceUnrecorded ? t('graph.evidence.notRecorded') : scoreText(relevance * 100) + '%';
+    }
+
+    function renderElementsTable(elems, hotspotCodes, {layerConfig}) {
         var tbl = '';
         tbl += '<div class="table-responsive"><table class="table table-sm table-bordered small mb-2">';
         const columns = ['analyze.table.code','analyze.table.title','archview.col.scoring.path','analyze.table.sheet',
@@ -1828,22 +1736,14 @@
             var originKey = e.origin ? 'node.origin.' + e.origin.replace(/_/g, '.').toLowerCase() : '';
             var originLabel = originKey ? t(originKey) : (e.includedBecause || '');
             var originBadge = e.origin ? '<span class="badge bg-' + originBadgeColor(e.origin) + ' text-dark">' + escapeHtml(originLabel) + '</span>' : escapeHtml(e.includedBecause || '');
-            var scoped = requiresScoreDetail(e, candidate);
-            var detail = e.origin === 'FRAGMENT_PROPOSAL' ? null : e.scoreDetail;
-            var relevanceLabel = scoped
-                ? (detail && Number.isFinite(detail.effectiveRelevance) ? scoreText(detail.effectiveRelevance) + '%' : '—')
-                : scoreText(e.relevance * 100) + '%';
-            var rawLabel = scoped
-                ? (detail && Number.isFinite(detail.rawScore) ? String(detail.rawScore) : '—')
-                : String(e.directLlmScore || 0);
             tbl += '<tr class="' + rowClass + '"' +
                 (e.presenceReason ? ' title="' + escapeHtml(e.presenceReason) + '"' : '') + '>' +
                 '<td>' + escapeHtml(e.nodeCode) + '</td>' +
                 '<td>' + escapeHtml(e.title || '') + responsibilityLabel(e) + catalogueOriginDetails(e.catalogueOrigin) + '</td>' +
                 '<td class="text-muted small">' + escapeHtml(pathLabel) + '</td>' +
                 '<td>' + escapeHtml(sheetLabel) + '</td>' +
-                '<td>' + relevanceLabel + '</td>' +
-                '<td>' + rawLabel + '</td>' +
+                '<td>' + (e.effectiveAssessment === null ? '—' : escapeHtml(scoreText(e.effectiveAssessment)) + '%') + '</td>' +
+                '<td>' + escapeHtml(String(e.rawAssessment ?? '—')) + '</td>' +
                 '<td>' + originBadge + '</td>' +
                 '<td>' + (e.selectedForImpact ? '🎯' : '') +
                 (e.anchor ? ' ★' : '') +
@@ -1867,12 +1767,12 @@
      * Renders a single swimlane node (used by both flat and containment rendering).
      */
     function renderSwimNode(el, hotspotCodes, hotspotReasons) {
-        var score = el.relevanceUnrecorded ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(el.relevance * 100) + '%';
+        var score = escapeHtml(recordedScore(el));
         var nodeClasses = 'impact-node';
         if (el.anchor) nodeClasses += ' impact-node-anchor';
         if (hotspotCodes.has(el.nodeCode)) nodeClasses += ' impact-node-hotspot';
         var opacity = el.relevanceUnrecorded ? 1 : 0.6 + (el.relevance * 0.4);
-        var titleParts = el.nodeCode + ' ' + architectureTitleWithOriginal(el) + ' — ' + architectureReason(el);
+        var titleParts = el.nodeCode + ' ' + architectureTitleWithOriginal(el) + ' — ' + el.includedBecause;
         if (hotspotCodes.has(el.nodeCode)) {
             titleParts += ' | ⚠️ ' + hotspotReasons[el.nodeCode];
         }
@@ -1900,12 +1800,12 @@
         return h;
     }
 
-    function renderSwimlaneRelations(layerRelations, upperSheet, lowerSheet) {
-        function labels(from, to, arrow) {
-            return Array.from(layerRelations[from + '→' + to] || [], type =>
+    function renderSwimlaneRelations({incoming, outgoing}) {
+        function labels(types, arrow) {
+            return Array.from(types, type =>
                 '<span class="impact-edge-label">' + arrow + ' ' + escapeHtml(type) + '</span>');
         }
-        const captions = labels(upperSheet, lowerSheet, '↓').concat(labels(lowerSheet, upperSheet, '↑'));
+        const captions = labels(incoming, '↓').concat(labels(outgoing, '↑'));
         return captions.length ? '<div class="impact-edge">' + captions.join(' ') + '</div>' : '';
     }
 
@@ -2115,7 +2015,7 @@
         for (const r of rows) {
             const origin = r.origin ? '<span class="badge bg-' + originBadgeColor(r.origin) + ' text-dark">'
                 + escapeHtml(t('relation.origin.' + r.origin.replace(/_/g, '.').toLowerCase())) + '</span>' : '';
-            const relevance = r.relevanceUnrecorded ? t('graph.evidence.notRecorded') : scoreText(r.propagatedRelevance * 100) + '%';
+            const relevance = recordedScore(r, r.propagatedRelevance);
             html += (profile.row ? '<tr class="' + profile.row + '">' : '<tr>')
                 + '<td>' + escapeHtml(r.sourceCode) + '</td><td>→</td><td>' + escapeHtml(r.targetCode) + '</td>'
                 + '<td>' + escapeHtml(r.relationType) + '</td><td>' + escapeHtml(relevance) + '</td>'
@@ -2186,21 +2086,10 @@
         return html;
     }
 
-    function renderImpactLayers({elements, relationships, layers, byCode}, {hotspotCodes, hotspotReasons}, containmentEnabled) {
-        if (!elements.length) return '';
+    function renderImpactLayers(model, {hotspotCodes, hotspotReasons}, containment) {
+        if (!model.elements.length) return '';
+        const lanes = window.TaxonomyArchitectureProjection.swimlanes(model, {containment, translate:t});
         let html = '';
-        // Collect relationship types between layers for swimlane edge labels
-        const layerRelations = Object.create(null);
-        relationships.forEach(r => {
-            const srcSheet = byCode.get(r.sourceCode)?.taxonomySheet;
-            const tgtSheet = byCode.get(r.targetCode)?.taxonomySheet;
-            if (srcSheet && tgtSheet && srcSheet !== tgtSheet) {
-                const key = srcSheet + '→' + tgtSheet;
-                if (!layerRelations[key]) layerRelations[key] = new Set();
-                layerRelations[key].add(r.origin === 'FRAGMENT_PROPOSAL'
-                    ? r.relationType + ' · ' + t('relation.origin.fragment.proposal') : r.relationType);
-            }
-        });
 
         // Toggle buttons
         html += '<div class="impact-graph-toggle">';
@@ -2215,67 +2104,26 @@
         html += '<div id="impactSwimView" style="display:none;">';
         html += '<div class="impact-map">';
 
-        // ── Containment: build parent→children map ──
-        var parentChildren = Object.create(null);
-        var childCodes = Object.create(null);
-        var suppressedParents = Object.create(null);
-        if (containmentEnabled) {
-            elements.forEach(function (el) {
-                if (el.parentNodeCode && byCode.has(el.parentNodeCode)) {
-                    if (!parentChildren[el.parentNodeCode]) parentChildren[el.parentNodeCode] = [];
-                    parentChildren[el.parentNodeCode].push(el);
-                    childCodes[el.nodeCode] = true;
-                }
-            });
-            // Single-child parents → suppress parent, lift child
-            Object.keys(parentChildren).forEach(function (parentCode) {
-                if (parentChildren[parentCode].length === 1) {
-                    suppressedParents[parentCode] = true;
-                    delete childCodes[parentChildren[parentCode][0].nodeCode];
-                    delete parentChildren[parentCode];
-                }
-            });
-        }
-
-        for (let i = 0; i < layers.length; i++) {
-            const {sheet, config:cfg, elements:layerElements} = layers[i];
-
-            // Edge between swimlanes
-            if (i > 0) {
-                html += renderSwimlaneRelations(layerRelations, layers[i - 1].sheet, sheet);
-            }
-
+        for (const lane of lanes) {
+            const {config:cfg, count} = lane;
+            html += renderSwimlaneRelations(lane);
             html += '<div class="impact-swimlane ' + cfg.cls + '">';
             html += '<div class="impact-swimlane-title">' + cfg.icon + ' ' + escapeHtml(cfg.label) +
-                ' <span class="badge bg-secondary" style="font-size:0.7rem;">' + layerElements.length + '</span></div>';
+                ' <span class="badge bg-secondary" style="font-size:0.7rem;">' + count + '</span></div>';
 
             html += '<div class="impact-swimlane-nodes">';
-            layerElements.slice().sort(function(a, b) {
-                var aIsLeaf = a.nodeCode.includes('-') ? 0 : 1;
-                var bIsLeaf = b.nodeCode.includes('-') ? 0 : 1;
-                if (aIsLeaf !== bIsLeaf) return aIsLeaf - bIsLeaf;
-                return b.relevance - a.relevance;
-            }).forEach(el => {
-                // Skip suppressed single-child parents
-                if (suppressedParents[el.nodeCode]) return;
-                // Skip children rendered inside their container
-                if (childCodes[el.nodeCode]) return;
-
-                // Multi-child parent → render as container with children inside
-                if (parentChildren[el.nodeCode] && parentChildren[el.nodeCode].length >= 2) {
+            for (const {element:el, children} of lane.groups) {
+                if (children.length) {
                     html += '<div class="impact-container">';
                     html += '<div class="impact-container-label">' + escapeHtml(el.title || el.nodeCode) +
                         ' <span class="impact-node-code">' + escapeHtml(el.nodeCode) + '</span>' + responsibilityLabel(el) + '</div>';
                     html += '<div class="impact-container-children">';
-                    parentChildren[el.nodeCode].forEach(function (child) {
-                        html += renderSwimNode(child, hotspotCodes, hotspotReasons);
-                    });
+                    for (const child of children) html += renderSwimNode(child, hotspotCodes, hotspotReasons);
                     html += '</div></div>';
-                    return;
+                } else {
+                    html += renderSwimNode(el, hotspotCodes, hotspotReasons);
                 }
-
-                html += renderSwimNode(el, hotspotCodes, hotspotReasons);
-            });
+            }
             html += '</div></div>';
         }
         html += '</div>';
@@ -2300,10 +2148,8 @@
         const oldGraph = document.getElementById('impactGraphView');
         if (typeof oldGraph?.__taxonomyImpactMapCleanup === 'function') oldGraph.__taxonomyImpactMapCleanup();
 
-        const model = projectArchitecture(view, {candidate:window.TaxonomyCandidateEvidence?.isCandidate(analysis || {architectureView:view}),
-            german:isGermanLocale(), layerConfig:layerConfiguration(t)});
-        const {elements, relationships, anchors} = model;
-        const empty = Array.isArray(view?.includedElements) && !elements.length && !relationships.length
+        const model = view && projectDisplay(view, analysis);
+        const empty = Array.isArray(view?.includedElements) && !model.elements.length && !model.relationships.length
             && !(view.totalElements > 0 || view.totalRelationships > 0);
         const navigation = document.getElementById('architectureOverviewNavigation');
         const action = document.getElementById('architectureNextStepsAction');
@@ -2334,7 +2180,8 @@
             return;
         }
 
-        const hotspots = presentHotspots(model);
+        const {elements, relationships, anchors} = model;
+        const hotspots = window.TaxonomyArchitectureProjection.hotspots(model, t);
         const {hotspotCodes, hotspotReasons} = hotspots;
         // Keep the diagram next to its lens, even with multi-line notes and hotspot names.
         content.innerHTML = renderImpactLayers(model, hotspots, view.containmentEnabled)
@@ -2591,8 +2438,7 @@
             (data || []).forEach(retain);
         }
         const {elements:displayElements, anchors:displayAnchors, relationships:displayRelationships, byCode, layers} =
-            projectArchitecture(view, {visibleCodes, requireEndpoints:true, german:isGermanLocale(),
-                candidate:window.TaxonomyCandidateEvidence?.isCandidate({architectureView:view}), layerConfig:layerConfiguration(t)});
+            projectDisplay(view, null, {visibleCodes, requireEndpoints:true});
         if (displayElements.length === 0) {
             if (summarySelection && summarySelection.view === view) summarySelection = null;
             container.innerHTML = '<div class="summary-view"><p class="text-muted" role="status">' + escapeHtml(t('view.relevance.empty')) + '</p></div>';
@@ -2615,12 +2461,11 @@
                 ' <span class="badge bg-secondary" style="font-size:0.7rem;">' + elements.length + '</span></div>';
 
             elements.slice().sort((a, b) => b.relevance - a.relevance).forEach(function (el) {
-                var score = el.relevanceUnrecorded ? t('graph.evidence.notRecorded')
-                    : scoreText(el.relevance * 100) + '%';
+                var score = recordedScore(el);
                 if (el.origin === 'FRAGMENT_PROPOSAL') score = t('node.origin.fragment.proposal');
                 // Use full hierarchy path from backend (e.g. "CP > CP-1000 > CP-1023")
                 var path = el.hierarchyPath || el.nodeCode;
-                var titleParts = [path, architectureTitleWithOriginal(el), architectureReason(el)]
+                var titleParts = [path, architectureTitleWithOriginal(el), el.includedBecause]
                     .filter(function (p) { return p.length > 0; });
                 html += '<button type="button" class="summary-layer-element" aria-pressed="false" aria-controls="summarySelectionDetails" data-code="' + escapeHtml(el.nodeCode) +
                     '" title="' + escapeHtml(titleParts.join(' — ')) + '">';
@@ -2682,7 +2527,7 @@
             heading.className = 'h6';
             heading.textContent = code + (selected.title ? ' — ' + architectureTitleWithOriginal(selected) : '');
             details.appendChild(heading);
-            [selected.hierarchyPath, architectureReason(selected), (S.currentReasons || {})[code]].forEach(function (value) {
+            [selected.hierarchyPath, selected.includedBecause, (S.currentReasons || {})[code]].forEach(function (value) {
                 if (!value) return;
                 var paragraph = document.createElement('p');
                 paragraph.textContent = value;

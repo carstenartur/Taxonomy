@@ -23,6 +23,7 @@ Confirming a manual node assessment retires the active preview-owned refinement 
 5. Open a workspace revision with a new link and a rejected link. Search from both endpoints. Confirm that the graph includes the new link, omits the rejected one and shows the workspace revision. Repeat with a second revision sharing the same Git parent. Change the catalogue or model between batches. Only direct hits should remain.
 6. Review a relationship whose only condition comes from a catalogue hypothesis. In the conditions view check the hypothesis ID, preparation ID, condition, disposition, requirement quote and rationale before and after the final report.
 7. With a wide system font at 390 × 450, return from the graph to the requirement. Verify that both the input and the complete diagram viewport fit. Repeat with a virtual keyboard. In the FLOOD-001 benchmark, open the same directed relation by its accessible name before and after its explanation becomes available.
+8. With D3 unavailable, open **Relationships and evidence** in **Layers**. Focus **Reason** on a recorded connection and press Enter. Start a review with a finding on the same connection and another in the opposite direction. Expect two rows. The first retains keyboard focus, the catalogue source and the interim explanation. Complete the review without the reverse finding. Its row disappears. Switch to **Tree** and back, then edit the requirement. Confirm the finished review remains open until the edit, which clears its quotes and hover text.
 
 ## Focused verification
 

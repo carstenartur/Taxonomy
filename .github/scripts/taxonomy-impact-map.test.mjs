@@ -2,17 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { graphScripts, scoringScripts } from './architecture-view-fixture.mjs';
 
-const graphSourcePath = new URL(
-  '../../taxonomy-app/src/main/resources/static/js/shared/taxonomy-impact-map.js',
-  import.meta.url
-);
+const scriptRoot = new URL('../../taxonomy-app/src/main/resources/static/js/', import.meta.url);
 const indexPath = new URL(
   '../../taxonomy-app/src/main/resources/templates/index.html',
-  import.meta.url
-);
-const scoringSourcePath = new URL(
-  '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js',
   import.meta.url
 );
 const englishMessagesPath = new URL(
@@ -24,9 +18,10 @@ const germanMessagesPath = new URL(
   import.meta.url
 );
 
-const graphSource = readFileSync(graphSourcePath, 'utf8');
-const scoringSource = readFileSync(scoringSourcePath, 'utf8');
-const previewModelSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-preview-model.js', import.meta.url), 'utf8');
+const sources = new Map(graphScripts.map(name => [name, readFileSync(new URL(name, scriptRoot), 'utf8')]));
+const graphSource = sources.get('shared/taxonomy-impact-map.js');
+const modelSource = sources.get('shared/impact-map-model.js');
+const previewModelSource = readFileSync(new URL('core/taxonomy-preview-model.js', scriptRoot), 'utf8');
 
 function loadApi({ graphAvailable = true, document: providedDocument, configure, withPreviewModel } = {}) {
   const originalGraphSelect = function selectGraphNode() {};
@@ -65,9 +60,10 @@ function loadApi({ graphAvailable = true, document: providedDocument, configure,
       };
     },
   });
-  vm.runInContext(readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/shared/architecture-diagram.js', import.meta.url), 'utf8'), context);
-  if (configure) configure(window);
-  vm.runInContext(graphSource, context, { filename: 'taxonomy-impact-map.js' });
+  for (const [filename, source] of sources) {
+    if (filename === 'shared/taxonomy-impact-map.js') configure?.(window);
+    vm.runInContext(source, context, { filename });
+  }
   if (withPreviewModel) vm.runInContext(previewModelSource, context, { filename: 'taxonomy-preview-model.js' });
   return { api: window.TaxonomyImpactMap, graph: window.TaxonomyGraph, originalGraphSelect, common: window.TaxonomyArchitectureDiagram, window, document };
 }
@@ -81,6 +77,47 @@ function propertyKeys(content) {
       .map((line) => line.slice(0, line.indexOf('=')))
   );
 }
+
+test('one projection adapter handles live and ranked candidates without a DOM, diagram or application state', () => {
+  const window = {};
+  vm.runInNewContext(modelSource, { window });
+  const models = window.TaxonomyImpactMapModel.create({
+    translate: key => 'translated-' + key,
+    hitKind: node => node.kind,
+    responsibleUnit: unit => ({name: unit.owner})
+  });
+  const direct = Object.freeze({nodeCode: 'UA-1', kind: 'direct', searchRank: 1, responsibility: {owner: 'Finance'}});
+  const context = Object.freeze({nodeCode: 'IP-2', kind: 'indirect', localMatchScore: 15});
+  const edge = Object.freeze({id: 'AB', sourceCode: 'UA-1', targetCode: 'IP-2'});
+  const {nodes, edges, nodeById} = models.candidate.project(Object.freeze([context, direct]),
+    Object.freeze([edge, edge, {...edge, id: 'AX', targetCode: 'X'}]));
+  assert.equal(nodes[0].context, true);
+  assert.equal(nodes[1].anchor, true);
+  assert.equal(nodes[1].localMatchScore, null);
+  assert.equal(nodeById.get('UA-1').matchLabel, 'translated-analysis.preview.hit.direct');
+  assert.match(nodes[1].searchText, /Finance/);
+  assert.equal([...nodes].sort(models.candidate.rank)[0].id, 'UA-1');
+  assert.equal(edges.length, 1);
+  assert.equal(edges[0].target, 'IP-2');
+  assert.equal(models.analysis.project([direct], []).nodes[0].anchor, false);
+  assert.equal(models.explorer.project([direct], [], {originCode:'X'}).nodeById.get('X').displayOnlyOrigin, true);
+});
+
+test('a visible candidate keeps a valid slot after its layer changes against the reserved layout', () => {
+  const window = {};
+  vm.runInNewContext(modelSource, { window });
+  const {candidate} = window.TaxonomyImpactMapModel.create({translate: String, hitKind: () => 'direct'});
+  const previous = Object.freeze([{nodeCode: 'A', taxonomySheet: 'UA'}, {nodeCode: 'B', taxonomySheet: 'IP'}]);
+  const current = [{...previous[0], taxonomySheet: 'CR'}];
+  const snapshot = candidate.project(current, [], {layoutNodes: previous});
+  const slots = candidate.reserveSlots(snapshot.layoutNodes);
+  const layout = candidate.buildLayout(snapshot, {layer: String}, slots);
+  assert.equal(slots.columns.has('UA'), false);
+  assert.equal(slots.columns.has('IP'), true);
+  assert.equal(layout.positions.get('A').node.sheet, 'CR');
+  assert.ok(Number.isFinite(layout.positions.get('A').y));
+  assert.equal(layout.positions.has('B'), false);
+});
 
 test('exports the analysis adapter directly without requiring or replacing Graph Explorer', () => {
   const { api } = loadApi({ graphAvailable: false });
@@ -121,6 +158,16 @@ test('normalizes anchors, context nodes, hotspots and layer metadata', () => {
   assert.equal(nodes[1].hotspot, true);
   assert.equal(nodes[1].hotspotReason, 'shared dependency');
   assert.equal(nodes[1].sheetLabel, 'Core Services');
+});
+
+test('analysis cards and connections distinguish absent and invalid measurements from a recorded zero', () => {
+  const { api } = loadApi();
+  for (const [value, expected] of [[undefined,null], [null,null], [NaN,null], [2,null], [0,0], [0.45,0.45]]) {
+    const [node] = api.normalizeNodes([{ nodeCode:'A', relevance:value }]);
+    const [edge] = api.normalizeEdges([{ sourceCode:'A', targetCode:'B', propagatedRelevance:value }], new Set(['A','B']));
+    assert.equal(node.relevance, expected);
+    assert.equal(edge.relevance, expected);
+  }
 });
 
 test('deduplicates relationships and ignores missing endpoints', () => {
@@ -164,7 +211,7 @@ test('builds a deterministic layer layout instead of a force simulation', () => 
   assert.deepEqual(first.layers.map((layer) => layer.sheet), ['CP', 'CR']);
   assert.ok(first.positions.get('CR-2').x > first.positions.get('CP-1').x);
   assert.ok(first.positions.get('CP-3').y > first.positions.get('CP-1').y);
-  assert.doesNotMatch(graphSource, /forceSimulation\s*\(/);
+  assert.doesNotMatch(graphSource + modelSource, /forceSimulation\s*\(/);
 });
 
 test('fits a wide seven-layer graph completely inside the viewport', () => {
@@ -322,25 +369,36 @@ test('delegates interaction policies to the shared engine without a second SVG c
 });
 
 test('passes relationship derivation reasons into the impact-map detail model', () => {
-  assert.match(scoringSource, /includedBecause:\s*relationshipReason\(r\)/);
-  const local = { TaxonomyState: {} };
-  vm.runInNewContext(scoringSource.replace('window.TaxonomyScoring = {',
-    'window.reason = relationshipReason; window.TaxonomyScoring = {'),
-    { window: local, TaxonomyI18n: { t: key => key }, TaxonomyUtils: { escapeHtml: String } });
+  const { api, window } = loadApi();
+  vm.runInNewContext(readFileSync(new URL('shared/architecture-projection.js', scriptRoot), 'utf8'), {window});
+  function reason(relationship) {
+    const projection = window.TaxonomyArchitectureProjection.projectArchitecture({
+      includedRelationships: [{sourceCode:'A', targetCode:'B', ...relationship}]
+    });
+    return api.normalizeEdges(projection.relationships, new Set(['A', 'B']))[0].includedBecause;
+  }
   const edge = {derivationReason: 'Shared service.', presenceReason: 'Check the tenant.', includedBecause: 'Short note.'};
-  assert.equal(local.reason(edge), 'Shared service.');
-  assert.equal(local.reason({includedBecause: 'Short note.'}), 'Short note.');
-  assert.equal(local.reason({...edge, origin: 'FRAGMENT_PROPOSAL'}), 'Check the tenant. · Shared service.');
+  assert.equal(reason(edge), 'Shared service.');
+  assert.equal(reason({includedBecause: 'Short note.'}), 'Short note.');
+  assert.equal(reason({...edge, origin: 'FRAGMENT_PROPOSAL'}), 'Check the tenant. · Shared service.');
 });
 
-test('registers the stylesheet and renderer in the main page', () => {
-  const index = readFileSync(indexPath, 'utf8');
+test('registers the stylesheet and every graph dependency before rendering results', () => {
+  const chrome = readFileSync(new URL('fragments/application-chrome.html', indexPath), 'utf8');
+  const index = readFileSync(indexPath, 'utf8').replace('fragments/application-chrome :: scripts',
+    chrome.split('th:fragment="scripts"')[1]);
   assert.match(index, /taxonomy-impact-map\.css/);
-  assert.match(index, /taxonomy-impact-map\.js/);
-  assert.ok(
-    index.indexOf('taxonomy-impact-map.js') > index.indexOf('architecture-diagram.js'),
-    'analysis adapter must load after its shared diagram engine'
-  );
+  const renderer = index.indexOf('shared/taxonomy-impact-map.js');
+  for (const dependency of graphScripts) {
+    const position = index.indexOf(dependency);
+    assert.ok(position >= 0 && position <= renderer, `${dependency} must be available to the renderer`);
+  }
+  let previous = renderer;
+  for (const script of scoringScripts) {
+    const position = index.indexOf(script);
+    assert.ok(position > previous, `${script} must load after its dependencies`);
+    previous = position;
+  }
   assert.ok(
     index.indexOf('taxonomy-impact-map.js') < index.indexOf('taxonomy-scoring.js'),
     'analysis adapter must load before scoring renders results'

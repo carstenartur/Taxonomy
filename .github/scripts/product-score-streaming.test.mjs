@@ -1,12 +1,14 @@
+import {scoringScripts} from './architecture-view-fixture.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = await readFile(new URL(
-  '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js',
-  import.meta.url), 'utf8');
+const scoringModules = new Map(await Promise.all(scoringScripts.map(async script => [
+  script, await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/' + script, import.meta.url), 'utf8')
+])));
+const source = scoringModules.get('core/taxonomy-scoring.js');
 const promptDisplaySource = await readFile(new URL(
   '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-prompt-display.js',
   import.meta.url), 'utf8');
@@ -150,7 +152,7 @@ function harness(locale = 'en') {
   browse.refreshContainerSummaries = window.TaxonomyBrowse.refreshContainerSummaries;
   window.TaxonomyBrowse = browse;
   vm.runInContext(promptDisplaySource, context);
-  vm.runInContext(source, context);
+  for (const [filename, script] of scoringModules) vm.runInContext(script, context, {filename});
   vm.runInContext(viewsSource, context);
   window.TaxonomyScoring.runStreamingAnalysis();
   return {
@@ -891,7 +893,7 @@ function interactiveHarness(response) {
     fetch: async () => ({ ok: true, json: async () => response })
   });
   canonicalFixture.install(context, ['api/analysis-api.js']);
-  vm.runInContext(source, context);
+  for (const [filename, script] of scoringModules) vm.runInContext(script, context, {filename});
   Object.assign(window.TaxonomyScoring, scoring);
   vm.runInContext(browseSource.replace('renderView: renderView,',
     'evaluateNodeChildren: evaluateNodeChildren, renderView: renderView,'), context);

@@ -1,17 +1,21 @@
 import canonicalFixture from './canonical-api-fixture.cjs';
+import {scoringScripts} from './architecture-view-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 
-const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js', import.meta.url), 'utf8');
+const scoringModules = new Map(scoringScripts.map(script => [
+    script, readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/' + script, import.meta.url), 'utf8')
+]));
+const projectionSource = scoringModules.get('shared/architecture-projection.js');
 const recoverySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
 const candidateEvidenceSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
 
 test('standalone architecture projection filters the graph and preserves the saved evidence and titles', () => {
-    const window = {TaxonomyState:{}};
-    vm.runInNewContext(source, {window, TaxonomyI18n:{t:key => key}, TaxonomyUtils:{escapeHtml:String}});
+    const window = {};
+    vm.runInNewContext(projectionSource, {window});
     const view = Object.freeze({candidateReview:true, includedElements:Object.freeze([
         Object.freeze({nodeCode:'IP-1', title:'Result', taxonomySheet:'IP', catalogueTitles:{en:'Result', de:'Ergebnis'}, relevance:0}),
         Object.freeze({nodeCode:'BP-2', title:'My process', taxonomySheet:'BP', catalogueTitles:{en:'Process', de:'Prozess'},
@@ -21,7 +25,7 @@ test('standalone architecture projection filters the graph and preserves the sav
         Object.freeze({sourceCode:'BP-2', targetCode:'IP-1', origin:'FRAGMENT_PROPOSAL', presenceReason:'Document', derivationReason:'Use it'}),
         {sourceCode:'BP-2', targetCode:'BP-3'}
     ]), anchors:[{nodeCode:'BP-2'},{nodeCode:'BP-3'}]});
-    const project = window.TaxonomyScoring.projectArchitecture;
+    const project = window.TaxonomyArchitectureProjection.projectArchitecture;
     const result = project(view, {visibleCodes:new Set(['IP-1','BP-2']), german:true});
     assert.deepEqual(Array.from(result.layers, layer => layer.sheet), ['BP','IP']);
     assert.deepEqual(Array.from(result.anchors, anchor => anchor.nodeCode), ['BP-2']);
@@ -36,6 +40,43 @@ test('standalone architecture projection filters the graph and preserves the sav
     const full = project(view);
     assert.equal(full.elements[0].title, 'Result');
     assert.equal(full.relationships.length, 2);
+});
+
+test('layer projection groups only visible siblings and keeps deep, cyclic and cross-layer evidence accessible', () => {
+    const window = {};
+    vm.runInNewContext(projectionSource, {window});
+    const {projectArchitecture, swimlanes} = window.TaxonomyArchitectureProjection;
+    const node = (nodeCode, parentNodeCode, taxonomySheet = 'BP') => ({nodeCode, parentNodeCode, taxonomySheet});
+    const includedElements = [
+        node('BP'), node('BP-1', 'BP'), node('BP-2', 'BP'), node('BP-11', 'BP-1'), node('BP-12', 'BP-1'),
+        node('BP-3', 'BP-4'), node('BP-4', 'BP-3'), node('IP-1', 'BP-2', 'IP')
+    ];
+    const model = projectArchitecture({includedElements});
+    const grouped = swimlanes(model, {containment:true});
+    const groups = grouped.flatMap(lane => lane.groups);
+    const visible = groups.flatMap(({element, children}) => [element, ...children]);
+    assert.deepEqual(Array.from(visible, node => node.nodeCode).sort(), includedElements.map(node => node.nodeCode).sort());
+    assert.deepEqual(Array.from(groups.find(g => g.element.nodeCode === 'BP-1').children, e => e.nodeCode), ['BP-11', 'BP-12']);
+    assert.equal(grouped[1].groups[0].element.nodeCode, 'IP-1');
+    assert.equal(swimlanes(model)[0].groups.length, 7, 'a concurrent flat view must not inherit containment');
+    const subset = projectArchitecture({includedElements}, {visibleCodes:new Set(['BP-1','BP-11'])});
+    assert.deepEqual(Array.from(swimlanes(subset, {containment:true})[0].groups, g => g.element.nodeCode), ['BP-11']);
+});
+
+test('directed layer labels distinguish proposal evidence and preserve custom sheet boundaries', () => {
+    const window = {};
+    vm.runInNewContext(projectionSource, {window});
+    const {projectArchitecture, swimlanes} = window.TaxonomyArchitectureProjection;
+    const includedElements = ['A','B→C','A→B','C'].map((taxonomySheet, index) => ({taxonomySheet, nodeCode:'E-' + index}));
+    const edge = (sourceCode, targetCode, relationType, origin) => ({sourceCode, targetCode, relationType, origin});
+    const model = projectArchitecture({includedElements, includedRelationships:[
+        edge('E-0','E-1','USES'), edge('E-0','E-1','USES'), edge('E-1','E-0','SUPPORTS'),
+        edge('E-2','E-3','USES','FRAGMENT_PROPOSAL')
+    ]});
+    const lanes = swimlanes(model, {translate:key => key === 'relation.origin.fragment.proposal' ? 'Vorschlag' : key});
+    assert.deepEqual([...lanes[1].incoming], ['USES']);
+    assert.deepEqual([...lanes[1].outgoing], ['SUPPORTS']);
+    assert.deepEqual([...lanes[3].incoming], ['USES · Vorschlag']);
 });
 
 test('portfolio and live review accept each Java candidate policy with exactly the supported route suffix', () => {
@@ -115,7 +156,7 @@ function fixture(options = {}) {
     sandbox.setTimeout = () => 1; sandbox.clearTimeout = () => {};
     canonicalFixture.install(sandbox, ['api/analysis-api.js']);
     vm.runInNewContext(candidateEvidenceSource, sandbox);
-    vm.runInNewContext(source, sandbox);
+    for (const [filename, script] of scoringModules) vm.runInNewContext(script, sandbox, {filename});
     function progress() { window.TaxonomyAnalysisProgress = { start: (...args) => {
         observations.push(args); order.push('monitor');
         const workspace = sessionState.workspaceId;

@@ -451,6 +451,7 @@
     overflow-wrap: anywhere;
 }
 
+.analysis-preview-link-reasons .impact-map-detail-grid,
 .impact-map-workbench.is-preview .impact-map-detail-grid {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 0.15rem;

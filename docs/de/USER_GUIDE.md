@@ -696,11 +696,13 @@ Baum und Entscheidungskarte bieten **Alles ausklappen** und **Alles zuklappen**.
 
 Die Entscheidungskarte zeigt das Ergebnis für den geprüften Anforderungstext. Bei einer numerischen Analyse können Sie nach Relevanz filtern. Bei einer Kandidatenprüfung zeigt **Prüfergebnisse** die ausgewerteten Katalogknoten mit ihren Pfaden. **Mit Beitrag** führt zu den fachlichen Beiträgen, **Offene Quellenfragen** zu den Rückfragen an einen geprüften Kandidaten. Offene Fragen zu einer Beziehung finden Sie unter **Offene Prüfungen und Entscheidungsfragen**. Die Elternknoten helfen beim Einordnen. Die Begründung am geprüften Knoten enthält die vorliegenden Zitate und Bedingungen. Ein fachlicher Querverweis benennt Richtung und Art einer Beziehung, beispielsweise welcher Prozess einen Bericht erzeugt.
 
-**Begründungen im Live-Graphen**
+**Begründungen in der Live-Architektur**
 
 **Direkt** bezeichnet einen Treffer der lokalen Suche. **Indirekt** kennzeichnet einen Vorschlag aus einem Baustein oder einer vorbereiteten Beziehung. Über **Indirekte Treffer anzeigen** können Sie diese Ergänzungen ausblenden. Der lokale Trefferwert bleibt von der fachlichen Prüfung getrennt.
 
 Zeigen Sie mit der Maus auf eine Karte oder Verbindung. Für die vollständigen Angaben wählen Sie die Karte oder Verbindung per Klick, Touch oder Eingabetaste und öffnen **Begründung für …** unter dem Diagramm. In Baum und Schichten öffnen Sie **Begründung** am Element. Die Detailansicht nennt Herkunft, Begründung, Textstellen, Bedingungen und offene Fragen, soweit sie vorliegen.
+
+Öffnen Sie in **Baum** oder **Schichten** den Abschnitt **Beziehungen und Belege**. Unter **Beziehungen im Entwurf** finden Sie die Begründung zur jeweiligen Verbindung. Eine Prüfung kann auch neue Verbindungen ergänzen. Der Pfeil zeigt die Richtung. Haben Katalog und Analyse dieselbe Verbindung ermittelt, stehen beide Belege unter einer gemeinsamen Begründung. Sie können diese beim Wechsel der Ansicht geöffnet lassen.
 
 Während der Prüfung kennzeichnet „…“ einen Zwischenstand. In der vollständigen Analyse können neue geprüfte Beziehungen zwischen angezeigten Elementen hinzukommen. Eine gestrichelte Verbindung ist eine vorbereitete Hypothese. Eine hervorgehobene Verbindung enthält einen Nachweis aus der Anforderungsprüfung. Unter **Bedingungen** erscheinen auch Beziehungen, die allein von einer Katalogbedingung abhängen. Die Begründung zeigt den Prüfstatus, den Textbeleg und die zugehörige Hypothese. Der Abschlussbericht ersetzt die Zwischenstände. Die Arbeitsarchitektur bleibt unverändert.
 

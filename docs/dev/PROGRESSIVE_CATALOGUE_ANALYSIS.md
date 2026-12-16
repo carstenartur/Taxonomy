@@ -97,6 +97,19 @@ view.present(model, {sourceKey: revisionKey, fitIfUnchanged: true});
 
 Keep the same view while results arrive. A change to the source key resets the camera and selection. Call `view.destroy()` when leaving the surface. The shared `fragments` view accepts a target and an optional source-selection callback so that read-only pages can render the same workflow evidence.
 
+### Reusing the view outside the analysis panel
+
+Choose the smallest part that meets the caller’s needs. The two data modules can run without a document, D3 or an active analysis session.
+
+| Input | Reusable API | Responsibility |
+|---|---|---|
+| Saved architecture | `TaxonomyArchitectureProjection.projectArchitecture(view, options)` | Project the visible elements, directed links, anchors and layers. Use `hotspots` and `swimlanes` on this projection for extra detail. An absent score stays unknown and a recorded zero stays visible. |
+| Graph data | `TaxonomyImpactMapModel.create({translate, hitKind, responsibleUnit})` | Select `candidate`, `analysis` or `explorer`. Call the adapter’s `project` for both initial data and updates. A diagram owns its layout slots. |
+| Grouped preview link | `TaxonomyRelationshipEvidence.create(translate)` | Use `summary(edge)` for a short hint and `render(parent, edge)` for the full evidence. |
+| List of preview links | `TaxonomyRelationshipEvidence.disclosures(host, {translate, label, include})` | Call `present(view)` on each snapshot. A directed link keeps its disclosure and keyboard focus while the content changes. A different source or text version resets the list. Call `clear()` on teardown. |
+
+Keep a single grouped edge per direction and relation type. A reverse finding must produce its own row. The text view keeps hypotheses with no recorded or reviewed link in the dedicated preparation section, where readers can request project review. The browser fixtures use the same script order as the application and exercise the text view without the diagram scripts.
+
 ## Recorded relationships and limits
 
 Both endpoints of a preview relationship must be matching substantive components within the selected taxonomies. Direction, compatibility rules, profile exclusions, source provenance, and decision status are preserved. A project rejection suppresses the corresponding catalogue assertion in that exact preview.

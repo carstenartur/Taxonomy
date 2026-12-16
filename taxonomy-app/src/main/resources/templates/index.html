@@ -350,8 +350,8 @@
                                 </div>
                                 <details id="analysisPreviewEvidence" class="mt-2">
                                     <summary class="fw-semibold" th:text="#{analysis.preview.evidence}">Relationships and evidence</summary>
-                                <h2 id="analysisPreviewRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.recordedLinks}">Recorded relationships</h2>
-                                <p class="form-text" th:text="#{analysis.preview.recordedLinksHint}">These links come from the selected catalogue or model. Their relevance to this requirement is provisional.</p>
+                                <h2 id="analysisPreviewRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.draftLinks}">Relationships in this draft</h2>
+                                <p class="form-text" th:text="#{analysis.preview.draftLinksHint}">Open a reason to compare the recorded relationship with the analysis of this requirement.</p>
                                 <div id="analysisPreviewRelationships" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewRelationshipsHeading"></div>
                                 <h2 id="analysisPreviewPreparedRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.preparedLinks}">Prepared catalogue hypotheses</h2>
                                 <p class="form-text" th:text="#{analysis.preview.preparedLinksHint}">These proposals reuse catalogue evidence. Detailed analysis checks whether they apply to this requirement.</p>
@@ -1993,6 +1993,8 @@
 <script th:src="@{/js/shared/taxonomy-export.js}"></script>
 <script th:src="@{/js/shared/taxonomy-import.js}"></script>
 <script th:src="@{/js/shared/taxonomy-graph.js}"></script>
+<script th:src="@{/js/shared/impact-map-model.js}"></script>
+<script th:src="@{/js/shared/relationship-evidence.js}"></script>
 <script th:src="@{/js/shared/taxonomy-impact-map.js}"></script>
 <script th:src="@{/js/shared/taxonomy-search.js}"></script>
 <script th:src="@{/js/relations/taxonomy-quality.js}"></script>
@@ -2013,6 +2015,7 @@
 <script th:src="@{/js/shared/architecture-preview.js}"></script>
 <script th:src="@{/js/portfolio/candidate-review-evidence.js}"></script>
 <script th:src="@{/js/core/taxonomy-analysis-preview.js}"></script>
+<script th:src="@{/js/shared/architecture-projection.js}"></script>
 <script th:src="@{/js/core/taxonomy-scoring.js}"></script>
 <script th:src="@{/js/shared/taxonomy-startup-progress.js}"></script>
 <script th:src="@{/js/core/taxonomy-browse.js}"></script>

@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import { readButtonContrast, verifyImportModeContrast } from './ui-outline-button-contrast.mjs';
+import { graphScripts, scoringScripts, loadViewScripts } from './architecture-view-fixture.mjs';
 import { installBrowserApiFixture } from './canonical-browser-fixture.mjs';
 const resources = process.env.TAXONOMY_TEST_RESOURCE_ROOT || path.resolve('taxonomy-app/src/main/resources');
 let browser;
@@ -56,6 +57,8 @@ async function loadD3(page) {
 }
 
 async function loadPreview(page) {
+    if (!await page.evaluate(() => Boolean(window.TaxonomyRelationshipEvidence)))
+        await loadViewScripts(page, resources, ['shared/relationship-evidence.js']);
     for (const script of ['core/taxonomy-preview-model.js', 'shared/architecture-preview.js', 'portfolio/candidate-review-evidence.js',
             'core/taxonomy-analysis-preview.js']) {
         await page.addScriptTag({path: path.join(resources, 'static/js', script)});
@@ -71,10 +74,9 @@ async function architectureFixture(withGraph = true, withoutD3 = false) {
         if (!withoutD3) await loadD3(page);
         for (const css of ['taxonomy-impact-map.css', 'shared/architecture-diagram.css'])
             await page.addStyleTag({path:path.join(resources,'static/css',css)});
-        for (const script of ['shared/architecture-diagram.js', 'shared/taxonomy-impact-map.js'])
-            await page.addScriptTag({path:path.join(resources,'static/js',script)});
+        await loadViewScripts(page, resources, graphScripts);
     }
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-scoring.js')});
+    await loadViewScripts(page, resources, scoringScripts);
     return page;
 }
 
@@ -213,7 +215,7 @@ for (const locale of ['de','en']) {
     });
 }
 async function renderNode(page) {
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-scoring.js')});
+    await loadViewScripts(page, resources, scoringScripts);
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-browse.js')});
     await page.evaluate(() => {
         const nodes=[{code:'BP-1000',name:'Unternehmensweite Zeiterfassung mit einem langen Knotennamen',children:[]}];
@@ -779,7 +781,7 @@ async function searchFixture(locale = 'de', withArchitecture = false, delayedTra
         window.AnalysisApi = {captureContext: async () => graphContext, graphUpstream: (code, hops) => query('upstream', code, hops),
             graphDownstream: (code, hops) => query('downstream', code, hops)};
     }, {template, messages, locale, delayedTranslations});
-    if (!withArchitecture) await page.addScriptTag({path: path.join(resources, 'static/js/core/taxonomy-scoring.js')});
+    if (!withArchitecture) await loadViewScripts(page, resources, scoringScripts);
     for (const script of ['shared/taxonomy-graph.js',
         'shared/taxonomy-search.js', 'shared/architecture-workspace.js']) {
         await page.addScriptTag({path: path.join(resources, 'static/js', script)});
@@ -1224,7 +1226,7 @@ async function reportFixture() {
         expandCollapse.innerHTML='<button id="expandAll"></button><button id="collapseAll"></button>';
         document.body.append(expandCollapse);
     });
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-scoring.js')});
+    await loadViewScripts(page, resources, scoringScripts);
     return page;
 }
 test('relation evidence is visible without an architecture view and absent next results clear it', async()=>{
@@ -2965,9 +2967,40 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             assert.equal(await page.evaluate(() => document.activeElement.id),'analysisPreviewComponents');
             assert.deepEqual(await offsets(),initial);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
-            await page.evaluate(() => refinement.present('fixture-run',{status:'PARTIAL',architecture:true,relationSearchReport:{
-                policy:'candidate-review-v1',sources:[{node:{id:'CR-1198'},contributions:[{text:'retains documents'}]},
-                    {node:{id:'UA-1237'},question:'Which document formats are required?',contributions:[]}]}}));
+            // No D3 in this fixture. A keyboard reader can inspect the same evidence in both text views.
+            const reasons = relationship.locator('summary');
+            assert.equal(await reasons.count(), 1);
+            await reasons.focus();
+            await page.keyboard.press('Enter');
+            await expect(relationship).toContainText(locale === 'de' ? 'keine fachliche Begründung' : 'No rationale');
+            const publish = status => page.evaluate(status => {
+                const interim = status === 'IN_PROGRESS';
+                const finding = {type:'USES',direction:'OUTGOING',target:{id:'CR-1198'},
+                    contribution:{source:{id:'UA-1237'},text:'records documents'},
+                    evidence:{targetId:'CR-1198',outcome:'VERIFIED',quote:'Quote <em>literal</em>',
+                        rationale:interim ? 'Pending review' : 'Retain the original',condition:'When archived'}};
+                refinement.present('fixture-run',{status,architecture:true,relationSearchReport:{
+                    policy:'candidate-review-v1',sources:[{node:{id:'CR-1198'},contributions:[{text:'retains documents'}]},
+                        {node:{id:'UA-1237'},question:'Which document formats are required?',contributions:[]}],
+                    result:{edges:interim ? [finding,{...finding,direction:'INCOMING'}] : [finding]}}});
+            },status);
+            const links = page.locator('#analysisPreviewRelationships > ul > li');
+            await publish('IN_PROGRESS');
+            assert.equal(await links.count(), 2);
+            assert.match(await links.last().innerText(),/CR-1198.*→.*UA-1237/);
+            assert.match(await relationship.innerText(),/Pending review/);
+            assert.match(await relationship.innerText(),locale === 'de' ? /Vorläufiges Analyseergebnis/ : /Preliminary analysis result/);
+            assert.ok(await reasons.evaluate(el => document.activeElement === el));
+            await publish('PARTIAL');
+            assert.equal(await links.count(), 1);
+            assert.ok(await reasons.evaluate(el => document.activeElement === el && el.parentElement.open));
+            assert.match(await relationship.innerText(),/Retain the original/);
+            assert.doesNotMatch(await relationship.innerText(),/Pending review/);
+            assert.match(await relationship.innerText(),/Quote <em>literal<\/em>/);
+            assert.equal(await relationship.locator('em').count(),0);
+            assert.match(await relationship.innerText(),/When archived/);
+            assert.match(await relationship.innerText(),/Fixture checkpoint/);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
             assert.equal(await page.locator('#analysisPreviewArchitectureLink').isVisible(),true);
             assert.match(await cards.first().innerText(), locale === 'de' ? /Beitrag gestützt/ : /Contribution supported/);
             assert.match(await cards.last().innerText(), locale === 'de' ? /Prüffrage offen/ : /Review question open/);
@@ -2980,12 +3013,56 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 await mkdir(directory,{recursive:true});
                 await page.screenshot({path:path.join(directory,`components-${locale}-${width}.png`),fullPage:true});
             }
+            await page.locator('#analysisPreviewTreeButton').click();
+            assert.ok(await page.locator('#analysisPreviewTree').isVisible());
+            assert.match(await relationship.innerText(), /Retain the original/);
+            await page.locator('#analysisPreviewLayersButton').click();
+            assert.ok(await reasons.evaluate(el => el.parentElement.open));
             await page.locator('#analysisPreviewArchitectureLink').click();
             assert.equal(await page.evaluate(() => window.opened),'analysis');
+            await input.fill('Changed requirement');
+            assert.doesNotMatch(await page.locator('#analysisPreviewRelationships').textContent(), /Retain the original|When archived/);
+            assert.doesNotMatch(await reasons.getAttribute('title') || '', /Retain the original/);
             assert.deepEqual(errors,[]);
         } finally { await page.close(); }
     });
 }
+
+test('relationship disclosures retain keyboard focus across reordered reviews and changed citations', async () => {
+    const page = await fixture();
+    try {
+        await loadViewScripts(page, resources, ['shared/catalogue-publications.js', 'shared/relationship-evidence.js']);
+        await page.evaluate(() => {
+            const region = document.createElement('div');
+            region.id = 'connections';
+            document.body.append(region);
+            const view = TaxonomyRelationshipEvidence.disclosures(region, {
+                translate:TaxonomyI18n.t, label:node => node.code, include:() => true
+            });
+            const nodes = ['A','B','C'].map(code => ({code}));
+            window.showLinks = (order, rationale, publication = true) => view.present({nodes, sourceKey:'snapshot',
+                includedRelationships:order.map(targetCode => ({id:targetCode, sourceCode:'A',targetCode,relationType:'USES',
+                    previewEvidence:[{kind:'REVIEWED',rationale}, {kind:'PREPARED', publications:publication
+                        ? [{title:'Reference ' + targetCode, locator:'§1', url:'https://example.org/' + targetCode}] : []}]}))});
+            showLinks(['B','C'], 'First');
+        });
+        const summary = page.locator('#connections summary').last();
+        await summary.focus();
+        await page.keyboard.press('Enter');
+        const link = page.getByRole('link', {name:/Reference C/});
+        await expect(link).toBeVisible();
+        await page.evaluate(() => showLinks(['C','B'], 'Second'));
+        await expect(summary).toBeFocused();
+        await link.focus();
+        await page.evaluate(() => showLinks(['B','C'], 'Second'));
+        await expect(link).toBeFocused();
+        await page.evaluate(() => showLinks(['C','B'], 'Revised'));
+        await expect(link).toBeFocused();
+        await page.evaluate(() => showLinks(['C','B'], 'Final', false));
+        await expect(summary).toBeFocused();
+        await expect(page.locator('#connections')).toContainText('Final');
+    } finally { await finish(page); }
+});
 
 test('the capturing manual score dialog invalidates a running refinement before committing the confirmed value', async () => {
     const page = await browser.newPage();
@@ -3194,8 +3271,7 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
             for(const css of ['shared/architecture-diagram.css','taxonomy-impact-map.css'])
                 await page.addStyleTag({path:path.join(resources,'static/css',css)});
             await loadD3(page);
-            for(const script of ['shared/architecture-diagram.js','shared/taxonomy-impact-map.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js',script)});
+            await loadViewScripts(page, resources, graphScripts);
             await page.evaluate(({messages})=>{
                 window.TaxonomyI18n={t:(key,...args)=>(messages[key]||key).replace(/\{(\d+)\}/g,(_,i)=>args[i]),
                     resolveUrl:value=>'/taxonomy'+value,getLocale:()=>document.documentElement.lang};
@@ -3456,7 +3532,7 @@ async function liveWritingPage(viewport) {
         document.getElementById('analysisPreviewLiveControl').hidden = false;
     }, await applicationMessages('de', ['messages_task_focus', 'messages_security', 'messages_onboarding']));
     await loadD3(page);
-    for (const script of ['shared/application-chrome.js', 'shared/architecture-diagram.js', 'shared/taxonomy-impact-map.js',
+    for (const script of ['shared/application-chrome.js', ...graphScripts,
         'shared/taxonomy-onboarding.js', 'core/taxonomy-copilot-session-ui.js']) {
         await page.addScriptTag({path: path.join(resources, 'static/js', script)});
     }

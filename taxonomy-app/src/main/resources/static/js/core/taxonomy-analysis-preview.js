@@ -13,7 +13,11 @@
     const fullAnalysisJump = byId('analysisPreviewGoToAnalysis');
     const tree = byId('analysisPreviewTree');
     const associations = byId('analysisPreviewAssociations');
-    const relationships = byId('analysisPreviewRelationships');
+    const relationshipView = window.TaxonomyRelationshipEvidence.disclosures(byId('analysisPreviewRelationships'), {
+        translate: (key, ...args) => window.TaxonomyI18n.t(key, ...args), label,
+        // Prepared-only hypotheses have their own import and review controls below.
+        include: edge => edge.previewEvidence.some(item => item.kind === 'RECORDED' || item.kind === 'REVIEWED')
+    });
     const preparedRelationships = byId('analysisPreviewPreparedRelationships');
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
@@ -460,6 +464,7 @@
         if (graphFallback) graphFallback.hidden = available || showTree;
         const view = projection();
         if (!view) return;
+        relationshipView.present(view);
         const branches = window.TaxonomyPreviewModel.previewShares(view);
         for (const [code,label] of branchLabels) {
             const share = branches.shares.get(code);
@@ -963,7 +968,6 @@
         const scroll = [tree, components].filter(Boolean).map(region => [region, region.scrollTop, region.scrollLeft]);
         const byCode = renderTree(view.nodes);
         componentLayout(view.nodes, byCode, view);
-        renderRelationships(view.relationships, byCode);
         renderPreparedRelationships(view.preparedFocus, byCode, confirmed);
         renderOtherQuestions(view);
         presentArchitecture();
@@ -991,31 +995,6 @@
             if (top != null) region.scrollTop = top;
             if (left != null) region.scrollLeft = left;
         }
-    }
-
-    function renderRelationships(edges, byCode) {
-        if (!relationships) return;
-        relationships.replaceChildren();
-        const list = element('ul', null, 'ps-3 mb-0');
-        const knownStatuses = {accepted:'linkAccepted',proposed:'linkProposed',provisional:'linkProvisional'};
-        for (const edge of edges) {
-            const source = byCode.get(edge.sourceCode), target = byCode.get(edge.targetCode);
-            if (!source || !target || !edge.relationType) continue;
-            const key = 'mermaid.relation.' + edge.relationType.toLowerCase().replaceAll('_', '.');
-            const translated = window.TaxonomyI18n.t(key);
-            const type = translated && translated !== key ? translated : edge.relationType;
-            const item = element('li', t('recordedLink', label(source), type, edge.bidirectional ? '↔' : '→', label(target)));
-            const evidence = [];
-            if (edge.provenance) evidence.push(t('linkSource', edge.provenance));
-            if (edge.status) {
-                const statusKey = edge.status.toLowerCase();
-                evidence.push(t('linkStatus', Object.hasOwn(knownStatuses, statusKey) ? t(knownStatuses[statusKey]) : edge.status));
-            }
-            if (evidence.length) item.append(element('small', evidence.join(' · '), 'd-block text-body-secondary text-break'));
-            list.append(item);
-        }
-        if (list.children.length) relationships.append(list);
-        else relationships.textContent = t('noRecordedLinks');
     }
 
     function renderPreparedRelationships(focus, byCode, source) {
@@ -1099,7 +1078,8 @@
     }
 
     function clearResultRegions() {
-        for (const region of [tree, components, associations, relationships, preparedRelationships, byId('analysisPreviewSource')])
+        relationshipView.clear();
+        for (const region of [tree, components, associations, preparedRelationships, byId('analysisPreviewSource')])
             region?.replaceChildren();
         if (byId('analysisPreviewSource')) byId('analysisPreviewSource').title = '';
         componentGroups.clear();

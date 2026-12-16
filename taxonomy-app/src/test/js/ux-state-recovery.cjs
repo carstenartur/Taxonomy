@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const resources = path.resolve(__dirname, '../../main/resources');
 const source = name => (name === 'core/taxonomy-analysis-preview.js'
-    ? source('shared/architecture-preview.js') + '\n' + source('portfolio/candidate-review-evidence.js') + '\n' + source('core/taxonomy-preview-model.js') + '\n' : '')
+    ? source('shared/relationship-evidence.js') + '\n' + source('shared/architecture-preview.js') + '\n' + source('portfolio/candidate-review-evidence.js') + '\n' + source('core/taxonomy-preview-model.js') + '\n' : '')
     + readFileSync(path.join(resources, 'static/js', name), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject}; }
