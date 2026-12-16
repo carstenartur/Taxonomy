@@ -371,7 +371,7 @@ public final class RelationSearchDistribution {
                     completedTasks.add(List.of(task.sourceId(), task.targetRoot()));
                 else completedSources.remove(task.sourceId());
             });
-            unfinished = RequirementRelationSearch.retainedUnfinished(previous.result(),
+            unfinished = RequirementRelationSearch.retainedUnfinished(previous,
                     new Result(List.copyOf(edges), unfinished, trace, engineCalls, visited, duration),
                     completedTasks, completedSources, retainedLegacySources);
             progress.retainUnresolved(previous.tasks(), retainedLegacySources);
