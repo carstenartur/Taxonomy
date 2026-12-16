@@ -3531,7 +3531,8 @@ test('live preview is opt-in and the checkbox and disclosure share cancellation 
 });
 
 for (const policy of ['candidate-review-v9/decision-polarity-v1',
-    'candidate-review-v9/decision-polarity-v1/complete-prepared-routes-v1'])
+    'candidate-review-v9/decision-polarity-v1/complete-prepared-routes-v1',
+    'candidate-review-v7/adjacent-source-targets-v1/complete-prepared-routes-grounded-pairs-v5'])
 test(`scoreless live review exposes literal reasons, hands off once and revokes them after editing or restoring a draft: ${policy}`, async () => {
     const f = livePreviewFixture(true);
     f.data.nodes[1] = {...f.data.nodes[1], score:null, retrievalProvenance:'ARCHITECTURE_FRAGMENT'};

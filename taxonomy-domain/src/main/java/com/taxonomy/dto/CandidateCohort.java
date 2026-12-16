@@ -50,6 +50,7 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
     }
     public static String reviewPolicy(CandidateRetrievalPlan plan) {
         String base = baseReviewPolicy(plan);
+        if (plan.prioritizesGroundedPairs()) return base + "/" + CandidateRetrievalPlan.GROUNDED_PAIRS;
         return plan.completesPreparedRoutes() ? base + "/" + CandidateRetrievalPlan.COMPLETE_PREPARED_ROUTES : base;
     }
     private static String baseReviewPolicy(CandidateRetrievalPlan plan) {
@@ -62,7 +63,8 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
         return plan.reviewsDuties() ? DUTY_REVIEW_POLICY : PASSAGE_REVIEW_POLICY;
     }
     public static boolean isReviewPolicy(String policy) {
-        String suffix = "/" + CandidateRetrievalPlan.COMPLETE_PREPARED_ROUTES;
+        String suffix = policy != null && policy.endsWith("/" + CandidateRetrievalPlan.GROUNDED_PAIRS)
+                ? "/" + CandidateRetrievalPlan.GROUNDED_PAIRS : "/" + CandidateRetrievalPlan.COMPLETE_PREPARED_ROUTES;
         if (policy != null && policy.endsWith(suffix)) policy = policy.substring(0, policy.length() - suffix.length());
         return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy)
                 || DUTY_REVIEW_POLICY.equals(policy) || SHARED_CONTEXT_REVIEW_POLICY.equals(policy)

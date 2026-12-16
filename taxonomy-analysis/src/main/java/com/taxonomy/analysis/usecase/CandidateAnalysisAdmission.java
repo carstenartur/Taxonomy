@@ -62,7 +62,8 @@ public class CandidateAnalysisAdmission {
         var balanced = PassageCandidateRanking.capture(text, roots, CANDIDATES_PER_ROOT,
                 query -> requirement == null || query.equals(text) ? selection.candidates(query, roots, CANDIDATES_PER_ROOT)
                         : selection.passageCandidates(query, roots, CANDIDATES_PER_ROOT, requirement.actor(),
-                                requirement.projectId(), requirement.requirementId(), model.semanticRevision()));
+                                requirement.projectId(), requirement.requirementId(), model.semanticRevision()),
+                selection::sourceReviewCandidates);
         var relationIndex = relationships.open(model, selection.snapshots(), admitted.projectRelations());
         var fragmentReview = usesFragments(scope, model) ? selection.prepareFragments(text, model) : null;
         var seeds = fragmentReview != null ? fragmentReview.augmentForFragments(balanced.ranking(),
@@ -80,9 +81,11 @@ public class CandidateAnalysisAdmission {
         var plan = new CandidateRetrievalPlan(policy, sourceHash,
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()
                 .map(query -> new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),
-                        survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes), fragments);
+                        survivingCodes(query.ranking(), admittedCodes), query.ranking().nodes().stream()
+                                .map(CatalogueAnalysisPreview.Node::code).filter(admittedCodes::contains)
+                                .filter(query.corroborated()::contains).distinct().toList())).toList(), selection.scopeNotes(admittedCodes), fragments);
         plan = reviewedSourceQuotes ? plan.withReviewedSourceQuotes(selection::sourceReviewCandidates)
-                : plan.withBoundedTargetPackets();
+                : plan.withGroundedPairPriority();
         if (scope.publicAdministrationRevision() != null)
             plan = plan.withAdministrativeSources(scope.publicAdministrationRevision(),
                     administrativeCatalogue.search(scope.publicAdministrationRevision(), text, workspace));

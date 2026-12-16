@@ -99,7 +99,8 @@ class ArchitectureFragmentLibraryTest {
     @Test void reviewedQuotesAreOptInAndFrozenAtCandidateAdmission() {
         var model = admit(false, true);
         var normal = reviews.capture(RAUM, model, WORKSPACE, model.scope());
-        assertThat(normal.retrievalPlan().preparedRoutePolicy()).isEqualTo(CandidateRetrievalPlan.BOUNDED_TARGET_PACKETS);
+        assertThat(normal.retrievalPlan().prioritizesGroundedPairs()).isTrue();
+        assertThat(normal.retrievalPlan().reviewsSourceQuotes()).isFalse();
         org.springframework.test.util.ReflectionTestUtils.setField(reviews, "reviewedSourceQuotes", true);
         var reviewed = reviews.capture(RAUM, model, WORKSPACE, model.scope());
         assertThat(reviewed.retrievalPlan().reviewsSourceQuotes()).isTrue();

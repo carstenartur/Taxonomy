@@ -17,10 +17,11 @@
         'candidate-review-v7/adjacent-source-targets-v1', 'candidate-review-v8/operational-design-v1',
         'candidate-review-v9/decision-polarity-v1'
     ]);
-    const completeRoutes = '/complete-prepared-routes-v1';
+    const completeRoutes = ['/complete-prepared-routes-v1', '/complete-prepared-routes-grounded-pairs-v5'];
     function isReviewPolicy(policy) {
-        return typeof policy === 'string' && reviewPolicies.has(policy.endsWith(completeRoutes)
-            ? policy.slice(0, -completeRoutes.length) : policy);
+        if (typeof policy !== 'string') return false;
+        const suffix = completeRoutes.find(value => policy.endsWith(value));
+        return reviewPolicies.has(suffix ? policy.slice(0, -suffix.length) : policy);
     }
 
     function isCandidate(analysis) {

@@ -49,6 +49,11 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
                 architectureFragments, publicAdministrationRevision, administrativeSources, BOUNDED_TARGET_PACKETS, organizationBlocks);
     }
+    /** Scheduling hints only. These admissions retain independent source and target decisions. */
+    public CandidateRetrievalPlan withGroundedPairPriority() {
+        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
+                architectureFragments, publicAdministrationRevision, administrativeSources, GROUNDED_PAIRS, organizationBlocks);
+    }
     /** New admissions may also constrain a single source review to its own offered excerpts. */
     public CandidateRetrievalPlan withSourceQuoteChoices() {
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
@@ -87,9 +92,11 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public static final String BOUNDED_TARGET_PACKETS = "complete-prepared-routes-bounded-targets-v2";
     public static final String SOURCE_QUOTE_CHOICES = "complete-prepared-routes-source-quotes-v3";
     public static final String REVIEWED_SOURCE_QUOTES = "complete-prepared-routes-reviewed-source-quotes-v4";
+    public static final String GROUNDED_PAIRS = "complete-prepared-routes-grounded-pairs-v5";
+    public boolean prioritizesGroundedPairs() { return GROUNDED_PAIRS.equals(preparedRoutePolicy); }
     public boolean reviewsSourceQuotes() { return REVIEWED_SOURCE_QUOTES.equals(preparedRoutePolicy); }
     public boolean usesSourceQuoteChoices() { return SOURCE_QUOTE_CHOICES.equals(preparedRoutePolicy) || reviewsSourceQuotes(); }
-    public boolean boundedTargetPackets() { return BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy) || usesSourceQuoteChoices(); }
+    public boolean boundedTargetPackets() { return BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy) || usesSourceQuoteChoices() || prioritizesGroundedPairs(); }
     public boolean completesPreparedRoutes() { return COMPLETE_PREPARED_ROUTES.equals(preparedRoutePolicy) || boundedTargetPackets(); }
     public boolean reviewsDecisionPolarity() { return DECISION_POLARITY_POLICY.equals(policy); }
     public boolean reviewsOperationalDesign() { return OPERATIONAL_REVIEW_POLICY.equals(policy) || reviewsDecisionPolarity(); }
@@ -121,7 +128,7 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     }
 
     public CandidateRetrievalPlan {
-        if (preparedRoutePolicy != null && (!Set.of(COMPLETE_PREPARED_ROUTES, BOUNDED_TARGET_PACKETS, SOURCE_QUOTE_CHOICES, REVIEWED_SOURCE_QUOTES)
+        if (preparedRoutePolicy != null && (!Set.of(COMPLETE_PREPARED_ROUTES, BOUNDED_TARGET_PACKETS, SOURCE_QUOTE_CHOICES, REVIEWED_SOURCE_QUOTES, GROUNDED_PAIRS)
                 .contains(preparedRoutePolicy) || !reviewsDuties(policy)))
             throw new IllegalArgumentException("Unknown prepared relation route policy");
         organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);

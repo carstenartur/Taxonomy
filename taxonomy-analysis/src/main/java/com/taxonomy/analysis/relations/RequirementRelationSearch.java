@@ -292,8 +292,7 @@ public final class RequirementRelationSearch {
                 }
             }
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
-                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches(), options.protectsBranchReview());
+                    : intents(sources, nodes, routes, warnings, selected != null, options, original);
             intents = unfinishedIntents(intents, previous, sources, plan, options, budget.sourceCalls, selected != null);
             Limits l = options.limits();
             plan.expect(intents);
@@ -493,8 +492,7 @@ public final class RequirementRelationSearch {
                 }
             }
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
-                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches(), options.protectsBranchReview());
+                    : intents(sources, nodes, routes, warnings, selected != null, options, original);
             Map<String, Integer> bounds = new HashMap<>();
             int cap = Math.min(options.limits().maxCalls(), options.limits().maxWorkItems()) + 1;
             for (Intent intent : intents) {
@@ -761,7 +759,9 @@ public final class RequirementRelationSearch {
     }
 
     private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
-                                List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages, String flowOriginal, boolean reviewBranches, boolean protectBranchReview) {
+                                List<String> warnings, boolean directCandidates, Options options, String original) {
+        boolean fairIntents = options.hasFairIntents();
+        String originalPassages = options.passageSchedule() == null ? null : original;
         record GroundedScope(String root, String quote) { }
         Map<GroundedScope, Set<String>> quoted = new HashMap<>();
         for (SourceAssessment source : sources) for (Contribution contribution : source.contributions()) {
@@ -809,9 +809,11 @@ public final class RequirementRelationSearch {
             prioritized.addAll(RelationIntentOrder.fair(ordered.stream().filter(intent -> !focused.contains(intent)).toList(), originalPassages));
             baseline = prioritized;
         } else baseline = focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
-        if (flowOriginal == null) return baseline;
-        return FunctionalHandoffPlanner.prioritize(flowOriginal, baseline, scoredNodes, directCandidates,
-                AnalysisCheckpointSession.previousRelations(), reviewBranches, protectBranchReview).stream()
+        if (directCandidates)
+            baseline = GroundedRelationOrder.prioritize(original, baseline, focused, sources, options.dutyReview());
+        if (options.templates() == null || !Boolean.TRUE.equals(options.templates().functionalHandoffs())) return baseline;
+        return FunctionalHandoffPlanner.prioritize(original, baseline, scoredNodes, directCandidates,
+                AnalysisCheckpointSession.previousRelations(), options.reviewsBranches(), options.protectsBranchReview()).stream()
                 .filter(intent -> intent.contribution().gapPredecessorKey() == null || FunctionalHandoffPlanner.directPeer(intent) != null)
                 .toList();
     }
