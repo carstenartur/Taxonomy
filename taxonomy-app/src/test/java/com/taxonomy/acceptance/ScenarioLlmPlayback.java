@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
 public final class ScenarioLlmPlayback {
     private static final Pattern KEYS = Pattern.compile("EXACTLY these keys: ([^\\r\\n]+)");
     private static final Pattern BUDGET = Pattern.compile("distribute the parent relevance score of (\\d+(?:\\.\\d+)?)(?=\\s|$)");
-    private static final Pattern REQUIREMENT = Pattern.compile("Business Requirement: (.*?)\\n\\s*\\n(?=(?:(?:[^\\r\\n]*Categories|Concrete Information Product candidates|Nodes to evaluate):\\r?\\n|Taxonomy root: [^\\r\\n]+\\r?\\n))", Pattern.DOTALL);
+    private static final String REQUIREMENT_PREFIX = "Business Requirement: ";
+    private static final String ROOT_HEADING = "Taxonomy root: ";
     private static final Set<String> ROOT_CODES = Set.of("BP", "BR", "CI", "CO", "CP", "CR", "IP", "UA");
     private static final String ROOT_PROMPT = "You assess the independent relevance of the offered C3 taxonomy root";
     private static final ObjectMapper ORDERED = JsonMapper.builder().enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED).build();
@@ -197,7 +198,7 @@ public final class ScenarioLlmPlayback {
                 accepted(new Call(reply.id(), sha256(prompt), sha256(body), prompt, body), promptIndex);
                 return body;
             }
-            String requirement = unique(REQUIREMENT, prompt, "requirement");
+            String requirement = scoringRequirement(prompt);
             require(normalize(requirement).equals(normalize(fixture.at("/requirement/text").asText())), "Unknown scenario requirement");
             String keyText = unique(KEYS, prompt, "requested keys");
             List<String> keys = Arrays.stream(keyText.split(",")).map(String::strip).toList();
@@ -266,8 +267,48 @@ public final class ScenarioLlmPlayback {
             require(input >= 0, "Unknown relation protocol");
             return json.readTree(prompt.substring(input + 6)).path("original").asText();
         }
-        return unique(REQUIREMENT, prompt, "requirement");
+        return scoringRequirement(prompt);
     }
+
+    private static String scoringRequirement(String prompt) {
+        int marker = prompt.indexOf(REQUIREMENT_PREFIX);
+        require(marker >= 0, "Missing requirement");
+        int start = marker + REQUIREMENT_PREFIX.length();
+        int end = requirementEnd(prompt, start);
+        require(end >= 0, "Missing requirement");
+        int next = prompt.indexOf(REQUIREMENT_PREFIX, end);
+        require(next < 0 || requirementEnd(prompt, next + REQUIREMENT_PREFIX.length()) < 0, "Ambiguous requirement");
+        return prompt.substring(start, end);
+    }
+
+    // Only a blank separator followed by a known heading ends the source. Scan
+    // forward once, even if the source itself repeats the requirement label.
+    private static int requirementEnd(String prompt, int start) {
+        int separator = -1;
+        int newline = prompt.indexOf('\n', start);
+        while (newline >= 0) {
+            int next = prompt.indexOf('\n', newline + 1);
+            if (next < 0) break;
+            int end = prompt.charAt(next - 1) == '\r' ? next - 1 : next;
+            String line = prompt.substring(newline + 1, end);
+            if (line.isBlank()) {
+                if (separator < 0) separator = newline;
+            } else {
+                if (separator >= 0 && isScoringHeading(line)) return separator;
+                separator = -1;
+            }
+            newline = next;
+        }
+        return -1;
+    }
+
+    private static boolean isScoringHeading(String line) {
+        return line.indexOf('\r') < 0 && (line.endsWith("Categories:")
+                || line.equals("Concrete Information Product candidates:")
+                || line.equals("Nodes to evaluate:")
+                || line.startsWith(ROOT_HEADING) && line.length() > ROOT_HEADING.length());
+    }
+
     public synchronized void reject(String reason) {
         failures.add(reason);
         throw new IllegalArgumentException(reason);
