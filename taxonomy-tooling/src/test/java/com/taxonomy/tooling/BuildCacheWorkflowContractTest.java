@@ -8,6 +8,8 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BuildCacheWorkflowContractTest {
+    private static final List<String> STANDALONE_PLUGINS = List.of("leanix", "alfabet", "sparx");
+
     @Test void exportedDockerDependenciesPrecedeAllSourcesAndCommitArguments() throws Exception {
         String docker = Files.readString(root().resolve("Dockerfile"));
         int seed = docker.indexOf("org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline");
@@ -187,7 +189,7 @@ class BuildCacheWorkflowContractTest {
         String version = XmlSupport.childText(shade, "version");
         assertThat(version).isEqualTo("3.6.1");
         assertThat(XmlSupport.child(shade, "executions")).isNull();
-        for (String name : List.of("leanix", "alfabet", "sparx")) {
+        for (String name : STANDALONE_PLUGINS) {
             Path pom = root().resolve("plugins/taxonomy-" + name + "-plugin/pom.xml");
             var project = XmlSupport.parse(pom).getDocumentElement();
             var plugins = XmlSupport.children(XmlSupport.child(XmlSupport.child(project, "build"), "plugins"), "plugin").stream()
@@ -210,6 +212,38 @@ class BuildCacheWorkflowContractTest {
                         .isEqualTo(workflow.getFileName().toString().equals("ci-cd.yml") ? 1 : 0);
             }
         }
+    }
+
+    @Test void dependencySeedIncludesTheStandalonePluginLibrariesAtTheirActualVersions() throws Exception {
+        var tooling = XmlSupport.parse(root().resolve("taxonomy-tooling/pom.xml")).getDocumentElement();
+        var profile = XmlSupport.children(XmlSupport.child(tooling, "profiles"), "profile").stream()
+                .filter(p -> "ci-dependency-seed".equals(XmlSupport.childText(p, "id"))).findFirst().orElseThrow();
+        var seeded = new TreeSet<String>();
+        for (var dependency : XmlSupport.children(XmlSupport.child(profile, "dependencies"), "dependency")) {
+            assertThat(XmlSupport.childText(dependency, "scope")).isEqualTo("test");
+            seeded.add(coordinate(profile, dependency));
+        }
+        var required = new TreeSet<String>();
+        for (String name : STANDALONE_PLUGINS) {
+            var plugin = XmlSupport.parse(root().resolve("plugins/taxonomy-" + name + "-plugin/pom.xml")).getDocumentElement();
+            for (var dependency : XmlSupport.children(XmlSupport.child(plugin, "dependencies"), "dependency")) {
+                if ("com.taxonomy".equals(XmlSupport.childText(dependency, "groupId"))) continue;
+                var coordinate = coordinate(plugin, dependency);
+                // The reactor already supplies the common test framework and logging API.
+                if (!coordinate.startsWith("org.junit.jupiter:junit-jupiter:")
+                        && !coordinate.startsWith("org.slf4j:slf4j-api:")) required.add(coordinate);
+            }
+        }
+        assertThat(seeded).containsExactlyElementsOf(required);
+    }
+
+    private static String coordinate(org.w3c.dom.Element project, org.w3c.dom.Element dependency) {
+        String version = XmlSupport.childText(dependency, "version");
+        if (version.startsWith("${") && version.endsWith("}")) {
+            version = XmlSupport.childText(XmlSupport.child(project, "properties"), version.substring(2, version.length() - 1));
+        }
+        assertThat(version).isNotBlank();
+        return XmlSupport.childText(dependency, "groupId") + ":" + XmlSupport.childText(dependency, "artifactId") + ":" + version;
     }
 
     @Test void dependencyCacheHasOneWriterOnlyAfterSuccessfulFullSeed() throws Exception {

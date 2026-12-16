@@ -41,6 +41,11 @@ class NativeInstallationPostgresRecoveryIT {
             database.sql(database.targetUrl, "create table recovery_collision (value integer)");
             assertThat(tool(database, "postgres-plan", "target", source, snapshot, target, version, evidence)).as("A populated target must not be changed").isNotZero();
             database.sql(database.targetUrl, "drop table recovery_collision");
+            try (var other = DriverManager.getConnection(database.targetUrl, database.user, database.password)) {
+                assertThat(tool(database, "postgres-plan", "target", source, snapshot, target, version, evidence))
+                        .as("Even an idle client excludes the empty database from restore").isNotZero();
+                assertThat(other.isValid(5)).as("Planning must not evict other clients").isTrue();
+            }
             assertThat(tool(database, "postgres-plan", "target", source, snapshot, target, version, evidence)).isZero();
             assertThat(target).doesNotExist();
             Path failingClients = Files.createDirectory(temporary.resolve("failing-clients"));
@@ -136,6 +141,9 @@ class NativeInstallationPostgresRecoveryIT {
                     Files.readString(Path.of(data.get("password_file").asText())).strip(), Path.of(data.get("bin").asText()), null);
         }
         @SuppressWarnings("rawtypes") var container = new PostgreSQLContainer("postgres:16-alpine")
+                // This disposable cluster must be idle during the exclusive recovery checks.
+                // An autovacuum worker after the bulk seed also appears in pg_stat_activity.
+                .withCommand("postgres", "-c", "autovacuum=off")
                 .withDatabaseName("taxonomy_recovery_admin").withUsername("taxonomy_recovery_test").withPassword(UUID.randomUUID().toString())
                 .withFileSystemBind(temporary.toAbsolutePath().toString(), temporary.toAbsolutePath().toString(), BindMode.READ_WRITE);
         container.start();
@@ -175,13 +183,24 @@ class NativeInstallationPostgresRecoveryIT {
         String query(String url, String sql) throws Exception { try (var connection = DriverManager.getConnection(url, user, password); var statement = connection.createStatement(); var result = statement.executeQuery(sql)) { assertThat(result.next()).isTrue(); return result.getString(1); } }
         Map<String, String> rows(String url) throws Exception {
             var hashes = new TreeMap<String, String>(); var tables = new ArrayList<String>();
-            try (var connection = DriverManager.getConnection(url, user, password); var statement = connection.createStatement();
-                 var result = statement.executeQuery("select tablename from pg_tables where schemaname='public' order by tablename")) {
-                while (result.next()) tables.add(result.getString(1));
+            // Read all tables in one snapshot and release a single backend before capture.
+            try (var connection = DriverManager.getConnection(url, user, password); var statement = connection.createStatement()) {
+                connection.setReadOnly(true);
+                connection.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
+                connection.setAutoCommit(false);
+                try (var result = statement.executeQuery("select tablename from pg_tables where schemaname='public' order by tablename")) {
+                    while (result.next()) tables.add(result.getString(1));
+                }
+                for (String table : tables) {
+                    try (var result = statement.executeQuery(
+                            "select md5(coalesce(string_agg(md5(row_to_json(t)::text), '' order by md5(row_to_json(t)::text)), '')) from public.\""
+                                    + table.replace("\"", "\"\"") + "\" t")) {
+                        assertThat(result.next()).isTrue();
+                        hashes.put(table, result.getString(1));
+                    }
+                }
+                connection.commit();
             }
-            for (String table : tables) hashes.put(table, query(url,
-                    "select md5(coalesce(string_agg(md5(row_to_json(t)::text), '' order by md5(row_to_json(t)::text)), '')) from public.\""
-                            + table.replace("\"", "\"\"") + "\" t"));
             return hashes;
         }
         @Override public void close() throws Exception {
