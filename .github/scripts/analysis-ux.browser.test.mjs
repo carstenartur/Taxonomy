@@ -3016,8 +3016,9 @@ for (const locale of ['en','de']) for (const [width, wide] of [[390,false],[1180
             assert.match(await cards.first().innerText(), locale === 'de' ? /Beitrag gestützt/ : /Contribution supported/);
             assert.match(await cards.last().innerText(), locale === 'de' ? /Prüffrage offen/ : /Review question open/);
             assert.doesNotMatch(await cards.first().innerText(),/65\/100/);
-            assert.match(await page.locator('#analysisPreviewRefinement').innerText(),locale === 'de'
-                ? /2 angezeigte Treffer geprüft/ : /2 displayed matches reviewed/);
+            const summary = await page.locator('#analysisPreviewRefinement').innerText();
+            assert.match(summary, locale === 'de' ? /2 angezeigte Treffer geprüft/ : /2 displayed matches reviewed/);
+            assert.match(summary, locale === 'de' ? /Bestätigte Beziehungen \(1\)/ : /Verified relationships \(1\)/);
             assert.deepEqual(await offsets(),initial);
             if (process.env.TAXONOMY_UI_OUTPUT_ROOT) {
                 const directory = path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'progressive-analysis');

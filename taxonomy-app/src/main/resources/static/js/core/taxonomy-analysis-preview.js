@@ -682,7 +682,7 @@
             if (['COMPLETED', 'COMPLETED_WITH_GAPS', 'PAUSED', 'STOPPED'].includes(status)) {
                 const complete = status === 'COMPLETED' && state.lastAnalysisStatus !== 'PARTIAL';
                 refinement.textContent = reviewSummary(complete ? 'reviewedSuccess' : 'reviewedPartial',
-                    completedReview.reviewedCount, Boolean(state.currentArchView));
+                    completedReview.reviewedCount);
                 if (architectureLink) architectureLink.hidden = !canOpenReview();
             }
         }
@@ -701,9 +701,9 @@
             edge.previewEvidence.some(item => item.kind === 'REVIEWED')).length;
     }
 
-    function reviewSummary(statusKey, count, architecture) {
-        return t(statusKey, count) + ' ' + t('verifiedCount', verifiedCount())
-            + (architecture ? ' ' + t('relationships') : '');
+    function reviewSummary(statusKey, count) {
+        // The separate architecture link already announces availability.
+        return t(statusKey, count) + ' ' + t('verifiedCount', verifiedCount());
     }
 
     function applyReview(assessments, report, provisional) {
@@ -852,7 +852,7 @@
                 canonicalView = update.architecture ? window.TaxonomyState?.currentArchView : null;
                 const statusKey = {SUCCESS:reviewed ? 'reviewedSuccess' : 'success',
                     PARTIAL:reviewed ? 'reviewedPartial' : 'partial', CANCELLED:'cancelled'}[update.status] || 'failed';
-                refinement.textContent = reviewed ? reviewSummary(statusKey, reviewed.reviewedCount, update.architecture)
+                refinement.textContent = reviewed ? reviewSummary(statusKey, reviewed.reviewedCount)
                     : t(statusKey) + (update.architecture ? ' ' + t('relationships') : '');
                 architectureLink.hidden = !canonicalView;
             },
