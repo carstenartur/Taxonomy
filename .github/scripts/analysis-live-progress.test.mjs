@@ -1885,3 +1885,29 @@ test('live progress identifies the specific functional handoff activity and reta
         f.monitor.stop();
     }
 });
+
+test('discarding an observer never sends a cancellation on behalf of the original browser',async()=>{
+    const f=fixture(async()=>response(snapshot()),'workspace-a',true);
+    f.monitor.stop();
+    const seen=[];
+    f.window.TaxonomyAnalysisProgress.observe(id,{current:()=>true,scores:value=>seen.push(value.sequence),cancel:assert.fail});
+    await f.step(0);
+    assert.deepEqual(seen,[1]);
+    f.document.dispatchEvent(new CustomEvent('taxonomy:analysis-invalidated',{detail:{reason:'new-analysis'}}));
+    assert.deepEqual(f.calls.map(c=>c.options.method),['GET']);
+    assert.equal(f.timers.size,0);
+});
+
+test('fresh login reads a workspace-pinned no-store journal newer than the server draft',async()=>{
+    const f=fixture(async()=>new Response(null,{status:204}));
+    f.monitor.stop();
+    const timestamp='2026-12-16T09:00:00+01:00';
+    assert.equal(await f.api.latestContinuation('workspace-a',timestamp),null);
+    const {url,options}=f.calls[0];
+    const request=new URL(url,'https://taxonomy.example');
+    assert.equal(request.pathname,'/api/analysis-continuations/latest');
+    assert.equal(request.searchParams.get('startedAfter'),String(Date.parse(timestamp)));
+    assert.equal(options.headers['x-taxonomy-workspace-id'],'workspace-a');
+    assert.equal(options.cache,'no-store');
+    assert.equal(options.method,'GET');
+});

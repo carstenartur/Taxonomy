@@ -16,6 +16,7 @@
         '/js/core/taxonomy-requirement-evidence.js',
         '/js/core/taxonomy-copilot-terminal-state.js',
         '/js/core/taxonomy-recovery-viewport.js',
+        '/js/core/taxonomy-continuation-discovery.js',
         '/js/core/taxonomy-analysis-recovery.js',
         '/js/core/taxonomy-relations-extension.js',
         '/js/core/taxonomy-operation-coordinator.js',

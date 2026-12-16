@@ -190,6 +190,23 @@ Antwort bei einer späteren Modellabfrage. Die gespeicherten Arbeitsabläufe erl
 [Projektportfolio](PROJECT_REQUIREMENT_PORTFOLIO.md) und
 [Architektureditor](ARCHITECTURE_EDITOR.md).
 
+### Nach dem Schließen des Browsers weiterarbeiten
+
+Sobald der Server die Analyse angenommen hat, können Sie den Browser schließen.
+Melden Sie sich mit demselben Konto an und öffnen Sie denselben Arbeitsbereich,
+dasselbe Repository und denselben Branch. Die Analyse zeigt den Fortschritt oder
+das gespeicherte Ergebnis. Bei einer gezielten Prüfung öffnet sich die zuletzt
+gespeicherte Live-Ansicht wieder. Öffnen Sie die Begründungen direkt am Element
+oder an der Beziehung. Die Kennzeichnung als direkter oder indirekter Treffer
+bleibt von der späteren Bewertung getrennt.
+
+Die Anmeldung startet keine zweite Analyse. Pausierte Prüfungen warten auf Ihre
+Entscheidung unter **Details / Fortsetzen**. **Lauf abbrechen** beendet die Arbeit
+ausdrücklich. Die Zusage für angenommene Aufträge gilt weder für ungesendete
+Eingaben noch für interaktive Rückfragen, die eine Antwort erfordern. Unter
+**Projekte** sehen Sie eigene laufende und zuletzt beendete Analyseaufträge auch
+nach einem Browserwechsel.
+
 ### Gespeicherte Projekt-Copilot-Arbeit fortsetzen
 
 Das Öffnen einer Anforderung, Aktualisieren des Status und Wiederherstellen der Seite liest nur den gespeicherten Vorgang. Für unterbrochene Verarbeitung wählen Sie im Projekt-Copilot **Verarbeitung fortsetzen**. Dabei gelten die gespeicherten Einstellungen dieses Vorgangs auch nach einer Änderung der Vorgaben; ausstehende Ergebnisverarbeitung kann abgeschlossen werden. Erforderlich sind sowohl die Berechtigung zum Bearbeiten von Fachdaten als auch zur Analyseausführung. Abgebrochene Vorgänge lassen sich nicht fortsetzen. Bei ungewisser Antwort aktualisieren Sie vor einer erneuten Entscheidung den gespeicherten Status; der Browser wiederholt den POST nicht automatisch.

@@ -4100,6 +4100,95 @@ function liveCandidateReport() {
             {...edge,direction:'UNKNOWN'}]}};
 }
 
+function recoveringLivePreview() {
+    const f = livePreviewFixture(true);
+    const request = {businessText:'Please authenticate the record',candidateReview:true,
+        expectedCatalogueRevision:'catalogue',expectedSemanticRevision:4,analysisScope:f.selected.scope};
+    f.window.TaxonomyState = {analysisRecovery:{id:'saved',state:'RUNNING'},
+        recoveryContext:{id:'saved',confirmed:true,workspaceId:'desk',request}};
+    f.window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => true;
+    f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'OBSERVE'});
+    f.input.value = request.businessText;
+    return f;
+}
+
+test('reconnected live review retains only the newest provisional projection until the graph is ready',async()=>{
+    const f = recoveringLivePreview();
+    const present = f.window.TaxonomyAnalysisPreview.presentRecoveredProgress;
+    const update = {status:'IN_PROGRESS',relationSearchReport:liveCandidateReport(),sequence:3};
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    await f.clock.advance();
+    assert.equal(f.live.checked,true);
+    present('saved',update);
+    present('saved',{...update,sequence:2,relationSearchReport:null});
+    await f.resolve(f.requests[0]);
+    const graph = f.graphs[0], state = f.window.TaxonomyState;
+    assert.equal(graph.nodes[0].reviewProvisional,true);
+    assert.equal(graph.edges[0].previewEvidence[1].provisional,true);
+    assert.equal(graph.edges[0].previewEvidence[1].rationale,'Verify the signer <verbatim>');
+    assert.equal(state.currentRelationSearchReport,undefined);
+    assert.equal(f.el('Decision').hidden,true);
+    const updates = graph.updates;
+    present('saved',{...update,sequence:4});
+    present('other',{...update,sequence:5,relationSearchReport:null});
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    assert.equal(graph.updates,updates);
+    assert.match(f.el('Refinement').textContent,/runningReview/);
+    state.analysisRecovery.state = 'CANCELLED';
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    present('saved',{...update,sequence:6});
+    assert.equal(graph.edges.length,1);
+    assert.deepEqual(Array.from(graph.edges[0].previewEvidence,item=>item.kind),['PREPARED']);
+    assert.equal(f.jobs.length,0);
+});
+
+for (const state of ['PAUSED','STOPPED','COMPLETED']) test('a '+state+' review shows only confirmed saved reasons after reconnecting', async () => {
+    const f = recoveringLivePreview(), saved = f.window.TaxonomyState;
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    await f.clock.advance(); await f.resolve(f.requests[0]);
+    const graph = f.graphs[0];
+    f.window.TaxonomyAnalysisPreview.presentRecoveredProgress('saved',
+        {status:'IN_PROGRESS',relationSearchReport:liveCandidateReport(),sequence:1});
+    assert.equal(graph.nodes[0].reviewProvisional,true);
+    saved.analysisRecovery.state = state;
+    if (state === 'COMPLETED') f.window.TaxonomyAnalysisRecovery.startPlan = () =>
+        ({kind:'REUSE',request:saved.recoveryContext.request});
+    saved.currentRelationSearchReport = liveCandidateReport();
+    saved.currentRelationSearchReport.result.edges[0].evidence.rationale = 'Saved reason';
+    saved.lastAnalyzedText = f.input.value;
+    f.window.__TaxonomyAnalysisSessionContext = {matchesAnalysisReference:() => false};
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    assert.equal(graph.edges[0].previewEvidence.length,1);
+    f.window.__TaxonomyAnalysisSessionContext.matchesAnalysisReference = () => true;
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    assert.equal(graph.nodes[0].reviewProvisional,false);
+    assert.equal(graph.edges[0].previewEvidence[1].rationale,'Saved reason');
+    assert.match(f.el('Refinement').textContent,state === 'COMPLETED' ? /reviewedSuccess/ : /reviewedPartial/);
+    assert.match(f.el('Refinement').textContent,/verifiedCount/);
+    assert.equal(f.el('Refine').disabled,true);
+    assert.equal(f.jobs.length,0);
+});
+
+test('reconnected progress cannot cross a catalogue, selection, operation or permission boundary',async()=>{
+    const f = recoveringLivePreview(), saved = f.window.TaxonomyState;
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    await f.clock.advance(); await f.resolve(f.requests[0]);
+    const publish = () => f.window.TaxonomyAnalysisPreview.presentRecoveredProgress('saved',
+        {status:'IN_PROGRESS',relationSearchReport:liveCandidateReport(),sequence:1});
+    saved.recoveryContext.request.expectedCatalogueRevision = 'other';
+    publish();
+    saved.recoveryContext.request.expectedCatalogueRevision = 'catalogue';
+    saved.recoveryContext.confirmed = false;
+    publish();
+    saved.recoveryContext.confirmed = true;
+    f.window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => false;
+    publish();
+    f.window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => true;
+    f.account.analysisExecutionAllowed = false;
+    publish();
+    assert.equal(f.graphs[0].updates,0);
+});
+
 test('the visible draft receives scoped candidate reviews and directed findings before the final report replaces them',async()=>{
     const f=livePreviewFixture(true);
     f.window.TaxonomyState={};

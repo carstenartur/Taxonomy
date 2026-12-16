@@ -3781,6 +3781,106 @@ test('live status distinguishes the three captured Hannover fragment nodes from 
     } finally { await finish(page); }
 });
 
+async function liveReviewPage() {
+    const page = await liveWritingPage({width:1366,height:768});
+    await page.evaluate(() => {
+        document.getElementById('providerSelect').add(new Option('Review model','CUSTOM_OPENAI',true,true));
+        document.getElementById('analyzeBtn').disabled = false;
+        window.TaxonomyState = {};
+        window.TaxonomyAnalysisSession = {state:() => ({ready:true,workspaceId:'draft'})};
+        window.starts = [];
+        window.cancellations = 0;
+        window.TaxonomyAnalysisRecovery = {
+            startPlan:() => ({kind:'NEW'}), isRestoring:() => window.restoring,
+            startManagedAnalysis(job) {
+                window.starts.push(job.previewMode);
+                window.activeJob = job;
+                job.bind('review',() => { window.cancellations++; });
+            }
+        };
+        window.recoveryUpdate = () => document.dispatchEvent(new Event('taxonomy:analysis-recovery-updated'));
+    });
+    return page;
+}
+
+test('pagehide leaves the ongoing live review attached, including across a back-forward cache return', async () => {
+    const page = await liveReviewPage();
+    try {
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Den Bericht prüfen.');
+        await page.locator('#analysisPreviewTreeButton').click();
+        await page.locator('#analysisPreviewRefine').click();
+        for (const persisted of [true,false]) {
+            const state = await page.evaluate(persisted => {
+                window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted}));
+                if (persisted) window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted}));
+                return {starts,cancellations,aborted:activeJob.signal.aborted,current:activeJob.current()};
+            },persisted);
+            assert.deepEqual(state,{starts:['tree'],cancellations:0,aborted:false,current:true});
+        }
+    } finally { await finish(page); }
+});
+
+test('restoring a live review opens only its own preview once and keeps the selected presentation', async () => {
+    const page = await liveReviewPage();
+    try {
+        await page.locator('#businessText').fill('Den Bericht prüfen.');
+        const live = page.locator('#analysisPreviewLive');
+        await page.evaluate(() => {
+            window.savedModes = [];
+            window.__TaxonomyAnalysisSessionContext.queueSave = () => savedModes.push(TaxonomyState.recoveryContext.previewMode);
+            window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => true;
+            TaxonomyState.recoveryContext = {id:'run',workspaceId:'other',confirmed:true,previewMode:'tree',
+                request:{candidateReview:true,businessText:'Den Bericht prüfen.',
+                    expectedCatalogueRevision:'catalogue-1',expectedSemanticRevision:1}};
+            TaxonomyState.analysisRecovery = {id:'run',state:'RUNNING'};
+            recoveryUpdate();
+        });
+        await expect(live).not.toBeChecked();
+        await page.evaluate(() => {
+            TaxonomyState.recoveryContext.workspaceId = 'draft';
+            recoveryUpdate();
+        });
+        await expect(live).toBeChecked();
+        await expect(page.locator('#analysisPreviewTree')).toBeVisible();
+        await page.evaluate(() => TaxonomyAnalysisPreview.presentRecoveredProgress('run',{
+            status:'IN_PROGRESS',sequence:1,relationSearchReport:{policy:'candidate-review-v9/decision-polarity-v1',
+                sources:[{node:{id:'BP-1'},rationale:'Der Bericht wird geprüft.',contributions:[]}]}
+        }));
+        assert.deepEqual(await page.evaluate(() => savedModes),[],'Observation alone does not write a draft');
+        await page.locator('#analysisPreviewGraphButton').click();
+        await expect(page.locator('#analysisPreviewGraph [data-node-id="BP-1"] title')).toContainText('Der Bericht wird geprüft.');
+        await page.locator('#analysisPreviewLayersButton').click();
+        await page.evaluate(() => recoveryUpdate());
+        await expect(page.locator('#analysisPreviewLayersButton')).toHaveAttribute('aria-pressed','true');
+        await live.uncheck();
+        await page.evaluate(() => recoveryUpdate());
+        await expect(live).not.toBeChecked();
+        assert.deepEqual(await page.evaluate(() => savedModes),['graph','layers','closed']);
+        assert.deepEqual(await page.evaluate(() => starts),[]);
+    } finally { await finish(page); }
+});
+
+test('a live preview waits for server recovery before scheduling automatic refinement', async () => {
+    const page = await liveReviewPage();
+    try {
+        await page.evaluate(() => {
+            window.restoring = true;
+            window.TaxonomyReferenceApi = {aiStatus:async () => ({ok:true,json:async () => ({
+                availableProviders:['CUSTOM_OPENAI'],available:true,connectionStatus:'REACHABLE'
+            })})};
+        });
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Den Bericht prüfen.');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-node')).toHaveCount(2);
+        await page.locator('#analysisPreviewAutoRefine').check();
+        await expect(page.locator('#analysisPreviewRefine')).toBeDisabled();
+        await page.evaluate(() => { window.restoring = false; recoveryUpdate(); });
+        await page.waitForFunction(() => starts.length > 0);
+        assert.deepEqual(await page.evaluate(() => starts),['graph']);
+    } finally { await finish(page); }
+});
+
 test('live graph and tree show source-bound reasons and hand off only the reviewed wording', async () => {
     const page = await liveWritingPage({width:1366,height:768});
     try {

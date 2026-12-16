@@ -379,7 +379,7 @@ for (const [action, failure, observation, opens] of [
         await new Promise(resolve => setImmediate(resolve));
         assert.equal(f.calls.length, 2, 'the rejected start must read its original continuation, without another POST');
         assert.equal(f.calls[1][1].method, 'GET');
-        assert.equal(f.calls[1][0], '/api/analysis-continuations/' + sent.continuationId + '?workspaceId=workspace-a');
+        assert.equal(f.calls[1][0], '/api/analysis-continuations/' + sent.continuationId + '?omitRunningResult=true&workspaceId=workspace-a');
         assert.equal(new Headers(f.calls[1][1].headers).get('X-Taxonomy-Workspace-Id'), 'workspace-a');
         const openedBeforeRead = f.recoveryUi.openCount;
         if (typeof observation === 'number') f.requests[1].resolve(Response.json({ detail: 'Analysis continuation unavailable' }, { status: observation }));

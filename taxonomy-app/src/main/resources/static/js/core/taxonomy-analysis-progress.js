@@ -179,6 +179,9 @@
         // UI invalidation must not erase a pending cancellation. A separate, bounded
         // observer retains the original identity without touching old or new UI state.
         function cancelAndStop(report) {
+            // A reattached page only owns its subscription. Closing or replacing it
+            // cannot revoke another browser's server operation.
+            if (options.observer) { stop(); return false; }
             if (typeof report === 'function') {
                 reportCleanup = report;
                 if (cleanupState) report(cleanupState);
@@ -1250,18 +1253,21 @@
             }
         };
     }
-    function start(id, onScores, onResult, expectedScope) {
-        if (active) active.cancelAndStop();
+    function start(id, onScores, onResult, expectedScope, observer) {
+        if (active) observer ? active.stop() : active.cancelAndStop();
         clearRecent();
         var view = presentation();
         var monitor = createMonitor({
-            id: id, context: function () { return Object.assign({}, expectedScope || {}, context()); },
+            id: id, observer: observer, context: function () { return Object.assign({}, expectedScope || {}, context()); },
             api: window.TaxonomyAnalysisSessionApi,
             setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
             onSnapshot: function (snapshot, changed) {
+                if (observer && !observer.current()) { monitor.stop(); return; }
                 view.render(snapshot, monitor);
                 document.dispatchEvent(new CustomEvent('taxonomy:analysis-progress', { detail: snapshot }));
-                if (changed && onScores) onScores(snapshot);
+                if (observer && ['COMPLETED', 'PARTIAL', 'ERROR', 'CANCELLED'].includes(snapshot.status)) {
+                    observer.terminal();
+                } else if (changed && onScores) onScores(snapshot);
             },
             onUnavailable: view.unavailable, onCancelling: view.cancelling,
             onResult: onResult ? function (result) {
@@ -1307,7 +1313,7 @@
                 if (active === monitor && monitor.isInScope()) view.finalDiagnosticsUnavailable();
             });
         };
-        view.button.addEventListener('click', monitor.cancel);
+        view.button.addEventListener('click', observer ? observer.cancel : monitor.cancel);
         view.retryResult.addEventListener('click', async function () {
             if (active !== monitor || !monitor.isInScope() || view.retryResult.disabled) return;
             view.retryResult.disabled = true;
@@ -1389,6 +1395,7 @@
         return recentRead;
     }
     window.TaxonomyAnalysisProgress = { createMonitor: createMonitor, start: start,
+        observe: (id, callbacks) => start(id, callbacks.scores, null, null, callbacks),
         workSummary: workSummary, refreshRecent: refreshRecent };
     if (window.TaxonomyAnalysisSessionReady && typeof window.TaxonomyAnalysisSessionReady.then === 'function') {
         window.TaxonomyAnalysisSessionReady.then(function (ready) { if (ready) refreshRecent(); });

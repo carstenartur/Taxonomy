@@ -17,7 +17,7 @@ function node() {
     addEventListener(name,fn){listeners.set(name,fn);}, fire(name){return listeners.get(name)?.call(this);},
     querySelectorAll(){ return []; }, remove(){} };
 }
-function harness(language = 'en') {
+function harness(language = 'en', discovery = false) {
   const listeners = new Map(), storage = new Map(), timers = new Map(); let timer=0, pending, rejectPending, followups=0;
   const fields = { businessText: Object.assign(node(),{value:'Hospital communications'}),
     copilotBtn:node(),analyzeBtn:node(),copilotSpinner:node(),providerSelect:Object.assign(node(),{value:'CUSTOM_OPENAI'}) };
@@ -49,6 +49,8 @@ function harness(language = 'en') {
   const context={window,document,crypto:webcrypto,sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     setTimeout:fn=>{timers.set(++timer,fn);return timer;},clearTimeout:id=>timers.delete(id), URLSearchParams, console};
   vm.runInNewContext(promptDisplaySource,context);
+  if (discovery) vm.runInNewContext(readFileSync(new URL(
+    '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-continuation-discovery.js', import.meta.url), 'utf8'),context);
   vm.runInNewContext(source,context);
   function complete(state='PAUSED', additions={}) {
     const q={key:'question-a',nodes:['BP-1327','BP-1481'],error:'Invalid JSON',attempts:1,skipped:state==='COMPLETED_WITH_GAPS'||state==='STOPPED'};
@@ -1742,3 +1744,150 @@ for (const plan of ['NEW','EXTEND']) for (const delivery of ['successful respons
   assert.deepEqual(published,[result]);assert.equal(h.analyses.length,plan === 'EXTEND' ? 2 : 1);
  });
 }
+
+function returningBrowser() {
+  const h = harness('de', true), id = webcrypto.randomUUID();
+  const request = {businessText:'Hospital communications',provider:'CUSTOM_OPENAI',candidateReview:true};
+  const recovery = {id,version:4,state:'RUNNING',completedCalls:3,openQuestions:[]};
+  const running = {request,recovery,progressOperationId:'live-operation',clusterOperationId:'previous-attempt'};
+  const done = {...recovery,version:8,state:'COMPLETED',completedCalls:6};
+  const completed = {request,recovery:done,result:{status:'SUCCESS',recovery:done,
+    scores:{CP:84},rawScores:{CP:84},reasons:{CP:'Retained justification'}}};
+  const calls = [];
+  let release;
+  h.fields.businessText.value = '';
+  h.window.TaxonomyAnalysisSessionApi.latestContinuation = (workspace,after) => {
+    calls.push({workspace,after});
+    return new Promise(resolve => { release = resolve; });
+  };
+  return {...h,id,running,completed,calls,resolve: value => release(value)};
+}
+
+test('fresh login follows the accepted operation and adopts final evidence without another provider request', async () => {
+  const h = returningBrowser(), observed = [], projections = [];
+  let observer, finished;
+  h.window.TaxonomyAnalysisProgress = {observe(id,callbacks) {
+    observed.push(id); observer = callbacks;
+    return {stop(){},isCurrent:()=>true,finish:status=>{finished=status;}};
+  }};
+  h.window.TaxonomyScoring.projectProgress = (snapshot,accumulate,present,remember) => {
+    assert.equal(accumulate,true); h.S.currentScores = snapshot.rawScores; present(snapshot); remember();
+  };
+  h.window.TaxonomyAnalysisPreview = {presentRecoveredProgress:(id,payload)=>projections.push([id,payload])};
+  h.emit('taxonomy:analysis-source-ready'); h.emit('taxonomy:analysis-draft-restored');
+  assert.equal(h.recovery.isRestoring(),true);
+  assert.equal(h.recovery.startPlan(true).kind,'OBSERVE');
+  assert.deepEqual(h.calls,[{workspace:'ws-a',after:undefined}]);
+  h.resolve(h.running); await settle();
+  assert.equal(h.recovery.isRestoring(),false);
+  assert.equal(h.S.recoveryContext.previewMode,'graph');
+  assert.equal(h.fields.businessText.value,h.running.request.businessText);
+  assert.equal(h.S.analysisRecovery.id,h.id);
+  assert.deepEqual(observed,['live-operation']);
+  assert.match(h.ui.message,/3 Abfragen/);
+  const progress = {rawScores:{CP:50},sequence:1};
+  observer.scores(progress);
+  assert.deepEqual(projections,[[h.id,progress]]);
+  h.readResponses.push({ok:true,json:async()=>h.completed});
+  observer.terminal(); await settle();
+  assert.equal(finished,'SUCCESS');
+  assert.equal(h.S.currentReasons.CP,'Retained justification');
+  assert.equal(h.S.lastAnalysisStatus,'SUCCESS');
+  assert.deepEqual(h.requests,[{url:'/api/analysis-continuations/'+h.id,method:'GET',workspace:'ws-a'}]);
+  assert.equal(h.analyses.length,0);
+  observer.scores({rawScores:{CP:1}});
+  assert.equal(h.S.currentScores.CP,84);
+});
+
+for (const change of ['edit and revert','workspace','source','reset','draft revision','manual reason']) {
+  test('late server discovery cannot replace ' + change, async () => {
+    const h = returningBrowser();
+    let source = true;
+    h.window.TaxonomyApiClient = {captureWorkspaceSource:()=>()=>source};
+    h.emit('taxonomy:analysis-source-ready');
+    switch (change) {
+      case 'edit and revert':
+        h.fields.businessText.value='edit'; h.fields.businessText.fire('input');
+        h.fields.businessText.value=''; h.fields.businessText.fire('input'); break;
+      case 'workspace': h.runtime.workspaceId='ws-b'; break;
+      case 'source': source=false; break;
+      case 'reset': h.emit('taxonomy:analysis-draft-reset'); break;
+      case 'draft revision': h.runtime.confirmedDraftRevision='newer'; break;
+      case 'manual reason': h.S.currentReasons={CP:'manual'}; break;
+    }
+    h.resolve(h.completed); await settle();
+    assert.equal(h.fields.businessText.value,'');
+    assert.ok(!h.S.recoveryContext);
+    assert.equal(h.saved.length,0); assert.equal(h.analyses.length,0);
+  });
+}
+
+test('reset receipt outranks an old tab pointer even when session storage cannot be read',async()=>{
+  const h=returningBrowser();
+  h.runtime.confirmedDraftUpdatedAt='2026-12-16T08:30:00Z';
+  h.storage.get=()=>{throw new Error('Storage disabled');};
+  h.emit('taxonomy:analysis-draft-restored');
+  assert.deepEqual(h.calls,[{workspace:'ws-a',after:h.runtime.confirmedDraftUpdatedAt}]);
+  h.resolve(null);await settle();
+  assert.equal(h.fields.businessText.value,'');assert.equal(h.analyses.length,0);
+  assert.equal(h.recovery.isRestoring(),false);
+});
+
+test('distributed journal keeps polling after a fresh login without an original event stream',async()=>{
+  const h=returningBrowser();
+  h.emit('taxonomy:analysis-draft-restored');
+  h.resolve(h.running);await settle();
+  assert.equal(h.timers.size,1);
+  h.readResponses.push({ok:true,json:async()=>h.completed});
+  const [key,read]=h.timers.entries().next().value;
+  h.timers.delete(key);read();await settle();
+  assert.equal(h.S.analysisRecovery.state,'COMPLETED');
+  assert.equal(h.timers.size,0);assert.equal(h.analyses.length,0);
+});
+
+test('a late cancellation cannot label a finished run as cancelled',async()=>{
+  const h=returningBrowser();
+  h.emit('taxonomy:analysis-source-ready');h.resolve(h.running);await settle();
+  h.window.TaxonomyAnalysisSessionApi.request=async()=>({ok:true,json:async()=>h.completed});
+  await h.recovery.cancel();
+  assert.equal(h.S.analysisRecovery.state,'COMPLETED');
+  assert.doesNotMatch(h.ui.message,/Abgebrochen/);
+});
+
+test('the first server progress receipt checkpoints the identity, not an unaccepted submission',async()=>{
+  const h=harness();
+  const pending=h.recovery.startManagedAnalysis();
+  assert.equal(h.saved.length,0);
+  h.emit('taxonomy:analysis-progress',{node:'CP'});h.emit('taxonomy:analysis-progress',{node:'BP'});
+  assert.equal(h.saved.length,1);
+  assert.equal(h.saved[0].recoveryContext.id,h.analyses[0].continuationId);
+  assert.ok(h.saved[0].recoveryContext.pendingNodeEvidence);
+  h.complete('COMPLETED');await pending;
+});
+
+for(const edit of [false,true]) test('a different saved draft requires a current explicit choice to show a newer analysis, edit='+edit,async()=>{
+  const h=returningBrowser(), C=h.window.__TaxonomyAnalysisSessionContext;
+  h.fields.businessText.value='Previous draft';
+  h.runtime.confirmedDraftUpdatedAt='2026-12-16T08:30:00Z';
+  let choose;
+  C.showActionAlert=(_kind,_title,_body,actions)=>{choose=actions[0].handler;};
+  C.invalidate=()=>{h.fields.businessText.value='';h.emit('taxonomy:analysis-invalidated');};
+  h.emit('taxonomy:analysis-source-ready');h.resolve(h.completed);await settle();
+  assert.equal(h.fields.businessText.value,'Previous draft');
+  if(edit)h.fields.businessText.fire('input');
+  await choose();
+  assert.equal(h.fields.businessText.value,edit?'Previous draft':h.completed.request.businessText);
+  assert.equal(h.S.analysisRecovery?.id,edit?undefined:h.id);
+  assert.equal(h.analyses.length,0);
+});
+
+test('manual changes made after rediscovery cannot be overwritten by a terminal response',async()=>{
+  const h=returningBrowser();
+  h.emit('taxonomy:analysis-source-ready');h.resolve(h.running);await settle();
+  h.S.currentReasons={CP:'Edited after login'};
+  h.readResponses.push({ok:true,json:async()=>h.completed});
+  await h.recovery.refresh();
+  assert.equal(h.S.currentReasons.CP,'Edited after login');
+  assert.equal(h.S.recoveryContext.evidenceConflict,true);
+  assert.ok(h.options().some(o=>o.id==='analysisRecoveryLoadResult'));
+});

@@ -46,6 +46,24 @@
         return request(url, options, scope.workspaceId);
     }
 
+    // The cutoff comes from the authenticated draft receipt, never from the browser clock.
+    async function latestContinuation(workspaceId, updatedAt) {
+        const cutoff = Date.parse(updatedAt);
+        const query = Number.isFinite(cutoff) ? '?startedAfter=' + cutoff : '';
+        const response = await request('/api/analysis-continuations/latest' + query,
+            {method:'GET', cache:'no-store'}, workspaceId);
+        if (response.status === 204) return null;
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+    }
+
+    async function observeContinuation(id, workspaceId) {
+        const response = await request('/api/analysis-continuations/' + encodeURIComponent(id) + '?omitRunningResult=true',
+            {method:'GET', cache:'no-store'}, workspaceId);
+        if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), {status:response.status});
+        return response.json();
+    }
+
     function getRunStatus(operationId, scope) {
         return runRequest(operationId, '', scope, 'GET');
     }
@@ -92,6 +110,8 @@
 
     window.TaxonomyAnalysisSessionApi = Object.freeze({
         request: request,
+        latestContinuation: latestContinuation,
+        observeContinuation: observeContinuation,
         getRunStatus: getRunStatus,
         cancelRun: cancelRun,
         getRunCallDetail: getRunCallDetail,

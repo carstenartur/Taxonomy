@@ -8,9 +8,13 @@
     var rejectedStartObservation = null;
     // Browser-only ownership. Never serialize callbacks or display generations with the draft.
     const refinements = new WeakMap();
+    const restored = new WeakSet();
+    const awaitingReceipt = new WeakSet();
+    let subscription;
     const sourceOwners = new WeakMap();
     function own(context, refinement, previous) {
         if (!refinement) return;
+        if (refinement.previewMode) context.previewMode = refinement.previewMode;
         // Only this browser-owned run can advance its accepted projection.
         const entry = {owner:refinement, projectedEvidence:context.pendingNodeEvidence ?? currentNodeEvidence()};
         entry.canProjectProgress = () => entry.projectedEvidence === currentNodeEvidence();
@@ -190,7 +194,7 @@
             var c = current();
             if (c) sessionStorage.setItem(STORAGE, JSON.stringify({ id: c.id, workspaceId: c.workspaceId,
                 pendingRequest: c.confirmed ? undefined : c.request,
-                pendingNodeEvidence: c.confirmed ? undefined : c.pendingNodeEvidence,
+                pendingNodeEvidence: c.confirmed ? undefined : c.pendingNodeEvidence, previewMode: c.previewMode,
                 noFollowups: c.noFollowups }));
             else sessionStorage.removeItem(STORAGE);
         } catch (ignored) { /* The durable server journal remains the authority. */ }
@@ -220,7 +224,9 @@
             'Partial architecture available. Open areas are not negative assessments. Global gap, pattern and recommendation conclusions remain open until assessment completes.');
     }
     async function request(context, suffix, method) {
-        var response = await window.TaxonomyAnalysisSessionApi.request(
+        const api = window.TaxonomyAnalysisSessionApi;
+        if (!suffix && api.observeContinuation) return api.observeContinuation(context.id, context.workspaceId);
+        var response = await api.request(
             '/api/analysis-continuations/' + encodeURIComponent(context.id) + suffix,
             { method: method || 'GET', cache: 'no-store' }, context.workspaceId);
         if (!response.ok) {
@@ -308,7 +314,7 @@
         var c = current();
         if (inScope(c) && !sourceOwners.has(c)) sourceOwners.set(c, window.TaxonomyApiClient?.captureWorkspaceSource?.());
         ui.update(message(), busy, Boolean(r && (['RUNNING', 'PAUSED', 'STOPPED'].includes(r.state)
-            || c?.followupState === 'RUNNING' || c?.followupState === 'PAUSED')));
+            || c?.followupState === 'RUNNING' || c?.followupState === 'PAUSED')), restored.has(c));
         renderCoverage();
         if (typeof document.dispatchEvent === 'function') document.dispatchEvent(new CustomEvent('taxonomy:analysis-recovery-updated'));
     }
@@ -333,10 +339,11 @@
         if (!result || !inScope(context)) return;
         const localEvidence = currentNodeEvidence();
         const projectedEvidence = refinements.get(context)?.projectedEvidence;
-        if (!acceptSavedResult && projectedEvidence !== undefined && projectedEvidence !== localEvidence) {
+        const projected = projectedEvidence ?? context.pendingNodeEvidence;
+        const pendingEvidenceMatches = projected === localEvidence;
+        if (!acceptSavedResult && projected != null && !pendingEvidenceMatches) {
             context.evidenceConflict = true; return false;
         }
-        var pendingEvidenceMatches = (projectedEvidence ?? context.pendingNodeEvidence) === localEvidence;
         if (!acceptSavedResult && context.request.analysisScope?.mode !== 'TAXONOMIES_ONLY'
                 && !pendingEvidenceMatches && C.canHydrateAnalysisResult && !C.canHydrateAnalysisResult(result)) {
             context.evidenceConflict = true; return false;
@@ -438,7 +445,7 @@
         }
         observation.promise = Promise.resolve().then(async function () {
             try {
-                var snapshot = await request(c, '');
+                var snapshot = options.snapshot || await request(c, '');
                 if (!inScope(c)) return false;
                 if (snapshot.recovery?.id !== c.id || !Number.isSafeInteger(snapshot.recovery?.version)
                         || snapshot.request?.businessText !== c.request.businessText) throw new Error(text(
@@ -483,6 +490,7 @@
                         || observedPayload === C.runtime.observedDraftComparable);
                 if (options.acceptSavedResult) applySnapshot();
                 else observeDraftChanges(applySnapshot);
+                if (!busy && !refinements.has(c)) observeProgress(c, snapshot);
                 if (options.background && !c.evidenceConflict && previousState === snapshot.recovery.state && previousVersion === snapshot.recovery.version && !recovering)
                     reopen = false; // Progress heartbeats do not rebuild an open dialog.
                 if (!busy && snapshot.recovery.state !== 'RUNNING') {
@@ -511,12 +519,44 @@
         });
         return observation.promise;
     }
+    function stopObservation() {
+        subscription?.monitor.stop();
+        subscription = null;
+    }
+    function observeProgress(context, snapshot) {
+        const id = snapshot.progressOperationId || snapshot.clusterOperationId;
+        if (snapshot.recovery.state !== 'RUNNING') {
+            if (subscription?.context === context) {
+                subscription.monitor.finish(snapshot.result?.status || snapshot.recovery.state, false,
+                    snapshot.result?.analysisDurationMillis, snapshot.result);
+                subscription = null;
+            }
+            return;
+        }
+        if (!id || !window.TaxonomyAnalysisProgress?.observe
+                || subscription?.id === id && subscription.context === context) return;
+        stopObservation();
+        const active = () => inScope(context) && !busy && S.analysisRecovery?.state === 'RUNNING';
+        const monitor = window.TaxonomyAnalysisProgress.observe(id, {
+            current:active, cancel:() => { if (active()) cancel(); },
+            terminal:() => { if (active()) refresh({background:true}); },
+            scores: snapshot => {
+                if (!active() || context.pendingNodeEvidence !== currentNodeEvidence()) return;
+                observeDraftChanges(() => window.TaxonomyScoring?.projectProgress?.(snapshot, true,
+                    projection => window.TaxonomyAnalysisPreview?.presentRecoveredProgress?.(context.id, projection),
+                    () => { context.pendingNodeEvidence = currentNodeEvidence(); }));
+            }
+        });
+        subscription = {id, context, monitor};
+    }
     function scheduleRead() {
         var context = current();
-        // The run monitor covers admission; the journal timer observes confirmed local work.
-        if (context?.confirmed !== true || context.distributed || !statusKnown()) return;
+        // A distributed stream belongs to the originating page. A new browser has
+        // no such stream and follows the same confirmed journal as a local run.
+        if (context?.confirmed !== true || busy && context.distributed || !statusKnown()) return;
         clearTimeout(poll);
-        poll = setTimeout(function () { poll = null; refresh({ background: true }); }, 1200);
+        const observing = subscription?.context === context && subscription.monitor.isCurrent();
+        poll = setTimeout(function () { poll = null; refresh({ background: true }); }, observing ? 8000 : 1200);
     }
     // Capture presentation before scoring touches lastAnalyzedText or hides its panels.
     // Only the same continuation may retain this view; do not attach it to new evidence.
@@ -571,20 +611,32 @@
         // original work selection, never the accumulated result union.
         delete body.taxonomyRequestedScope;
         var restoreArchitecture = retainArchitecture(c, body.continuationAction);
+        stopObservation(); restored.delete(c);
         ui.close(); setBusy(true); c.followupState = null; c.followups = {};
         c.recoveryEvent = null; c.decisionDiagnostic = null;
         S.analysisRecovery = Object.assign({}, S.analysisRecovery, { state: 'RUNNING' });
         update(); remember(); scheduleRead();
         try {
             let retainedLocalEvidence = false;
+            const projection = refinements.get(c);
+            const rememberProgress = () => {
+                if (!inScope(c)) return;
+                projection?.rememberProgress();
+                c.pendingNodeEvidence = projection?.projectedEvidence ?? currentNodeEvidence();
+            };
+            rememberProgress();
             var promise = window.TaxonomyScoring.runAnalysis({ continuation: body, recoveryManaged: true,
                 newOperation: newOperation === true, refinement: refinements.get(c)?.owner,
                 onEvidenceConflict: () => { retainedLocalEvidence = true; },
-                canProjectProgress: refinements.get(c)?.canProjectProgress,
-                rememberProgressEvidence: refinements.get(c)?.rememberProgress });
+                canProjectProgress: projection?.canProjectProgress || (() => c.pendingNodeEvidence === currentNodeEvidence()),
+                rememberProgressEvidence: rememberProgress });
             restoreArchitecture();
             if (!promise || typeof promise.then !== 'function') throw new Error(text(
                 'Die Analyse wurde von der Vorprüfung abgewiesen.', 'Analysis preflight rejected the start.'));
+            // An unaccepted POST must not replace the durable draft. The first
+            // progress receipt checkpoints it. Earlier exits use server discovery.
+            awaitingReceipt.add(c);
+            remember();
             var result = await promise;
             if (!inScope(c)) return;
             restoreArchitecture();
@@ -621,6 +673,7 @@
                 refinements.delete(c);
             }
         } finally {
+            awaitingReceipt.delete(c);
             if (inScope(c)) {
                 clearTimeout(poll); poll = null;
                 restoreArchitecture(); setBusy(false); update();
@@ -681,7 +734,8 @@
             S.analysisRecovery = snapshot.recovery;
             c.confirmed = true; c.syncState = null; c.recoveryEvent = null; c.decisionDiagnostic = null;
             c.observationError = null; c.observationStatus = null; c.observationKind = null;
-            c.followupState = 'CANCELLED';
+            observeProgress(c, snapshot);
+            c.followupState = snapshot.recovery.state === 'CANCELLED' ? 'CANCELLED' : null;
             if (!busy && snapshot.result) hydrate(Object.assign({}, snapshot.result, { recovery: snapshot.recovery,
                 status: snapshot.recovery.state === 'CANCELLED' ? 'CANCELLED' : snapshot.result.status }), c);
             clearTimeout(poll); poll = null;
@@ -1043,9 +1097,22 @@
             request.expectedCommit ?? null, request.expectedSemanticRevision ?? null, ...(request.analysisScope?.architectureFragments ? [true] : []),
             ...(request.analysisScope?.publicAdministrationRevision ? [request.analysisScope.publicAdministrationRevision] : [])]);
     }
+    function matchesReviewSelection() {
+        const source = current(), state = S.analysisRecovery?.state;
+        if (!inScope(source) || !statusKnown() || !source.confirmed || source.evidenceConflict
+                || !['RUNNING','PAUSED','STOPPED'].includes(state)) return false;
+        const running = state === 'RUNNING';
+        const scope = running ? source.request.analysisScope
+            : S.lastAnalysisScope || source.acceptedAnalysisScope || source.request.analysisScope;
+        try {
+            const desired = currentRequest(true, true);
+            return (running || nodeEvidenceMatches(source)) && sameBasis(source, desired)
+                && sameScope(scope, desired.analysisScope);
+        } catch (invalidSelection) { return false; }
+    }
     function startPlan(manual, forceNew, candidateReview) {
         var source = current(), recovery = S.analysisRecovery;
-        if (busy || decisionBusy || inScope(source) && (!statusKnown() || reading?.context === source
+        if (discovery?.pending() || busy || decisionBusy || inScope(source) && (!statusKnown() || reading?.context === source
                 || ['RUNNING', 'PAUSED', 'STOPPED'].includes(recovery?.state)
                 || recovery?.state !== 'CANCELLED' && recovery?.openQuestions?.some(function (question) {
                     return question.outcomeUncertain && !question.skipped;
@@ -1239,49 +1306,131 @@
         delete request.taxonomySourceContinuationId; delete request.taxonomySourceVersion; delete request.taxonomyRequestedScope;
         return admitExtension(request, true);
     }
+    function canDiscover() {
+        return !busy && !decisionBusy && !reading && !C.runtime.invalidating && !C.runtime.resetting
+            && !C.runtime.restoring && !C.runtime.serverUnconfirmed && !C.runtime.conflict
+            && window.TaxonomyAnalysisSession?.state?.().ready;
+    }
+    function discoveryEvidence() {
+        return JSON.stringify([input(), current()?.id, S.analysisRecovery?.version,
+            C.currentAnalysisEvidence?.() ?? currentNodeEvidence()]);
+    }
+    function canAdopt({request:saved, recovery}) {
+        if (input() && input() !== saved.businessText) return false;
+        if (current()) {
+            const parent = saved.taxonomySourceContinuationId || saved.relationSourceContinuationId;
+            return parent === current().id && recovery.id !== parent && nodeEvidenceMatches(current());
+        }
+        return !hasDisplayedEvidence() && !S.currentArchView && !S.currentCopilot;
+    }
+    function offerNewerRun(snapshot, accept) {
+        if (!C.showActionAlert || !C.invalidate || current()?.id === snapshot.recovery.id) return;
+        const running = snapshot.recovery.state === 'RUNNING';
+        C.showActionAlert('info', running
+            ? text('Eine neuere Analyse läuft auf dem Server.', 'A newer analysis is running on the server.')
+            : text('Eine neuere Serveranalyse ist verfügbar.', 'A newer server analysis is available.'),
+            text('Der gespeicherte Entwurf bleibt sichtbar. Öffnen ersetzt die Anzeige durch die neuere Analyse.',
+                'The saved draft is still visible. Opening the newer analysis replaces the current view.'),
+            [{id:'show-newer-analysis',label:text('Neuere Analyse öffnen','Open newer analysis'),handler:async () => {
+                if (!accept()) return;
+                C.invalidate({keepText:false, skipSave:true, silent:true, reason:'server-draft-changed'});
+                generation = C.runtime.analysisGeneration || 0;
+                window.TaxonomyBrowse?.clearStatus?.();
+                await adopt(snapshot, C.runtime.workspaceId);
+            }}], 'newer-analysis');
+    }
+    async function adopt(snapshot, workspaceId, pointer) {
+        const {request: saved, recovery} = snapshot;
+        const field = document.getElementById('businessText');
+        const context = {id:recovery.id, workspaceId, request:saved, followups:{}, confirmed:true,
+            pendingNodeEvidence:currentNodeEvidence(),
+            noFollowups:Boolean(saved.relationSourceContinuationId || saved.taxonomySourceContinuationId
+                || saved.analysisScope?.mode === 'TAXONOMIES_ONLY' || pointer?.noFollowups)};
+        if (saved.candidateReview) context.previewMode = pointer?.previewMode || 'graph';
+        observeDraftChanges(() => {
+            if (field && !input()) field.value = saved.businessText;
+            const scope = requestedScope(saved) || {};
+            const payload = {analysisOptions:{provider:saved.provider, includeArchitectureView:saved.includeArchitectureView,
+                executionMode:saved.candidateReview ? 'TARGETED' : 'EXHAUSTIVE', analysisMode:scope.mode,
+                taxonomySelection:scope.taxonomyRoots?.length ? scope.taxonomyRoots : null,
+                architectureFragments:scope.architectureFragments, publicAdministrationRevision:scope.publicAdministrationRevision}};
+            if (C.restoreOptions) {
+                C.runtime.restoredPayload = payload;
+                C.restoreOptions(payload);
+            }
+            S.recoveryContext = context;
+            S.analysisRecovery = recovery;
+            if (recovery.state === 'RUNNING') S.lastAnalysisStatus = 'IN_PROGRESS';
+        });
+        restored.add(context);
+        await refresh({snapshot});
+        if (inScope(context)) remember();
+    }
+    const discovery = window.TaxonomyContinuationDiscovery?.create({
+        runtime:C.runtime, available:canDiscover, captureEvidence:discoveryEvidence,
+        read:(workspace, after) => window.TaxonomyAnalysisSessionApi.latestContinuation?.(workspace, after),
+        canApply:canAdopt, apply:adopt, offer:offerNewerRun, onSettled:update,
+        onFailure:() => window.TaxonomyBrowse?.showStatus?.('warning', text(
+            'Der letzte Analysestand konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite erneut.',
+            'Could not load the last analysis. Check the connection and reload the page.'))
+    });
+    let restoreEpoch = 0;
+    function invalidateDiscovery() { restoreEpoch++; discovery?.invalidate(); stopObservation(); }
     async function restore() {
-        if (busy || reading || !window.TaxonomyAnalysisSession?.state?.().ready) return;
+        if (!canDiscover()) return;
         generation = C.runtime.analysisGeneration || 0;
-        var pointer;
-        try { pointer = JSON.parse(sessionStorage.getItem(STORAGE)); } catch (ignored) { return; }
-        var retained = current();
-        if (inScope(retained) && (!pointer || pointer.id === retained.id || pointer.workspaceId !== C.runtime.workspaceId)) {
+        const epoch = ++restoreEpoch;
+        let pointer;
+        try { pointer = JSON.parse(sessionStorage.getItem(STORAGE)); } catch (ignored) { /* storage is optional */ }
+        if (!pointer?.id || pointer.workspaceId !== C.runtime.workspaceId) pointer = null;
+        const retained = current();
+        if (inScope(retained) && (!pointer?.pendingRequest || pointer.id === retained.id || C.runtime.confirmedDraftUpdatedAt)) {
             update();
-            // Only a rejected START checked on this page can skip a repeated
-            // observation. Persisted diagnostics still get a fresh status read.
-            var missingRejectedStart = rejectedStartObservation?.missing
+            // Only a rejected START checked on this page can skip a repeated observation.
+            const missingRejectedStart = rejectedStartObservation?.missing
                 && rejectedStartObservation.id === retained.id
                 && rejectedStartObservation.workspaceId === retained.workspaceId
                 && rejectedStartObservation.generation === generation && !retained.confirmed
                 && retained.syncState === 'UNAVAILABLE' && retained.observationStatus === 404;
-            if (!missingRejectedStart) await refresh();
+            restored.add(retained);
+            if (!missingRejectedStart && await refresh() && inScope(retained) && C.runtime.confirmedDraftUpdatedAt
+                    && S.analysisRecovery?.state !== 'RUNNING' && nodeEvidenceMatches(retained)) {
+                // A just-admitted extension can be newer than the last saved parent draft.
+                await discovery?.discover();
+            }
             return;
         }
-        if (!pointer || pointer.workspaceId !== C.runtime.workspaceId) return;
+        // A versioned server draft (including an intentional reset) outranks an old tab.
+        if (discovery && (C.runtime.confirmedDraftUpdatedAt || !pointer)) {
+            if (!retained || C.runtime.confirmedDraftUpdatedAt) await discovery.discover();
+            return;
+        }
+        if (!pointer) return;
         if (pointer.pendingRequest?.businessText === input()) {
             S.recoveryContext = {id:pointer.id, workspaceId:pointer.workspaceId, request:pointer.pendingRequest,
-                pendingNodeEvidence:pointer.pendingNodeEvidence, noFollowups:Boolean(pointer.noFollowups), followups:{}, syncState:'CHECKING'};
+                pendingNodeEvidence:pointer.pendingNodeEvidence, previewMode:pointer.previewMode,
+                noFollowups:Boolean(pointer.noFollowups), followups:{}, syncState:'CHECKING'};
             S.analysisRecovery = {id:pointer.id, version:0, state:'RUNNING', completedCalls:0, openQuestions:[]};
             update(); await refresh(); return;
         }
-        var context = { id: pointer.id, workspaceId: pointer.workspaceId, request: { businessText: input() }, followups: {} };
+        const source = window.TaxonomyApiClient?.captureWorkspaceSource?.();
+        const evidence = discoveryEvidence(), revision = C.runtime.confirmedDraftRevision;
         try {
-            var snapshot = await request(context, '');
-            if (context.workspaceId !== C.runtime.workspaceId || (input() && input() !== snapshot.request.businessText)) return;
-            var field = document.getElementById('businessText'); if (field && !input()) field.value = snapshot.request.businessText;
-            context.request = snapshot.request;
-            context.confirmed = true;
-            context.noFollowups = Boolean(snapshot.request.relationSourceContinuationId)
-                || Boolean(snapshot.request.taxonomySourceContinuationId)
-                || snapshot.request.analysisScope?.mode === 'TAXONOMIES_ONLY';
-            S.recoveryContext = context;
-            S.analysisRecovery = snapshot.recovery;
-            if (snapshot.recovery.state !== 'RUNNING') hydrate(snapshot.result, context);
-            update(); await save();
-            if (context.evidenceConflict || snapshot.recovery.state === 'PAUSED' && !ui.isDismissed()) open();
-            else if (snapshot.recovery.state === 'RUNNING') scheduleRead();
+            const snapshot = await request(pointer, '');
+            if (epoch !== restoreEpoch || !canDiscover() || source?.() === false || retained !== current()
+                    || generation !== (C.runtime.analysisGeneration || 0) || revision !== C.runtime.confirmedDraftRevision
+                    || pointer.workspaceId !== C.runtime.workspaceId || evidence !== discoveryEvidence()
+                    || snapshot.recovery?.id !== pointer.id || !Number.isSafeInteger(snapshot.recovery.version)
+                    || !snapshot.request?.businessText?.trim()) return;
+            if (input() && input() !== snapshot.request.businessText) return;
+            if ((current() || C.runtime.preserveRestoredEvidence || C.runtime.analysisReference) && !canAdopt(snapshot)) return;
+            await adopt(snapshot, pointer.workspaceId, pointer);
         } catch (ignored) { /* An inaccessible foreign/deleted operation never replaces the current draft. */ }
     }
+    for (const event of ['taxonomy:analysis-invalidated', 'taxonomy:analysis-evidence-imported', 'taxonomy:analysis-draft-reset'])
+        document.addEventListener(event, invalidateDiscovery);
+    window.addEventListener?.('online', restore);
+    window.addEventListener?.('pageshow', event => { if (event.persisted) restore(); });
     document.addEventListener('taxonomy:analysis-evidence-imported', function () {
         clearTimeout(poll); poll = null; S.recoveryContext = null; S.analysisRecovery = null;
         generation = C.runtime.analysisGeneration || 0; setBusy(false); remember(); ui.close();
@@ -1296,6 +1445,7 @@
         generation = C.runtime.analysisGeneration || 0; setBusy(false); remember(); ui.close(); update();
     });
     document.getElementById('businessText')?.addEventListener('input', function () {
+        invalidateDiscovery();
         if (current() && !inScope(current())) { clearTimeout(poll); poll = null; setBusy(false); ui.close(); ui.update('', false, false); }
     });
     document.addEventListener('taxonomy:analysis-invalidated', function () {
@@ -1306,11 +1456,12 @@
     document.addEventListener('taxonomy:analysis-progress', function (event) {
         if (!inScope(current()) || stopped()) return;
         var snapshot = event.detail;
+        if (!busy) return;
         if (snapshot?.transport === 'artemis') {
             current().distributed = true; current().operationId = snapshot.operationId;
             clearTimeout(poll); poll = null;
         }
-        if (!busy) return;
+        if (awaitingReceipt.delete(current())) void save();
         liveWork = window.TaxonomyAnalysisProgress?.workSummary?.(snapshot) || '';
         if (snapshot?.node) S.analysisRecovery.currentNode = snapshot.node;
         update();
@@ -1318,10 +1469,11 @@
     window.TaxonomyAnalysisSessionReady?.then(restore);
     window.TaxonomyAnalysisRecovery = { startCopilot: startCopilot, startManagedAnalysis: startManagedAnalysis,
         canReplaceGeneratedCandidate: canReplaceGeneratedCandidate,
-        startPlan: startPlan,
+        startPlan: startPlan, matchesReviewSelection: matchesReviewSelection,
         bindAnalysisResult: bindAnalysisResult,
         extendRelations: extendRelations, nodeEvidenceMatches: nodeEvidenceMatches, stage: stage, open: open,
         refresh: refresh, cancel: cancel, renderCoverage: renderCoverage, partialResultMessage: partialResultMessage,
+        isRestoring: () => Boolean(discovery?.pending()),
         isManaged: function () { return inScope(current()); },
         isAdmissionRejected: function () { return inScope(current()) && admissionRejected(current()); },
         // Read-only presentation may retain the last confirmed observation during

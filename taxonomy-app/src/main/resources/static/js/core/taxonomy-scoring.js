@@ -724,6 +724,43 @@
     }
 
     // ── Analysis ──────────────────────────────────────────────────────────────
+    // Originating requests and reattached pages use the same incremental renderer.
+    // The caller owns identity, evidence protection and the final durable result.
+    function projectProgress(snapshot, accumulate, present, remember) {
+        var previous = S.currentEffectiveScores || {};
+        var previousRaw = S.currentRawScores || {};
+        var previousDetails = S.currentScoreDetails || {};
+        applyLocalRawScores(accumulate
+            ? Object.assign({}, previousRaw, snapshot.rawScores || {}) : snapshot.rawScores || {}, true, true, true);
+        // Keep bounded candidate reviews out of the saved analysis. A terminal poll can
+        // precede the authoritative POST/result response and must not blank the draft.
+        if (!['COMPLETED','PARTIAL'].includes(snapshot.status)) {
+            present?.({status:'IN_PROGRESS', scores:S.currentEffectiveScores,
+                details:S.currentScoreDetails, reasons:snapshot.reasons || {}, sequence:snapshot.sequence,
+                relationSearchReport:snapshot.relationProgress?.review});
+        }
+        mergeSiblingAssessmentReviews(snapshot.siblingAssessmentReviews);
+        var reasonChanges = mergeAnalysisReasons(snapshot.reasons, snapshot.nodeAssessments);
+        remember?.();
+        var changed = Array.from(new Set(Object.keys(S.currentScores || {}).filter(function (code) {
+            var before = previousDetails[code] || {}, after = S.currentScoreDetails[code] || {};
+            return previous[code] !== S.currentScores[code] || previousRaw[code] !== S.currentRawScores[code]
+                || before.effectiveRelevance !== after.effectiveRelevance || before.parentScore !== after.parentScore;
+        }).concat(reasonChanges)));
+        if (!changed.length) return;
+        if ((S.currentView === 'list' || S.currentView === 'tabs') && !B().isRelevanceFilterActive?.()) {
+            withScoreNodeUpdates(function () {
+                changed.forEach(function (code) {
+                    applyScoreToNode(code, S.currentScores[code], S.currentReasons[code],
+                        S.currentScoreDetails[code], S.currentRawScores[code], true);
+                });
+            });
+            if (B().refreshContainerSummaries) B().refreshContainerSummaries(S.currentScores);
+        } else {
+            B().renderView(S.taxonomyData, S.currentScores);
+        }
+    }
+
     function runAnalysis(options) {
         options = options || {};
         const text = document.getElementById('businessText').value.trim();
@@ -867,38 +904,8 @@
                 if (resultHandled || progress && !progress.acceptsResult() || refinement && !refinement.current()) return;
                 clusterObserved = snapshot.transport === 'artemis' || clusterObserved;
                 if (options.canProjectProgress?.() === false) return;
-                var previous = S.currentEffectiveScores || {};
-                var previousRaw = S.currentRawScores || {};
-                var previousDetails = S.currentScoreDetails || {};
-                applyLocalRawScores(options.continuation
-                    ? Object.assign({}, previousRaw, snapshot.rawScores || {}) : snapshot.rawScores || {}, true, true, true);
-                // Keep bounded candidate reviews out of the saved analysis. A terminal poll can
-                // precede the authoritative POST/result response and must not blank the draft.
-                if (!['COMPLETED','PARTIAL'].includes(snapshot.status)) {
-                    refinement?.present(operationId, {status:'IN_PROGRESS', scores:S.currentEffectiveScores,
-                        details:S.currentScoreDetails, reasons:snapshot.reasons || {}, sequence:snapshot.sequence,
-                        relationSearchReport:snapshot.relationProgress?.review});
-                }
-                mergeSiblingAssessmentReviews(snapshot.siblingAssessmentReviews);
-                var reasonChanges = mergeAnalysisReasons(snapshot.reasons, snapshot.nodeAssessments);
-                options.rememberProgressEvidence?.();
-                var changed = Array.from(new Set(Object.keys(S.currentScores || {}).filter(function (code) {
-                    var before = previousDetails[code] || {}, after = S.currentScoreDetails[code] || {};
-                    return previous[code] !== S.currentScores[code] || previousRaw[code] !== S.currentRawScores[code]
-                        || before.effectiveRelevance !== after.effectiveRelevance || before.parentScore !== after.parentScore;
-                }).concat(reasonChanges)));
-                if (!changed.length) return;
-                if ((S.currentView === 'list' || S.currentView === 'tabs') && !B().isRelevanceFilterActive?.()) {
-                    withScoreNodeUpdates(function () {
-                        changed.forEach(function (code) {
-                            applyScoreToNode(code, S.currentScores[code], S.currentReasons[code],
-                                S.currentScoreDetails[code], S.currentRawScores[code], true);
-                        });
-                    });
-                    if (B().refreshContainerSummaries) B().refreshContainerSummaries(S.currentScores);
-                } else {
-                    B().renderView(S.taxonomyData, S.currentScores);
-                }
+                projectProgress(snapshot, Boolean(options.continuation),
+                    projection => refinement?.present(operationId, projection), options.rememberProgressEvidence);
             }, function (result) {
                 clusterObserved = true; // Result delivery by the durable run monitor.
                 var accepted = acceptResult(result);
@@ -935,7 +942,8 @@
         S.activeAnalysisLanguage = requestBody.analysisLanguage || null;
         const workspacePin = sessionState.workspaceId == null ? '' : sessionState.workspaceId;
         var posted = window.AnalysisApi.main(requestBody, {
-            headers: {'X-Analysis-Operation-Id': operationId, 'X-Taxonomy-Workspace-Id': workspacePin},
+            headers: {'X-Analysis-Operation-Id': operationId, 'X-Taxonomy-Workspace-Id': workspacePin,
+                'X-Analysis-Interactive': 'true'},
             pinnedWorkspaceId: workspacePin
         })
             .then(async r => {
@@ -2563,6 +2571,7 @@
     // ── Public API ────────────────────────────────────────────────────────────
     window.TaxonomyScoring = {
         runAnalysis: runAnalysis,
+        projectProgress: projectProgress,
         resumeAnalysis: resumeAnalysis,
         runInteractiveAnalysis: runInteractiveAnalysis,
         runStreamingAnalysis: runStreamingAnalysis,

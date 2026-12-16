@@ -180,6 +180,20 @@ completeness or guarantee that a later model call will reproduce the same answer
 See [Project portfolio](PROJECT_REQUIREMENT_PORTFOLIO.md) and the
 [architecture editor](ARCHITECTURE_EDITOR.md) for the corresponding saved workflows.
 
+### Return after closing the browser
+
+Once the server accepts the analysis, you can close your browser. Sign in with
+the same account and open the same workspace, repository and branch to see the
+current progress or the saved result. For targeted reviews the last saved live
+view reopens. Open an element or a relationship to inspect its rationale. Direct
+and indirect matches remain distinct from the subsequent assessment.
+
+Signing in does not start a second analysis. Paused assessments wait for your
+decision under **Details / Continue**. **Cancel run** explicitly stops the work.
+Unsent edits and interactive questions that need an answer still require your
+attention. **Projects** also shows your active and recently finished analysis
+jobs after a browser change.
+
 ### Resume stored project Copilot work
 
 Opening a requirement, refreshing its status or restoring the page only reads the saved operation. To resume interrupted processing, choose **Resume processing** in the project Copilot panel. It uses that operation's recorded settings, even if defaults have since changed, and can finish pending result processing. Business editing and analysis execution permissions are both required. Cancelled operations cannot be resumed. If the response is uncertain, refresh the saved status before deciding whether to retry; the browser does not automatically repeat the POST.
