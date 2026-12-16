@@ -25,6 +25,9 @@ public class AnalysisContinuationRun {
     @Column(name = "claim_until", nullable = false) long claimUntil;
     // Null preserves the original static deadline and distributed ownership semantics.
     @Column(name = "local_lease_until") Long localLeaseUntil;
+    // Null for portfolio work, ordinary API clients and legacy journals without proven UI origin.
+    @Column(name = "interactive_started_at") Long interactiveStartedAt;
+    @Column(name = "interactive_operation_id", length = 36) String interactiveOperationId;
     @Column(name = "updated_at", nullable = false) long updatedAt;
     @Column(name = "payload_characters", nullable = false) long payloadCharacters;
     // Null identifies a pre-ledger journal whose saved relation report supplies its first baseline.

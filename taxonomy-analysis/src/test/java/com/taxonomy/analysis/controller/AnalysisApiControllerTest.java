@@ -201,7 +201,7 @@ class AnalysisApiControllerTest {
         retained.setAnalysisOperationId(originalOperation);
         retained.setViewContext(new com.taxonomy.dto.ViewContext("original-commit", "draft", null, false, false, false));
         when(execution.replay()).thenReturn(retained);
-        when(continuations.begin(any(), org.mockito.ArgumentMatchers.eq("alice"), org.mockito.ArgumentMatchers.eq(scope), org.mockito.ArgumentMatchers.anyInt()))
+        when(continuations.begin(any(), org.mockito.ArgumentMatchers.eq("alice"), org.mockito.ArgumentMatchers.eq(scope), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(execution);
         org.springframework.test.util.ReflectionTestUtils.setField(controller, "continuationService", continuations);
         var request = post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content(
@@ -216,7 +216,7 @@ class AnalysisApiControllerTest {
                 .andExpect(jsonPath("$.rawScores.CP").value(42));
 
         assertThat(retained.getAnalysisOperationId()).isEqualTo(originalOperation);
-        verify(continuations).begin(any(), org.mockito.ArgumentMatchers.eq("alice"), org.mockito.ArgumentMatchers.eq(scope), org.mockito.ArgumentMatchers.anyInt());
+        verify(continuations).begin(any(), org.mockito.ArgumentMatchers.eq("alice"), org.mockito.ArgumentMatchers.eq(scope), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.isNull());
         verify(execution).close();
         verifyNoInteractions(analyzeRequirementUseCase);
         verify(repositoryStateService, org.mockito.Mockito.never()).getViewContext(any(), any(), any());
@@ -233,7 +233,7 @@ class AnalysisApiControllerTest {
         frozen.setAnalysisScope(new com.taxonomy.dto.AnalysisScope(java.util.Set.of("CP"), com.taxonomy.dto.AnalysisMode.FULL));
         var retained = new AnalysisResult(Map.of("CP", 71.125), List.of()); retained.setReasons(Map.of("CP", "Original reason"));
         when(continuations.resolveRelationsRequest(any(), any(), any())).thenReturn(frozen);
-        when(continuations.begin(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(execution);
+        when(continuations.begin(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.isNull())).thenReturn(execution);
         when(execution.bind(any())).thenAnswer(call -> call.<com.taxonomy.analysis.usecase.AnalyzeRequirementCommand>getArgument(0).withRetainedAnalysis(retained));
         when(taxonomyService.getRootCodes()).thenReturn(java.util.Set.of("CP"));
         var response = new AnalysisResult(Map.of("CP", 71.125), List.of()); response.setStatus("SUCCESS");

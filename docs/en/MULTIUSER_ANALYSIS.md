@@ -13,6 +13,24 @@ capacity. A queued cancellation releases its waiting place immediately and preve
 a late worker from sending a provider request. User, workspace, repository and branch
 checks still apply to observation, details and cancellation.
 
+## Recovery in another browser
+
+The UI sends `X-Analysis-Interactive: true` with resumable `POST /api/analyze`
+requests. The server records the progress identity at admission. On sign-in,
+the UI checks the saved draft first. If the reference is missing,
+`GET /api/analysis-continuations/latest` returns the account's latest interactive
+admission in the selected workspace, repository and branch, or HTTP 204.
+The optional `startedAfter` parameter excludes admissions up to and including
+the supplied server timestamp in Unix epoch milliseconds. This keeps an explicitly
+cleared draft empty. Older unmarked runs remain accessible by their saved IDs.
+
+`GET /api/analysis-continuations/{id}?omitRunningResult=true` omits the large
+result tree during execution. The UI follows `progressOperationId` for interim
+updates and reads the confirmed result from the journal. Other tabs can observe
+without stopping the operation. Local execution requires the server process to
+keep running. Recovery after server failure depends on the configured deployment
+and recovery policy.
+
 ## Operator configuration
 
 | Property | Default | Purpose |
