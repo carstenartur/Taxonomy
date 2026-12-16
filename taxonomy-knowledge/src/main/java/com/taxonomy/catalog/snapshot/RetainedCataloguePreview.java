@@ -192,6 +192,11 @@ public class RetainedCataloguePreview {
             return rank(businessText, roots, limitPerRoot, true);
         }
 
+        /** Admission-only expansion, deliberately outside the cached direct retrieval and the live view. */
+        public Ranking forReview(Ranking ranking, String text, Set<String> roots, int limitPerRoot) {
+            return index.forReview(ranking, text, roots, limitPerRoot);
+        }
+
         /** Additional interactive preview lanes reuse postings without a separate model embedding for each duty. */
         public Ranking lexicalCandidates(String text, Set<String> roots, int limitPerRoot) {
             return projection(index.query(DeferredDesignChoice.catalogueWording(text), roots, limitPerRoot, true), false);

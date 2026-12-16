@@ -305,7 +305,8 @@ public class CataloguePreviewRelationIndex {
             return node.architectureCandidate() && inScope(node.code(), selectedRoots)
                     && catalogue.endpoints().get(node.code()).root().equals(node.taxonomyRoot())
                     && (node.score() != null && Double.isFinite(node.score()) && node.score() > 0
-                        || "PREPARED_RELATION".equals(node.retrievalProvenance()));
+                        || "PREPARED_RELATION".equals(node.retrievalProvenance())
+                        || "REVIEW_HINT".equals(node.retrievalProvenance()));
         }
 
         public List<Relationship> select(List<Node> rankedNodes, Set<String> selectedRoots) {

@@ -1,5 +1,7 @@
 package com.taxonomy.catalog.snapshot;
 
+import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.LowerCaseFilter;
@@ -92,6 +94,18 @@ public final class CataloguePreviewIndex {
             supported.addAll(local);
         }
         return codes.stream().filter(supported::contains).filter(this::architectureCandidate).toList();
+    }
+
+    /** Retain the direct leader and any corroborated candidates ahead of review-only leads. */
+    Ranking forReview(Ranking ranking, String text, Set<String> roots, int limit) {
+        String wording = com.taxonomy.dto.DeferredDesignChoice.catalogueWording(text);
+        var hints = context.reviewHints(wording).stream().filter(this::architectureCandidate)
+                .filter(code -> roots.isEmpty() || roots.contains(nodes.get(code).taxonomyRoot())).toList();
+        if (hints.isEmpty()) return ranking;
+        var direct = ranking.nodes().stream().filter(Node::architectureCandidate)
+                .map(Node::code).toList();
+        return CatalogueCandidateExpansion.withReviewHints(ranking, nodes, limit, hints,
+                Set.copyOf(sourceReviewCandidates(wording, direct)));
     }
 
     public CataloguePreviewIndex(List<RootCatalogueSnapshot> snapshots) {

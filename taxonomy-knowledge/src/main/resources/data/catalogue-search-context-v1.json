@@ -34,7 +34,248 @@
         "ohne Personalwirtschaft",
         "keine Personalwirtschaft",
         "no workforce administration"
+      ],
+      "reviewHints": {
+        "english": [
+          "employee master data",
+          "personnel records",
+          "HR administration"
+        ],
+        "german": [
+          "Personalstammdaten",
+          "Personaldaten verwalten",
+          "Stammdaten der Beschäftigten"
+        ]
+      }
+    },
+    {
+      "code": "BP-1680",
+      "uuid": "c4cd4c86-976c-41b0-bd80-797ed2dba765",
+      "title": "Manage Workforce Compensation and Benefits",
+      "english": {
+        "aliases": [
+          "employee compensation management",
+          "compensation and benefits management"
+        ],
+        "usage": [
+          "manage employee remuneration",
+          "control staff compensation costs"
+        ],
+        "distinction": "Business process for managing remuneration, benefits and their costs across the workforce. Calculating an individual payslip is a narrower task."
+      },
+      "german": {
+        "aliases": [
+          "Vergütungsmanagement",
+          "Entgeltmanagement"
+        ],
+        "usage": [
+          "Vergütung der Beschäftigten steuern",
+          "Vergütungskosten kontrollieren"
+        ],
+        "distinction": "Fachprozess zur Steuerung von Vergütung, Zusatzleistungen und deren Kosten für die Belegschaft. Die Erstellung einer einzelnen Gehaltsabrechnung ist eine engere Aufgabe."
+      },
+      "exclusions": [
+        "no employee compensation management",
+        "without employee compensation management",
+        "kein Vergütungsmanagement",
+        "ohne Vergütungsmanagement",
+        "kein Entgeltmanagement",
+        "ohne Entgeltmanagement"
+      ],
+      "reviewHints": {
+        "english": [
+          "payroll",
+          "salary calculation",
+          "wage accounting"
+        ],
+        "german": [
+          "Personalabrechnung",
+          "Entgeltabrechnung",
+          "Lohnabrechnung",
+          "Gehaltsabrechnung"
+        ]
+      }
+    },
+    {
+      "code": "BR-1101",
+      "uuid": "eeb5aa1c-36eb-4ae7-8321-944856757f1c",
+      "title": "Personnel Administration Roles",
+      "english": {
+        "aliases": [
+          "personnel administrator",
+          "payroll officer",
+          "HR administrator"
+        ],
+        "usage": [
+          "administer employee benefits",
+          "manage leave entitlements"
+        ],
+        "distinction": "Staff responsible for personnel matters such as pay, leave or benefits. An employee receiving pay does not thereby hold an administrative role."
+      },
+      "german": {
+        "aliases": [
+          "Personalsachbearbeitung",
+          "Personalsachbearbeiter",
+          "Personalsachbearbeiterin"
+        ],
+        "usage": [
+          "Urlaubsansprüche verwalten",
+          "Personalzulagen bearbeiten"
+        ],
+        "distinction": "Zuständigkeit für Personalangelegenheiten wie Entgelt, Urlaub oder Zulagen. Der Bezug von Gehalt begründet keine Verwaltungsrolle."
+      },
+      "exclusions": [
+        "without a personnel administrator",
+        "no payroll officer",
+        "no HR administrator",
+        "ohne Personalsachbearbeitung",
+        "keine Personalsachbearbeitung"
       ]
+    },
+    {
+      "code": "CO-1038",
+      "uuid": "634cdcd8-6b7c-4427-94ba-8098b03b6b0b",
+      "title": "Packet-based Access Services",
+      "english": {
+        "aliases": [
+          "IP network access",
+          "packet-based network access"
+        ],
+        "usage": [
+          "exchange data in IP packets",
+          "transmit IP packets"
+        ],
+        "distinction": "Network access for data carried in IP packets. The client application alone does not establish a transport protocol."
+      },
+      "german": {
+        "aliases": [
+          "IP-Netzzugang",
+          "paketvermittelter Netzzugang"
+        ],
+        "usage": [
+          "Daten in IP-Paketen austauschen",
+          "IP-Pakete übertragen"
+        ],
+        "distinction": "Netzzugang für die Übertragung von Daten in IP-Paketen. Aus einer Anwendung allein lässt sich das verwendete Protokoll nicht ableiten."
+      },
+      "exclusions": [
+        "no IP network access",
+        "without IP network access",
+        "kein IP-Netzzugang",
+        "ohne IP-Netzzugang"
+      ],
+      "reviewHints": {
+        "english": [
+          "online terminal",
+          "web access",
+          "networked terminal"
+        ],
+        "german": [
+          "Online Terminal",
+          "Webzugang",
+          "vernetztes Terminal"
+        ]
+      }
+    },
+    {
+      "code": "CP-1122",
+      "uuid": "943df9e8-eaa8-4fb7-9c9f-076a412f3a99",
+      "title": "IT Services Capabilities",
+      "english": {
+        "aliases": [
+          "IT service delivery",
+          "digital service provision"
+        ],
+        "usage": [
+          "provide application hosting",
+          "deliver IT services"
+        ],
+        "distinction": "Ability to provide digital functions such as application hosting, data processing and information sharing. This capability leaves the choice of individual services open."
+      },
+      "german": {
+        "aliases": [
+          "IT-Servicebereitstellung",
+          "Bereitstellung digitaler Dienste"
+        ],
+        "usage": [
+          "Anwendungshosting anbieten",
+          "IT-Dienste bereitstellen"
+        ],
+        "distinction": "Fähigkeit, digitale Funktionen wie Anwendungshosting, Datenverarbeitung und Informationsaustausch bereitzustellen. Die Auswahl der einzelnen Dienste bleibt offen."
+      },
+      "exclusions": [
+        "no IT service delivery",
+        "without IT service delivery",
+        "keine IT-Servicebereitstellung",
+        "ohne IT-Servicebereitstellung"
+      ],
+      "reviewHints": {
+        "english": [
+          "online service",
+          "web application",
+          "online portal",
+          "browser login",
+          "sign in via browser"
+        ],
+        "german": [
+          "Onlinedienst",
+          "Webanwendung",
+          "Onlineportal",
+          "Anmeldung im Browser",
+          "Online Dienst"
+        ]
+      }
+    },
+    {
+      "code": "CP-1123",
+      "uuid": "50b119f1-9655-48be-9b64-1ee5553ee90f",
+      "title": "Information Protection Capabilities",
+      "english": {
+        "aliases": [
+          "data security",
+          "information assurance"
+        ],
+        "usage": [
+          "protect data from unauthorized access",
+          "restrict access to authorized personnel"
+        ],
+        "distinction": "Ability to protect information and ensure that only authorized personnel have access. A specific authentication mechanism is a separate choice."
+      },
+      "german": {
+        "aliases": [
+          "Datensicherheit",
+          "Informationssicherung"
+        ],
+        "usage": [
+          "Daten vor unbefugtem Zugriff schützen",
+          "Zugriff auf autorisiertes Personal beschränken"
+        ],
+        "distinction": "Fähigkeit, Informationen zu schützen und den Zugriff auf Befugte zu beschränken. Die Wahl des konkreten Anmeldeverfahrens bleibt offen."
+      },
+      "exclusions": [
+        "no information assurance",
+        "without information assurance",
+        "without data security",
+        "no data security",
+        "ohne Datensicherheit",
+        "keine Datensicherheit",
+        "ohne Informationssicherung"
+      ],
+      "reviewHints": {
+        "english": [
+          "access control",
+          "grant access by role",
+          "role based permissions",
+          "restrict access"
+        ],
+        "german": [
+          "Zugriffskontrolle",
+          "Zugriffe nach Rolle",
+          "Rollen begrenzen Zugriffe",
+          "Rollen beschränken Zugriffe",
+          "Zugriff einschränken"
+        ]
+      }
     },
     {
       "code": "CR-1006",
@@ -545,11 +786,14 @@
         "aliases": [
           "electronic recordkeeping",
           "records lifecycle management",
-          "evidence records management"
+          "evidence records management",
+          "approval records"
         ],
         "usage": [
           "maintain authoritative records",
-          "preserve record integrity"
+          "preserve record integrity",
+          "retain evidence of approvals",
+          "record approvals for audit"
         ],
         "distinction": "Service managing records as authoritative evidence throughout their active life. Infrastructure event logging and long-term archiving have distinct scopes."
       },
@@ -557,12 +801,16 @@
         "aliases": [
           "elektronische Aktenführung",
           "Schriftgutverwaltung",
-          "Nachweisverwaltung"
+          "Nachweisverwaltung",
+          "Freigabenachweise"
         ],
         "usage": [
           "Nachweise verwalten",
           "Änderungen an Nachweisen protokollieren",
-          "Integrität von Nachweisen sichern"
+          "Integrität von Nachweisen sichern",
+          "Freigaben nachvollziehbar protokollieren",
+          "Freigaben nachvollziehbar protokolliert",
+          "Entscheidungen revisionssicher dokumentieren"
         ],
         "distinction": "Dienst zur nachvollziehbaren Verwaltung von Schriftgut als Beleg. Technische Betriebsprotokolle und Langzeitarchivierung haben eigene Zwecke."
       },
@@ -572,7 +820,11 @@
         "keine elektronische Aktenführung",
         "ohne Schriftgutverwaltung",
         "ohne elektronische Aktenführung",
-        "without electronic recordkeeping"
+        "without electronic recordkeeping",
+        "without approval records",
+        "no approval records",
+        "keine Freigabenachweise",
+        "ohne Freigabenachweise"
       ]
     },
     {
@@ -873,7 +1125,8 @@
       "english": {
         "aliases": [
           "employee payroll software",
-          "payroll application"
+          "payroll application",
+          "payroll software"
         ],
         "usage": [
           "calculate payroll deductions"
@@ -884,7 +1137,9 @@
         "aliases": [
           "Personalabrechnungssoftware",
           "Lohnabrechnungsprogramm",
-          "Gehaltsabrechnungssoftware"
+          "Gehaltsabrechnungssoftware",
+          "Entgeltabrechnungssoftware",
+          "Lohnabrechnungssoftware"
         ],
         "usage": [
           "Lohnabzüge berechnen"
@@ -897,7 +1152,13 @@
         "ohne Personalabrechnungssoftware",
         "kein Lohnabrechnungsprogramm",
         "keine Personalabrechnungssoftware",
-        "no employee payroll software"
+        "no employee payroll software",
+        "without payroll software",
+        "no payroll software",
+        "ohne Entgeltabrechnungssoftware",
+        "keine Entgeltabrechnungssoftware",
+        "ohne Lohnabrechnungssoftware",
+        "keine Lohnabrechnungssoftware"
       ]
     },
     {

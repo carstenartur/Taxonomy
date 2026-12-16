@@ -53,6 +53,49 @@ final class CatalogueCandidateExpansion {
                         List.copyOf(selected)));
     }
 
+    /** Reserve at most a quarter per root for unscored alternatives on the analysis path only. */
+    static Ranking withReviewHints(Ranking ranking, Map<String, RootCatalogueSnapshot.Node> catalogue,
+                                   int limit, List<String> hints, Set<String> corroborated) {
+        if (limit < 4 || hints.isEmpty()) return ranking;
+        var selected = new LinkedHashMap<String, Node>();
+        var counts = new HashMap<String, Integer>();
+        var direct = new LinkedHashMap<String, Node>();
+        var affected = new HashSet<String>();
+        for (var hint : hints) affected.add(catalogue.get(hint).taxonomyRoot());
+        for (var node : ranking.nodes()) {
+            if (!node.architectureCandidate()) continue;
+            direct.putIfAbsent(node.code(), node);
+            if (!affected.contains(node.taxonomyRoot()) || !counts.containsKey(node.taxonomyRoot())
+                    || corroborated.contains(node.code()))
+                admit(node, selected, counts, limit);
+        }
+        var reserved = new HashMap<String, Integer>();
+        for (var code : hints) {
+            if (selected.containsKey(code)) continue;
+            // Reordering a real result must preserve its score and provenance.
+            var hint = direct.get(code);
+            if (hint == null) hint = project(catalogue.get(code), "REVIEW_HINT");
+            if (reserved.getOrDefault(hint.taxonomyRoot(), 0) < limit / 4 && admit(hint, selected, counts, limit))
+                reserved.merge(hint.taxonomyRoot(), 1, Integer::sum);
+        }
+        if (reserved.isEmpty()) return ranking;
+        for (var node : direct.values()) admit(node, selected, counts, limit);
+        // The global position is also used to rank targets. Refill each root's own positions
+        // before appending any new positions in roots with spare capacity.
+        var positions = new LinkedHashMap<String, ArrayDeque<Node>>();
+        for (var node : selected.values())
+            positions.computeIfAbsent(node.taxonomyRoot(), unused -> new ArrayDeque<>()).add(node);
+        var nodes = ancestors(selected.keySet(), catalogue);
+        for (var node : direct.values()) {
+            var queue = positions.get(node.taxonomyRoot());
+            if (queue != null && !queue.isEmpty()) nodes.add(queue.remove());
+        }
+        positions.values().forEach(nodes::addAll);
+        var associations = ranking.associations().stream().filter(a -> selected.containsKey(a.sourceCode())
+                && selected.containsKey(a.targetCode())).toList();
+        return new Ranking(ranking.method(), List.copyOf(nodes), associations);
+    }
+
     /** Preserve every original rank. Spend the remaining budget only on neighbours with a visible edge. */
     static Ranking withRecordedNeighbors(Ranking ranking, Iterator<Relationship> verified,
                                          Map<String, RootCatalogueSnapshot.Node> catalogue,

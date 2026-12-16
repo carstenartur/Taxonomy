@@ -60,10 +60,13 @@ public class CandidateAnalysisAdmission {
                     "The selected architecture changed during candidate admission");
         var roots = scope.taxonomyRoots().isEmpty() ? model.rootCodes() : scope.taxonomyRoots();
         var balanced = PassageCandidateRanking.capture(text, roots, CANDIDATES_PER_ROOT,
-                query -> requirement == null || query.equals(text) ? selection.candidates(query, roots, CANDIDATES_PER_ROOT)
-                        : selection.passageCandidates(query, roots, CANDIDATES_PER_ROOT, requirement.actor(),
-                                requirement.projectId(), requirement.requirementId(), model.semanticRevision()),
-                selection::sourceReviewCandidates);
+                query -> {
+                    var direct = requirement == null || query.equals(text)
+                            ? selection.candidates(query, roots, CANDIDATES_PER_ROOT)
+                            : selection.passageCandidates(query, roots, CANDIDATES_PER_ROOT, requirement.actor(),
+                                    requirement.projectId(), requirement.requirementId(), model.semanticRevision());
+                    return selection.forReview(direct, query, roots, CANDIDATES_PER_ROOT);
+                }, selection::sourceReviewCandidates);
         var relationIndex = relationships.open(model, selection.snapshots(), admitted.projectRelations());
         var fragmentReview = usesFragments(scope, model) ? selection.prepareFragments(text, model) : null;
         var seeds = fragmentReview != null ? fragmentReview.augmentForFragments(balanced.ranking(),

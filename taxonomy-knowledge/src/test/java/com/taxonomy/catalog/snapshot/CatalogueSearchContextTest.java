@@ -239,6 +239,44 @@ class CatalogueSearchContextTest {
     }
 
     @Test
+    void distinguishesBusinessDutiesCapabilitiesAndSupportingTechnologyInBothLanguages() {
+        var phrases = Map.of(
+                "BP-1680", List.of("Vergütungsmanagement", "employee compensation management"),
+                "BR-1101", List.of("Personalsachbearbeitung", "payroll officer"),
+                "CO-1038", List.of("IP-Netzzugang", "exchange data in IP packets"),
+                "CP-1122", List.of("IT-Servicebereitstellung", "provide application hosting"),
+                "CP-1123", List.of("Datensicherheit", "protect data from unauthorized access"),
+                "CR-1198", List.of("Freigaben werden nachvollziehbar protokolliert.", "retain evidence of approvals"),
+                "UA-1604", List.of("Entgeltabrechnungssoftware", "payroll software"));
+        var offered = List.copyOf(phrases.keySet());
+        phrases.forEach((code, texts) -> texts.forEach(text -> {
+            assertThat(index.sourceReviewCandidates(text, offered)).as(text).containsExactly(code);
+            assertThat(index.query(text, Set.of(code.substring(0, 2)), 5, true).matches())
+                    .as(text).extracting(Match::code).contains(code);
+        }));
+        for (String phrase : List.of("Browser oder Terminal", "Personalabrechnung", "Access rights",
+                "Dienst bereitstellen", "Postpakete zustellen", "Freigabe erteilen", "Log server events")) {
+            assertThat(index.sourceReviewCandidates(phrase, offered)).as(phrase).isEmpty();
+        }
+    }
+
+    @Test
+    void explicitExclusionsApplyToBusinessAndTechnicalTermsEvenWithStrongVectors() {
+        var excluded = Map.of(
+                "BP-1680", "Kein Vergütungsmanagement.",
+                "BR-1101", "Ohne Personalsachbearbeitung.",
+                "CO-1038", "Kein IP-Netzzugang.",
+                "CP-1122", "No IT service delivery.",
+                "CP-1123", "Without information assurance.",
+                "CR-1198", "Keine Freigabenachweise.",
+                "UA-1604", "No payroll software.");
+        excluded.forEach((code, text) -> {
+            assertThat(index.hybrid(text, Set.of(), Map.of(code, 100d), 12, true).matches())
+                    .as(text).extracting(Match::code).doesNotContain(code);
+        });
+    }
+
+    @Test
     void unrelatedOrExcludedOperationsDoNotSupplyIdentityWorkflowOrRecordEvidence() {
         var offered = List.of("BP-1500", "IP-2051", "UA-1605", "UA-1604", "CR-1036",
                 "CR-1065", "CR-1198", "CR-1006", "CR-1007", "CR-1022");
