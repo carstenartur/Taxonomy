@@ -128,6 +128,33 @@ class CatalogueAnalysisPreviewControllerTest {
     }
 
     @Test
+    void hybridSearchBindsTheExactDraftAndRejectsMismatchedOrUnboundedRequests() {
+        assertThat(ApiAccessPolicy.resolve("GET", "/api/relations/workspace-neighbors").permission())
+                .isEqualTo(ApiPermission.ARCHITECTURE_READ);
+        var digest = "c".repeat(64);
+        when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
+        when(models.capture(WORKSPACE, null, 2L, AnalysisScope.full())).thenReturn(draft(2L, digest));
+        when(archives.captureRevision(any(CatalogueSourceIdentity.class), eq(REVISION), eq(Set.of())))
+                .thenAnswer(call -> List.of(root(call.getArgument(0))));
+        var response = controller.neighbors(List.of("BP-1"), 2, null);
+        assertThat(response.getHeaders().getCacheControl()).contains("no-store");
+        var page = response.getBody();
+        assertThat(page.semanticRevision()).isEqualTo(2);
+        assertThat(page.workspaceId()).isEqualTo("desk");
+        assertThat(page.repositoryId()).isEqualTo("civic");
+        assertThat(page.branch()).isEqualTo("design");
+        assertThat(page.commitId()).isEqualTo(COMMIT);
+        assertThat(page.modelSha256()).isEqualTo(digest);
+        assertThat(page.catalogueRevision()).isEqualTo(REVISION);
+        assertThat(page.relations()).isEmpty();
+        verifyNoInteractions(semantic);
+        assertThat(assertThrows(ResponseStatusException.class, () -> controller.neighbors(List.of("BP-1"), 3, null))
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(assertThrows(ResponseStatusException.class, () -> controller.neighbors(
+                List.of("A", "B", "C", "D", "E", "F"), 2, null)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void responseContainsKnownTypedProjectLinksOnlyWhenBothEndpointsAreSelected() {
         var binding = binding(Set.of("BP", "IP"));
         var edge = new CatalogueAnalysisPreview.Relationship("BP-1", "IP-1", "PRODUCES",

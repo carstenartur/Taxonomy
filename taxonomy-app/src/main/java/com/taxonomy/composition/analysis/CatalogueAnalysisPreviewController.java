@@ -8,9 +8,13 @@ import com.taxonomy.shared.features.ConditionalOnFeature;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @ConditionalOnFeature({"architecture", "analysis"})
@@ -30,6 +34,14 @@ public class CatalogueAnalysisPreviewController {
     @PostMapping("/api/analysis/preview")
     public ResponseEntity<CatalogueAnalysisPreview> preview(@RequestBody Request request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(preview.preview(request));
+    }
+
+    @Operation(summary = "Resolve search neighbours at an exact workspace revision",
+            description = "One hop from one to five search hits. Uses the same admitted model and catalogue as live preview.")
+    @GetMapping("/api/relations/workspace-neighbors")
+    public ResponseEntity<CatalogueAnalysisPreview.Neighborhood> neighbors(@RequestParam("code") List<String> codes,
+            @RequestParam long revision, @RequestParam(required = false) String commitId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(preview.neighbors(codes, revision, commitId));
     }
 
     @Operation(summary = "Prepare the selected catalogue for interactive analysis",

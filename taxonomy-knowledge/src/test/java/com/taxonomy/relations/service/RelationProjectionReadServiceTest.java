@@ -62,13 +62,13 @@ class RelationProjectionReadServiceTest {
         var row = projection(1L, "BP", RelationType.SUPPORTS, "CP", "manual", head);
         row.setStatus("accepted");
         row.setCausationId("decision-17");
-        when(readinessService.inspect(context)).thenReturn(new Readiness(ReadinessState.READY, head, head, List.of(
-                row, projection(2L, "CP", RelationType.REALIZES, "CR", "import", head),
-                projection(3L, "CR", RelationType.DEPENDS_ON, "TECH", "manual", head))));
+        when(readinessService.inspectNeighbors(context, Set.of("BP", "CP"), 257))
+                .thenReturn(new Readiness(ReadinessState.READY, head, head, List.of(
+                        row, projection(2L, "CP", RelationType.REALIZES, "CR", "import", head))));
         when(nodeRepository.findByCodeIn(Set.of("BP", "CP", "CR"))).thenReturn(List.of(
                 node("BP", "Process"), node("CP", "Capability")));
 
-        var result = service.readNeighbors(context, List.of("BP", "CP"), null);
+        var result = service.readNeighbors(context, List.of("BP", "CP", " BP "), null);
         assertThat(result.commitId()).isEqualTo(head);
         assertThat(result.truncated()).isFalse();
         assertThat(result.relations()).containsExactly(
@@ -76,7 +76,8 @@ class RelationProjectionReadServiceTest {
                         RelationType.SUPPORTS, "accepted", "manual", "decision-17"),
                 new RelationProjectionReadService.NeighborRelation("CP", "Capability", "CR", "CR",
                         RelationType.REALIZES, null, "import", "rebuild:" + head));
-        verify(readinessService).inspect(context);
+        verify(readinessService).inspectNeighbors(context, Set.of("BP", "CP"), 257);
+        verify(readinessService, never()).inspect(context);
         verify(nodeRepository).findByCodeIn(Set.of("BP", "CP", "CR"));
         verifyNoInteractions(legacyRelationService, repositoryService);
     }
@@ -86,7 +87,7 @@ class RelationProjectionReadServiceTest {
         var context = RepositoryContext.centralRead("repo-a", "main", "alice");
         String head = "a".repeat(40);
         var codes = List.of("BP");
-        when(readinessService.inspect(context)).thenReturn(notBuilt("a"),
+        when(readinessService.inspectNeighbors(context, Set.of("BP"), 257)).thenReturn(notBuilt("a"),
                 new Readiness(ReadinessState.READY, head, head, List.of()),
                 new Readiness(ReadinessState.READY, head, head,
                         List.of(projection(1L, "BP", RelationType.SUPPORTS, "CP", "manual", head))));
@@ -113,7 +114,8 @@ class RelationProjectionReadServiceTest {
         String head = "a".repeat(40);
         var rows = IntStream.range(0, 257).mapToObj(index -> projection((long) index, "BP-" + index,
                 RelationType.SUPPORTS, "CP", "manual", head)).toList();
-        when(readinessService.inspect(context)).thenReturn(new Readiness(ReadinessState.READY, head, head, rows));
+        when(readinessService.inspectNeighbors(context, Set.of("CP"), 257))
+                .thenReturn(new Readiness(ReadinessState.READY, head, head, rows));
         var result = service.readNeighbors(context, List.of("CP"), head);
         assertThat(result.truncated()).isTrue();
         assertThat(result.relations()).hasSize(256);

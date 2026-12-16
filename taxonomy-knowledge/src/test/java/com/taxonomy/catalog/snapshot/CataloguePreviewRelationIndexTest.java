@@ -40,6 +40,10 @@ class CataloguePreviewRelationIndexTest {
         var view = index.open(binding(SOURCE, "b", Set.of(), List.of()), roots, List.of(project(USES, "UA", "CR")));
         var matches = matches();
         assertThat(view.select(matches, Set.of())).containsExactly(FULFILLS, USES);
+        assertThat(view.neighbors(Set.of("UA-1")).relations()).containsExactly(USES);
+        assertThat(view.neighbors(Set.of("CR-1")).relations()).containsExactlyInAnyOrder(USES, FULFILLS);
+        assertThat(view.neighbors(Set.of("CR-1", "CP-1")).relations()).containsExactlyInAnyOrder(USES, FULFILLS);
+        assertThat(view.neighbors(Set.of("outside", "CR")).relations()).isEmpty();
         assertThat(view.select(matches, Set.of("UA", "CR"))).containsExactly(USES);
         assertThat(view.select(matches, Set.of("UA"))).isEmpty();
         assertThat(view.select(matches.stream().filter(n -> !n.code().equals("CR-1")).toList(), Set.of())).isEmpty();
@@ -64,6 +68,8 @@ class CataloguePreviewRelationIndexTest {
         var first = index.open(binding(SOURCE, "b", Set.of(), List.of()), roots, List.of(project(rejected, "UA", "CR")));
         var next = index.open(binding(SOURCE, "c", Set.of(), List.of()), roots, List.of());
         assertThat(first.select(matches(), Set.of())).isEmpty();
+        assertThat(first.neighbors(Set.of("CR-1")).relations()).isEmpty();
+        assertThat(next.neighbors(Set.of("CR-1")).relations()).containsExactly(USES);
         assertThat(next.select(matches(), Set.of())).containsExactly(USES);
         var foreign = new CatalogueSourceIdentity("other-repo", "desk", "draft", COMMIT);
         assertThatThrownBy(() -> index.open(binding(foreign, "c", Set.of(), List.of()), roots, List.of()))
@@ -88,8 +94,10 @@ class CataloguePreviewRelationIndexTest {
         var recorded = List.of(project(USES, "UA", "CR"));
         var excluded = index.open(binding(SOURCE, "b", Set.of("FULFILLS"), List.of()), roots, recorded);
         assertThat(excluded.select(matches(), Set.of())).containsExactly(USES);
+        assertThat(excluded.neighbors(Set.of("CR-1")).relations()).containsExactly(USES);
         var restricted = index.open(binding(SOURCE, "c", Set.of(), List.of(ADMBW)), roots, recorded);
         assertThat(restricted.select(matches(), Set.of())).containsExactly(FULFILLS);
+        assertThat(restricted.neighbors(Set.of("CR-1")).relations()).containsExactly(FULFILLS);
     }
 
     @Test
