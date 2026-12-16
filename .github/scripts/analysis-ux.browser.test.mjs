@@ -2887,8 +2887,8 @@ const recordsCandidates = [
 ].map(([taxonomyRoot,code,parentCode,nameEn,nameDe,score]) => ({taxonomyRoot,code,parentCode,nameEn,nameDe,score,
     analysisRole:'CATEGORY',architectureCandidate:score != null}));
 
-for (const locale of ['en','de']) for (const width of [390,1180]) {
-    test(`progressive architecture keeps its component positions and focus in ${locale} at ${width}px`, async () => {
+for (const locale of ['en','de']) for (const [width, wide] of [[390,false],[1180,false],[390,true]]) {
+    test(`progressive architecture keeps its component positions and focus in ${locale} at ${width}px${wide ? ' with wide text' : ''}`, async () => {
         const page = await browser.newPage({viewport:{width,height:850}});
         const errors = []; page.on('pageerror', error => errors.push(error.message));
         try {
@@ -2907,6 +2907,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                     'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
             await page.addStyleTag({content:bootstrap});
             await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
+            // Exercise a wrapped provisional score on any CI font stack, retaining the normal cases.
+            if (wide) await page.addStyleTag({content:'.analysis-preview-assessed { letter-spacing: .12em; }'});
             await page.evaluate(({messages, nodes}) => {
                 const scope = {repositoryId:'catalogue',workspaceId:'private',branch:'draft'};
                 window.TaxonomyI18n = {t:(key,...args) => (messages[key] || key).replace(/\{(\d+)\}/g,(_,i) => args[i])};
@@ -2938,6 +2940,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             const cards = page.locator('#analysisPreviewComponents li');
             await cards.first().waitFor();
             assert.equal(await cards.count(),2);
+            assert.doesNotMatch(await cards.first().ariaSnapshot(), /99[.,]9|Vorläufig|Provisional/);
             assert.equal(await page.evaluate(() => Boolean(window.refinement)),false);
             await page.locator('#analysisPreviewEvidence > summary').click();
             const relationship = page.locator('#analysisPreviewRelationships li').first();
@@ -2965,6 +2968,14 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             });
             assert.match(await cards.first().innerText(),/65\/100/);
             assert.equal(await page.evaluate(() => document.activeElement.id),'analysisPreviewComponents');
+            if (wide) {
+                const lines = await cards.first().locator('.analysis-preview-assessed').evaluate(box => {
+                    const range = document.createRange();
+                    range.selectNodeContents(box.firstElementChild || box);
+                    return new Set([...range.getClientRects()].map(rect => rect.top)).size;
+                });
+                assert.ok(lines > 1, 'The fixture must exercise actual text wrapping');
+            }
             assert.deepEqual(await offsets(),initial);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
             // No D3 in this fixture. A keyboard reader can inspect the same evidence in both text views.
@@ -3011,7 +3022,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             if (process.env.TAXONOMY_UI_OUTPUT_ROOT) {
                 const directory = path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'progressive-analysis');
                 await mkdir(directory,{recursive:true});
-                await page.screenshot({path:path.join(directory,`components-${locale}-${width}.png`),fullPage:true});
+                await page.screenshot({path:path.join(directory,`components-${locale}-${width}${wide ? '-wide' : ''}.png`),fullPage:true});
             }
             await page.locator('#analysisPreviewTreeButton').click();
             assert.ok(await page.locator('#analysisPreviewTree').isVisible());

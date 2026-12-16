@@ -385,6 +385,15 @@
         return [kind && t('hit.' + kind), description].filter(Boolean).join(' · ');
     }
 
+    // Reserve the wrapping height of a provisional percentage in the actual language and
+    // font. The CSS sizing text stays outside the displayed and accessible assessment.
+    function assessmentSlot(value) {
+        const slot = element('small', '', 'analysis-preview-assessed');
+        slot.dataset.measure = t('reviewProvisional', t('assessed', decimal.format(99.9)));
+        slot.append(value);
+        return slot;
+    }
+
     function componentLayout(nodes, byCode, source) {
         if (!components) return;
         const groups = new Map();
@@ -423,10 +432,10 @@
             entries.forEach((node, index) => {
                 let card = group.cards.get(node.code);
                 if (!card) {
-                    card = {row:element('li'), local:element('small'), assessed:element('small', '', 'analysis-preview-assessed'),
+                    card = {row:element('li'), local:element('small'), assessed:element('span'),
                         responsibility:element('small', '', 'taxonomy-responsibility-label d-block')};
                     card.row.dataset.code = node.code;
-                    card.row.append(element('span',label(node),'d-block'), card.local, card.assessed, card.responsibility);
+                    card.row.append(element('span',label(node),'d-block'), card.local, assessmentSlot(card.assessed), card.responsibility);
                     card.reasons = element('details', null, 'analysis-preview-node-reasons');
                     card.row.append(card.reasons);
                     group.cards.set(node.code,card);

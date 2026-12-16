@@ -3209,7 +3209,7 @@ test('prepared neighbors remain explicitly unreviewed before review and after it
     const tree = f.el('Tree'), wrapper = tree.querySelector('li');
     const entries = [tree, f.el('Components')].map(region => region.querySelectorAll('li')
         .find(item => item.children[0].textContent.includes('(BP-2)')));
-    const captions = () => entries.map(entry => entry.children[2].textContent);
+    const captions = () => entries.map(entry => f.textOf(entry.children[2]).trim());
     assert.ok(captions().every(value => value.endsWith('reviewUnassessed')));
     assert.ok(wrapper.children.filter(child => child.tagName !== 'ul').every(child => !child.textContent.includes('reviewUnassessed')));
     await f.el('Refine').click();

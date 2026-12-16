@@ -24,6 +24,7 @@ Confirming a manual node assessment retires the active preview-owned refinement 
 6. Review a relationship whose only condition comes from a catalogue hypothesis. In the conditions view check the hypothesis ID, preparation ID, condition, disposition, requirement quote and rationale before and after the final report.
 7. With a wide system font at 390 × 450, return from the graph to the requirement. Verify that both the input and the complete diagram viewport fit. Repeat with a virtual keyboard. In the FLOOD-001 benchmark, open the same directed relation by its accessible name before and after its explanation becomes available.
 8. With D3 unavailable, open **Relationships and evidence** in **Layers**. Focus **Reason** on a recorded connection and press Enter. Start a review with a finding on the same connection and another in the opposite direction. Expect two rows. The first retains keyboard focus, the catalogue source and the interim explanation. Complete the review without the reverse finding. Its row disappears. Switch to **Tree** and back, then edit the requirement. Confirm the finished review remains open until the edit, which clears its quotes and hover text.
+9. At 390 px, increase letter spacing until the provisional percentage wraps. Record the positions of two component cards before starting the review, after the first score and after the final assessment. All three positions must match. The accessibility tree must contain only the current assessment. Repeat in German and English.
 
 ## Focused verification
 
