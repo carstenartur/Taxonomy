@@ -178,7 +178,7 @@ public class RetainedCataloguePreview {
             var query = index.liveQuery(wording);
             return passage -> {
                 if (original.equals(passage)) {
-                    var scores = wording.isBlank() ? java.util.Optional.<Map<String, Double>>empty()
+                    var scores = wording.isBlank() || query.exactCode() ? java.util.Optional.<Map<String, Double>>empty()
                             : semantic.scores(index, snapshot, wording);
                     return projection(query.whole(roots, PREVIEW_PER_ROOT, scores), scores.isPresent());
                 }

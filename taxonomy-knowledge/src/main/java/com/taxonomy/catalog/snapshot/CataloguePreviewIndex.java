@@ -180,17 +180,29 @@ public final class CataloguePreviewIndex {
         private final String wording;
         private final QueryTerms terms;
         private final Map<String, Double> qualifying = new HashMap<>();
+        private final boolean exactCode;
 
         private LiveQuery(String text) {
             wording = text;
             terms = queryTerms(text);
+            // A standalone identifier selects one retained node. A code inside prose is not evidence.
+            String key = text == null ? "" : text.strip();
+            var exact = nodes.get(key);
+            if (exact == null && !key.contains(" ")) exact = nodes.get(key.toUpperCase(Locale.ROOT));
+            exactCode = exact != null;
+            if (exactCode) {
+                qualifying.put(exact.code(), 100d);
+                return;
+            }
             english.score(terms.english(), qualifying, false, true, terms.context().supported());
             german.score(terms.german(), qualifying, true, true, terms.context().supported());
             qualifying.keySet().removeAll(terms.context().excluded());
         }
 
+        boolean exactCode() { return exactCode; }
+
         Result whole(Set<String> roots, int limit, java.util.Optional<Map<String, Double>> semantic) {
-            if (semantic.isEmpty()) return project(qualifying, roots, terms, limit, true);
+            if (exactCode || semantic.isEmpty()) return project(qualifying, roots, terms, limit, true);
             Result result = hybrid(qualifying, semantic.get(), roots, terms, limit, true);
             if (!result.matches().isEmpty()) return result;
 

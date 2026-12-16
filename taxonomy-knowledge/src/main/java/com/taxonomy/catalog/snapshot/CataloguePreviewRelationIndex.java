@@ -48,7 +48,13 @@ public class CataloguePreviewRelationIndex {
     private record CatalogueEdges(CatalogueDefinition definition, Map<String, Endpoint> endpoints,
                                   Adjacency adjacency, Set<EdgeKey> recorded,
                                   Map<String, RootCatalogueSnapshot.Node> nodes, CatalogueSearchContext context) { }
-    private record ProjectEdges(Adjacency adjacency, Set<EdgeKey> overrides, Set<EdgeKey> rejections) { }
+    private record ProjectEdges(Adjacency adjacency, Set<EdgeKey> overrides, Set<EdgeKey> rejections) {
+        boolean accepted(Relationship edge) {
+            return "accepted".equals(edge.status()) && !rejections.contains(new EdgeKey(edge))
+                    && (!edge.bidirectional() || !rejections.contains(
+                            new EdgeKey(edge.targetCode(), edge.sourceCode(), edge.relationType())));
+        }
+    }
 
     public record ProjectRelation(Relationship relationship, String sourceRoot, String targetRoot,
                                   String sourceUuid, String targetUuid) {
@@ -204,7 +210,30 @@ public class CataloguePreviewRelationIndex {
 
         /** Recheck the complete requirement, including exclusions outside a sampled passage. */
         public Ranking expand(Ranking ranking, Set<String> selectedRoots, int limitPerRoot, String original) {
+            return expand(ranking, selectedRoots, limitPerRoot, original, catalogue.context().match(original));
+        }
+
+        /** Only the live view shows accepted model neighbours beyond the admitted analysis cohort. */
+        public Ranking expandLive(Ranking ranking, Set<String> selectedRoots, int limitPerRoot, String original) {
             var evidence = catalogue.context().match(original);
+            var result = expand(ranking, selectedRoots, limitPerRoot, original, evidence);
+            if (result.relationships().size() >= MAX_SHOWN) return result;
+            try (var ignored = AdmittedRelationRules.open(binding)) {
+                var accepted = result.nodes().stream()
+                        .filter(node -> "DIRECT".equals(node.retrievalProvenance()) && eligible(node, selectedRoots))
+                        .flatMap(node -> project.adjacency().at(node.code(), true))
+                        .filter(project::accepted)
+                        .filter(edge -> inScope(edge.sourceCode(), selectedRoots) && inScope(edge.targetCode(), selectedRoots))
+                        .filter(edge -> !evidence.excluded().contains(edge.sourceCode())
+                                && !evidence.excluded().contains(edge.targetCode()))
+                        .filter(this::permits);
+                return CatalogueCandidateExpansion.withRecordedNeighbors(result, accepted.iterator(),
+                        catalogue.nodes(), limitPerRoot, MAX_SHOWN);
+            }
+        }
+
+        private Ranking expand(Ranking ranking, Set<String> selectedRoots, int limitPerRoot, String original,
+                               CatalogueSearchContext.Evidence evidence) {
             ranking = CatalogueCandidateExpansion.exclude(ranking, evidence.excluded(), catalogue.nodes());
             var direct = ranking.nodes().stream().filter(Node::architectureCandidate)
                     .filter(node -> inScope(node.code(), selectedRoots)).limit(CandidateCohort.MAX_CANDIDATES).toList();
@@ -227,7 +256,8 @@ public class CataloguePreviewRelationIndex {
             if (allowed.isEmpty() && PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE.equals(graph.modelFingerprint())) {
                 return ranking.withRelationships(select(ranking.nodes(), selectedRoots));
             }
-            var expanded = CatalogueCandidateExpansion.expand(ranking, direct, graph, allowed, catalogue.nodes(), limitPerRoot);
+            var expanded = CatalogueCandidateExpansion.expand(ranking, direct, graph, allowed,
+                    catalogue.nodes(), limitPerRoot, evidence.supported());
             return expanded.withRelationships(select(expanded.nodes(), selectedRoots));
         }
 
@@ -271,17 +301,17 @@ public class CataloguePreviewRelationIndex {
             }
         }
 
+        private boolean eligible(Node node, Set<String> selectedRoots) {
+            return node.architectureCandidate() && inScope(node.code(), selectedRoots)
+                    && catalogue.endpoints().get(node.code()).root().equals(node.taxonomyRoot())
+                    && (node.score() != null && Double.isFinite(node.score()) && node.score() > 0
+                        || "PREPARED_RELATION".equals(node.retrievalProvenance()));
+        }
+
         public List<Relationship> select(List<Node> rankedNodes, Set<String> selectedRoots) {
             Map<String, Node> candidates = new HashMap<>();
             for (var node : rankedNodes) {
-                var endpoint = catalogue.endpoints().get(node.code());
-                if (endpoint != null && endpoint.root().equals(node.taxonomyRoot()) && node.architectureCandidate()
-                        && (node.score() != null && Double.isFinite(node.score()) && node.score() > 0
-                            || "PREPARED_RELATION".equals(node.retrievalProvenance()))
-                        && binding.rootCodes().contains(endpoint.root())
-                        && (selectedRoots.isEmpty() || selectedRoots.contains(endpoint.root()))) {
-                    candidates.put(node.code(), node);
-                }
+                if (eligible(node, selectedRoots)) candidates.put(node.code(), node);
             }
             try (var ignored = AdmittedRelationRules.open(binding)) {
                 return candidates.keySet().stream().flatMap(code -> recorded(code, false))
