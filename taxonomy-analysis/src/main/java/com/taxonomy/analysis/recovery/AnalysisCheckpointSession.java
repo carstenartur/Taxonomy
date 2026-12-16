@@ -22,6 +22,9 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
             this(question, state, detail, true);
         }
     }
+    public record FunctionalAnswer(List<com.taxonomy.reformulation.Statement.SourceSpan> passages, String response, boolean requiresRetry) {
+        public FunctionalAnswer { passages = List.copyOf(passages); Objects.requireNonNull(response); }
+    }
     public interface Store {
         Checkpoint prepare(Question question);
         void finish(Question question, String state, LlmCallDetail detail);
@@ -38,6 +41,10 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         }
         default com.taxonomy.dto.RelationSearchReport previousRelations() { return null; }
         default com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return null; }
+        /** Distributed adapters retain their existing namespace-owned replay planning. */
+        default boolean skipRetainedFunctionalClarifications() { return true; }
+        default List<List<com.taxonomy.reformulation.Statement.SourceSpan>> pendingFunctionalPackets() { return List.of(); }
+        default List<FunctionalAnswer> functionalAnswers() { return List.of(); }
         default int sourceCohortSize() { return 0; }
         default com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return null; }
         /** Cumulative admitted relation calls; accepted answer replay does not spend again. */
@@ -52,13 +59,19 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
     private final AnalysisCheckpointSession previous;
     private final Store store;
     private final RelationSearchProtocol.Templates relationTemplates;
+    private final FunctionalProgress functionalProgress;
+    private static final class FunctionalProgress { com.taxonomy.dto.FunctionalDesign latest; }
     private boolean closed;
     public AnalysisCheckpointSession(Store store) {
         this(store, null);
     }
     AnalysisCheckpointSession(Store store, RelationSearchProtocol.Templates relationTemplates) {
+        this(store, relationTemplates, new FunctionalProgress());
+    }
+    private AnalysisCheckpointSession(Store store, RelationSearchProtocol.Templates relationTemplates, FunctionalProgress progress) {
         this.store = Objects.requireNonNull(store); previous = CURRENT.get(); CURRENT.set(this);
         this.relationTemplates = relationTemplates;
+        this.functionalProgress = progress;
     }
     public static boolean active() { return CURRENT.get() != null; }
     public static com.taxonomy.dto.RelationSearchReport previousRelations() {
@@ -68,7 +81,33 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
     /** A design completed by this same admitted operation before it ran out of relation budget. */
     public static com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() {
         var current = CURRENT.get();
-        return current == null ? null : current.store.previousFunctionalDesign();
+        return current == null ? null : current.latestFunctionalDesign();
+    }
+    private com.taxonomy.dto.FunctionalDesign latestFunctionalDesign() {
+        var saved = store.previousFunctionalDesign();
+        var latest = functionalProgress.latest;
+        return latest != null && latest.retains(saved) ? latest : saved;
+    }
+    /** Preserve validated progress for subsequent passes of this same admitted operation. */
+    public static void functionalDesign(com.taxonomy.dto.FunctionalDesign design) {
+        var current = CURRENT.get();
+        if (current == null || design == null) return;
+        var previous = current.latestFunctionalDesign();
+        if (previous != null && design.sourceSha256().equals(previous.sourceSha256()) && !design.retains(previous))
+            throw new IllegalArgumentException("Functional progress discarded accepted evidence");
+        current.functionalProgress.latest = design;
+    }
+    public static boolean skipRetainedFunctionalClarifications() {
+        var current = CURRENT.get();
+        return current == null || current.store.skipRetainedFunctionalClarifications();
+    }
+    public static List<List<com.taxonomy.reformulation.Statement.SourceSpan>> pendingFunctionalPackets() {
+        var current = CURRENT.get();
+        return current == null ? List.of() : current.store.pendingFunctionalPackets();
+    }
+    public static List<FunctionalAnswer> functionalAnswers() {
+        var current = CURRENT.get();
+        return current == null ? List.of() : current.store.functionalAnswers();
     }
     public static int relationCallsSpent() {
         var current = CURRENT.get();
@@ -114,16 +153,19 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
             }
             public com.taxonomy.dto.RelationSearchReport previousRelations() { return previousRelations.get(); }
             public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return delegate.previousFunctionalDesign(); }
+            public boolean skipRetainedFunctionalClarifications() { return delegate.skipRetainedFunctionalClarifications(); }
             public int sourceCohortSize() { return delegate.sourceCohortSize(); }
             public com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return delegate.relationBudget(); }
             public int relationCallsSpent() { return delegate.relationCallsSpent(); }
             public void beforeRelationCall(int maximum) { delegate.beforeRelationCall(maximum); }
+            public List<List<com.taxonomy.reformulation.Statement.SourceSpan>> pendingFunctionalPackets() { return delegate.pendingFunctionalPackets(); }
+            public List<FunctionalAnswer> functionalAnswers() { return delegate.functionalAnswers(); }
             public boolean supportsDerivedRelationEvidence() { return delegate.supportsDerivedRelationEvidence(); }
             public boolean hasRelationEvidence(Question question) { return delegate.hasRelationEvidence(question); }
             public boolean adoptRelationEvidence(Question parent, Question child, String parentDigest, LlmCallDetail detail) {
                 return delegate.adoptRelationEvidence(parent, child, parentDigest, detail);
             }
-        }, owner.relationTemplates);
+        }, owner.relationTemplates, owner.functionalProgress);
     }
     /** No provider request was made; the existing question remains ready for explicit continuation. */
     public static final class DeferredException extends RuntimeException {
@@ -131,6 +173,8 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         public DeferredException(String reason) { super(reason); }
     }
     public static boolean isRelationQuestion(String key) { return key != null && key.startsWith("R"); }
+    public static boolean isFunctionalQuestion(String key) { return key != null && key.startsWith("F"); }
+    public static boolean isNodeQuestion(String key) { return !isRelationQuestion(key) && !isFunctionalQuestion(key); }
 
     public static void supersedeEvidence(String kind, String provider, java.util.function.Predicate<Question> covered) {
         var current = CURRENT.get();
@@ -145,7 +189,8 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
 
     public static Question evidenceQuestion(String kind, String provider, List<String> nodes, String input) {
         // 252-bit namespace-separated identity fits the existing 64-character schema.
-        String key = "R" + digest(kind, provider, String.join("\n", nodes), input).substring(1);
+        String key = ("FUNCTIONAL_DESIGN".equals(kind) ? "F" : "R")
+                + digest(kind, provider, String.join("\n", nodes), input).substring(1);
         return new Question(key, digest(provider, input), provider, nodes, input);
     }
 
@@ -164,7 +209,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         return current == null || current.store.adoptRelationEvidence(parent, child, parentDigest, detail);
     }
 
-    /** Relation evidence uses the same scoped journal without fabricating node scores. */
+    /** Source and relation evidence use the same scoped journal without fabricating node scores. */
     public static LlmCallDetail evaluateEvidence(String kind, String provider, List<String> nodes,
                                                 String input, Supplier<LlmCallDetail> operation) {
         return evaluateEvidence(kind, provider, nodes, input, operation, () -> { });
@@ -201,8 +246,14 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
             ready.setError(deferred.getMessage()); current.store.finish(question, "READY", ready);
             throw deferred;
         } catch (AnalysisStoppedException stopped) {
+            var completed = stopped.completedCallEvidence();
+            if (isFunctionalQuestion(question.key()) && completed != null && Objects.equals(input, completed.getPrompt())
+                    && completed.getRawResponse() != null && !completed.getRawResponse().isBlank()) {
+                current.store.finish(question, evidenceState(completed), copy(completed));
+            }
             if (dispatch.definitelyUnsent() && (stopped.reason() == AnalysisStoppedException.Reason.MEMORY_PRESSURE
-                    || stopped.reason() == AnalysisStoppedException.Reason.TIME_LIMIT)) {
+                    || stopped.reason() == AnalysisStoppedException.Reason.TIME_LIMIT
+                    || stopped.reason() == AnalysisStoppedException.Reason.CALL_BUDGET)) {
                 var ready = new LlmCallDetail(); ready.setProvider(provider); ready.setScores(Map.of());
                 ready.setError(stopped.reason().name()); current.store.releaseUnsent(question, ready, dispatch.debited());
             }
@@ -210,24 +261,38 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         } catch (RuntimeException failed) {
             com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(failed);
             result = new LlmCallDetail(); result.setProvider(provider); result.setPrompt(input);
-            result.setScores(Map.of()); result.setError("RELATION_FAILURE: " + failed.getClass().getSimpleName());
+            result.setScores(Map.of()); result.setError((isFunctionalQuestion(question.key()) ? "FUNCTIONAL_DESIGN_FAILURE: " : "RELATION_FAILURE: ")
+                    + failed.getClass().getSimpleName());
         }
-        if (result.getError() != null && !result.getError().isBlank()
-                || result.getRawResponse() == null || result.getRawResponse().isBlank()) {
+        String state = evidenceState(result);
+        if (!"SUCCESS".equals(state)) {
             // A valid answer with a question may contain useful sibling decisions.
             // Preserve it for strict protocol replay, without marking it a success.
-            boolean clarification = result.getError() != null && result.getError().startsWith("RELATION_UNRESOLVED:")
-                    && result.getRawResponse() != null && !result.getRawResponse().isBlank();
             // A decomposed response is retained verbatim. Independently keyed corrective
             // questions own the failed entries; replay reconstructs the same validated siblings.
-            boolean decomposed = result.getError() != null && result.getError().startsWith("RELATION_DECOMPOSED:");
-            current.store.finish(question, decomposed ? "DECOMPOSED" : clarification ? "CLARIFICATION" : "UNASSESSED", copy(result));
-            current.store.checkActive(); // Storage/ownership failures remain blocking.
-            return clarification ? copy(result) : unassessed(result);
+            current.store.finish(question, state, copy(result));
+            try { current.store.checkActive(); } // Storage/ownership failures remain blocking.
+            catch (AnalysisStoppedException stopped) {
+                throw isFunctionalQuestion(question.key()) ? stopped.withCompletedCall(result) : stopped;
+            }
+            return "CLARIFICATION".equals(state) ? copy(result) : unassessed(result);
         }
         current.store.finish(question, "SUCCESS", copy(result));
-        current.store.checkActive();
+        try { current.store.checkActive(); }
+        catch (AnalysisStoppedException stopped) {
+            throw isFunctionalQuestion(question.key()) ? stopped.withCompletedCall(result) : stopped;
+        }
         return copy(result);
+    }
+
+    private static String evidenceState(LlmCallDetail result) {
+        String error = result.getError();
+        boolean response = result.getRawResponse() != null && !result.getRawResponse().isBlank();
+        if ((error == null || error.isBlank()) && response) return "SUCCESS";
+        if (error != null && error.startsWith("RELATION_DECOMPOSED:")) return "DECOMPOSED";
+        if (response && error != null && (error.startsWith("RELATION_UNRESOLVED:")
+                || error.startsWith("FUNCTIONAL_DESIGN_UNRESOLVED:"))) return "CLARIFICATION";
+        return "UNASSESSED";
     }
     public static void checkpoint() {
         var current = CURRENT.get();
@@ -332,7 +397,8 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         }
         if (!"ATTEMPT".equals(checkpoint.state())) throw paused();
         LlmCallDetail result;
-        try {
+        var dispatch = new RelationCallDispatch();
+        try (dispatch) {
             var ownedQuestion = question;
             result = Objects.requireNonNull(operation.apply(checkpoint.detail(), pending -> {
                 current.store.checkActive();
@@ -349,6 +415,10 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
                     && completed.getScores() != null
                     && completed.getScores().keySet().equals(new HashSet<>(offered))) {
                 current.store.finish(question, "SUCCESS", copy(completed));
+            }
+            if (dispatch.definitelyUnsent() && stopped.reason() == AnalysisStoppedException.Reason.CALL_BUDGET) {
+                var ready = new LlmCallDetail(); ready.setProvider(provider); ready.setScores(Map.of());
+                ready.setError(stopped.reason().name()); current.store.releaseUnsent(question, ready, false);
             }
             throw stopped;
         } catch (RuntimeException failure) {

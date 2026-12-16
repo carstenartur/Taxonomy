@@ -23,6 +23,7 @@ import com.taxonomy.portfolio.dto.PortfolioDtos.UpdateProjectRequest;
 import com.taxonomy.portfolio.dto.PortfolioDtos.UpdateRequirementRequest;
 import com.taxonomy.portfolio.model.ArchitectureProject;
 import com.taxonomy.portfolio.model.PortfolioTypes.Criticality;
+import com.taxonomy.portfolio.model.PortfolioTypes.MappingOrigin;
 import com.taxonomy.portfolio.model.PortfolioTypes.ProjectStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.RequirementStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.RequirementType;
@@ -511,13 +512,17 @@ public class PortfolioGitService {
 
                 for (CurrentPortfolioElementMappingRow mapping : mappingsByRequirement
                         .getOrDefault(requirement.getId(), List.of())) {
+                    // A fragment supplies review candidates, never a measured or automatically adopted mapping.
+                    boolean fragment = mapping.mappingOrigin() == MappingOrigin.FRAGMENT_PROPOSAL;
+                    if (fragment && mapping.reviewStatus() != ReviewStatus.CONFIRMED
+                            && mapping.reviewStatus() != ReviewStatus.REJECTED) continue;
                     result.add(block("mapping",
                             List.of(canonicalId, "->", mapping.nodeCode()), properties(
-                                    "score", com.taxonomy.dto.AnalysisPercentages.canonical(mapping.directScore()),
+                                    "score", fragment ? null : com.taxonomy.dto.AnalysisPercentages.canonical(mapping.directScore()),
                                     "source", mapping.snapshotId(),
                                     MANAGED_PROPERTY, "true",
-                                    "x-relevance", Double.toString(mapping.relevance()),
-                                    "x-confidence", Double.toString(mapping.confidence()),
+                                    "x-relevance", fragment ? null : Double.toString(mapping.relevance()),
+                                    "x-confidence", fragment ? null : Double.toString(mapping.confidence()),
                                     "x-origin", name(mapping.mappingOrigin()),
                                     "x-review-status", name(mapping.reviewStatus()),
                                     "x-action-status", name(mapping.actionStatus()),

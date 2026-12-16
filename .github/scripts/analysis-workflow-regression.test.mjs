@@ -1,3 +1,4 @@
+import {readAnalysisModules, runAnalysisModules, scoringModules} from './analysis-module-fixture.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -384,8 +385,7 @@ const sessionDraftSource = await readFile(new URL(
 // Controlled timers make completion before the 300 ms stale check deterministic.
 const sessionProjectsSource = await readFile(new URL(
   '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-session-projects.js', import.meta.url), 'utf8');
-const scoringSource = await readFile(new URL(
-  '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js', import.meta.url), 'utf8');
+const scoringScripts = readAnalysisModules(scoringModules);
 
 function createStatusHarness({ session = false, observers = false, draftResponse = null } = {}) {
   class Element {
@@ -493,7 +493,7 @@ function createStatusHarness({ session = false, observers = false, draftResponse
     elements, state, window,
     edit(value) { elements.businessText.value = value; elements.businessText.dispatch('input'); },
     rejectPreflight() {
-      vm.runInContext(scoringSource, sandbox, { filename: 'taxonomy-scoring.js' });
+      runAnalysisModules(scoringScripts, sandbox);
       window.TaxonomyScoring.runAnalysis();
     },
     notifyStatusMutation() {

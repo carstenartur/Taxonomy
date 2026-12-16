@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 /** Shared SVG renderer acceptance using the packaged D3 dependency, with no API/provider calls. */
 import {installBrowserApiFixture} from './canonical-browser-fixture.mjs';
+import { impactScripts, loadViewScripts } from './architecture-view-fixture.mjs';
 import { architectureLensMarkup } from './architecture-lens-fixture.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -108,7 +109,7 @@ for (const explorer of [false, true]) for (const forcedColors of ['none', 'activ
             await page.addScriptTag({ path: path.join(resources, 'static/js/taxonomy-i18n.js') });
             await page.evaluate(() => TaxonomyI18n.ready());
             await page.addScriptTag({ path: path.join(resources, 'static/js/shared/responsibility-display.js') });
-            await page.addScriptTag({ path: path.join(resources, 'static/js/shared/taxonomy-impact-map.js') });
+            await loadViewScripts(page, resources, impactScripts);
             await page.evaluate(query => {
                 document.getElementById('editorGraph').hidden = true;
                 const nodes = [
@@ -152,8 +153,8 @@ for (const explorer of [false, true]) for (const forcedColors of ['none', 'activ
     });
 }
 async function mountAnalysis(page) {
+    await loadViewScripts(page, resources, impactScripts);
     await page.evaluate(() => { window.diagramSelections=[];document.addEventListener('taxonomy:architecture-selection',event=>diagramSelections.push(event.detail));window.TaxonomyGraph = { selectNode(id) { window.selectedAnalysis = id; } }; });
-    await page.addScriptTag({ path: path.join(resources, 'static/js/shared/taxonomy-impact-map.js') });
     await page.evaluate(() => {
         window.mapState = TaxonomyImpactMap.render(document.getElementById('map'), [
             { nodeCode: 'A', title: 'Capability evidence', taxonomySheet: 'CP', relevance: 0.9, hopDistance: 0 },

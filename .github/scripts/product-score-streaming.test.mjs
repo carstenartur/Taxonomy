@@ -1,12 +1,13 @@
+import {readAnalysisModules} from './analysis-module-fixture.mjs';
+import {scoringScripts} from './architecture-view-fixture.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = await readFile(new URL(
-  '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js',
-  import.meta.url), 'utf8');
+const scoringModules = readAnalysisModules(scoringScripts);
+const source = scoringModules.get('core/taxonomy-score-state.js');
 const promptDisplaySource = await readFile(new URL(
   '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-prompt-display.js',
   import.meta.url), 'utf8');
@@ -29,7 +30,7 @@ const family = 'IP-2072';
 const hint = { nodeCode: product, kind: 'PRODUCT_SUITABILITY', parentCode: family, rawScore: 80 };
 
 test('streaming reconciliation does not require Object.hasOwn browser support', () => {
-  assert.doesNotMatch(source, /\bObject\.hasOwn\s*\(/);
+  for (const script of scoringModules.values()) assert.doesNotMatch(script, /\bObject\.hasOwn\s*\(/);
   assert.match(source, /Object\.prototype\.hasOwnProperty\.call\(S\.currentRawScores, code\)/);
   assert.match(source, /Object\.prototype\.hasOwnProperty\.call\(rawScores, detail\.parentCode\)/);
 });
@@ -150,7 +151,7 @@ function harness(locale = 'en') {
   browse.refreshContainerSummaries = window.TaxonomyBrowse.refreshContainerSummaries;
   window.TaxonomyBrowse = browse;
   vm.runInContext(promptDisplaySource, context);
-  vm.runInContext(source, context);
+  for (const [filename, script] of scoringModules) vm.runInContext(script, context, {filename});
   vm.runInContext(viewsSource, context);
   window.TaxonomyScoring.runStreamingAnalysis();
   return {
@@ -299,8 +300,20 @@ test('the progress result bridge replaces preview claims and identifies the full
     CR: [{requirementQuote: 'A requirement', evidenceStatus: 'SUPPORTED', contributionType: 'PROVIDES'}]
   }};
   progress.complete(final);
-  assert.deepEqual(h.state.currentNodeAssessments, final.nodeAssessments);
+  assert.deepEqual({...h.state.currentNodeAssessments}, final.nodeAssessments);
   assert.equal(progress.finished[3], final, 'only the accepted canonical result can clear its bounded-progress notice');
+});
+
+test('Summary distinguishes fragment suggestions from scored elements and accepted relationships', () => {
+  const h = summaryHarness();
+  const origin = 'FRAGMENT_PROPOSAL';
+  Object.assign(h.view.includedElements.find(el => el.nodeCode === family), {origin, presenceReason: 'Check the tenant.'});
+  h.view.includedRelationships.find(rel => rel.sourceCode === family).origin = origin;
+  h.render();
+  assert.match(h.container.innerHTML, /\[node\.origin\.fragment\.proposal\]/);
+  assert.match(h.container.innerHTML, /HIERARCHY · relation\.origin\.fragment\.proposal/);
+  h.select(family);
+  assert.ok(h.details().children.some(child => child.textContent === 'Check the tenant.'));
 });
 
 test('Summary intentional selection updates Graph Explorer without replaying selection on render', () => {
@@ -879,7 +892,7 @@ function interactiveHarness(response) {
     fetch: async () => ({ ok: true, json: async () => response })
   });
   canonicalFixture.install(context, ['api/analysis-api.js']);
-  vm.runInContext(source, context);
+  for (const [filename, script] of scoringModules) vm.runInContext(script, context, {filename});
   Object.assign(window.TaxonomyScoring, scoring);
   vm.runInContext(browseSource.replace('renderView: renderView,',
     'evaluateNodeChildren: evaluateNodeChildren, renderView: renderView,'), context);
@@ -1062,4 +1075,81 @@ test('a tiny positive score remains visible without a false zero label', () => {
   assert.ok(h.badge(family));
   assert.notEqual(h.badge(family).textContent, '0%');
   assert.notEqual(h.api.describeScore(family, 1e-10).label, '0%');
+});
+
+// Run the state boundary without a document, translation bundle or network adapter.
+function isolatedScoreState() {
+  const window = {};
+  vm.runInNewContext(source, {window});
+  return window.TaxonomyScoreState;
+}
+
+test('independent live and restored instances may share an immutable provider response', () => {
+  const scoring = isolatedScoreState();
+  const live = {}, returned = {};
+  const request = {businessText:'Analyse', provider:'custom', operationId:'op-2', recovery:{id:'journal'}};
+  const result = {
+    rawScores:Object.freeze({[family]:40, [product]:80}),
+    effectiveScores:Object.freeze({[family]:40, [product]:32}),
+    scoreDetails:Object.freeze({[product]:hint}), reasons:Object.freeze({[family]:'Source'}),
+    analysisLanguage:'de', analysisDurationMillis:127, status:'SUCCESS'
+  };
+  const editor = scoring.create(live);
+  editor.acceptResult(result, request);
+  scoring.acceptResult(returned, result, request);
+  assert.deepEqual(returned, live);
+  assert.equal(returned.analysisRecovery, request.recovery);
+  assert.equal(returned.analysisOperationId, 'op-2');
+  editor.applyBatch({rawScores:{[family]:60}, reasons:{[family]:'New input'}});
+  assert.equal(live.currentScores[product], 48);
+  assert.equal(returned.currentScores[product], 32);
+  assert.equal(returned.currentReasons[family], 'Source');
+  assert.equal(result.rawScores[family], 40);
+});
+
+test('a rejected product calculation leaves previous scores, language and explanations intact', () => {
+  const state = {};
+  const scores = isolatedScoreState().create(state);
+  scores.begin();
+  scores.applyBatch({rawScores:{[family]:60, [product]:80}, scoreDetails:{[product]:hint},
+    analysisLanguage:'de', reasons:{[family]:'Begründung'}});
+  const before = JSON.stringify(state);
+  for (const invalid of [null, '75', -1, 120, Number.MIN_VALUE]) {
+    assert.throws(() => scores.applyBatch({rawScores:{[family]:invalid, [product]:0.01},
+      analysisLanguage:'en', reasons:{[family]:'Invalid update'}}), /percentage/);
+    assert.equal(JSON.stringify(state), before);
+  }
+  scores.applyBatch({rawScores:{[family]:30, [product]:90}});
+  assert.equal(state.currentScores[product], 27, 'the same batch may replace family and product together');
+});
+
+test('only an explicitly managed reset keeps its journal and no reset retains old analysis evidence', () => {
+  const state = {analysisRecovery:{id:'refinement'}, recoveryContext:{workspaceId:'W'},
+    currentModelBinding:{id:'A'}, currentArchView:{nodes:[]}, currentCopilot:{},
+    currentReasons:{old:'reason'}, currentDiscrepancies:['obsolete'], analysisOperationId:'old'};
+  const scores = isolatedScoreState().create(state);
+  scores.begin({keepRecovery:true});
+  assert.equal(state.analysisRecovery.id, 'refinement');
+  assert.equal(state.recoveryContext.workspaceId, 'W');
+  assert.equal(state.analysisOperationId, null);
+  assert.equal(state.currentModelBinding, null);
+  assert.equal(state.currentArchView, null);
+  assert.equal(state.currentCopilot, null);
+  assert.deepEqual(Object.keys(state.currentReasons), []);
+  assert.equal(state.currentDiscrepancies.length, 0);
+  scores.begin({interactive:true, businessText:'B'});
+  assert.equal(state.recoveryContext, null);
+  assert.equal(state.analysisRecovery, null);
+  assert.equal(state.lastAnalyzedText, 'B');
+});
+
+test('a complete snapshot redraws removed scores while an extension keeps unrelated nodes', () => {
+  const state = {taxonomyData:[{code:'a'}, {code:'b'}]};
+  const scores = isolatedScoreState().create(state);
+  scores.begin();
+  scores.projectProgress({rawScores:{a:42}}, false);
+  assert.deepEqual([...scores.projectProgress({rawScores:{b:61}}, true)], ['b']);
+  assert.equal(state.currentScores.a, 42);
+  assert.deepEqual([...scores.projectProgress({rawScores:{b:61}}, false)], ['a']);
+  assert.deepEqual(Object.keys(state.currentScores), ['b']);
 });

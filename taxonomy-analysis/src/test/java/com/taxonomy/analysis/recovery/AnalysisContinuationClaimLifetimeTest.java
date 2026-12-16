@@ -54,6 +54,83 @@ class AnalysisContinuationClaimLifetimeTest {
 
     @AfterAll static void closeDatabase() { if (factory != null) factory.close(); }
 
+    @Test void lastInteractiveStartWinsAcrossSessionsEvenIfAnOlderWorkerFinishesLater() {
+        var scope = new WorkspaceContext("alice", "personal", "draft", "repo");
+        String firstOperation = UUID.randomUUID().toString();
+        var first = transaction(em -> store(em, 600L).beginInteractive(
+                request(UUID.randomUUID().toString()), scope, "a".repeat(64), List.of(), false, firstOperation));
+        var distributed = transaction(em -> store(em, 600L).read(first.id(), scope));
+        assertThat(distributed.progressOperationId()).isEqualTo(firstOperation);
+        updateClaim(first, row -> row.interactiveStartedAt = 1L);
+        String secondOperation = UUID.randomUUID().toString();
+        var second = transaction(em -> store(em, 600L).beginInteractive(
+                request(UUID.randomUUID().toString()), scope, "b".repeat(64), List.of(), true, secondOperation));
+        var result = new AnalysisResult();
+        result.setStatus("SUCCESS");
+        transaction(em -> store(em, 600L).complete(first, result, List.of()));
+        // Later local claims from portfolio work or integrations cannot replace the UI run.
+        transaction(em -> store(em, 600L).beginLocal(
+                request(UUID.randomUUID().toString()), scope, "c".repeat(64), List.of()));
+        var before = transaction(em -> em.find(AnalysisContinuationRun.class, second.id()));
+        var latest = transaction(em -> store(em, 600L).latestInteractive(scope, null)).orElseThrow();
+        assertThat(latest.recovery().id()).isEqualTo(second.id());
+        assertThat(latest.recovery().state()).isEqualTo("RUNNING");
+        assertThat(latest.progressOperationId()).isEqualTo(secondOperation);
+        assertThat(latest.result()).isNull();
+        var poll = transaction(em -> store(em, 600L).observe(second.id(), scope));
+        assertThat(poll.progressOperationId()).isEqualTo(secondOperation);
+        assertThat(poll.result()).isNull();
+        assertThat(transaction(em -> store(em, 600L).read(second.id(), scope)).result()).isNotNull();
+        var after = transaction(em -> em.find(AnalysisContinuationRun.class, second.id()));
+        assertThat(after.version).isEqualTo(before.version);
+        assertThat(after.claimToken).isEqualTo(before.claimToken);
+        assertThat(after.localLeaseUntil).isEqualTo(before.localLeaseUntil);
+        var atReset = transaction(em -> store(em, 600L).latestInteractive(scope, before.interactiveStartedAt));
+        assertThat(atReset).isEmpty();
+        var afterReset = transaction(em -> store(em, 600L).latestInteractive(scope, before.interactiveStartedAt - 1));
+        assertThat(afterReset.orElseThrow().recovery().id()).isEqualTo(second.id());
+        for (var other : List.of(
+                new WorkspaceContext("bob", "personal", "draft", "repo"),
+                new WorkspaceContext("alice", "other", "draft", "repo"),
+                new WorkspaceContext("alice", "personal", "main", "repo"),
+                new WorkspaceContext("alice", "personal", "draft", "other"))) {
+            var foreign = transaction(em -> store(em, 600L).latestInteractive(other, null));
+            assertThat(foreign).isEmpty();
+        }
+        transaction(em -> store(em, 600L).complete(second, result, List.of()));
+        var completed = transaction(em -> store(em, 600L).latestInteractive(scope, null)).orElseThrow();
+        assertThat(completed.recovery().id()).isEqualTo(second.id());
+        assertThat(completed.progressOperationId()).isNull();
+        assertThat(completed.result()).isNotNull();
+        assertThat(transaction(em -> store(em, 600L).observe(second.id(), scope)).result()).isNotNull();
+        assertThat(completed.recovery().state()).isEqualTo("COMPLETED");
+    }
+
+    @Test void onlyAnAcceptedDecisionReplacesTheLiveOperationAndPollingStillExpiresClaims() {
+        var scope = new WorkspaceContext("alice", "personal", "retry", "repo");
+        String operation = UUID.randomUUID().toString();
+        String id = UUID.randomUUID().toString();
+        String hash = "d".repeat(64);
+        var first = transaction(em -> store(em, 600L).beginInteractive(request(id), scope, hash, List.of(), true, operation));
+        assertConflict(() -> transaction(em -> store(em, 600L).beginInteractive(
+                request(id), scope, hash, List.of(), true, UUID.randomUUID().toString())));
+        assertThat(transaction(em -> store(em, 600L).observe(id, scope)).progressOperationId()).isEqualTo(operation);
+
+        updateClaim(first, row -> row.localLeaseUntil = 1L);
+        var stopped = transaction(em -> store(em, 600L).observe(id, scope));
+        assertThat(stopped.recovery().state()).isEqualTo("STOPPED");
+        assertThat(stopped.progressOperationId()).isNull();
+        assertThat(stopped.result()).isNotNull();
+
+        var next = request(id);
+        next.setContinuationAction("CONTINUE");
+        next.setContinuationVersion(stopped.recovery().version());
+        String nextOperation = UUID.randomUUID().toString();
+        transaction(em -> store(em, 600L).beginInteractive(next, scope, hash, List.of(), true, nextOperation));
+        var resumed = transaction(em -> store(em, 600L).latestInteractive(scope, null)).orElseThrow();
+        assertThat(resumed.progressOperationId()).isEqualTo(nextOperation);
+    }
+
     @Test void configuredThreeHourRunCanKeepScoringAndCountingRelationsBeyondThirtyFiveMinutes() {
         var claim = begin(10_800L);
         var first = question("first");

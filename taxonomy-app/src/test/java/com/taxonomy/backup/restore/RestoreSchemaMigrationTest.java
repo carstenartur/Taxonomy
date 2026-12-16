@@ -44,7 +44,11 @@ class RestoreSchemaMigrationTest {
         for (String table : List.of("scoped_requirement_coverage", "requirement_coverage", "branch_graph_vector_generation", "source_artifact", "source_version", "source_fragment", "user_workspace", "app_user", "app_principal", "principal_binding", "backup_capability_grant", "git_packs", "workspace_git_reflog_provenance", "workspace_publication_operation", "workspace_publication_decision", "analysis_cluster_call", "analysis_cluster_attempt", "inventory_comparison", "inventory_assertion", "inventory_observation", "inventory_review", "inventory_mapping", "interop_file"))
             assertThat(rows.queryForObject("select count(*) from " + table, Long.class)).as(table).isZero();
         assertThat(rows.queryForObject("select count(*) from principal_installation", Long.class)).isEqualTo(1);
-        assertThat(rows.queryForObject("select count(*) from \"restore_business_schema_history\" where \"success\"=true", Long.class)).isEqualTo(41);
+        assertThat(rows.queryForObject("select count(*) from \"restore_business_schema_history\" where \"success\"=true", Long.class)).isEqualTo(43);
+        assertThat(rows.queryForObject("""
+                select check_clause from information_schema.check_constraints
+                where constraint_schema='PUBLIC' and constraint_name='CK_REQ_ELEMENT_MAPPING_ORIGIN'
+                """, String.class)).contains("'FRAGMENT_PROPOSAL'", "'DIRECT'", "'GAP_PROPOSAL'", "'MANUAL'");
         for (String table : List.of("branch_adoption_rule", "branch_adoption_event", "repository_ref_rule"))
             assertThat(rows.queryForObject("select count(*) from " + table, Long.class)).as(table).isZero();
         assertFileExportSchema(target);
@@ -95,6 +99,12 @@ class RestoreSchemaMigrationTest {
 
         assertThat(rows.queryForMap(authority)).isEqualTo(before);
         assertThat(rows.queryForObject("select local_lease_until from analysis_continuation where id='legacy-journal'", Long.class)).isNull();
+
+        migrateBusinessSchema(target, "43");
+
+        assertThat(rows.queryForMap(authority)).isEqualTo(before);
+        assertThat(rows.queryForObject("select interactive_started_at from analysis_continuation where id='legacy-journal'", Long.class)).isNull();
+        assertThat(rows.queryForObject("select interactive_operation_id from analysis_continuation where id='legacy-journal'", String.class)).isNull();
     }
 
     @Test void membershipPrincipalMigrationPreservesTheExistingGenerationWithoutInferringItsActors() {

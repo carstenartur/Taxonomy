@@ -68,7 +68,7 @@ public final class ArchiMateExchangeCodec {
                     "The source relationship has no declared canonical mapping; no Association fallback is applied"));
             else extensions.put("canonicalType", mapped);
             for (String attribute : List.of("accessType", "isDirected", "influenceStrength")) if (element.hasAttribute(attribute)) extensions.put(attribute, element.getAttribute(attribute));
-            boolean reverse = reversedEndpoints(workbenchProfile, workbenchType, mapped, type);
+            boolean reverse = reversedEndpoints(workbenchProfile, workbenchType, mapped, type, extensions.get(ArchiMateEndpointOrder.RELATION_PROFILE));
             String source = required(element, "source");
             String target = required(element, "target");
             relations.add(new Relation(id, type, reverse ? target : source, reverse ? source : target, properties, extensions));
@@ -140,7 +140,8 @@ public final class ArchiMateExchangeCodec {
             String workbenchType = propertyValue(node, propertyNames, "taxonomy.type");
             String canonicalType = relation.extensions().getOrDefault("taxonomy:RelationType",
                     relation.extensions().getOrDefault("canonicalType", workbenchType));
-            if (reversedEndpoints(workbenchProfile, workbenchType, canonicalType, relation.type())) {
+            if (reversedEndpoints(workbenchProfile, workbenchType, canonicalType, relation.type(),
+                    relation.extensions().get(ArchiMateEndpointOrder.RELATION_PROFILE))) {
                 node.setAttribute("source", relation.target());
                 node.setAttribute("target", relation.source());
             }
@@ -319,12 +320,18 @@ public final class ArchiMateExchangeCodec {
         return null;
     }
 
-    // Only the workbench's declared native projection can invert a relationship.
+    // Only an explicitly recorded native projection can invert a relationship.
     // The generic codec keeps source XML and diagram evidence in native order.
-    private static boolean reversedEndpoints(String profile, String workbenchType, String canonicalType, String nativeType) {
-        if (workbenchType == null) return false;
+    private static boolean reversedEndpoints(String profile, String workbenchType, String canonicalType, String nativeType,
+                                             String relationProfile) {
+        if (relationProfile != null && (!ArchiMateEndpointOrder.PROFILE_V4.equals(relationProfile)
+                || !("USES".equals(canonicalType) || "DEPENDS_ON".equals(canonicalType)) || !"Serving".equals(nativeType)))
+            throw invalid("RELATION_DIRECTION_CONFLICT", "The recorded dependency endpoint profile does not match this relationship");
+        if (workbenchType == null) return relationProfile != null
+                && ArchiMateEndpointOrder.reversed(relationProfile, canonicalType, nativeType);
         boolean reversed = ArchiMateEndpointOrder.reversed(profile, workbenchType, nativeType);
-        if (reversed != ArchiMateEndpointOrder.reversed(profile, canonicalType, nativeType)) {
+        if (reversed != ArchiMateEndpointOrder.reversed(profile, canonicalType, nativeType)
+                || relationProfile != null && reversed != ArchiMateEndpointOrder.reversed(relationProfile, canonicalType, nativeType)) {
             throw invalid("RELATION_DIRECTION_CONFLICT", "Conflicting Taxonomy relationship properties imply different endpoints");
         }
         return reversed;

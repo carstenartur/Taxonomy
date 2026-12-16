@@ -9,6 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { graphScripts } from './architecture-view-fixture.mjs';
 import { chromium } from 'playwright';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -266,7 +267,7 @@ test('FLOOD-001 renders readable cards and preserves directed evidence across th
         const treeBefore = await workingTree();
         const {provenance, workloads} = await loadScenario();
         const cssFiles = ['taxonomy.css', 'shared/architecture-diagram.css', 'taxonomy-impact-map.css'];
-        const jsFiles = ['core/taxonomy-preview-model.js', 'shared/architecture-diagram.js', 'shared/taxonomy-impact-map.js'];
+        const jsFiles = ['core/taxonomy-preview-model.js', ...graphScripts];
         const files = [...cssFiles.map(file => `static/css/${file}`), ...jsFiles.map(file => `static/js/${file}`)];
         const contents = await Promise.all(files.map(file => readFile(path.join(resources, file), 'utf8')));
         const d3 = process.env.TAXONOMY_TEST_D3_SCRIPT ? await readFile(process.env.TAXONOMY_TEST_D3_SCRIPT, 'utf8') : webjar('d3', '7.9.2', 'd3.min.js');

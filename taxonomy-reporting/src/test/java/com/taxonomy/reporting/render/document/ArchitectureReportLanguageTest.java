@@ -39,6 +39,37 @@ class ArchitectureReportLanguageTest {
         assertThat(accounting.getTitle()).isEqualTo("Accounting");
     }
 
+    @Test void isolatedLocalProposalRemainsIdentifiableInWordAndTextWithoutAnyScore() throws Exception {
+        var report = new ArchitectureReport();
+        report.setBusinessText("Emergency workplace");
+        var view = new RequirementArchitectureView();
+        var proposal = new RequirementElementView();
+        proposal.setNodeCode("CR-1002");
+        proposal.setTitle("Storage");
+        proposal.retainCatalogueTitles("Storage", "Speicher");
+        proposal.setOrigin(NodeOrigin.FRAGMENT_PROPOSAL);
+        proposal.setIncludedBecause("Local match");
+        view.setIncludedElements(List.of(proposal));
+        report.setArchitectureView(view);
+        var graph = new com.taxonomy.export.DiagramProjectionService().projectRaw(view, "Review");
+        var scene = new com.taxonomy.export.LayeredDiagramLayoutService().layout(graph);
+        com.taxonomy.reporting.api.document.ArchitectureEvidence.validateEvidence(graph, scene);
+        var analysis = new AnalysisResult();
+        analysis.setArchitectureView(view);
+        assertThat(com.taxonomy.export.AnalysisDiagramSource.from(analysis).germanTitles())
+                .containsEntry("CR-1002", "Bausteinvorschlag · Speicher");
+        var text = new ArchitectureReportTextRenderer();
+        try (var word = new XWPFDocument(new ByteArrayInputStream(new ArchitectureReportDocxRenderer().render(report, "de")));
+             var extractor = new XWPFWordExtractor(word)) {
+            for (var output : List.of(text.renderMarkdown(report, "de"), extractor.getText())) {
+                assertThat(output).contains("Bausteinvorschlag · Speicher", "Nicht bewertet", "Local match")
+                        .doesNotContain("KI-Vorschlag", "Konfidenz: 0");
+            }
+        }
+        assertThat(text.renderMarkdown(report, "en")).contains("Fragment proposal · Storage", "Not evaluated");
+        assertThat(proposal.getTitle()).isEqualTo("Storage");
+    }
+
     @Test void retainedModelAndCatalogueAreReadableInEveryDeliveredDocument() throws Exception {
         var report = new ArchitectureReport();
         report.setBusinessText("Museum catalogue");

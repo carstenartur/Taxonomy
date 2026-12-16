@@ -140,7 +140,7 @@ public final class ArchitectureFigureRenderer {
                 float x = (float) node.x() + 10;
                 float titleY = (float) node.y() + 47;
                 int textWidth = (int) node.width() - 20;
-                String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), labels.german());
+                String title = com.taxonomy.export.DiagramPresentation.nodeLabel(node, labels.german());
                 if (assignment == null) {
                     drawNodeTitle(g, node, title, x, textWidth);
                 } else {

@@ -78,16 +78,13 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
         try (var catalogue = snapshots.bind(DurableClusterAnalysisExecution.source(context), required, roots);
              var profile = AdmittedRelationRules.open(command.modelBinding())) {
             if (result.getTree() == null || result.getTree().isEmpty()) {
-                result.setTree(snapshotProjectionTree(roots, result));
+                result.setTree(snapshotProjectionTree(roots, result, command.candidateCohort()));
             }
             captureAliases(result.getTree(), roots);
-            view = result.getRelationSearchReport() != null
-                    ? PartialArchitectureProjection.completeEvidence(result,
-                            navigationContext -> architecture.buildFromEvidence(result.getScores(),
-                                    result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext,
-                                    command.businessText()),
-                            maxNodes)
-                    : PartialArchitectureProjection.complete(result, scoredView(command, result), maxNodes);
+            view = PartialArchitectureProjection.project(result, command,
+                    navigationContext -> result.getRelationSearchReport() == null ? scoredView(command, result)
+                            : architecture.buildFromEvidence(result.getScores(), result.getScoreDetails(), maxNodes,
+                                    result.getRelationSearchReport(), navigationContext, command.businessText()));
             metadata.applyTo(view);
             view.setAnalysisCoverage(result.getAnalysisCoverage());
             view.setAnalysisStatus(result.getStatus());
@@ -110,14 +107,14 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
         result.setCopilot(copilot.analyze(result, command.businessText()));
         if (functionalDesign != null && command.includeArchitectureView()) {
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
-            functionalDesign.completeBound(command, result);
+            functionalDesign.retain(command, result);
         }
         // The store rechecks authority, FINALIZING state and cancellation under its short lock.
         store.finalizeResult(context, result);
     }
 
     private static List<TaxonomyNodeDto> snapshotProjectionTree(
-            List<RootCatalogueSnapshot> roots, AnalysisResult result) {
+            List<RootCatalogueSnapshot> roots, AnalysisResult result, com.taxonomy.dto.CandidateCohort cohort) {
         var recorded = new java.util.LinkedHashMap<String, RootCatalogueSnapshot.Node>();
         boolean limited = false;
         for (var root : roots) {
@@ -138,6 +135,13 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             for (var edge : report.result().edges()) {
                 if (edge.contribution() != null) evidenceCodes.add(edge.contribution().source().id());
                 if (edge.target() != null) evidenceCodes.add(edge.target().id());
+            }
+        }
+        if (cohort != null && cohort.retrievalPlan() != null) {
+            for (var fragment : cohort.retrievalPlan().architectureFragments()) {
+                if (!fragment.supportsTechnicalProposals()
+                        || fragment.status() != com.taxonomy.dto.ArchitectureFragmentMatch.Status.SUGGESTED) continue;
+                for (var candidate : fragment.candidates()) evidenceCodes.add(candidate.code());
             }
         }
         var selected = new java.util.LinkedHashMap<String, RootCatalogueSnapshot.Node>();

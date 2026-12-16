@@ -269,7 +269,7 @@
             var graphDiv = document.getElementById('graphViewGraph');
             var sequence = resultSequence;
             viewer = window.TaxonomyImpactMap.render(graphDiv, explorerNodes(nodes, originCode), edges, {
-                explorer:true, originCode:originCode, active:isGraphPageVisible(),
+                profile:'explorer', originCode:originCode, active:isGraphPageVisible(),
                 onUseAsOrigin:function (code) { if (isCurrentResult(sequence)) setQueryOrigin(code); }
             });
             diagramVisible = Boolean(viewer);

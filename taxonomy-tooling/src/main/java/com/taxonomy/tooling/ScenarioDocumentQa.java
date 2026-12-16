@@ -42,9 +42,12 @@ final class ScenarioDocumentQa {
     // Canonical, key-sorted JSON of the exact captured PARTIAL designs from CI runs 49204554086
     // and 49222137320: six steps, no transfers, three gaps and two unassessed source passages.
     // The latter adds six explicit MODEL origins; all other wording and source evidence is identical.
+    // Production playback on 034e032 adds only two source-bound clarifications to the latter.
+    // Native template-backed replay retains every prior field and measures 170/60 Word pages.
     private static final Set<String> COMPLETE_FLOOD_FUNCTIONAL_DESIGN_HASHES = Set.of(
             "c34af3b894e60d0707d83d172c74f15aad2d409955cc7dd2a5e532aa6df80b38",
-            "06f041143ba131f6098fb8428b2ba844c9df25e99d8e6f90ba500ef9ba7ea04b");
+            "06f041143ba131f6098fb8428b2ba844c9df25e99d8e6f90ba500ef9ba7ea04b",
+            "b62b8f26efa1e4fa3664be1d27ed8a12af01152b054a71acf236b6bc0ee8639d");
 
     static PageProfile pageProfile(Map<?, ?> run, Map<?, ?> decision, Map<?, ?> architecture) {
         if (!"flood-information-v1".equals(run.get("scenario"))
@@ -378,6 +381,7 @@ final class ScenarioDocumentQa {
             case "TAXONOMY_SEED" -> "Catalogue seed";
             case "PROPAGATED_TRACE" -> "Propagated trace";
             case "IMPACT_DERIVED" -> "Derived impact";
+            case "FRAGMENT_PROPOSAL" -> "Fragment proposal";
             case "LLM_SUPPORTED", "SUGGESTED_CANDIDATE" -> "AI-proposed";
             default -> throw new IllegalArgumentException("Unknown relationship origin: " + origin);
         };
@@ -538,6 +542,13 @@ final class ScenarioDocumentQa {
         for (Object gap : array(design.get("gaps"))) if (gap instanceof String text && !text.isBlank()) expected.add(text);
         for (Object source : array(design.get("unassessedSources")))
             addRecordedFields(expected, object(source), List.of("exactText"));
+        if (design.get("clarifications") instanceof List<?> clarifications) {
+            for (Object item : clarifications) {
+                var clarification = object(item);
+                addRecordedFields(expected, clarification, List.of("question"));
+                addRecordedFields(expected, object(clarification.get("source")), List.of("exactText"));
+            }
+        }
         return expected;
     }
 

@@ -876,6 +876,10 @@
             || window.TaxonomyRequirementEvidence?.hasAuthorQuestions(detail.analysis) === true;
     }
 
+    function snapshotHasArchitectureQuestions(detail) {
+        return window.TaxonomyRequirementEvidence?.hasArchitectureQuestions?.(detail.analysis) === true;
+    }
+
     function renderClarificationAction(detail) {
         if (!state.account?.architectureMutationAllowed) return '';
         const source = ' data-clarify-snapshot="' + escapeHtml(String(detail.summary.id))
@@ -883,7 +887,7 @@
         const author = snapshotHasQuestions(detail)
             ? '<button id="snapshotClarification" type="button" class="btn btn-primary"' + source
                 + '>' + escapeHtml(t('clarifyAnalysis')) + '</button>' : '';
-        const architecture = window.TaxonomyRequirementEvidence?.hasArchitectureQuestions?.(detail.analysis)
+        const architecture = snapshotHasArchitectureQuestions(detail)
             ? '<button id="snapshotArchitectureClarification" type="button" class="btn btn-outline-primary"'
                 + source + ' data-architecture-review="true">' + escapeHtml(t('clarifyArchitecture')) + '</button>' : '';
         return author || architecture ? '<div class="d-flex flex-wrap gap-2">' + author + architecture + '</div>' : '';
@@ -987,7 +991,8 @@
             + `<h3 id="snapshotResultTitle" class="h5 mb-0">${escapeHtml(t('resultOverview'))}</h3>`
             + (workbench ? `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(workbench)}">${escapeHtml(t('openWorkbench'))}</a>` : '') + '</div>'
             + (workbench ? '' : emptyArchitectureNotice(detail))
-            + (snapshotHasQuestions(detail) ? `<p id="snapshotOpenQuestions" class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
+            + (snapshotHasQuestions(detail) || snapshotHasArchitectureQuestions(detail)
+                ? `<p id="snapshotOpenQuestions" class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
             + `<div class="portfolio-result-kpis">`
             + resultMetric(t('mappedElements'), mappings.length,
                 mappings.filter(item => item.selectedForImpact).length + ' ' + t('direct'), 'primary')
@@ -1545,15 +1550,16 @@
         return `<div><div class="card h-100"><div class="card-body"><div class="h3">${value}</div><div class="small text-body-secondary">${escapeHtml(label)}</div></div></div></div>`;
     }
 
-    function snapshotConfidence(value) {
+    function snapshotConfidence(value, origin) {
         // These proposals have no calibrated confidence; do not render a fabricated 0% or score product.
         const analysis = state.snapshotDetail?.analysis;
-        return analysis?.relationSearchReport || window.TaxonomyCandidateEvidence?.isCandidate(analysis) ? '—' : `${Math.round(value * 100)}%`;
+        return origin === 'FRAGMENT_PROPOSAL' || analysis?.relationSearchReport || window.TaxonomyCandidateEvidence?.isCandidate(analysis)
+            ? '—' : `${Math.round(value * 100)}%`;
     }
 
     function snapshotScore(mapping, field) {
         const analysis = state.snapshotDetail?.analysis;
-        if (window.TaxonomyCandidateEvidence?.isCandidate(analysis)) return '—';
+        if (mapping.mappingOrigin === 'FRAGMENT_PROPOSAL' || window.TaxonomyCandidateEvidence?.isCandidate(analysis)) return '—';
         if (!analysis?.relationSearchReport) {
             return field === 'rawScore' ? `${mapping.directScore}%` : `${Math.round(mapping.relevance * 100)}%`;
         }
@@ -1570,7 +1576,7 @@
             + `<thead><tr><th>${escapeHtml(t('node'))}</th><th>${escapeHtml(t('score'))}</th><th>${escapeHtml(t('relevance'))}</th>`
             + `<th>${escapeHtml(t('confidence'))}</th><th>${escapeHtml(t('origin'))}</th><th>${escapeHtml(t('review'))}</th><th>${escapeHtml(t('action'))}</th></tr></thead>`
             + `<tbody>${mappings.map(mapping => `<tr><td><code>${escapeHtml(mapping.nodeCode)}</code><div class="small">${escapeHtml(mapping.nodeTitle || '')}</div><div class="small text-body-secondary">${escapeHtml(mapping.hierarchyPath || '')}</div></td>`
-                + `<td>${snapshotScore(mapping, 'rawScore')}</td><td>${snapshotScore(mapping, 'effectiveRelevance')}</td><td>${snapshotConfidence(mapping.confidence)}</td>`
+                + `<td>${snapshotScore(mapping, 'rawScore')}</td><td>${snapshotScore(mapping, 'effectiveRelevance')}</td><td>${snapshotConfidence(mapping.confidence, mapping.mappingOrigin)}</td>`
                 + `<td>${escapeHtml(humanize(mapping.mappingOrigin))}</td><td>${escapeHtml(humanize(mapping.reviewStatus))}</td><td>${escapeHtml(humanize(mapping.actionStatus))}</td></tr>`).join('')}</tbody></table>`;
     }
 
@@ -1580,8 +1586,12 @@
         const candidate = window.TaxonomyCandidateEvidence?.isCandidate(state.snapshotDetail?.analysis);
         target.innerHTML = `<table class="table table-sm align-middle"><caption>${escapeHtml(t('relation'))}</caption>`
             + `<thead><tr><th>${escapeHtml(t('relation'))}</th><th>${escapeHtml(t('relevance'))}</th><th>${escapeHtml(t('confidence'))}</th><th>${escapeHtml(t('review'))}</th></tr></thead>`
-            + `<tbody>${relations.map(relation => `<tr><td><code>${escapeHtml(relation.sourceCode)}</code> → <code>${escapeHtml(relation.targetCode)}</code><div class="small">${escapeHtml(relation.relationType)}</div></td>`
-                + `<td>${candidate ? '—' : `${Math.round(relation.relevance * 100)}%`}</td><td>${snapshotConfidence(relation.confidence)}</td><td>${escapeHtml(humanize(relation.reviewStatus))}</td></tr>`).join('')}</tbody></table>`;
+            + `<tbody>${relations.map(relation => {
+                const proposal = relation.relationOrigin === 'FRAGMENT_PROPOSAL';
+                return `<tr><td><code>${escapeHtml(relation.sourceCode)}</code> → <code>${escapeHtml(relation.targetCode)}</code><div class="small">${escapeHtml(relation.relationType)}</div>`
+                    + (proposal ? `<span class="badge bg-warning text-dark">${escapeHtml(humanize(relation.relationOrigin))}</span>` : '') + '</td>'
+                    + `<td>${candidate || proposal ? '—' : `${Math.round(relation.relevance * 100)}%`}</td><td>${snapshotConfidence(relation.confidence, relation.relationOrigin)}</td><td>${escapeHtml(humanize(relation.reviewStatus))}</td></tr>`;
+            }).join('')}</tbody></table>`;
     }
 
     function renderDecisions() {
@@ -1667,9 +1677,11 @@
             if (!hasPersistedArchitecture(detail)) {
                 tasks.push({message: 'taskNoArchitecture', context, action: 'taskViewSnapshot', destination: 'snapshotDetail'});
             }
-            if (snapshotHasQuestions(detail)) {
+            const authorQuestions = snapshotHasQuestions(detail);
+            if (authorQuestions || snapshotHasArchitectureQuestions(detail)) {
                 tasks.push({message: 'openSnapshotQuestions', context, action: 'taskViewQuestions',
-                    destination: state.account?.architectureMutationAllowed ? 'snapshotClarification' : 'snapshotOpenQuestions'});
+                    destination: state.account?.architectureMutationAllowed
+                        ? (authorQuestions ? 'snapshotClarification' : 'snapshotArchitectureClarification') : 'snapshotOpenQuestions'});
             }
             if (asArray(detail.elementMappings).some(mapping => mapping.reviewStatus !== 'CONFIRMED')) {
                 tasks.push({message: 'unreviewed', context, action: 'taskViewDecisions', destination: 'decisionsPane'});

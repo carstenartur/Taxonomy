@@ -1,3 +1,4 @@
+import {scoringModules} from './analysis-module-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -12,7 +13,7 @@ for (const path of ['api/taxonomy-api-client.js', 'core/taxonomy-administrative-
   'api/import-api.js', 'api/analysis-session-api.js', 'core/taxonomy-analysis-session-core.js',
   'core/taxonomy-analysis-session-transport.js', 'portfolio/taxonomy-portfolio-async.js',
   'core/taxonomy-analysis.js', 'shared/taxonomy-document-import.js', 'shared/taxonomy-import.js', 'api/export-api.js',
-  'api/copilot-api.js', 'api/architecture-workbench-api.js', 'api/document-templates-api.js', 'shared/architecture-workflow.js', 'portfolio/taxonomy-portfolio.js', 'core/taxonomy-scoring.js', 'api/proposals-api.js', 'api/hypotheses-api.js', 'shared/taxonomy-database-setup.js']) {
+  'api/copilot-api.js', 'api/architecture-workbench-api.js', 'api/document-templates-api.js', 'shared/architecture-workflow.js', 'portfolio/taxonomy-portfolio.js', ...scoringModules, 'api/proposals-api.js', 'api/hypotheses-api.js', 'shared/taxonomy-database-setup.js']) {
   sources.set(path, await readFile(new URL(path, root), 'utf8'));
 }
 
@@ -1042,7 +1043,7 @@ test('actual scoring leaf catch cannot release a newer request button or show it
   const app = boot(() => {const pending = deferred(); calls.push(pending); return pending.promise;});
   app.window.TaxonomyState = {storedBusinessText: 'fixture', currentScores: {BP: 80}};
   app.window.TaxonomyBrowse = {showStatus: (...args) => statuses.push(args)};
-  app.load('core/taxonomy-scoring.js');
+  scoringModules.forEach(app.load);
   const button = node(); button.textContent = 'Explain';
   button.setAttribute = function (key, value) { this[key] = value; };
   button.removeAttribute = function (key) { delete this[key]; };
@@ -1064,7 +1065,8 @@ test('actual hypothesis acceptance retains a conflict as already existing and ne
   const app = boot(async (url, init) => {calls.push({url, init}); return Response.json({detail: 'already exists'}, {status: 409});}, {nodes: new Map([['suggested-row-0', row]])});
   app.window.TaxonomyState = {}; app.window.TaxonomyBrowse = {showStatus: (...args) => statuses.push(args)};
   app.window._currentProvisionalRelations = [{sourceCode: 'BP', targetCode: 'CP', relationType: 'SUPPORTS'}];
-  app.load('api/proposals-api.js'); app.load('core/taxonomy-scoring.js');
+  app.load('api/proposals-api.js');
+  scoringModules.forEach(app.load);
   app.window._acceptHypothesis(0); await flush(); await flush();
   assert.equal(calls.length, 1);
   assert.match(actions.innerHTML, /already.exists/);
@@ -1081,7 +1083,8 @@ for (const status of [200, 202, 412]) test(`actual legacy hypothesis acceptance 
   }, {nodes: new Map([['suggested-row-0', row]])});
   app.window.TaxonomyState = {}; app.window.TaxonomyBrowse = {showStatus: (...args) => statuses.push(args)};
   app.window._currentProvisionalRelations = [{sourceCode: 'BP', targetCode: 'CP', relationType: 'SUPPORTS'}];
-  app.load('api/proposals-api.js'); app.load('core/taxonomy-scoring.js');
+  app.load('api/proposals-api.js');
+  scoringModules.forEach(app.load);
   await app.window._acceptHypothesis(0);
   assert.equal(calls.length, 2);
   assert.equal(row.classList.contains('table-success'), status === 200);

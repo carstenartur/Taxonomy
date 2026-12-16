@@ -293,7 +293,10 @@ public class ProjectAnalysisContinuationService {
         String id = analysis.recovery().id();
         String funding = continuations.portfolioRelationFundingProblem(id, username, context, owner, analysis.relation().budget());
         if (funding != null) return funding;
-        return continuations.hasBlockingBudgetQuestions(id, username, context, owner)
+        var functional = analysis.functional();
+        return continuations.hasBlockingBudgetQuestions(id, username, context, owner,
+                functional == null ? null : functional.sourceSha256(),
+                functional == null ? java.util.List.of() : functional.clarifications())
                 ? "Failed, unassessed or uncertain provider questions require their own decision" : null;
     }
 
@@ -338,32 +341,38 @@ public class ProjectAnalysisContinuationService {
                     ? "MEMORY_PRESSURE: Der Speicherschutz hat die Analyse angehalten. Prüfen Sie nach der Entlastung des Servers das Fragenjournal dieses Teilstands."
                     : "MEMORY_PRESSURE: The memory guard stopped the analysis. Once server memory is available, review the question journal for this snapshot.";
         var recovery = analysis.recovery();
-        if (!"STOPPED".equals(recovery.state()) || recovery.openQuestions().stream().anyMatch(question -> !recordedClarification(question)))
+        if (!"STOPPED".equals(recovery.state()) || recovery.openQuestions().stream().anyMatch(question ->
+                !recordedClarification(question) && !recordedFunctionalClarification(analysis, question)))
             return "Failed, unassessed or cancelled assessments require their own decision; budget continuation is unavailable";
         var report = analysis.relation();
         // The local deadline stops before further work. Its typed report cause must accompany
         // deferred batches; a provider timeout or an isolated display message cannot grant calls.
         boolean timeBudgetStop = report != null && Reason.TIME_LIMIT.matches(report.stopReason())
                 && report.unfinished().stream().anyMatch(ProjectAnalysisContinuationService::interruptedWorkWithoutQuestion);
-        boolean clarifications = !recovery.openQuestions().isEmpty();
+        boolean callBudgetStop = report != null && Reason.CALL_BUDGET.matches(report.stopReason())
+                && report.unfinished().stream().anyMatch(work -> budgetReason(work.reason()) || interruptedWorkWithoutQuestion(work));
+        boolean relationClarifications = recovery.openQuestions().stream()
+                .anyMatch(ProjectAnalysisContinuationService::recordedClarification);
         if (analysis.errorMessage() != null && !analysis.errorMessage().isBlank()
                 && !analysis.errorMessage().startsWith("RELATION_SEARCH_PARTIAL:")
-                && !(timeBudgetStop && Reason.TIME_LIMIT.matches(analysis.errorMessage())))
+                && !(timeBudgetStop && Reason.TIME_LIMIT.matches(analysis.errorMessage()))
+                && !(callBudgetStop && Reason.CALL_BUDGET.matches(analysis.errorMessage())))
             return "The analysis has another partial-result cause; budget continuation cannot replace that recovery decision";
         if (analysis.warnings() != null && analysis.warnings().stream().anyMatch(warning ->
                 warning.startsWith("ARCHITECTURE_VIEW_INCOMPLETE:") || warning.startsWith("RELATION_EVALUATION_FAILED:")
                         || java.util.Arrays.stream(Reason.values())
                                 .filter(reason -> !timeBudgetStop || reason != Reason.TIME_LIMIT)
+                                .filter(reason -> reason != Reason.CALL_BUDGET)
                                 .anyMatch(reason -> warning.startsWith(reason.name() + ":"))))
             return "The analysis contains an interruption or projection failure in addition to its budget stop";
         if (report == null || !report.stopReason().isBlank() && !budgetReason(report.stopReason()) && !timeBudgetStop
-                || !clarifications && report.sources().stream().anyMatch(source -> hasText(source.question()))
+                || !relationClarifications && report.sources().stream().anyMatch(source -> hasText(source.question()))
                 || report.unfinished().stream().anyMatch(work -> !budgetReason(work.reason())
-                        && !(timeBudgetStop && interruptedWorkWithoutQuestion(work))
-                        && !(clarifications && "UNRESOLVED".equals(work.reason()) && hasText(work.question())))
+                        && !((timeBudgetStop || callBudgetStop) && interruptedWorkWithoutQuestion(work))
+                        && !(relationClarifications && "UNRESOLVED".equals(work.reason()) && hasText(work.question())))
                 || report.warnings().stream().anyMatch(warning -> !budgetWarning(warning)
                         && !preparedSubsetWarning(report, warning)
-                        && !(clarifications && sourceClarificationWarning(report, warning))))
+                        && !(relationClarifications && sourceClarificationWarning(report, warning))))
             return "This partial result contains an interruption or unaccepted evidence that needs a separate recovery decision";
         boolean stopped = timeBudgetStop || budgetReason(report.stopReason())
                 || report.unfinished().stream().anyMatch(work -> budgetReason(work.reason()))
@@ -380,6 +389,16 @@ public class ProjectAnalysisContinuationService {
         return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.isRelationQuestion(question.key())
                 && !question.skipped() && !question.outcomeUncertain() && question.error() != null
                 && question.error().startsWith(prefix) && !question.error().substring(prefix.length()).isBlank();
+    }
+
+    /** Candidate only: journalProblem additionally validates every real F checkpoint against this exact snapshot evidence. */
+    private static boolean recordedFunctionalClarification(ContinuationPolicyInputs analysis, ContinuationPolicyInputs.OpenQuestion question) {
+        var functional = analysis.functional();
+        return functional != null && !functional.clarifications().isEmpty() && analysis.relation() != null
+                && functional.sourceSha256().equals(analysis.relation().originalSha256())
+                && com.taxonomy.analysis.recovery.AnalysisCheckpointSession.isFunctionalQuestion(question.key())
+                && !question.skipped() && !question.outcomeUncertain() && question.error() != null
+                && question.error().startsWith("FUNCTIONAL_DESIGN_UNRESOLVED:");
     }
 
     private static boolean sourceClarificationWarning(ContinuationPolicyInputs.RelationEvidence report, String warning) {

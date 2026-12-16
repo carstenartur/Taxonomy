@@ -24,6 +24,22 @@ public class AnalysisContinuationController {
     public AnalysisContinuationController(AnalysisContinuationService service, WorkspaceResolver resolver) {
         this.service = service; this.resolver = resolver;
     }
+    @Operation(summary = "Read the most recently started interactive analysis",
+            description = "Returns only the authenticated owner's latest interactive continuation in the current workspace, repository and branch. While running, the response omits the result. Reading does not start, resume or retry work.")
+    @ApiResponse(responseCode = "200", description = "Authorized retained state",
+            content = @Content(schema = @Schema(implementation = AnalysisContinuationStore.Snapshot.class)))
+    @ApiResponse(responseCode = "204", description = "No interactive continuation in this context", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Workspace outside the authorized scope", content = @Content)
+    @GetMapping("/latest")
+    public ResponseEntity<AnalysisContinuationStore.Snapshot> latest(
+            @Parameter(description = "Exclusive lower bound for interactive admission, in epoch milliseconds")
+            @RequestParam(required = false) Long startedAfter) {
+        return service.latestInteractive(resolver.resolveCurrentUsername(), resolver.resolveCurrentContext(), startedAfter)
+                .map(AnalysisContinuationController::privateResponse)
+                .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
+    }
+
     @Operation(summary = "Read a saved analysis continuation",
             description = "Returns the existing continuation for the authenticated owner and exact workspace context. Reading never executes questions or starts a provider call. Resume and retry decisions use POST /api/analyze; private results are returned with Cache-Control: no-store.")
     @ApiResponse(responseCode = "200", description = "Authorized retained state",
@@ -31,8 +47,11 @@ public class AnalysisContinuationController {
     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content)
     @ApiResponse(responseCode = "404", description = "Continuation or question absent or outside the authorized scope", content = @Content)
     @GetMapping("/{id}")
-    public ResponseEntity<AnalysisContinuationStore.Snapshot> read(@Parameter(description = "Existing saved continuation identifier") @PathVariable String id) {
-        return privateResponse(service.read(id, resolver.resolveCurrentUsername(), resolver.resolveCurrentContext()));
+    public ResponseEntity<AnalysisContinuationStore.Snapshot> read(
+            @Parameter(description = "Existing saved continuation identifier") @PathVariable String id,
+            @Parameter(description = "Omit the result and catalogue while work is still running")
+            @RequestParam(defaultValue = "false") boolean omitRunningResult) {
+        return privateResponse(service.read(id, resolver.resolveCurrentUsername(), resolver.resolveCurrentContext(), omitRunningResult));
     }
     @Operation(summary = "Cancel a saved analysis continuation",
             description = "Persists cancellation of the existing continuation in the authenticated owner and workspace scope. Does not delete retained question evidence and does not start another analysis. Results are private and not cacheable.")

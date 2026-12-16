@@ -157,6 +157,11 @@
                         <taxonomy.maven.executable>${maven.home}/bin/mvn</taxonomy.maven.executable>
                         <taxonomy.maven.local-repository>${session.localRepository.basedir}</taxonomy.maven.local-repository>
                         <taxonomy.maven.user-settings>${taxonomy.maven.user-settings}</taxonomy.maven.user-settings>
+                        <!-- Reuse the reactor's resolved lifecycle plugins in the cache fixture. -->
+                        <maven-resources-plugin.version>${maven-resources-plugin.version}</maven-resources-plugin.version>
+                        <maven-compiler-plugin.version>${maven-compiler-plugin.version}</maven-compiler-plugin.version>
+                        <maven-surefire-plugin.version>${maven-surefire-plugin.version}</maven-surefire-plugin.version>
+                        <maven-jar-plugin.version>${maven-jar-plugin.version}</maven-jar-plugin.version>
                         <taxonomy.app.shard.coverage.enabled>${taxonomy.app.shard.coverage.enabled}</taxonomy.app.shard.coverage.enabled>
                     </systemPropertyVariables>
                 </configuration>

@@ -75,6 +75,25 @@ public final class CataloguePreviewIndex {
         return nodes.containsKey(code) && !navigationOnly.contains(code);
     }
 
+    /**
+     * Keep the offered order. A complete title, alias or usage cue in the cited clause can
+     * corroborate a proposed contribution. Retrieval rank and descriptive prose cannot.
+     */
+    public List<String> sourceReviewCandidates(String passage, List<String> codes) {
+        if (codes.isEmpty()) return List.of();
+        var supported = new HashSet<String>();
+        String wording = com.taxonomy.dto.DeferredDesignChoice.catalogueWording(passage);
+        for (String clause : CatalogueSearchContext.reviewClauses(wording)) {
+            var terms = queryTerms(clause);
+            var local = new HashSet<>(terms.context().supported());
+            english.corroborate(terms.english(), false, local);
+            german.corroborate(terms.german(), true, local);
+            local.removeAll(terms.context().excluded());
+            supported.addAll(local);
+        }
+        return codes.stream().filter(supported::contains).filter(this::architectureCandidate).toList();
+    }
+
     public CataloguePreviewIndex(List<RootCatalogueSnapshot> snapshots) {
         this(snapshots, true);
     }
@@ -407,25 +426,53 @@ public final class CataloguePreviewIndex {
         }
 
         /** A previously unseen German compound is a weak hit only when both stems occur on one catalogue node. */
-        private Set<String> compoundDocuments(String term) {
+        private Set<String> compoundDocuments(String term, boolean completeTitle) {
             if (term.length() < 8 || term.length() > 48 || !term.chars().allMatch(Character::isLetter))
                 return Set.of();
             var matches = new HashSet<String>();
             for (int cut = 4; cut <= term.length() - 4; cut++) {
                 var left = postings.get(term.substring(0, cut));
                 if (left == null) continue;
-                intersectDocuments(left, postings.get(term.substring(cut)), matches);
+                intersectDocuments(left, postings.get(term.substring(cut)), matches, completeTitle);
                 if (term.charAt(cut) == 's' && term.length() - cut > 4)
-                    intersectDocuments(left, postings.get(term.substring(cut + 1)), matches);
+                    intersectDocuments(left, postings.get(term.substring(cut + 1)), matches, completeTitle);
             }
             return matches;
         }
 
-        private static void intersectDocuments(Map<String, Boolean> left, Map<String, Boolean> right, Set<String> matches) {
+        private void intersectDocuments(Map<String, Boolean> left, Map<String, Boolean> right, Set<String> matches,
+                                        boolean completeTitle) {
             if (right == null) return;
             var smaller = left.size() <= right.size() ? left : right;
             var other = smaller == left ? right : left;
-            for (var code : smaller.keySet()) if (other.containsKey(code)) matches.add(code);
+            for (var code : smaller.keySet()) {
+                if (!other.containsKey(code)) continue;
+                if (!completeTitle || left != right && left.get(code) && right.get(code) && titleSizes.get(code) == 2)
+                    matches.add(code);
+            }
+        }
+
+        private boolean uncommon(int frequency) {
+            return frequency <= Math.max(1, documents / 200);
+        }
+
+        /** The contextual phrases already underwent ordered matching and exclusion checks. */
+        void corroborate(Set<String> terms, boolean germanCompounds, Set<String> supported) {
+            var hits = new HashMap<String, Integer>();
+            for (String term : terms) {
+                var entries = postings.getOrDefault(term, Map.of());
+                if (germanCompounds && entries.isEmpty() && !cuesByTerm.containsKey(term))
+                    supported.addAll(compoundDocuments(term, true));
+                boolean rare = uncommon(entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size());
+                entries.forEach((code, title) -> {
+                    if (title && (rare || titleSizes.get(code) > 1)
+                            && hits.merge(code, 1, Integer::sum).equals(titleSizes.get(code))) supported.add(code);
+                });
+                for (var cue : cuesByTerm.getOrDefault(term, List.of())) {
+                    if (!cue.contextual() && cue.kind() != CueKind.REFERENCE && terms.containsAll(cue.terms())
+                            && (cue.terms().size() >= 2 || rare && cue.kind() == CueKind.ALIAS)) supported.add(cue.target());
+                }
+            }
         }
 
         void score(Set<String> terms, Map<String, Double> scores, boolean germanCompounds, boolean live,
@@ -438,7 +485,7 @@ public final class CataloguePreviewIndex {
             for (String term : terms) {
                 var entries = postings.getOrDefault(term, Map.of());
                 var compounds = germanCompounds && entries.isEmpty() && !cuesByTerm.containsKey(term)
-                        ? compoundDocuments(term) : Set.<String>of();
+                        ? compoundDocuments(term, false) : Set.<String>of();
                 int frequency = entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size() + compounds.size();
                 double weight = 1 + Math.log((documents + 1.0) / (frequency + 1.0));
                 denominator += weight;
@@ -458,7 +505,7 @@ public final class CataloguePreviewIndex {
                         // A complete phrase or an uncommon explicit alias remains meaningful in
                         // a long requirement. Ordinary description words do not get this exemption.
                         if (live && (cue.terms().size() >= 2 || cue.kind() == CueKind.ALIAS
-                                && frequency <= Math.max(1, documents / 200))) supported.add(cue.target());
+                                && uncommon(frequency))) supported.add(cue.target());
                     }
                 }
                 strongest.forEach((code, strength) -> {

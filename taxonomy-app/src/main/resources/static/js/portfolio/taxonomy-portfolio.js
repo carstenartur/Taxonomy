@@ -648,7 +648,7 @@
         document.getElementById('noProjectSelected').classList.add('d-none');
         workspace.classList.remove('d-none');
         document.dispatchEvent(new CustomEvent('taxonomy:portfolio-project-selected', {
-            detail: { projectId: projectId }
+            detail: { projectId: projectId, projectIds: state.projects.map(project => project.id) }
         }));
     }
 
@@ -1444,11 +1444,12 @@
             + escapeHtml(t('label.score')) + '</th><th>' + escapeHtml(t('label.relevance')) + '</th><th>'
             + escapeHtml(t('label.origin')) + '</th><th>' + escapeHtml(t('label.review')) + '</th></tr></thead><tbody>'
             + (snapshot.elementMappings || []).filter(mapping => mapping.snapshotId === snapshotId).map(function (mapping) {
+                const unscored = candidates || mapping.mappingOrigin === 'FRAGMENT_PROPOSAL';
                 const identity = ' data-mapping-id="' + escapeHtml(mapping.id) + '" data-snapshot-id="'
                     + escapeHtml(mapping.snapshotId) + '" data-project-id="' + selectedProject + '"';
                 return '<tr><td><code>' + escapeHtml(mapping.nodeCode) + '</code> '
-                    + escapeHtml(mapping.nodeTitle || '') + '</td><td>' + (candidates ? '—' : mapping.directScore) + '</td><td>'
-                    + (candidates ? '—' : formatPercent(mapping.relevance)) + '</td><td>' + escapeHtml(humanize(mapping.mappingOrigin))
+                    + escapeHtml(mapping.nodeTitle || '') + '</td><td>' + (unscored ? '—' : mapping.directScore) + '</td><td>'
+                    + (unscored ? '—' : formatPercent(mapping.relevance)) + '</td><td>' + escapeHtml(humanize(mapping.mappingOrigin))
                     + '</td><td><span class="badge me-2 ' + reviewBadgeClass(mapping.reviewStatus) + '">'
                     + escapeHtml(humanize(mapping.reviewStatus)) + '</span><div class="btn-group btn-group-sm">'
                     + '<button type="button" class="btn btn-outline-success mapping-review"' + identity

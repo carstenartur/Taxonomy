@@ -1,12 +1,14 @@
 package com.taxonomy.analysis.relations;
 
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.analysis.service.PromptTemplateService;
 import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.dto.CandidateCohort;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
@@ -25,6 +27,98 @@ class CandidateRelationReviewTest {
     private static final Node PEER = new Node("second-process", "BP", "Inspect evidence", "A second process", false);
     private static final Node OTHER = new Node("other-record", "IP", "Another record", "Independent record", false);
     private static final Node FOREIGN = new Node("unselected", "CR", "Unselected target", "Out of scope", false);
+
+    @Test
+    void localAndFrozenCandidateReviewOfferOnlyEndpointDecisionsAndStillVerifyMatches() {
+        var templates = RelationSearchProtocol.Templates.current(Map.of());
+        var options = new RequirementRelationSearch.Options(OPTIONS.limits(), 16, 16_000, null, null, templates);
+        var codes = List.of(SOURCE.id(), TARGET.id(), OTHER.id());
+        var roots = Set.of("BP", "IP");
+        var engine = engine(prompt -> {
+            var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+            if (input.has("nodes")) return candidateAnswer(prompt);
+            String schema = JSON.writeValueAsString(RelationSearchProtocol.completionOptions(prompt, 1024).schema());
+            assertThat(schema).doesNotContain("DESCEND");
+            boolean verify = input.path("phase").asString().equals("VERIFY");
+            if (verify) {
+                assertThat(input.has("canDescend")).isFalse();
+                assertThat(schema).contains("VERIFIED").doesNotContain("MATCH");
+            } else {
+                assertThat(input.required("canDescend").asBoolean()).isFalse();
+                assertThat(prompt).doesNotContain("DESCEND:");
+                assertThat(schema).contains("MATCH", "REJECT", "UNRESOLVED").doesNotContain("VERIFIED");
+            }
+            var decisions = new ArrayList<Decision>();
+            for (var node : input.required("candidates")) {
+                String id = node.required("id").asString();
+                boolean matches = id.equals(TARGET.id()) && input.required("type").asString().equals("CONSUMES");
+                decisions.add(matches ? new Decision(id, verify ? Outcome.VERIFIED : Outcome.MATCH,
+                        "Read evidence", READ, Necessity.REQUIRED, "", "", "Required input", "")
+                        : new Decision(id, Outcome.REJECT, "", "", null, "", "", "Different function", ""));
+            }
+            return JSON.writeValueAsString(Map.of("decisions", decisions));
+        });
+        var local = engine.searchCandidates(READ, codes, roots, options, true, Set.of());
+        var plan = prepare(engine, codes, roots, true, options);
+        var frozen = JSON.readValue(JSON.writeValueAsString(plan), RelationSearchDistribution.Plan.class);
+        for (var report : List.of(local, execute(engine, frozen))) {
+            assertThat(report.result().edges()).extracting(Edge::targetId).containsExactly(TARGET.id());
+            assertThat(report.result().trace()).extracting(Trace::outcome).contains(Outcome.MATCH, Outcome.VERIFIED);
+        }
+    }
+
+    @Test
+    void noDescentForConditionedOrOrdinaryCandidatesAndOnlyTheInvalidDecisionIsRetried() {
+        var query = new Query(READ, new Contribution(SOURCE, "Inspect evidence", READ, ""), "CONSUMES",
+                Direction.OUTGOING, Phase.NAVIGATE, List.of(TARGET, OTHER), null);
+        var sent = new ArrayList<String>();
+        var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+            sent.add(prompt);
+            return JSON.writeValueAsString(Map.of("decisions", ids.stream().map(id -> new Decision(id,
+                    id.equals(TARGET.id()) ? Outcome.DESCEND : Outcome.REJECT, "", "", null, "", "", "Review", "")).toList()));
+        }, "test", (step, ids) -> {}, 16_000, RelationSearchProtocol.Templates.current(Map.of()), focus());
+        int previousSize = protocol.decisionRequestCharacters(query);
+        protocol.useCandidateReview(true);
+        int bound = protocol.decisionRequestCharacters(query);
+        assertThat(bound).isLessThanOrEqualTo(previousSize);
+        var result = protocol.evaluateRecovering(query);
+        assertThat(sent).hasSize(2);
+        assertThat(RelationSearchProtocol.requestCharacters(sent.getFirst())).isEqualTo(bound);
+        for (var prompt : sent) {
+            String schema = JSON.writeValueAsString(RelationSearchProtocol.completionOptions(prompt, 1024).schema());
+            assertThat(schema).contains("applicability", "MATCH", "REJECT", "UNRESOLVED").doesNotContain("DESCEND");
+        }
+        assertThat(sent.getLast()).contains("validationErrors").doesNotContain(OTHER.id());
+        assertThat(result).extracting(Decision::outcome).containsExactly(Outcome.UNRESOLVED, Outcome.REJECT);
+        assertThat(result.getFirst().question()).startsWith("TECHNICAL_ASSESSMENT_FAILURE:");
+    }
+
+    @Test
+    void historicalPolicyCustomTemplatesAndOrdinaryTreeSearchKeepTheirNavigationContract() {
+        var current = RelationSearchProtocol.Templates.current(Map.of());
+        var previous = current.withoutClosedCandidateReview();
+        var custom = RelationSearchProtocol.Templates.current(Map.of("relation-navigate", "Author-defined navigation"));
+        var service = new RequirementRelationSearchService(null, null, null, null);
+        ReflectionTestUtils.setField(service, "promptTemplates", new PromptTemplateService());
+        assertThat(JSON.valueToTree(previous).has("closedCandidateReview")).isFalse();
+        assertThat(service.recoveryPolicyFingerprint(previous)).isNotEqualTo(service.recoveryPolicyFingerprint(current));
+        assertThat(service.captureRelationTemplates(AnalysisCheckpointSession.digest(service.recoveryPolicyFingerprint(previous))))
+                .isEqualTo(previous);
+        for (var policy : List.of(previous, custom, current)) {
+            var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+                assertThat(prompt).doesNotContain("canDescend");
+                if (policy == custom) assertThat(prompt).contains("Author-defined navigation");
+                assertThat(JSON.writeValueAsString(RelationSearchProtocol.completionOptions(prompt, 1024).schema()))
+                        .contains("DESCEND");
+                return JSON.writeValueAsString(Map.of("decisions", List.of(new Decision(TARGET.id(), Outcome.DESCEND,
+                        "", "", null, "", "", "Refine the category", ""))));
+            }, "test", (step, ids) -> {}, 16_000, policy);
+            protocol.useCandidateReview(policy != current);
+            var query = new Query(READ, new Contribution(SOURCE, "Inspect evidence", READ, ""), "CONSUMES",
+                    Direction.OUTGOING, Phase.NAVIGATE, List.of(TARGET), null);
+            assertThat(protocol.evaluate(query)).extracting(Decision::outcome).containsExactly(Outcome.DESCEND);
+        }
+    }
 
     @Test
     void fullyRejectedCandidatesCanUseUnspentTargetCallsInBothExecutionModes() {

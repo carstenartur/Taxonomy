@@ -150,6 +150,14 @@ class PortfolioApiContractTest extends RetainedPortfolioCatalogue {
         mockMvc.perform(get("/api/projects/{projectId}/analysis-jobs", projectId).with(actor))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(jobId));
+
+        // A new login has neither the original HTTP session nor a browser-stored job ID.
+        mockMvc.perform(get("/api/projects/analysis-jobs/recent").with(asLocalUser("architect", "ARCHITECT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.hasItem(jobId)));
+        mockMvc.perform(get("/api/projects/analysis-jobs/recent").with(asLocalUser("reader", "USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(jobId))));
     }
 
     @Test

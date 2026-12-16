@@ -88,7 +88,8 @@ public final class ClusterAnalysisBackupRestorer {
                 var progress = ClusterAnalysisProgress.read(work.progressJson(), json);
                 if (progress != null) restored.progressJson = json.writeValueAsString(new ClusterAnalysisProgress.Worker(
                         UUID.randomUUID().toString(), progress.delivery(), progress.revision(), progress.phase(), progress.node(),
-                        progress.scores(), progress.relations(), progress.nodeAssessments()));
+                        progress.scores(), progress.relations() == null ? null : progress.relations().withReview(null),
+                        progress.nodeAssessments(), progress.functionalDesign()));
                 if (task.taskType() == AnalysisTaskType.RELATION_ANALYSIS) {
                     if (work.inputJson() != null) {
                         restored.inputJson = json.writeValueAsString(remapGrant(read(work.inputJson(), RelationSearchDistribution.Work.class), run.id));
@@ -260,6 +261,8 @@ public final class ClusterAnalysisBackupRestorer {
                 if (work.settled()) completed++;
                 if (work.resultJson() != null) {
                     var shardResult = read(work.resultJson(), AnalysisResult.class);
+                    require(shardResult.getFunctionalDesign() == null || shardResult.getFunctionalDesign().matches(sourceCommand.businessText()),
+                            "Foreign archived functional source");
                     verifyAssessments(shardResult.getNodeAssessments(), sourceCommand.businessText(),
                             frozenCodes(work.root(), frozenRoots), archivedAssessments);
                 }
@@ -267,6 +270,8 @@ public final class ClusterAnalysisBackupRestorer {
             var progress = ClusterAnalysisProgress.read(work.progressJson(), json);
             validateProgress(progress, run.revision(), work.attempts(), work.sourceState(), task);
             validateProgressCatalogue(progress, task, archive, frozenRoots);
+            if (progress != null && progress.functionalDesign() != null)
+                require(progress.functionalDesign().matches(sourceCommand.businessText()), "Foreign archived functional progress");
             if (progress != null && !progress.nodeAssessments().isEmpty()) {
                 verifyAssessments(progress.nodeAssessments(), sourceCommand.businessText(),
                         frozenCodes(work.root(), frozenRoots), archivedAssessments);
@@ -331,6 +336,7 @@ public final class ClusterAnalysisBackupRestorer {
         require(task.taskType() == AnalysisTaskType.SUBTAXONOMY_ANALYSIS
                 || progress.scores().isEmpty() && progress.nodeAssessments().isEmpty(), "Foreign worker coverage");
         require(task.taskType() == AnalysisTaskType.RELATION_ANALYSIS || progress.relations() == null, "Foreign relation progress");
+        require(task.taskType() == AnalysisTaskType.SUBTAXONOMY_ANALYSIS || progress.functionalDesign() == null, "Foreign functional progress");
     }
 
     private static Set<String> frozenCodes(String root, Map<String, RootCatalogueSnapshot> roots) {
@@ -456,6 +462,7 @@ public final class ClusterAnalysisBackupRestorer {
     private AnalysisResult interruptedResult(Archive archive) {
         var command = read(archive.run().commandJson(), AnalyzeRequirementCommand.class);
         var retained = command.retainedAnalysis();
+        var functional = retained == null ? null : retained.getFunctionalDesign();
         var scores = new LinkedHashMap<String, Double>(); var reasons = new LinkedHashMap<String, String>();
         var assessments = new LinkedHashMap<String, List<RequirementNodeAssessment>>();
         var siblingReviews = new ArrayList<SiblingAssessmentReview>();
@@ -464,8 +471,12 @@ public final class ClusterAnalysisBackupRestorer {
         var discrepancies = new ArrayList<TaxonomyDiscrepancy>(); var gaps = new ArrayList<ProductCoverageGap>();
         var coverage = new ClusterAnalysisCoverage();
         String provider = null;
-        for (var work : archive.work()) if (retained == null && work.taskType().equals(AnalysisTaskType.SUBTAXONOMY_ANALYSIS.name())) {
+        for (var work : archive.work()) if (work.taskType().equals(AnalysisTaskType.SUBTAXONOMY_ANALYSIS.name())) {
             var result = work.resultJson() == null ? null : read(work.resultJson(), AnalysisResult.class);
+            var progress = ClusterAnalysisProgress.read(work.progressJson(), json);
+            if (progress != null) functional = ClusterAnalysisStore.retainFunctionalDesign(functional, progress.functionalDesign(), command.businessText());
+            if (result != null) functional = ClusterAnalysisStore.retainFunctionalDesign(functional, result.getFunctionalDesign(), command.businessText());
+            if (retained != null) continue;
             coverage.add(work.root(), result);
             if (result == null) { warnings.add(work.root() + ": " + Objects.toString(work.failureReason(), INTERRUPTED) + "; no negative finding"); continue; }
             for (var score : result.getRawScores().entrySet()) require(scores.putIfAbsent(score.getKey(), score.getValue()) == null, "Conflicting archived root evidence");
@@ -480,6 +491,7 @@ public final class ClusterAnalysisBackupRestorer {
         // Retained source evidence is canonical for an extension. Partitioned root
         // work records authorize prerequisites; they cannot reconstruct all node notes.
         var result = retained == null ? new AnalysisResult(scores, tree) : read(json.writeValueAsString(retained), AnalysisResult.class);
+        result.setFunctionalDesign(functional);
         if (retained == null) {
             result.setReasons(reasons); result.setScoreSemanticsContext(contexts);
             result.setNodeAssessments(assessments);

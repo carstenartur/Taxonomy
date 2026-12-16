@@ -9,12 +9,15 @@ import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.CatalogueAnalysisPreview;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Request;
+import com.taxonomy.dto.RelationNeighborhood;
 import com.taxonomy.workspace.service.WorkspaceResolver;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /** The host exposes this use case only when both analysis and architecture admission are installed. */
@@ -80,6 +83,23 @@ public class PreviewRequirementUseCase {
         admit(request).catalogue().prepare();
     }
 
+    /** A draft and its last Git parent may differ. Reuse the preview admission and its retained index. */
+    public CatalogueAnalysisPreview.Neighborhood neighbors(List<String> codes, long revision, String expectedCommit) {
+        Set<String> seeds;
+        try {
+            seeds = RelationNeighborhood.seeds(codes);
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
+        }
+        var selection = admit(new Request(null, Set.of(), expectedCommit, revision));
+        var binding = selection.binding();
+        if (!"WORKSPACE_REVISION".equals(binding.modelSource())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Expected a workspace revision");
+        }
+        var page = selection.relationships().neighbors(seeds);
+        return selection.neighborhood(page);
+    }
+
     private void requireText(Request request) {
         if (request == null || request.businessText() == null || request.businessText().isBlank()
                 || request.businessText().length() > AiPromptBudgetPolicy.businessTextLimit(settings)) {
@@ -116,7 +136,13 @@ public class PreviewRequirementUseCase {
     private record Selection(AnalysisModelBinding binding, Set<String> roots, RetainedCataloguePreview.Selection catalogue,
                              CataloguePreviewRelationIndex.Selection relationships, boolean publishedCheckpoint,
                              com.taxonomy.workspace.service.WorkspaceContext workspace,
-                             AnalysisAdmissionModelPort.OrganizationBlocks organizationBlocks) { }
+                             AnalysisAdmissionModelPort.OrganizationBlocks organizationBlocks) {
+        CatalogueAnalysisPreview.Neighborhood neighborhood(RelationNeighborhood<CatalogueAnalysisPreview.Relationship> page) {
+            return new CatalogueAnalysisPreview.Neighborhood(binding.repositoryId(), Objects.toString(workspace.workspaceId(), ""),
+                    binding.branch(), binding.semanticRevision(), binding.commit(), binding.modelSha256(),
+                    binding.analysisCatalogueRevision(), page.relations(), page.truncated());
+        }
+    }
 
     private Selection admit(Request request) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A preview selection is required");

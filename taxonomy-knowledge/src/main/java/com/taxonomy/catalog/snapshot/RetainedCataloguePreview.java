@@ -159,6 +159,11 @@ public class RetainedCataloguePreview {
             return index.scopeNotes(admittedCodes);
         }
 
+        /** Restrict this passage's review to candidates corroborated by the same frozen catalogue. */
+        public List<String> sourceReviewCandidates(String passage, List<String> codes) {
+            return index.sourceReviewCandidates(passage, codes);
+        }
+
         public void prepare() {
             semantic.prepare(index, snapshot);
         }

@@ -48,7 +48,8 @@ class ScenarioPromptEvidenceQualityTest {
         var calls = calls();
         var instructions = (String) ReflectionTestUtils.getField(com.taxonomy.analysis.usecase.FunctionalDesignAnalysis.class, "INSTRUCTIONS");
         String prompt = instructions + JSON.writeValueAsString(Map.of("language", "en", "nextStepId", "S1",
-                "passages", Map.of("1", ORIGINAL), "priorSteps", List.of()));
+                "passages", Map.of("1", ORIGINAL), "priorSteps", List.of(),
+                "sourceSha256", ScenarioLlmPlayback.sha256(ORIGINAL)));
         var packet = ScenarioFunctionalDesignPlayback.parse(prompt, ScenarioFunctionalDesignPlayback.SCHEMA);
         calls.add(call(packet.ruleId(), prompt, "{}"));
         var report = verify(catalogue(), calls, snapshots());

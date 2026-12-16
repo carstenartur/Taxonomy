@@ -68,7 +68,7 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             // A frozen architecture can already contain assignments independent of the decision tree.
             var visibleNodes = architecture.nodes().stream().map(node -> new DiagramNode(node.id(), node.label(),
                     node.type(), node.relevance(), node.anchor(), node.layer(), node.depth(), node.selectedForImpact(),
-                    node.parentId(), node.container(), null, node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm())).toList();
+                    node.parentId(), node.container(), null, node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm(), node.fragmentProposal())).toList();
             architecture = new DiagramModel(architecture.title(), visibleNodes, architecture.edges(), architecture.layout());
         }
         var drawingOptions = options.visio() == null ? VisioDrawingOptions.screen(german) : options.visio().drawingOptions(german);
@@ -163,7 +163,7 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             lines.add(reviewed.summary(german));
             lines.addAll(reviewed.diagnostics(german));
         }
-        lines.add((german ? "Analyse im Berichtsumfang: " : "Analysis in report scope: ")
+        lines.add((german ? "Katalogbewertung im Berichtsumfang: " : "Catalogue assessment in report scope: ")
                 + (report.scope().analysisComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));
         lines.add((german ? "Auswahl: " : "Selection: ")
                 + (report.scope().selectionComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));

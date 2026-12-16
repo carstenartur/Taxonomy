@@ -369,6 +369,9 @@ class AnalysisLiveProgressUiIT {
                     <script src="/api-client.js"></script><script src="/analysis-session-api.js"></script>
                     <script>window.__TaxonomyAnalysisSessionContext={runtime:{workspaceId:'workspace-a',analysisGeneration:1}};</script>
                     <script src="/analysis-session-routing.js"></script><script src="/prompt-display.js"></script>
+                    <script src="/progress-monitor.js"></script>
+                    <script src="/progress-work.js"></script>
+                    <script src="/progress-view.js"></script>
                     <script src="/progress.js"></script><script>
                     window.progressObservations=0;
                     document.addEventListener('taxonomy:analysis-progress',function(){window.progressObservations++;});
@@ -380,6 +383,9 @@ class AnalysisLiveProgressUiIT {
         }
         String script = switch (path) {
             case "/prompt-display.js" -> "static/js/core/taxonomy-prompt-display.js";
+            case "/progress-monitor.js" -> "static/js/core/taxonomy-progress-monitor.js";
+            case "/progress-work.js" -> "static/js/core/taxonomy-progress-work.js";
+            case "/progress-view.js" -> "static/js/core/taxonomy-progress-view.js";
             case "/progress.js" -> "static/js/core/taxonomy-analysis-progress.js";
             case "/api-client.js" -> "static/js/api/taxonomy-api-client.js";
             case "/analysis-session-api.js" -> "static/js/api/analysis-session-api.js";

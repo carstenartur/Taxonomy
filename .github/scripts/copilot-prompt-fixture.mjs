@@ -2,6 +2,7 @@
 // API results are authored test data; this is not a live provider/server acceptance test.
 import {mkdir, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
+import { progressModules } from './analysis-module-fixture.mjs';
 
 const root = new URL('../../', import.meta.url);
 const output = new URL('target/copilot-prompt-browser/', root);
@@ -16,7 +17,7 @@ const fixture = {
     prompt, response: '{"selected":["IP"]}', promptLength: prompt.length,
     responseLength: 19, truncated: false
 };
-const scripts = ['shared/taxonomy-utils.js', 'core/taxonomy-prompt-display.js', 'core/taxonomy-analysis-progress.js'];
+const scripts = ['shared/taxonomy-utils.js', 'core/taxonomy-prompt-display.js', ...progressModules];
 const serialize = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const html = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

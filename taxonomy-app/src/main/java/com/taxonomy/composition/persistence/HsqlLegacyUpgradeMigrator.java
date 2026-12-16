@@ -48,6 +48,7 @@ final class HsqlLegacyUpgradeMigrator {
                 return;
             }
             widenAssessmentPercentages(connection);
+            widenMappingOrigin(connection);
             if (!tableExists(connection, "system_repository")) {
                 return; // A fresh schema is created by Hibernate after this hook.
             }
@@ -92,6 +93,44 @@ final class HsqlLegacyUpgradeMigrator {
             try (var statement = connection.createStatement()) {
                 statement.execute("ALTER TABLE " + column.getKey() + " ALTER COLUMN "
                         + column.getValue() + " SET DATA TYPE DOUBLE");
+            }
+        }
+    }
+
+    /** Hibernate update does not widen generated enum checks on existing installations. */
+    private static void widenMappingOrigin(Connection connection) throws SQLException {
+        var oldValues = Set.of("('DIRECT')", "('PROPAGATED')", "('ENRICHED')", "('GAP_PROPOSAL')", "('MANUAL')");
+        var oldChecks = new HashSet<String>();
+        boolean expanded = false;
+        String prefix = "(" + connection.getSchema() + ".REQ_ELEMENT_MAPPING.MAPPING_ORIGIN) IN (";
+        try (var query = connection.prepareStatement("""
+                select c.constraint_name, c.check_clause from information_schema.check_constraints c
+                join information_schema.table_constraints t on t.constraint_catalog = c.constraint_catalog
+                    and t.constraint_schema = c.constraint_schema and t.constraint_name = c.constraint_name
+                where t.table_schema = ? and t.table_name = 'REQ_ELEMENT_MAPPING'
+                """)) {
+            query.setString(1, connection.getSchema());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String clause = rows.getString(2);
+                    if (clause == null || !clause.startsWith(prefix) || !clause.endsWith(")")) continue;
+                    // Compare the entire original list, independently of Hibernate's ordering.
+                    var values = Set.copyOf(List.of(clause.substring(prefix.length(), clause.length() - 1).split(",")));
+                    if (values.equals(oldValues)) oldChecks.add(rows.getString(1));
+                    if (values.size() == oldValues.size() + 1 && values.containsAll(oldValues)
+                            && values.contains("('FRAGMENT_PROPOSAL')")) expanded = true;
+                }
+            }
+        }
+        if (oldChecks.isEmpty()) return;
+        try (var statement = connection.createStatement()) {
+            // Install the wider check first so a restart never observes an unconstrained column.
+            if (!expanded) statement.execute("""
+                    alter table req_element_mapping add constraint ck_req_element_mapping_origin
+                    check (mapping_origin in ('DIRECT','PROPAGATED','ENRICHED','GAP_PROPOSAL','FRAGMENT_PROPOSAL','MANUAL'))
+                    """);
+            for (String name : oldChecks) {
+                statement.execute("alter table req_element_mapping drop constraint \"" + name.replace("\"", "\"\"") + "\"");
             }
         }
     }

@@ -78,16 +78,62 @@ test('requirement impact uses the named scoped boundary and retains evidence on 
     assert.deepEqual(f.calls[0].ctx && JSON.parse(JSON.stringify(f.calls[0].ctx)),selected);
     assert.ok(f.ids.get('requirementImpactResults').innerHTML.includes(commit));
 });
-function detailHtml(detail, language = 'en') {
-    const sandbox=vm.createContext({URL,URLSearchParams,queueMicrotask,document:{documentElement:{lang:language},addEventListener(){}},
-        location:{pathname:'/projects/1/requirements/2',search:''},TaxonomyUtils:{escapeHtml},
+function detailFixture(language = 'en') {
+    const taskList={children:[],appendChild(node){this.children.push(node);},
+        set textContent(value){this.children=[];}};
+    const sandbox=vm.createContext({URL,URLSearchParams,queueMicrotask,document:{documentElement:{lang:language},addEventListener(){},
+        getElementById:id=>id==='taskList'?taskList:null,createElement:()=>({innerHTML:'',className:''})},
+        location:{origin:'https://taxonomy.test',pathname:'/projects/1/requirements/2',search:''},TaxonomyUtils:{escapeHtml},
         TaxonomyI18n:{getBasePath:()=>'',resolveUrl:v=>v,formatEnum:v=>v}});sandbox.window=sandbox;
     vm.runInContext(source('portfolio/saved-evidence-perspectives.js'),sandbox);
     vm.runInContext(source('core/taxonomy-requirement-evidence.js'),sandbox);
     // Inspect the production renderer without changing its body or adding a production test hook.
-    vm.runInContext(source('portfolio/requirement-detail.js').replace(/\}\)\(\);\s*$/,'window.renderResult = renderAnalysisSummary; })();'),sandbox);
-    return sandbox.renderResult(detail);
+    vm.runInContext(source('portfolio/requirement-detail.js').replace(/\}\)\(\);\s*$/,
+        'window.detailReview = {state,renderResult:renderAnalysisSummary,renderTasks,renderClarificationAction}; })();'),sandbox);
+    return {review:sandbox.detailReview,taskList};
 }
+function detailHtml(detail, language = 'en') {
+    return detailFixture(language).review.renderResult(detail);
+}
+
+for (const language of ['en','de']) for (const [questions,allowed] of [
+    ['architecture',true],['architecture',false],['author',true],['both',true]
+]) test(`${language} portfolio open ${questions} questions remain visible after a successful run (${allowed?'editor':'reader'})`,()=>{
+    const {review,taskList}=detailFixture(language);
+    const summary={id:'completed-snapshot',projectId:1,requirementId:2,requirementVersionId:3,requirementVersionNumber:1,status:'SUCCESS'};
+    const architectural=questions!=='author';
+    const author=questions!=='architecture';
+    const question='Who reviews the evidence?';
+    const span={start:0,end:6,exactText:'Title.'};
+    const design={sourceSha256:'a'.repeat(64),status:architectural?'PARTIAL':'PROPOSED',steps:[{id:'S1',action:'Read evidence'}],transfers:[],
+        gaps:architectural?['Passage 1: '+question]:[],unassessedSources:architectural?[span]:[],
+        clarifications:architectural?[{source:span,question}]:[]};
+    const detail={summary,analysis:{status:'SUCCESS',functionalDesign:design},elementMappings:[]};
+    Object.assign(review.state,{requirement:{id:2,requirementKey:'REQ-2',currentVersionId:3,currentAnalysisSnapshotId:summary.id,
+        currentVersion:{id:3,versionNumber:1,source:{sourceArtifactId:7}}},snapshots:[summary],snapshotDetail:detail,
+        snapshotContext:()=>true,versions:[{id:3,decisionSectionPresent:author}],account:{architectureMutationAllowed:allowed},
+        portfolio:{selectedSnapshotVersionIds:{2:3},selectedSnapshotStatuses:{2:'SUCCESS'},
+            solutions:[{requirements:[{requirementId:2,reviewStatus:'CONFIRMED'}]}]}});
+    review.renderTasks();
+    const tasks=taskList.children.map(node=>node.innerHTML).join('');
+    const destination=!allowed?'snapshotOpenQuestions':author?'snapshotClarification':'snapshotArchitectureClarification';
+    assert.match(tasks,new RegExp('href="#'+destination+'"'));
+    assert.doesNotMatch(tasks,/No open decisions|keine offenen Entscheidungen/);
+    assert.match(review.renderResult(detail),/id="snapshotOpenQuestions"/);
+    const actions=review.renderClarificationAction(detail);
+    if (allowed) {
+        if (author) assert.match(actions,/id="snapshotClarification"/);
+        if (architectural) assert.match(actions,/id="snapshotArchitectureClarification"/);
+    } else assert.equal(actions,'');
+    assert.equal(detail.analysis.status,'SUCCESS');
+    assert.equal(design.status,architectural?'PARTIAL':'PROPOSED');
+
+    review.state.versions[0].decisionSectionPresent=false;
+    detail.analysis.functionalDesign={...design,status:'PROPOSED',gaps:[],unassessedSources:[],clarifications:[]};
+    review.renderTasks();
+    assert.match(taskList.children.map(node=>node.innerHTML).join(''),/No open decisions|keine offenen Entscheidungen/);
+    assert.doesNotMatch(review.renderResult(detail),/id="snapshotOpenQuestions"/);
+});
 
 for (const [language, coverageLabel, notEvaluated] of [
     ['en', 'Pattern coverage', 'Not evaluated for this result'],

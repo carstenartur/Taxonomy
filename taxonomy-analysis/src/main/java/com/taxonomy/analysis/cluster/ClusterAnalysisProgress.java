@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.cluster;
 
 import com.taxonomy.analysis.dag.*;
+import com.taxonomy.analysis.relations.LiveCandidateReview;
 import com.taxonomy.analysis.relations.RelationSearchDistribution;
 import com.taxonomy.catalog.snapshot.CatalogueSourceIdentity;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
@@ -15,7 +16,14 @@ final class ClusterAnalysisProgress {
     record Worker(String execution, int delivery, long revision, String phase, String node,
                   Map<String, Double> scores, RelationSearchProgress relations,
                   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-                  Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+                  Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                  FunctionalDesign functionalDesign) {
+        Worker(String execution, int delivery, long revision, String phase, String node,
+               Map<String, Double> scores, RelationSearchProgress relations,
+               Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            this(execution, delivery, revision, phase, node, scores, relations, nodeAssessments, null);
+        }
         Worker(String execution, int delivery, long revision, String phase, String node,
                Map<String, Double> scores, RelationSearchProgress relations) {
             this(execution, delivery, revision, phase, node, scores, relations, Map.of());
@@ -31,14 +39,17 @@ final class ClusterAnalysisProgress {
                     || entry.getValue() < 0 || entry.getValue() > 100) throw new IllegalArgumentException("Invalid worker coverage");
             validateRelations(relations);
         }
-        Worker at(long sequence) { return new Worker(execution, delivery, sequence, phase, node, scores, relations, nodeAssessments); }
+        Worker at(long sequence) { return new Worker(execution, delivery, sequence, phase, node, scores, relations, nodeAssessments, functionalDesign); }
         Worker phase(String value, String current) { return new Worker(execution, delivery, revision, value,
-                current == null ? node : ClusterAnalysisDiagnostics.clip(current, 512), scores, relations, nodeAssessments); }
+                current == null ? node : ClusterAnalysisDiagnostics.clip(current, 512), scores, relations, nodeAssessments, functionalDesign); }
         Worker evidence(Map<String, Double> values, Map<String, List<RequirementNodeAssessment>> assessments) {
-            return new Worker(execution, delivery, revision, phase, node, values, relations, assessments);
+            return new Worker(execution, delivery, revision, phase, node, values, relations, assessments, functionalDesign);
         }
         Worker relations(RelationSearchProgress value) {
-            return new Worker(execution, delivery, revision, phase, node, scores, value, nodeAssessments);
+            return new Worker(execution, delivery, revision, phase, node, scores, value, nodeAssessments, functionalDesign);
+        }
+        Worker functionalDesign(FunctionalDesign value) {
+            return new Worker(execution, delivery, revision, phase, node, scores, relations, nodeAssessments, value);
         }
     }
     record View(AnalysisNodeProgress nodes, RelationSearchProgress relations, String phase, String node,
@@ -186,8 +197,11 @@ final class ClusterAnalysisProgress {
                     .max(Comparator.comparingLong(entry -> entry.getValue().revision())).map(entry -> entry.getValue().relations()).orElse(null);
             if (preparation == null && retained != null && retained.progress() != null)
                 return withActivity(retained.progress(), RelationSearchProgress.Step.PAUSED, null, retained.progress().calls());
-            return preparation == null ? null : withActivity(preparation,
-                    state.terminal() ? RelationSearchProgress.Step.PAUSED : preparation.step(), state.terminal() ? null : preparation.current(), preparation.calls());
+            if (preparation == null) return null;
+            // Keep historical counts, but never project evidence from a superseded delivery into the live draft.
+            if (state.terminal() || live == null || live.relations() != preparation) preparation = preparation.withReview(null);
+            return withActivity(preparation, state.terminal() ? RelationSearchProgress.Step.PAUSED : preparation.step(),
+                    state.terminal() ? null : preparation.current(), preparation.calls());
         }
         var plan = json.readValue(planJson, RelationSearchDistribution.Plan.class);
         var results = tasks.stream().filter(task -> AnalysisTaskType.RELATION_ANALYSIS.name().equals(task.taskType)
@@ -203,7 +217,8 @@ final class ClusterAnalysisProgress {
                 : report.isSearchExhausted() ? RelationSearchProgress.Step.FINISHED
                 : calls >= progress.maxCalls() ? RelationSearchProgress.Step.PAUSED
                 : live != null && live.relations().current() != null ? live.relations().step() : RelationSearchProgress.Step.NAVIGATE;
-        return withActivity(progress, step, state.terminal() || live == null ? null : live.relations().current(), calls);
+        return withActivity(progress, step, state.terminal() || live == null ? null : live.relations().current(), calls)
+                .withReview(state.terminal() ? null : LiveCandidateReview.from(report));
     }
     private static RelationSearchProgress withActivity(RelationSearchProgress progress, RelationSearchProgress.Step step,
                                                         RelationSearchProgress.Current current, int calls) {
@@ -212,7 +227,7 @@ final class ClusterAnalysisProgress {
                 budget.spentCalls() - budget.newCalls());
         return new RelationSearchProgress(progress.totalSources(), progress.assessedSources(), progress.totalSearches(),
                 progress.completedSearches(), progress.unresolvedSearches(), progress.pendingSearches(), calls, progress.maxCalls(),
-                progress.verifiedRelations(), step, current, progress.taxonomies(), progress.sourceTaxonomies(), budget);
+                progress.verifiedRelations(), step, current, progress.taxonomies(), progress.sourceTaxonomies(), budget, progress.review());
     }
 
     static void validateRelations(RelationSearchProgress p) {

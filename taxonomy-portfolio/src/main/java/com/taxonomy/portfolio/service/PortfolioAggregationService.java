@@ -11,6 +11,7 @@ import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementView;
 import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ConflictStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.MappingOrigin;
 import com.taxonomy.portfolio.model.PortfolioTypes.ProductSelectionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
 import com.taxonomy.portfolio.model.RequirementSolutionLink;
@@ -112,6 +113,8 @@ public class PortfolioAggregationService {
             productCandidates = productCandidates.stream().filter(candidate -> solutionIds.contains(candidate.getProjectSolution().getId())).toList();
         }
 
+        // The review index has non-null numeric columns. Fragment placeholders are not observations.
+        mappings = mappings.stream().filter(mapping -> mapping.mappingOrigin() != MappingOrigin.FRAGMENT_PROPOSAL).toList();
         List<AggregatedTaxonomyNode> taxonomyNodes = aggregateTaxonomy(mappings);
         MatrixView requirementTaxonomy = requirementTaxonomyMatrix(requirements, mappings);
         MatrixView requirementSolution = requirementSolutionMatrix(requirements, solutions, solutionLinks);

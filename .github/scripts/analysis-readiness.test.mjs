@@ -1,13 +1,125 @@
+import {readAnalysisModules, recoveryModules, runAnalysisModules} from './analysis-module-fixture.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
+import {scoringScripts} from './architecture-view-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 
-const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js', import.meta.url), 'utf8');
-const recoverySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
+const scoringModules = readAnalysisModules(scoringScripts);
+const projectionSource = scoringModules.get('shared/architecture-projection.js');
+const recoveryScripts = readAnalysisModules(recoveryModules.filter(path => !scoringModules.has(path)));
 const candidateEvidenceSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
+
+test('standalone architecture projection filters the graph and preserves the saved evidence and titles', () => {
+    const window = {};
+    vm.runInNewContext(projectionSource, {window});
+    const view = Object.freeze({candidateReview:true, includedElements:Object.freeze([
+        Object.freeze({nodeCode:'IP-1', title:'Result', taxonomySheet:'IP', catalogueTitles:{en:'Result', de:'Ergebnis'}, relevance:0}),
+        Object.freeze({nodeCode:'BP-2', title:'My process', taxonomySheet:'BP', catalogueTitles:{en:'Process', de:'Prozess'},
+            relevance:0, scoreDetail:{rawScore:0, effectiveRelevance:0}}),
+        {nodeCode:'BP-3', taxonomySheet:'BP'}
+    ]), includedRelationships:Object.freeze([
+        Object.freeze({sourceCode:'BP-2', targetCode:'IP-1', origin:'FRAGMENT_PROPOSAL', presenceReason:'Document', derivationReason:'Use it'}),
+        {sourceCode:'BP-2', targetCode:'BP-3'}
+    ]), anchors:[{nodeCode:'BP-2'},{nodeCode:'BP-3'}]});
+    const project = window.TaxonomyArchitectureProjection.projectArchitecture;
+    const result = project(view, {visibleCodes:new Set(['IP-1','BP-2']), german:true});
+    assert.deepEqual(Array.from(result.layers, layer => layer.sheet), ['BP','IP']);
+    assert.deepEqual(Array.from(result.anchors, anchor => anchor.nodeCode), ['BP-2']);
+    assert.equal(result.byCode.get('IP-1').title, 'Ergebnis');
+    assert.equal(result.byCode.get('IP-1').originalTitle, 'Result');
+    assert.equal(result.byCode.get('BP-2').title, 'My process');
+    assert.equal(result.byCode.get('IP-1').relevanceUnrecorded, true);
+    assert.equal(result.byCode.get('BP-2').relevanceUnrecorded, false);
+    assert.equal(result.relationships.length, 1);
+    assert.equal(result.relationships[0].includedBecause, 'Document · Use it');
+    assert.equal(result.relationships[0].relevanceUnrecorded, true);
+    const full = project(view);
+    assert.equal(full.elements[0].title, 'Result');
+    assert.equal(full.relationships.length, 2);
+});
+
+test('layer projection groups only visible siblings and keeps deep, cyclic and cross-layer evidence accessible', () => {
+    const window = {};
+    vm.runInNewContext(projectionSource, {window});
+    const {projectArchitecture, swimlanes} = window.TaxonomyArchitectureProjection;
+    const node = (nodeCode, parentNodeCode, taxonomySheet = 'BP') => ({nodeCode, parentNodeCode, taxonomySheet});
+    const includedElements = [
+        node('BP'), node('BP-1', 'BP'), node('BP-2', 'BP'), node('BP-11', 'BP-1'), node('BP-12', 'BP-1'),
+        node('BP-3', 'BP-4'), node('BP-4', 'BP-3'), node('IP-1', 'BP-2', 'IP')
+    ];
+    const model = projectArchitecture({includedElements});
+    const grouped = swimlanes(model, {containment:true});
+    const groups = grouped.flatMap(lane => lane.groups);
+    const visible = groups.flatMap(({element, children}) => [element, ...children]);
+    assert.deepEqual(Array.from(visible, node => node.nodeCode).sort(), includedElements.map(node => node.nodeCode).sort());
+    assert.deepEqual(Array.from(groups.find(g => g.element.nodeCode === 'BP-1').children, e => e.nodeCode), ['BP-11', 'BP-12']);
+    assert.equal(grouped[1].groups[0].element.nodeCode, 'IP-1');
+    assert.equal(swimlanes(model)[0].groups.length, 7, 'a concurrent flat view must not inherit containment');
+    const subset = projectArchitecture({includedElements}, {visibleCodes:new Set(['BP-1','BP-11'])});
+    assert.deepEqual(Array.from(swimlanes(subset, {containment:true})[0].groups, g => g.element.nodeCode), ['BP-11']);
+});
+
+test('directed layer labels distinguish proposal evidence and preserve custom sheet boundaries', () => {
+    const window = {};
+    vm.runInNewContext(projectionSource, {window});
+    const {projectArchitecture, swimlanes} = window.TaxonomyArchitectureProjection;
+    const includedElements = ['A','B→C','A→B','C'].map((taxonomySheet, index) => ({taxonomySheet, nodeCode:'E-' + index}));
+    const edge = (sourceCode, targetCode, relationType, origin) => ({sourceCode, targetCode, relationType, origin});
+    const model = projectArchitecture({includedElements, includedRelationships:[
+        edge('E-0','E-1','USES'), edge('E-0','E-1','USES'), edge('E-1','E-0','SUPPORTS'),
+        edge('E-2','E-3','USES','FRAGMENT_PROPOSAL')
+    ]});
+    const lanes = swimlanes(model, {translate:key => key === 'relation.origin.fragment.proposal' ? 'Vorschlag' : key});
+    assert.deepEqual([...lanes[1].incoming], ['USES']);
+    assert.deepEqual([...lanes[1].outgoing], ['SUPPORTS']);
+    assert.deepEqual([...lanes[3].incoming], ['USES · Vorschlag']);
+});
+
+test('portfolio and live review accept each Java candidate policy with exactly the supported route suffix', () => {
+    const window = {};
+    vm.runInNewContext(candidateEvidenceSource, {window});
+    const {isReviewPolicy, isCandidate, projectCandidates} = window.TaxonomyCandidateEvidence;
+    const dto = name => readFileSync(new URL('../../taxonomy-domain/src/main/java/com/taxonomy/dto/' + name + '.java', import.meta.url), 'utf8');
+    const policies = Array.from(dto('CandidateCohort').matchAll(/String\s+\w+\s*=\s*"(candidate-review-[^"]+)"/g), match => match[1]);
+    const suffix = '/' + dto('CandidateRetrievalPlan').match(/COMPLETE_PREPARED_ROUTES\s*=\s*"([^"]+)"/)[1];
+    assert.ok(policies.length > 0);
+    for (const base of policies) {
+        for (const policy of [base, base + suffix]) {
+            const report = {policy, sources:[]};
+            assert.equal(isReviewPolicy(policy), true, policy);
+            assert.equal(isCandidate({architectureView:{relationSearchReport:report}}), true);
+            assert.equal(projectCandidates([], report, String).reviewedCount, 0);
+            assert.equal(isCandidate({relationSearchReport:null, architectureView:{relationSearchReport:report}}), false);
+        }
+        assert.equal(isReviewPolicy(base + suffix + suffix), false);
+    }
+    for (const policy of [null, 1, 'candidate-review-v999', 'candidate-review-v1/unknown', 'hierarchical']) {
+        assert.equal(isReviewPolicy(policy), false);
+        assert.equal(projectCandidates([], {policy, sources:[]}, String), null);
+    }
+});
+
+test('review projection limits evidence and counts to the displayed candidates without numeric inference', () => {
+    const window = {};
+    vm.runInNewContext(candidateEvidenceSource, {window});
+    const nodes = ['parent','open','yes','no','pending'].map(code => ({code, architectureCandidate:code !== 'parent', score:98}));
+    const report = {policy:'candidate-review-v1', sources:[
+        {node:{id:'parent'}, rationale:'No contribution'}, {node:{id:'elsewhere'}, rationale:'Out of scope'},
+        {node:{id:'open'}, question:'Who signs?', contributions:[{text:'Draft'}]},
+        {node:{id:'yes'}, rationale:'Confirmed', contributions:[{text:'Approved', quote:'order'}]},
+        {node:{id:'no'}, rationale:'Not required'}]};
+    const {assessments, reviewedCount} = window.TaxonomyCandidateEvidence.projectCandidates(nodes, report, state => 'label-' + state);
+    assert.equal(reviewedCount, 3);
+    assert.deepEqual(Object.keys(assessments), ['open','yes','no','pending']);
+    assert.deepEqual(Object.values(assessments).map(row => row.state), ['QUESTIONED','SUPPORTED','REJECTED','UNREVIEWED']);
+    assert.equal(assessments.open.label,'label-QUESTIONED');
+    assert.equal(assessments.yes.contributions[0].quote,'order');
+    assert.equal(assessments.pending.relevance,undefined);
+});
+
 function fixture(options = {}) {
     const statuses = [], calls = [], observations = [], renders = [], order = [], progressActions = [];
     const recoveryUi = { opened: false, openCount: 0, message: '',
@@ -43,7 +155,7 @@ function fixture(options = {}) {
     sandbox.setTimeout = () => 1; sandbox.clearTimeout = () => {};
     canonicalFixture.install(sandbox, ['api/analysis-api.js']);
     vm.runInNewContext(candidateEvidenceSource, sandbox);
-    vm.runInNewContext(source, sandbox);
+    runAnalysisModules(scoringModules, sandbox);
     function progress() { window.TaxonomyAnalysisProgress = { start: (...args) => {
         observations.push(args); order.push('monitor');
         const workspace = sessionState.workspaceId;
@@ -62,7 +174,7 @@ function fixture(options = {}) {
         sandbox.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
         sandbox.setTimeout = () => 1;
         sandbox.clearTimeout = () => {};
-        vm.runInNewContext(recoverySource, sandbox);
+        runAnalysisModules(recoveryScripts, sandbox);
         return window.TaxonomyAnalysisRecovery;
     }
     return { window, state, sessionState, statuses, calls, observations, progress, renders, order, loadRecovery,
@@ -266,7 +378,7 @@ for (const [action, failure, observation, opens] of [
         await new Promise(resolve => setImmediate(resolve));
         assert.equal(f.calls.length, 2, 'the rejected start must read its original continuation, without another POST');
         assert.equal(f.calls[1][1].method, 'GET');
-        assert.equal(f.calls[1][0], '/api/analysis-continuations/' + sent.continuationId + '?workspaceId=workspace-a');
+        assert.equal(f.calls[1][0], '/api/analysis-continuations/' + sent.continuationId + '?omitRunningResult=true&workspaceId=workspace-a');
         assert.equal(new Headers(f.calls[1][1].headers).get('X-Taxonomy-Workspace-Id'), 'workspace-a');
         const openedBeforeRead = f.recoveryUi.openCount;
         if (typeof observation === 'number') f.requests[1].resolve(Response.json({ detail: 'Analysis continuation unavailable' }, { status: observation }));
@@ -981,6 +1093,33 @@ test('authoritative terminal reasons replace the live preview and reject late pr
     receive({ rawScores: { CP: 80 }, reasons: { CP: 'Late preview reason' } });
     assert.equal(f.state.currentReasons.CP, 'Authoritative saved reason');
     assert.equal(f.state.lastAnalysisStatus, 'SUCCESS');
+});
+
+test('a live candidate review reaches only its bound preview until the canonical response arrives', async () => {
+    const f = readyFixture(), updates = [];
+    const expectedScope = {repositoryId:'repo',branch:'draft',sourceCommit:'a'.repeat(40)};
+    const refinement = {expectedScope,current:() => true,bind:() => true,present:(_operation, update) => updates.push(update)};
+    const continuation = {resumable:true,continuationId:'cb2a3d71-e849-4a50-9855-1f9cb8f81402',
+        continuationAction:'START',candidateReview:true,analysisScope:{taxonomyRoots:['CP'],mode:'FULL'}};
+    f.window.TaxonomyScoring.runAnalysis({refinement,continuation,recoveryManaged:true,newOperation:true});
+    assert.equal(f.observations[0][3],expectedScope,'the initial cluster observation uses the visible catalogue identity');
+    const receive = f.observations[0][1];
+    const review = {policy:'candidate-review-v1',sources:[
+        {node:{id:'CP-1'},contributions:[],question:'Which service?'}],result:{edges:[]}};
+    receive({status:'RUNNING', sequence:5, rawScores:{}, relationProgress:{review}});
+    assert.equal(updates[0].status,'IN_PROGRESS');
+    assert.equal(updates[0].relationSearchReport,review);
+    assert.equal(updates[0].sequence,5);
+    assert.equal(f.state.currentRelationSearchReport,null);
+    receive({status:'COMPLETED', sequence:6, rawScores:{}});
+    assert.equal(updates.length,1,'terminal telemetry cannot erase the open rationale before the response');
+    const relationSearchReport = {...review, totalCalls:1};
+    f.requests[0].resolve({ok:true,json:async () => ({...completedResult(),relationSearchReport})});
+    await flushResults();
+    assert.equal(updates.at(-1).status,'SUCCESS');
+    assert.equal(f.state.currentRelationSearchReport,relationSearchReport);
+    receive({status:'RUNNING', sequence:7, rawScores:{}, relationProgress:{review}});
+    assert.equal(updates.length,2);
 });
 
 test('managed refinement receives candidate assessments from its accepted response', async () => {

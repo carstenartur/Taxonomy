@@ -48,6 +48,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -150,6 +151,10 @@ public class AnalysisApiController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.taxonomy.analysis.usecase.CandidateAnalysisAdmission candidateAdmission;
 
+    public ResponseEntity<AnalysisResult> analyze(AnalysisRequest request) {
+        return analyze(request, false);
+    }
+
     @Operation(summary = "Analyze business requirement",
             description = "Analyzes a business requirement against the taxonomy using the configured LLM provider. Optionally includes an architecture view. "
                     + "To add selected missing taxonomy work, send resumable=true, a new continuationId, taxonomySourceContinuationId, "
@@ -166,7 +171,9 @@ public class AnalysisApiController {
     @ApiResponse(responseCode = "404", description = "The continuation or source is unavailable in the current owner/workspace scope")
     @ApiResponse(responseCode = "409", description = "Source revision, catalogue, source commit or provider policy changed; the source is running or unsupported; or equivalent retained work already exists")
     @PostMapping("/analyze")
-    public ResponseEntity<AnalysisResult> analyze(@RequestBody AnalysisRequest request) {
+    public ResponseEntity<AnalysisResult> analyze(@RequestBody AnalysisRequest request,
+            @Parameter(description = "Remember this resumable analysis in the interactive workspace for later sign-in")
+            @RequestHeader(name = "X-Analysis-Interactive", defaultValue = "false") boolean interactive) {
         ResponseEntity<AnalysisResult> guard = checkInitialized();
         if (guard != null) return guard;
         if (request == null) return ResponseEntity.badRequest().build();
@@ -206,11 +213,12 @@ public class AnalysisApiController {
                 || com.taxonomy.analysis.usecase.CandidateAnalysisAdmission.usesFragments(analysisScope, admittedModel))
                 ? captureCandidates(request, admittedModel, context, analysisScope) : null;
         String operationId = newOperationId();
+        String interactiveOperationId = interactive ? operationId : null;
         try {
             if (clusterExecution != null) {
                 if (request.isResumable() && continuationService == null)
                     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Durable continuation is unavailable");
-                try (var continuation = request.isResumable() ? continuationService.beginDistributed(request, username, context, maxArchitectureNodes) : null) {
+                try (var continuation = request.isResumable() ? continuationService.beginDistributed(request, username, context, maxArchitectureNodes, interactiveOperationId) : null) {
                     if (continuation != null && continuation.replay() != null) return ResponseEntity.ok()
                             .cacheControl(org.springframework.http.CacheControl.noStore())
                             .header(ANALYSIS_OPERATION_ID_HEADER, continuation.replay().getAnalysisOperationId()).body(continuation.replay());
@@ -231,7 +239,7 @@ public class AnalysisApiController {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Durable continuation is unavailable");
             }
             try (var continuation = request.isResumable()
-                    ? continuationService.begin(request, username, context, maxArchitectureNodes) : null) {
+                    ? continuationService.begin(request, username, context, maxArchitectureNodes, interactiveOperationId) : null) {
             if (continuation != null && continuation.replay() != null) {
                 return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
                         .header(ANALYSIS_OPERATION_ID_HEADER, continuation.replay().getAnalysisOperationId()).body(continuation.replay());

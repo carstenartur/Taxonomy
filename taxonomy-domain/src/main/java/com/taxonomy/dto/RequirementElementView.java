@@ -7,6 +7,11 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 
 public class RequirementElementView {
 
+    private FragmentProposal fragmentProposal;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public FragmentProposal getFragmentProposal() { return fragmentProposal; }
+    public void setFragmentProposal(FragmentProposal proposal) { fragmentProposal = proposal; }
+
     public static final String CONDITIONAL_HEADING = "Conditional contribution proposal. Confirm applicability before adoption. ";
 
     /** The bounded legacy display value that accompanies the retained contributions. */
@@ -118,6 +123,7 @@ public class RequirementElementView {
 
     /** A retained numeric relevance takes precedence over the typed assessment fallback. */
     public Double recordedRelevance() {
+        if (origin == NodeOrigin.FRAGMENT_PROPOSAL) return null;
         if (scoreDetail != null) return getRelevance();
         if (NodeOrigin.isRequirementEvidence(origin)) return null;
         return relevance;

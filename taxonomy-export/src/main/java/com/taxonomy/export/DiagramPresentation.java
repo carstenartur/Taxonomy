@@ -1,12 +1,17 @@
 package com.taxonomy.export;
 
-import com.taxonomy.diagram.DiagramScene;
 import com.taxonomy.diagram.DiagramCanonicalEvidence;
+import com.taxonomy.diagram.DiagramNode;
 import com.taxonomy.diagram.DiagramRelationMetadata;
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneNode;
+import com.taxonomy.dto.CatalogueTerm;
+import com.taxonomy.dto.NodeOrigin;
 import com.taxonomy.dto.RelationSearchModel.Direction;
 import com.taxonomy.dto.RelationSearchModel.Edge;
 import com.taxonomy.dto.RelationSearchModel.Necessity;
 import com.taxonomy.dto.RelationSearchModel.Outcome;
+import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
 import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
 import java.math.BigDecimal;
@@ -76,28 +81,100 @@ public final class DiagramPresentation {
         };
     }
 
-    public static String relationshipStatus(com.taxonomy.diagram.DiagramRelationMetadata metadata) {
-        if (metadata == null) return "Origin unrecorded";
-        if (metadata.proposed()) return "AI-proposed";
-        if (metadata.origin() == null) return "Origin unrecorded";
-        return switch (metadata.origin()) {
-            case TAXONOMY_SEED -> "Catalogue seed";
-            case PROPAGATED_TRACE -> "Propagated trace";
-            case IMPACT_DERIVED -> "Derived impact";
-            case LLM_SUPPORTED, SUGGESTED_CANDIDATE -> "AI-proposed";
-        };
+    /** Keep review status visible even if a diagram omits all incident edges. */
+    public static String elementTitle(RequirementElementView element, boolean german) {
+        String title = element.getTitle() == null ? element.getNodeCode() : element.displayTitle(german);
+        return elementTitle(element, title, german);
     }
 
-    public static String relationshipStatus(com.taxonomy.diagram.DiagramRelationMetadata metadata, boolean german) {
-        if (!german) return relationshipStatus(metadata);
-        if (metadata == null) return "Herkunft nicht aufgezeichnet";
-        if (metadata.proposed()) return "KI-Vorschlag";
-        if (metadata.origin() == null) return "Herkunft nicht aufgezeichnet";
+    static String elementTitle(RequirementElementView element, String title, boolean german) {
+        if (element.getOrigin() != NodeOrigin.FRAGMENT_PROPOSAL) return title;
+        return fragmentProposalTitle(title, german);
+    }
+
+    public static String fragmentProposalTitle(String title, boolean german) {
+        return (german ? "Bausteinvorschlag · " : "Fragment proposal · ") + title;
+    }
+
+    public static String nodeLabel(DiagramNode node, boolean german) {
+        return nodeLabel(node.label(), node.catalogueTerm(), node.fragmentProposal(), german);
+    }
+
+    public static String nodeLabel(DiagramSceneNode node, boolean german) {
+        return nodeLabel(node.label(), node.catalogueTerm(), node.fragmentProposal(), german);
+    }
+
+    /** Frozen diagrams can be rendered in a language other than that of the initial projection. */
+    private static String nodeLabel(String label, CatalogueTerm term, DiagramNode.FragmentProposal proposal, boolean german) {
+        if (proposal != null && label != null) {
+            String otherPrefix = fragmentProposalTitle("", !german);
+            if (label.startsWith(otherPrefix)) {
+                return fragmentProposalTitle(CatalogueTerm.displayLabel(label.substring(otherPrefix.length()), term, german), german);
+            }
+        }
+        return CatalogueTerm.displayLabel(label, term, german);
+    }
+
+    public static String nodeReason(String recorded, DiagramNode.FragmentProposal proposal) {
+        if (proposal == null) return recorded;
+        // A workbench reason can already contain the complete frozen paragraphs.
+        var reasons = new java.util.LinkedHashSet<String>();
+        if (recorded != null && !recorded.isBlank()) reasons.add(recorded);
+        String framed = "\n\n" + Objects.toString(recorded, "") + "\n\n";
+        for (var reason : new String[]{proposal.presenceReason(), proposal.includedBecause()}) {
+            if (reason != null && !reason.isBlank() && !framed.contains("\n\n" + reason + "\n\n")) reasons.add(reason);
+        }
+        return String.join("\n\n", reasons);
+    }
+
+    record FragmentDetail(String label, String text, boolean quotation) {
+        String line() { return label + ": " + text; }
+    }
+
+    /** Role quotations justify the candidates. The link between them remains a hypothesis. */
+    static List<FragmentDetail> fragmentDetails(DiagramRelationMetadata metadata, boolean german) {
+        var proposal = metadata.fragmentProposal();
+        if (proposal == null) return List.of();
+        var result = new ArrayList<FragmentDetail>();
+        result.add(new FragmentDetail(german ? "Baustein" : "Fragment", proposal.fragmentId() + " @ " + proposal.version(), false));
+        result.add(new FragmentDetail((german ? "Quellrolle " : "Source role ") + proposal.role(), proposal.evidence().exactText(), true));
+        if (proposal.hypothesis() != null) {
+            result.add(new FragmentDetail((german ? "Zielrolle " : "Target role ") + proposal.targetRole(), proposal.targetEvidence().exactText(), true));
+            result.add(new FragmentDetail(german ? "Unbestätigte Hypothese" : "Unconfirmed hypothesis", proposal.hypothesis().id(), false));
+        }
+        return result;
+    }
+
+    /** A brief has no detailed evidence section. Keep each assumption next to its proposed link. */
+    public static String briefRelationshipStatus(DiagramRelationMetadata metadata, boolean german) {
+        String status = relationshipStatus(metadata, german);
+        if (metadata == null || metadata.fragmentProposal() == null) return status;
+        var hypothesis = metadata.fragmentProposal().hypothesis();
+        var conditions = !german && hypothesis.english() != null
+                ? hypothesis.english().conditions() : hypothesis.conditions();
+        var text = new StringBuilder(status);
+        for (String condition : conditions) {
+            if (!condition.isBlank()) {
+                text.append(german ? " · Bedingung zur Prüfung · " : " · Condition to verify · ").append(condition);
+            }
+        }
+        return text.toString();
+    }
+
+    public static String relationshipStatus(DiagramRelationMetadata metadata) {
+        return relationshipStatus(metadata, false);
+    }
+
+    public static String relationshipStatus(DiagramRelationMetadata metadata, boolean german) {
+        var language = german ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH;
+        if (metadata != null && metadata.aiProposed()) return language.text("AI-proposed", "KI-Vorschlag");
+        if (metadata == null || metadata.origin() == null) return language.text("Origin unrecorded", "Herkunft nicht aufgezeichnet");
         return switch (metadata.origin()) {
-            case TAXONOMY_SEED -> "Katalogbeziehung";
-            case PROPAGATED_TRACE -> "Fortgeführte Herleitung";
-            case IMPACT_DERIVED -> "Abgeleitete Auswirkung";
-            case LLM_SUPPORTED, SUGGESTED_CANDIDATE -> "KI-Vorschlag";
+            case TAXONOMY_SEED -> language.text("Catalogue seed", "Katalogbeziehung");
+            case PROPAGATED_TRACE -> language.text("Propagated trace", "Fortgeführte Herleitung");
+            case IMPACT_DERIVED -> language.text("Derived impact", "Abgeleitete Auswirkung");
+            case FRAGMENT_PROPOSAL -> language.text("Fragment proposal", "Bausteinvorschlag");
+            case LLM_SUPPORTED, SUGGESTED_CANDIDATE -> language.text("AI-proposed", "KI-Vorschlag");
         };
     }
 
@@ -117,6 +194,7 @@ public final class DiagramPresentation {
         if (metadata.includedBecause() != null) lines.add((german ? "Aufgenommen weil: " : "Included because: ") + metadata.includedBecause());
         if (metadata.derivationReason() != null) lines.add((german ? "Herleitungsbegründung: " : "Derivation reason: ") + metadata.derivationReason());
         if (metadata.presenceReason() != null) lines.add((german ? "Begründung der Aufnahme: " : "Presence reason: ") + metadata.presenceReason());
+        fragmentDetails(metadata, german).forEach(item -> lines.add(item.line()));
         if (metadata.requirementEvidence().size() > 1) {
             addScopedEvidence(lines, metadata.requirementEvidence(), german);
             return List.copyOf(lines);
@@ -177,6 +255,7 @@ public final class DiagramPresentation {
                         case TAXONOMY_SEED -> "Katalogbeziehung";
                         case PROPAGATED_TRACE -> "Fortgeführte Herleitung";
                         case IMPACT_DERIVED -> "Abgeleitete Auswirkung";
+                        case FRAGMENT_PROPOSAL -> "Vorschlag aus einem Architekturbaustein";
                         case LLM_SUPPORTED -> "Durch KI gestützt";
                         case SUGGESTED_CANDIDATE -> "Vorgeschlagener Kandidat";
                     } : metadata.origin().name();
@@ -190,6 +269,7 @@ public final class DiagramPresentation {
                 } : metadata.seedType().name();
                 lines.add((german ? "Ausgangstyp: " : "Seed type: ") + seed);
             }
+            fragmentDetails(metadata, german).forEach(item -> lines.add(item.line()));
             var scopes = metadata.requirementEvidence();
             generatedSummaries = scopes.stream().filter(edge -> edge.evidence() != null
                             && edge.evidence().outcome() == Outcome.VERIFIED
@@ -417,7 +497,7 @@ public final class DiagramPresentation {
                     + " | Snapshot " + source.snapshotId() + " | " + Objects.toString(source.status(), language.text("status unrecorded", "Status nicht aufgezeichnet")));
             return List.copyOf(lines);
         }
-        lines.add(language.text("Dashed connectors identify AI-proposed relationships; solid connectors do not imply approval.", "Gestrichelte Linien zeigen KI-Vorschläge. Durchgezogene Linien belegen keine Freigabe."));
+        lines.add(language.text("Dashed connectors show proposals for review. Solid connectors do not imply approval.", "Gestrichelte Linien zeigen Vorschläge zur Prüfung. Durchgezogene Linien belegen keine Freigabe."));
         lines.add(language.text("Colors identify taxonomy families; a strong border marks a selection anchor, not approval.", "Farben kennzeichnen Taxonomiefamilien. Ein kräftiger Rahmen markiert einen Auswahlanker."));
         lines.add(language.text("Human confirmation is not recorded in this diagram model. AI verification is not human approval.", "Dieses Diagrammmodell erfasst keine menschliche Bestätigung. Eine KI-Prüfung ist keine menschliche Freigabe."));
         lines.add(language.text("Depth is the recorded taxonomy depth, not the horizontal layout layer.", "Die Tiefe entspricht der gespeicherten Taxonomietiefe und ist unabhängig von der horizontalen Anordnung."));

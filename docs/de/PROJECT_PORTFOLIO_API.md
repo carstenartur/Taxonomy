@@ -443,10 +443,16 @@ Mit Analyse liefert der Endpunkt `202 Accepted` und einen kanonischen `Location`
 ```text
 POST   /api/projects/{projectId}/analyses
 POST   /api/projects/{projectId}/requirements/{requirementId}/analyses
+GET    /api/projects/analysis-jobs/recent
 GET    /api/projects/{projectId}/analysis-jobs
 GET    /api/projects/{projectId}/analysis-jobs/{jobId}
 POST   /api/projects/{projectId}/analysis-jobs/{jobId}/retry-failed
 ```
+
+Die persönliche Übersicht liefert die eigenen wartenden und laufenden Aufträge
+sowie die 20 zuletzt beendeten Aufträge aus dem aktuellen Repository, Arbeitsbereich
+und Branch. Die Abfrage wechselt das ausgewählte Projekt nicht. Im geöffneten
+Projekt bleibt die gemeinsame Auftragshistorie für Berechtigte sichtbar.
 
 Alle Anforderungen getrennt analysieren:
 

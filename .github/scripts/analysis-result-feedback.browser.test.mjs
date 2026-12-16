@@ -1,3 +1,5 @@
+import {progressModules, scoringModules} from './analysis-module-fixture.mjs';
+import {loadViewScripts} from './architecture-view-fixture.mjs';
 import test, {before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile, mkdir} from 'node:fs/promises';
@@ -80,9 +82,8 @@ async function fixture(t, locale = 'de', width = 1280, theme = 'light') {
             calls: [], memory: {}, evaluatedNodes: 1, startedAt: 1000, serverTime: 2200, lastActivityAt: 2200
         })};
     }, {dictionary, result});
-    for (const source of ['shared/taxonomy-utils.js', 'core/taxonomy-prompt-display.js',
-        'core/taxonomy-analysis-progress.js', 'core/taxonomy-scoring.js'])
-        await page.addScriptTag({path: path.join(resources, 'static/js', source)});
+    await loadViewScripts(page, resources, ['shared/taxonomy-utils.js', 'core/taxonomy-prompt-display.js',
+        ...progressModules, ...scoringModules]);
     return page;
 }
 

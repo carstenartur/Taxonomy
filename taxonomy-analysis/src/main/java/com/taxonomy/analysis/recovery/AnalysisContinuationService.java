@@ -409,9 +409,13 @@ public class AnalysisContinuationService {
                 ? new Execution(new AnalysisContinuationStore.Claim(request.getContinuationId(), null, input.result()), null, input.request(), null, scope) : null;
     }
     public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes) {
+        return begin(request, username, scope, maxNodes, null);
+    }
+
+    public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes, String interactiveOperationId) {
         authorize(username, scope);
         var replay = extensionReplay(request, scope); if (replay != null) return replay;
-        return beginFrozen(frozenRequest(request, username, scope, maxNodes, admissionModels, null), scope, null);
+        return beginFrozen(frozenRequest(request, username, scope, maxNodes, admissionModels, null), scope, null, interactiveOperationId);
     }
 
     /** A claimed portfolio item uses the model stored with its authorized job, including on a background thread. */
@@ -435,10 +439,10 @@ public class AnalysisContinuationService {
         }
         var frozen = frozenRequest(request, username, scope, maxNodes, (workspace, commit, revision, roots) -> model, admission);
         if (!Objects.equals(frozen.getModelBinding(), model)) throw changedAuthority();
-        return beginFrozen(frozen, scope, admission);
+        return beginFrozen(frozen, scope, admission, null);
     }
 
-    private Execution beginFrozen(AnalysisRequest frozen, WorkspaceContext scope, PortfolioAdmission portfolio) {
+    private Execution beginFrozen(AnalysisRequest frozen, WorkspaceContext scope, PortfolioAdmission portfolio, String interactiveOperationId) {
         var tree = treeFor(frozen, scope);
         try {
             frozen.getAnalysisScope().validateRoots(tree.stream().map(TaxonomyNodeDto::getCode)
@@ -457,12 +461,22 @@ public class AnalysisContinuationService {
             var compatible = validateAuthority(authority == null
                     ? authority(frozen.getProvider(), binding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint(), portfolio);
             String signature = signature(frozen, tree, compatible);
-            var claim = heartbeat == null ? store.begin(frozen, scope, signature, tree)
-                    : store.beginLocal(frozen, scope, signature, tree);
+            var claim = claim(frozen, scope, signature, tree, heartbeat != null, interactiveOperationId);
             return new Execution(claim, null, frozen, binding, scope, captureBudgetPolicy(claim, compatible), relation.templates());
         }
     }
+    private AnalysisContinuationStore.Claim claim(AnalysisRequest frozen, WorkspaceContext scope, String signature,
+            java.util.List<TaxonomyNodeDto> tree, boolean local, String interactiveOperationId) {
+        if (interactiveOperationId != null)
+            return store.beginInteractive(frozen, scope, signature, tree, local, interactiveOperationId);
+        return local ? store.beginLocal(frozen, scope, signature, tree) : store.begin(frozen, scope, signature, tree);
+    }
+
     public Execution beginDistributed(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes) {
+        return beginDistributed(request, username, scope, maxNodes, null);
+    }
+
+    public Execution beginDistributed(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes, String interactiveOperationId) {
         authorize(username, scope);
         var replay = extensionReplay(request, scope); if (replay != null) return replay;
         if (providers == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Frozen provider authority is unavailable");
@@ -480,7 +494,7 @@ public class AnalysisContinuationService {
             var compatible = validateAuthority(authority == null
                     ? authority(provider, pluginBinding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint());
             String signature = signature(frozen, tree, compatible);
-            var claim = store.begin(frozen, scope, signature, tree);
+            var claim = claim(frozen, scope, signature, tree, false, interactiveOperationId);
             var budget = captureBudgetPolicy(claim, compatible);
             var binding = claim.completedResult() == null ? new AnalysisContinuationBinding(claim.id(), claim.token(), signature,
                     llm.recoveryPolicyFingerprint(provider), AnalysisCheckpointSession.digest(relation.fingerprint()),
@@ -603,8 +617,18 @@ public class AnalysisContinuationService {
     public AnalysisContinuationStore.Snapshot readEvidence(String id, String username, WorkspaceContext scope) {
         authorize(username, scope); return store.readEvidence(id, scope);
     }
+    public java.util.Optional<AnalysisContinuationStore.Snapshot> latestInteractive(String username, WorkspaceContext scope, Long startedAfter) {
+        authorize(username, scope);
+        return store.latestInteractive(scope, startedAfter);
+    }
+
     public AnalysisContinuationStore.Snapshot read(String id, String username, WorkspaceContext scope) {
-        authorize(username, scope); return store.read(id, scope);
+        return read(id, username, scope, false);
+    }
+
+    public AnalysisContinuationStore.Snapshot read(String id, String username, WorkspaceContext scope, boolean omitRunningResult) {
+        authorize(username, scope);
+        return omitRunningResult ? store.observe(id, scope) : store.read(id, scope);
     }
     public boolean hasBlockingBudgetQuestions(String id, String username, WorkspaceContext scope) {
         return hasBlockingBudgetQuestions(id, username, scope, workspaceActors::owns);
@@ -613,6 +637,12 @@ public class AnalysisContinuationService {
             WorkspaceActorAccess.AnalysisOwner owner) {
         authorize(username, scope, owner);
         return store.hasBlockingBudgetQuestions(id, scope);
+    }
+    public boolean hasBlockingBudgetQuestions(String id, String username, WorkspaceContext scope,
+            WorkspaceActorAccess.AnalysisOwner owner, String functionalSource,
+            java.util.List<com.taxonomy.dto.FunctionalDesign.Clarification> clarifications) {
+        authorize(username, scope, owner);
+        return store.hasBlockingBudgetQuestions(id, scope, functionalSource, clarifications);
     }
     public AnalysisContinuationStore.Snapshot cancel(String id, String username, WorkspaceContext scope) {
         authorize(username, scope);
@@ -688,6 +718,7 @@ public class AnalysisContinuationService {
     public final class Execution implements AutoCloseable {
         private final AnalysisContinuationStore.Claim claim;
         private final AnalysisCheckpointSession session;
+        private final com.taxonomy.analysis.service.LlmTransportMeter.Scope inferenceBudget;
         private boolean completed;
         private boolean closed;
         private boolean interruptionAuthorized;
@@ -719,6 +750,12 @@ public class AnalysisContinuationService {
                 }
                 public com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() {
                     return claim.previousFunctionalDesign();
+                }
+                public java.util.List<java.util.List<com.taxonomy.reformulation.Statement.SourceSpan>> pendingFunctionalPackets() {
+                    return store.pendingFunctionalPackets(claim);
+                }
+                public java.util.List<AnalysisCheckpointSession.FunctionalAnswer> functionalAnswers() {
+                    return store.functionalAnswers(claim);
                 }
                 public int sourceCohortSize() { return relationBudget == null ? 0 : relationBudget.sourceCohortSize(); }
                 public RequirementRelationSearch.BudgetPolicy relationBudget() { return relationBudget; }
@@ -753,6 +790,12 @@ public class AnalysisContinuationService {
                     if ("PAUSED".equals(state)) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.AWAITING_DECISION);
                 }
             }, templates);
+            // Project budget continuation is admitted only on the local path. The shared physical
+            // allowance covers functional preparation and relations without charging F work to the R ledger.
+            inferenceBudget = session == null || budget == null || claim.firstClaim() && claim.retainedAnalysis() == null
+                    || claim.previousRelations() == null && claim.retainedAnalysis() == null
+                    ? null : com.taxonomy.analysis.service.LlmTransportMeter.limitInferenceCalls(budget.automatic()
+                            ? Math.max(0, budget.maxTotalCalls() - budget.callsBeforeExecution()) : budget.callsPerSlice());
             watchAfterCommit();
         }
 
@@ -812,6 +855,7 @@ public class AnalysisContinuationService {
             closed = true;
             if (claim.renewable()) heartbeat.unwatch(claim);
             if (session != null) session.close();
+            if (inferenceBudget != null) inferenceBudget.close();
             if (!completed && claim.completedResult() == null) {
                 if (claim.renewable()) interruptionAuthorized = store.interruptLocal(claim);
                 else {

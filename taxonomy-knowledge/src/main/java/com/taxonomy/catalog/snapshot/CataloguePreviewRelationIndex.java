@@ -2,6 +2,7 @@ package com.taxonomy.catalog.snapshot;
 
 import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
 import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.RelationNeighborhood;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
 import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
@@ -18,7 +19,6 @@ import com.taxonomy.relations.service.AdmittedRelationRules;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Sparse adjacency of retained catalogue assertions and exact TaxDSL assertions. */
 @Service
@@ -45,9 +46,9 @@ public class CataloguePreviewRelationIndex {
     }
     private record Endpoint(String root, String uuid) { }
     private record CatalogueEdges(CatalogueDefinition definition, Map<String, Endpoint> endpoints,
-                                  Map<String, List<Relationship>> adjacency, Set<EdgeKey> recorded,
+                                  Adjacency adjacency, Set<EdgeKey> recorded,
                                   Map<String, RootCatalogueSnapshot.Node> nodes, CatalogueSearchContext context) { }
-    private record ProjectEdges(Map<String, List<Relationship>> adjacency, Set<EdgeKey> overrides, Set<EdgeKey> rejections) { }
+    private record ProjectEdges(Adjacency adjacency, Set<EdgeKey> overrides, Set<EdgeKey> rejections) { }
 
     public record ProjectRelation(Relationship relationship, String sourceRoot, String targetRoot,
                                   String sourceUuid, String targetUuid) {
@@ -163,11 +164,22 @@ public class CataloguePreviewRelationIndex {
                 && (!edge.bidirectional() || definition.allows(target.root(), edge.relationType(), source.root()));
     }
 
-    private static Map<String, List<Relationship>> adjacency(List<Relationship> edges) {
+    private record Adjacency(Map<String, List<Relationship>> outgoing, Map<String, List<Relationship>> incoming) {
+        Stream<Relationship> at(String code, boolean bothDirections) {
+            var forward = outgoing.getOrDefault(code, List.of()).stream();
+            return bothDirections ? Stream.concat(forward, incoming.getOrDefault(code, List.of()).stream()) : forward;
+        }
+    }
+
+    private static Adjacency adjacency(List<Relationship> edges) {
         Map<EdgeKey, List<Relationship>> assertions = edges.stream().distinct().collect(Collectors.groupingBy(EdgeKey::new));
-        return Map.copyOf(assertions.values().stream().filter(rows -> rows.size() == 1)
+        var unique = assertions.values().stream().filter(rows -> rows.size() == 1)
                 .map(List::getFirst).filter(edge -> !"rejected".equals(edge.status()))
-                .collect(Collectors.groupingBy(Relationship::sourceCode, Collectors.toUnmodifiableList())));
+                .sorted(Comparator.comparing(Relationship::sourceCode).thenComparing(Relationship::relationType)
+                        .thenComparing(Relationship::targetCode)).toList();
+        return new Adjacency(
+                unique.stream().collect(Collectors.groupingBy(Relationship::sourceCode, Collectors.toUnmodifiableList())),
+                unique.stream().collect(Collectors.groupingBy(Relationship::targetCode, Collectors.toUnmodifiableList())));
     }
 
     public final class Selection {
@@ -242,6 +254,23 @@ public class CataloguePreviewRelationIndex {
                             edge.sourceCode(), edge.targetCode(), edge.type())).collect(Collectors.toUnmodifiableSet());
         }
 
+        private Stream<Relationship> recorded(String endpoint, boolean bothDirections) {
+            return Stream.concat(catalogue.adjacency().at(endpoint, bothDirections)
+                    .filter(edge -> !project.overrides().contains(new EdgeKey(edge))),
+                    project.adjacency().at(endpoint, bothDirections));
+        }
+
+        /** Search may add a neighbour, but may not turn it into a second seed or bypass a project rejection. */
+        public RelationNeighborhood<Relationship> neighbors(Set<String> seeds) {
+            try (var ignored = AdmittedRelationRules.open(binding)) {
+                var rows = seeds.stream().filter(code -> inScope(code, Set.of()))
+                        .flatMap(code -> recorded(code, true))
+                        .filter(edge -> inScope(edge.sourceCode(), Set.of()) && inScope(edge.targetCode(), Set.of()))
+                        .filter(this::permits).distinct().limit(RelationNeighborhood.READ_LIMIT).toList();
+                return new RelationNeighborhood<>(rows, false);
+            }
+        }
+
         public List<Relationship> select(List<Node> rankedNodes, Set<String> selectedRoots) {
             Map<String, Node> candidates = new HashMap<>();
             for (var node : rankedNodes) {
@@ -254,14 +283,9 @@ public class CataloguePreviewRelationIndex {
                     candidates.put(node.code(), node);
                 }
             }
-            var available = new ArrayList<Relationship>();
-            for (String source : candidates.keySet()) {
-                catalogue.adjacency().getOrDefault(source, List.of()).stream()
-                        .filter(edge -> !project.overrides().contains(new EdgeKey(edge))).forEach(available::add);
-                available.addAll(project.adjacency().getOrDefault(source, List.of()));
-            }
             try (var ignored = AdmittedRelationRules.open(binding)) {
-                return available.stream().filter(edge -> candidates.containsKey(edge.targetCode()) && permits(edge))
+                return candidates.keySet().stream().flatMap(code -> recorded(code, false))
+                        .filter(edge -> candidates.containsKey(edge.targetCode()) && permits(edge))
                         .sorted(Comparator.comparing((Relationship edge) ->
                                         jointScore(candidates.get(edge.sourceCode()), candidates.get(edge.targetCode())),
                                         Comparator.nullsLast(Comparator.reverseOrder()))

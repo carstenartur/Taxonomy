@@ -1,6 +1,10 @@
 package com.taxonomy.analysis.demo;
 
 import com.taxonomy.analysis.relations.RelationSearchProtocol;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.DraftMarkers;
+import com.taxonomy.reformulation.Statement;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -47,6 +51,7 @@ public final class DemoReplyBook {
 
     public String reply(String prompt) {
         if (prompt == null || prompt.isBlank()) throw failure(DemoReplayException.Code.UNKNOWN_PROMPT, "empty prompt");
+        if (prompt.startsWith("functional_design_v1: ")) return functionalDesign(prompt);
         if (RelationSearchProtocol.hasRelationPromptHeader(prompt)) return relation(prompt);
         int reconcile = prompt.lastIndexOf(RECONCILE_MARKER);
         if (reconcile >= 0) return reconcile(payload(prompt, reconcile + RECONCILE_MARKER.length()));
@@ -86,6 +91,65 @@ public final class DemoReplyBook {
                 : scenario.r1RequiredPhrases().stream().allMatch(originalText::contains);
         if (!matches) throw failure(DemoReplayException.Code.ITERATION_MISMATCH,
                 "reformulation source does not belong to " + iteration.name());
+    }
+
+    /** A functional call contains only one numbered packet, never the entire adopted draft. */
+    private String functionalDesign(String prompt) {
+        int boundary = prompt.lastIndexOf("\nINPUT\n");
+        if (boundary < 0) throw failure(DemoReplayException.Code.UNKNOWN_PROMPT, "missing functional input");
+        var input = JSON.readTree(prompt.substring(boundary + 7));
+        var passages = input.path("passages");
+        String language = input.path("language").asString("");
+        String next = input.path("nextStepId").asString("");
+        String hash = input.path("sourceSha256").asString("");
+        if (!passages.isObject() || passages.isEmpty() || !next.matches("S[1-9][0-9]{0,4}")
+                || !Set.of("de", "en").contains(language) || !hash.matches("[a-f0-9]{64}"))
+            throw failure(DemoReplayException.Code.UNKNOWN_PROMPT, "invalid functional input");
+        var first = passages.has("1") ? passages.path("1") : input.path("contextPassages").path("1");
+        if (!scenario.r0Text().equals(first.asString("")) || isR0() != StableIdentityHash.sha256(scenario.r0Text()).equals(hash)
+                || isR0() && (passages.size() != 1 || !passages.has("1")))
+            throw failure(DemoReplayException.Code.ITERATION_MISMATCH, "functional input does not match " + iteration.name());
+
+        var reply = JSON.createObjectNode();
+        var steps = reply.putArray("steps");
+        reply.putArray("transfers");
+        reply.putArray("gaps");
+        int id = Integer.parseInt(next.substring(1));
+        for (var entry : passages.properties()) {
+            if (!entry.getKey().matches("[1-9][0-9]{0,4}") || !entry.getValue().isString())
+                throw failure(DemoReplayException.Code.UNKNOWN_PROMPT, "invalid functional passage");
+            for (var step : proposals(entry.getValue().asString())) {
+                steps.addObject().put("id", "S" + id++).put("passage", Integer.parseInt(entry.getKey()))
+                        .put("actor", step.actor()).put("role", "").put("action", step.action().get(language))
+                        .put("object", step.object()).put("kind", step.kind().name())
+                        .put("inputState", "").put("outputState", "").put("condition", "");
+            }
+        }
+        return JSON.writeValueAsString(reply);
+    }
+
+    private List<DemoScenario.FunctionalStep> proposals(String passage) {
+        String marker = "[" + DraftMarkers.provenance(Statement.Provenance.MODEL_ADDITION, true) + "] ";
+        String source = passage.startsWith(marker) ? passage.substring(marker.length()) : passage;
+        var authored = scenario.functionalSteps().get(source);
+        if (authored != null) return authored;
+
+        // A rendered question and its decision may occupy separate sentences. Only the
+        // selected value constrains the design. Other options never become functions.
+        for (var decision : scenario.demoDecisions()) {
+            var question = scenario.question(decision.question());
+            var wording = question.wording();
+            if (passage.equals("Abhängig von: " + wording) || passage.equals("[Offen] " + wording)
+                    || passage.equals("[Beantwortet] " + wording))
+                return List.of(new DemoScenario.FunctionalStep(RequirementDuty.Kind.CONSTRAINT, "", wording,
+                        Map.of("de", "Zugehörige Fachentscheidung beachten", "en", "Apply the associated human decision")));
+            String chosen = String.join(", ", decision.values());
+            String answer = "— Fachentscheidung: " + chosen;
+            if (passage.equals(answer) || passage.equals("— " + String.join(" / ", question.options()) + " " + answer))
+                return List.of(new DemoScenario.FunctionalStep(RequirementDuty.Kind.CONSTRAINT, "", chosen,
+                        Map.of("de", "Fachentscheidung berücksichtigen: " + chosen, "en", "Apply the selected option: " + chosen)));
+        }
+        throw failure(DemoReplayException.Code.MISSING_REPLY, "no authored functional reply for passage");
     }
 
     // ── Scoring ──────────────────────────────────────────────────────────────

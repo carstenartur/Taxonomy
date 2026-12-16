@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -25,17 +26,41 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
             List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships) {
         this(id, version, status, roles, candidates, recordedRelationships, List.of(), List.of(), List.of());
     }
-    public static final String VERSION = "c3-fragments-v5";
+    public static final String VERSION = "c3-fragments-v7";
+    public static final String SERVICE_EDITION = "c3-fragments-v6";
+    // Wire contracts must also work in modules that read historical records without a live catalogue.
+    private static final Set<String> QUESTION_ONLY = Set.of("trustServices", "startupPrerequisites");
+    private static final Set<String> SHARED_SERVICES = Set.of("dataStorage", "nameResolution");
+    private static final Set<String> BASE_SERVICES = plus(SHARED_SERVICES, Set.of("commonTime"));
+    private static final Set<String> SERVICE_ROLES = plus(BASE_SERVICES, plus(QUESTION_ONLY, Set.of("certificateValidation")));
+    private static final Map<String, Map<String, Set<String>>> SERVICE_SCOPES = Map.of(
+            SERVICE_EDITION, Map.of("CONTINUITY_ACCESS", BASE_SERVICES),
+            VERSION, Map.of("CONTINUITY_ACCESS", SERVICE_ROLES, "PROTECTED_COLLABORATION", SHARED_SERVICES));
+
+    private static Set<String> plus(Set<String> first, Set<String> second) {
+        return java.util.stream.Stream.concat(first.stream(), second.stream())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    public static Set<String> serviceRoles(String version, String fragment) {
+        return SERVICE_SCOPES.getOrDefault(version, Map.of()).getOrDefault(fragment, Set.of());
+    }
+
+    public boolean supportsTechnicalProposals() {
+        return SERVICE_SCOPES.containsKey(version);
+    }
+
+    private static boolean invalidService(String id, String version, Role role) {
+        return SERVICE_ROLES.contains(role.id()) && (role.required() || role.reviewRole() != null
+                || role.finding() != Finding.PRESENT || !serviceRoles(version, id).contains(role.id()));
+    }
     private static final Set<String> V1_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER");
     private static final Set<String> V2_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER", "RESOURCE_BOOKING");
     private static final Set<String> V3_SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE", "ATTRIBUTE_ACCESS_DECISION");
-    private static final Set<String> V4_SOURCE_IDS = java.util.stream.Stream.concat(V3_SOURCE_IDS.stream(),
-            java.util.stream.Stream.of("BACKGROUND_JOB")).collect(java.util.stream.Collectors.toUnmodifiableSet());
-    public static final Set<String> SOURCE_IDS = java.util.stream.Stream.concat(V4_SOURCE_IDS.stream(),
-            java.util.stream.Stream.of("CONTINUITY_ACCESS", "PROTECTED_COLLABORATION", "SERVICE_RECOVERY"))
-            .collect(java.util.stream.Collectors.toUnmodifiableSet());
-    public static final Set<String> CURRENT_IDS = java.util.stream.Stream.concat(V2_IDS.stream(), SOURCE_IDS.stream())
-            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    private static final Set<String> V4_SOURCE_IDS = plus(V3_SOURCE_IDS, Set.of("BACKGROUND_JOB"));
+    public static final Set<String> SOURCE_IDS = plus(V4_SOURCE_IDS,
+            Set.of("CONTINUITY_ACCESS", "PROTECTED_COLLABORATION", "SERVICE_RECOVERY"));
+    public static final Set<String> CURRENT_IDS = plus(V2_IDS, SOURCE_IDS);
 
     /** Paraphrased statement from an external publication, independently identified from requirement evidence. */
     public record Reference(String role, String title, String edition, String locator, String url,
@@ -101,7 +126,8 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
 
     public ArchitectureFragmentMatch {
         Objects.requireNonNull(status);
-        boolean known = VERSION.equals(version) && CURRENT_IDS.contains(id)
+        boolean continuityEdition = VERSION.equals(version) || SERVICE_EDITION.equals(version) || "c3-fragments-v5".equals(version);
+        boolean known = continuityEdition && CURRENT_IDS.contains(id)
                 || "c3-fragments-v4".equals(version) && (V2_IDS.contains(id) || V4_SOURCE_IDS.contains(id))
                 || "c3-fragments-v3".equals(version) && (V2_IDS.contains(id) || V3_SOURCE_IDS.contains(id))
                 || "c3-fragments-v2".equals(version) && V2_IDS.contains(id)
@@ -114,7 +140,10 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         references = references == null ? List.of() : List.copyOf(references);
         checks = checks == null ? List.of() : List.copyOf(checks);
         questions = questions == null ? List.of() : List.copyOf(questions);
-        boolean workflowEdition = VERSION.equals(version) || "c3-fragments-v4".equals(version);
+        boolean workflowEdition = continuityEdition || "c3-fragments-v4".equals(version);
+        if (roles.stream().anyMatch(r -> invalidService(id, version, r))
+                || candidates.stream().anyMatch(b -> QUESTION_ONLY.contains(b.role())))
+            throw new IllegalArgumentException("Invalid operational service role for fragment edition");
         if (localImplementation != null && (!workflowEdition || status != Status.SUGGESTED || candidates.isEmpty()))
             throw new IllegalArgumentException("A local implementation requires a supported fragment with admitted candidates");
         boolean sourceEdition = workflowEdition || "c3-fragments-v3".equals(version);

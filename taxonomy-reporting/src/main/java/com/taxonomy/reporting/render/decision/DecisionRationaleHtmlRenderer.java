@@ -3,6 +3,7 @@ package com.taxonomy.reporting.render.decision;
 import com.taxonomy.reporting.api.document.DecisionTreeOverview;
 import com.taxonomy.reporting.render.document.DecisionTreeFigureRenderer;
 import com.taxonomy.reporting.render.document.RequirementReportText;
+import com.taxonomy.reporting.render.document.CatalogueReportText;
 import com.taxonomy.reporting.render.document.ElementCatalogueSources;
 import com.taxonomy.reporting.render.document.ArchitectureFigurePlanner;
 import com.taxonomy.reporting.render.document.ArchitectureFigureRenderer;
@@ -483,8 +484,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                     .append(text(chapter.parentTitle())).append("</h2></div><div class=\"parent-score\">")
                     .append(score(chapter.parentScore())).append("</div></div>");
             if (chapter.parentDescription() != null && !chapter.parentDescription().isBlank()) {
-                html.append("<p class=\"parent-description\">")
-                        .append(text(chapter.parentDescription())).append("</p>");
+                html.append("<div class=\"parent-description\">")
+                        .append(CatalogueReportText.html(chapter.parentDescription())).append("</div>");
             }
 
             List<DiagramPanel> panels = diagramRenderer.render(chapter, report.languageTag(), owners);

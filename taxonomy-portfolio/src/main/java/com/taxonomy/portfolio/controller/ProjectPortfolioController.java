@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.controller;
 
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.AnalyzeProjectRequest;
 import com.taxonomy.portfolio.dto.PortfolioDtos.CreateProjectRequest;
 import com.taxonomy.portfolio.dto.PortfolioDtos.CreateRequirementRequest;
@@ -80,6 +81,15 @@ public class ProjectPortfolioController {
     public List<ProjectView> listProjects() {
         RequestScope scope = readScope();
         return projectService.listProjects(scope.username(), scope.context());
+    }
+
+    @GetMapping("/analysis-jobs/recent")
+    @Operation(summary = "Resume my project analyses in the current workspace",
+            description = "Lists the current user's active jobs and 20 most recently finished jobs across "
+                    + "visible projects in this repository, workspace and branch. Reading never starts new work.")
+    public List<AnalysisJobView> recentAnalysisJobs() {
+        RequestScope scope = readScope();
+        return analysisService.listRecentJobs(scope.username(), scope.context());
     }
 
     @GetMapping("/{projectId}")

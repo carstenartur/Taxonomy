@@ -7,12 +7,15 @@ import com.taxonomy.relations.repository.RelationDecisionProjectionRepository;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.WorkspaceDslReadPort;
 import com.taxonomy.workspace.service.WorkspaceDslReadPort.RepositoryRead;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Proves whether one branch projection is complete for the current Git head.
@@ -50,6 +53,17 @@ public class RelationBranchProjectionReadinessService {
 
     @Transactional(readOnly = true)
     public Readiness inspect(RepositoryContext context) {
+        return inspect(context, Set.of(), Pageable.unpaged());
+    }
+
+    /** Same branch and checkpoint proof as a full read, with a bounded set of incident edges. */
+    @Transactional(readOnly = true)
+    public Readiness inspectNeighbors(RepositoryContext context, Set<String> codes, int limit) {
+        if (codes.isEmpty()) throw new IllegalArgumentException("Expected at least one node code");
+        return inspect(context, Set.copyOf(codes), PageRequest.ofSize(limit));
+    }
+
+    private Readiness inspect(RepositoryContext context, Set<String> codes, Pageable page) {
         Objects.requireNonNull(context, "context");
         RepositoryRead repository = reads.openRead(context);
         String headBefore = readHead(repository);
@@ -84,14 +98,28 @@ public class RelationBranchProjectionReadinessService {
                     List.of());
         }
 
-        List<RelationDecisionProjection> rows = projectionRepository
-                .findByRepositoryIdAndWorkspaceScopeKeyAndBranchOrderBySourceCodeAscRelationTypeAscTargetCodeAsc(
-                        context.repositoryId(),
-                        workspaceScopeKey,
-                        context.branch());
-        boolean inconsistent = rows.size() != checkpoint.getRelationCount()
+        List<RelationDecisionProjection> rows;
+        long expectedRows = checkpoint.getRelationCount();
+        if (page.isPaged()) {
+            var counts = projectionRepository.countNeighborhood(
+                    context.repositoryId(), workspaceScopeKey, context.branch(),
+                    context.workspaceId() == null, context.workspaceId(), headBefore, codes);
+            if (counts.getTotalCount() != expectedRows || counts.getValidCount() != expectedRows) {
+                return Readiness.notReady(ReadinessState.CORRUPT, headBefore,
+                        checkpoint.getAuthoritativeCommitId(), List.of());
+            }
+            expectedRows = Math.min(counts.getAdjacentCount(), page.getPageSize());
+            rows = expectedRows == 0 ? List.of() : projectionRepository.findAdjacent(
+                    context.repositoryId(), workspaceScopeKey, context.branch(), codes, page);
+        } else {
+            rows = projectionRepository
+                    .findByRepositoryIdAndWorkspaceScopeKeyAndBranchOrderBySourceCodeAscRelationTypeAscTargetCodeAsc(
+                            context.repositoryId(), workspaceScopeKey, context.branch());
+        }
+        boolean inconsistent = rows.size() != expectedRows
                 || rows.stream().anyMatch(row -> !row.isRelationPresent()
-                        || !headBefore.equals(row.getAuthoritativeCommitId()));
+                        || !headBefore.equals(row.getAuthoritativeCommitId())
+                        || page.isPaged() && !codes.contains(row.getSourceCode()) && !codes.contains(row.getTargetCode()));
         if (inconsistent) {
             return Readiness.notReady(
                     ReadinessState.CORRUPT,

@@ -6,6 +6,8 @@ import com.taxonomy.diagram.DiagramLayout;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
 import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
@@ -214,7 +216,7 @@ public class DiagramProjectionService {
             }
             nodes.add(new DiagramNode(
                     el.getNodeCode(),
-                    el.getTitle() != null ? el.displayTitle(german) : el.getNodeCode(),
+                    DiagramPresentation.elementTitle(el, german),
                     type,
                     relevanceMissing ? el.getRelevance() : recordedRelevance,
                     el.isAnchor(),
@@ -225,7 +227,8 @@ public class DiagramProjectionService {
                     false,
                     el.getResponsibility(), relevanceMissing || depthMissing
                             ? new DiagramNode.MissingMeasurements(relevanceMissing, depthMissing) : null, sourceUuid,
-                    origin, term));
+                    origin, term, el.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL
+                            ? new DiagramNode.FragmentProposal(el.getIncludedBecause(), el.getPresenceReason()) : null));
         }
 
         List<DiagramEdge> edges = new ArrayList<>();
@@ -240,7 +243,8 @@ public class DiagramProjectionService {
                     rel.getRelationCategory(),
                     new com.taxonomy.diagram.DiagramRelationMetadata(rel.getRelationId(), rel.getOrigin(),
                             rel.getRecordedConfidence(), rel.getIncludedBecause(), rel.getDerivationReason(),
-                            rel.getPresenceReason(), rel.getSeedType(), rel.getRequirementEvidence(), unscored)));
+                            rel.getPresenceReason(), rel.getSeedType(), rel.getRequirementEvidence(),
+                            unscored || rel.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL, rel.getFragmentProposal())));
         }
 
         return new DiagramModel(title, nodes, edges, new DiagramLayout("LR", true));

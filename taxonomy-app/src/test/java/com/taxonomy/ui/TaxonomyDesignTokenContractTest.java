@@ -48,7 +48,9 @@ class TaxonomyDesignTokenContractTest {
         String graph = resource("/static/js/shared/taxonomy-graph.js");
         String impactMap = resource("/static/js/shared/taxonomy-impact-map.js");
         String diagram = resource("/static/js/shared/architecture-diagram.js");
-        String scoring = resource("/static/js/core/taxonomy-scoring.js");
+        String scoring = resource("/static/js/core/taxonomy-scoring.js")
+                + resource("/static/js/core/taxonomy-score-view.js")
+                + resource("/static/js/core/taxonomy-assessment-view.js");
 
         assertThat(css)
                 .contains("background: var(--taxonomy-layer-cap-surface)")

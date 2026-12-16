@@ -62,9 +62,9 @@ public final class RecoveryDurabilityProbe {
                                     .map(q -> new Object[]{q.questionKey, q.nodeCodes, q.state, q.error, q.attempts}).toList();
                             if (jpql.equals("select q.nodeCodes, q.prompt, q.detailJson, q.state, q.questionKey from AnalysisQuestionCheckpoint q "
                                     + "where q.run.id=:id and (q.state='SUCCESS') and q.detailJson is not null "
-                                    + "and q.questionKey not like 'R%' order by q.startedAt, q.questionKey")) yield questions.stream()
+                                    + "and q.questionKey not like 'R%' and q.questionKey not like 'F%' order by q.startedAt, q.questionKey")) yield questions.stream()
                                     .filter(q -> Objects.equals(q.run.id, parameters.get("id")) && "SUCCESS".equals(q.state)
-                                            && q.detailJson != null && !AnalysisCheckpointSession.isRelationQuestion(q.questionKey))
+                                            && q.detailJson != null && AnalysisCheckpointSession.isNodeQuestion(q.questionKey))
                                     .sorted(Comparator.comparingLong((AnalysisQuestionCheckpoint q) -> q.startedAt).thenComparing(q -> q.questionKey))
                                     .map(q -> new Object[]{q.nodeCodes, q.prompt, q.detailJson, q.state, q.questionKey}).toList();
                             if (jpql.startsWith("select q.questionKey from")) yield questions.stream()
@@ -151,11 +151,13 @@ public final class RecoveryDurabilityProbe {
     public static void cancelledEvidence() {
         var journal = new Journal(); journal.question("good", "SUCCESS", "BP", 70);
         journal.question("bad", "FAILED", "CP", 0); journal.question("pending", "ATTEMPT", "IP", 0);
+        journal.question("Rrelation", "SUCCESS", "CP", 95);
+        journal.question("Ffunctional", "SUCCESS", "IP", 90);
         var cancelled = journal.store().cancel(ID, SCOPE);
         check(cancelled.result() != null && Double.valueOf(70).equals(cancelled.result().getRawScores().get("BP")),
                 "Cancellation published before successful checkpoint evidence was materialized");
         check(!cancelled.result().getRawScores().containsKey("CP") && !cancelled.result().getRawScores().containsKey("IP"),
-                "Failed or in-flight questions became completed zero scores");
+                "Failed, in-flight, relation or functional questions became completed node scores");
         check(cancelled.result().getAnalysisCoverage().hasOpenEvaluations(), "Cancellation lost unknown coverage");
         check(cancelled.result().getAnalysisCoverage().nodes().get("BP").state() == AnalysisCoverage.State.RELEVANT,
                 "Cancellation erased independently assessed evidence");
@@ -251,7 +253,9 @@ public final class RecoveryDurabilityProbe {
             @Override public void interrupted(Claim claim) { }
         };
         var continuation = new AnalysisContinuationService(store, catalogue, null, null, MAPPER) {
-            @Override public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes) {
+            @Override public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope,
+                                             int maxNodes, String interactiveOperationId) {
+                check(interactiveOperationId == null, "A non-interactive request must not claim the browser's active analysis");
                 return new Execution(new AnalysisContinuationStore.Claim(ID, "claim", null));
             }
         };

@@ -45,7 +45,7 @@ public final class ArchitectureReportDocuments {
                                 n ->
                                         new ElementRow(
                                                 n.id(),
-                                                com.taxonomy.dto.CatalogueTerm.displayLabel(n.label(), n.catalogueTerm(), labels.german()),
+                                                com.taxonomy.export.DiagramPresentation.nodeLabel(n, labels.german()),
                                                 n.type(),
                                                 n.relevanceRecorded() ? n.relevance() : null,
                                                 n.anchor(),

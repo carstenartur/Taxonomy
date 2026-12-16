@@ -86,4 +86,30 @@ Die Regeln und ihre Erfüllung gehören zur angezeigten Architekturversion.
 Historische Stände behalten ihre damaligen Instanzen und Pflichten. Eine Regel
 nimmt keine Elemente automatisch an und bescheinigt keine fachliche Abnahme.
 
+## Dokument prüfen und freigeben
+
+Aktivieren Sie in der Analyse **Wiederverwendbare C3-Teilarchitekturen prüfen**
+und wählen Sie im Standardkatalog Nutzeranwendungen (UA) und Kerndienste (CR).
+Probieren Sie die folgende Anforderung aus.
+
+> Die Entscheidung ist zu dokumentieren. Die Sachbearbeitung muss den Antrag prüfen und die Leitung muss ihn anschließend freigeben.
+
+Die Vorschau schlägt zwei Schritte vor. Die Sachbearbeitung prüft den Antrag.
+Die Leitung erhält ihn im Zustand „geprüft“ zur Freigabe. Prüfen Sie beide
+Akteure, das Dokument und die Reihenfolge am Originalsatz. Ersetzen Sie
+„anschließend“ durch „gegebenenfalls“. Die Vorlage darf jetzt keine verbindliche
+Übergabe ableiten.
+
+Dasselbe Muster gilt für Bewertungsberichte im Vergabeverfahren und für
+Notfall- und Wiederanlaufpläne beim Übergang zum Normalbetrieb. Wählen Sie
+dafür auch Informationsprodukte (IP) und Geschäftsprozesse (BP). Das jeweilige
+C3-Muster muss vollständig erkannt sein und die Dokumentrolle im gewählten
+Umfang liegen. Die strikte ADMBw-Vorgabe unterdrückt diese Vorschläge.
+
+Die [Zuordnungen der Ablaufvorlagen](../../taxonomy-analysis/src/main/resources/catalogue/fragments/workflows-v1.json)
+legen die zulässigen Rollen, Akteure und Dokumentbezeichnungen fest. Die
+[Regeln für zitierte Handlungen](../../taxonomy-knowledge/src/main/resources/catalogue/fragments/action-citations-v1.json)
+präzisieren den Beleg für bereits erkannte Rollen. Die Vorschau verändert
+keine gespeicherten Beziehungen und erteilt keine fachliche Freigabe.
+
 [English guide](../en/ARCHITECTURE_BUILDING_BLOCKS.md)

@@ -68,6 +68,61 @@ class OpenAiResponsesQuotaGatewayTest {
         assertThat(requests.get(0).get("truncation").asText()).isEqualTo("disabled");
         assertThat(requests.get(1).get("max_output_tokens").intValue()).isEqualTo(256);
     }
+
+    @Test void exhaustedInferenceEnvelopeStopsBeforeCountAndReleasesTheUnsentFunctionalQuestion() {
+        var store = mock(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Store.class);
+        when(store.prepare(any())).thenAnswer(call -> new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint(
+                call.getArgument(0), "ATTEMPT", null));
+        try (var session = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession(store);
+             var limit = LlmTransportMeter.limitInferenceCalls(0)) {
+            assertThatThrownBy(() -> com.taxonomy.analysis.recovery.AnalysisCheckpointSession.evaluateEvidence(
+                    "FUNCTIONAL_DESIGN", "OPENAI", List.of(), PROMPT, () -> {
+                        var detail = new com.taxonomy.dto.LlmCallDetail();
+                        detail.setRawResponse(gateway.sendHttpRequest(PROMPT, "fixture-key")); return detail;
+                    })).isInstanceOfSatisfying(AnalysisStoppedException.class, stop ->
+                            assertThat(stop.reason()).isEqualTo(AnalysisStoppedException.Reason.CALL_BUDGET));
+        }
+        assertThat(paths).isEmpty(); assertThat(authority.ids).isEmpty();
+        verify(store).releaseUnsent(any(), argThat(detail -> "CALL_BUDGET".equals(detail.getError())), eq(false));
+        verify(store, never()).finish(any(), anyString(), any());
+    }
+
+    @Test void countDoesNotSpendInferenceAllowanceAndTheLastGenerationIsRetained() {
+        try (var limit = LlmTransportMeter.limitInferenceCalls(1)) {
+            assertThat(gateway.sendHttpRequest(PROMPT, "fixture-key")).isEqualTo(RESPONSE);
+            assertThatThrownBy(() -> gateway.sendHttpRequest("next question", "fixture-key"))
+                    .isInstanceOfSatisfying(AnalysisStoppedException.class, stop ->
+                            assertThat(stop.reason()).isEqualTo(AnalysisStoppedException.Reason.CALL_BUDGET));
+        }
+        assertThat(paths).containsExactly("/v1/responses/input_tokens", "/v1/responses");
+        assertThat(authority.ids).hasSize(2);
+    }
+
+    @Test void interruptionAfterCountCannotClaimThatInferenceWasSent() {
+        var store = mock(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Store.class);
+        when(store.prepare(any())).thenAnswer(call -> new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint(
+                call.getArgument(0), "ATTEMPT", null));
+        var exhaustedAfterCount = new AtomicBoolean();
+        var guard = new AnalysisMemoryGuard(new AnalysisMemoryGuard.Policy(70, 90, 1_048_576, 1000, 10_000),
+                () -> new AnalysisMemoryGuard.Sample(1_048_576, 64 * 1_048_576), System::currentTimeMillis);
+        var observer = mock(AnalysisRunControl.Observer.class);
+        doAnswer(call -> {
+            if (exhaustedAfterCount.get()) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.TIME_LIMIT);
+            return null;
+        }).when(observer).checkpoint();
+        try (var session = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession(store);
+             var control = AnalysisRunControl.worker(observer, () -> false, guard);
+             var observed = LlmTransportMeter.open(event -> exhaustedAfterCount.set(true))) {
+            assertThatThrownBy(() -> com.taxonomy.analysis.recovery.AnalysisCheckpointSession.evaluateEvidence(
+                    "FUNCTIONAL_DESIGN", "OPENAI", List.of(), PROMPT, () -> {
+                        var detail = new com.taxonomy.dto.LlmCallDetail();
+                        detail.setRawResponse(gateway.sendHttpRequest(PROMPT, "fixture-key")); return detail;
+                    })).isInstanceOf(AnalysisStoppedException.class);
+        }
+        assertThat(paths).containsExactly("/v1/responses/input_tokens");
+        verify(store).releaseUnsent(any(), argThat(detail -> "TIME_LIMIT".equals(detail.getError())), eq(false));
+        verify(store, never()).finish(any(), anyString(), any());
+    }
     @Test void anOverBoundCountIsChargedButNeverStartsGeneration() {
         countBody.set("{\"object\":\"response.input_tokens\",\"input_tokens\":5001}");
         assertThatThrownBy(() -> gateway.sendHttpRequest(PROMPT, "fixture-key")).isInstanceOf(LlmProviderException.class);

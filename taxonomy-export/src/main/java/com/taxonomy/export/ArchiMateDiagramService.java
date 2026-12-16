@@ -88,7 +88,7 @@ public class ArchiMateDiagramService {
         Map<String, ArchiMateExchangeProfile.Mapping> elementMappings = elements.stream().collect(Collectors.toMap(
                 ArchiMateElement::id, e -> ArchiMateExchangeProfile.element(e.properties().get("taxonomy.type").value())));
         Set<String> elementIds = elementMappings.keySet();
-        List<ArchiMateRelationship> relationships = buildRelationships(model.edges(), elementMappings, losses);
+        List<ArchiMateRelationship> relationships = buildRelationships(model.edges(), elementMappings, losses, language);
         Map<String, List<String>> organizations = buildOrganizations(model.nodes());
         Set<String> reversed = relationships.stream().filter(r -> ArchiMateExchangeProfile.reversedEndpoints(ArchiMateExchangeProfile.VERSION, r))
                 .map(ArchiMateRelationship::id).collect(Collectors.toSet());
@@ -150,6 +150,9 @@ public class ArchiMateDiagramService {
             Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
             properties.put("taxonomy.type", ArchiMateProperty.text(node.type()));
             if (node.catalogueUuid() != null) properties.put("taxonomy.catalogueUuid", ArchiMateProperty.text(node.catalogueUuid()));
+            CatalogueExportProperties.proposal(node.fragmentProposal()).forEach((key, value) ->
+                    properties.put(key, ArchiMateProperty.text(value)));
+            if (node.fragmentProposal() != null) properties.put("Taxonomy.status", ArchiMateProperty.text("proposed"));
             CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
                     properties.put(key, ArchiMateProperty.text(value)));
             CatalogueGlossaryProperties.forArchiMate(node.catalogueTerm()).forEach((key, value) ->
@@ -186,7 +189,7 @@ public class ArchiMateDiagramService {
 
     private List<ArchiMateRelationship> buildRelationships(List<DiagramEdge> edges,
                                                            Map<String, ArchiMateExchangeProfile.Mapping> elements,
-                                                           List<ArchiMateLoss> losses) {
+                                                           List<ArchiMateLoss> losses, DiagramLanguage language) {
         List<ArchiMateRelationship> relationships = new ArrayList<>();
         Set<String> identities = new java.util.HashSet<>();
         for (DiagramEdge edge : edges) {
@@ -207,8 +210,14 @@ public class ArchiMateDiagramService {
             if (edge.relationCategory() != null) properties.put("taxonomy.relationCategory", ArchiMateProperty.text(edge.relationCategory()));
             properties.putAll(com.taxonomy.archimate.exchange.ArchiMateRelationProvenance.write(edge.metadata()));
             losses.add(new ArchiMateLoss("relationship", edge.id(), "type", mapping.kind(), mapping.rationale()));
+            String name = edge.relationType();
+            if (edge.metadata() != null && edge.metadata().origin() == com.taxonomy.dto.RelationOrigin.FRAGMENT_PROPOSAL) {
+                // Use the canonical exchange status so an editor importing the file keeps this edge pending.
+                properties.put("Taxonomy.status", ArchiMateProperty.text("proposed"));
+                name += " · " + DiagramPresentation.relationshipStatus(edge.metadata(), language.german());
+            }
             relationships.add(new ArchiMateRelationship(edge.id(), edge.sourceId(), edge.targetId(),
-                    mapping.targetType(), mapping.accessType(), edge.relationType(), properties));
+                    mapping.targetType(), mapping.accessType(), name, properties));
         }
         return relationships;
     }

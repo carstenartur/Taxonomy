@@ -1,5 +1,7 @@
 package com.taxonomy.analysis.usecase;
 
+import com.taxonomy.analysis.usecase.FragmentWorkflows.Rule;
+import com.taxonomy.analysis.usecase.FragmentWorkflows.Template;
 import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Finding;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Status;
@@ -66,11 +68,12 @@ final class FragmentWorkflow {
 
     static FragmentWorkflow compose(List<ArchitectureFragmentMatch> matches, Locale language, List<SourceSpan> passages) {
         var result = new FragmentWorkflow(language);
+        record Applied(ArchitectureFragmentMatch match, List<Rule> rules) {}
+        var admitted = matches.stream().filter(match -> match.status() == Status.SUGGESTED && !match.candidates().isEmpty())
+                .map(match -> new Applied(match, FragmentWorkflows.rules(match))).filter(item -> !item.rules().isEmpty()).toList();
         for (var passage : passages) {
-            for (var match : matches) {
-                if (match.status() != Status.SUGGESTED || match.candidates().isEmpty()) continue;
-                if (match.id().equals("CONTINUITY_ACCESS") || match.id().equals("PROTECTED_COLLABORATION")
-                        || match.id().equals("SERVICE_RECOVERY")) result.apply(match, passage);
+            for (var item : admitted) {
+                for (var rule : item.rules()) result.apply(item.match(), rule, passage);
             }
             if (result.steps.size() >= 32) break;
         }
@@ -79,13 +82,18 @@ final class FragmentWorkflow {
 
     private String t(String german, String english) { return de ? german : english; }
 
-    private void apply(ArchitectureFragmentMatch match, SourceSpan passage) {
+    private void apply(ArchitectureFragmentMatch match, Rule rule, SourceSpan passage) {
         var text = passage.exactText();
         if (text.length() > 800 || text.contains("?") || text.contains("„") || text.contains("\"")
                 || text.contains("“") || text.contains("”") || text.contains("«")) return;
         var origin = new Derivation(Origin.FRAGMENT, match.id(), match.version());
-        if (match.id().equals("SERVICE_RECOVERY")) {
-            if (bound(match, "returnToNormal") && direct(match, passage, "returnToNormal")
+        String role = rule.role();
+        if (rule.template() == Template.REVIEW_AND_APPROVE) {
+            if (direct(match, passage, role)) approval(rule, passage, origin);
+            return;
+        }
+        if (rule.template() == Template.RECOVERY) {
+            if (direct(match, passage, role)
                     && (REQUIRE.matcher(text).find() || explicitWorkflow(match, passage))) {
                 if (UNCERTAIN.matcher(text).find()) {
                     review(passage, t("Welche Handlungen sind in dieser Wiederanlaufklausel erlaubt, ausgeschlossen oder noch bedingt?",
@@ -106,42 +114,73 @@ final class FragmentWorkflow {
         int boundary = without.find() ? without.start() : text.length();
         int separator = text.indexOf(';');
         String positive = text.substring(0, separator < 0 ? boundary : Math.min(separator, boundary));
-        if (!REQUIRE.matcher(positive).find() || UNCERTAIN.matcher(text.substring(0, boundary)).find()
-                || ALTERNATIVE.matcher(positive).find()) return;
+        if (!REQUIRE.matcher(positive).find() || ALTERNATIVE.matcher(positive).find()) return;
+        if (rule.template() == Template.ACCESS_DENIAL) {
+            if (!direct(match, passage, role) || UNCERTAIN.matcher(positive).find()) return;
+            AccessDenial.parse(text).ifPresent(denial -> {
+                for (String object : denial.objects()) {
+                    for (var operation : denial.operations()) {
+                        steps.add(new Step(id(), denial.actor(), t("Anfragende Seite", "Requester"), t(operation.german, operation.english),
+                                object, "", "", "", RequirementDuty.Kind.PROHIBITION, passage, origin));
+                    }
+                }
+            });
+            return;
+        }
+        if (UNCERTAIN.matcher(text.substring(0, boundary)).find()) return;
         String condition = text.substring(boundary);
-        switch (match.id()) {
-            case "CONTINUITY_ACCESS" -> {
+        switch (rule.template()) {
+            case SESSION -> {
                 String object = literal(SESSION, positive);
-                if (bound(match, "signIn") && !object.isEmpty() && START.matcher(positive).find()
-                        && (near(match, passage, "signIn") || near(match, passage, "independence"))) {
-                    pair(passage, origin, object, condition, t("Zugangsprüfung", "Access check"),
-                            t("Berechtigung für die Sitzung prüfen", "Check session eligibility"),
-                            t("Zugangsvoraussetzungen erfüllt", "access prerequisites met"),
-                            t("Anmeldung", "Sign-in"), t("Sitzung eröffnen", "Start session"),
-                            t("gestartet", "started"), "", true);
+                if (!object.isEmpty() && START.matcher(positive).find()
+                        && (near(match, passage, role) || near(match, passage, rule.contextRole()))) {
+                    pair(passage, origin, object, condition, "",
+                            new Action("", t("Zugangsprüfung", "Access check"),
+                                    t("Berechtigung für die Sitzung prüfen", "Check session eligibility"),
+                                    t("Zugangsvoraussetzungen erfüllt", "access prerequisites met")),
+                            new Action("", t("Anmeldung", "Sign-in"), t("Sitzung eröffnen", "Start session"),
+                                    t("gestartet", "started")));
                 }
             }
-            case "PROTECTED_COLLABORATION" -> {
+            case EXCHANGE -> {
                 String object = literal(MESSAGE, positive);
-                if (bound(match, "messaging") && !object.isEmpty() && EXCHANGE.matcher(positive).find()
-                        && near(match, passage, "messaging")
-                        && (direct(match, passage, "messaging") || SHARED_CONTEXT.matcher(positive).find())) {
+                if (!object.isEmpty() && EXCHANGE.matcher(positive).find()
+                        && near(match, passage, role)
+                        && (direct(match, passage, role) || SHARED_CONTEXT.matcher(positive).find())) {
                     String context = literal(CONVERSATION, positive);
-                    pair(passage, origin, object, condition, t("Sendende Seite", "Sender"),
-                            t("Nachrichten senden", "Send messages"), t("gesendet", "sent"),
-                            t("Empfangende Seite", "Recipient"), t("Nachrichten empfangen", "Receive messages"),
-                            t("empfangen", "received"), context, true);
+                    pair(passage, origin, object, condition, context,
+                            new Action("", t("Sendende Seite", "Sender"),
+                                    t("Nachrichten senden", "Send messages"), t("gesendet", "sent")),
+                            new Action("", t("Empfangende Seite", "Recipient"),
+                                    t("Nachrichten empfangen", "Receive messages"), t("empfangen", "received")));
                     if (context.isEmpty()) review(passage, t("Welcher Gesprächskontext verbindet die gesendeten und empfangenen Nachrichten?",
                             "Which conversation context connects the sent and received messages?"));
                 }
+            }
+            case EDIT_DOCUMENT -> {
                 String document = literal(DOCUMENT, positive);
-                if (bound(match, "documents") && !document.isEmpty() && near(match, passage, "documents")
-                        && (direct(match, passage, "documents") || SHARED_CONTEXT.matcher(positive).find())
+                if (!document.isEmpty() && near(match, passage, role)
+                        && (direct(match, passage, role) || SHARED_CONTEXT.matcher(positive).find())
                         && readsThenSaves(positive)) {
                     documents(passage, origin, document, condition, positive);
                 }
             }
             default -> { }
+        }
+    }
+
+    private void approval(Rule rule, SourceSpan source, Derivation origin) {
+        for (var clause : rule.clauses()) {
+            var match = clause.matcher(source.exactText());
+            if (!match.matches()) continue;
+            String object = match.group("object");
+            String reviewer = match.group("reviewer");
+            String approver = match.group("approver") == null ? reviewer : match.group("approver");
+            pair(source, origin, object, "", "",
+                    new Action(reviewer, t("Prüfung", "Review"), t("Dokument prüfen", "Review document"), t("geprüft", "reviewed")),
+                    new Action(approver, t("Freigabe", "Approval"), t("Dokument freigeben", "Approve document"),
+                            t("freigegeben", "approved")));
+            return;
         }
     }
 
@@ -165,10 +204,10 @@ final class FragmentWorkflow {
             review(source, t("Bezieht sich die gespeicherte Änderung auf dasselbe Dokument? Welche Übergabe verbindet Lesen und Speichern?",
                     "Does the saved change belong to the same document? What handoff connects reading and saving?"));
         }
-        Step saved = connected ? pair(source, origin, document, condition, t("Lesende Seite", "Reader"),
-                t("Dokumentstand lesen", "Read document version"), t("gelesen", "read"),
-                t("Bearbeitende Seite", "Editor"), t("Änderung speichern", "Save change"),
-                t("Änderung gespeichert", "change saved"), context, true) : null;
+        Step saved = connected ? pair(source, origin, document, condition, context,
+                new Action("", t("Lesende Seite", "Reader"), t("Dokumentstand lesen", "Read document version"), t("gelesen", "read")),
+                new Action("", t("Bearbeitende Seite", "Editor"), t("Änderung speichern", "Save change"),
+                        t("Änderung gespeichert", "change saved"))) : null;
         if (read.find(saveEnd)) {
             var reading = predicate(text, saveEnd, read);
             String object = ARTICLE.matcher(reading.argument()).replaceFirst("");
@@ -276,10 +315,6 @@ final class FragmentWorkflow {
                 && r.evidence().start() < span.end() && r.evidence().end() > span.start());
     }
 
-    private static boolean bound(ArchitectureFragmentMatch match, String role) {
-        return match.candidates().stream().anyMatch(c -> c.role().equals(role));
-    }
-
     // Repeated mentions often express the actual action a few clauses after its introduction.
     private static boolean near(ArchitectureFragmentMatch match, SourceSpan span, String role) {
         return match.roles().stream().anyMatch(r -> role.equals(r.id()) && r.finding() == Finding.PRESENT
@@ -298,18 +333,19 @@ final class FragmentWorkflow {
 
     private String id() { return "S" + (steps.size() + 1); }
 
-    private Step pair(SourceSpan source, Derivation origin, String object, String condition, String firstRole,
-            String firstAction, String handoff, String secondRole, String secondAction, String endState,
-            String context, boolean connected) {
+    private record Action(String actor, String role, String name, String outcome) {}
+
+    private Step pair(SourceSpan source, Derivation origin, String object, String condition, String context,
+                      Action first, Action second) {
         String scopedObject = object + (context.isEmpty() ? "" : " · " + context);
-        String state = scopedObject + " · " + handoff;
-        var from = new Step(id(), "", firstRole, firstAction, object, "", state, condition,
+        String state = scopedObject + " · " + first.outcome();
+        var from = new Step(id(), first.actor(), first.role(), first.name(), object, "", state, condition,
                 RequirementDuty.Kind.FUNCTION, source, origin);
         steps.add(from);
-        var to = new Step(id(), "", secondRole, secondAction, object, connected ? state : "", scopedObject + " · " + endState, condition,
-                RequirementDuty.Kind.FUNCTION, source, origin);
+        var to = new Step(id(), second.actor(), second.role(), second.name(), object, state, scopedObject + " · " + second.outcome(),
+                condition, RequirementDuty.Kind.FUNCTION, source, origin);
         steps.add(to);
-        if (connected) transfers.add(new Transfer(from.id(), to.id(), object, state, source, "", origin));
+        transfers.add(new Transfer(from.id(), to.id(), object, state, source, "", origin));
         return to;
     }
 }

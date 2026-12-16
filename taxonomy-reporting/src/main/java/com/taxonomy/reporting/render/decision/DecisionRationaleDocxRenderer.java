@@ -499,6 +499,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         if (leading != null) {
             XWPFTable banner = document.createTable(1, 2);
             banner.setWidth("100%");
+            banner.getRow(0).setCantSplitRow(true);
             removeTableBorders(banner);
             XWPFTableCell textCell = banner.getRow(0).getCell(0);
             XWPFTableCell scoreCell = banner.getRow(0).getCell(1);
@@ -549,7 +550,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
                     8, false, NAVY, ParagraphAlignment.LEFT);
             styleDataRow(row, step.position() % 2 == 0 ? LIGHT_GRAY : "FFFFFF");
         }
-        tableWidths(pathTable, 8, 46, 13, 18, 15);
+        tableWidths(pathTable, 8, 45, 13, 18, 16);
         reasons.render(document, labels);
         }
 
@@ -571,7 +572,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             DecisionChapter chapter = report.chapters().get(chapterIndex);
             addChapterHeading(document, chapter, labels);
             if (chapter.parentDescription() != null && !chapter.parentDescription().isBlank()) {
-                addBodyParagraph(document, chapter.parentDescription(), true);
+                addCatalogueDescription(document, chapter.parentDescription());
             }
 
             var writer = new WordDocumentWriter(document, labels);
@@ -631,7 +632,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
                 styleDataRow(row, rank % 2 == 0 ? LIGHT_GRAY : "FFFFFF");
                 rank++;
             }
-            tableWidths(leafTable, 7, 31, 12, 36, 14);
+            tableWidths(leafTable, 7, 31, 12, 34, 16);
             reasons.render(document, labels);
         }
 
@@ -733,7 +734,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             styleDataRow(row, fill);
             rowNumber++;
         }
-        tableWidths(table, 7, 30, 12, 14, 23, 14);
+        tableWidths(table, 6, 30, 10, 16, 22, 16);
         reasons.render(document, labels);
     }
 
@@ -830,6 +831,22 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         run.setColor(NAVY);
     }
 
+    private void addCatalogueDescription(XWPFDocument document, String text) {
+        int firstParagraph = document.getParagraphs().size();
+        CatalogueReportText.write(text, () -> {
+            XWPFParagraph paragraph = document.createParagraph();
+            paragraph.setSpacingAfter(110);
+            setLineSpacing(paragraph, 1.08);
+            return paragraph;
+        }, 9);
+        for (var paragraph : document.getParagraphs().subList(firstParagraph, document.getParagraphs().size())) {
+            for (var run : paragraph.getRuns()) {
+                if (run.getFontFamily() == null) run.setFontFamily(FONT);
+                run.setColor(MUTED);
+            }
+        }
+    }
+
     private void addBodyParagraph(XWPFDocument document, String text, boolean muted) {
         XWPFParagraph paragraph = document.createParagraph();
         paragraph.setSpacingAfter(110);
@@ -908,6 +925,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
     }
 
     private void setMetadataRow(XWPFTableRow row, String label, String value) {
+        row.setCantSplitRow(true);
         setCellText(row.getCell(0), label, 8, true, NAVY, ParagraphAlignment.LEFT);
         setCellText(row.getCell(1), value, 8, false, "26303A", ParagraphAlignment.LEFT);
         shade(row.getCell(0), LIGHT_GRAY);

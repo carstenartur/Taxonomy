@@ -1,8 +1,10 @@
 package com.taxonomy.dsl.requirements;
 
+import com.taxonomy.dsl.ast.DocumentAst;
 import com.taxonomy.dsl.command.ArchitectureCommand;
 import com.taxonomy.dsl.command.ArchitectureDslCommands;
 import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
+import com.taxonomy.dsl.serializer.TaxDslSerializer;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -62,6 +64,51 @@ class RequirementRealizationTest {
         assertThat(assessment.reviewed().occurredAt()).isEqualTo(TIME);
         String missing = ArchitectureSemanticPatch.replace(reviewed, ArchitectureSemanticPatch.index(reviewed).get("element:recorder"), null);
         assertThat(RequirementRealization.evaluate(missing, "PROJECT__REQ-1").state()).isEqualTo(RequirementRealization.State.REVIEW_REQUIRED);
+    }
+
+    private static String mapping(String owner, String metadata) {
+        return "mapping " + owner + " -> recorder {\n  source: \"source-1\";\n" + metadata + "}\n";
+    }
+
+    private static RequirementRealization.Review mappingReview(String owner) {
+        return new RequirementRealization.Review(1, RequirementRealization.textHash("Record events"), "COMPLETE",
+                "FOLLOWUP", "alice", TIME, "Reviewed allocation", List.of("mapping:" + owner + " -> recorder"));
+    }
+
+    @Test void directDslReviewAcceptsOnlyTheRequirementsOwnEligibleMappings() {
+        String owner = "PROJECT__REQ-1";
+        String base = source("Record events", 1);
+        String fragment = "  x-origin: \"FRAGMENT_PROPOSAL\";\n";
+        String confirmed = "  x-review-status: \"CONFIRMED\";\n";
+        String rejected = "  x-review-status: \"REJECTED\";\n";
+        for (String metadata : List.of("", fragment + confirmed)) {
+            String recorded = RequirementRealization.record(base + mapping(owner, metadata), owner, mappingReview(owner));
+            assertThat(RequirementRealization.evaluate(recorded, owner).state()).isEqualTo(RequirementRealization.State.COMPLETE);
+        }
+        for (String metadata : List.of(fragment, fragment + rejected, "  x-review-status: \"PROPOSED\";\n", confirmed + rejected)) {
+            assertThatThrownBy(() -> RequirementRealization.record(base + mapping(owner, metadata), owner, mappingReview(owner)))
+                    .isInstanceOfSatisfying(ArchitectureDslCommands.CommandProblem.class,
+                            failure -> assertThat(failure.code()).isEqualTo("INVALID_DEPENDENCY"));
+        }
+        String other = "PROJECT__REQ-10";
+        assertThatThrownBy(() -> RequirementRealization.record(base + mapping(other, confirmed), owner, mappingReview(other)))
+                .isInstanceOfSatisfying(ArchitectureDslCommands.CommandProblem.class,
+                        failure -> assertThat(failure.code()).isEqualTo("INVALID_DEPENDENCY"));
+    }
+
+    @Test void historicalRejectedMappingRequiresReviewEvenWhenItsHashStillMatches() {
+        String owner = "PROJECT__REQ-1";
+        String source = source("Record events", 1) + mapping(owner, "  x-review-status: \"CONFIRMED\";\n");
+        String valid = RequirementRealization.record(source, owner, mappingReview(owner));
+        var old = RequirementRealization.evaluate(valid, owner).reviewed().dependencies().getFirst();
+        String rejected = valid.replace("CONFIRMED", "REJECTED");
+        var block = ArchitectureSemanticPatch.index(rejected).get(old.id());
+        String hash = RequirementRealization.textHash(new TaxDslSerializer().serialize(new DocumentAst(null, List.of(block))));
+        // Simulate a legacy checkpoint where the negative decision was already present when signed.
+        var assessment = RequirementRealization.evaluate(rejected.replace(old.hash(), hash), owner);
+        assertThat(assessment.state()).isEqualTo(RequirementRealization.State.REVIEW_REQUIRED);
+        assertThat(assessment.changedDependencies()).containsExactly(old.id());
+        assertThat(assessment.reviewed().dependencies()).containsExactly(new RequirementRealization.Dependency(old.id(), hash));
     }
 
     @Test void retainedEvidenceBecomesStaleForANewTextVersionAndExactWhitespaceMatters() {

@@ -29,7 +29,10 @@ public enum RelationOrigin {
     SUGGESTED_CANDIDATE("relation.origin.suggested.candidate", RequirementRelationshipView.CATEGORY_IMPACT),
 
     /** Supported or confirmed by LLM inference. */
-    LLM_SUPPORTED("relation.origin.llm.supported", RequirementRelationshipView.CATEGORY_IMPACT);
+    LLM_SUPPORTED("relation.origin.llm.supported", RequirementRelationshipView.CATEGORY_IMPACT),
+
+    /** Locally prepared design option whose applicability still requires a decision. */
+    FRAGMENT_PROPOSAL("relation.origin.fragment.proposal", RequirementRelationshipView.CATEGORY_IMPACT);
 
     private final String messageKey;
     private final String category;

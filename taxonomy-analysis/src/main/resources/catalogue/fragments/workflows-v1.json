@@ -1,0 +1,29 @@
+{
+  "catalogue": "c3-fragments-v7",
+  "actors": {
+    "de": ["die Sachbearbeitung", "die Prüfstelle", "die Leitung", "die Vergabestelle", "die Einsatzleitung", "die Betriebsleitung", "das Gremium"],
+    "en": ["the reviewer", "the clerk", "the director", "the manager", "the panel", "the committee", "the operations manager", "the incident manager"]
+  },
+  "bindings": {
+    "CONTINUITY_ACCESS": [
+      {"template": "SESSION", "role": "signIn", "contextRole": "independence"}
+    ],
+    "PROTECTED_COLLABORATION": [
+      {"template": "ACCESS_DENIAL", "role": "authorization"},
+      {"template": "EXCHANGE", "role": "messaging"},
+      {"template": "EDIT_DOCUMENT", "role": "documents"}
+    ],
+    "SERVICE_RECOVERY": [
+      {"template": "RECOVERY", "role": "returnToNormal"},
+      {"template": "REVIEW_AND_APPROVE", "role": "recoveryPlan",
+       "objects": {"de": ["Notfallplan", "Wiederanlaufplan"], "en": ["recovery plan", "contingency plan"]}}
+    ],
+    "APPLICATION_DECISION": [
+      {"template": "REVIEW_AND_APPROVE", "role": "application", "objects": {"de": ["Antrag"], "en": ["application"]}}
+    ],
+    "PROCUREMENT_AWARD": [
+      {"template": "REVIEW_AND_APPROVE", "role": "report",
+       "objects": {"de": ["Bewertungsbericht", "Wertungsbericht"], "en": ["evaluation report", "assessment report"]}}
+    ]
+  }
+}

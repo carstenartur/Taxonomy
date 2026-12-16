@@ -2,6 +2,35 @@
   "schema": "taxonomy-product-demo-replies-v1",
   "scenario": "time-tracking-v1",
   "version": 2,
+  "functionalDesign": {
+    "Wir benötigen unternehmensweit ein System zur Arbeitszeiterfassung der Mitarbeiter.": [
+      {"kind":"FUNCTION", "object":"Arbeitszeiterfassung", "de":"Arbeitszeiten unternehmensweit erfassen", "en":"Record employee working time across the company"}
+    ],
+    "Erfasste Arbeitszeiten werden für die Entgeltabrechnung bereitgestellt.": [
+      {"kind":"FUNCTION", "object":"Arbeitszeiten", "de":"Erfasste Zeiten für die Entgeltabrechnung bereitstellen", "en":"Make recorded hours available to payroll"}
+    ],
+    "Mitarbeiter erfassen Arbeitsbeginn, Arbeitsende und Pausen selbst.": [
+      {"kind":"FUNCTION", "actor":"Mitarbeiter", "object":"Arbeitsbeginn, Arbeitsende und Pausen", "de":"Beginn, Ende und Pausen selbst erfassen", "en":"Enter start and end times and breaks"}
+    ],
+    "Mitarbeiter beantragen Korrekturen ihrer Zeitbuchungen, die von ihren Vorgesetzten genehmigt werden.": [
+      {"kind":"FUNCTION", "actor":"Mitarbeiter", "object":"Korrekturen", "de":"Korrekturen von Zeitbuchungen beantragen", "en":"Request corrections to time entries"},
+      {"kind":"FUNCTION", "actor":"Vorgesetzten", "object":"Korrekturen", "de":"Beantragte Korrekturen genehmigen", "en":"Approve requested corrections"}
+    ],
+    "Die Anmeldung erfolgt über die zentrale Unternehmensanmeldung; Mitarbeiterstammdaten werden aus dem führenden HR-System übernommen.": [
+      {"kind":"FUNCTION", "object":"Anmeldung", "de":"Zentrale Unternehmensanmeldung nutzen", "en":"Use central company sign-in"},
+      {"kind":"FUNCTION", "object":"Mitarbeiterstammdaten", "de":"Mitarbeiterstammdaten aus dem führenden HR-System übernehmen", "en":"Import employee master data from the authoritative HR system"}
+    ],
+    "Das System erfasst weder Standortdaten noch biometrische Merkmale der Mitarbeiter.": [
+      {"kind":"PROHIBITION", "actor":"System", "object":"Standortdaten", "de":"Keine Standortdaten erfassen", "en":"Do not record location data"},
+      {"kind":"PROHIBITION", "actor":"System", "object":"biometrische Merkmale", "de":"Keine biometrischen Merkmale erfassen", "en":"Do not record biometric characteristics"}
+    ],
+    "Mitarbeiter erfassen ihre Arbeitszeit im Browser und an Online-Terminals.": [
+      {"kind":"FUNCTION", "actor":"Mitarbeiter", "object":"Arbeitszeit", "de":"Arbeitszeit im Browser und am Online-Terminal buchen", "en":"Log hours in a browser and at online terminals"}
+    ],
+    "Eine Offline-Erfassung ist nicht erforderlich; Buchungen erfolgen nur online.": [
+      {"kind":"CONSTRAINT", "object":"Buchungen", "de":"Buchungen ausschließlich online verarbeiten", "en":"Process time entries online only"}
+    ]
+  },
   "iterations": {
     "R0": {
       "zeroReason": "Szenario-Antwort: Kein erkennbarer Bezug zur Arbeitszeiterfassung im Anforderungstext.",

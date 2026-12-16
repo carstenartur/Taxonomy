@@ -2,18 +2,53 @@
 (function () {
     'use strict';
     function reportOf(analysis) {
-        return analysis?.relationSearchReport ?? analysis?.architectureView?.relationSearchReport;
+        if (!analysis || typeof analysis !== 'object') return null;
+        // An explicit null revokes the report. Older snapshots can carry it on the view only.
+        return Object.prototype.hasOwnProperty.call(analysis, 'relationSearchReport')
+            ? analysis.relationSearchReport : analysis.architectureView?.relationSearchReport;
+    }
+
+    // Shared by historical snapshots, the live monitor and completed reviews.
+    // The Java/JS contract test checks this list against CandidateCohort.
+    const reviewPolicies = new Set([
+        'candidate-review-v1', 'candidate-review-v2/source-passages-v1',
+        'candidate-review-v3/source-duties-v2', 'candidate-review-v4/source-duties-v3',
+        'candidate-review-v5/source-ranked-targets-v1', 'candidate-review-v6/bounded-single-target-v1',
+        'candidate-review-v7/adjacent-source-targets-v1', 'candidate-review-v8/operational-design-v1',
+        'candidate-review-v9/decision-polarity-v1'
+    ]);
+    const completeRoutes = '/complete-prepared-routes-v1';
+    function isReviewPolicy(policy) {
+        return typeof policy === 'string' && reviewPolicies.has(policy.endsWith(completeRoutes)
+            ? policy.slice(0, -completeRoutes.length) : policy);
     }
 
     function isCandidate(analysis) {
-        let policy = reportOf(analysis)?.policy;
-        const completeRoutes = '/complete-prepared-routes-v1';
-        if (typeof policy === 'string' && policy.endsWith(completeRoutes)) policy = policy.slice(0, -completeRoutes.length);
         return analysis?.architectureView?.candidateReview === true || Number.isInteger(analysis?.candidateCohortSize)
-            || ['candidate-review-v1', 'candidate-review-v2/source-passages-v1', 'candidate-review-v3/source-duties-v2', 'candidate-review-v4/source-duties-v3',
-            'candidate-review-v5/source-ranked-targets-v1', 'candidate-review-v6/bounded-single-target-v1',
-            'candidate-review-v7/adjacent-source-targets-v1', 'candidate-review-v8/operational-design-v1',
-            'candidate-review-v9/decision-polarity-v1'].includes(policy);
+            || isReviewPolicy(reportOf(analysis)?.policy);
+    }
+
+    function reviewState(source) {
+        if (source?.question?.trim()) return 'QUESTIONED';
+        if (source?.contributions?.length) return 'SUPPORTED';
+        return source?.rationale?.trim() ? 'REJECTED' : 'UNREVIEWED';
+    }
+
+    // Never infer a decision from the search rank, a parent, or a numeric relevance score.
+    function projectCandidates(nodes, report, labelFor) {
+        if (!isReviewPolicy(report?.policy) || !Array.isArray(report.sources)) return null;
+        const byCode = new Map(report.sources.map(source => [source?.node?.id, source]));
+        const assessments = Object.create(null);
+        let reviewedCount = 0;
+        for (const node of nodes) {
+            if (node.architectureCandidate !== true) continue;
+            const source = byCode.get(node.code);
+            if (source) reviewedCount++;
+            const state = reviewState(source);
+            assessments[node.code] = {state, label:labelFor(state), reason:source?.rationale,
+                contributions:source?.contributions, question:source?.question};
+        }
+        return {assessments, reviewedCount};
     }
 
     // Keep availability on the exact working view that is rendered, saved as a draft or downloaded.
@@ -80,7 +115,7 @@
                 details.push(escape(part.text) + ' <q>' + escape(part.quote) + '</q>'
                     + (part.condition ? ' (' + escape(part.condition) + ')' : ''));
             }
-            if (!details.length) details.push(source.rationale?.trim() ? text.rejected + ' · ' + escape(source.rationale) : text.undecided);
+            if (!details.length) details.push(reviewState(source) === 'REJECTED' ? text.rejected + ' · ' + escape(source.rationale) : text.undecided);
             return '<li><code>' + escape(source.node.id) + '</code> ' + escape(source.node.name)
                 + ' · ' + details.join(' · ') + '</li>';
         });
@@ -113,6 +148,6 @@
         return {model: {...model, scope}, candidateReview};
     }
 
-    window.TaxonomyCandidateEvidence = Object.freeze({workingView, isCandidate, render, warningHtml, warningText,
+    window.TaxonomyCandidateEvidence = Object.freeze({workingView, isCandidate, isReviewPolicy, projectCandidates, render, warningHtml, warningText,
         wireReviewOptions, reviewOptions});
 })();

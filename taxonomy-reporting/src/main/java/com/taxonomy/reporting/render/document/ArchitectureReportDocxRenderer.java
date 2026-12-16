@@ -205,7 +205,7 @@ public final class ArchitectureReportDocxRenderer {
                                         e ->
                                                 List.of(
                                                         value(e.getNodeCode(), labels),
-                                                        value(e.displayTitle(labels.german()), labels),
+                                                        value(com.taxonomy.export.DiagramPresentation.elementTitle(e, labels.german()), labels),
                                                         e.recordedRelevance() == null ? labels.notEvaluated() : percent(e.recordedRelevance()),
                                                         value(e.getIncludedBecause(), labels)))
                                 .toList());

@@ -92,6 +92,14 @@ class FocusedSourceQuoteTest {
     }
 
     @Test
+    void replayOfTheOriginalFocusedPolicyKeepsItsPreCorrectionTemplates() {
+        var historical = DEFAULTS.withoutIndexedSourceCorrection();
+        var prompt = wire(plan().withSourceQuoteChoices(), List.of(REVIEW), 16_000, historical);
+        assertThat(prompt).contains("useInspectWording").doesNotContain("original substring");
+        assertThat(quoteSchema(prompt).path("enum")).hasSize(2);
+    }
+
+    @Test
     void preserveHistoricalRequestsOverridesBatchesAndMissingFocus() {
         var old = plan().withBoundedTargetPackets();
         var next = plan().withSourceQuoteChoices();
@@ -243,7 +251,7 @@ class FocusedSourceQuoteTest {
                 "outcome", "EXPLICIT", "contributions", List.of(part), "rationale", "Literal passage", "question", "")).toList()));
     }
 
-    private static void withRetainedReply(boolean retained, String prompt, String raw, Runnable assertion) {
+    static void withRetainedReply(boolean retained, String prompt, String raw, Runnable assertion) {
         if (!retained) { assertion.run(); return; }
         var journal = new AnalysisCheckpointSession.Store() {
             public AnalysisCheckpointSession.Checkpoint prepare(AnalysisCheckpointSession.Question question) {

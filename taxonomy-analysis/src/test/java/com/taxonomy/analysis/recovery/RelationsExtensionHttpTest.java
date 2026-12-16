@@ -38,7 +38,10 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Production HTTP, continuation, SQL, use-case, traversal and gateway wiring with deterministic provider replies. */
@@ -118,7 +121,7 @@ class RelationsExtensionHttpTest {
             var resolver = mock(WorkspaceResolver.class);when(resolver.resolveCurrentUsername()).thenReturn("alice");when(resolver.resolveCurrentContext()).thenReturn(scope);
             var controller = new AnalysisApiController(catalogue,executor,mapper,usecase,mock(StreamRequirementAnalysisUseCase.class),mock(AnalyzeNodeChildrenUseCase.class),mock(JustifyLeafUseCase.class),new AnalysisSseEventMapper(),views,resolver,mock(MessageSource.class));
             ReflectionTestUtils.setField(controller,"continuationService",continuation);ReflectionTestUtils.setField(controller,"followUpProviders",new AnalysisFollowUpProviders(providers));
-            var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+            var mvc = MockMvcBuilders.standaloneSetup(controller, new AnalysisContinuationController(continuation, resolver)).build();
             String sourceId = UUID.randomUUID().toString();
             String sourceBody = mvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of(
                     "businessText","Read evidence","provider","CUSTOM_OPENAI","resumable",true,"continuationId",sourceId,"maxArchitectureNodes",23,
@@ -130,13 +133,32 @@ class RelationsExtensionHttpTest {
             String targetId = UUID.randomUUID().toString();
             String extension = mapper.writeValueAsString(Map.of("resumable",true,"continuationId",targetId,"relationSourceContinuationId",sourceId,
                     "relationSourceVersion",source.getRecovery().version(),"provider","GEMINI","maxArchitectureNodes",999));
-            var response = mvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content(extension)).andExpect(status().isOk()).andReturn().getResponse();
+            // The first, ordinary API call must not become the browser's latest analysis.
+            String latest = "/api/analysis-continuations/latest";
+            mvc.perform(get(latest)).andExpect(status().isNoContent())
+                    .andExpect(header().string("Cache-Control", "no-store"));
+            var response = mvc.perform(post("/api/analyze").header("X-Analysis-Interactive", "true")
+                    .contentType(MediaType.APPLICATION_JSON).content(extension)).andExpect(status().isOk()).andReturn().getResponse();
             var extended = mapper.readValue(response.getContentAsString(),AnalysisResult.class);
             assertThat(extended.getRawScores()).containsExactlyEntriesOf(source.getRawScores());assertThat(extended.getScores()).containsExactlyEntriesOf(source.getScores());
             assertThat(extended.getReasons()).containsExactlyEntriesOf(source.getReasons());
             assertThat(extended.getScoreSemanticsFingerprintSha256()).isEqualTo(source.getScoreSemanticsFingerprintSha256());
             assertThat(extended.getAnalysisProviderId()).isEqualTo("CUSTOM_OPENAI");assertThat(extended.getRelationSearchReport()).isNotNull();
             assertThat(scoringCalls).hasValue(2);assertThat(relationCalls).hasValue(1);
+            // A new HTTP session can recover the exact saved evidence without knowing either identifier.
+            mvc.perform(get(latest)).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.recovery.id").value(targetId))
+                    .andExpect(jsonPath("$.recovery.version").value(extended.getRecovery().version()))
+                    .andExpect(jsonPath("$.request.businessText").value("Read evidence"))
+                    .andExpect(jsonPath("$.result.reasons.CP").value(source.getReasons().get("CP")));
+            mvc.perform(get("/api/analysis-continuations/" + targetId).param("omitRunningResult", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.result.reasons.CP").value(source.getReasons().get("CP")));
+            mvc.perform(get(latest).param("startedAfter", Long.toString(Long.MAX_VALUE)))
+                    .andExpect(status().isNoContent()).andExpect(header().string("Cache-Control", "no-store"));
+            when(resolver.resolveCurrentUsername()).thenReturn("bob");
+            mvc.perform(get(latest)).andExpect(status().isForbidden());
+            when(resolver.resolveCurrentUsername()).thenReturn("alice");
             mvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content(extension)).andExpect(status().isOk());
             assertThat(scoringCalls).hasValue(2);assertThat(relationCalls).hasValue(1);
             assertThat(store.read(sourceId,scope).recovery().version()).isEqualTo(source.getRecovery().version());

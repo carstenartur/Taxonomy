@@ -276,6 +276,11 @@
         <p><strong data-i18n="adoption.source">Frozen source</strong>: <span id="adoptionSource"></span></p>
         <p><strong data-i18n="adoption.target">Editable target</strong>: <span id="adoptionTarget"></span></p>
         <a id="adoptionSourceLink" data-i18n="workflow.backSnapshot" hidden>Return to source analysis</a>
+        <fieldset id="adoptionCompositions" hidden>
+            <legend data-i18n="adoption.compositions">Reuse a retained building block</legend>
+            <p id="adoptionCompositionHelp" data-i18n="adoption.compositionHelp">Select a block and bind each interface to an existing element. Calculate a new preview before adoption.</p>
+            <div id="adoptionCompositionOptions"></div>
+        </fieldset>
         <p id="adoptionSummary" role="status" aria-live="polite" tabindex="-1" hidden></p>
         <details id="adoptionDifferenceDetails" hidden>
             <summary data-i18n="adoption.differences">Review the differing values</summary>

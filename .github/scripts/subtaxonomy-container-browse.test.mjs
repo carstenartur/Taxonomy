@@ -1,3 +1,4 @@
+import {readAnalysisModules, runAnalysisModules, scoringModules} from './analysis-module-fixture.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const sourcePath = '../../taxonomy-app/src/main/resources/static/js/';
-const sources = ['shared/taxonomy-utils.js', 'core/taxonomy-browse.js', 'core/taxonomy-scoring.js']
+const scoringScripts = readAnalysisModules(scoringModules);
+const sources = ['shared/taxonomy-utils.js', 'core/taxonomy-browse.js']
     .map(file => readFileSync(new URL(sourcePath + file, import.meta.url), 'utf8'));
 const matchScale = readFileSync(new URL(sourcePath + 'shared/match-scale.js', import.meta.url), 'utf8');
 const searchSource = readFileSync(new URL(sourcePath + 'shared/taxonomy-search.js', import.meta.url), 'utf8');
@@ -196,7 +198,7 @@ function harness({ view = 'list', data = catalogue(), scores = null, interactive
     // Exercise the real expand/collapse commands without adding a production API.
     vm.runInContext(sources[1].replace('window.TaxonomyBrowse = {',
         'window.TaxonomyBrowse = { expandAllForTest: expandAll, collapseAllForTest: collapseAll, renderProposalsForTest: renderProposalTable, bindPreviewsForTest: typeof bindProposalAdoptionPreviews === "function" ? bindProposalAdoptionPreviews : null, previewAdoptionForTest: typeof previewProposalAdoption === "function" ? previewProposalAdoption : null,'), context);
-    vm.runInContext(sources[2], context);
+    runAnalysisModules(scoringScripts, context);
     const browse = window.TaxonomyBrowse;
     browse.renderView(data, scores);
     return { tree, document, browse, state, window, requests, errors,

@@ -13,6 +13,8 @@ public final class AnalysisRunControl implements AutoCloseable {
         default String operationId() { return null; }
         default void planNodes(java.util.List<com.taxonomy.dto.TaxonomyNodeDto> tree) { }
         default void assessment(LlmCallDetail detail) { }
+        default com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() { return null; }
+        default void functionalDesign(com.taxonomy.dto.FunctionalDesign design) { }
         default void relations(com.taxonomy.dto.RelationSearchProgress progress) { }
         default void checkpoint() { }
         void phase(String phase, String node);
@@ -81,6 +83,17 @@ public final class AnalysisRunControl implements AutoCloseable {
         var current = CURRENT.get();
         if (current != null) current.observer.assessment(detail);
         return detail;
+    }
+
+    public static com.taxonomy.dto.FunctionalDesign previousFunctionalDesign() {
+        var current = CURRENT.get();
+        return current == null ? null : current.observer.previousFunctionalDesign();
+    }
+
+    /** Publish validated source progress inside the current worker's existing ownership boundary. */
+    public static void functionalDesign(com.taxonomy.dto.FunctionalDesign design) {
+        var current = CURRENT.get();
+        if (current != null) current.observer.functionalDesign(design);
     }
 
     public static void relations(com.taxonomy.dto.RelationSearchProgress progress) {

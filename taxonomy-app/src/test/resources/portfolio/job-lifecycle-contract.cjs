@@ -44,7 +44,7 @@ function fixture(fetcher=async()=>({ok:true,json:async()=>({projectId:1,workspac
         setTimeout:(callback,delay)=>schedule(callback,delay,'lifecycle'),
         clearTimeout:clearTimer,
         addEventListener:listen,
-        TaxonomyI18n:{getBasePath:()=>'/taxonomy',resolveUrl:path=>path.startsWith('/')?'/taxonomy'+path:path}
+        TaxonomyI18n:{getBasePath:()=>'/taxonomy',resolveUrl:path=>path.startsWith('/')&&!path.startsWith('/taxonomy/')?'/taxonomy'+path:path}
     };
     const context=vm.createContext({window,document,URL,URLSearchParams,Request,Response,Headers,AbortController,DOMException,FormData,
         CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}},
@@ -66,7 +66,7 @@ function fixture(fetcher=async()=>({ok:true,json:async()=>({projectId:1,workspac
             }
         },
         selecting(projectId) {storage.set('taxonomy.portfolio.projectId',String(projectId));this.event('taxonomy:portfolio-project-selecting',{detail:{projectId}});},
-        select(projectId) {storage.set('taxonomy.portfolio.projectId',String(projectId));this.event('taxonomy:portfolio-project-selected',{detail:{projectId}});},
+        select(projectId,projectIds) {storage.set('taxonomy.portfolio.projectId',String(projectId));this.event('taxonomy:portfolio-project-selected',{detail:{projectId,projectIds}});},
         runNext() {const entry=timers.entries().next().value;if(!entry)return Promise.resolve();clearTimer(entry[0]);return entry[1].callback();},
         saved() {return JSON.parse(storage.get(storageKey)||'[]');}
     };
@@ -335,7 +335,61 @@ async function activeDiscoveryFailureRetainsBoundedRetries() {
     assert.deepEqual(f.saved(),[]);
 }
 
+async function recoverVisibleProjectsAfterLogin() {
+    const previous = ['RUNNING', 'SUCCESS'].map(status => ({url: jobUrl, projectId: 1,
+        job: {projectId: 1, id: 'retained-job', requestedBy: 'previous', status, items: [{requirementKey: 'secret'}]}}));
+    const scope = {repositoryId:'architecture', workspaceId:'working-copy', branch:'draft'};
+    const active = {...scope, id:'server-active', projectId:2, requestedBy:'current', status:'RUNNING'};
+    const finished = {...active, id:'finished-offline', status:'SUCCESS'};
+    const recent = '/taxonomy/api/projects/analysis-jobs/recent';
+    const f = fixture(async url => {
+        const path = new URL(url, 'https://example.test').pathname;
+        if (path === recent) return {ok:true, json:async () => [active, finished,
+            {...active, id:'duplicate-selected', projectId:1}, {...active, id:'outside', projectId:3}]};
+        if (path.endsWith('/analysis-jobs/server-active')) return {ok:true, json:async () => ({...active, status:'SUCCESS'})};
+        return {ok:true, json:async () => []};
+    }, true, previous);
+    f.window.TaxonomyArchitectureWorkflow = {getScope: () => scope};
+    const registrations = [], register = f.window.taxonomyPortfolioRegisterJob;
+    f.window.taxonomyPortfolioRegisterJob = (url, job) => {registrations.push(job.id); return register(url,job);};
+    assert.deepEqual(f.saved(), [], 'Remove cached account jobs before observing the current session');
+    f.event('pageshow', {persisted:true});
+    assert.equal(f.timers.size, 0, 'Previous account routes cannot trigger requests');
+    f.select(1, [1,2]);
+    for (let attempt=0;attempt<4;attempt++) await f.runNext();
+    assert.deepEqual(registrations, ['server-active','finished-offline']);
+    assert.equal(f.storage.get('taxonomy.portfolio.projectId'), '1', 'Observation must not open another project');
+    const paths = f.requests.map(request => new URL(request.url, 'https://example.test'));
+    assert.equal(paths.filter(url => url.pathname === recent).length, 1, 'One successful discovery per login');
+    assert.equal(paths.filter(url => url.pathname.endsWith('/analysis-jobs/server-active')).length, 1);
+    assert.ok(paths.every(url => Object.entries(scope).every(([key,value]) => url.searchParams.get(key) === value)));
+    assert.ok(f.requests.every(request => request.options.method === 'GET'));
+    assert.deepEqual(f.saved(), [], 'Account jobs stay on the server');
+    assert.equal(f.timers.size, 0);
+}
+
+async function invalidatedAccountCannotPublishRecovery() {
+    let finish;
+    const f = fixture(async url => url.endsWith('/analysis-jobs/recent')
+        ? {ok:true,json:() => new Promise(resolve => {finish=resolve;})}
+        : {ok:true,json:async () => []},true);
+    const registrations = [];
+    f.window.taxonomyPortfolioRegisterJob = (_url, job) => registrations.push(job.id);
+    f.select(1, [1,2]);
+    const pending = f.runNext();
+    await new Promise(resolve => setImmediate(resolve));
+    f.event('taxonomy-api-auth-failure');
+    const discovery = f.requests.find(request => request.url.endsWith('/analysis-jobs/recent'));
+    assert.equal(discovery.options.signal.aborted, true);
+    finish([{id:'late',status:'RUNNING',projectId:2,requestedBy:'previous'}]);
+    await pending;
+    assert.deepEqual(registrations, []);
+    assert.equal(f.timers.size, 0);
+}
+
 const cases = {
+    recoverVisibleProjectsAfterLogin,
+    invalidatedAccountCannotPublishRecovery,
     actionableJobsSurviveHistoryLimitAndReload,
     registeredJobUsesValidatedProjectIdentity,
     restoredJobUsesValidatedProjectIdentity,

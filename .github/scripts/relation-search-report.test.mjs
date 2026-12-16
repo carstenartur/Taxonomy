@@ -2,10 +2,17 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
-const source = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-scoring.js', import.meta.url), 'utf8');
+import {scoringScripts} from './architecture-view-fixture.mjs';
 const escapeHtml = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const window = { TaxonomyState: {} };
-vm.runInNewContext(source, { window, TaxonomyI18n: { t: (key, ...args) => `${key} ${args.join(' ')}` }, TaxonomyUtils: { escapeHtml } });
+const panel = {style:{}}, content = {querySelectorAll:() => []};
+const document = {documentElement:{lang:'en'}, getElementById:id =>
+  ({architectureViewPanel:panel, architectureViewContent:content})[id]};
+const context = {window, document, TaxonomyI18n:{t:(key, ...args) => [key, ...args].join(' ')}, TaxonomyUtils:{escapeHtml}};
+for (const script of scoringScripts) {
+  const file = new URL('../../taxonomy-app/src/main/resources/static/js/' + script, import.meta.url);
+  vm.runInNewContext(await readFile(file, 'utf8'), context, {filename:script});
+}
 const render = window.TaxonomyScoring.renderRelationSearchReport;
 const base = () => ({ totalCalls: 5, maxCalls: 24, searchExhausted: false, sources: [], warnings: [], stopReason: '', result: { edges: [], unfinished: [], trace: [] } });
 const edge = necessity => ({ type: 'CONSUMES', direction: 'OUTGOING', contribution: { source: { id: 'reader' }, text: 'Read only', quote: 'Read evidence.', condition: 'authorized role' }, target: { id: 'evidence' }, evidence: { necessity, contribution: 'existing record', quote: 'Read evidence.', rationale: 'Read, not write', condition: 'if requested', alternativeGroup: 'channel' } });
@@ -91,19 +98,19 @@ test('source questions, conditions and quotations are escaped and bounded', () =
   assert.match(html, /relation.search.omitted 4 5/);
   assert.doesNotMatch(html, /<script|part-4/);
 });
+function architecture(includedElements, includedRelationships = []) {
+  window.TaxonomyScoring.renderArchitectureView({includedElements, includedRelationships});
+  return content.innerHTML;
+}
 function elementTable(element) {
-  const local = { TaxonomyState: {} };
-  vm.runInNewContext(source.replace('window.TaxonomyScoring = {',
-    'window.elementProbe = renderElementsTable; window.TaxonomyScoring = {'),
-    { window: local, TaxonomyI18n: { t: key => key }, TaxonomyUtils: { escapeHtml } });
-  return { html: local.elementProbe([element], new Set()),
-    formatPercentage: local.TaxonomyScoring.formatPercentage };
+  return {html:architecture([element]), formatPercentage:window.TaxonomyScoring.formatPercentage};
 }
 test('scoped source and target proposals never display absent scores as assessed zeros', () => {
-  for (const origin of ['REQUIREMENT_EVIDENCE', 'RELATION_EVIDENCE', 'CONDITIONAL_CONTRIBUTION']) {
+  for (const origin of ['REQUIREMENT_EVIDENCE', 'RELATION_EVIDENCE', 'CONDITIONAL_CONTRIBUTION', 'FRAGMENT_PROPOSAL']) {
     const { html } = elementTable({ nodeCode: 'reader', origin, relevance: 0, directLlmScore: 0 });
     assert.doesNotMatch(html, /<td>0\.0%<\/td>|<td>0<\/td>/);
     assert.match(html, /<td>—<\/td><td>—<\/td>/);
+    if (origin === 'FRAGMENT_PROPOSAL') assert.match(html, /node\.origin\.fragment\.proposal/);
   }
 });
 test('scoped raw and effective assessment values remain distinct, including explicit zero', () => {
@@ -114,14 +121,13 @@ test('scoped raw and effective assessment values remain distinct, including expl
   }
 });
 test('swimlanes show only recorded cross-layer relationships, in their original directions', () => {
-  const local = { TaxonomyState: {} };
-  vm.runInNewContext(source.replace('window.TaxonomyScoring = {',
-    'window.captionProbe = renderSwimlaneRelations; window.TaxonomyScoring = {'),
-    { window: local, TaxonomyI18n: { t: key => key }, TaxonomyUtils: { escapeHtml } });
-  assert.equal(local.captionProbe({}, 'A', 'B'), '');
-  const relations = { 'A→B': new Set(['CONSUMES']), 'B→A': new Set(['<SUPPORTS>']) };
-  const html = local.captionProbe(relations, 'A', 'B');
+  const nodes = ['A','B','C'].map(code => ({nodeCode:code, taxonomySheet:code}));
+  assert.doesNotMatch(architecture(nodes), /impact-edge-label/);
+  const relations = [{sourceCode:'A', targetCode:'B', relationType:'CONSUMES'},
+    {sourceCode:'B', targetCode:'A', relationType:'<SUPPORTS>'}];
+  const html = architecture(nodes, relations);
   assert.match(html, /↓ CONSUMES/);
   assert.match(html, /↑ &lt;SUPPORTS&gt;/);
-  assert.equal(local.captionProbe(relations, 'A', 'C'), '');
+  assert.equal((html.match(/impact-edge-label/g) || []).length, 2);
+  assert.doesNotMatch(architecture([nodes[0], nodes[2]], relations), /impact-edge-label/);
 });

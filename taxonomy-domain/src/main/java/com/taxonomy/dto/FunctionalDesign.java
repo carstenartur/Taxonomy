@@ -12,8 +12,23 @@ import java.util.Objects;
 
 /** Proposed requirement-level behaviour. These statements neither select catalogue components nor verify deployment. */
 public record FunctionalDesign(String sourceSha256, Status status, List<Step> steps, List<Transfer> transfers,
-                               List<String> gaps, List<SourceSpan> unassessedSources) {
+                               List<String> gaps, List<SourceSpan> unassessedSources,
+                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Clarification> clarifications) {
     public enum Status { PROPOSED, PARTIAL }
+
+    /** A validated question preserves unfinished human review without authorizing another unchanged model request. */
+    public record Clarification(SourceSpan source, String question) {
+        public Clarification {
+            Objects.requireNonNull(source);
+            if (question == null || question.isBlank() || question.length() > 800)
+                throw new IllegalArgumentException("Invalid functional clarification");
+        }
+    }
+
+    public FunctionalDesign(String sourceSha256, Status status, List<Step> steps, List<Transfer> transfers,
+            List<String> gaps, List<SourceSpan> unassessedSources) {
+        this(sourceSha256, status, steps, transfers, gaps, unassessedSources, List.of());
+    }
 
     /** Null on historical rows where authorship cannot be established. */
     public enum Origin { MODEL, DUTY, FRAGMENT, STATE_MATCH }
@@ -81,6 +96,8 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         Objects.requireNonNull(status);
         steps = List.copyOf(steps); transfers = List.copyOf(transfers); gaps = List.copyOf(gaps);
         unassessedSources = List.copyOf(unassessedSources);
+        // Historical snapshots have no per-passage evidence and must remain eligible for review.
+        clarifications = clarifications == null ? List.of() : List.copyOf(clarifications);
         var byId = new HashMap<String, Step>();
         for (var step : steps) if (byId.put(step.id(), step) != null) throw new IllegalArgumentException("Duplicate step");
         for (var transfer : transfers)
@@ -113,6 +130,21 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         return original != null && StableIdentityHash.sha256(original).equals(sourceSha256)
                 && steps.stream().allMatch(s -> s.source().matches(original))
                 && transfers.stream().allMatch(t -> t.source().matches(original))
-                && unassessedSources.stream().allMatch(s -> s.matches(original));
+                && unassessedSources.stream().allMatch(s -> s.matches(original))
+                && clarifications.stream().allMatch(c -> c.source().matches(original));
+    }
+
+    /** A partial design may contain answered questions; only unfinished source review needs another call. */
+    public boolean fullyAssessed(String original) {
+        return matches(original) && !steps.isEmpty() && unassessedSources.isEmpty();
+    }
+
+    /** Continuation may add source-bound evidence, but cannot rewrite an accepted step or handoff. */
+    public boolean retains(FunctionalDesign previous) {
+        return previous == null || sourceSha256.equals(previous.sourceSha256())
+                && steps.containsAll(previous.steps()) && transfers.containsAll(previous.transfers())
+                && clarifications.containsAll(previous.clarifications())
+                && (previous.steps().isEmpty() && previous.unassessedSources().isEmpty()
+                    || previous.unassessedSources().containsAll(unassessedSources));
     }
 }

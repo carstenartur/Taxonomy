@@ -43,6 +43,49 @@ import static org.mockito.Mockito.*;
 
 /** Status polling must not materialize immutable result payloads through lazy composite-key associations. */
 class PortfolioStatusPayloadReadTest {
+    @Test
+    void resumesOwnedJobsAcrossProjectsWithBoundedHistoryAndExactScope() {
+        try (var f = new Fixture()) {
+            f.transaction(em -> {
+                var otherProject = em.find(ArchitectureProject.class, f.otherProjectId);
+                for (int i = 1; i <= 21; i++) {
+                    var job = new RequirementAnalysisJob("finished-" + i, otherProject, null, null, 50, "owner",
+                            f.scope.workspaceId(), 1, Fixture.TIME.plusSeconds(i));
+                    // Even an older admission should surface when it finishes while the user is offline.
+                    job.complete(1, 0, 0, null, Fixture.TIME.plusSeconds(i == 1 ? 100 : i));
+                    em.persist(job);
+                }
+                em.persist(new RequirementAnalysisJob("pending", otherProject, null, null, 50, "owner",
+                        f.scope.workspaceId(), 1, Fixture.TIME));
+                em.persist(new RequirementAnalysisJob("colleague", otherProject, null, null, 50, "other",
+                        f.scope.workspaceId(), 1, Fixture.TIME));
+            });
+            f.resetReads();
+            var resumed = f.persistence.listRecentJobs(" Owner ", f.scope);
+            assertThat(resumed).hasSize(22).extracting(AnalysisJobView::id)
+                    .contains(f.jobId, "pending", "finished-1", "finished-21")
+                    .doesNotContain("colleague", "finished-2");
+            assertThat(resumed).filteredOn(job -> job.id().equals(f.jobId))
+                    .singleElement().satisfies(job -> {
+                        assertThat(job.projectId()).isEqualTo(f.projectId);
+                        assertThat(job.items()).singleElement().satisfies(item ->
+                                assertThat(item.snapshotId()).isEqualTo(f.oldSnapshotId));
+                    });
+            assertThat(f.sql).hasSize(3);
+            assertThat(f.jobReadRows()).isEqualTo(22);
+            f.assertNoSnapshotPayloadRead();
+            assertThat(f.persistence.listRecentJobs("other", f.scope))
+                    .extracting(AnalysisJobView::id).containsExactly("colleague");
+            for (var context : List.of(
+                    new WorkspaceContext("owner", "owned-workspace", "main", "repository"),
+                    new WorkspaceContext("owner", "owned-workspace", "draft", "another-repository"),
+                    new WorkspaceContext("owner", "another-workspace", "draft", "repository"),
+                    new WorkspaceContext("owner", null, "draft", "repository"))) {
+                assertThat(f.persistence.listRecentJobs("owner", context)).isEmpty();
+            }
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"requirement", "job-item"})
     void entityMetadataLoadsDoNotReadSelectedSnapshotClobs(String entity) {

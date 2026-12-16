@@ -6,6 +6,8 @@ import com.taxonomy.catalog.service.TaxonomyRelationService;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.TaxonomyRelationDto;
 import com.taxonomy.model.RelationType;
+import com.taxonomy.relations.model.RelationDecisionProjection;
+import com.taxonomy.relations.model.RelationDecisionProjectionCheckpoint;
 import com.taxonomy.relations.repository.RelationDecisionProjectionCheckpointRepository;
 import com.taxonomy.relations.repository.RelationDecisionProjectionRepository;
 import com.taxonomy.relations.repository.RelationProjectionRecoveryRepository;
@@ -15,11 +17,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -143,6 +148,97 @@ class TaxonomyRelationTests {
                         "NOT_BUILT"))
                 .andExpect(header().exists("ETag"))
                 .andExpect(jsonPath("$.count").value(0));
+    }
+
+    private MockHttpServletResponse selectedBranch() throws Exception {
+        return mockMvc.perform(get("/api/relations/neighbors").param("code", "BP", "CP"))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("X-Taxonomy-Relation-Projection-State", "NOT_BUILT"))
+                .andReturn().getResponse();
+    }
+
+    private static RelationDecisionProjection projection(MockHttpServletResponse branch, String source, String target) {
+        var row = new RelationDecisionProjection();
+        row.setRepositoryId(branch.getHeader("X-Taxonomy-Repository"));
+        row.setBranch(branch.getHeader("X-Taxonomy-Branch"));
+        row.setWorkspaceId(branch.getHeader("X-Taxonomy-Workspace-Id"));
+        row.setSourceCode(source);
+        row.setTargetCode(target);
+        row.setRelationType(RelationType.SUPPORTS);
+        row.setRelationPresent(true);
+        row.setAuthoritativeCommitId(branch.getHeader("X-Taxonomy-Commit"));
+        row.setCausationId("decision-17");
+        row.setStatus("accepted");
+        row.setProvenance("manual");
+        return row;
+    }
+
+    private void checkpoint(RelationDecisionProjection row, int count) {
+        var checkpoint = new RelationDecisionProjectionCheckpoint();
+        checkpoint.setRepositoryId(row.getRepositoryId());
+        checkpoint.setBranch(row.getBranch());
+        checkpoint.setWorkspaceId(row.getWorkspaceId());
+        checkpoint.setAuthoritativeCommitId(row.getAuthoritativeCommitId());
+        checkpoint.setRelationCount(count);
+        checkpointRepository.saveAndFlush(checkpoint);
+    }
+
+    @Test
+    void hybridNeighborsRequireACompleteProjectionAtOneCommit() throws Exception {
+        var row = projection(selectedBranch(), "BP", "CP");
+        String commit = row.getAuthoritativeCommitId();
+        projectionRepository.saveAndFlush(row);
+        checkpoint(row, 1);
+
+        mockMvc.perform(get("/api/relations/neighbors")
+                        .param("code", "BP", "CP").param("commitId", commit))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Taxonomy-Relation-Read-Model", "PROJECTION"))
+                .andExpect(header().string("X-Taxonomy-Commit", commit))
+                .andExpect(jsonPath("$.commitId").value(commit))
+                .andExpect(jsonPath("$.truncated").value(false))
+                .andExpect(jsonPath("$.relations.length()").value(1))
+                .andExpect(jsonPath("$.relations[0].relationType").value("SUPPORTS"))
+                .andExpect(jsonPath("$.relations[0].causationId").value("decision-17"));
+        mockMvc.perform(get("/api/relations/neighbors")
+                        .param("code", "CP").param("commitId", "a".repeat(40)))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("X-Taxonomy-Relation-Projection-State", "STALE"));
+    }
+
+    @Test
+    void neighborsLimitRowsInSqlButAlsoRejectDamageOutsideThePage() throws Exception {
+        var branch = selectedBranch();
+        var incoming = projection(branch, "BP", "CP");
+        var outgoing = projection(branch, "CP", "CR");
+        var unrelated = projection(branch, "IP", "TECH");
+        var otherWorkspace = projection(branch, "AA", "CP");
+        otherWorkspace.setWorkspaceId("separate-workspace");
+        projectionRepository.saveAllAndFlush(List.of(unrelated, otherWorkspace, outgoing, incoming));
+        checkpoint(incoming, 3);
+
+        var counts = projectionRepository.countNeighborhood(otherWorkspace.getRepositoryId(),
+                otherWorkspace.getWorkspaceScopeKey(), otherWorkspace.getBranch(), false,
+                otherWorkspace.getWorkspaceId(), otherWorkspace.getAuthoritativeCommitId(), Set.of("CP", "AA"));
+        assertThat(counts.getTotalCount()).isOne();
+        assertThat(counts.getValidCount()).isOne();
+        assertThat(counts.getAdjacentCount()).isOne();
+        assertThat(projectionRepository.findAdjacent(incoming.getRepositoryId(), incoming.getWorkspaceScopeKey(),
+                incoming.getBranch(), Set.of("CP"), PageRequest.ofSize(1)))
+                .extracting(RelationDecisionProjection::getSourceCode).containsExactly("BP");
+        mockMvc.perform(get("/api/relations/neighbors").param("code", "CP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.relations.length()").value(2))
+                .andExpect(jsonPath("$.relations[0].sourceCode").value("BP"))
+                .andExpect(jsonPath("$.relations[1].targetCode").value("CR"));
+        mockMvc.perform(get("/api/relations/neighbors").param("code", "OTHER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.relations.length()").value(0));
+        unrelated.setRelationPresent(false);
+        projectionRepository.saveAndFlush(unrelated);
+        mockMvc.perform(get("/api/relations/neighbors").param("code", "CP"))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("X-Taxonomy-Relation-Projection-State", "CORRUPT"));
     }
 
     @Test

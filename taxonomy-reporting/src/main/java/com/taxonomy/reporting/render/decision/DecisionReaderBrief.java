@@ -1,8 +1,10 @@
 package com.taxonomy.reporting.render.decision;
 
 import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
+import com.taxonomy.export.DiagramPresentation;
 import com.taxonomy.export.FunctionalDesignSections;
 import com.taxonomy.export.GeneratedDiagnosticText;
 import com.taxonomy.reformulation.Statement.SourceSpan;
@@ -135,9 +137,17 @@ final class DecisionReaderBrief {
                 else if (gap.contains("?")) addQuestion(questions, GeneratedDiagnosticText.display(gap, de));
                 else diagnostics.add(GeneratedDiagnosticText.display(gap, de));
             });
+            var proposals = new LinkedHashMap<String, String>();
+            if (architecture.diagram() != null) {
+                for (var edge : architecture.diagram().edges()) {
+                    if (edge.metadata() != null && edge.metadata().origin() == RelationOrigin.FRAGMENT_PROPOSAL) {
+                        proposals.put(edge.id(), " · " + DiagramPresentation.briefRelationshipStatus(edge.metadata(), de));
+                    }
+                }
+            }
             var relations = new LinkedHashSet<String>();
             architecture.relations().forEach(relation -> relations.add(relation.sourceId() + " → "
-                    + relation.type() + " → " + relation.targetId()));
+                    + relation.type() + " → " + relation.targetId() + proposals.getOrDefault(relation.id(), "")));
             addGroup(result, de ? "Gerichtete Beziehungen" : "Directed relationships", relations, de);
         }
         var modelFailures = new LinkedHashSet<String>();

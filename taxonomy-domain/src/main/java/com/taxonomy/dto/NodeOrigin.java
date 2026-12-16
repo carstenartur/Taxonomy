@@ -43,7 +43,10 @@ public enum NodeOrigin {
      * keep their original origin when selected for impact — only the
      * {@code selectedForImpact} flag is set on those nodes.
      */
-    IMPACT_PROMOTED("node.origin.impact.promoted");
+    IMPACT_PROMOTED("node.origin.impact.promoted"),
+
+    /** A role with original wording in an admitted building block. No model assessment is implied. */
+    FRAGMENT_PROPOSAL("node.origin.fragment.proposal");
 
     private final String messageKey;
 

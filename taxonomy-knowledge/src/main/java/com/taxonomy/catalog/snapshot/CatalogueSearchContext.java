@@ -27,6 +27,8 @@ final class CatalogueSearchContext {
             "(?iuU)\\b(?:may|might|could|would|perhaps|possibly|optional|uncertain|unknown"
             + "|könnte\\p{L}*|würde\\p{L}*|sollte\\p{L}*|vielleicht|möglicherweise|denkbar|eventuell|fraglich|unklar)\\b");
     private static final Pattern NEGATION = Pattern.compile("(?iuU)\\b(?:no|not|never|without|kein\\p{L}*|nicht|ohne|weder)\\b");
+    private static final Pattern REVIEW_EXCLUSION = Pattern.compile(
+            "(?iuU)\\b(?:cannot|forbidden|prohibited|excluded|unavailable|nie|niemals|unzulässig|verboten|ausgeschlossen|untersagt)\\b");
     private static final Pattern DEPENDENCY_CONDITION = Pattern.compile("(?iuU)\\b(?:without|ohne)\\b");
     private static final Pattern UNAVAILABLE = Pattern.compile(
             "(?iuU)\\b(?:unavailable|outage|offline|ausgefallen|ausfall|nicht\\s+(?:erreichbar|verfügbar))\\b");
@@ -201,6 +203,15 @@ final class CatalogueSearchContext {
             result.addAll(positive);
         }
         return result;
+    }
+
+    /** A review needs a local affirmative clause. Never combine words across independent duties. */
+    static List<String> reviewClauses(String passage) {
+        return CLAUSE.splitAsStream(passage)
+                .filter(clause -> !REVIEW_EXCLUSION.matcher(clause).find() && !UNCERTAIN.matcher(clause).find())
+                // A trailing "without X" supplies no cue. A negated predicate after it still applies.
+                .filter(clause -> !NEGATION.matcher(DEPENDENCY_CONDITION.matcher(clause).replaceAll(" ")).find())
+                .map(CatalogueSearchContext::affirmativePart).filter(clause -> !clause.isBlank()).toList();
     }
 
     private static String affirmativePart(String clause) {

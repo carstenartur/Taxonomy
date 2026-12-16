@@ -2,6 +2,7 @@
  * Run: CHROMIUM_EXECUTABLE=/usr/bin/chromium node --test .github/scripts/analysis-ux.browser.test.mjs
  * Uses the project's Playwright dependency; no provider/network calls are made.
  */
+import {previewModules, progressModules, recoveryModules} from './analysis-module-fixture.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -13,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import { readButtonContrast, verifyImportModeContrast } from './ui-outline-button-contrast.mjs';
+import { graphScripts, scoringScripts, loadViewScripts } from './architecture-view-fixture.mjs';
 import { installBrowserApiFixture } from './canonical-browser-fixture.mjs';
 const resources = process.env.TAXONOMY_TEST_RESOURCE_ROOT || path.resolve('taxonomy-app/src/main/resources');
 let browser;
@@ -43,6 +45,7 @@ async function fixture(locale = 'de', width = 1100, context) {
     // Load real transport and named API boundaries for migrated browse consumers.
     await installBrowserApiFixture(page, resources);
     await page.addScriptTag({path:path.join(resources,'static/js/shared/match-scale.js')});
+    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-score-state.js')});
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-state.js')});
     return page;
 }
@@ -55,6 +58,14 @@ async function loadD3(page) {
     await page.addScriptTag({content:source});
 }
 
+async function loadPreview(page) {
+    if (!await page.evaluate(() => Boolean(window.TaxonomyRelationshipEvidence)))
+        await loadViewScripts(page, resources, ['shared/relationship-evidence.js']);
+    for (const script of previewModules) {
+        await page.addScriptTag({path: path.join(resources, 'static/js', script)});
+    }
+}
+
 async function architectureFixture(withGraph = true, withoutD3 = false) {
     const page = await fixture();
     await page.evaluate(() => {
@@ -64,10 +75,9 @@ async function architectureFixture(withGraph = true, withoutD3 = false) {
         if (!withoutD3) await loadD3(page);
         for (const css of ['taxonomy-impact-map.css', 'shared/architecture-diagram.css'])
             await page.addStyleTag({path:path.join(resources,'static/css',css)});
-        for (const script of ['shared/architecture-diagram.js', 'shared/taxonomy-impact-map.js'])
-            await page.addScriptTag({path:path.join(resources,'static/js',script)});
+        await loadViewScripts(page, resources, graphScripts);
     }
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-scoring.js')});
+    await loadViewScripts(page, resources, scoringScripts);
     return page;
 }
 
@@ -193,7 +203,9 @@ for (const locale of ['de','en']) {
                 TaxonomyState.analysisRecovery={state:'COMPLETED'};
             });
             await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-recovery-viewport.js')});
-            await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-recovery.js')});
+            for (const script of recoveryModules) {
+                await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+            }
             // Exercise the same public import event the JSON import flow uses.
             await page.evaluate(() => {
                 document.getElementById('analysisRecoveryStatus').textContent='Old run';
@@ -206,7 +218,7 @@ for (const locale of ['de','en']) {
     });
 }
 async function renderNode(page) {
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-scoring.js')});
+    await loadViewScripts(page, resources, scoringScripts);
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-browse.js')});
     await page.evaluate(() => {
         const nodes=[{code:'BP-1000',name:'Unternehmensweite Zeiterfassung mit einem langen Knotennamen',children:[]}];
@@ -464,7 +476,9 @@ for (const locale of ['de', 'en']) test(`catalogue names match visible headers w
                 'BP-1001':{state:'UNKNOWN',descendants:'UNASSESSED',reason:'LEFT_OPEN:question'}}};
         });
         await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-recovery-viewport.js')});
-        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-recovery.js')});
+        for (const script of recoveryModules) {
+            await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+        }
         await page.evaluate(() => {
             document.getElementById('taxonomyTree').classList.remove('hide-descriptions');
             TaxonomyAnalysisRecovery.renderCoverage();
@@ -772,7 +786,7 @@ async function searchFixture(locale = 'de', withArchitecture = false, delayedTra
         window.AnalysisApi = {captureContext: async () => graphContext, graphUpstream: (code, hops) => query('upstream', code, hops),
             graphDownstream: (code, hops) => query('downstream', code, hops)};
     }, {template, messages, locale, delayedTranslations});
-    if (!withArchitecture) await page.addScriptTag({path: path.join(resources, 'static/js/core/taxonomy-scoring.js')});
+    if (!withArchitecture) await loadViewScripts(page, resources, scoringScripts);
     for (const script of ['shared/taxonomy-graph.js',
         'shared/taxonomy-search.js', 'shared/architecture-workspace.js']) {
         await page.addScriptTag({path: path.join(resources, 'static/js', script)});
@@ -786,6 +800,170 @@ async function searchFixture(locale = 'de', withArchitecture = false, delayedTra
     });
     return page;
 }
+
+async function hybridArchitectureFixture() {
+    const page = await searchFixture('de', true);
+    for (const script of ['core/taxonomy-preview-model.js', 'shared/architecture-preview.js'])
+        await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+    await page.evaluate(() => {
+        window.relationRequests = [];
+        window.searchNodes = Array.from({length:6}, (_, i) => ({
+            code:'BP-' + i, taxonomyRoot:'BP', nameEn:'Result ' + i, nameDe:'Treffer ' + i
+        }));
+        TaxonomyState.taxonomyData = [{code:'IP-1', taxonomyRoot:'IP', nameDe:'Protokollierung'}];
+        const original = window.__taxonomyFixtureFetch;
+        window.__taxonomyFixtureFetch = async (input, init) => {
+            const url = new URL(input, location.href);
+            if (url.pathname !== '/api/relations/neighbors') return original(input, init);
+            const codes = url.searchParams.getAll('code');
+            url.searchParams.delete('code');
+            relationRequests.push({codes, ...Object.fromEntries(url.searchParams)});
+            if (window.holdRelations) await window.holdRelations;
+            const edges = [
+                {sourceCode:'BP-0', targetCode:'BP-1', relationType:'USES', provenance:'manual'},
+                {sourceCode:'IP-1', targetCode:'BP-1', sourceName:'Logging', relationType:'SUPPORTS',
+                    provenance:'manual', status:'accepted', causationId:'decision-17'},
+                {sourceCode:'BP-5', targetCode:'IP-2', targetName:'Monitoring', relationType:'USES'},
+                {sourceCode:'IP-1', targetCode:'IP-3', relationType:'USES'}
+            ];
+            const commitId = window.moved && codes.includes('BP-5') ? 'b'.repeat(40) : graphContext.commit;
+            return Response.json({relations:[edges[0], ...edges], commitId, truncated:window.truncated === true}, {headers:{
+                'X-Taxonomy-Repository':'fixture-repo', 'X-Taxonomy-Workspace-Id':'', 'X-Taxonomy-Branch':'fixture',
+                'X-Taxonomy-Commit':commitId,
+                'X-Taxonomy-Relation-Read-Model':window.legacy ? 'LEGACY_FALLBACK' : 'PROJECTION',
+                'X-Taxonomy-Relation-Projection-State':window.legacy ? 'NOT_BUILT' : 'READY'
+            }});
+        };
+        TaxonomySearch.performSearch('Eingang <img src=x>', 'hybrid', 10);
+    });
+    await page.locator('#searchArchitectureBtn').waitFor();
+    return page;
+}
+
+test('hybrid search architecture keeps direct ranks, deduplicates recorded links and only expands hits on demand', async () => {
+    const page = await hybridArchitectureFixture();
+    try {
+        assert.deepEqual(await page.evaluate(() => relationRequests), []);
+        const graph = page.locator('#searchArchitectureGraph');
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(page.locator('#searchArchitectureMore')).toBeVisible();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(2);
+        await expect(graph.locator('[data-node-id="BP-1"] .impact-map-node-meta')).toContainText('Direkt');
+        await expect(graph.locator('[data-node-id="BP-1"] .impact-map-node-score')).toContainText('#2');
+        await expect(graph.locator('[data-node-id="IP-1"] .impact-map-node-meta')).toContainText('Indirekt');
+        await expect(graph.locator('[data-node-id="IP-1"]')).toContainText('Protokollierung');
+        assert.equal(await page.locator('#searchArchitectureDialog img').count(), 0);
+        const scope = {repositoryId:'fixture-repo',workspaceId:'',branch:'fixture'};
+        const first = {...scope, codes:['BP-0','BP-1','BP-2','BP-3','BP-4']};
+        assert.deepEqual(await page.evaluate(() => relationRequests), [first]);
+        await graph.locator('.impact-map-edge-hit[data-edge-id*="BP-0"]').press('Enter');
+        await expect(graph.locator('.impact-map-details')).toContainText('keine fachliche Begründung');
+        await graph.locator('.impact-map-edge-hit[data-edge-id*="IP-1"]').press('Enter');
+        await graph.locator('.impact-map-reason-strip button').click();
+        await expect(graph.locator('.impact-map-details')).toBeFocused();
+        await expect(graph.locator('.impact-map-details')).toContainText('decision-17');
+        await expect(graph.locator('.impact-map-details')).toContainText('akzeptiert');
+        await graph.locator('.impact-map-toggle input').uncheck();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+        await graph.locator('.impact-map-toggle input').check();
+        await page.evaluate(() => {window.truncated = true;});
+        await page.locator('#searchArchitectureMore').click();
+        await expect(graph.locator('[data-node-id="IP-2"]')).toHaveCount(1);
+        await expect(graph.locator('[data-node-id="IP-3"]')).toHaveCount(0);
+        assert.deepEqual(await page.evaluate(() => relationRequests), [first,
+            {...scope, codes:['BP-5'], commitId:'a'.repeat(40)}]);
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('höchstens 256');
+        await expect(page.locator('#searchArchitectureMore')).toBeHidden();
+        await page.locator('#searchArchitectureDialog form button').click();
+        await expect(page.locator('#searchArchitectureBtn')).toBeFocused();
+        await expect(page.locator('.search-result-item')).toHaveCount(6);
+        await expect(graph.locator('.impact-map-workbench')).toHaveCount(0);
+    } finally { await finish(page); }
+});
+
+test('hybrid search reads the chosen working revision, discarding pages when its catalogue or digest changes', async () => {
+    const page = await hybridArchitectureFixture();
+    try {
+        await page.evaluate(() => {
+            window.TaxonomyArchitectureLifecycle = {selectedAnalysisModel:() => ({expectedSemanticRevision:7})};
+            const original = window.__taxonomyFixtureFetch;
+            window.__taxonomyFixtureFetch = async (input, init) => {
+                const url = new URL(input, location.href);
+                if (url.pathname !== '/api/relations/workspace-neighbors') return original(input, init);
+                const codes = url.searchParams.getAll('code');
+                relationRequests.push([url.pathname, url.searchParams.get('revision'), codes]);
+                const changed = codes.includes('BP-5');
+                return Response.json({repositoryId:'fixture-repo', workspaceId:'', branch:'fixture',
+                    semanticRevision:7, commitId:graphContext.commit, catalogueRevision:changed && window.changeCatalogue ? 'cat-2' : 'cat-1',
+                    modelSha256:changed && !window.changeCatalogue ? 'd'.repeat(64) : 'c'.repeat(64),
+                    relations:[{sourceCode:'IP-1',targetCode:codes[0],relationType:'SUPPORTS',provenance:'TaxDSL'}]});
+            };
+        });
+        const graph = page.locator('#searchArchitectureGraph');
+        for (const changeCatalogue of [false,true]) {
+            await page.evaluate(value => {window.changeCatalogue = value;}, changeCatalogue);
+            await page.locator('#searchArchitectureBtn').click();
+            await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+            await expect(page.locator('#searchArchitectureStatus')).toContainText('Arbeitsstand 7');
+            assert.deepEqual(await page.evaluate(() => relationRequests.at(-1)), [
+                '/api/relations/workspace-neighbors','7',['BP-0','BP-1','BP-2','BP-3','BP-4']]);
+            await page.locator('#searchArchitectureMore').click();
+            await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+            await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+            await expect(graph.locator('.impact-map-edge-group')).toHaveCount(0);
+            await page.locator('#searchArchitectureDialog form button').click();
+        }
+        await page.evaluate(() => history.replaceState(null, '', '?revision=8'));
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+        assert.equal(await page.evaluate(() => relationRequests.length), 4, 'Conflicting pins must never query Git');
+    } finally { await finish(page); }
+});
+
+test('hybrid search architecture discards mixed or unverified snapshots and out-of-order results', async () => {
+    const page = await hybridArchitectureFixture();
+    try {
+        const graph = page.locator('#searchArchitectureGraph');
+        await page.evaluate(() => {window.moved = true;});
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+        await page.locator('#searchArchitectureMore').click();
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+        await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(0);
+        await page.locator('#searchArchitectureDialog form button').press('Escape');
+        await page.evaluate(() => {window.legacy = true;});
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(page.locator('#searchArchitectureStatus')).toContainText('Nur direkte Treffer');
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(0);
+        await page.locator('#searchArchitectureDialog form button').click();
+        await page.evaluate(() => {
+            window.legacy = false;
+            window.TaxonomyAppChrome = {getContext:() => ({architecture:graphContext})};
+        });
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(7);
+        await page.evaluate(() => {
+            graphContext.commit = 'b'.repeat(40);
+            document.dispatchEvent(new CustomEvent('taxonomy:entity-context-changed', {detail:TaxonomyAppChrome.getContext()}));
+        });
+        await expect(page.locator('#searchArchitectureDialog')).not.toBeVisible();
+        await page.evaluate(() => {
+            window.holdRelations = new Promise(resolve => {window.release = resolve;});
+        });
+        await page.locator('#searchArchitectureBtn').click();
+        await expect(graph.locator('.impact-map-node')).toHaveCount(6);
+        await page.evaluate(() => {
+            TaxonomySearch.performSearch('new', 'fulltext', 10);
+            window.release();
+        });
+        await expect(page.locator('.search-result-item')).toHaveCount(6);
+        await expect(page.locator('#searchArchitectureDialog')).not.toBeVisible();
+        await expect(page.locator('#searchArchitectureBtn')).toHaveCount(0);
+        await expect(graph.locator('.impact-map-workbench')).toHaveCount(0);
+    } finally { await finish(page); }
+});
 
 for (const locale of ['de', 'en']) test(`${locale}: search explains accepted input for each mode and submits natural language unchanged`, async () => {
     const page = await searchFixture(locale);
@@ -1053,7 +1231,7 @@ async function reportFixture() {
         expandCollapse.innerHTML='<button id="expandAll"></button><button id="collapseAll"></button>';
         document.body.append(expandCollapse);
     });
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-scoring.js')});
+    await loadViewScripts(page, resources, scoringScripts);
     return page;
 }
 test('relation evidence is visible without an architecture view and absent next results clear it', async()=>{
@@ -1232,7 +1410,9 @@ async function progressFixture(locale='de'){
         document.addEventListener('taxonomy:analysis-progress',event=>{window.observedSequence=event.detail.sequence;});
         TaxonomyState.taxonomyData=[{code:'BP-1000',name:'Zeiterfassung',children:[]},{code:'UA',name:'Anwendungen',children:[]}];
     });
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-progress.js')});
+    for (const script of progressModules) {
+        await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+    }
     return page;
 }
 for(const locale of ['de','en']){
@@ -1384,7 +1564,9 @@ test('an explicitly selected summary renders the newly accepted architecture on 
 test('full analysis result pipeline retains relations with the architecture option off',async()=>{
     const page=await reportFixture();try{
         await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-browse.js')});
-        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-progress.js')});
+        for (const script of progressModules) {
+            await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+        }
         await page.evaluate(report=>{
             const checkbox=document.createElement('input');checkbox.id='includeArchitectureView';checkbox.type='checkbox';checkbox.checked=false;document.body.append(checkbox);
             TaxonomyState.taxonomyData=[{code:'BP-1000',name:'Zeiterfassung',children:[]}];
@@ -1923,6 +2105,7 @@ async function guidanceFixture(locale='de', search='') {
         document.getElementById('analyzeBtn').addEventListener('click',()=>guideCalls.push('analyze'));
         document.getElementById('businessText').value='Arbeitsschutz';
     },{locale,dict});
+    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-score-state.js')});
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-state.js')});
     assert.equal(await page.locator('#analysisNextSteps').count(),1,'Analysis needs visible actionable next steps');
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-guidance.js')});
@@ -2714,8 +2897,8 @@ const recordsCandidates = [
 ].map(([taxonomyRoot,code,parentCode,nameEn,nameDe,score]) => ({taxonomyRoot,code,parentCode,nameEn,nameDe,score,
     analysisRole:'CATEGORY',architectureCandidate:score != null}));
 
-for (const locale of ['en','de']) for (const width of [390,1180]) {
-    test(`progressive architecture keeps its component positions and focus in ${locale} at ${width}px`, async () => {
+for (const locale of ['en','de']) for (const [width, wide] of [[390,false],[1180,false],[390,true]]) {
+    test(`progressive architecture keeps its component positions and focus in ${locale} at ${width}px${wide ? ' with wide text' : ''}`, async () => {
         const page = await browser.newPage({viewport:{width,height:850}});
         const errors = []; page.on('pageerror', error => errors.push(error.message));
         try {
@@ -2734,6 +2917,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                     'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
             await page.addStyleTag({content:bootstrap});
             await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
+            // Exercise a wrapped provisional score on any CI font stack, retaining the normal cases.
+            if (wide) await page.addStyleTag({content:'.analysis-preview-assessed { letter-spacing: .12em; }'});
             await page.evaluate(({messages, nodes}) => {
                 const scope = {repositoryId:'catalogue',workspaceId:'private',branch:'draft'};
                 window.TaxonomyI18n = {t:(key,...args) => (messages[key] || key).replace(/\{(\d+)\}/g,(_,i) => args[i])};
@@ -2758,14 +2943,14 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 }};
                 document.getElementById('analysisPreview').hidden = false;
             },{messages:await applicationMessages(locale),nodes:recordsCandidates});
-            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
+            await loadPreview(page);
             const input = page.locator('#businessText');
             await input.fill(locale === 'de' ? 'Wir brauchen eine Anwendung zur Schriftgutverwaltung.' : 'We need an application for formal records management.');
             await page.locator('#analysisPreview > summary').click();
             const cards = page.locator('#analysisPreviewComponents li');
             await cards.first().waitFor();
             assert.equal(await cards.count(),2);
+            assert.doesNotMatch(await cards.first().ariaSnapshot(), /99[.,]9|Vorläufig|Provisional/);
             assert.equal(await page.evaluate(() => Boolean(window.refinement)),false);
             await page.locator('#analysisPreviewEvidence > summary').click();
             const relationship = page.locator('#analysisPreviewRelationships li').first();
@@ -2793,29 +2978,113 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             });
             assert.match(await cards.first().innerText(),/65\/100/);
             assert.equal(await page.evaluate(() => document.activeElement.id),'analysisPreviewComponents');
+            if (wide) {
+                const lines = await cards.first().locator('.analysis-preview-assessed').evaluate(box => {
+                    const range = document.createRange();
+                    range.selectNodeContents(box.firstElementChild || box);
+                    return new Set([...range.getClientRects()].map(rect => rect.top)).size;
+                });
+                assert.ok(lines > 1, 'The fixture must exercise actual text wrapping');
+            }
             assert.deepEqual(await offsets(),initial);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
-            await page.evaluate(() => refinement.present('fixture-run',{status:'PARTIAL',architecture:true,relationSearchReport:{
-                policy:'candidate-review-v1',sources:[{node:{id:'CR-1198'},contributions:[{text:'retains documents'}]},
-                    {node:{id:'UA-1237'},question:'Which document formats are required?',contributions:[]}]}}));
+            // No D3 in this fixture. A keyboard reader can inspect the same evidence in both text views.
+            const reasons = relationship.locator('summary');
+            assert.equal(await reasons.count(), 1);
+            await reasons.focus();
+            await page.keyboard.press('Enter');
+            await expect(relationship).toContainText(locale === 'de' ? 'keine fachliche Begründung' : 'No rationale');
+            const publish = status => page.evaluate(status => {
+                const interim = status === 'IN_PROGRESS';
+                const finding = {type:'USES',direction:'OUTGOING',target:{id:'CR-1198'},
+                    contribution:{source:{id:'UA-1237'},text:'records documents'},
+                    evidence:{targetId:'CR-1198',outcome:'VERIFIED',quote:'Quote <em>literal</em>',
+                        rationale:interim ? 'Pending review' : 'Retain the original',condition:'When archived'}};
+                refinement.present('fixture-run',{status,architecture:true,relationSearchReport:{
+                    policy:'candidate-review-v1',sources:[{node:{id:'CR-1198'},contributions:[{text:'retains documents'}]},
+                        {node:{id:'UA-1237'},question:'Which document formats are required?',contributions:[]}],
+                    result:{edges:interim ? [finding,{...finding,direction:'INCOMING'}] : [finding]}}});
+            },status);
+            const links = page.locator('#analysisPreviewRelationships > ul > li');
+            await publish('IN_PROGRESS');
+            assert.equal(await links.count(), 2);
+            assert.match(await links.last().innerText(),/CR-1198.*→.*UA-1237/);
+            assert.match(await relationship.innerText(),/Pending review/);
+            assert.match(await relationship.innerText(),locale === 'de' ? /Vorläufiges Analyseergebnis/ : /Preliminary analysis result/);
+            assert.ok(await reasons.evaluate(el => document.activeElement === el));
+            await publish('PARTIAL');
+            assert.equal(await links.count(), 1);
+            assert.ok(await reasons.evaluate(el => document.activeElement === el && el.parentElement.open));
+            assert.match(await relationship.innerText(),/Retain the original/);
+            assert.doesNotMatch(await relationship.innerText(),/Pending review/);
+            assert.match(await relationship.innerText(),/Quote <em>literal<\/em>/);
+            assert.equal(await relationship.locator('em').count(),0);
+            assert.match(await relationship.innerText(),/When archived/);
+            assert.match(await relationship.innerText(),/Fixture checkpoint/);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
             assert.equal(await page.locator('#analysisPreviewArchitectureLink').isVisible(),true);
             assert.match(await cards.first().innerText(), locale === 'de' ? /Beitrag gestützt/ : /Contribution supported/);
             assert.match(await cards.last().innerText(), locale === 'de' ? /Prüffrage offen/ : /Review question open/);
             assert.doesNotMatch(await cards.first().innerText(),/65\/100/);
-            assert.match(await page.locator('#analysisPreviewRefinement').innerText(),locale === 'de'
-                ? /2 angezeigte Treffer geprüft/ : /2 displayed matches reviewed/);
+            const summary = await page.locator('#analysisPreviewRefinement').innerText();
+            assert.match(summary, locale === 'de' ? /2 angezeigte Treffer geprüft/ : /2 displayed matches reviewed/);
+            assert.match(summary, locale === 'de' ? /Bestätigte Beziehungen \(1\)/ : /Verified relationships \(1\)/);
             assert.deepEqual(await offsets(),initial);
             if (process.env.TAXONOMY_UI_OUTPUT_ROOT) {
                 const directory = path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'progressive-analysis');
                 await mkdir(directory,{recursive:true});
-                await page.screenshot({path:path.join(directory,`components-${locale}-${width}.png`),fullPage:true});
+                await page.screenshot({path:path.join(directory,`components-${locale}-${width}${wide ? '-wide' : ''}.png`),fullPage:true});
             }
+            await page.locator('#analysisPreviewTreeButton').click();
+            assert.ok(await page.locator('#analysisPreviewTree').isVisible());
+            assert.match(await relationship.innerText(), /Retain the original/);
+            await page.locator('#analysisPreviewLayersButton').click();
+            assert.ok(await reasons.evaluate(el => el.parentElement.open));
             await page.locator('#analysisPreviewArchitectureLink').click();
             assert.equal(await page.evaluate(() => window.opened),'analysis');
+            await input.fill('Changed requirement');
+            assert.doesNotMatch(await page.locator('#analysisPreviewRelationships').textContent(), /Retain the original|When archived/);
+            assert.doesNotMatch(await reasons.getAttribute('title') || '', /Retain the original/);
             assert.deepEqual(errors,[]);
         } finally { await page.close(); }
     });
 }
+
+test('relationship disclosures retain keyboard focus across reordered reviews and changed citations', async () => {
+    const page = await fixture();
+    try {
+        await loadViewScripts(page, resources, ['shared/catalogue-publications.js', 'shared/relationship-evidence.js']);
+        await page.evaluate(() => {
+            const region = document.createElement('div');
+            region.id = 'connections';
+            document.body.append(region);
+            const view = TaxonomyRelationshipEvidence.disclosures(region, {
+                translate:TaxonomyI18n.t, label:node => node.code, include:() => true
+            });
+            const nodes = ['A','B','C'].map(code => ({code}));
+            window.showLinks = (order, rationale, publication = true) => view.present({nodes, sourceKey:'snapshot',
+                includedRelationships:order.map(targetCode => ({id:targetCode, sourceCode:'A',targetCode,relationType:'USES',
+                    previewEvidence:[{kind:'REVIEWED',rationale}, {kind:'PREPARED', publications:publication
+                        ? [{title:'Reference ' + targetCode, locator:'§1', url:'https://example.org/' + targetCode}] : []}]}))});
+            showLinks(['B','C'], 'First');
+        });
+        const summary = page.locator('#connections summary').last();
+        await summary.focus();
+        await page.keyboard.press('Enter');
+        const link = page.getByRole('link', {name:/Reference C/});
+        await expect(link).toBeVisible();
+        await page.evaluate(() => showLinks(['C','B'], 'Second'));
+        await expect(summary).toBeFocused();
+        await link.focus();
+        await page.evaluate(() => showLinks(['B','C'], 'Second'));
+        await expect(link).toBeFocused();
+        await page.evaluate(() => showLinks(['C','B'], 'Revised'));
+        await expect(link).toBeFocused();
+        await page.evaluate(() => showLinks(['C','B'], 'Final', false));
+        await expect(summary).toBeFocused();
+        await expect(page.locator('#connections')).toContainText('Final');
+    } finally { await finish(page); }
+});
 
 test('the capturing manual score dialog invalidates a running refinement before committing the confirmed value', async () => {
     const page = await browser.newPage();
@@ -2928,8 +3197,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             },{messages:await applicationMessages(locale),locale,bundled:width===1180});
             await page.addScriptTag({path:path.join(resources,'static/js/shared/catalogue-publications.js')});
             await page.addScriptTag({path:path.join(resources,'static/js/shared/content-language.js')});
-            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js','catalogue-relation-preparation.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
+            await loadPreview(page);
+            await page.addScriptTag({path:path.join(resources,'static/js/core/catalogue-relation-preparation.js')});
             await page.locator('#businessText').fill(locale==='de'?'Elektronische Behandlungsakten organisationsübergreifend austauschen.':'Exchange electronic treatment records across organizations.');
             await page.locator('#analysisPreview > summary').click();
             await page.locator('#analysisPreviewComponents li').first().waitFor();
@@ -3024,8 +3293,7 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
             for(const css of ['shared/architecture-diagram.css','taxonomy-impact-map.css'])
                 await page.addStyleTag({path:path.join(resources,'static/css',css)});
             await loadD3(page);
-            for(const script of ['shared/architecture-diagram.js','shared/taxonomy-impact-map.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js',script)});
+            await loadViewScripts(page, resources, graphScripts);
             await page.evaluate(({messages})=>{
                 window.TaxonomyI18n={t:(key,...args)=>(messages[key]||key).replace(/\{(\d+)\}/g,(_,i)=>args[i]),
                     resolveUrl:value=>'/taxonomy'+value,getLocale:()=>document.documentElement.lang};
@@ -3071,8 +3339,7 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
                 document.getElementById('analysisPreview').hidden=false;
                 document.getElementById('analysisPreviewLiveControl').hidden=false;
             },{messages:await applicationMessages(locale)});
-            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js'])
-                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
+            await loadPreview(page);
             const toggle=page.locator('#analysisPreviewLive'),input=page.locator('#businessText'),tree=page.locator('#analysisPreviewTree');
             assert.equal(await toggle.isChecked(),false);assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),false);
             await toggle.check();assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),true);
@@ -3287,10 +3554,11 @@ async function liveWritingPage(viewport) {
         document.getElementById('analysisPreviewLiveControl').hidden = false;
     }, await applicationMessages('de', ['messages_task_focus', 'messages_security', 'messages_onboarding']));
     await loadD3(page);
-    for (const script of ['shared/application-chrome.js', 'shared/architecture-diagram.js', 'shared/taxonomy-impact-map.js',
-        'shared/taxonomy-onboarding.js', 'core/taxonomy-copilot-session-ui.js', 'core/taxonomy-preview-model.js', 'core/taxonomy-analysis-preview.js']) {
+    for (const script of ['shared/application-chrome.js', ...graphScripts,
+        'shared/taxonomy-onboarding.js', 'core/taxonomy-copilot-session-ui.js']) {
         await page.addScriptTag({path: path.join(resources, 'static/js', script)});
     }
+    await loadPreview(page);
     await page.locator('#analysisTaskProgress').waitFor({state: 'attached'});
     return page;
 }
@@ -3524,6 +3792,106 @@ test('live status distinguishes the three captured Hannover fragment nodes from 
     } finally { await finish(page); }
 });
 
+async function liveReviewPage() {
+    const page = await liveWritingPage({width:1366,height:768});
+    await page.evaluate(() => {
+        document.getElementById('providerSelect').add(new Option('Review model','CUSTOM_OPENAI',true,true));
+        document.getElementById('analyzeBtn').disabled = false;
+        window.TaxonomyState = {};
+        window.TaxonomyAnalysisSession = {state:() => ({ready:true,workspaceId:'draft'})};
+        window.starts = [];
+        window.cancellations = 0;
+        window.TaxonomyAnalysisRecovery = {
+            startPlan:() => ({kind:'NEW'}), isRestoring:() => window.restoring,
+            startManagedAnalysis(job) {
+                window.starts.push(job.previewMode);
+                window.activeJob = job;
+                job.bind('review',() => { window.cancellations++; });
+            }
+        };
+        window.recoveryUpdate = () => document.dispatchEvent(new Event('taxonomy:analysis-recovery-updated'));
+    });
+    return page;
+}
+
+test('pagehide leaves the ongoing live review attached, including across a back-forward cache return', async () => {
+    const page = await liveReviewPage();
+    try {
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Den Bericht prüfen.');
+        await page.locator('#analysisPreviewTreeButton').click();
+        await page.locator('#analysisPreviewRefine').click();
+        for (const persisted of [true,false]) {
+            const state = await page.evaluate(persisted => {
+                window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted}));
+                if (persisted) window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted}));
+                return {starts,cancellations,aborted:activeJob.signal.aborted,current:activeJob.current()};
+            },persisted);
+            assert.deepEqual(state,{starts:['tree'],cancellations:0,aborted:false,current:true});
+        }
+    } finally { await finish(page); }
+});
+
+test('restoring a live review opens only its own preview once and keeps the selected presentation', async () => {
+    const page = await liveReviewPage();
+    try {
+        await page.locator('#businessText').fill('Den Bericht prüfen.');
+        const live = page.locator('#analysisPreviewLive');
+        await page.evaluate(() => {
+            window.savedModes = [];
+            window.__TaxonomyAnalysisSessionContext.queueSave = () => savedModes.push(TaxonomyState.recoveryContext.previewMode);
+            window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => true;
+            TaxonomyState.recoveryContext = {id:'run',workspaceId:'other',confirmed:true,previewMode:'tree',
+                request:{candidateReview:true,businessText:'Den Bericht prüfen.',
+                    expectedCatalogueRevision:'catalogue-1',expectedSemanticRevision:1}};
+            TaxonomyState.analysisRecovery = {id:'run',state:'RUNNING'};
+            recoveryUpdate();
+        });
+        await expect(live).not.toBeChecked();
+        await page.evaluate(() => {
+            TaxonomyState.recoveryContext.workspaceId = 'draft';
+            recoveryUpdate();
+        });
+        await expect(live).toBeChecked();
+        await expect(page.locator('#analysisPreviewTree')).toBeVisible();
+        await page.evaluate(() => TaxonomyAnalysisPreview.presentRecoveredProgress('run',{
+            status:'IN_PROGRESS',sequence:1,relationSearchReport:{policy:'candidate-review-v9/decision-polarity-v1',
+                sources:[{node:{id:'BP-1'},rationale:'Der Bericht wird geprüft.',contributions:[]}]}
+        }));
+        assert.deepEqual(await page.evaluate(() => savedModes),[],'Observation alone does not write a draft');
+        await page.locator('#analysisPreviewGraphButton').click();
+        await expect(page.locator('#analysisPreviewGraph [data-node-id="BP-1"] title')).toContainText('Der Bericht wird geprüft.');
+        await page.locator('#analysisPreviewLayersButton').click();
+        await page.evaluate(() => recoveryUpdate());
+        await expect(page.locator('#analysisPreviewLayersButton')).toHaveAttribute('aria-pressed','true');
+        await live.uncheck();
+        await page.evaluate(() => recoveryUpdate());
+        await expect(live).not.toBeChecked();
+        assert.deepEqual(await page.evaluate(() => savedModes),['graph','layers','closed']);
+        assert.deepEqual(await page.evaluate(() => starts),[]);
+    } finally { await finish(page); }
+});
+
+test('a live preview waits for server recovery before scheduling automatic refinement', async () => {
+    const page = await liveReviewPage();
+    try {
+        await page.evaluate(() => {
+            window.restoring = true;
+            window.TaxonomyReferenceApi = {aiStatus:async () => ({ok:true,json:async () => ({
+                availableProviders:['CUSTOM_OPENAI'],available:true,connectionStatus:'REACHABLE'
+            })})};
+        });
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Den Bericht prüfen.');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-node')).toHaveCount(2);
+        await page.locator('#analysisPreviewAutoRefine').check();
+        await expect(page.locator('#analysisPreviewRefine')).toBeDisabled();
+        await page.evaluate(() => { window.restoring = false; recoveryUpdate(); });
+        await page.waitForFunction(() => starts.length > 0);
+        assert.deepEqual(await page.evaluate(() => starts),['graph']);
+    } finally { await finish(page); }
+});
+
 test('live graph and tree show source-bound reasons and hand off only the reviewed wording', async () => {
     const page = await liveWritingPage({width:1366,height:768});
     try {
@@ -3568,6 +3936,76 @@ test('live graph and tree show source-bound reasons and hand off only the review
         await expect(page.locator('#analysisPreviewDecision')).toBeHidden();
         await expect(page.locator('#analysisPreviewTree')).not.toContainText('Der Prozess liefert den Bericht.');
     } finally {await finish(page);}
+});
+
+test('live architecture keeps its camera and exposes evolving node and edge reasons before completion', async () => {
+    const page = await liveWritingPage({width:1366, height:768});
+    try {
+        await page.evaluate(() => {
+            const provider = document.getElementById('providerSelect');
+            provider.add(new Option('Review model','CUSTOM_OPENAI',true,true));
+            document.getElementById('analyzeBtn').disabled = false;
+            window.TaxonomyState = {};
+            window.TaxonomyAnalysisSession = {state:() => ({ready:true,workspaceId:'fixture'})};
+            window.TaxonomyAnalysisRecovery = {startPlan:() => ({kind:'NEW'}), startManagedAnalysis(job) {
+                job.bind('review',() => {});
+                const part = {source:{id:'IP-2'}, text:'Enthält die Bewertung',quote:'Bericht <A>',condition:'Nach Freigabe'};
+                const edge = {direction:'INCOMING', type:'PRODUCES',contribution:part,target:{id:'BP-1'},
+                    evidence:{targetId:'BP-1',outcome:'VERIFIED',contribution:'Erstellt den Bericht',
+                        quote:'erstellt',necessity:'REQUIRED',condition:'Im Auftrag',rationale:'Der Bericht ist das Arbeitsergebnis.',
+                        preparedEvidence:[{hypothesis:{id:'hyp-17',preparationId:'prep-23',conditions:['Nur nach Auftrag']},
+                            applicability:[{conditionIndex:0,disposition:'SATISFIED',requirementQuote:'im Auftrag',
+                                rationale:'Der Auftrag ist dokumentiert.'}]}]}};
+                const draft = {policy:'candidate-review-v9/decision-polarity-v1', sources:[
+                    {node:{id:'IP-2'},rationale:'Das Gremium braucht den Bericht.',contributions:[part]}],
+                    result:{edges:[edge]}};
+                job.present('review',{status:'IN_PROGRESS',sequence:1,relationSearchReport:draft});
+                window.finalizeReview = () => {
+                    edge.evidence.rationale = 'Der freigegebene Bericht dokumentiert die Bewertung.';
+                    window.TaxonomyState.currentRelationSearchReport = draft;
+                    job.present('review',{status:'SUCCESS',relationSearchReport:draft});
+                };
+            }};
+        });
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Das Gremium erstellt den Bericht <A>.');
+        const graph = page.locator('#analysisPreviewGraph');
+        const card = graph.locator('[data-node-id="IP-2"]');
+        const link = graph.locator('.impact-map-reason-strip button');
+        const inspector = graph.locator('.impact-map-details');
+        await expect(graph.locator('.impact-map-workbench')).toHaveAttribute('data-fit-state','complete');
+        const camera = await graph.evaluate(el => el.__taxonomyImpactMapDiagram.captureViewport());
+        await card.press('Enter');
+        await expect(link).toHaveText('Begründung für IP-2');
+        await page.locator('#analysisPreviewRefine').click();
+        await expect(card).toHaveAttribute('aria-pressed','true');
+        await expect(card.locator('.impact-map-node-meta')).toContainText('ⓘ');
+        assert.ok(await card.locator('.impact-map-node-meta').evaluate(el =>
+            el.getBBox().x + el.getBBox().width < el.parentElement.querySelector('rect').getBBox().width));
+        await expect(card.locator('title')).toContainText('Das Gremium braucht den Bericht.');
+        await expect(inspector).toContainText('Vorläufig');
+        await expect(graph.locator('.impact-map-edge-group')).toHaveCount(1);
+        const edge = graph.locator('.is-preview-reviewed .impact-map-edge-hit');
+        await expect(edge.locator('title')).toContainText('Der Bericht ist das Arbeitsergebnis.');
+        await edge.press('Enter');
+        await expect(link).toHaveText('Begründung für BP-1 → IP-2');
+        await link.press('Enter');
+        await expect(inspector).toBeFocused();
+        await expect(inspector).toContainText('Vorläufiges Analyseergebnis');
+        await expect(inspector).toContainText('Bericht <A>');
+        await expect(inspector).toContainText('IP-2 · BedingungNach Freigabe');
+        await expect(inspector).toContainText('BP-1 · BedingungIm Auftrag');
+        for (const field of ['hyp-17', 'prep-23', 'Nur nach Auftrag', 'Erfüllt', 'im Auftrag', 'Der Auftrag ist dokumentiert.'])
+            await expect(inspector).toContainText(field);
+        await page.evaluate(() => window.finalizeReview());
+        await expect(inspector).toContainText('Der freigegebene Bericht dokumentiert die Bewertung.');
+        await expect(inspector).not.toContainText('Vorläufiges Analyseergebnis');
+        await expect(edge).toHaveAttribute('aria-pressed','true');
+        assert.deepEqual(await graph.evaluate(el => el.__taxonomyImpactMapDiagram.captureViewport()),camera);
+        await page.locator('#businessText').fill('Neuer Text.');
+        await expect(graph.locator('.impact-map-edge-group.is-preview-reviewed')).toHaveCount(0);
+        await expect(inspector).not.toContainText('freigegebene Bericht');
+    } finally { await finish(page); }
 });
 
 test('empty live preview leads from the editor to the source options and the available full analysis', async () => {
@@ -3741,6 +4179,28 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720}, 
         } finally { await finish(page); }
     });
 }
+
+test('wide button labels keep the refine action and live diagram in view with the editor on a short screen', async () => {
+    const page = await liveWritingPage({width: 390, height: 450});
+    try {
+        // A wider system font can push the action onto an extra row. Recreate
+        // that pressure even on runners without the same fonts installed.
+        await page.addStyleTag({content: '.analysis-preview-controls .btn { letter-spacing: .1em; }'});
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Das Gremium erstellt den Bewertungsbericht.');
+        await page.locator('#analysisPreviewGraph .impact-map-node').first().waitFor();
+        await page.locator('#analysisPreview .analysis-preview-input-link').press('Enter');
+        await expect(page.locator('#businessText')).toBeFocused();
+        const layout = await page.evaluate(measureWritingViewport);
+        assert.equal(layout.overflow, 0);
+        assert.equal(layout.input.visibleH, layout.input.h);
+        assert.equal(layout.canvas.visibleH, layout.canvas.h);
+        const action = page.locator('#analysisPreviewRefine');
+        await expect(action).toBeInViewport({ratio: 1});
+        assert.equal((await action.boundingBox()).y, (await page.locator('#analysisPreviewGraphButton').boundingBox()).y);
+        assert.ok(await action.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight));
+    } finally { await finish(page); }
+});
 
 test('a visual-viewport-only keyboard leaves the focused requirement and a readable diagram visible', async () => {
     const page = await liveWritingPage({width: 390, height: 844});

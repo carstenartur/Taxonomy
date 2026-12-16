@@ -49,7 +49,7 @@ public class ArchitectureLifecycleService {
             String title, int version, Long versionId, String contentHash, String text,
             RequirementRealization.Assessment realization, List<RequirementTrace.Contribution> contributors,
             List<RequirementTrace.Link> links) {}
-    public record Dependency(String id, String kind, String title) {}
+    public record Dependency(String id, String kind, String title, String mappingRequirementId) {}
     public record Overview(Context context, String architectureTitle, String source, String projectionState,
             String publicationState, boolean mayEdit, List<Project> projects, List<Requirement> requirements,
             List<Dependency> dependencies) {
@@ -104,8 +104,13 @@ public class ArchitectureLifecycleService {
                         current==null?null:current.currentVersionId(),block.property("x-content-hash"),block.property("text"),
                         RequirementRealization.evaluate(blocks,id),RequirementTrace.contributions(block),RequirementTrace.links(block)));
             }
-            if(Set.of("element","relation","mapping").contains(block.getKind()))
-                dependencies.add(new Dependency(entry.getKey(),block.getKind(),Objects.toString(block.property("title"),String.join(" ",block.getHeaderTokens()))));
+            if(Set.of("element","relation","mapping").contains(block.getKind())) {
+                String owner=RequirementRealization.mappingEvidenceOwner(block).orElse(null);
+                if("mapping".equals(block.getKind()) && (owner==null || !blocks.containsKey("requirement:"+owner)
+                        || !blocks.containsKey("element:"+block.getHeaderTokens().getLast()))) continue;
+                dependencies.add(new Dependency(entry.getKey(),block.getKind(),
+                        Objects.toString(block.property("title"),String.join(" ",block.getHeaderTokens())),owner));
+            }
         }
         String publication=document.projectionState();
         if("READY".equals(publication)) publication=!source.equals(document.dsl())?"PORTFOLIO_CHANGES_PENDING"
@@ -231,14 +236,14 @@ public class ArchitectureLifecycleService {
         String id=portfolio.planRequirementIdentity(project.projectKey(),requirement.requirementKey(),contributed,context.username(),scope);
         String fingerprint=fingerprint(request.context(),request.projectId(),request.requirementId(),request.expectedVersionId(),
                 request.expectedContentHash(),contributor.projectKey(),request.status(),request.dependencyIds(),request.metadata().rationale(),contributed);
-        List<String> dependencies=expandDependencies(contributed,request.dependencyIds());
+        List<String> dependencies=expandDependencies(contributed,id,request.dependencyIds());
         String changed=RequirementRealization.record(contributed,id,new RequirementRealization.Review(requirement.currentVersion().versionNumber(),
                 requirement.currentVersion().contentHash(),request.status(),contributor.projectKey(),context.username(),Instant.now(),request.metadata().rationale(),dependencies));
         changed=RequirementTrace.contribute(changed,id,contributor.projectKey());
         return new Prepared(id,fingerprint,changed,RequirementRealization.evaluate(changed,id));
     }
 
-    static List<String> expandDependencies(String source,List<String> selected) {
+    static List<String> expandDependencies(String source,String requirementId,List<String> selected) {
         var blocks=ArchitectureSemanticPatch.index(source); Set<String> expanded=new TreeSet<>();
         for(String id:selected) {
             var block=blocks.get(id);
@@ -247,7 +252,11 @@ public class ArchitectureLifecycleService {
             expanded.add(id); var tokens=block.getHeaderTokens();
             if("relation".equals(block.getKind())) {
                 expanded.add("element:"+tokens.getFirst()); expanded.add("element:"+tokens.getLast());
-            } else if("mapping".equals(block.getKind())) expanded.add("element:"+tokens.getLast());
+            } else if("mapping".equals(block.getKind())) {
+                if(RequirementRealization.mappingEvidenceOwner(block).filter(requirementId::equals).isEmpty())
+                    throw problem("INVALID_DEPENDENCY","Select an eligible mapping for this requirement");
+                expanded.add("element:"+tokens.getLast());
+            }
         }
         return List.copyOf(expanded);
     }

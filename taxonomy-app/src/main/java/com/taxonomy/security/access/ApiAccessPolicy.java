@@ -238,7 +238,7 @@ public final class ApiAccessPolicy {
         }
         add(rules, "POST", ANALYSIS_RUN, "/api/analysis-adapters/*/cancel");
         add(rules, "GET", ANALYSIS_READ, "/api/analysis-adapters/*", "/api/analysis-drafts/**", "/api/analysis-runs/**", "/api/analysis-continuations/**", "/api/analysis-progress/**");
-        add(rules, "GET", ANALYSIS_READ, "/api/projects/*/analysis-jobs/**", "/api/projects/*/requirements/*/snapshots",
+        add(rules, "GET", ANALYSIS_READ, "/api/projects/analysis-jobs/recent", "/api/projects/*/analysis-jobs/**", "/api/projects/*/requirements/*/snapshots",
                 "/api/projects/*/snapshots/**", "/api/projects/*/architecture-workbench/*",
                 "/api/projects/*/requirements/*/copilot/latest", "/api/projects/*/copilot-operations/*");
         for (String method : List.of("POST", "PUT", "DELETE")) add(rules, method, ANALYSIS_RUN, "/api/analysis-drafts/**");

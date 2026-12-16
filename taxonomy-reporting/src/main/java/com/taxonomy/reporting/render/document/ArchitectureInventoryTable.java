@@ -237,7 +237,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                 row.put("responsible_id", node.responsibility().unitId());
                 row.put("responsibility_source", node.responsibility().sourceId());
             }
-            row.put("reason", reasons.get(node.id()));
+            row.put("reason", DiagramPresentation.nodeReason(reasons.get(node.id()), node.fragmentProposal()));
             write.accept(row);
         }
     }

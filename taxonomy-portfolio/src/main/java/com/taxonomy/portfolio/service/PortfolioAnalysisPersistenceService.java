@@ -8,6 +8,7 @@ import com.taxonomy.dto.ArchitectureRecommendation;
 import com.taxonomy.dto.GapAnalysisView;
 import com.taxonomy.dto.NodeOrigin;
 import com.taxonomy.dto.PatternDetectionView;
+import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.ViewContext;
@@ -47,6 +48,8 @@ import com.taxonomy.workspace.service.WorkspaceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +63,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -69,7 +73,8 @@ public class PortfolioAnalysisPersistenceService {
 
     private static final Logger log = LoggerFactory.getLogger(PortfolioAnalysisPersistenceService.class);
     private static final String AUTOMATIC_IDEMPOTENCY_PREFIX = "auto:";
-    private static final int MAX_OPERATION_JOB_IDS_PER_READ = 256;
+    private static final int MAX_JOB_IDS_PER_READ = 256;
+    private static final int RECENT_FINISHED_JOBS = 20;
 
     @Value("${taxonomy.portfolio.snapshot.packed-writes:false}")
     private boolean packedWrites;
@@ -387,6 +392,7 @@ public class PortfolioAnalysisPersistenceService {
             throw PortfolioException.validation("Only successful or partial analyses can create snapshots");
         }
 
+        FragmentProposalScope.validate(analysis, () -> item.getRequirementVersion().getText());
         ViewContext viewContext = analysis.getViewContext();
         RequirementAnalysisSnapshot snapshot = new RequirementAnalysisSnapshot(
                 snapshotId,
@@ -557,6 +563,24 @@ public class PortfolioAnalysisPersistenceService {
     }
 
     @Transactional(readOnly = true)
+    public List<AnalysisJobView> listRecentJobs(String username, WorkspaceContext context) {
+        String scopeKey = PortfolioScope.key(username, context);
+        String owner = PortfolioScope.username(username, context);
+        // Read active jobs first: a job finishing between reads is still included exactly once.
+        var active = jobRepository.findOwnedJobKeys(scopeKey, owner,
+                List.of(AnalysisStatus.PENDING, AnalysisStatus.RUNNING), Pageable.unpaged());
+        var finished = jobRepository.findOwnedJobKeys(scopeKey, owner,
+                List.of(AnalysisStatus.SUCCESS, AnalysisStatus.FAILED, AnalysisStatus.PARTIAL, AnalysisStatus.CANCELLED),
+                PageRequest.ofSize(RECENT_FINISHED_JOBS));
+        var ids = Stream.concat(active.stream(), finished.stream())
+                // A database collation may compare distinct owner or scope strings as equal.
+                .filter(key -> owner.equals(key.requestedBy()) && scopeKey.equals(key.scopeKey()))
+                .map(RequirementAnalysisJobRepository.OwnedJobKey::id)
+                .distinct().toList();
+        return readJobBatches(ids, scopeKey, batch -> jobRepository.findOwnedJobRows(batch, scopeKey, owner));
+    }
+
+    @Transactional(readOnly = true)
     public List<AnalysisJobView> listJobsForOperation(Long projectId, String operationId,
                                                       String username, WorkspaceContext context) {
         String scopeKey = PortfolioScope.key(username, context);
@@ -574,17 +598,20 @@ public class PortfolioAnalysisPersistenceService {
                 .map(RequirementAnalysisJobRepository.OperationKeyCandidate::id)
                 .distinct()
                 .toList();
-        if (ids.isEmpty()) return List.of();
-        if (ids.size() <= MAX_OPERATION_JOB_IDS_PER_READ) {
-            return toJobViews(jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(ids, projectId, scopeKey), scopeKey);
-        }
+        return readJobBatches(ids, scopeKey,
+                batch -> jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(batch, projectId, scopeKey));
+    }
 
-        // A direct import can contain many distinct keys that strip to the same pass.
-        // Partition their reads to stay under database statement bind limits.
+    private List<AnalysisJobView> readJobBatches(List<String> ids, String scopeKey,
+                                                 Function<List<String>, List<AnalysisJobReadRow>> read) {
+        if (ids.isEmpty()) return List.of();
+        if (ids.size() <= MAX_JOB_IDS_PER_READ) return toJobViews(read.apply(ids), scopeKey);
+
+        // Partition large sets of job IDs to stay under database statement bind limits.
         List<AnalysisJobReadRow> rows = new ArrayList<>();
-        for (int start = 0; start < ids.size(); start += MAX_OPERATION_JOB_IDS_PER_READ) {
-            int end = Math.min(start + MAX_OPERATION_JOB_IDS_PER_READ, ids.size());
-            rows.addAll(jobRepository.findReadRowsByIdsAndProjectIdAndScopeKey(ids.subList(start, end), projectId, scopeKey));
+        for (int start = 0; start < ids.size(); start += MAX_JOB_IDS_PER_READ) {
+            int end = Math.min(start + MAX_JOB_IDS_PER_READ, ids.size());
+            rows.addAll(read.apply(ids.subList(start, end)));
         }
         // The stable sort restores newest-job ordering and preserves SQL item ordering within each job.
         rows.sort(Comparator.comparing(AnalysisJobReadRow::createdAt).reversed());
@@ -769,8 +796,8 @@ public class PortfolioAnalysisPersistenceService {
                         element.getNodeCode(),
                         element.getTitle(),
                         taxonomyRoot(element),
-                        element.getDirectLlmScore(),
-                        element.getRelevance(),
+                        element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL ? 0.0 : element.getDirectLlmScore(),
+                        element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL ? 0.0 : element.getRelevance(),
                         confidence(element),
                         mappingOrigin(element.getOrigin()),
                         element.getHierarchyPath(),
@@ -796,8 +823,8 @@ public class PortfolioAnalysisPersistenceService {
                         relation.getOrigin() != null
                                 ? relation.getOrigin().name() : "UNKNOWN",
                         relation.getRelationCategory(),
-                        relation.getPropagatedRelevance(),
-                        relation.getConfidence(),
+                        relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL ? 0.0 : relation.getPropagatedRelevance(),
+                        relation.getOrigin() == RelationOrigin.FRAGMENT_PROPOSAL ? 0.0 : relation.getConfidence(),
                         relation.getPresenceReason() != null
                                 ? relation.getPresenceReason()
                                 : relation.getDerivationReason()))
@@ -1042,6 +1069,7 @@ public class PortfolioAnalysisPersistenceService {
         if (origin == null) return MappingOrigin.PROPAGATED;
         return switch (origin) {
             case DIRECT_SCORED -> MappingOrigin.DIRECT;
+            case FRAGMENT_PROPOSAL -> MappingOrigin.FRAGMENT_PROPOSAL;
             case ENRICHED_LEAF -> MappingOrigin.ENRICHED;
             // The legacy query index has a coarse propagated category; exact
             // RELATION_EVIDENCE provenance remains in the immutable analysis JSON.
@@ -1061,7 +1089,7 @@ public class PortfolioAnalysisPersistenceService {
     }
 
     private static double confidence(RequirementElementView element) {
-        if (NodeOrigin.isRequirementEvidence(element.getOrigin())) return 0.0;
+        if (element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL || NodeOrigin.isRequirementEvidence(element.getOrigin())) return 0.0;
         if (element.getDirectLlmScore() > 0) {
             return Math.min(1.0,
                     Math.max(0.0, element.getDirectLlmScore() / 100.0));

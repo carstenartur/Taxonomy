@@ -8,6 +8,8 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BuildCacheWorkflowContractTest {
+    private static final List<String> STANDALONE_PLUGINS = List.of("leanix", "alfabet", "sparx");
+
     @Test void exportedDockerDependenciesPrecedeAllSourcesAndCommitArguments() throws Exception {
         String docker = Files.readString(root().resolve("Dockerfile"));
         int seed = docker.indexOf("org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline");
@@ -167,6 +169,81 @@ class BuildCacheWorkflowContractTest {
         assertThat(script.lines().filter(line -> line.contains(goal)).count())
                 .as("the reactor and standalone plugins use the same fully qualified goal").isEqualTo(2);
         assertThat(script).doesNotContain(" versions:set");
+    }
+
+    @Test void standaloneShadePluginIsSeededOnlyByTheExplicitDependencyProfile() throws Exception {
+        String profileId = "ci-dependency-seed";
+        var tooling = XmlSupport.parse(root().resolve("taxonomy-tooling/pom.xml")).getDocumentElement();
+        var profiles = XmlSupport.children(XmlSupport.child(tooling, "profiles"), "profile").stream()
+                .filter(profile -> profileId.equals(XmlSupport.childText(profile, "id"))).toList();
+        assertThat(profiles).as("the standalone packaging plugin needs an explicit seed-only profile").hasSize(1);
+        var profile = profiles.getFirst();
+        assertThat(XmlSupport.child(profile, "activation")).as("normal builds must not activate the seed profile").isNull();
+        var ordinaryPlugins = XmlSupport.children(XmlSupport.child(XmlSupport.child(tooling, "build"), "plugins"), "plugin");
+        assertThat(ordinaryPlugins).noneMatch(plugin -> "maven-shade-plugin".equals(XmlSupport.childText(plugin, "artifactId")));
+        var seedPlugins = XmlSupport.children(XmlSupport.child(XmlSupport.child(profile, "build"), "plugins"), "plugin");
+        assertThat(seedPlugins).hasSize(1);
+        var shade = seedPlugins.getFirst();
+        assertThat(XmlSupport.childText(shade, "groupId")).isEqualTo("org.apache.maven.plugins");
+        assertThat(XmlSupport.childText(shade, "artifactId")).isEqualTo("maven-shade-plugin");
+        String version = XmlSupport.childText(shade, "version");
+        assertThat(version).isEqualTo("3.6.1");
+        assertThat(XmlSupport.child(shade, "executions")).isNull();
+        for (String name : STANDALONE_PLUGINS) {
+            Path pom = root().resolve("plugins/taxonomy-" + name + "-plugin/pom.xml");
+            var project = XmlSupport.parse(pom).getDocumentElement();
+            var plugins = XmlSupport.children(XmlSupport.child(XmlSupport.child(project, "build"), "plugins"), "plugin").stream()
+                    .filter(plugin -> "org.apache.maven.plugins".equals(XmlSupport.childText(plugin, "groupId"))
+                            && "maven-shade-plugin".equals(XmlSupport.childText(plugin, "artifactId"))).toList();
+            assertThat(plugins).as("the actual standalone plugin in %s", pom).hasSize(1);
+            assertThat(XmlSupport.childText(plugins.getFirst(), "version")).as(pom.toString()).isEqualTo(version);
+        }
+        String ci = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
+        String seed = workflowStep(ci, "Preload Maven dependencies for full verification");
+        String command = seed.substring(seed.indexOf("timeout --foreground"), seed.indexOf("; then"));
+        assertThat(command).contains("-Pci," + profileId,
+                        "org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline",
+                        "org.apache.maven.plugins:maven-dependency-plugin:3.11.0:resolve-plugins")
+                .doesNotContain(" package", " verify", " install", " deploy");
+        try (var workflows = Files.newDirectoryStream(root().resolve(".github/workflows"), "*.yml")) {
+            for (Path workflow : workflows) {
+                assertThat(Files.readString(workflow).split(profileId, -1).length - 1)
+                        .as("only the dependency producer activates the profile: %s", workflow.getFileName())
+                        .isEqualTo(workflow.getFileName().toString().equals("ci-cd.yml") ? 1 : 0);
+            }
+        }
+    }
+
+    @Test void dependencySeedIncludesTheStandalonePluginLibrariesAtTheirActualVersions() throws Exception {
+        var tooling = XmlSupport.parse(root().resolve("taxonomy-tooling/pom.xml")).getDocumentElement();
+        var profile = XmlSupport.children(XmlSupport.child(tooling, "profiles"), "profile").stream()
+                .filter(p -> "ci-dependency-seed".equals(XmlSupport.childText(p, "id"))).findFirst().orElseThrow();
+        var seeded = new TreeSet<String>();
+        for (var dependency : XmlSupport.children(XmlSupport.child(profile, "dependencies"), "dependency")) {
+            assertThat(XmlSupport.childText(dependency, "scope")).isEqualTo("test");
+            seeded.add(coordinate(profile, dependency));
+        }
+        var required = new TreeSet<String>();
+        for (String name : STANDALONE_PLUGINS) {
+            var plugin = XmlSupport.parse(root().resolve("plugins/taxonomy-" + name + "-plugin/pom.xml")).getDocumentElement();
+            for (var dependency : XmlSupport.children(XmlSupport.child(plugin, "dependencies"), "dependency")) {
+                if ("com.taxonomy".equals(XmlSupport.childText(dependency, "groupId"))) continue;
+                var coordinate = coordinate(plugin, dependency);
+                // The reactor already supplies the common test framework and logging API.
+                if (!coordinate.startsWith("org.junit.jupiter:junit-jupiter:")
+                        && !coordinate.startsWith("org.slf4j:slf4j-api:")) required.add(coordinate);
+            }
+        }
+        assertThat(seeded).containsExactlyElementsOf(required);
+    }
+
+    private static String coordinate(org.w3c.dom.Element project, org.w3c.dom.Element dependency) {
+        String version = XmlSupport.childText(dependency, "version");
+        if (version.startsWith("${") && version.endsWith("}")) {
+            version = XmlSupport.childText(XmlSupport.child(project, "properties"), version.substring(2, version.length() - 1));
+        }
+        assertThat(version).isNotBlank();
+        return XmlSupport.childText(dependency, "groupId") + ":" + XmlSupport.childText(dependency, "artifactId") + ":" + version;
     }
 
     @Test void dependencyCacheHasOneWriterOnlyAfterSuccessfulFullSeed() throws Exception {

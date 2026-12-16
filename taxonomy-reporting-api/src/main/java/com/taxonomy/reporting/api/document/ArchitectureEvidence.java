@@ -58,7 +58,7 @@ public final class ArchitectureEvidence {
                             n.parentId(),
                             n.container(),
                             n.responsibility(),
-                            n.missingMeasurements(), n.catalogueUuid(), n.catalogueOrigin(), n.catalogueTerm())
+                            n.missingMeasurements(), n.catalogueUuid(), n.catalogueOrigin(), n.catalogueTerm(), n.fragmentProposal())
                     .equals(canonical.get(n.id())))
                 throw new IllegalArgumentException(
                         "Contradictory architecture scene node " + n.id());
