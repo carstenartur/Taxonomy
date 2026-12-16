@@ -26,6 +26,16 @@ class CatalogueSearchContextTest {
     }
 
     @Test
+    void anAffirmativeTaskWithAnIdentifierAlsoWorksBeforeTheSemanticIndexIsReady() {
+        for (String text : List.of("Arbeitszeit erfassen", "Arbeitszeit erfassen (UA-1605)."))
+            assertThat(index.liveQuery(text).whole(SERVICES, 12, Optional.empty()).matches())
+                    .extracting(Match::code).contains("UA-1605");
+        assertThat(index.liveQuery("Keine Arbeitszeit erfassen (UA-1605).")
+                .whole(SERVICES, 12, Optional.of(Map.of("UA-1605", 100d))).matches())
+                .extracting(Match::code).doesNotContain("UA-1605");
+    }
+
+    @Test
     void sourceReviewCorroboratesBoundUsageAndAliasesInEitherLanguageAndKeepsExclusionsLocal() {
         var offered = List.of("CR-1007", "CR-1006", "CR-1004");
         for (String text : List.of("Die Fachstelle verlangt eine Prüfung des Zugriffs auf die Fallakte.",
@@ -205,6 +215,83 @@ class CatalogueSearchContextTest {
             assertThat(evidence.supported()).as(request).contains("UA-1277");
             assertThat(evidence.excluded()).as(request).doesNotContain("UA-1277");
         }
+    }
+
+    @Test
+    void distinguishesPersonnelDataFromApplicationsAndBusinessServicesInBothLanguages() {
+        var pairs = Map.of(
+                "BP-1500", List.of("Personalwirtschaft", "workforce administration"),
+                "IP-2051", List.of("Personalstammdaten", "employee master data"),
+                "UA-1605", List.of("Arbeitszeiterfassung", "employee time entry"),
+                "UA-1604", List.of("Personalabrechnungssoftware", "employee payroll software"),
+                "CR-1036", List.of("Personalabrechnung", "payroll processing service"),
+                "CR-1065", List.of("Vorgangssteuerungsdienst", "approval routing service"),
+                "CR-1198", List.of("Elektronische Aktenführung", "electronic recordkeeping"),
+                "CR-1006", List.of("Zentrale Benutzeranmeldung", "central user login"),
+                "CR-1007", List.of("Zugriffsprotokoll", "access audit trail"),
+                "CR-1022", List.of("Benutzeridentitätsverwaltung", "user identity management"));
+        var offered = List.copyOf(pairs.keySet());
+        pairs.forEach((code, phrases) -> phrases.forEach(phrase -> {
+            assertThat(index.sourceReviewCandidates(phrase, offered)).as(phrase).containsExactly(code);
+            assertThat(index.query(phrase, Set.of(code.substring(0, 2)), 5, true).matches())
+                    .as(phrase).extracting(Match::code).contains(code);
+        }));
+    }
+
+    @Test
+    void unrelatedOrExcludedOperationsDoNotSupplyIdentityWorkflowOrRecordEvidence() {
+        var offered = List.of("BP-1500", "IP-2051", "UA-1605", "UA-1604", "CR-1036",
+                "CR-1065", "CR-1198", "CR-1006", "CR-1007", "CR-1022");
+        for (String phrase : List.of("Abrechnung der Reisekosten", "Reisekostenabrechnung",
+                "Anmeldung zur Tagung", "Sitzungsprotokoll erstellen", "Stoppuhr beim Sport",
+                "Protokollierung", "Bearbeitung", "Dokumentation", "Freigabe", "Standortdaten",
+                "No employee time entry.", "Keine elektronische Aktenführung.", "Ohne Personalabrechnung.",
+                "No user identity management.", "Ohne Zugriffsprotokoll.", "No approval routing service.")) {
+            assertThat(index.sourceReviewCandidates(phrase, offered)).as(phrase).isEmpty();
+        }
+        assertThat(index.sourceReviewCandidates("Personalstammdaten ohne Personalabrechnung.", offered))
+                .containsExactly("IP-2051");
+    }
+
+    @Test
+    void separatesRoleBasedAccessFromTheApprovalWorkflowAndOrdinaryEdits() {
+        var offered = List.of("CR-1007", "CR-1065", "CR-1006", "CR-1198");
+        for (String text : List.of("Rollen beschränken die Zugriffe auf Projektakten.",
+                "Rollen begrenzen lesende Zugriffe.", "Limit access by role.")) {
+            assertThat(index.sourceReviewCandidates(text, offered)).as(text).containsExactly("CR-1007");
+        }
+        for (String text : List.of("Nach Prüfung zur Überarbeitung zurückgeben.",
+                "Die Redaktion genehmigt die Vorlage oder gibt sie zur Überarbeitung zurück.",
+                "Approve or return the draft for revision.")) {
+            assertThat(index.sourceReviewCandidates(text, offered)).as(text).containsExactly("CR-1065");
+        }
+        for (String text : List.of("Das Buch zur Überarbeitung zurückgeben.", "Die Rolle im Theater.",
+                "Rollen begrenzen den Platz im Regal.", "Die Vorlage nicht zur Genehmigung vorlegen.",
+                "The author revises the draft.", "Führungskräfte prüfen die Unterlagen.")) {
+            assertThat(index.sourceReviewCandidates(text, offered)).as(text).isEmpty();
+        }
+    }
+
+    @Test
+    void explicitExclusionsBlockStrongVectorMatchesWithoutSuppressingIndependentDuties() {
+        var excluded = Map.of(
+                "BP-1500", "Keine Personalwirtschaft.",
+                "IP-2051", "Ohne Personalstammdaten.",
+                "UA-1605", "Keine Arbeitszeiterfassung.",
+                "UA-1604", "Ohne Personalabrechnungssoftware.",
+                "CR-1036", "No payroll processing service.",
+                "CR-1065", "Ohne Vorgangssteuerungsdienst.",
+                "CR-1198", "Keine elektronische Aktenführung.",
+                "CR-1006", "Anmeldung im Browser zur Tagung.",
+                "CR-1007", "Kein Zugriffsprotokoll.",
+                "CR-1022", "No user identity management.");
+        excluded.forEach((code, text) -> {
+            assertThat(index.hybrid(text, Set.of(), Map.of(code, 100d), 12, true).matches())
+                    .as(text).extracting(Match::code).doesNotContain(code);
+        });
+        var matches = index.hybrid("Personalstammdaten ohne Personalabrechnung.", Set.of(),
+                Map.of("CR-1036", 100d), 12, true).matches();
+        assertThat(matches).extracting(Match::code).contains("IP-2051").doesNotContain("CR-1036");
     }
 
     @Test
