@@ -87,7 +87,7 @@ class ClusterAnalysisApiControllerTest {
         retained.setAnalysisOperationId(originalOperation);
         retained.setViewContext(new ViewContext("original-commit", "draft", null, false, false, false));
         when(replay.replay()).thenReturn(retained);
-        when(continuation.beginDistributed(any(), eq("alice"), eq(source), anyInt())).thenReturn(replay);
+        when(continuation.beginDistributed(any(), eq("alice"), eq(source), anyInt(), isNull())).thenReturn(replay);
         ReflectionTestUtils.setField(controller, "continuationService", continuation);
         var request = post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content(
                 "{\"businessText\":\"Original requirement\",\"resumable\":true,\"continuationId\":\"same-continuation\"}");
@@ -101,7 +101,7 @@ class ClusterAnalysisApiControllerTest {
                 .andExpect(jsonPath("$.rawScores.CP").value(42));
 
         assertThat(retained.getAnalysisOperationId()).isEqualTo(originalOperation);
-        verify(continuation).beginDistributed(any(), eq("alice"), eq(source), anyInt());
+        verify(continuation).beginDistributed(any(), eq("alice"), eq(source), anyInt(), isNull());
         verify(replay).close();
         verifyNoInteractions(analyze, localRegistry);
         verify(state, never()).getViewContext(any(), any(), any());
@@ -112,13 +112,13 @@ class ClusterAnalysisApiControllerTest {
         var replay = mock(com.taxonomy.analysis.recovery.AnalysisContinuationService.Execution.class);
         var result = new AnalysisResult(Map.of("CP", 42), List.of());
         when(replay.replay()).thenReturn(result);
-        when(continuation.beginDistributed(any(), eq("alice"), eq(source), anyInt())).thenReturn(replay);
+        when(continuation.beginDistributed(any(), eq("alice"), eq(source), anyInt(), isNull())).thenReturn(replay);
         ReflectionTestUtils.setField(controller, "continuationService", continuation);
         mvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content(
                         "{\"businessText\":\"requirement\",\"resumable\":true,\"continuationId\":\"same-continuation\",\"continuationAction\":\"RETRY\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rawScores.CP").value(42));
         verify(continuation).beginDistributed(argThat(request -> "same-continuation".equals(request.getContinuationId())
-                && "RETRY".equals(request.getContinuationAction())), eq("alice"), eq(source), anyInt());
+                && "RETRY".equals(request.getContinuationAction())), eq("alice"), eq(source), anyInt(), isNull());
         verify(replay).close();
         verifyNoInteractions(analyze, localRegistry);
     }
@@ -130,8 +130,9 @@ class ClusterAnalysisApiControllerTest {
                 "a".repeat(64), "b".repeat(64), "c".repeat(64));
         when(execution.binding()).thenReturn(binding);
         when(execution.bind(any())).thenAnswer(i -> i.<AnalyzeRequirementCommand>getArgument(0).withContinuationBinding(binding));
-        when(continuation.begin(any(), eq("alice"), eq(source), anyInt())).thenReturn(execution);
-        when(continuation.beginDistributed(any(), eq("alice"), eq(source), anyInt())).thenReturn(execution);
+        String operation = UUID.randomUUID().toString();
+        when(continuation.begin(any(), eq("alice"), eq(source), anyInt(), eq(operation))).thenReturn(execution);
+        when(continuation.beginDistributed(any(), eq("alice"), eq(source), anyInt(), eq(operation))).thenReturn(execution);
         var result = new AnalysisResult(Map.of("CP", 81), List.of()); result.setStatus("SUCCESS");
         when(analyze.analyze(any())).thenReturn(new AnalyzeRequirementResult(result));
         when(execution.complete(any())).thenReturn(result);
@@ -142,12 +143,13 @@ class ClusterAnalysisApiControllerTest {
             return new AnalyzeRequirementResult(result);
         });
         ReflectionTestUtils.setField(controller, "continuationService", continuation);
-        mvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content(
+        mvc.perform(post("/api/analyze").header("X-Analysis-Interactive", "true")
+                .header(AnalysisApiController.ANALYSIS_OPERATION_ID_HEADER, operation).contentType(MediaType.APPLICATION_JSON).content(
                 "{\"businessText\":\"requirement\",\"provider\":\"MOCK\",\"resumable\":true,\"continuationId\":\"" + binding.id() + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rawScores.CP").value(81));
         verify(analyze).analyze(any(), any(), eq(view));
         verify(analyze, never()).analyze(any());
-        verify(continuation).beginDistributed(any(), eq("alice"), eq(source), anyInt());
+        verify(continuation).beginDistributed(any(), eq("alice"), eq(source), anyInt(), eq(operation));
         verifyNoInteractions(localRegistry);
         verify(execution, never()).complete(any());
     }

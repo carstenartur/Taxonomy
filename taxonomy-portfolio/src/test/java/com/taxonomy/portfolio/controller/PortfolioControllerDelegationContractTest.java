@@ -56,6 +56,7 @@ class PortfolioControllerDelegationContractTest {
             new Route(PortfolioQueryController.class,"reviewConflict","review",200,null),
             new Route(ProjectPortfolioController.class,"createProject","createProject",201,"/api/projects/73"),
             Route.selectedRead(ProjectPortfolioController.class,"listProjects","listProjects"),
+            Route.selectedRead(ProjectPortfolioController.class,"recentAnalysisJobs","listRecentJobs"),
             Route.selectedRead(ProjectPortfolioController.class,"getProject","getProject"),
             new Route(ProjectPortfolioController.class,"updateProject","updateProject",200,null),
             new Route(ProjectPortfolioController.class,"createRequirement","createRequirement",201,"/api/projects/101/requirements/73"),

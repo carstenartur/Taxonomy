@@ -1,4 +1,5 @@
 const canonicalFixture = require('../../../../.github/scripts/canonical-api-fixture.cjs');
+const {scoringScripts} = require('../../../../.github/scripts/architecture-view-fixture.mjs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync, existsSync} = require('node:fs');
@@ -809,6 +810,13 @@ for (const source of [undefined, 'Original view source']) test(`Visio freezes ca
     f.resolve(binaryResponse()); await work;
 });
 
+function loadScoring(context) {
+    for (const script of scoringScripts) {
+        const file = path.resolve(__dirname, '../../main/resources/static/js', script);
+        vm.runInNewContext(readFileSync(file, 'utf8'), context, {filename:script});
+    }
+}
+
 test('the summary lists only stored directed edges between displayed endpoints across and within layers', () => {
     const elements = [
         {nodeCode: 'CP-1023', taxonomySheet: 'CP'}, {nodeCode: 'CP-1122', taxonomySheet: 'CP'},
@@ -824,8 +832,7 @@ test('the summary lists only stored directed edges between displayed endpoints a
     let filtered = false;
     const window = {TaxonomyState: {currentArchView: view}, TaxonomyI18n: i18n,
         TaxonomyBrowse: {isRelevanceFilterActive: () => filtered}};
-    const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
-    vm.runInNewContext(script, {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
+    loadScoring({window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
 
     function rows(codes = []) {
         window.TaxonomyScoring.renderSummaryView(codes.map(code => ({code})), {});
@@ -863,8 +870,7 @@ test('architecture result cards use the frozen German title and preserve edits a
     let language = 'de';
     const i18n = {getLocale: () => language, t: key => key};
     const window = {TaxonomyState: state, TaxonomyI18n: i18n};
-    const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
-    vm.runInNewContext(script, {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
+    loadScoring({window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
     window.TaxonomyScoring.renderSummaryView([], {});
     assert.match(tree.innerHTML, /Rechnungswesen/);
     assert.match(tree.innerHTML, /My process/);
@@ -891,7 +897,7 @@ test('architecture result cards use the frozen German title and preserve edits a
     assert.equal((tree.innerHTML.match(/\[0%\]/g) || []).length, 1);
 });
 
-function analysisArchitectureFixture() {
+function analysisArchitectureFixture(locale = 'en', translate = key => key) {
     function element() {
         const classes = new Set();
         return {
@@ -904,17 +910,82 @@ function analysisArchitectureFixture() {
     const ids = ['architectureViewPanel', 'architectureViewContent', 'architecturePlaceholder',
         'architectureViewHeader', 'architectureOverviewNavigation', 'architectureNextStepsAction'];
     const elements = Object.fromEntries(ids.map(id => [id, element()]));
-    const document = {documentElement: {lang: 'en'}, getElementById: id => elements[id] || null};
+    const document = {documentElement: {lang: locale}, getElementById: id => elements[id] || null};
     const window = {TaxonomyState: {}};
-    const i18n = {t: key => key, getLocale: () => 'en'};
-    const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
+    const i18n = {t: translate, getLocale: () => locale};
     const captured = [];
     const context = {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String},
-        TaxonomyImpactMap: {render(target, nodes, edges) { captured.push({nodes, edges}); return true; }}};
+        TaxonomyImpactMap: {render(target, nodes, edges, options) { captured.push({nodes, edges, options}); return true; }}};
     vm.runInNewContext(readFileSync(path.resolve(__dirname, '../../main/resources/static/js/portfolio/candidate-review-evidence.js'), 'utf8'), context);
-    vm.runInNewContext(script, context);
+    loadScoring(context);
     return {elements, element, captured, render: window.TaxonomyScoring.renderArchitectureView};
 }
+
+for (const locale of ['de', 'en']) {
+    test('architecture tables and graph share localized layers, reasons and confirmed hotspots in ' + locale, () => {
+        const de = locale === 'de';
+        const filename = de ? 'messages_de.properties' : 'messages.properties';
+        const bundle = readFileSync(path.resolve(__dirname, '../../main/resources/i18n', filename), 'utf8')
+            .replace(/\\u([\da-f]{4})/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
+        const labels = Object.fromEntries(Array.from(bundle.matchAll(/^([\w.]+)=(.*)$/gm), ([,key,value]) => [key,value]));
+        const translate = (key, ...args) => (labels[key] || key).replace(/\{(\d+)\}/g, (_, i) => args[i]);
+        const {elements, element, captured, render} = analysisArchitectureFixture(locale, translate);
+        elements.impactGraphView = element();
+        const includedElements = ['A','B','C','D'].map((nodeCode, i) => ({nodeCode, title:nodeCode,
+            taxonomySheet:i < 2 ? 'BP' : 'IP', anchor:i < 2, selectedForImpact:i < 2, relevance:0.5}));
+        const relation = (sourceCode, targetCode, relationCategory, extra = {}) => ({sourceCode, targetCode,
+            relationCategory, relationType:'CONSUMES', propagatedRelevance:0.4, ...extra});
+        render({includedElements, anchors:includedElements.slice(0, 2), includedRelationships:[
+            relation('A','C','impact',{confidence:0.8}), relation('A','D','trace',{hopDistance:2}),
+            relation('B','C','seed'), relation('B','D','trace',{origin:'FRAGMENT_PROPOSAL',
+                presenceReason:'Document', derivationReason:'Use it'})
+        ]});
+        const {options, edges} = captured.at(-1);
+        assert.equal(options.profile, 'analysis');
+        assert.deepEqual(Array.from(options.hotspotCodes), ['A','C']);
+        assert.equal(options.hotspotReasons.A, de ? 'Direkter Treffer mit 2 ausgehenden Beziehungen' : 'anchor with 2 outgoing relationships');
+        assert.equal(options.hotspotReasons.C, de ? 'Von 2 direkten Treffern aus erreichbar' : 'reached from 2 anchors');
+        assert.equal(options.layerConfig.BP.label, de ? 'Geschäftsprozesse' : 'Business Processes');
+        const html = elements.architectureViewContent.innerHTML;
+        assert.ok(html.includes(options.layerConfig.BP.label));
+        assert.ok(html.includes(de ? '<th>Titel</th>' : '<th>Title</th>'));
+        assert.ok(html.includes(de ? 'Besonders betroffene Elemente: A, C' : 'Hotspots: A, C'));
+        assert.ok(html.includes(de ? 'Seed-Kontextbeziehungen' : 'Seed Context Relationships'));
+        assert.ok(html.includes('<td>40%</td><td>80%</td>'));
+        assert.ok(html.includes('<td>40%</td><td>2</td>'));
+        assert.equal(edges.at(-1).includedBecause, 'Document · Use it');
+        assert.ok(html.includes(edges.at(-1).includedBecause));
+    });
+}
+
+test('graph, layers and table distinguish missing scores, measured zero and typed fallback without altering source data', () => {
+    const {elements, element, captured, render} = analysisArchitectureFixture();
+    elements.impactGraphView = element();
+    const assessment = Object.freeze({rawScore:75, effectiveRelevance:43.5});
+    const typed = Object.freeze({nodeCode:'A', taxonomySheet:'BP', origin:'REQUIREMENT_EVIDENCE', scoreDetail:assessment});
+    const view = {includedElements:[
+        typed, {...typed, nodeCode:'B', relevance:0}, {nodeCode:'C', relevance:null}, {nodeCode:'D', relevance:'0'},
+        {...typed, nodeCode:'E', origin:'FRAGMENT_PROPOSAL', relevance:0.8}, null, {nodeCode:''}
+    ], includedRelationships:[
+        {sourceCode:'A', targetCode:'C', relationType:'USES', relationCategory:'trace', presenceReason:'Saved reason'},
+        {sourceCode:'B', targetCode:'D', relationType:'READS', relationCategory:'impact', propagatedRelevance:0},
+        null
+    ]};
+    render(view);
+    const {nodes, edges} = captured.at(-1);
+    assert.deepEqual(Array.from(nodes, node => node.relevance), [0.435, 0, null, null, null]);
+    assert.deepEqual(Array.from(nodes, node => node.relevanceUnrecorded), [false, false, true, true, true]);
+    assert.deepEqual(Array.from(edges, edge => edge.relevanceUnrecorded), [true, false]);
+    assert.equal(edges[0].includedBecause, 'Saved reason');
+    assert.equal(typed.relevance, undefined);
+    const html = elements.architectureViewContent.innerHTML;
+    assert.match(html, /class="impact-badge">43\.5%<\/span>/);
+    assert.match(html, /class="impact-badge">0%<\/span>/);
+    assert.equal((html.match(/<td>43\.5%<\/td><td>75<\/td>/g) || []).length, 2, 'the scoped table retains both typed assessments');
+    assert.match(html, /<td>USES<\/td><td>graph\.evidence\.notRecorded<\/td>/);
+    assert.match(html, /<td>READS<\/td><td>0%<\/td>/);
+    assert.doesNotMatch(html, /NaN|—%|undefined/);
+});
 
 test('an empty analysis architecture keeps the review action and restores diagram controls for a populated result', () => {
     const {elements, render} = analysisArchitectureFixture();

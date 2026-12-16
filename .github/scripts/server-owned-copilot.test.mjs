@@ -1,3 +1,4 @@
+import { recoverySource } from './analysis-recovery-modules.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -303,7 +304,7 @@ test('background recovery cannot acknowledge a new canonical reference without a
   f.window.TaxonomyRecoveryViewport={mount:()=>({update(){},isOpen:()=>false,isDismissed:()=>true,open(){},close(){},error(){}})};
   f.window.TaxonomyAnalysisSession={state:()=>({ready:true,workspaceId:'ws-1',version:f.C.runtime.version}),saveNow:f.C.saveCurrentDraft};
   f.sandbox.clearTimeout=()=>{};f.sandbox.setTimeout=()=>1;
-  vm.runInContext(await readFile(new URL('taxonomy-analysis-recovery.js',root),'utf8'),f.sandbox);
+  vm.runInContext(recoverySource, f.sandbox);
   assert.equal(await f.window.TaxonomyAnalysisRecovery.refresh({background:true}),true);
   assert.equal(f.draftWrites.length,0,'A pure status observer does not become a competing draft writer');
   assert.equal(f.C.currentPayload().analysisReference.recoveryVersion,10);
@@ -319,7 +320,7 @@ test('repeated canonical observations neither schedule render autosaves nor beco
   f.window.TaxonomyRecoveryViewport={mount:()=>({update(){},isOpen:()=>false,isDismissed:()=>true,open(){},close(){},error(){}})};
   f.window.TaxonomyAnalysisSession={state:()=>({ready:true,workspaceId:'ws-1',version:f.C.runtime.version}),saveNow:f.C.saveCurrentDraft};
   f.sandbox.clearTimeout=()=>{};f.sandbox.setTimeout=()=>1;
-  vm.runInContext(await readFile(new URL('taxonomy-analysis-recovery.js',root),'utf8'),f.sandbox);
+  vm.runInContext(recoverySource, f.sandbox);
   for(const version of [10,11]) {
     const saved=f.canonical();saved.recovery.version=version;saved.result.reasons={BP:'Canonical reason '+version};
     assert.equal(await f.window.TaxonomyAnalysisRecovery.refresh({background:true}),true);
@@ -336,7 +337,7 @@ async function observedRecoveryFixture() {
   f.window.TaxonomyRecoveryViewport={mount:()=>({update(){},isOpen:()=>false,isDismissed:()=>true,open(){},close(){},error(){}})};
   f.window.TaxonomyAnalysisSession={state:()=>({ready:true,workspaceId:'ws-1',version:f.C.runtime.version}),saveNow:f.C.saveCurrentDraft};
   f.sandbox.clearTimeout=()=>{};f.sandbox.setTimeout=()=>1;
-  vm.runInContext(await readFile(new URL('taxonomy-analysis-recovery.js',root),'utf8'),f.sandbox);
+  vm.runInContext(recoverySource, f.sandbox);
   const saved=f.canonical();saved.recovery.version=10;saved.result.reasons={BP:'Canonical reason 10'};
   assert.equal(await f.window.TaxonomyAnalysisRecovery.refresh({background:true}),true);
   return f;

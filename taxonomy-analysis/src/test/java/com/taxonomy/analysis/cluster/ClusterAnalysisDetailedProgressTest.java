@@ -40,6 +40,37 @@ class ClusterAnalysisDetailedProgressTest {
         }
     }
 
+    @Test void provisionalCandidateReviewsFollowTheActiveDeliveryThenTheCombinedPlan() {
+        var json = new ObjectMapper();
+        var context = context("review-progress");
+        var plan = budgetPlan(10);
+        var source = plan.sourceNodes().getFirst();
+        var assessed = new RelationSearchModel.SourceAssessment(source, List.of(), "Not evidenced", "Which service?");
+        var review = new RelationReviewPreview(CandidateCohort.REVIEW_POLICY,
+                List.of(new RelationReviewPreview.Source(new RelationReviewPreview.Endpoint(source.id()), List.of(), "Draft", "")),
+                new RelationReviewPreview.Findings(List.of()), false);
+        var progress = new RelationSearchProgress(1, 1, 0, 0, 0, 0, 1, 10, 0,
+                RelationSearchProgress.Step.SOURCES, null, List.of()).withReview(review);
+        var worker = new ClusterAnalysisProgress.Worker(UUID.randomUUID().toString(), 1, 2, "RELATIONS", null, Map.of(), progress);
+        var task = new ClusterAnalysisWork();
+        task.taskType = AnalysisTaskType.RELATION_ANALYSIS.name();
+        task.progressJson = json.writeValueAsString(worker);
+        task.state = "RUNNING";
+        task.attempts = 1;
+        var active = ClusterAnalysisProgress.combine(context, ClusterAnalysisState.RELATIONS, List.of(task), Map.of(), null, null, json);
+        assertEquals(review, active.relations().review());
+        task.attempts++;
+        var stale = ClusterAnalysisProgress.combine(context, ClusterAnalysisState.RELATIONS, List.of(task), Map.of(), null, null, json);
+        assertNull(stale.relations().review());
+        var candidates = new RelationSearchDistribution.Plan(1, plan.preparationId(), plan.originalSha256(), plan.sourceResultIds(),
+                plan.options().withFocus(null), plan.sourceNodes(), plan.targetRoots(), List.of(assessed),
+                List.of(), 1, 0, List.of(), "", true);
+        var combined = ClusterAnalysisProgress.combine(context, ClusterAnalysisState.RELATIONS, List.of(task), Map.of(),
+                json.writeValueAsString(candidates), null, json);
+        assertEquals("Which service?", combined.relations().review().sources().getFirst().question());
+        assertNull(RelationSearchDistribution.combine(candidates, List.of()).progress().review());
+    }
+
     @Test void liveRelationProgressPreservesTheAdmittedCumulativeBudget() {
         var plan = budgetPlan(10);
         var view = ClusterAnalysisProgress.combine(context("budget-progress"), ClusterAnalysisState.RUNNING,

@@ -3,11 +3,13 @@ package com.taxonomy.acceptance;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 class ScenarioLlmPlaybackTest {
     private final ObjectMapper json = new ObjectMapper();
@@ -128,6 +130,30 @@ class ScenarioLlmPlaybackTest {
         assertThatThrownBy(() -> playback.respond(prompt.replace("later paragraph", "changed paragraph")))
                 .hasMessageContaining("Unknown scenario requirement");
         assertThat(playback.failures()).hasSize(1);
+    }
+
+    @Test void incompletePromptsWithRepeatedLabelsAreRejectedInOnePass() throws Exception {
+        var playback = ScenarioLlmPlayback.flood();
+        String incomplete = "Business Requirement: Example\n\nOrdinary paragraph\n".repeat(10_000);
+        assertTimeout(Duration.ofSeconds(3), () -> {
+            assertThatThrownBy(() -> playback.respond(incomplete))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage("Missing requirement");
+        });
+        assertThat(playback.callCount()).isZero();
+    }
+
+    @Test void requirementBoundariesAllowParagraphsButRejectTwoCompleteSections() throws Exception {
+        var playback = ScenarioLlmPlayback.flood();
+        String prompt = prompt(playback, playback.fixture().path("replies").get(0));
+        for (String heading : List.of("Categories:", "Business Process Categories:",
+                "Concrete Information Product candidates:", "Nodes to evaluate:", "Taxonomy root: Processes")) {
+            String variant = prompt.replace("\n\nNodes to evaluate:\n", "\r\n \t\r\n\r\n" + heading + "\r\n");
+            assertThat(playback.respond(variant)).contains("choices");
+        }
+        assertThatThrownBy(() -> playback.respond(prompt + "\n" + prompt))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Ambiguous requirement");
+        assertThatThrownBy(() -> playback.respond(prompt.replace("\n\nNodes to evaluate:", "\nNodes to evaluate:")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Missing requirement");
     }
 
     @Test void independentRootCanBeIrrelevantWithoutChangingSiblingBudgets() throws Exception {

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { progressModules, readAnalysisModules, runAnalysisModules } from './analysis-module-fixture.mjs';
 
-const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-progress.js', import.meta.url), 'utf8');
+const scripts = readAnalysisModules(progressModules);
 const promptDisplaySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-prompt-display.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/css/taxonomy.css', import.meta.url), 'utf8');
 const template = readFileSync(new URL('../../taxonomy-app/src/main/resources/templates/index.html', import.meta.url), 'utf8');
@@ -54,7 +55,7 @@ function fixture(detail, status = 'FAILED', options = {}) {
     const navigator = {};
     const context = { window, document, navigator, AbortController, console };
     vm.runInNewContext(promptDisplaySource, context);
-    vm.runInNewContext(source, context);
+    runAnalysisModules(scripts, context);
     const monitor = window.TaxonomyAnalysisProgress.start('run');
     return { root, log, monitor, runtime, clipboardWrites,
         get detailCalls() { return detailCalls; },

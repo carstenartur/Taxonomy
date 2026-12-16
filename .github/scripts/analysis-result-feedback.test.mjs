@@ -1,10 +1,10 @@
+import {readAnalysisModules, runAnalysisModules, scoringModules} from './analysis-module-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
 
 const resources = new URL('../../taxonomy-app/src/main/resources/', import.meta.url);
-const scoring = readFileSync(new URL('static/js/core/taxonomy-scoring.js', resources), 'utf8');
+const scoring = readAnalysisModules(scoringModules);
 const dictionary = {};
 for (const name of ['messages.properties', 'messages_de.properties']) {
     for (const line of readFileSync(new URL('i18n/' + name, resources), 'utf8').split('\n')) {
@@ -29,7 +29,7 @@ function fixture() {
     const window = {TaxonomyState: {analysisProviderId: 'CURRENT_DEFAULT', analysisModelName: 'current-server-model'}};
     const context = {window, document, TaxonomyUtils: {escapeHtml: String},
         TaxonomyI18n: {t: (key, ...args) => (dictionary[key] || key).replace(/\{(\d+)\}/g, (_, n) => String(args[n] ?? ''))}};
-    vm.runInNewContext(scoring, context);
+    runAnalysisModules(scoring, context);
     return {area, document, descendants, render: result => window.TaxonomyScoring.renderAnalysisFeedback?.(result),
         explain: message => window.TaxonomyScoring.explainDiagnostic?.(message)};
 }

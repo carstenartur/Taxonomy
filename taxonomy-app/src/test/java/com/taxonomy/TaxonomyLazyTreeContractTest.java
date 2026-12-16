@@ -50,7 +50,7 @@ class TaxonomyLazyTreeContractTest {
     @Test
     void scoredAndStreamingNodesMaterializeTheirPathsBeforeDomAccess() throws IOException {
         String browse = resource("/static/js/core/taxonomy-browse.js");
-        String scoring = resource("/static/js/core/taxonomy-scoring.js");
+        String scoring = resource("/static/js/core/taxonomy-score-view.js");
 
         assertContains(browse, "materializeScoredPaths(scores);",
                 "scored paths must be materialized before score expansion");

@@ -746,7 +746,9 @@ test('shared node and edge primitives retain geometry, metadata and keyboard/tou
   assert.equal(node.querySelector('.architecture-node-score').textContent, '★ 90%');
   node.fire('click', { pointerType: 'touch' }); activate(node); activate(node, ' '); activate(node, 'f');
   assert.equal(selections, 3); assert.equal(focuses, 1);
-  const edge = h.api.renderEdge(parent, { id: 'AB', source: 'A', target: 'B', prefix: 'architecture', path: 'M335,250 C390,250 390,300 440,300', color: '#27834a', markerId: 'test-arrow', label: 'SUPPORTS', labelX: 390, labelY: 270, ariaLabel: 'A supports B' }, { select(id) { relation = id; } });
+  const edge = h.api.renderEdge(parent, { id: 'AB', source: 'A', target: 'B', prefix: 'architecture', path: 'M335,250 C390,250 390,300 440,300', color: '#27834a', markerId: 'test-arrow', label: 'SUPPORTS', labelX: 390, labelY: 270, ariaLabel: 'A supports B', ariaDescription: 'Required for delivery' }, { select(id) { relation = id; } });
+  assert.equal(edge.querySelector('.architecture-edge-hit').getAttribute('aria-label'), 'A supports B');
+  assert.equal(edge.querySelector('.architecture-edge-hit').getAttribute('aria-description'), 'Required for delivery');
   assert.equal(edge.querySelector('.architecture-edge-path').getAttribute('marker-end'), 'url(#test-arrow)');
   assert.equal(edge.querySelector('.architecture-edge-path').getAttribute('d'), 'M335,250 C390,250 390,300 440,300');
   activate(edge); assert.equal(relation, 'AB');

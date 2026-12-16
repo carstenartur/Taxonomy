@@ -1,5 +1,6 @@
 /** Chromium component acceptance: real session controllers and two pages sharing
  * one optimistic draft fixture. This does not replace backend/auth acceptance. */
+import { recoveryModules } from './analysis-module-fixture.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -137,7 +138,7 @@ test('two pages can open and observe the same running draft without writes or co
       'core/taxonomy-state.js', 'core/taxonomy-analysis-session-core.js',
       'core/taxonomy-analysis-session-api-routing.js', 'core/taxonomy-analysis-session-transport.js',
       'core/taxonomy-analysis-session-ui.js', 'core/taxonomy-analysis-session-draft.js',
-      'core/taxonomy-analysis-recovery.js']) {
+      ...recoveryModules]) {
       await page.addScriptTag({ content: await readFile(path.join(resources, 'static/js', file), 'utf8') });
     }
     await page.evaluate(() => { window.TaxonomyState.taxonomyData = [{ code: 'BP', children: [] }]; });

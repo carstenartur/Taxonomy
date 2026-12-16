@@ -451,6 +451,7 @@
     overflow-wrap: anywhere;
 }
 
+.analysis-preview-link-reasons .impact-map-detail-grid,
 .impact-map-workbench.is-preview .impact-map-detail-grid {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 0.15rem;
@@ -591,4 +592,33 @@
     .impact-map-node {
         transition: none;
     }
+}
+
+.impact-map-workbench.is-preview .impact-map-node.is-indirect:not(.is-selected) .impact-map-node-card {
+    stroke-dasharray: 5 3;
+    stroke-width: 2;
+}
+.impact-map-workbench.is-preview .impact-map-node-meta {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: 1;
+}
+.impact-map-workbench.is-preview .impact-map-edge-group.is-preview-reviewed:not(.is-muted) .impact-map-edge {
+    stroke-opacity: 1;
+    stroke-width: 3;
+}
+.impact-map-preview-legend-key.is-preview-reviewed::before { border-block-start-width: 4px; }
+.impact-map-reason-strip {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding-inline: .75rem;
+    font-size: .85rem;
+    border-block-start: 1px solid var(--bs-border-color, #dee2e6);
+}
+.impact-map-reason-strip button { padding-inline: 0; overflow-wrap: anywhere; }
+.impact-map-reason-strip button:not([hidden]) + span { display: none; }
+.impact-map-workbench.is-preview .impact-map-details:focus-visible {
+    outline: 2px solid var(--bs-primary, #0d6efd);
+    outline-offset: -2px;
 }

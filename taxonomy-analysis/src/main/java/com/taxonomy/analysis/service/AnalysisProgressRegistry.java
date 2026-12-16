@@ -286,7 +286,7 @@ public class AnalysisProgressRegistry {
             if (!run.scope.equals(scope)) continue;
             if (projectId != null && (run.provenance == null || !Objects.equals(projectId, run.provenance.projectId()))) continue;
             if (requirementId != null && (run.provenance == null || !Objects.equals(requirementId, run.provenance.requirementId()))) continue;
-            result.add(run.snapshot());
+            result.add(run.snapshot(false));
         }
         return List.copyOf(result);
     }
@@ -554,6 +554,7 @@ public class AnalysisProgressRegistry {
                     : "SUCCESS".equals(resultStatus) ? "COMPLETED"
                     : "PARTIAL".equals(resultStatus) ? "PARTIAL" : "ERROR";
             phase = "FINISHED";
+            if (relationProgress != null && relationProgress.review() != null) relationProgress = relationProgress.withReview(null);
             if (terminalMemory == null) terminalMemory = guard.reading();
             finishedAt = System.currentTimeMillis();
             finishedElapsedMillis = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
@@ -563,7 +564,9 @@ public class AnalysisProgressRegistry {
             status = terminalStatus;
             return new Terminal(status, stopReason);
         }
-        synchronized Snapshot snapshot() {
+        Snapshot snapshot() { return snapshot(true); }
+        synchronized Snapshot snapshot(boolean includeReview) {
+            var progress = includeReview || relationProgress == null ? relationProgress : relationProgress.withReview(null);
             long elapsed = active() ? Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L) : finishedElapsedMillis;
             long queued = executionStartedAt == null ? elapsed : frozenQueueMillis;
             return new Snapshot(id, status, phase, node, stopReason, sequence, startedAt, lastActivityAt,
@@ -572,7 +575,7 @@ public class AnalysisProgressRegistry {
                     terminalMemory == null ? guard.reading() : terminalMemory,
                     databaseStorage, indexStorage, provenance, active() ? null : finishedAt,
                     elapsed, executionStartedAt, queued, executionStartedAt == null ? 0L : Math.max(0L, elapsed - queued),
-                    nodeTracker.snapshot(), relationProgress, reasonPreview.reasons(), reasonPreview.truncated(),
+                    nodeTracker.snapshot(), progress, reasonPreview.reasons(), reasonPreview.truncated(),
                     assessmentPreview.assessments(), assessmentPreview.truncated());
         }
     }

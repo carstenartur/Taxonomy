@@ -306,6 +306,10 @@ public class ProjectRequirementAnalysisService {
         return persistenceService.listJobs(projectId, username, context);
     }
 
+    public List<AnalysisJobView> listRecentJobs(String username, WorkspaceContext context) {
+        return persistenceService.listRecentJobs(username, context);
+    }
+
     public List<AnalysisJobView> listJobsForOperation(Long projectId, String operationId,
                                                       String username, WorkspaceContext context) {
         return persistenceService.listJobsForOperation(projectId, operationId, username, context);

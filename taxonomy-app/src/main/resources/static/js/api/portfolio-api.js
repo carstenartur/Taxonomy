@@ -351,6 +351,19 @@ window.TaxonomyPortfolioApi = (function () {
                 return (job.status !== 'SUCCESS' && job.status !== 'CANCELLED') || ++finished <= 20;
             });
         },
+        // Older, ownerless responses have no account history. Keep only a routing
+        // hint for revalidation, never an authenticated user's job or item payload.
+        legacyAnalysisJobReferences: function (entries) {
+            return entries.filter(entry => entry?.job?.id && !entry.job.requestedBy).map(entry => {
+                const {id, projectId, status, workspaceId, repositoryId, branch} = entry.job;
+                return {url: entry.url, projectId: entry.projectId,
+                    job: {id, projectId, status, workspaceId, repositoryId, branch},
+                    lastPollError: /^HTTP [0-9]{3}$/.test(entry.lastPollError) ? entry.lastPollError : undefined};
+            });
+        },
+        listRecentAnalysisJobs: function (options) {
+            return getJson('/api/projects/analysis-jobs/recent', options);
+        },
         listAnalysisJobs: function (projectId, options) {
             return getJson(projectPath(projectId) + '/analysis-jobs', options);
         },

@@ -14,6 +14,27 @@ Kapazität. Ein Abbruch vor dem Start gibt den Warteplatz sofort frei; ein spät
 startender Worker darf danach keine LLM-Anfrage mehr senden. Benutzer, Workspace,
 Repository und Branch bleiben Bestandteil jeder Berechtigungsprüfung.
 
+## Wiederaufnahme nach einem Browserwechsel
+
+Die Oberfläche setzt bei fortsetzbaren Aufrufen von `POST /api/analyze` den Header
+`X-Analysis-Interactive: true`. Der Server speichert die Zuordnung zum Fortschritt
+mit der Annahme des Auftrags. Beim Anmelden verwendet die Oberfläche zuerst den
+gespeicherten Entwurf. Fehlt der Verweis, liefert
+`GET /api/analysis-continuations/latest` den zuletzt gestarteten interaktiven
+Auftrag des Kontos im gewählten Arbeitsbereich, Repository und Branch oder HTTP 204.
+Der optionale Parameter `startedAfter` schließt Aufträge bis einschließlich
+des angegebenen Serverzeitpunkts in Millisekunden seit der Unix-Epoche aus.
+Damit bleibt ein bewusst geleerter Entwurf leer. Ältere Aufträge ohne Kennzeichnung
+bleiben über ihre gespeicherte Kennung erreichbar.
+
+`GET /api/analysis-continuations/{id}?omitRunningResult=true` lässt während der
+Ausführung den umfangreichen Ergebnisbaum weg. Die Oberfläche folgt der
+`progressOperationId` für Zwischenstände und übernimmt das bestätigte Ergebnis
+aus dem Journal. Andere Tabs können den Stand lesen, ohne den Auftrag zu beenden.
+Beim lokalen Betrieb bleibt der laufende Serverprozess erforderlich. Eine
+Wiederaufnahme nach einem Serverausfall unterliegt den jeweiligen Betriebs- und
+Wiederherstellungsregeln.
+
 ## Konfiguration
 
 | Eigenschaft | Standard | Bedeutung |

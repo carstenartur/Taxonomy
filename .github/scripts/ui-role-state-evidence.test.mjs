@@ -1,3 +1,4 @@
+import { recoveryModules } from './analysis-module-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +10,7 @@ import { createRejectedAnalysisFixture } from './ui-rejected-analysis-fixture.mj
 const moduleNames = ['core', 'transport', 'ui', 'draft', 'projects'];
 const sources = await Promise.all([...moduleNames.map(name =>
   `../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-session-${name}.js`),
-  '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js'
+  ...recoveryModules.map(file => `../../taxonomy-app/src/main/resources/static/js/${file}`)
 ].map(file => readFile(new URL(file, import.meta.url), 'utf8')));
 const evidenceSource = await readFile(new URL('./ui-role-state-evidence.mjs', import.meta.url), 'utf8');
 const evidenceStart = evidenceSource.indexOf('export function createRoleStateEvidence');

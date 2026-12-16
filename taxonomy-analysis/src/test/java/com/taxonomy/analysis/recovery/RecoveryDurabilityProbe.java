@@ -253,7 +253,9 @@ public final class RecoveryDurabilityProbe {
             @Override public void interrupted(Claim claim) { }
         };
         var continuation = new AnalysisContinuationService(store, catalogue, null, null, MAPPER) {
-            @Override public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes) {
+            @Override public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope,
+                                             int maxNodes, String interactiveOperationId) {
+                check(interactiveOperationId == null, "A non-interactive request must not claim the browser's active analysis");
                 return new Execution(new AnalysisContinuationStore.Claim(ID, "claim", null));
             }
         };

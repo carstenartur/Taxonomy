@@ -520,7 +520,7 @@
             analysisRecovery: result.recovery || null,
             recoveryContext: ref.continuationId ? { id: ref.continuationId, workspaceId: workspace,
                 request: request, confirmed: true, noFollowups: true, followups: {},
-                nodeEvidenceBaseline: payload.nodeEvidenceBaseline || null } : null,
+                nodeEvidenceBaseline: payload.nodeEvidenceBaseline || null, previewMode: payload.previewMode } : null,
             scores: result.effectiveScores || result.scores || {}, rawScores: result.rawScores || result.scores || {},
             effectiveScores: result.effectiveScores || result.scores || {}, scoreDetails: result.scoreDetails || {},
             productSuitabilityScores: result.productSuitabilityScores || {}, scoreSemanticsVersion: result.scoreSemanticsVersion || 0,
@@ -588,6 +588,7 @@
             });
             payload.analysisReference = Object.assign({}, runtime.analysisReference);
             if (S.recoveryContext?.nodeEvidenceBaseline) payload.nodeEvidenceBaseline = S.recoveryContext.nodeEvidenceBaseline;
+            if (S.recoveryContext?.previewMode) payload.previewMode = S.recoveryContext.previewMode;
         }
         return payload;
     }

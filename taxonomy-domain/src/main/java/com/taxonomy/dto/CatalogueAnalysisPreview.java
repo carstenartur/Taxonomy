@@ -176,6 +176,12 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
     public record Relationship(String sourceCode, String targetCode, String relationType, String provenance,
                                String status, boolean bidirectional) { }
 
+    public record Neighborhood(String repositoryId, String workspaceId, String branch, long semanticRevision,
+                               String commitId, String modelSha256, String catalogueRevision,
+                               List<Relationship> relations, boolean truncated) {
+        public Neighborhood { relations = List.copyOf(relations); }
+    }
+
     public record Ranking(String method, List<Node> nodes, List<Association> associations,
                           List<Relationship> relationships, PreparedRelationGraph.Focus preparedFocus) {
         public Ranking(String method, List<Node> nodes, List<Association> associations) {

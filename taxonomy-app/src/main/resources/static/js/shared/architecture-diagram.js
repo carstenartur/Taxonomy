@@ -139,7 +139,7 @@
             var line = element('path', { 'class': edge.className || prefix + '-edge', 'data-edge-id': edge.id,
                 'data-source': edge.source, 'data-target': edge.target, tabindex: 0, role: 'button',
                 'data-bidirectional': edge.bidirectional, d: edge.path, stroke: edge.color,
-                'marker-start': markerStart, 'marker-end': marker, 'aria-label': edge.ariaLabel });
+                'marker-start': markerStart, 'marker-end': marker, 'aria-label': edge.ariaLabel, 'aria-description': edge.ariaDescription });
             activate(line, function () { if (callbacks.select) callbacks.select(edge.id); });
             parent.appendChild(line); return line;
         }
@@ -147,7 +147,8 @@
             'data-source': edge.source, 'data-target': edge.target, 'data-bidirectional': edge.bidirectional });
         var path = element('path', { 'class': edge.pathClass || prefix + '-edge-path', d: edge.path, stroke: edge.color,
             'marker-start': markerStart, 'marker-end': marker });
-        var hit = element('path', { 'class': edge.hitClass || prefix + '-edge-hit', 'data-edge-id': edge.id, d: edge.path, tabindex: 0, role: 'button', 'aria-label': edge.ariaLabel });
+        var hit = element('path', { 'class': edge.hitClass || prefix + '-edge-hit', 'data-edge-id': edge.id, d: edge.path,
+            tabindex: 0, role: 'button', 'aria-label': edge.ariaLabel, 'aria-description': edge.ariaDescription });
         var title = element('title'); title.textContent = edge.tooltip || ''; hit.appendChild(title);
         activate(hit, function () { if (callbacks.select) callbacks.select(edge.id); });
         group.appendChild(path); group.appendChild(hit);

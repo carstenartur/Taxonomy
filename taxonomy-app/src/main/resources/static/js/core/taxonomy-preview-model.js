@@ -46,18 +46,68 @@
                 ? node.nameDe || node.nameEn : node.nameEn || node.nameDe) || node.code,
             localMatchScore: numeric(node.score, 100), assessedRelevance: null, assessmentLabel: null,
             assessmentState: 'UNREVIEWED', retrievalMethod: snapshot.method,
+            ...(Number.isInteger(node.searchRank) && node.searchRank > 0 ? {searchRank: node.searchRank} : {}),
             matchedTerms: [...(sharedTerms.get(node.code) || [])], fragmentSources: fragmentSources.get(node.code) || [], ...(node.catalogueOrigin ? {catalogueOrigin: node.catalogueOrigin} : {}),
             ...(node.catalogueTerm ? {catalogueTerm: node.catalogueTerm} : {}),
             ...(node.responsibility ? {responsibility:node.responsibility} : {}),
-            retrievalProvenance: node.retrievalProvenance || 'DIRECT', sourceOrder: node.sourceOrder
+            retrievalProvenance: node.retrievalProvenance || (node.score != null ? 'DIRECT' : null), sourceOrder: node.sourceOrder
         }));
         const candidates = new Set(includedElements.map(node => node.nodeCode));
         const admitted = edge => candidates.has(edge.sourceCode) && candidates.has(edge.targetCode) && edge.relationType;
         const relationships = (snapshot.relationships || []).filter(admitted);
         const hypotheses = (snapshot.preparedFocus?.hypotheses || []).filter(admitted);
+        return freeze({...snapshot, nodes, relationships,
+            associations,
+            preparedFocus: snapshot.preparedFocus ? {...snapshot.preparedFocus, hypotheses} : null,
+            sourceKey: options.sourceKey, textVersion: options.textVersion,
+            includedElements, includedRelationships: groupRelationships(relationships, hypotheses, candidates)});
+    }
+
+    // Keep rank separate from percentages. A hit stays direct even when it is also
+    // another hit's neighbour. Only the original search rows can anchor a lookup.
+    function fromRankedHits(hits, relationships, catalogue, options) {
+        const nodes = new Map();
+        hits.forEach((hit, index) => {
+            if (!hit.code || nodes.has(hit.code)) return;
+            nodes.set(hit.code, {code:hit.code, nameEn:hit.nameEn || hit.name, nameDe:hit.nameDe,
+                taxonomyRoot:hit.taxonomyRoot, architectureCandidate:true, retrievalProvenance:'DIRECT',
+                searchRank:index + 1, sourceOrder:index});
+        });
+        function addNeighbor(code, name) {
+            if (!nodes.has(code)) nodes.set(code, {code, nameEn:name, architectureCandidate:true,
+                retrievalProvenance:'RECORDED_RELATION', sourceOrder:hits.length + nodes.size});
+        }
+        for (const edge of relationships) {
+            addNeighbor(edge.sourceCode, edge.sourceName);
+            addNeighbor(edge.targetCode, edge.targetName);
+        }
+        // The relation DTO has English display names only. Resolve translated
+        // titles and layers from the browser's existing reference catalogue.
+        function localize(entries) {
+            for (const entry of entries || []) {
+                const node = nodes.get(entry.code);
+                if (node) {
+                    node.taxonomyRoot ||= entry.taxonomyRoot;
+                    node.nameDe ||= entry.nameDe;
+                    node.nameEn ||= entry.nameEn || entry.name;
+                }
+                if (entry.children) localize(entry.children);
+            }
+        }
+        if (relationships.length) localize(catalogue);
+        return create({method:'CATALOGUE_HYBRID', nodes:[...nodes.values()], relationships}, options);
+    }
+
+    function edgeKey(edge) {
+        return JSON.stringify([edge.sourceCode, edge.targetCode, edge.relationType, edge.bidirectional === true]);
+    }
+
+    // Every snapshot replaces the previous review. Catalogue and prepared evidence retain
+    // their identity, even when the same directed edge later acquires requirement evidence.
+    function groupRelationships(relationships, hypotheses, candidates, findings, provisional) {
         const edges = new Map();
         function include(edge, kind) {
-            const key = JSON.stringify([edge.sourceCode, edge.targetCode, edge.relationType, edge.bidirectional === true]);
+            const key = edgeKey(edge);
             if (!edges.has(key)) edges.set(key, {
                 id: 'preview-' + encodeURIComponent(key), sourceCode: edge.sourceCode, targetCode: edge.targetCode,
                 relationType: edge.relationType, bidirectional: edge.bidirectional === true, previewEvidence: []
@@ -66,18 +116,71 @@
         }
         relationships.forEach(edge => include(edge, 'RECORDED'));
         hypotheses.forEach(edge => include(edge, 'PREPARED'));
-        return freeze({...snapshot, nodes, relationships,
-            associations,
-            preparedFocus: snapshot.preparedFocus ? {...snapshot.preparedFocus, hypotheses} : null,
-            sourceKey: options.sourceKey, textVersion: options.textVersion,
-            includedElements, includedRelationships: [...edges.values()]});
+        for (const edge of Array.isArray(findings) ? findings : []) {
+            const part = edge?.contribution, proof = edge?.evidence;
+            const source = part?.source?.id, target = edge?.target?.id;
+            if (proof?.outcome !== 'VERIFIED' || proof.targetId !== target || !edge.type
+                || !['INCOMING','OUTGOING'].includes(edge.direction) || source === target
+                || !candidates.has(source) || !candidates.has(target)) continue;
+            const incoming = edge.direction === 'INCOMING';
+            const preparedEvidence = catalogueGuards(proof, incoming ? target : source, incoming ? source : target, edge.type);
+            const conditions = [...new Set([part.condition, proof.condition, ...preparedEvidence.flatMap(item => item.hypothesis.conditions)]
+                .filter(value => typeof value === 'string' && value.trim()))];
+            include({sourceCode:incoming ? target : source, targetCode:incoming ? source : target,
+                relationType:edge.type, status:proof.outcome, provisional:provisional === true,
+                reviewedSource:source, reviewedTarget:target, sourceContribution:part.text, sourceQuote:part.quote, sourceCondition:part.condition,
+                rationale:proof.rationale, contribution:proof.contribution, quote:proof.quote, necessity:proof.necessity,
+                condition:proof.condition, conditions, preparedEvidence, alternativeGroup:proof.alternativeGroup}, 'REVIEWED');
+        }
+        return [...edges.values()];
+    }
+
+    // Final reports include the original endpoints. Compact progress carries the already
+    // validated checks without the catalogue document. Never freeze or modify the report itself.
+    function catalogueGuards(proof, source, target, type) {
+        if (!Array.isArray(proof.preparedEvidence)) return [];
+        const guards = [];
+        for (const origin of proof.preparedEvidence) {
+            const h = origin?.hypothesis;
+            if (!h || !Array.isArray(h.conditions) || !Array.isArray(origin.applicability)
+                    || h.sourceCode != null && h.sourceCode !== source || h.targetCode != null && h.targetCode !== target
+                    || h.relationType != null && h.relationType !== type) continue;
+            const {id, preparationId, rationale, conditions, english} = h;
+            guards.push(copy({hypothesis:{id, preparationId, rationale, conditions, english}, applicability:origin.applicability}));
+        }
+        return guards;
+    }
+
+    function preparedRows(entry, t) {
+        const rows = [];
+        function add(label, text) {
+            if (typeof text === 'string' && text.trim()) rows.push([t('workbench.ui.detail.' + label), text]);
+        }
+        for (const {hypothesis, applicability} of entry.preparedEvidence || []) {
+            const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
+            add('catalogueHypothesis', hypothesis.id);
+            add('preparation', hypothesis.preparationId);
+            add('reason', content.rationale);
+            for (const [index, condition] of content.conditions.entries()) {
+                add('catalogueCondition', condition);
+                const check = applicability.find(item => item?.conditionIndex === index);
+                if (check?.disposition) add('conditionStatus', t('ui.enum.' + check.disposition));
+                add('evidence', check?.requirementQuote);
+                add('reason', check?.rationale);
+            }
+        }
+        return rows;
     }
 
     const assessmentStates = new Set(['UNREVIEWED','QUESTIONED','SUPPORTED','REJECTED','ASSESSED']);
-    function withAssessments(model, assessments) {
-        return freeze({...model, includedElements: model.includedElements.map(node => {
+    function withAssessments(model, assessments, findings, provisional = false) {
+        const candidates = new Set(model.includedElements.map(node => node.nodeCode));
+        const includedRelationships = groupRelationships(model.relationships, model.preparedFocus?.hypotheses || [],
+            candidates, findings, provisional);
+        return freeze({...model, includedRelationships, includedElements: model.includedElements.map(node => {
             const assessment = Object.hasOwn(assessments, node.nodeCode) ? assessments[node.nodeCode] : null;
             return {...node, assessmentLabel: assessment?.label || null,
+                reviewProvisional: provisional && Boolean(assessment) && assessment.state !== 'UNREVIEWED',
                 reviewReason: assessment?.reason || '', reviewQuestion: assessment?.question || '',
                 reviewContributions: copy(assessment?.contributions || []),
                 assessmentState: !assessment ? 'UNREVIEWED' : assessmentStates.has(assessment.state) ? assessment.state : 'UNKNOWN',
@@ -119,10 +222,18 @@
         return {kind:reviewed.length ? 'contributions' : 'local', shares:branchShares(model.nodes, weights)};
     }
 
+    // A hit stays direct when a relationship also points to it. A missing score is not a classification.
+    function hitKind(node) {
+        const origin = node.retrievalProvenance;
+        if (origin === 'DIRECT' || !origin && (node.score != null || node.localMatchScore != null)) return 'direct';
+        if (['PREPARED_RELATION', 'RECORDED_RELATION', 'ARCHITECTURE_FRAGMENT'].includes(origin)) return 'indirect';
+        return null;
+    }
+
     // Labels identify the provenance of each original statement, even for a scoreless or negative review.
     function reasonRows(node, translate) {
         const method = {CATALOGUE_LEXICAL:'lexical', CATALOGUE_ONNX:'semantic', CATALOGUE_HYBRID:'hybrid'}[node.retrievalMethod];
-        const origin = {ARCHITECTURE_FRAGMENT:'fragment', PREPARED_RELATION:'prepared', ANCESTOR:'ancestor'}[node.retrievalProvenance];
+        const origin = {ARCHITECTURE_FRAGMENT:'fragment', PREPARED_RELATION:'prepared', RECORDED_RELATION:'recorded', ANCESTOR:'ancestor'}[node.retrievalProvenance];
         const rows = [[translate('reason.origin'), translate('reason.' + (origin || method || 'catalogue'))]];
         function add(key, value) {
             if (typeof value === 'string' && value.trim()) rows.push([translate(key), value]);
@@ -160,20 +271,26 @@
         const edges = model.includedRelationships;
         const conditional = new Set(edges.filter(edge => conditionState(edge) === 'CONDITIONAL').map(edge => edge.id));
         const endpoints = new Set(edges.filter(edge => conditional.has(edge.id)).flatMap(edge => [edge.sourceCode,edge.targetCode]));
-        const identity = edge => JSON.stringify([edge.sourceCode,edge.targetCode,edge.relationType,edge.bidirectional === true]);
         const fragments = id === 'fragments' ? (model.architectureFragments || []).filter(f => f.status === 'SUGGESTED') : [];
         const fragmentCodes = new Set(fragments.flatMap(f => f.candidates.map(c => c.code)));
-        const fragmentEdges = new Set(fragments.flatMap(f => f.recordedRelationships.map(identity)));
+        const fragmentEdges = new Set(fragments.flatMap(f => (f.recordedRelationships || []).map(edgeKey)));
         const elements = model.includedElements.filter(node => id === 'overview'
             || id === 'open' && ['UNREVIEWED','QUESTIONED'].includes(node.assessmentState)
             || id === 'conditions' && endpoints.has(node.nodeCode)
             || id === 'fragments' && fragmentCodes.has(node.nodeCode));
         const codes = new Set(elements.map(node => node.nodeCode));
         const includedRelationships = edges.filter(edge => codes.has(edge.sourceCode) && codes.has(edge.targetCode)
-            && (id !== 'conditions' || conditional.has(edge.id)) && (id !== 'fragments' || fragmentEdges.has(identity(edge))))
-            .map(edge => id === 'fragments' ? {...edge, previewEvidence:edge.previewEvidence.filter(item => item.kind === 'RECORDED')} : edge);
-        const admittedEdges = new Set(includedRelationships.map(identity));
-        const admittedEdge = edge => admittedEdges.has(identity(edge));
+            && (id !== 'conditions' || conditional.has(edge.id)))
+            .map(edge => {
+                if (id !== 'fragments') return edge;
+                // Keep checks between visible roles, but do not import unrelated catalogue
+                // links or prepared hypotheses that happen to have the same endpoints.
+                const recorded = fragmentEdges.has(edgeKey(edge));
+                return {...edge, previewEvidence:edge.previewEvidence.filter(item =>
+                    item.kind === 'REVIEWED' || recorded && item.kind === 'RECORDED')};
+            }).filter(edge => edge.previewEvidence.length);
+        const admittedEdges = new Set(includedRelationships.map(edgeKey));
+        const admittedEdge = edge => admittedEdges.has(edgeKey(edge));
         const paths = new Set(codes), byCode = new Map(model.nodes.map(node => [node.code,node]));
         for (const code of codes) {
             const visited = new Set([code]);
@@ -186,7 +303,7 @@
             nodes: id === 'overview' ? model.nodes : model.nodes.filter(node => paths.has(node.code)).map(node =>
                 codes.has(node.code) ? node : {...node, architectureCandidate:false, score:null, perspectiveContext:true}),
             includedElements:elements, includedRelationships,
-            relationships:model.relationships.filter(admittedEdge),
+            relationships:model.relationships.filter(edge => admittedEdge(edge) && (id !== 'fragments' || fragmentEdges.has(edgeKey(edge)))),
             preparedFocus:model.preparedFocus ? {...model.preparedFocus,
                 hypotheses:id === 'fragments' ? [] : model.preparedFocus.hypotheses.filter(admittedEdge)} : null,
             associations:id === 'fragments' ? [] : id === 'overview' ? model.associations : model.associations.filter(pair => codes.has(pair.sourceCode) && codes.has(pair.targetCode)),
@@ -203,5 +320,5 @@
             ? 'analysis.preview.bundledSource' : 'analysis.preview.localSource';
     }
     window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, withExplanation, branchShares, previewShares,
-        perspective, formatLocalScore, reasonRows, preparedSourceKey});
+        perspective, formatLocalScore, hitKind, reasonRows, preparedSourceKey, preparedRows, fromRankedHits, edgeKey});
 }());

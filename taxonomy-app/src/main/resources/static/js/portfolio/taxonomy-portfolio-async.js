@@ -145,23 +145,32 @@
     installGuidedReviewHandlers();
     exposeJobRegistration();
     document.addEventListener('DOMContentLoaded', initializeEnhancements);
-    window.addEventListener('pagehide', stopJobPolling);
-    document.addEventListener('taxonomy:repository-context-changed', () => closeJobRecovery(false));
-    document.addEventListener('taxonomy-api-auth-failure', () => closeJobRecovery(false));
+    window.addEventListener('pagehide', () => clearJobs(true));
+    document.addEventListener('taxonomy:repository-context-changed', event => {
+        if (event.detail?.selectionChanged !== false) clearJobs(false);
+    });
+    document.addEventListener('taxonomy-api-auth-failure', () => {
+        clearJobs(true);
+        persistJobs();
+    });
     window.addEventListener('pageshow', function (event) {
         if (!event.persisted) return;
+        if (!pageActive) restoreJobs();
         pageActive = true;
         pollActiveJobs();
     });
 
-    function stopJobPolling() {
-        pageActive = false;
+    function clearJobs(deactivate) {
+        if (deactivate) pageActive = false;
         closeJobRecovery(false);
         jobPolls.forEach(function (poll) {
             if (poll.timer !== null) window.clearTimeout(poll.timer);
             if (poll.controller) poll.controller.abort();
         });
         jobPolls.clear();
+        jobs.clear();
+        continuationDecisions.clear();
+        renderJobs();
     }
 
     /**
@@ -472,7 +481,7 @@
     }
 
     function registerJob(url, job) {
-        if (!job || !job.id) return false;
+        if (!pageActive || !job || !job.id) return false;
         url = window.TaxonomyPortfolioApi.analysisJobUrl(url, job.projectId, job.id);
         if (!url) return false;
         const projectMatch = new URL(url).pathname.slice(applicationBasePath.length)
@@ -481,7 +490,7 @@
         jobs.set(url, {
             url: url,
             projectId: projectMatch ? Number(projectMatch[1]) : existing.projectId || null,
-            createdAt: existing.createdAt || Date.now(),
+            createdAt: Date.parse(job.createdAt) || existing.createdAt || Date.now(),
             updatedAt: Date.now(),
             expanded: existing.expanded || false,
             job: job
@@ -495,24 +504,30 @@
 
     function restoreJobs() {
         try {
-            const stored = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+            const raw = window.localStorage.getItem(storageKey);
+            if (!raw) return;
+            window.localStorage.removeItem(storageKey);
+            const stored = JSON.parse(raw);
             if (!Array.isArray(stored)) return;
-            stored.forEach(function (entry) {
-                if (!entry || !entry.job || !entry.job.id) return;
+            window.TaxonomyPortfolioApi.legacyAnalysisJobReferences(stored).forEach(function (entry) {
+                if (!['PENDING', 'RUNNING'].includes(entry.job.status)) return;
                 const url = window.TaxonomyPortfolioApi.analysisJobUrl(entry.url, entry.job.projectId, entry.job.id);
                 if (!url) return;
                 const projectId = Number(new URL(url).pathname.slice(applicationBasePath.length)
                     .match(/^\/api\/projects\/(\d+)\/analysis-jobs\//)[1]);
-                jobs.set(url, Object.assign({}, entry, { url: url, projectId: projectId }));
+                // Never render persisted values, even when the location looks valid.
+                jobs.set(url, {url, projectId, job: entry.job, awaitingVerification: true});
             });
         } catch (error) {
-            window.localStorage.removeItem(storageKey);
+            // Server discovery also works with unavailable or malformed browser storage.
         }
     }
 
     function persistJobs() {
         try {
-            window.localStorage.setItem(storageKey, JSON.stringify(Array.from(jobs.values())));
+            const references = window.TaxonomyPortfolioApi.legacyAnalysisJobReferences(Array.from(jobs.values()));
+            if (references.length) window.localStorage.setItem(storageKey, JSON.stringify(references));
+            else window.localStorage.removeItem(storageKey);
         } catch (error) {
             // Storage availability must not prevent analysis.
         }
@@ -520,7 +535,8 @@
 
     function trimHistory() {
         const ordered = Array.from(jobs.values()).sort(function (left, right) {
-            return right.updatedAt - left.updatedAt;
+            return (Date.parse(right.job.completedAt) || right.updatedAt)
+                - (Date.parse(left.job.completedAt) || left.updatedAt);
         });
         const retained = new Set(window.TaxonomyPortfolioApi.retainedAnalysisJobs(ordered, entry => entry.job));
         ordered.forEach(function (entry) { if (!retained.has(entry)) jobs.delete(entry.url); });
@@ -557,6 +573,16 @@
                         || !window.TaxonomyPortfolioApi.analysisJobUrl(url, nextJob.projectId, nextJob.id)) {
                     throw new Error(m('jobResponseInvalid'));
                 }
+                // A legacy hint cannot introduce account-owned jobs from another
+                // login or source. Discover those only in the current server scope.
+                if (current.awaitingVerification && nextJob.requestedBy) {
+                    jobs.delete(url);
+                    retryDelay = null;
+                    persistJobs();
+                    return;
+                }
+                delete current.awaitingVerification;
+                current.createdAt = Date.parse(nextJob.createdAt) || current.createdAt || Date.now();
                 const previousStatus = current.job.status;
                 current.job = nextJob;
                 delete current.lastPollError;
@@ -576,6 +602,13 @@
                     return;
                 }
                 if (!stillCurrent()) return;
+                if ([401, 403, 404].includes(error?.status)) {
+                    jobs.delete(url);
+                    retryDelay = null;
+                    persistJobs();
+                    renderJobs();
+                    return;
+                }
                 current.lastPollError = String(error && error.message || error);
                 current.updatedAt = Date.now();
                 persistJobs();
@@ -609,7 +642,7 @@
         });
         const filter = document.getElementById('portfolioJobFilter');
         const selectedStatus = filter ? filter.value : '';
-        const allEntries = Array.from(jobs.values());
+        const allEntries = Array.from(jobs.values()).filter(entry => !entry.awaitingVerification);
         const emptyHistory = allEntries.length === 0;
         document.getElementById('portfolioJobCenter').classList.toggle('portfolio-job-center-empty', emptyHistory);
         document.getElementById('portfolioJobCenterHelp').classList.toggle('d-none', emptyHistory);
@@ -1036,7 +1069,7 @@
         const info = document.getElementById('portfolioInfo');
         if (!info) return;
         const active = Array.from(jobs.values()).some(function (entry) {
-            return !terminalStatuses.has(entry.job.status);
+            return !entry.awaitingVerification && !terminalStatuses.has(entry.job.status);
         });
         if (active && /(?:finished|abgeschlossen).*0/i.test(info.textContent || '')) {
             info.textContent = m('analysisStarted');

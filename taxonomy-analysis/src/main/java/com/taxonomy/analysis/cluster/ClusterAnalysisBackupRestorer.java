@@ -88,7 +88,8 @@ public final class ClusterAnalysisBackupRestorer {
                 var progress = ClusterAnalysisProgress.read(work.progressJson(), json);
                 if (progress != null) restored.progressJson = json.writeValueAsString(new ClusterAnalysisProgress.Worker(
                         UUID.randomUUID().toString(), progress.delivery(), progress.revision(), progress.phase(), progress.node(),
-                        progress.scores(), progress.relations(), progress.nodeAssessments(), progress.functionalDesign()));
+                        progress.scores(), progress.relations() == null ? null : progress.relations().withReview(null),
+                        progress.nodeAssessments(), progress.functionalDesign()));
                 if (task.taskType() == AnalysisTaskType.RELATION_ANALYSIS) {
                     if (work.inputJson() != null) {
                         restored.inputJson = json.writeValueAsString(remapGrant(read(work.inputJson(), RelationSearchDistribution.Work.class), run.id));

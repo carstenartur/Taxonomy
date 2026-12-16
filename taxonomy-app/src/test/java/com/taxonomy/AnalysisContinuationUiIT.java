@@ -210,10 +210,12 @@ class AnalysisContinuationUiIT {
                 window.TaxonomyAnalysisProgress={start:()=>({acceptsResult:()=>true,finish:()=>{}})};
                 window.fixtureFollowups=0;window.TaxonomyAnalysis={runCopilotFlow:async()=>{window.fixtureFollowups++;},renderPartialCopilot:()=>{}};
                 </script><script src="/js/api/taxonomy-api-client.js"></script><script src="/js/api/analysis-api.js"></script>
-                <script src="/js/api/analysis-session-api.js"></script><script src="/scoring.js"></script>
-                <script src="/viewport.js"></script><script src="/recovery.js"></script>%s%s
+                <script src="/js/api/analysis-session-api.js"></script>
+                <script src="/js/core/taxonomy-score-state.js"></script>%s
+                <script src="/js/core/taxonomy-recovery-viewport.js"></script>%s%s%s
                 </body></html>
-                """.formatted(language, control.group(), language, language, extensionScript, scopeControls)); return;
+                """.formatted(language, control.group(), language, language,
+                        AnalysisScriptFixture.scoring(template), AnalysisScriptFixture.recovery(), extensionScript, scopeControls)); return;
         }
         if (path.equals("/fixture")) {
             String language = exchange.getRequestURI().getQuery().endsWith("en") ? "en" : "de";
@@ -227,16 +229,15 @@ class AnalysisContinuationUiIT {
                 window.TaxonomyAnalysisScope={restrictsGlobalAnalysis:()=>true};window.TaxonomyAnalysis={renderPartialCopilot:()=>{}};
                 window.TaxonomyAnalysisSessionApi={request:async(url,options)=>fetch(url,options)};
                 window.TaxonomyScoring={runAnalysis:({continuation})=>fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(continuation)}).then(r=>r.json())};
-                </script><script src="/viewport.js"></script><script src="/recovery.js"></script><script>TaxonomyAnalysisRecovery.open();</script></body></html>
-                """.formatted(ID, ID, KEY, language)); return;
+                </script><script src="/js/core/taxonomy-score-state.js"></script>
+                <script src="/js/core/taxonomy-recovery-viewport.js"></script>%s
+                <script>TaxonomyAnalysisRecovery.open();</script></body></html>
+                """.formatted(ID, ID, KEY, language, AnalysisScriptFixture.recovery())); return;
         }
         if (path.equals("/recovery.css")) {
             send(exchange, "text/css", new ClassPathResource("static/css/taxonomy-analysis-recovery.css").getContentAsString(StandardCharsets.UTF_8)); return;
         }
         String script = path.startsWith("/js/") ? "static" + path
-                : path.equals("/viewport.js") ? "static/js/core/taxonomy-recovery-viewport.js"
-                : path.equals("/recovery.js") ? "static/js/core/taxonomy-analysis-recovery.js"
-                : path.equals("/scoring.js") ? "static/js/core/taxonomy-scoring.js"
                 : path.equals("/extension.js") ? "static/js/core/taxonomy-relations-extension.js" : null;
         if (script != null) { send(exchange, "application/javascript", new ClassPathResource(script).getContentAsString(StandardCharsets.UTF_8)); return; }
         if (path.equals("/api/analyze") && exchange.getRequestMethod().equals("POST")) {

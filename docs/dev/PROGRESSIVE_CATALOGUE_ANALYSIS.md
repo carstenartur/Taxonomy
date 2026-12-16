@@ -6,7 +6,7 @@ Administrators can also [prepare additional evidence-backed catalogue relationsh
 
 ## Using the preview
 
-Enable **Live preview while typing** below the primary analysis commands in the Analyze page, select the required sub-taxonomies, and enter the requirement. Opening **Preview changes to the requirement** enables the same mode; closing it or switching the control off stops the preview. The mode is off by default.
+Enable **Live preview while typing** below the primary analysis commands in the Analyze page, select the required sub-taxonomies, and enter the requirement. Opening **Live architecture** enables the same mode; closing it or switching the control off stops the preview. The mode is off by default.
 
 Choose **Tree**, **Graph** or **Layers** to inspect the same provisional model. Graph is the initial view; Layers remains available if the diagram runtime is unavailable. Switching views does not issue another analysis request. Tree includes unscored ancestor paths. Graph and Layers contain substantive component candidates; the graph shows recorded and prepared typed relationships between those candidates.
 
@@ -20,7 +20,7 @@ An immutable, source-bound projection drives all three views. Hidden graph updat
 
 Typing uses the local catalogue preview and does not invoke a generative model. Its response time still depends on source readiness, optional embedding inference and transport. Opening an empty preview starts preparation before the first requirement is submitted.
 
-Select a generative provider for **Run detailed analysis for this version**. The optional **Automatically refine after a pause** control is unchecked by default. When enabled, it waits 1.5 seconds after a successful current preview and checks provider availability before starting. An embedding-only `LOCAL_ONNX` provider cannot perform this review. A configured vLLM endpoint can use the existing `CUSTOM_OPENAI` transport.
+Select a generative provider for **Refine architecture**. The optional **Automatically refine after a pause** control is unchecked by default. When enabled, it waits 1.5 seconds after a successful current preview and checks provider availability before starting. An embedding-only `LOCAL_ONNX` provider cannot perform this review. A configured vLLM endpoint can use the existing `CUSTOM_OPENAI` transport.
 
 Changing text or selection invalidates the preview-owned operation. An unchanged generated candidate result can be replaced by a later opted-in review; manually edited scores, reasons, and node assessments remain protected. Imported results without a matching saved execution do not authorize replacement.
 
@@ -69,6 +69,69 @@ Historical detailed results use policy `candidate-review-v1`:
 `TAXONOMIES_ONLY` reviews source contributions without scheduling relationship-target work. `FULL` routes the admitted substantive target candidates through the existing relationship proposal and verification protocol. Selected-root limits apply to result trees, target grants, cancellation, and resumed results. Changing the root selection requires a new candidate review. An explicit source-only to FULL extension retains settled contributions and only reoffers the unresolved original subset.
 
 The existing distributed machinery still persists prerequisite root tasks, but candidate mode avoids provider calls for hierarchical scoring. Existing cancellation, prompt budgets, checkpoint validation, and provider concurrency controls remain in force.
+
+## Live review evidence and hybrid search
+
+The operation monitor can carry a display-only `relationProgress.review` for the admitted candidate review. It contains source assessments and verified directed findings. It omits whole entries beyond 32 KiB per section and sets `truncated`. The current operation owns this projection. A final report replaces the interim evidence and can contain additional findings. The UI intersects both endpoints with the visible candidates. Incoming findings reverse the graph direction while keeping evidence bound to its original participant. The preview does not save these intermediate changes.
+
+Hybrid search keeps the original rank when another hit also points to a direct hit. The shared `RelationNeighborhood` contract accepts one to five search hits and returns at most 256 links. It reads one extra record to flag truncation. An unavailable or inconsistent source clears indirect hits.
+
+- `GET /api/relations/neighbors` checks the Git branch before and after the read. An aggregate validates the checkpoint count and row integrity across the branch. Only the selected neighbourhood is materialized in Java. All subsequent requests pin the first verified commit.
+- `GET /api/relations/workspace-neighbors` takes the exact semantic revision. It uses the admission path, retained catalogue, project overrides and profile restrictions of the live preview. Batches must agree on the repository, workspace, branch, revision, model hash and catalogue. A shared Git parent alone cannot identify a draft.
+
+The inspector uses the same indexed catalogue conditions and applicability records in interim and completed reviews. Keep both language variants in the same order. A relationship may qualify for the conditions view through these records alone. The 32 KiB relationship budget includes the checks, references and quotes.
+
+### Extending assessment and recovery
+
+Keep the existing public entry points for page actions. They compose the following components in `taxonomy-app/src/main/resources/static/js/core`. Choose the component that owns the change.
+
+| Change | Owner | Invariant |
+| --- | --- | --- |
+| Calculate relevance, combine a batch or replace an assessment | `taxonomy-score-state.js` | Each instance works on its supplied state without the DOM. Validate the entire batch, including derived product scores, before changing evidence. |
+| Start, resume or replace an operation | `taxonomy-analysis-execution.js` | Validate the saved input and source before switching observers. Late responses cannot update the new selection. |
+| Present an interim or final assessment | `taxonomy-analysis-result.js`, `taxonomy-score-view.js`, `taxonomy-analysis-log.js` | New and reattached runs share the same progress projection. Only a final response updates the accepted assessment. |
+| Add a display for assessed relationships | `taxonomy-assessment-view.js`, `taxonomy-assessment-reports.js`, `taxonomy-assessment-relations.js` | Bind commands and report visibility to the target draft. Clearing a report in one view leaves its source and other views intact. |
+| Change live review behavior | `taxonomy-preview-query.js`, `taxonomy-preview-review.js`, `taxonomy-preview-refinement.js` | Keep catalogue identity, provisional decisions and scheduling separate from the preview view and workspace adapter. |
+| Change progress or reconnection | `taxonomy-progress-*.js`, `taxonomy-recovery-*.js` | Detaching an observer ends its local reads. Only explicit cancellation asks the server to stop work. Adoption checks the workspace, source and local edits before using the shared score state. |
+
+To test scoring without a page, instantiate `TaxonomyScoreState.create(state)` with a catalogue in `state.taxonomyData`. Use `begin()` for a new operation. For a continuation, keep the source and pass `true` as the second argument to `projectProgress(snapshot, accumulate)`. A complete snapshot also invalidates scores that disappeared. Apply the server result through `acceptResult(result, request)` after the caller validates ownership. The same transition is used for journal retrieval.
+
+The page loads score state before starting the asynchronous session loader. The loader can fetch progress and recovery helpers concurrently while preserving execution order. Update the script groups in `.github/scripts/analysis-module-fixture.mjs` when adding a dependency. Run the following checks from the repository root.
+
+```sh
+node --test .github/scripts/analysis-session-startup.test.mjs .github/scripts/product-score-streaming.test.mjs \
+  .github/scripts/analysis-cluster-recovery.test.mjs .github/scripts/analysis-recovery.test.mjs \
+  .github/scripts/analysis-live-progress.test.mjs taxonomy-app/src/test/js/ux-state-recovery.cjs
+```
+
+### Extending a graph view
+
+Use `TaxonomyPreviewModel.create` for catalogue candidates or `fromRankedHits` for a search list. Each returns immutable elements and directed relationships. Use `edgeKey` for deduplication and `hitKind` for classification. The latter distinguishes a scoreless direct hit from a neighbour.
+
+The built-in profiles are `live`, `hybrid`, `analysis` and `explorer`. For another candidate source, pass a profile created by `TaxonomyImpactMap.candidateProfile`. This example displays a reference code as an additional reason.
+
+```javascript
+const profile = TaxonomyImpactMap.candidateProfile({
+    reasons: node => [[referenceLabel, node.id]]
+});
+const view = TaxonomyArchitecturePreview.graph(host, {profile});
+view.present(model, {sourceKey: revisionKey, fitIfUnchanged: true});
+```
+
+Keep the same view while results arrive. A change to the source key resets the camera and selection. Call `view.destroy()` when leaving the surface. The shared `fragments` view accepts a target and an optional source-selection callback so that read-only pages can render the same workflow evidence.
+
+### Reusing the view outside the analysis panel
+
+Choose the smallest part that meets the caller’s needs. The two data modules can run without a document, D3 or an active analysis session.
+
+| Input | Reusable API | Responsibility |
+|---|---|---|
+| Saved architecture | `TaxonomyArchitectureProjection.projectArchitecture(view, options)` | Project the visible elements, directed links, anchors and layers. Use `hotspots` and `swimlanes` on this projection for extra detail. An absent score stays unknown and a recorded zero stays visible. |
+| Graph data | `TaxonomyImpactMapModel.create({translate, hitKind, responsibleUnit})` | Select `candidate`, `analysis` or `explorer`. Call the adapter’s `project` for both initial data and updates. A diagram owns its layout slots. |
+| Grouped preview link | `TaxonomyRelationshipEvidence.create(translate)` | Use `summary(edge)` for a short hint and `render(parent, edge)` for the full evidence. |
+| List of preview links | `TaxonomyRelationshipEvidence.disclosures(host, {translate, label, include})` | Call `present(view)` on each snapshot. A directed link keeps its disclosure and keyboard focus while the content changes. A different source or text version resets the list. Call `clear()` on teardown. |
+
+Keep a single grouped edge per direction and relation type. A reverse finding must produce its own row. The text view keeps hypotheses with no recorded or reviewed link in the dedicated preparation section, where readers can request project review. The browser fixtures use the same script order as the application and exercise the text view without the diagram scripts.
 
 ## Recorded relationships and limits
 

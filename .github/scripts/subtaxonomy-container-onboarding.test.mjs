@@ -1,3 +1,4 @@
+import { recoverySource } from './analysis-recovery-modules.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -7,7 +8,6 @@ const sourceRoot = '../../taxonomy-app/src/main/resources/static/js/';
 const utilsSource = readFileSync(new URL(sourceRoot + 'shared/taxonomy-utils.js', import.meta.url), 'utf8');
 const onboardingSource = readFileSync(new URL(sourceRoot + 'shared/taxonomy-onboarding.js', import.meta.url), 'utf8');
 const candidateEvidenceSource = readFileSync(new URL(sourceRoot + 'portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
-const recoverySource = readFileSync(new URL(sourceRoot + 'core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
 
 function freeze(value) {
     if (value && typeof value === 'object') {

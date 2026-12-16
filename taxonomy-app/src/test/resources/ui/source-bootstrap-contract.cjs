@@ -717,6 +717,7 @@ async function snapshot(mode) {
         const query = app.document.querySelector;
         app.document.querySelector = selector => selector === 'script[data-taxonomy-analysis-session]'
             ? app.document.head.children.find(script => script.dataset.taxonomyAnalysisSession) || null : query(selector);
+        app.load('core/taxonomy-score-state.js');
         app.load('core/taxonomy-state.js');
         loader = app.document.querySelector('script[data-taxonomy-analysis-session]');
         assert.ok(loader, 'The real state bootstrap injected the asynchronous session loader');

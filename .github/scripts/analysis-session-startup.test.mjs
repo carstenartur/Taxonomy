@@ -1,3 +1,6 @@
+import {
+  previewModules, progressModules, readAnalysisModules, recoveryModules, runAnalysisModules, scoringModules
+} from './analysis-module-fixture.mjs';
 import test, {afterEach} from 'node:test';
 import canonicalFixture from './canonical-api-fixture.cjs';
 afterEach(() => canonicalFixture.dispose());
@@ -318,6 +321,39 @@ function loaderHarness() {
   vm.runInNewContext(loaderSource, { window, document });
   return { window, scripts };
 }
+test('page and session loader provide each analysis dependency once and in fixture order', async () => {
+  const template = await readFile(new URL('../../taxonomy-app/src/main/resources/templates/index.html', import.meta.url), 'utf8');
+  const page = Array.from(template.matchAll(/<script\b[^>]*th:src="@\{\/js\/([^}]+)\}"/g), match => match[1]);
+  const {scripts} = loaderHarness();
+  for (const script of scripts) script.dispatchEvent(new Event('load'));
+
+  // With a warm cache, the session started by taxonomy-state can finish before the next page script.
+  const start = page.indexOf('core/taxonomy-state.js');
+  assert.ok(start >= 0);
+  page.splice(start + 1, 0, ...scripts.map(script => script.src.replace(/^\/js\//, '')));
+  for (const modules of [scoringModules, progressModules, recoveryModules, previewModules]) {
+    assert.deepEqual(page.filter(path => modules.includes(path)), modules);
+  }
+});
+test('preload hints share script URLs under a base path and never execute a module early', () => {
+  const hints = [], scripts = [];
+  const window = {HTMLLinkElement:class {}, TaxonomyI18n:{resolveUrl:path => '/base' + path}};
+  const document = {
+    createElement(tag) {
+      return tag === 'link' ? {relList:{supports:rel => rel === 'preload'}} : Object.assign(new EventTarget(), {dataset:{}});
+    },
+    head:{appendChild(node) { (node.rel === 'preload' ? hints : scripts).push(node); }}
+  };
+  vm.runInNewContext(loaderSource, {window, document});
+  assert.equal(scripts.length, 1, 'only the first dependency may execute');
+  for (const node of scripts) node.dispatchEvent(new Event('load'));
+  const urls = scripts.map(script => script.src);
+  for (const path of [...progressModules, ...recoveryModules].filter(path => /taxonomy-(progress|recovery)-/.test(path))) {
+    assert.equal(hints.filter(link => link.as === 'script' && link.href === '/base/js/' + path).length, 1);
+  }
+  assert.ok(hints.every(link => urls.includes(link.href)));
+});
+
 test('ordered loader readiness includes the last module asynchronous initialization', async () => {
   const h = loaderHarness(), initialization = deferred();
   assert.equal(typeof h.window.TaxonomyAnalysisSessionReady?.then, 'function');
@@ -824,7 +860,7 @@ for (const unavailable of [false, true]) test(`real session admission waits for 
   const browse = await readFile(new URL(`${sourceRoot}taxonomy-browse.js`, import.meta.url), 'utf8');
   vm.runInContext(browse.slice(browse.indexOf('    function showStatus('), browse.indexOf('    function clearStatus('))
     + '\nwindow.TaxonomyBrowse.showStatus = showStatus;', sandbox);
-  vm.runInContext(await readFile(new URL(`${sourceRoot}taxonomy-scoring.js`, import.meta.url), 'utf8'), sandbox);
+  runAnalysisModules(readAnalysisModules(scoringModules), sandbox);
   assert.equal(await h.session.whenInitialized(), true);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.session.state().ready, false);

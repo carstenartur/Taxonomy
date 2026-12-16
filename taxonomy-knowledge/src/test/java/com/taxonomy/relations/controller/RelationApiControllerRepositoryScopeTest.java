@@ -5,6 +5,7 @@ import com.taxonomy.model.RelationType;
 import com.taxonomy.relations.service.RelationBranchProjectionReadinessService.ReadinessState;
 import com.taxonomy.relations.service.RelationProjectionReadService;
 import com.taxonomy.relations.service.RelationProjectionReadService.CountResult;
+import com.taxonomy.relations.service.RelationProjectionReadService.NeighborResult;
 import com.taxonomy.relations.service.RelationProjectionReadService.ReadModel;
 import com.taxonomy.relations.service.RelationProjectionReadService.ReadResult;
 import com.taxonomy.relations.service.RelationProjectionReadService.RelationProjectionUnavailableException;
@@ -35,6 +36,37 @@ class RelationApiControllerRepositoryScopeTest {
         workspaceResolver = mock(WorkspaceResolver.class);
         controller = new RelationApiController(
                 relationReadService, workspaceResolver);
+    }
+
+    @Test
+    void neighborsExposeTheSelectedProjectionAndRejectUnsafeOrInvalidRequests() {
+        var context = RepositoryContext.workspace("repo", "work", "draft", "alice");
+        var codes = List.of("CP", "BP");
+        String head = "a".repeat(40);
+        String old = "b".repeat(40);
+        var result = new NeighborResult(head, List.of(), false);
+        when(workspaceResolver.resolveUnambiguousRepositoryForRead()).thenReturn(context);
+        when(relationReadService.readNeighbors(context, codes, null)).thenReturn(result);
+        when(relationReadService.readNeighbors(context, codes, old)).thenThrow(
+                new RelationProjectionUnavailableException(context, ReadinessState.STALE, head, head, 0));
+        when(relationReadService.readNeighbors(context, codes, "bad")).thenThrow(new IllegalArgumentException());
+
+        var response = controller.getNeighbors(codes, null);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody()).isEqualTo(result);
+        var headers = response.getHeaders();
+        assertThat(headers.getFirst(RelationApiController.READ_MODEL_HEADER)).isEqualTo("PROJECTION");
+        assertThat(headers.getFirst(RelationApiController.PROJECTION_STATE_HEADER)).isEqualTo("READY");
+        assertThat(headers.getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+        assertThat(headers.getFirst("X-Taxonomy-Repository")).isEqualTo("repo");
+        assertThat(headers.getFirst("X-Taxonomy-Workspace-Id")).isEqualTo("work");
+        assertThat(headers.getFirst("X-Taxonomy-Branch")).isEqualTo("draft");
+        assertThat(headers.getFirst("X-Taxonomy-Commit")).isEqualTo(head);
+        var stale = controller.getNeighbors(codes, old);
+        assertThat(stale.getStatusCode().value()).isEqualTo(409);
+        assertThat(stale.getBody()).isNull();
+        assertThat(stale.getHeaders().getFirst(RelationApiController.PROJECTION_STATE_HEADER)).isEqualTo("STALE");
+        assertThat(controller.getNeighbors(codes, "bad").getStatusCode().value()).isEqualTo(400);
     }
 
     @Test

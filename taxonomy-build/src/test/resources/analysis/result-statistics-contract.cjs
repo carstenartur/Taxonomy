@@ -69,7 +69,10 @@ function scoreUpdateRuntime() {
     const context = vm.createContext({window,document,queueMicrotask:task=>microtasks.push(task),
         TaxonomyI18n:{t:key=>key},TaxonomyUtils:{escapeHtml:value=>value}});
     vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
-    vm.runInContext(fs.readFileSync(process.argv[3], 'utf8'), context);
+    const {readAnalysisModules, scoringModules} = require(process.argv[3]);
+    for (const [filename, source] of readAnalysisModules(scoringModules)) {
+        vm.runInContext(source, context, {filename});
+    }
     function settle() { while(microtasks.length) microtasks.shift()(); }
     settle();
     return {state,scoring:window.TaxonomyScoring,settle,microtasks,

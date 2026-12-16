@@ -155,6 +155,21 @@
                         <p id="searchInputHelp" class="small text-body-secondary mb-2" role="status"
                            th:text="#{search.input.fulltext.help}">Enter keywords or a node code / prefix, e.g. time recording or BP-1000. Searches names, descriptions and identifiers.</p>
                         <div id="searchResultsArea" style="display:none; max-height:300px; overflow-y:auto;"></div>
+                        <dialog id="searchArchitectureDialog" class="rounded border bg-body text-body p-0" aria-labelledby="searchArchitectureTitle">
+                            <header class="sticky-top d-flex align-items-center gap-2 flex-wrap bg-body px-3 py-2 border-bottom">
+                                <h2 id="searchArchitectureTitle" class="h5 mb-0 me-auto" th:text="#{search.architecture.title}">Hybrid search architecture</h2>
+                                <button id="searchArchitectureMore" type="button" class="btn btn-sm btn-outline-primary" hidden
+                                        th:text="#{search.architecture.more}">Load more relationships</button>
+                                <form method="dialog" class="m-0">
+                                    <button type="submit" class="btn btn-sm btn-secondary" th:text="#{search.architecture.back}">Back to results</button>
+                                </form>
+                            </header>
+                            <div class="p-2">
+                                <p id="searchArchitectureQuery" class="small text-break mb-1"></p>
+                                <p id="searchArchitectureStatus" class="small text-break text-body-secondary mb-2" role="status"></p>
+                                <div id="searchArchitectureGraph"></div>
+                            </div>
+                        </dialog>
                     </div>
                 </details>
 
@@ -304,17 +319,25 @@
                                         aria-controls="analyzeBtn" th:text="#{analysis.preview.goToAnalysis}">Go to full analysis</button>
                             </div>
                             <div id="analysisPreviewResults" hidden>
-                                <div class="analysis-preview-views" role="group" th:attr="aria-label=#{analysis.preview.views}">
-                                    <button id="analysisPreviewTreeButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewTree" th:text="#{analysis.preview.treeView}">Tree</button>
-                                    <button id="analysisPreviewGraphButton" type="button" class="btn btn-sm btn-primary" aria-pressed="true" aria-controls="analysisPreviewGraph" th:text="#{analysis.preview.graphView}">Graph</button>
-                                    <button id="analysisPreviewLayersButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewComponents" th:text="#{analysis.preview.layersView}">Layers</button>
+                                <div class="analysis-preview-controls">
+                                    <div class="analysis-preview-views" role="group" th:attr="aria-label=#{analysis.preview.views}">
+                                        <button id="analysisPreviewTreeButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewTree" th:text="#{analysis.preview.treeView}">Tree</button>
+                                        <button id="analysisPreviewGraphButton" type="button" class="btn btn-sm btn-primary" aria-pressed="true" aria-controls="analysisPreviewGraph" th:text="#{analysis.preview.graphView}">Graph</button>
+                                        <button id="analysisPreviewLayersButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewComponents" th:text="#{analysis.preview.layersView}">Layers</button>
+                                    </div>
+                                    <button id="analysisPreviewRefine" type="button" class="btn btn-sm btn-primary" hidden disabled
+                                            aria-describedby="analysisPreviewRefinement" aria-controls="analysisPreviewGraph analysisPreviewTree analysisPreviewComponents"
+                                            th:text="#{analysis.preview.refine}">Refine architecture</button>
                                 </div>
+                                <p id="analysisPreviewRefinement" class="small mb-1" aria-live="polite" role="status"></p>
                                 <h2 id="analysisPreviewTreeHeading" class="h6" th:text="#{analysis.preview.tree}">Provisional decision tree</h2>
                                 <div id="analysisPreviewTree" class="analysis-preview-tree analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewTreeHeading"></div>
                                 <h2 id="analysisPreviewComponentsHeading" class="h6" th:text="#{analysis.preview.architecture}">Provisional architecture</h2>
                                 <p id="analysisPreviewGraphFallback" class="form-text" th:text="#{analysis.preview.graphUnavailable}" hidden>The graph is currently unavailable. Components are shown as layers.</p>
                                 <div id="analysisPreviewGraph" role="region" aria-labelledby="analysisPreviewComponentsHeading"></div>
                                 <div id="analysisPreviewComponents" class="analysis-preview-components analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewComponentsHeading"></div>
+                                <button id="analysisPreviewArchitectureLink" type="button" class="btn btn-sm btn-link ps-0" hidden
+                                        th:text="#{analysis.preview.openArchitecture}">View assessed architecture</button>
                                 <div class="analysis-preview-question mb-2">
                                     <label for="analysisPreviewQuestion" class="form-label mb-1" th:text="#{analysis.preview.question}">What do you want to examine?</label>
                                     <select id="analysisPreviewQuestion" class="form-select form-select-sm" aria-describedby="analysisPreviewQuestionStatus">
@@ -327,8 +350,8 @@
                                 </div>
                                 <details id="analysisPreviewEvidence" class="mt-2">
                                     <summary class="fw-semibold" th:text="#{analysis.preview.evidence}">Relationships and evidence</summary>
-                                <h2 id="analysisPreviewRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.recordedLinks}">Recorded relationships</h2>
-                                <p class="form-text" th:text="#{analysis.preview.recordedLinksHint}">These links come from the selected catalogue or model. Their relevance to this requirement is provisional.</p>
+                                <h2 id="analysisPreviewRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.draftLinks}">Relationships in this draft</h2>
+                                <p class="form-text" th:text="#{analysis.preview.draftLinksHint}">Open a reason to compare the recorded relationship with the analysis of this requirement.</p>
                                 <div id="analysisPreviewRelationships" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewRelationshipsHeading"></div>
                                 <h2 id="analysisPreviewPreparedRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.preparedLinks}">Prepared catalogue hypotheses</h2>
                                 <p class="form-text" th:text="#{analysis.preview.preparedLinksHint}">These proposals reuse catalogue evidence. Detailed analysis checks whether they apply to this requirement.</p>
@@ -353,8 +376,6 @@
                             <a class="analysis-preview-input-link small" href="#businessText" th:text="#{analysis.preview.backToInput}">Back to requirement</a>
                             <button id="analysisPreviewRetry" type="button" class="btn btn-sm btn-outline-secondary mt-2" hidden
                                     th:text="#{analysis.preview.retry}">Refresh preview</button>
-                            <button id="analysisPreviewRefine" type="button" class="btn btn-sm btn-primary mt-2" hidden disabled
-                                    th:text="#{analysis.preview.refine}">Run detailed analysis for this version</button>
                             <div class="form-check mt-2">
                                 <input id="analysisPreviewAutoRefine" class="form-check-input" type="checkbox"
                                        autocomplete="off" aria-describedby="analysisPreviewAutoRefineHint">
@@ -363,9 +384,6 @@
                                 <div id="analysisPreviewAutoRefineHint" class="form-text"
                                      th:text="#{analysis.preview.autoRefineHint}">Choose a generative provider. A pause in typing starts a review for the current text.</div>
                             </div>
-                            <p id="analysisPreviewRefinement" class="small mt-2 mb-0" aria-live="polite" role="status"></p>
-                            <button id="analysisPreviewArchitectureLink" type="button" class="btn btn-sm btn-link ps-0" hidden
-                                    th:text="#{analysis.preview.openArchitecture}">View assessed architecture</button>
                             <details class="mt-2 analysis-preview-help">
                                 <summary class="small" th:text="#{analysis.preview.help}">How to interpret the preview</summary>
                                 <p class="small text-body-secondary mt-2 mb-2" th:text="#{analysis.preview.workspaceHint}">Provisional catalogue matches. Detailed assessment checks their relevance to this requirement.</p>
@@ -1948,6 +1966,7 @@
 <script th:src="@{/js/api/hypotheses-api.js}"></script>
 <script th:src="@{/js/api/relations-api.js}"></script>
 <script th:src="@{/js/api/workspace-api.js}" src="/js/api/workspace-api.js"></script>
+<script th:src="@{/js/core/taxonomy-score-state.js}"></script>
 <script th:src="@{/js/core/taxonomy-state.js}"></script>
 <script th:src="@{/js/shared/responsibility-display.js}" src="/js/shared/responsibility-display.js"></script>
 <script th:src="@{/js/shared/match-scale.js}"></script>
@@ -1975,6 +1994,8 @@
 <script th:src="@{/js/shared/taxonomy-export.js}"></script>
 <script th:src="@{/js/shared/taxonomy-import.js}"></script>
 <script th:src="@{/js/shared/taxonomy-graph.js}"></script>
+<script th:src="@{/js/shared/impact-map-model.js}"></script>
+<script th:src="@{/js/shared/relationship-evidence.js}"></script>
 <script th:src="@{/js/shared/taxonomy-impact-map.js}"></script>
 <script th:src="@{/js/shared/taxonomy-search.js}"></script>
 <script th:src="@{/js/relations/taxonomy-quality.js}"></script>
@@ -1992,8 +2013,22 @@
 <script th:src="@{/js/core/taxonomy-administrative-catalogue.js}"></script>
 <script th:src="@{/js/core/taxonomy-analysis-scope.js}"></script>
 <script th:src="@{/js/core/taxonomy-preview-model.js}"></script>
-<script th:src="@{/js/core/taxonomy-analysis-preview.js}"></script>
+<script th:src="@{/js/shared/architecture-preview.js}"></script>
 <script th:src="@{/js/portfolio/candidate-review-evidence.js}"></script>
+<script th:src="@{/js/core/taxonomy-preview-query.js}"></script>
+<script th:src="@{/js/core/taxonomy-preview-review.js}"></script>
+<script th:src="@{/js/core/taxonomy-preview-refinement.js}"></script>
+<script th:src="@{/js/core/taxonomy-preview-view.js}"></script>
+<script th:src="@{/js/core/taxonomy-preview-workspace.js}"></script>
+<script th:src="@{/js/core/taxonomy-analysis-preview.js}"></script>
+<script th:src="@{/js/shared/architecture-projection.js}"></script>
+<script th:src="@{/js/core/taxonomy-score-view.js}"></script>
+<script th:src="@{/js/core/taxonomy-analysis-log.js}"></script>
+<script th:src="@{/js/core/taxonomy-analysis-result.js}"></script>
+<script th:src="@{/js/core/taxonomy-analysis-execution.js}"></script>
+<script th:src="@{/js/core/taxonomy-assessment-reports.js}"></script>
+<script th:src="@{/js/core/taxonomy-assessment-relations.js}"></script>
+<script th:src="@{/js/core/taxonomy-assessment-view.js}"></script>
 <script th:src="@{/js/core/taxonomy-scoring.js}"></script>
 <script th:src="@{/js/shared/taxonomy-startup-progress.js}"></script>
 <script th:src="@{/js/core/taxonomy-browse.js}"></script>

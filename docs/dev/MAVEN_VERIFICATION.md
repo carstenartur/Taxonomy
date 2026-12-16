@@ -660,6 +660,14 @@ The parentless Mermaid plugin declares matching companion profiles explicitly.
 Its independent SDK verification continues to use standalone `verify`, including
 the plugin's unit tests.
 
+Alfabet, LeanIX and Sparx resolve their third-party libraries from the same
+read-only Maven cache. The `ci-dependency-seed` profile in `taxonomy-tooling`
+preloads their versions, including transitive versions that differ from the
+host BOM. When updating a standalone dependency, check the plugin's dependency
+tree against that profile and run `BuildCacheWorkflowContractTest`. Each
+independent build still gets an empty primary repository populated with the
+SDK built by this checkout. The shared cache excludes `com.taxonomy`.
+
 The final Maven verification gate requires that job to succeed; failure,
 cancellation, a skipped job or a missing result blocks completion. The job uses
 the checked-in Maven profiles without a separate workflow-owned test selector.

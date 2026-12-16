@@ -1,7 +1,9 @@
 package com.taxonomy.portfolio.repository;
 
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.model.RequirementAnalysisJob;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -52,6 +54,31 @@ public interface RequirementAnalysisJobRepository extends JpaRepository<Requirem
             """)
     List<AnalysisJobReadRow> findReadRowsByIdsAndProjectIdAndScopeKey(
             @Param("ids") Collection<String> ids, @Param("projectId") Long projectId, @Param("scopeKey") String scopeKey);
+
+    record OwnedJobKey(String id, String scopeKey, String requestedBy) {}
+
+    // As with requireScopedProject, require a project in this exact scope. Limit jobs
+    // before joining items so a large batch cannot crowd out or truncate other jobs.
+    @Query("""
+            select new com.taxonomy.portfolio.repository.RequirementAnalysisJobRepository$OwnedJobKey(
+                job.id, job.scopeKey, job.requestedBy)
+              from RequirementAnalysisJob job join job.project project
+             where project.scopeKey = :scopeKey and job.scopeKey = :scopeKey
+               and job.requestedBy = :owner and job.status in :statuses
+             order by job.completedAt desc, job.createdAt desc, job.id desc
+            """)
+    List<OwnedJobKey> findOwnedJobKeys(
+            @Param("scopeKey") String scopeKey, @Param("owner") String owner,
+            @Param("statuses") Collection<AnalysisStatus> statuses, Pageable page);
+
+    @Query(JOB_ITEM_READ + """
+              join job.project project
+             where project.scopeKey = :scopeKey and job.scopeKey = :scopeKey
+               and job.requestedBy = :owner and job.id in :ids
+             order by job.createdAt desc, job.id desc, requirement.requirementKey asc
+            """)
+    List<AnalysisJobReadRow> findOwnedJobRows(
+            @Param("ids") Collection<String> ids, @Param("scopeKey") String scopeKey, @Param("owner") String owner);
 
     record OperationKeyCandidate(String id, String idempotencyKey) {}
 

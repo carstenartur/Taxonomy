@@ -69,6 +69,37 @@
              package execution must remain inactive in ordinary tooling builds. -->
         <profile>
             <id>ci-dependency-seed</id>
+            <properties>
+                <!-- These standalone builds resolve their own transitive versions, outside the host BOM. -->
+                <jackson-2-bom.version>2.22.3</jackson-2-bom.version>
+                <httpcore5.version>5.4.3</httpcore5.version>
+                <reactive-streams.version>1.0.3</reactive-streams.version>
+            </properties>
+            <!-- Independent SDK checks use a clean primary repository and this seed as a
+                 read-only tail. Resolve their third-party runtime and test libraries
+                 only here. Keep SDK and standalone artifacts out of this cache. -->
+            <dependencies>
+                <dependency>
+                    <groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId>
+                    <version>${jackson-2-bom.version}</version><scope>test</scope>
+                </dependency>
+                <dependency>
+                    <groupId>org.apache.httpcomponents.client5</groupId><artifactId>httpclient5</artifactId>
+                    <version>5.6.4</version><scope>test</scope>
+                </dependency>
+                <dependency>
+                    <groupId>com.graphql-java</groupId><artifactId>graphql-java</artifactId>
+                    <version>25.0</version><scope>test</scope>
+                </dependency>
+                <dependency>
+                    <groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId>
+                    <version>3.54.1.0</version><scope>test</scope>
+                </dependency>
+                <dependency>
+                    <groupId>org.slf4j</groupId><artifactId>slf4j-nop</artifactId>
+                    <version>2.0.20</version><scope>test</scope>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <plugin>

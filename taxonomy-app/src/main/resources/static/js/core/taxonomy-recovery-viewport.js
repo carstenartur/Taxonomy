@@ -117,10 +117,10 @@
         if (window.ResizeObserver) new ResizeObserver(schedule).observe(bar);
         dialog.addEventListener('close', function () { visibility(); schedule(); });
         return {
-            update: function (message, busy, canCancel) {
+            update: function (message, busy, canCancel, restored) {
                 if (status.textContent !== message) status.textContent = message;
                 status.title = message;
-                hasMessage = Boolean(message); active = Boolean(busy || canCancel);
+                hasMessage = Boolean(message); active = Boolean(busy || canCancel || restored);
                 visibility();
                 cancel.hidden = !canCancel; cancel.disabled = false;
                 bar.setAttribute('aria-busy', busy ? 'true' : 'false');

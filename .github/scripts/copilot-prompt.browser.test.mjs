@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { progressModules } from './analysis-module-fixture.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const resources = process.env.TAXONOMY_TEST_RESOURCE_ROOT
@@ -58,7 +59,7 @@ async function fixture(t, width, diagnostics) {
             async writeText(value) { window.clipboardWrites.push(value); }
         } });
     }, diagnostics);
-    for (const source of ['shared/taxonomy-utils.js', 'core/taxonomy-prompt-display.js', 'core/taxonomy-analysis-progress.js']) {
+    for (const source of ['shared/taxonomy-utils.js', 'core/taxonomy-prompt-display.js', ...progressModules]) {
         await page.addScriptTag({ path: path.join(resources, 'static/js', source) });
     }
     await page.evaluate(() => { window.TaxonomyAnalysisProgress.start('copilot-prompt-fixture'); });

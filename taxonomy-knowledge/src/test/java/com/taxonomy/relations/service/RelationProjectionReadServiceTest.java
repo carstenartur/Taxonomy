@@ -19,6 +19,8 @@ import org.mockito.ArgumentCaptor;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,6 +53,73 @@ class RelationProjectionReadServiceTest {
                 legacyRelationService,
                 nodeRepository,
                 repositoryService);
+    }
+
+    @Test
+    void neighborsUseOneStrictReadAndOnlyLoadNamesForTheMatchingEndpoints() {
+        var context = RepositoryContext.workspace("repo-a", "workspace-a", "feature/a", "alice");
+        String head = "a".repeat(40);
+        var row = projection(1L, "BP", RelationType.SUPPORTS, "CP", "manual", head);
+        row.setStatus("accepted");
+        row.setCausationId("decision-17");
+        when(readinessService.inspectNeighbors(context, Set.of("BP", "CP"), 257))
+                .thenReturn(new Readiness(ReadinessState.READY, head, head, List.of(
+                        row, projection(2L, "CP", RelationType.REALIZES, "CR", "import", head))));
+        when(nodeRepository.findByCodeIn(Set.of("BP", "CP", "CR"))).thenReturn(List.of(
+                node("BP", "Process"), node("CP", "Capability")));
+
+        var result = service.readNeighbors(context, List.of("BP", "CP", " BP "), null);
+        assertThat(result.commitId()).isEqualTo(head);
+        assertThat(result.truncated()).isFalse();
+        assertThat(result.relations()).containsExactly(
+                new RelationProjectionReadService.NeighborRelation("BP", "Process", "CP", "Capability",
+                        RelationType.SUPPORTS, "accepted", "manual", "decision-17"),
+                new RelationProjectionReadService.NeighborRelation("CP", "Capability", "CR", "CR",
+                        RelationType.REALIZES, null, "import", "rebuild:" + head));
+        verify(readinessService).inspectNeighbors(context, Set.of("BP", "CP"), 257);
+        verify(readinessService, never()).inspect(context);
+        verify(nodeRepository).findByCodeIn(Set.of("BP", "CP", "CR"));
+        verifyNoInteractions(legacyRelationService, repositoryService);
+    }
+
+    @Test
+    void neighborsRejectForeignOrStaleEvidenceAndDoNotUseLegacyEvenWithoutAPin() {
+        var context = RepositoryContext.centralRead("repo-a", "main", "alice");
+        String head = "a".repeat(40);
+        var codes = List.of("BP");
+        when(readinessService.inspectNeighbors(context, Set.of("BP"), 257)).thenReturn(notBuilt("a"),
+                new Readiness(ReadinessState.READY, head, head, List.of()),
+                new Readiness(ReadinessState.READY, head, head,
+                        List.of(projection(1L, "BP", RelationType.SUPPORTS, "CP", "manual", head))));
+        assertThatThrownBy(() -> service.readNeighbors(context, codes, null))
+                .isInstanceOf(RelationProjectionUnavailableException.class);
+        assertThatThrownBy(() -> service.readNeighbors(context, codes, "b".repeat(40)))
+                .isInstanceOfSatisfying(RelationProjectionUnavailableException.class,
+                        error -> assertThat(error.getReadinessState()).isEqualTo(ReadinessState.STALE));
+        assertThatThrownBy(() -> service.readNeighbors(context, codes, head))
+                .isInstanceOfSatisfying(RelationProjectionUnavailableException.class,
+                        error -> assertThat(error.getReadinessState()).isEqualTo(ReadinessState.CORRUPT));
+        verifyNoInteractions(nodeRepository, legacyRelationService, repositoryService);
+    }
+
+    @Test
+    void neighborsBoundBothRequestAndResponseAndReportTruncation() {
+        var context = RepositoryContext.workspace("repo-a", "workspace-a", "feature/a", "alice");
+        for (var invalid : List.of(List.<String>of(), List.of(" "), List.of("a", "b", "c", "d", "e", "f"))) {
+            assertThatThrownBy(() -> service.readNeighbors(context, invalid, null)).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThatThrownBy(() -> service.readNeighbors(context, List.of("BP"), "main"))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(readinessService);
+        String head = "a".repeat(40);
+        var rows = IntStream.range(0, 257).mapToObj(index -> projection((long) index, "BP-" + index,
+                RelationType.SUPPORTS, "CP", "manual", head)).toList();
+        when(readinessService.inspectNeighbors(context, Set.of("CP"), 257))
+                .thenReturn(new Readiness(ReadinessState.READY, head, head, rows));
+        var result = service.readNeighbors(context, List.of("CP"), head);
+        assertThat(result.truncated()).isTrue();
+        assertThat(result.relations()).hasSize(256);
+        assertThat(result.relations().getLast().sourceCode()).isEqualTo("BP-255");
     }
 
     @Test

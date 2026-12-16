@@ -19,7 +19,26 @@ import tools.jackson.databind.ObjectMapper;
 record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> definitions, Set<String> bindingCodes) {
     record Definition(String id, Slot anchor, int sentenceWindow, List<Slot> slots, List<Slot> services, List<Binding> bindings,
                       List<Reference> references, List<LocalizedText> checks, List<LocalizedText> questions,
-                      Map<String, LocalizedText> serviceQuestions, Set<String> systemScopeOnly) {}
+                      Map<String, LocalizedText> serviceQuestions, Set<String> systemScopeOnly, List<Citation> citations) {}
+
+    /** A citation may improve the source span for a present role, never add a role or change its finding. */
+    record Citation(String role, Pattern subject, Pattern action, Pattern exclusion) {}
+    record CitationRules(String subject, String exclusion, Map<String, String> actions) {
+        private static Pattern words(String expression) {
+            if (expression == null || expression.isBlank()) throw new IllegalArgumentException("Empty action expression");
+            return Pattern.compile("(?iuU)\\b(?:" + expression + ")\\b");
+        }
+        List<Citation> compile(List<Slot> slots) {
+            var subjects = words(subject);
+            var exclusions = words(exclusion);
+            var roles = slots.stream().filter(s -> s.reviewRole() == null).map(Slot::id).toList();
+            if (actions == null || actions.isEmpty() || !roles.containsAll(actions.keySet()))
+                throw new IllegalArgumentException("Unknown or empty action roles");
+            return roles.stream().filter(actions::containsKey)
+                    .map(role -> new Citation(role, subjects, words(actions.get(role)), exclusions)).toList();
+        }
+    }
+    private record CitationEdition(String version, Map<String, CitationRules> fragments) {}
     record Slot(String id, boolean required, boolean polarity, Pattern expression, boolean hasNegativeReferences, String reviewRole, boolean entity) {}
     private record RawSlot(String id, boolean required, boolean polarity, String expression, String negativeReference, String reviewRole, Boolean entity) {
         Slot compile() {
@@ -35,12 +54,15 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
             if ((code == null) != (uuid == null) || code == null && question == null)
                 throw new IllegalArgumentException("Expected a complete service binding or a question for " + role);
         }
-        Slot slot() { return new RawSlot(role, false, true, expression, null, null, null).compile(); }
-        Binding binding() { return new Binding(code, uuid, role); }
+        CompiledService compile() {
+            var slot = new RawSlot(role, false, true, expression, null, null, null).compile();
+            return new CompiledService(slot, code == null ? null : new Binding(code, uuid, role), question);
+        }
     }
+    private record CompiledService(Slot slot, Binding binding, LocalizedText question) {}
     private record RawDefinition(String id, String anchor, int sentenceWindow, List<RawSlot> slots, List<Binding> bindings,
                                  List<Reference> references, List<LocalizedText> checks, List<LocalizedText> questions) {
-        Definition compile(List<Service> services, Set<String> shared) {
+        Definition compile(List<CompiledService> services, Set<String> shared, CitationRules rules) {
             var compiled = slots.stream().map(RawSlot::compile).toList();
             var anchorSlot = compiled.stream().filter(slot -> slot.required() && slot.id().equals(anchor)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Unknown required anchor of " + id));
@@ -56,18 +78,22 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
                     || citations.stream().anyMatch(ref -> !names.contains(ref.role())) || citations.isEmpty() != tests.isEmpty()
                     || citations.isEmpty() != decisions.isEmpty())
                 throw new IllegalArgumentException("Invalid source guidance for " + id);
-            var serviceSlots = services.stream().map(Service::slot).toList();
+            var serviceSlots = services.stream().map(CompiledService::slot).toList();
             var distinct = new HashSet<>(names);
             if (serviceSlots.stream().anyMatch(slot -> !distinct.add(slot.id())))
                 throw new IllegalArgumentException("Duplicate service role for " + id);
+            if (!ArchitectureFragmentMatch.serviceRoles(ArchitectureFragmentMatch.VERSION, id)
+                    .equals(serviceSlots.stream().map(Slot::id).collect(java.util.stream.Collectors.toSet())))
+                throw new IllegalArgumentException("Unexpected service scope for " + id);
             var serviceQuestions = new LinkedHashMap<String, LocalizedText>();
             for (var service : services) {
-                if (service.question() != null) serviceQuestions.put(service.role(), service.question());
+                if (service.question() != null) serviceQuestions.put(service.slot().id(), service.question());
             }
             var allBindings = Stream.concat(bindings.stream(),
-                    services.stream().filter(s -> s.code() != null).map(Service::binding)).toList();
+                    services.stream().map(CompiledService::binding).filter(Objects::nonNull)).toList();
             return new Definition(id, anchorSlot, sentenceWindow, compiled, serviceSlots, allBindings, citations,
-                    tests, decisions, Map.copyOf(serviceQuestions), Set.copyOf(shared));
+                    tests, decisions, Map.copyOf(serviceQuestions), Set.copyOf(shared),
+                    rules == null ? List.of() : rules.compile(compiled));
         }
     }
     private record SharedServices(String from, List<String> roles) {}
@@ -77,7 +103,7 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
     static ArchitectureFragmentCatalogue load() {
         var mapper = new ObjectMapper();
         var all = new LinkedHashMap<String, RawDefinition>();
-        var services = new LinkedHashMap<String, List<Service>>();
+        var services = new LinkedHashMap<String, List<CompiledService>>();
         var shared = new LinkedHashMap<String, SharedServices>();
         Set<String> workbooks = Set.of();
         // Keep published definitions intact. Later editions may replace an inherited definition by ID.
@@ -97,23 +123,37 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
                     all.put(def.id(), def);
                 }
                 if (edition.services() != null) edition.services().forEach((id, additions) ->
-                        services.merge(id, additions, (old, next) -> Stream.concat(old.stream(), next.stream()).toList()));
+                        services.merge(id, additions.stream().map(Service::compile).toList(), (old, next) -> Stream.concat(old.stream(), next.stream()).toList()));
                 if (edition.sharedServices() != null) shared.putAll(edition.sharedServices());
             } catch (IOException error) {
                 throw new ExceptionInInitializerError(error);
             }
         }
-        if (!all.keySet().equals(ArchitectureFragmentMatch.CURRENT_IDS) || !all.keySet().containsAll(services.keySet())
-                || !all.keySet().containsAll(shared.keySet()))
+        final CitationEdition rules;
+        String path = "/catalogue/fragments/action-citations-v1.json";
+        try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {
+            rules = mapper.readValue(input, CitationEdition.class);
+        } catch (IOException error) {
+            throw new ExceptionInInitializerError(error);
+        }
+        if (!ArchitectureFragmentMatch.VERSION.equals(rules.version())
+                || !all.keySet().equals(ArchitectureFragmentMatch.CURRENT_IDS)
+                || !all.keySet().containsAll(rules.fragments().keySet())
+                || !all.keySet().containsAll(services.keySet()) || !all.keySet().containsAll(shared.keySet()))
             throw new IllegalArgumentException("Unexpected architecture fragment inventory");
         var definitions = all.values().stream().map(def -> {
             var local = services.getOrDefault(def.id(), List.of());
             var reuse = shared.get(def.id());
-            if (reuse == null) return def.compile(local, Set.of());
-            var inherited = services.getOrDefault(reuse.from(), List.of()).stream()
-                    .filter(s -> reuse.roles().contains(s.role())).toList();
+            var citations = rules.fragments().get(def.id());
+            if (reuse == null) return def.compile(local, Set.of(), citations);
+            // Share only explicitly declared services, never another fragment's inherited scope.
+            if (def.id().equals(reuse.from()) || !services.containsKey(reuse.from()) || reuse.roles().isEmpty()
+                    || new HashSet<>(reuse.roles()).size() != reuse.roles().size())
+                throw new IllegalArgumentException("Invalid shared services for " + def.id());
+            var inherited = services.get(reuse.from()).stream()
+                    .filter(s -> reuse.roles().contains(s.slot().id())).toList();
             if (inherited.size() != reuse.roles().size()) throw new IllegalArgumentException("Unknown shared role for " + def.id());
-            return def.compile(Stream.concat(local.stream(), inherited.stream()).toList(), Set.copyOf(reuse.roles()));
+            return def.compile(Stream.concat(local.stream(), inherited.stream()).toList(), Set.copyOf(reuse.roles()), citations);
         }).toList();
         var codes = new HashSet<String>();
         for (var definition : definitions) definition.bindings().forEach(binding -> codes.add(binding.code()));

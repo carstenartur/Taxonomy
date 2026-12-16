@@ -91,7 +91,7 @@ class TaxonomyBrowseDecisionUiIT {
         loadReasonEvidenceScripts();
         @SuppressWarnings("unchecked")
         var payload = (Map<String, Object>) browser.executeScript("""
-            TaxonomyScoring.fixtureApplyAnalysisResult({scores:{'fixture-leaf':42},
+            TaxonomyScoring.applyAnalysisResult({scores:{'fixture-leaf':42},
                 reasons:{'fixture-leaf':'The saved decision reason.'},status:'SUCCESS',provider:'MOCK',
                 analysisReasonLength:'detailed'}, {text:'fixture requirement'});
             return __TaxonomyAnalysisSessionContext.currentPayload();
@@ -650,7 +650,8 @@ class TaxonomyBrowseDecisionUiIT {
                 const nativeAdd=document.addEventListener.bind(document);
                 document.addEventListener=function(type,...args){if(type!=='DOMContentLoaded')nativeAdd(type,...args)};
                 </script>
-                <script data-taxonomy-analysis-session></script><script src="/js/shared/taxonomy-utils.js"></script><script src="/js/core/taxonomy-state.js"></script>
+                <script data-taxonomy-analysis-session></script><script src="/js/shared/taxonomy-utils.js"></script>
+                <script src="/js/core/taxonomy-score-state.js"></script><script src="/js/core/taxonomy-state.js"></script>
                 <script src="/js/api/taxonomy-api-client.js"></script>
                 <script>
                 window.fixtureApiHandlers=Object.create(null);
@@ -665,7 +666,7 @@ class TaxonomyBrowseDecisionUiIT {
                 </script>
                 <script src="/js/api/analysis-api.js"></script><script src="/js/api/export-api.js"></script>
                 <script src="/js/shared/match-scale.js"></script>
-                <script src="/js/core/taxonomy-browse.js"></script><script src="/js/core/taxonomy-scoring.js"></script>
+                <script src="/js/core/taxonomy-browse.js"></script>%s
                 <script>
                 document.addEventListener=nativeAdd;
                 const leaf=(code,children=[])=>({code,name:code,level:children.length?1:2,children});
@@ -673,7 +674,7 @@ class TaxonomyBrowseDecisionUiIT {
                   {code:'BP',name:'Fixture processes',level:0,taxonomyContainer:true,children:[leaf('fixture-bp-parent',[leaf('fixture-bp-leaf')])]}];
                 TaxonomyBrowse.renderView(TaxonomyState.taxonomyData,null); window.fixtureReady=true;
                 </script></body></html>
-                """.formatted(input.group()));
+                """.formatted(input.group(), AnalysisScriptFixture.scoring(template)));
             return;
         }
         if (path.startsWith("/js/") || path.startsWith("/css/")) {
@@ -684,9 +685,6 @@ class TaxonomyBrowseDecisionUiIT {
                 String marker="window.TaxonomyBrowse = {";
                 if (!source.contains(marker)) throw new IOException("Browse fixture export marker is missing");
                 source=source.replace(marker,marker+" fixtureExpandAll: expandAll, fixtureCollapseAll: collapseAll, fixtureHandleExport: handleExport, fixtureEnterManualScoringMode: enterManualScoringMode,");
-            }
-            if (path.endsWith("/taxonomy-scoring.js")) {
-                source=source.replace("window.TaxonomyScoring = {", "window.TaxonomyScoring = { fixtureApplyAnalysisResult: applyAnalysisResult,");
             }
             if (path.endsWith("/taxonomy-utils.js")) {
                 source=source.replace("escapeHtml: escapeHtml,", "fixtureInstallManualScoreDialog: installManualScoreDialog, escapeHtml: escapeHtml,");

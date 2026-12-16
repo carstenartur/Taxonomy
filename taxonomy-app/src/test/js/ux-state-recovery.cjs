@@ -2,13 +2,13 @@ const canonicalFixture = require('../../../../.github/scripts/canonical-api-fixt
 const {test, afterEach} = require('node:test');
 afterEach(() => canonicalFixture.dispose());
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
+const {readFileSync, readdirSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const resources = path.resolve(__dirname, '../../main/resources');
-const source = name => (name === 'core/taxonomy-analysis-preview.js'
-    ? readFileSync(path.join(resources, 'static/js/core/taxonomy-preview-model.js'), 'utf8') + '\n' : '')
-    + readFileSync(path.join(resources, 'static/js', name), 'utf8');
+const {previewModules, readAnalysisModules, runAnalysisModules} = require('../../../../.github/scripts/analysis-module-fixture.mjs');
+const previewScripts = readAnalysisModules(['shared/relationship-evidence.js', ...previewModules]);
+const source = name => readFileSync(path.join(resources, 'static/js', name), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject}; }
 
@@ -37,7 +37,7 @@ test('prepared relation neighbors remain visible without invented scores and ret
         TaxonomyArchitectureLifecycle:{ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:4})},
         AnalysisApi:{preparePreview:async()=>null,preview:async()=>data},
         TaxonomyProposalsApi:{fromPrepared:async body=>{imports.push(body);return {ok:true,json:async()=>({id:5})};}}};
-    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+    runAnalysisModules(previewScripts, {window,document:f.document,AbortController,URLSearchParams,
         setTimeout:fn=>(timers.set(++sequence,fn),sequence),clearTimeout:key=>timers.delete(key)});
     await panel.fire('toggle');
     for(const fn of timers.values()) fn(); timers.clear(); await tick(); await tick();
@@ -102,7 +102,7 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
         TaxonomyArchitectureWorkspace:{ready:async()=>true},
         TaxonomyArchitectureLifecycle:{ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:4})},
         AnalysisApi:{preview:async payload=>{sent.push(payload);return data;}}};
-    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams, Date:{now:()=>now+=500},
+    runAnalysisModules(previewScripts, {window,document:f.document,AbortController,URLSearchParams, Date:{now:()=>now+=500},
         setTimeout:fn=>(timers.set(++sequence,fn),sequence),clearTimeout:key=>timers.delete(key)});
     await panel.fire('toggle');
     for (const fn of timers.values()) fn();
@@ -186,7 +186,7 @@ test('prepared hypothesis import cannot follow a project switch while workspace 
         }};
     const context=canonicalFixture.install({window,document:f.document,
         setTimeout:fn=>(timers.set(++timerId,fn),timerId),clearTimeout:id=>timers.delete(id)},['api/proposals-api.js']);
-    vm.runInContext(source('core/taxonomy-analysis-preview.js'),context);
+    runAnalysisModules(previewScripts, context);
     await panel.fire('toggle');for(const fn of [...timers.values()])fn();timers.clear();await tick();await tick();
     waitForReady=true;
     const button=f.all.find(n=>n.tagName==='button' && n.dataset.preparedHypothesis==='hypothesis-1');
@@ -387,6 +387,7 @@ test('reopening failed catalogue preparation explains the retained failure', asy
 test('German catalogue presentation survives nested and restored trees without altering their source evidence', () => {
     let language = 'de-DE';
     const window = {TaxonomyI18n: {getLocale: () => language}};
+    vm.runInNewContext(source('core/taxonomy-score-state.js'), {window});
     vm.runInNewContext(source('core/taxonomy-state.js'), {window});
     const original = [{code: 'BP', nameEn: 'Processes', nameDe: 'Prozesse', children: [
         {code: 'BP-1', uuid: 'original-uuid', nameEn: 'Accounting', name: 'Accounting', nameDe: 'Rechnungswesen',
@@ -2337,7 +2338,7 @@ test('Explorer forwards direction and evidence while diagram and table switches 
     await tick();
     assert.equal(renders.length, 1);
     assert.equal(renders[0].container, graph);
-    assert.equal(renders[0].options.explorer, true);
+    assert.equal(renders[0].options.profile, 'explorer');
     assert.equal(renders[0].options.active, true);
     assert.equal(renders[0].options.originCode, 'BP-1040');
     assert.deepEqual(JSON.parse(JSON.stringify(renders[0].nodes)), [node,
@@ -3078,6 +3079,184 @@ function previewClock() {
     };
 }
 
+function previewComponent(name, clock = previewClock()) {
+    // Deliberately omit the document and all Taxonomy application services.
+    const window = {};
+    vm.runInNewContext(source('core/taxonomy-preview-' + name + '.js'), {window, AbortController, URLSearchParams, ...clock});
+    return window['TaxonomyPreview' + name[0].toUpperCase() + name.slice(1)];
+}
+
+test('a withdrawn preview keeps ordinary hits for reflow but cannot reattach to another request or context', () => {
+    let text = 'consultations', context = 'catalogue 1';
+    const selection = previewComponent('query').createSelection({readText:() => text,readContext:() => context});
+    const model = {nodes:[{code:'BP',score:0}, {code:'A',architectureCandidate:true}, {code:'root'}]};
+    selection.select();
+    const displayed = selection.accept(model, ['BP'], context);
+    assert.deepEqual(displayed.map(item => item.code), ['BP','A']);
+    selection.withdraw();
+    assert.equal(selection.reattach(), true);
+    assert.equal(selection.confirmed, model);
+    selection.withdraw();
+    text += ' abroad';
+    const editing = selection.select();
+    assert.equal(editing.canRetain(false), true);
+    assert.equal(editing.canRetain(true), false, 'fragment offsets belong to the exact submitted text');
+    assert.equal(selection.reattach(), false);
+    assert.equal(selection.confirmed, null);
+    context = 'catalogue 2';
+    assert.equal(selection.select().canRetain(false), false);
+});
+
+test('a reconnected preview applies only the latest buffered update and removes it when the run stops matching', () => {
+    const review = previewComponent('review'), shown = [];
+    const source = {text:'test', active:true, canReview:true, open:true, loading:true, basis:'b', matches:() => true};
+    const request = {businessText:'test', candidateReview:true, expectedCommit:'c',expectedCatalogueRevision:'r'};
+    const state = {analysisRecovery:{id:'local',state:'RUNNING'}, recoveryContext:{id:'local', request, workspaceId:'a',confirmed:true}};
+    const session = {state, account:{username:'ana',analysisExecutionAllowed:true}, workspace:{workspaceId:'a',ready:true},
+        recovery:{matchesReviewSelection:() => true}};
+    const flow = review.create({source, session, projectCandidates:() => null, onProgressStart() {}, onStatus() {},
+        applyReview:(scores, report, provisional) => shown.push([scores.BP?.relevance,provisional])});
+    const update = sequence => ({sequence,status:'IN_PROGRESS',scores:{BP:sequence},details:{BP:{
+        kind:'ROOT_RELEVANCE', effectiveRelevance:sequence}}});
+    flow.presentRecoveredProgress('local',update(35));
+    flow.presentRecoveredProgress('local',update(60));
+    flow.presentRecoveredProgress('local',update(45));
+    flow.presentRecoveredProgress('other',update(99));
+    assert.deepEqual(shown, []);
+    source.confirmed = {commit:'c',catalogueRevision:'r',nodes:[{code:'BP'}]};
+    flow.reconcileProgress();
+    flow.presentRecoveredProgress('local',update(60));
+    assert.deepEqual(shown, [[0.6,true]]);
+    session.workspace.workspaceId = 'other';
+    flow.reconcileProgress();
+    assert.deepEqual(shown, [[0.6,true],[undefined,false]]);
+});
+
+test('independent catalogue queries debounce and discard superseded responses even if the transport ignores abort', async () => {
+    const clock = previewClock(), queries = previewComponent('query', clock), requests = [], results = [];
+    const source = {scope:() => ({}), hasScope:() => true, search:() => '', model:() => ({expectedCommit:'latest'}),
+        lifecycle:() => ({ready:async () => true}), workspace:() => ({ready:async () => true})};
+    const options = {source, authorize:async () => true, isCurrent:() => true, onPermission() {}, onChange:assert.fail,
+        debounce:20, interval:10, api:() => ({preview(payload, signal) {
+            const response = deferred();
+            requests.push({payload, signal, response});
+            return response.promise;
+        }}), onResult:data => results.push(data.label), onFailure:assert.fail};
+    const left = queries.create(options), right = queries.create(options);
+    const input = text => ({basis:text, scope:{taxonomyRoots:['BP']}, text, onStart() {}});
+    left.schedule(input('first'));
+    right.schedule(input('second'));
+    await clock.advance(19);
+    assert.equal(requests.length, 0);
+    await clock.advance(1);
+    left.schedule({...input('new'), immediate:true});
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(requests[1].signal.aborted, false);
+    await clock.advance(10);
+    for (const index of [1,2,0]) {
+        const {response, payload} = requests[index];
+        response.resolve({commit:'latest', label:payload.businessText});
+        await tick();
+    }
+    assert.deepEqual(results, ['second','new']);
+    assert.equal(left.loading() || right.loading(), false);
+});
+
+test('preview explanation requests stay with the admitted model when the same node is requested again', async () => {
+    const queries = previewComponent('query'), calls = [], labels = [], steps = [];
+    const model = {nodes:[{code:'BP',architectureCandidate:true}],commit:'c1',catalogueRevision:'r1'};
+    const explanations = queries.createExplanations({
+        options:() => ({text:'source', roots:['BP'], provider:'LOCAL_LLM'}), isCurrent:selected => selected === model,
+        api:() => ({justifyPreview(payload, signal) {
+            const task = deferred();
+            calls.push({payload, signal, task});
+            return task.promise;
+        }}), onResult:(code, label) => labels.push([code,label])
+    });
+    const request = () => explanations.request(model, 'BP', key => steps.push(key));
+    const first = request();
+    await request();
+    assert.equal(calls.length, 1);
+    explanations.cancel();
+    assert.equal(calls[0].signal.aborted, true);
+    const second = request();
+    assert.equal(calls[1].payload.preview.expectedCommit, 'c1');
+    calls[0].task.resolve({nodeCode:'BP',justification:'superseded'});
+    calls[1].task.resolve({nodeCode:'BP',justification:'current'});
+    await Promise.all([first,second]);
+    assert.deepEqual(labels, [['BP','current']]);
+    assert.deepEqual(steps, ['reason.generating','reason.generating',null]);
+});
+
+test('a live review job rejects foreign operations, reconciles once and never cancels a finished operation', () => {
+    const review = previewComponent('review'), updates = [], finished = [], cancelled = [];
+    let canonical = {};
+    const options = {source:{commit:'c1',semanticRevision:7,catalogueRevision:'r1'}, scope:{repositoryId:'repo',branch:'draft'},
+        current:() => true, canonical:() => canonical, reportFrom:result => result.report,
+        onProgress:update => updates.push(update.sequence), onTerminal:update => updates.push(update.relationSearchReport),
+        onChecking:assert.fail, onWithdraw:assert.fail};
+    const job = review.createJob(options);
+    assert.equal(job.bind('mine', () => cancelled.push('mine'), status => finished.push(status)), true);
+    assert.equal(job.bind('another', assert.fail), false);
+    job.present('another', {status:'IN_PROGRESS',sequence:1});
+    job.present('mine', {status:'IN_PROGRESS',sequence:2});
+    const result = {status:'SUCCESS', analysisOperationId:'mine', architectureView:canonical, report:'confirmed'};
+    job.reconcile({...result, analysisOperationId:'another'});
+    job.reconcile(result);
+    job.reconcile(result);
+    assert.deepEqual(updates, [2,'confirmed']);
+    assert.deepEqual(finished, ['SUCCESS']);
+    assert.equal(job.canOpenArchitecture(), true);
+    canonical = {};
+    assert.equal(job.canOpenArchitecture(), false);
+    job.abort();
+    const active = review.createJob(options);
+    active.bind('next', () => cancelled.push('next'));
+    active.abort();
+    active.abort();
+    assert.deepEqual(cancelled, ['next']);
+});
+
+test('an unbound synchronous start failure releases the live review while a bound lost response keeps its owner', async () => {
+    const review = previewComponent('review'), released = [];
+    let bound = false;
+    const flow = review.create({
+        source:{basis:'b',confirmed:{nodes:[]},matches:() => true},
+        session:{recovery:{startManagedAnalysis(job) {
+            if (bound) job.bind('accepted', assert.fail);
+            throw new Error('lost response');
+        }}},
+        onStatus() {}, onProgressStart() {}, onUnbound:() => released.push(true)
+    });
+    assert.equal(flow.begin({manual:true}), false);
+    assert.equal(flow.hasOwner, false);
+    bound = true;
+    assert.equal(flow.begin({manual:true}), true);
+    await tick();
+    assert.equal(flow.hasOwner, true);
+    assert.deepEqual(released, [true]);
+});
+
+test('a queued live refinement coalesces callers and rejects stale or expired drafts before submission', async () => {
+    const clock = previewClock(), refinement = previewComponent('refinement', clock), starts = [];
+    const source = {readBasis:() => 'b', matches:value => value === 'b'};
+    const workflow = refinement.create({source, review:{isCurrentOwner:() => false}, validate() {}, open() {},
+        message:key => key, timeout:25, begin:options => { starts.push(options.manual); return true; }});
+    const first = workflow.prepareAndRefine();
+    assert.equal(first, workflow.prepareAndRefine());
+    workflow.selectionChanged('c', true);
+    await assert.rejects(first, /reason.changed/);
+    const expired = assert.rejects(workflow.prepareAndRefine(), /unavailableRun/);
+    await clock.advance(25);
+    await expired;
+    workflow.settle();
+    assert.deepEqual(starts, []);
+    const accepted = workflow.prepareAndRefine({manual:false});
+    workflow.settle();
+    assert.equal((await accepted).started, true);
+    assert.deepEqual(starts, [false]);
+});
+
 function livePreviewFixture(withGraph = false, locale = 'de') {
     const f = dom(), clock = previewClock(), requests = [], preparations = [], jobs = [], imports = [], events = new Map();
     f.document.documentElement.lang = locale;
@@ -3135,7 +3314,7 @@ function livePreviewFixture(withGraph = false, locale = 'de') {
             container.appendChild(f.document.createElement('svg'));graphs.push(graph);return graph;
         }};
     }
-    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+    runAnalysisModules(previewScripts, {window,document:f.document,AbortController,URLSearchParams,
         Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
     return {...f,clock,input,panel,live,el,window,account,selected,data,requests,preparations,jobs,imports,graphs,
         textOf: function textOf(node) { return node.textContent + node.children.map(textOf).join(' '); },
@@ -3144,6 +3323,29 @@ function livePreviewFixture(withGraph = false, locale = 'de') {
         resolve: async (request, value = data) => { request.resolve(value);await tick(); },
         fireWindow: async name => { for (const fn of events.get(name) || []) await fn(); }};
 }
+
+test('each fragment edition links only to files published up to that edition', async () => {
+    const f = livePreviewFixture();
+    f.element('input','analysisArchitectureFragments').checked = true;
+    const panel = f.element('div','analysisPreviewFragments');
+    const root = path.join(resources,'static/architecture-fragments');
+    const links = new Map(), expected = [], matches = [];
+    for (const version of readdirSync(root).sort((a,b) => a.localeCompare(b,'en',{numeric:true}))) {
+        for (const file of readdirSync(path.join(root,version)).filter(name => name.endsWith('.xml'))) {
+            links.set(file.slice(0,-4), '/architecture-fragments/' + version + '/' + file);
+        }
+        for (const [id, href] of links) {
+            matches.push({version, id, status:'SUGGESTED'});
+            expected.push(href);
+        }
+    }
+    assert.ok(expected.length > 0);
+    matches.push({version:'c3-fragments-v7', id:'../outside', status:'SUGGESTED'},
+        {version:'c3-fragments-v999', id:'APPLICATION_DECISION', status:'SUGGESTED'});
+    await f.enable('Published architecture');
+    await f.resolve(f.requests[0], {...f.data, architectureFragments:matches});
+    assert.deepEqual(panel.querySelectorAll('a').map(link => link.href), expected);
+});
 
 test('live affected requirements only opens a published checkpoint, even when drafts have the same parent', async () => {
     for (const publishedCheckpoint of [false, undefined, true]) {
@@ -3186,7 +3388,7 @@ test('prepared neighbors remain explicitly unreviewed before review and after it
     const tree = f.el('Tree'), wrapper = tree.querySelector('li');
     const entries = [tree, f.el('Components')].map(region => region.querySelectorAll('li')
         .find(item => item.children[0].textContent.includes('(BP-2)')));
-    const captions = () => entries.map(entry => entry.children[2].textContent);
+    const captions = () => entries.map(entry => f.textOf(entry.children[2]).trim());
     assert.ok(captions().every(value => value.endsWith('reviewUnassessed')));
     assert.ok(wrapper.children.filter(child => child.tagName !== 'ul').every(child => !child.textContent.includes('reviewUnassessed')));
     await f.el('Refine').click();
@@ -3201,7 +3403,7 @@ test('live architecture views share admitted candidates and preserve their own g
     const f=livePreviewFixture(true);
     await f.enable('Initial');await f.resolve(f.requests[0]);
     assert.equal(f.graphs.length,1);const graph=f.graphs[0];
-    assert.equal(graph.options.preview,true);
+    assert.equal(graph.options.profile,'live');
     assert.deepEqual(Array.from(graph.nodes,n=>n.nodeCode),['BP-1','BP-2']);
     assert.equal(graph.nodes[1].localMatchScore,null);
     assert.equal(graph.edges[0].previewEvidence[0].kind,'PREPARED');
@@ -3221,6 +3423,17 @@ test('live architecture views share admitted candidates and preserve their own g
     f.selected.source={...f.selected.source,branch:'other'};
     await f.document.fire('taxonomy:repository-context-changed');
     assert.equal(graph.destroyed,true);assert.equal(f.el('Graph').children.length,0);
+});
+
+test('an explicitly direct hit without a local score is direct in both the summary and the graph', async () => {
+    const f = livePreviewFixture(true);
+    Object.assign(f.data.nodes[1], {score:null, retrievalProvenance:'DIRECT', searchRank:2});
+    await f.enable('Ranked match'); await f.resolve(f.requests[0]);
+    assert.match(f.el('Status').textContent, /directMatches 1/);
+    assert.doesNotMatch(f.el('Status').textContent, /otherSuggestions/);
+    const node = f.graphs[0].nodes[0];
+    assert.equal(node.localMatchScore,null);
+    assert.equal(f.window.TaxonomyPreviewModel.hitKind(node),'direct');
 });
 
 test('legacy scores count as direct hits while missing origins and relationship data remain unspecified', async () => {
@@ -3692,7 +3905,7 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
         AnalysisApi:{preparePreview(model) {preparations.push(model);return Promise.resolve(null);},
             preview(payload,signal) {const request = {payload,signal,...deferred()};requests.push(request);return request.promise;}}
     };
-    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams,
+    runAnalysisModules(previewScripts, {window,document:f.document,AbortController,URLSearchParams,
         Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
     const flush = () => clock.advance(300);
     const type = async text => {input.value = text;await input.fire('input');};
@@ -3833,7 +4046,7 @@ test('a detailed preview refines stable component and tree elements only for its
         TaxonomyArchitectureWorkspace:{ready:async () => true}, TaxonomyArchitectureWorkflow:{getScope:() => scope},
         TaxonomyAnalysisScope:{read:() => ({taxonomyRoots:[],mode:'FULL'})},
         AnalysisApi:{preview:async () => data}};
-    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams,
+    runAnalysisModules(previewScripts, {window,document:f.document,AbortController,URLSearchParams,
         Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
     async function type(value) { input.value=value;await input.fire('input'); }
     const flush = () => clock.advance(300);
@@ -3939,7 +4152,7 @@ test('automatic refinement waits for stable opt-in input and a configured provid
             const response = deferred(); providerChecks.push(response); return response.promise;
         }},
         AnalysisApi:{preview:async () => data}};
-    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+    runAnalysisModules(previewScripts, {window,document:f.document,AbortController,URLSearchParams,
         Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
     const type = async value => {input.value = value;await input.fire('input');};
     const flush = clock.advance;
@@ -4050,6 +4263,205 @@ test('one live element requests a pinned LLM explanation in the selected languag
     explanations[1].resolve({nodeCode:'BP-1',justification:'Obsolete explanation'}); await lateExplanation;
     assert.doesNotMatch(f.textOf(f.el('Components')), /Obsolete explanation|Der Katalogpfad unterstützt/);
     assert.equal(f.graphs[0].nodes[0].llmExplanation,null);
+});
+
+function liveCandidateReport() {
+    const part = {source:{id:'BP-1'},text:'Archive the record',quote:'record',condition:'When accepted'};
+    const edge = {contribution:part,target:{id:'BP-2'},direction:'OUTGOING',type:'USES',evidence:{
+        targetId:'BP-2',outcome:'VERIFIED',quote:'authenticate',contribution:'User identity',condition:'If signed',
+        necessity:'OPTIONAL',rationale:'Verify the signer <verbatim>'}};
+    return {policy:'candidate-review-v9/decision-polarity-v1',sources:[
+        {node:{id:'BP-1'},contributions:[part],rationale:'Draft finding'},
+        {node:{id:'BP-2'},contributions:[],question:'Who is the signer?'}],result:{edges:[edge,
+            {...edge,direction:'INCOMING'}, {...edge,type:'OTHER',evidence:{...edge.evidence,outcome:'MATCH'}},
+            {...edge,type:'MISMATCH',evidence:{...edge.evidence,targetId:'BP-3'}},
+            {...edge,target:{id:'BP-3'},evidence:{...edge.evidence,targetId:'BP-3'}},
+            {...edge,direction:'UNKNOWN'}]}};
+}
+
+function recoveringLivePreview() {
+    const f = livePreviewFixture(true);
+    const request = {businessText:'Please authenticate the record',candidateReview:true,
+        expectedCatalogueRevision:'catalogue',expectedSemanticRevision:4,analysisScope:f.selected.scope};
+    f.window.TaxonomyState = {analysisRecovery:{id:'saved',state:'RUNNING'},
+        recoveryContext:{id:'saved',confirmed:true,workspaceId:'desk',request}};
+    f.window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => true;
+    f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'OBSERVE'});
+    f.input.value = request.businessText;
+    return f;
+}
+
+test('reconnected live review retains only the newest provisional projection until the graph is ready',async()=>{
+    const f = recoveringLivePreview();
+    const present = f.window.TaxonomyAnalysisPreview.presentRecoveredProgress;
+    const update = {status:'IN_PROGRESS',relationSearchReport:liveCandidateReport(),sequence:3};
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    await f.clock.advance();
+    assert.equal(f.live.checked,true);
+    present('saved',update);
+    present('saved',{...update,sequence:2,relationSearchReport:null});
+    await f.resolve(f.requests[0]);
+    const graph = f.graphs[0], state = f.window.TaxonomyState;
+    assert.equal(graph.nodes[0].reviewProvisional,true);
+    assert.equal(graph.edges[0].previewEvidence[1].provisional,true);
+    assert.equal(graph.edges[0].previewEvidence[1].rationale,'Verify the signer <verbatim>');
+    assert.equal(state.currentRelationSearchReport,undefined);
+    assert.equal(f.el('Decision').hidden,true);
+    const updates = graph.updates;
+    present('saved',{...update,sequence:4});
+    present('other',{...update,sequence:5,relationSearchReport:null});
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    assert.equal(graph.updates,updates);
+    assert.match(f.el('Refinement').textContent,/runningReview/);
+    state.analysisRecovery.state = 'CANCELLED';
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    present('saved',{...update,sequence:6});
+    assert.equal(graph.edges.length,1);
+    assert.deepEqual(Array.from(graph.edges[0].previewEvidence,item=>item.kind),['PREPARED']);
+    assert.equal(f.jobs.length,0);
+});
+
+for (const state of ['PAUSED','STOPPED','COMPLETED']) test('a '+state+' review shows only confirmed saved reasons after reconnecting', async () => {
+    const f = recoveringLivePreview(), saved = f.window.TaxonomyState;
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    await f.clock.advance(); await f.resolve(f.requests[0]);
+    const graph = f.graphs[0];
+    f.window.TaxonomyAnalysisPreview.presentRecoveredProgress('saved',
+        {status:'IN_PROGRESS',relationSearchReport:liveCandidateReport(),sequence:1});
+    assert.equal(graph.nodes[0].reviewProvisional,true);
+    saved.analysisRecovery.state = state;
+    if (state === 'COMPLETED') f.window.TaxonomyAnalysisRecovery.startPlan = () =>
+        ({kind:'REUSE',request:saved.recoveryContext.request});
+    saved.currentRelationSearchReport = liveCandidateReport();
+    saved.currentRelationSearchReport.result.edges[0].evidence.rationale = 'Saved reason';
+    saved.lastAnalyzedText = f.input.value;
+    f.window.__TaxonomyAnalysisSessionContext = {matchesAnalysisReference:() => false};
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    assert.equal(graph.edges[0].previewEvidence.length,1);
+    f.window.__TaxonomyAnalysisSessionContext.matchesAnalysisReference = () => true;
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    assert.equal(graph.nodes[0].reviewProvisional,false);
+    assert.equal(graph.edges[0].previewEvidence[1].rationale,'Saved reason');
+    assert.match(f.el('Refinement').textContent,state === 'COMPLETED' ? /reviewedSuccess/ : /reviewedPartial/);
+    assert.match(f.el('Refinement').textContent,/verifiedCount/);
+    assert.equal(f.el('Refine').disabled,true);
+    assert.equal(f.jobs.length,0);
+});
+
+test('reconnected progress cannot cross a catalogue, selection, operation or permission boundary',async()=>{
+    const f = recoveringLivePreview(), saved = f.window.TaxonomyState;
+    await f.document.fire('taxonomy:analysis-recovery-updated');
+    await f.clock.advance(); await f.resolve(f.requests[0]);
+    const publish = () => f.window.TaxonomyAnalysisPreview.presentRecoveredProgress('saved',
+        {status:'IN_PROGRESS',relationSearchReport:liveCandidateReport(),sequence:1});
+    saved.recoveryContext.request.expectedCatalogueRevision = 'other';
+    publish();
+    saved.recoveryContext.request.expectedCatalogueRevision = 'catalogue';
+    saved.recoveryContext.confirmed = false;
+    publish();
+    saved.recoveryContext.confirmed = true;
+    f.window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => false;
+    publish();
+    f.window.TaxonomyAnalysisRecovery.matchesReviewSelection = () => true;
+    f.account.analysisExecutionAllowed = false;
+    publish();
+    assert.equal(f.graphs[0].updates,0);
+});
+
+test('the visible draft receives scoped candidate reviews and directed findings before the final report replaces them',async()=>{
+    const f=livePreviewFixture(true);
+    f.window.TaxonomyState={};
+    await f.enable('Please authenticate the record'); await f.resolve(f.requests[0]);
+    const graph=f.graphs[0], original=graph.edges[0].id;
+    const disclosure=f.el('Components').querySelector('details');
+    disclosure.open=true; await disclosure.fire('toggle');
+    await f.window.TaxonomyAnalysisPreview.prepareAndRefine();
+    assert.equal(f.requests.length,1,'an admitted visible draft needs no new retrieval');
+    const job=f.jobs[0].owner;
+    assert.equal(job.expectedScope.repositoryId,'repo');
+    assert.equal(job.expectedScope.branch,'draft');
+    const draft=liveCandidateReport();
+    const update={status:'IN_PROGRESS',relationSearchReport:draft,sequence:5};
+    job.present('wrong-run',update);
+    assert.equal(graph.updates,0);
+    job.present('run-1',update);
+    assert.equal(f.graphs.length,1);
+    assert.equal(graph.nodes[0].reviewProvisional,true);
+    assert.equal(graph.nodes[1].assessmentState,'QUESTIONED');
+    assert.match(f.textOf(disclosure),/Draft finding/);
+    assert.match(f.textOf(f.el('Tree')),/reviewProvisional.*reviewSupported/);
+    assert.equal(graph.edges.length,2,'only verified, in-scope, known directions, matching target evidence');
+    const [existing,incoming]=graph.edges;
+    assert.equal(existing.id,original);
+    assert.deepEqual(Array.from(existing.previewEvidence,item=>item.kind),['PREPARED','REVIEWED']);
+    const proof=existing.previewEvidence[1];
+    assert.equal(proof.provisional,true);
+    assert.equal(proof.rationale,'Verify the signer <verbatim>');
+    assert.equal(proof.necessity,'OPTIONAL');
+    assert.deepEqual(Array.from(proof.conditions),['When accepted','If signed']);
+    assert.equal(incoming.sourceCode,'BP-2');
+    assert.equal(incoming.targetCode,'BP-1');
+    assert.equal(f.window.TaxonomyState.currentRelationSearchReport,undefined);
+    assert.equal(f.el('Decision').hidden,true);
+    const changes=graph.updates;
+    const counts=f.el('Refinement').textContent;
+    assert.match(counts,/runningReview/);
+    job.present('run-1',{...update,sequence:6});
+    job.present('run-1',{...update,sequence:4,relationSearchReport:null});
+    assert.equal(f.el('Refinement').textContent,counts);
+    assert.equal(graph.updates,changes,'unchanged and out-of-order observations preserve the visible evidence');
+    const report=liveCandidateReport();
+    report.sources[0].rationale='Final finding';
+    report.result.edges=[report.result.edges[0]];
+    f.window.TaxonomyState.currentRelationSearchReport=report;
+    job.present('run-1',{status:'PARTIAL',relationSearchReport:report});
+    job.present('run-1',{...update,sequence:7});
+    assert.equal(graph.nodes[0].reviewProvisional,false);
+    assert.doesNotMatch(f.textOf(f.el('Tree')),/reviewProvisional/);
+    assert.match(f.textOf(disclosure),/Final finding/);
+    assert.equal(graph.edges.length,1);
+    assert.equal(graph.edges[0].previewEvidence[1].provisional,false);
+    assert.equal(graph.edges[0].id,original);
+    assert.equal(f.el('Decision').hidden,false);
+});
+
+for (const end of ['edit','branch','rejected','retainLocalEvidence','cancelled']) {
+    test('a provisional verified edge without source rows is withdrawn on '+end,async()=>{
+        const f=livePreviewFixture(true);
+        f.window.TaxonomyState={};
+        await f.enable('Please authenticate the record'); await f.resolve(f.requests[0]);
+        await f.el('Refine').click();
+        const job=f.jobs[0].owner, graph=f.graphs[0];
+        const report={...liveCandidateReport(),sources:[],truncated:true};
+        const update={status:'IN_PROGRESS',relationSearchReport:report};
+        job.present('run-1',update);
+        assert.equal(graph.edges.length,2);
+        if (end==='edit') await f.type('New request');
+        else if (end==='branch') {
+            f.selected.source.branch='main';
+            await f.document.fire('taxonomy:architecture-scope-changed');
+            assert.ok(graph.destroyed);
+            assert.equal(job.current(),false);
+            return;
+        }
+        else if (end==='cancelled') job.present('run-1',{status:'CANCELLED',relationSearchReport:report});
+        else job[end]();
+        job.present('run-1',update);
+        assert.equal(graph.edges.length,1);
+        assert.deepEqual(Array.from(graph.edges[0].previewEvidence,item=>item.kind),['PREPARED']);
+    });
+}
+
+test('a refused live refinement reports the permission failure without waiting for the preview timeout', async () => {
+    const f = livePreviewFixture();
+    f.account.analysisExecutionAllowed = false;
+    f.input.value = 'Initial';
+    let failure;
+    f.window.TaxonomyAnalysisPreview.prepareAndRefine().catch(error => { failure = error; });
+    await f.clock.advance();
+    assert.match(failure?.message || '', /permission/);
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.jobs.length, 0);
 });
 
 test('the main candidate action waits for a current preview and retains the existing replacement guard', async () => {

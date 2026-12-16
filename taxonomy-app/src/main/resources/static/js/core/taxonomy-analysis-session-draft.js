@@ -285,6 +285,7 @@
     function confirmDraft(view, observation = serverStateGeneration) {
         if (!view) runtime.acknowledgedDraftWrites = [];
         runtime.confirmedDraftRevision = revision(view);
+        runtime.confirmedDraftUpdatedAt = view?.updatedAt || null;
         runtime.confirmedBusinessText = view?.payload?.businessText || '';
         // A committed write still advances its revision, but its older receipt
         // cannot clear a newer observation that paused saving.

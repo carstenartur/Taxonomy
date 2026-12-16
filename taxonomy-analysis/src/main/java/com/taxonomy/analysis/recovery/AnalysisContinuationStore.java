@@ -80,7 +80,11 @@ public class AnalysisContinuationStore {
     public static final class LocalClaimLost extends ResponseStatusException {
         private LocalClaimLost() { super(HttpStatus.CONFLICT, "Operation no longer owns its local execution claim"); }
     }
-    public record Snapshot(AnalysisRecoveryView recovery, AnalysisResult result, AnalysisRequest request, String clusterOperationId) {
+    public record Snapshot(AnalysisRecoveryView recovery, AnalysisResult result, AnalysisRequest request,
+                           String clusterOperationId, String progressOperationId) {
+        public Snapshot(AnalysisRecoveryView recovery, AnalysisResult result, AnalysisRequest request, String clusterOperationId) {
+            this(recovery, result, request, clusterOperationId, null);
+        }
         public Snapshot(AnalysisRecoveryView recovery, AnalysisResult result, AnalysisRequest request) { this(recovery, result, request, null); }
     }
 
@@ -99,17 +103,24 @@ public class AnalysisContinuationStore {
 
     @Transactional
     public Claim begin(AnalysisRequest request, WorkspaceContext scope, String signature, List<TaxonomyNodeDto> tree) {
-        return begin(request, scope, signature, tree, false);
+        return begin(request, scope, signature, tree, false, null);
     }
 
     /** Entry for local executions that are watched by the application heartbeat. */
     @Transactional
     public Claim beginLocal(AnalysisRequest request, WorkspaceContext scope, String signature, List<TaxonomyNodeDto> tree) {
-        return begin(request, scope, signature, tree, true);
+        return begin(request, scope, signature, tree, true, null);
+    }
+
+    /** Journal selection and the worker claim commit together, before the first provider call. */
+    @Transactional
+    public Claim beginInteractive(AnalysisRequest request, WorkspaceContext scope, String signature,
+                                  List<TaxonomyNodeDto> tree, boolean local, String operationId) {
+        return begin(request, scope, signature, tree, local, requireId(operationId));
     }
 
     private Claim begin(AnalysisRequest request, WorkspaceContext scope, String signature,
-                        List<TaxonomyNodeDto> tree, boolean local) {
+                        List<TaxonomyNodeDto> tree, boolean local, String interactiveOperationId) {
         requireScope(scope);
         String id = requireId(request.getContinuationId());
         var run = em.find(AnalysisContinuationRun.class, id, LockModeType.PESSIMISTIC_WRITE);
@@ -122,6 +133,7 @@ public class AnalysisContinuationStore {
             run.repositoryId = scope.repositoryId(); run.branchName = scope.currentBranch();
             run.inputHash = signature; run.requestJson = mapper.writeValueAsString(request);
             run.state = "NEW";
+            if (interactiveOperationId != null) run.interactiveStartedAt = databaseMillis();
             run.relationCallsSpent = 0;
             AnalysisResult retained = null;
             if (request.getTaxonomySourceContinuationId() != null) {
@@ -248,6 +260,12 @@ public class AnalysisContinuationStore {
         }
         boolean renewable = local && run.clusterOperationId == null;
         long now = renewable ? databaseMillis() : System.currentTimeMillis();
+        // Only a new, accepted UI decision on a UI journal moves it to the front.
+        // Replays, delayed worker completions and portfolio journals never change the selection.
+        if (interactiveOperationId != null && !firstClaim && run.interactiveStartedAt != null)
+            run.interactiveStartedAt = renewable ? now : databaseMillis();
+        // An accepted retry has a fresh progress stream. A replay returns before this point.
+        run.interactiveOperationId = run.interactiveStartedAt == null ? null : interactiveOperationId;
         run.state = "RUNNING"; run.claimToken = UUID.randomUUID().toString();
         run.claimUntil = Math.addExact(now, claimMillis); run.updatedAt = now;
         run.localLeaseUntil = renewable ? Math.min(run.claimUntil, now + LOCAL_LEASE_MILLIS) : null;
@@ -1421,6 +1439,26 @@ public class AnalysisContinuationStore {
                 || report.warnings().stream().anyMatch(warning -> reasons.stream().anyMatch(warning::startsWith));
     }
 
+    /** Select one identity before loading its potentially large catalogue, result and question evidence. */
+    @Transactional(readOnly = true)
+    public Optional<Snapshot> latestInteractive(WorkspaceContext scope, Long startedAfter) {
+        requireScope(scope);
+        var ids = em.createQuery("""
+                        select r.id from AnalysisContinuationRun r
+                        where r.username = :owner and r.workspaceId = :workspace
+                          and r.repositoryId = :repository and r.branchName = :branch
+                          and r.interactiveStartedAt > :startedAfter
+                        order by r.interactiveStartedAt desc, r.id desc
+                        """, String.class)
+                .setParameter("owner", scope.username()).setParameter("workspace", scope.workspaceId())
+                .setParameter("repository", scope.repositoryId()).setParameter("branch", scope.currentBranch())
+                .setParameter("startedAfter", startedAfter == null ? Long.MIN_VALUE : startedAfter)
+                .setMaxResults(1).getResultList();
+        if (ids.isEmpty()) return Optional.empty();
+        String id = ids.getFirst();
+        return runningSnapshot(id, scope, false).or(() -> findEvidence(id, scope, true));
+    }
+
     /** Read retained evidence without expiring claims, mutation locks or recovery bookkeeping writes. */
     @Transactional(readOnly = true)
     public Snapshot readEvidence(String id, WorkspaceContext scope) {
@@ -1429,20 +1467,60 @@ public class AnalysisContinuationStore {
 
     @Transactional(readOnly = true)
     public java.util.Optional<Snapshot> findEvidence(String id, WorkspaceContext scope) {
+        return findEvidence(id, scope, false);
+    }
+
+    private Optional<Snapshot> findEvidence(String id, WorkspaceContext scope, boolean omitRunningResult) {
         requireScope(scope);
         var run = em.find(AnalysisContinuationRun.class, requireId(id));
         if (run == null || !matchesScope(run.username, run.workspaceId, run.branchName, run.repositoryId, scope))
             return java.util.Optional.empty();
-        var recovery = view(run);
-        return java.util.Optional.of(new Snapshot(recovery, readResult(run, recovery),
-                mapper.readValue(run.requestJson, AnalysisRequest.class), run.clusterOperationId));
+        return Optional.of(snapshot(run, omitRunningResult));
+    }
+
+    /** Poll without reading the frozen catalogue. Expired claims still follow the normal recovery path. */
+    @Transactional
+    public Snapshot observe(String id, WorkspaceContext scope) {
+        requireScope(scope);
+        return runningSnapshot(requireId(id), scope, true).orElseGet(() -> read(id, scope, true));
+    }
+
+    private record RunningObservation(String owner, String workspace, String branch, String repository,
+            long version, String node, String request, String clusterId, String operationId,
+            long deadline, Long lease) { }
+
+    private Optional<Snapshot> runningSnapshot(String id, WorkspaceContext scope, boolean checkExpiry) {
+        var query = em.createQuery("""
+                select r.username, r.workspaceId, r.branchName, r.repositoryId, r.version, r.currentNode,
+                       r.requestJson, r.clusterOperationId, r.interactiveOperationId, r.claimUntil, r.localLeaseUntil
+                  from AnalysisContinuationRun r where r.id = :id and r.state = 'RUNNING'
+                """, RunningObservation.class).setParameter("id", id);
+        if (checkExpiry) query.setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        var row = query.getSingleResultOrNull();
+        if (row == null) return Optional.empty();
+        authorize(row.owner(), row.workspace(), row.branch(), row.repository(), scope);
+        if (checkExpiry && (row.lease() == null ? row.deadline() < System.currentTimeMillis()
+                : localLeaseExpired(row.deadline(), row.lease()))) return Optional.empty();
+        return Optional.of(new Snapshot(view(id, row.version(), "RUNNING", row.node()), null,
+                mapper.readValue(row.request(), AnalysisRequest.class), row.clusterId(), row.operationId()));
     }
 
     @Transactional
     public Snapshot read(String id, WorkspaceContext scope) {
+        return read(id, scope, false);
+    }
+
+    private Snapshot read(String id, WorkspaceContext scope, boolean omitRunningResult) {
         var run = scoped(id, scope); expire(run); em.flush();
+        return snapshot(run, omitRunningResult);
+    }
+
+    private Snapshot snapshot(AnalysisContinuationRun run, boolean omitRunningResult) {
         var recovery = view(run);
-        return new Snapshot(recovery, readResult(run, recovery), mapper.readValue(run.requestJson, AnalysisRequest.class), run.clusterOperationId);
+        boolean running = "RUNNING".equals(recovery.state());
+        return new Snapshot(recovery, running && omitRunningResult ? null : readResult(run, recovery),
+                mapper.readValue(run.requestJson, AnalysisRequest.class), run.clusterOperationId,
+                running ? run.interactiveOperationId : null);
     }
 
     /** Accepted clarifications replay unchanged; every other unresolved attempt needs its own decision. */
@@ -1723,10 +1801,13 @@ public class AnalysisContinuationStore {
         em.detach(em.getReference(AnalysisQuestionCheckpoint.class, runId + ":" + key));
     }
     private List<QuestionMetadata> questionMetadata(AnalysisContinuationRun run) {
+        return questionMetadata(run.id);
+    }
+    private List<QuestionMetadata> questionMetadata(String id) {
         // Status views need identities, scopes and outcomes, not opaque prompts or replies.
         return em.createQuery("select q.questionKey, q.nodeCodes, q.state, q.error, q.attempts "
                         + "from AnalysisQuestionCheckpoint q where q.run.id=:id order by q.startedAt, q.questionKey", Object[].class)
-                .setParameter("id", run.id).getResultList().stream()
+                .setParameter("id", id).getResultList().stream()
                 .map(row -> new QuestionMetadata((String) row[0], (String) row[1], (String) row[2],
                         (String) row[3], ((Number) row[4]).intValue())).toList();
     }
@@ -1740,10 +1821,13 @@ public class AnalysisContinuationStore {
                         "SKIPPED".equals(q.state), q.error != null && q.error.startsWith("OUTCOME_UNCERTAIN"))).toList();
     }
     private AnalysisRecoveryView view(AnalysisContinuationRun run) {
-        var all = questionMetadata(run);
+        return view(run.id, run.version, run.state, run.currentNode);
+    }
+    private AnalysisRecoveryView view(String id, long version, String state, String node) {
+        var all = questionMetadata(id);
         int complete = (int) all.stream().filter(q -> q.attempts > 0 && "SUCCESS".equals(q.state)).count();
-        return new AnalysisRecoveryView(run.id, run.version, run.state, complete,
-                all.stream().mapToInt(q -> q.attempts).sum(), run.currentNode, openQuestions(all));
+        return new AnalysisRecoveryView(id, version, state, complete,
+                all.stream().mapToInt(q -> q.attempts).sum(), node, openQuestions(all));
     }
     private void writeResult(AnalysisContinuationRun run, AnalysisResult result) {
         var request = mapper.readValue(run.requestJson, AnalysisRequest.class);

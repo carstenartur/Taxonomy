@@ -3,6 +3,7 @@ package com.taxonomy.relations.service;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
 import com.taxonomy.catalog.service.TaxonomyRelationService;
+import com.taxonomy.dto.RelationNeighborhood;
 import com.taxonomy.dto.TaxonomyRelationDto;
 import com.taxonomy.model.RelationType;
 import com.taxonomy.relations.model.RelationDecisionProjection;
@@ -12,6 +13,7 @@ import com.taxonomy.workspace.model.SystemRepository;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.RepositoryScope;
 import com.taxonomy.workspace.service.SystemRepositoryService;
+import com.taxonomy.workspace.service.WorkspaceDslReadPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -70,9 +72,16 @@ public class RelationProjectionReadService {
     /** Strict, detached snapshot: graph/evidence queries never use the migration fallback. */
     public Snapshot readSnapshot(RepositoryContext context, String commitId) {
         Objects.requireNonNull(context, "context");
-        String expected = com.taxonomy.workspace.service.WorkspaceDslReadPort.normalizeCommitId(commitId);
-        Readiness proof = readinessService.inspect(context);
-        if (proof.state() != ReadinessState.READY || !expected.equals(proof.currentHeadCommit())
+        String expected = WorkspaceDslReadPort.normalizeCommitId(commitId);
+        Readiness proof = strictProjection(context, expected, readinessService.inspect(context));
+        return new Snapshot(context, expected, proof.rows().stream().map(row -> new SnapshotRelation(
+                row.getId(), row.getSourceCode(), row.getTargetCode(), row.getRelationType(), row.getStatus(),
+                row.getConfidence(), row.getProvenance(), row.getAuthoritativeCommitId(), row.getCausationId())).toList());
+    }
+
+    private Readiness strictProjection(RepositoryContext context, String pin, Readiness proof) {
+        String expected = pin == null ? proof.currentHeadCommit() : pin;
+        if (proof.state() != ReadinessState.READY || expected == null || !expected.equals(proof.currentHeadCommit())
                 || !expected.equals(proof.projectedCommit())) {
             throw unavailable(context, proof.state() == ReadinessState.READY
                     ? new Readiness(ReadinessState.STALE, proof.currentHeadCommit(), proof.projectedCommit(), List.of())
@@ -88,15 +97,45 @@ public class RelationProjectionReadService {
         if (invalid) throw unavailable(context,
                 new Readiness(ReadinessState.CORRUPT, expected, proof.projectedCommit(), List.of()),
                 recoveryService.pendingCount(context));
-        return new Snapshot(context, expected, proof.rows().stream().map(row -> new SnapshotRelation(
-                row.getId(), row.getSourceCode(), row.getTargetCode(), row.getRelationType(), row.getStatus(),
-                row.getConfidence(), row.getProvenance(), row.getAuthoritativeCommitId(), row.getCausationId())).toList());
+        return proof;
     }
+
+    /** One verified branch read for a page of hybrid hits, without materializing unrelated DTOs. */
+    public NeighborResult readNeighbors(RepositoryContext context, List<String> codes, String commitId) {
+        Objects.requireNonNull(context, "context");
+        var seeds = RelationNeighborhood.seeds(codes);
+        String pin = commitId == null ? null : WorkspaceDslReadPort.normalizeCommitId(commitId);
+        Readiness proof = strictProjection(context, pin,
+                readinessService.inspectNeighbors(context, seeds, RelationNeighborhood.READ_LIMIT));
+        var page = new RelationNeighborhood<>(proof.rows(), false);
+        var selected = page.relations();
+        Set<String> endpoints = new LinkedHashSet<>();
+        for (var row : selected) {
+            endpoints.add(row.getSourceCode());
+            endpoints.add(row.getTargetCode());
+        }
+        var names = names(endpoints);
+        var relations = selected.stream().map(row -> new NeighborRelation(
+                row.getSourceCode(), names.getOrDefault(row.getSourceCode(), row.getSourceCode()),
+                row.getTargetCode(), names.getOrDefault(row.getTargetCode(), row.getTargetCode()),
+                row.getRelationType(), row.getStatus(), row.getProvenance(), row.getCausationId())).toList();
+        return new NeighborResult(WorkspaceDslReadPort.normalizeCommitId(proof.currentHeadCommit()), relations, page.truncated());
+    }
+
+    public record NeighborResult(String commitId, List<NeighborRelation> relations, boolean truncated) {
+        public NeighborResult {
+            Objects.requireNonNull(commitId, "commitId");
+            relations = List.copyOf(relations);
+        }
+    }
+
+    public record NeighborRelation(String sourceCode, String sourceName, String targetCode, String targetName,
+                                   RelationType relationType, String status, String provenance, String causationId) { }
 
     public record Snapshot(RepositoryContext context, String commitId, List<SnapshotRelation> relations) {
         public Snapshot {
             Objects.requireNonNull(context, "context");
-            commitId = com.taxonomy.workspace.service.WorkspaceDslReadPort.normalizeCommitId(commitId);
+            commitId = WorkspaceDslReadPort.normalizeCommitId(commitId);
             relations = List.copyOf(relations);
         }
     }
