@@ -1,0 +1,13 @@
+{
+  "version": "c3-fragments-v7",
+  "fragments": {
+    "PROTECTED_COLLABORATION": {
+      "subject": "berechtigte[nrms]?|authori[sz]ed|teamchat|chat|gemeinsame[nrms]?|shared",
+      "exclusion": "sms|e-?mail|postfach|mailbox|fax|oder|or|unberechtigte[nrms]?|unauthori[sz]ed",
+      "actions": {
+        "messaging": "(?:chat|sofort|kurz)?nachrichten\\s+austauschen|exchange\\s+(?:new\\s+)?(?:(?:chat|instant)\\s+)?messages",
+        "documents": "\\p{L}*(?:dokument(?:e|en)?|documents?)\\b.{0,110}\\b(?:speichern|bearbeiten|save|edit)"
+      }
+    }
+  }
+}

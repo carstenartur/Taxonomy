@@ -68,4 +68,29 @@ Historical versions retain their recorded pins, rules and obligations. Reuse
 provides a graph and its provenance; it does not prove that the target project's
 requirement is satisfied or grant human approval.
 
+## Review and approve a document
+
+In the analysis form, enable **Check reusable C3 architecture fragments** and
+select user applications (UA) and core services (CR) in the standard catalogue.
+Try the following requirement.
+
+> A decision is required. The reviewer must review the application and the director must then approve it.
+
+The preview proposes two steps. The reviewer reviews the application. The
+director receives the reviewed application for approval. Check both actors,
+the document and the sequence against the original sentence. Replace “then”
+with “conditionally”. The template should no longer propose the handoff.
+
+The same template covers evaluation reports in procurement and recovery plans
+when returning to normal operations. Include information products (IP) and
+business processes (BP) for these cases. The corresponding C3 fragment must
+match completely and the document role must be in scope. Strict ADMBw mode
+suppresses these suggestions.
+
+The [workflow mappings](../../taxonomy-analysis/src/main/resources/catalogue/fragments/workflows-v1.json)
+define the eligible roles, actors and document names. The
+[action citation rules](../../taxonomy-knowledge/src/main/resources/catalogue/fragments/action-citations-v1.json)
+refine the evidence for roles already recognized. The preview leaves stored
+relationships unchanged and grants no business approval.
+
 [Deutsche Anleitung](../de/ARCHITECTURE_BUILDING_BLOCKS.md)

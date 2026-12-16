@@ -74,6 +74,28 @@ class ArchitectureFragmentLibraryTest {
         return preview.architectureFragments().stream().filter(f -> family.equals(f.id())).findFirst().orElseThrow();
     }
 
+    @Test void reviewAndApprovalRequireAnAdmittedDocumentAndACompleteWorkflow() {
+        String text = "Die Entscheidung ist zu dokumentieren. Die Sachbearbeitung muss den Antrag prüfen "
+                + "und die Leitung muss ihn anschließend freigeben.";
+        admit(false, true);
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(
+                root("IP", "IP-1384", "453b6118-cb5d-41a4-b074-d263b1b2bbc8"),
+                root("UA", "UA-1584", "0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867"),
+                root("CR", "CR-1065", "9a740413-5005-459b-9100-7e7cc08fa41d")));
+        var draft = preview(text, true, ROOTS);
+        assertThat(draft.functionalPreview().steps()).extracting(FunctionalDesign.Step::actor)
+                .containsExactly("Die Sachbearbeitung", "die Leitung");
+        assertThat(draft.functionalPreview().transfers()).hasSize(1);
+        assertThat(draft.functionalPreview().matches(text)).isTrue();
+        assertThat(preview(text.replace("anschließend", "gegebenenfalls"), true, ROOTS).functionalPreview()).isNull();
+        String english = "A decision is required. The reviewer must review the application and the director must then approve it.";
+        assertThat(preview(english, true, ROOTS).functionalPreview().steps()).extracting(FunctionalDesign.Step::actor)
+                .containsExactly("The reviewer", "the director");
+        assertThat(preview(text, false, ROOTS).functionalPreview()).isNull();
+        assertThat(preview(text, true, Set.of("CR")).functionalPreview()).isNull();
+        assertThat(preview(text.substring(text.indexOf("Die Sachbearbeitung")), true, ROOTS).functionalPreview()).isNull();
+    }
+
     @Test void newCandidatesAreSourceBoundScopedAndFrozenAtNormalEntryPoints() {
         var model = admit(false,true);
         var base = preview(RAUM,false,ROOTS);
@@ -191,6 +213,7 @@ class ArchitectureFragmentLibraryTest {
         nodes.add(node("UA-1505", "UA", "d5f74ee0-2ee2-4e01-9f93-647a6983774d"));
         var completeUa = new RootCatalogueSnapshot(2, SOURCE, "UA", nodes, ua.overlayMetadata(), ua.catalogueProvenance());
         when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(completeUa,
+                root("IP", "IP-1384", "453b6118-cb5d-41a4-b074-d263b1b2bbc8"),
                 root("BP", "BP-1160", "54e9e305-296f-46b9-8dff-ad0690ec369b")));
         for (String source : List.of("A room calendar records the confirmed booking for the room.",
                 "Der Belegungskalender zeigt die verbindliche Reservierung für das Laborgerät.")) {
@@ -230,6 +253,7 @@ class ArchitectureFragmentLibraryTest {
         var roots = Set.of("CR");
         admit(false, true, roots);
         when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(
+                root("IP", "IP-1384", "453b6118-cb5d-41a4-b074-d263b1b2bbc8"),
                 root("CR", "CR-1086", "6143f4be-fb3c-40ac-b38a-4926edc272f2")));
         String source = "Die Verwaltung ruft einen Nachweis ab und muss ihn dem Vorgang zuordnen.";
         var match = fragment(preview(source, true, roots), "EVIDENCE_ASSIGNMENT");
