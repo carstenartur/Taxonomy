@@ -37,7 +37,7 @@ class TaxonomyLazyTreeContractTest {
 
     @Test
     void streamingScoringMaterializesTargetPathsBeforeDomUpdates() throws Exception {
-        String scoring = resource("/static/js/core/taxonomy-scoring.js");
+        String scoring = resource("/static/js/core/taxonomy-score-view.js");
 
         assertThat(scoring)
                 .contains("B().ensureNodeRendered(code, scores, true)")

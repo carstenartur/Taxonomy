@@ -393,8 +393,13 @@ test('registers the stylesheet and every graph dependency before rendering resul
     const position = index.indexOf(dependency);
     assert.ok(position >= 0 && position <= renderer, `${dependency} must be available to the renderer`);
   }
+  // The DOM-independent score state is shared with the session bootstrap, which
+  // can restore an analysis before the first graph has been drawn.
+  const stateModule = 'core/taxonomy-score-state.js';
+  const state = index.indexOf(stateModule);
+  assert.ok(state >= 0 && state < index.indexOf('core/taxonomy-state.js') && state < renderer);
   let previous = renderer;
-  for (const script of scoringScripts) {
+  for (const script of scoringScripts.filter(script => script !== stateModule)) {
     const position = index.indexOf(script);
     assert.ok(position > previous, `${script} must load after its dependencies`);
     previous = position;

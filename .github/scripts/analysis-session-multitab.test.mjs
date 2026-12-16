@@ -1,3 +1,4 @@
+import { recoveryModules } from './analysis-module-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -77,7 +78,7 @@ function tab(server, name, { recovery = false, renderReady = true } = {}) {
   C.showStaleActions = () => alerts.push({kind: 'warning', marker: 'stale'});
   load('taxonomy-analysis-session-draft.js');
   window.TaxonomyAnalysisSession = { state: () => ({ ready: !C.runtime.restoring && !C.runtime.conflict }), saveNow: C.saveDraft };
-  if (recovery) load('taxonomy-analysis-recovery.js');
+  if (recovery) recoveryModules.forEach(file => load(file.replace(/^core\//, '')));
   if (renderReady) S.taxonomyData = [{ code: 'BP', children: [] }];
   return { C, S, window, alerts, timers, elements,
     edit(text) { const input = elements.get('businessText'); input.value = text; document.dispatchEvent({ type: 'input', target: input }); },

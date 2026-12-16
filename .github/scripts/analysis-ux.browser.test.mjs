@@ -2,6 +2,7 @@
  * Run: CHROMIUM_EXECUTABLE=/usr/bin/chromium node --test .github/scripts/analysis-ux.browser.test.mjs
  * Uses the project's Playwright dependency; no provider/network calls are made.
  */
+import {previewModules, progressModules, recoveryModules} from './analysis-module-fixture.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -44,6 +45,7 @@ async function fixture(locale = 'de', width = 1100, context) {
     // Load real transport and named API boundaries for migrated browse consumers.
     await installBrowserApiFixture(page, resources);
     await page.addScriptTag({path:path.join(resources,'static/js/shared/match-scale.js')});
+    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-score-state.js')});
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-state.js')});
     return page;
 }
@@ -59,8 +61,7 @@ async function loadD3(page) {
 async function loadPreview(page) {
     if (!await page.evaluate(() => Boolean(window.TaxonomyRelationshipEvidence)))
         await loadViewScripts(page, resources, ['shared/relationship-evidence.js']);
-    for (const script of ['core/taxonomy-preview-model.js', 'shared/architecture-preview.js', 'portfolio/candidate-review-evidence.js',
-            'core/taxonomy-analysis-preview.js']) {
+    for (const script of previewModules) {
         await page.addScriptTag({path: path.join(resources, 'static/js', script)});
     }
 }
@@ -202,7 +203,9 @@ for (const locale of ['de','en']) {
                 TaxonomyState.analysisRecovery={state:'COMPLETED'};
             });
             await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-recovery-viewport.js')});
-            await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-recovery.js')});
+            for (const script of recoveryModules) {
+                await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+            }
             // Exercise the same public import event the JSON import flow uses.
             await page.evaluate(() => {
                 document.getElementById('analysisRecoveryStatus').textContent='Old run';
@@ -473,7 +476,9 @@ for (const locale of ['de', 'en']) test(`catalogue names match visible headers w
                 'BP-1001':{state:'UNKNOWN',descendants:'UNASSESSED',reason:'LEFT_OPEN:question'}}};
         });
         await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-recovery-viewport.js')});
-        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-recovery.js')});
+        for (const script of recoveryModules) {
+            await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+        }
         await page.evaluate(() => {
             document.getElementById('taxonomyTree').classList.remove('hide-descriptions');
             TaxonomyAnalysisRecovery.renderCoverage();
@@ -1405,7 +1410,9 @@ async function progressFixture(locale='de'){
         document.addEventListener('taxonomy:analysis-progress',event=>{window.observedSequence=event.detail.sequence;});
         TaxonomyState.taxonomyData=[{code:'BP-1000',name:'Zeiterfassung',children:[]},{code:'UA',name:'Anwendungen',children:[]}];
     });
-    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-progress.js')});
+    for (const script of progressModules) {
+        await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+    }
     return page;
 }
 for(const locale of ['de','en']){
@@ -1557,7 +1564,9 @@ test('an explicitly selected summary renders the newly accepted architecture on 
 test('full analysis result pipeline retains relations with the architecture option off',async()=>{
     const page=await reportFixture();try{
         await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-browse.js')});
-        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-progress.js')});
+        for (const script of progressModules) {
+            await page.addScriptTag({path:path.join(resources, 'static/js', script)});
+        }
         await page.evaluate(report=>{
             const checkbox=document.createElement('input');checkbox.id='includeArchitectureView';checkbox.type='checkbox';checkbox.checked=false;document.body.append(checkbox);
             TaxonomyState.taxonomyData=[{code:'BP-1000',name:'Zeiterfassung',children:[]}];
@@ -2096,6 +2105,7 @@ async function guidanceFixture(locale='de', search='') {
         document.getElementById('analyzeBtn').addEventListener('click',()=>guideCalls.push('analyze'));
         document.getElementById('businessText').value='Arbeitsschutz';
     },{locale,dict});
+    await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-score-state.js')});
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-state.js')});
     assert.equal(await page.locator('#analysisNextSteps').count(),1,'Analysis needs visible actionable next steps');
     await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-guidance.js')});

@@ -56,10 +56,47 @@ class AnalysisBrowserFollowUpTest {
             assert.equal(S.analysisProviderId, 'DEMO.TIME-TRACKING-V1.R0');
             """);
     }
+    @Test void clearingOneReportDoesNotHideTheSameSavedEvidenceInAnotherView() throws Exception {
+        run("""
+            const view = {relationSearchReport: {totalCalls: 1, maxCalls: 2}};
+            const options = {translate: key => key, escapeHtml: String, find: () => null};
+            const left = window.TaxonomyAssessmentReports.create({...options, state: {}});
+            const right = window.TaxonomyAssessmentReports.create({...options, state: {}});
+            left.acceptRelationSearchReport({architectureView: view, relationSearchReport: null});
+            assert.equal(left.inlineReport(view), '');
+            assert.match(right.inlineReport(view), /relation-search-report/);
+            assert.equal(view.relationSearchReport.totalCalls, 1);
+            """);
+    }
+
+    @Test void sessionDecisionsOnlyAffectTheDraftBoundToTheirView() throws Exception {
+        run("""
+            const originalCommand = window._applyForSession;
+            function surface() {
+                const draft = {}, commands = {};
+                const view = window.TaxonomyAssessmentRelations.create({
+                    find: () => null, browse: () => ({showStatus() {}}),
+                    readRelations: () => draft.relations,
+                    writeRelations: relations => { draft.relations = relations; }
+                });
+                view.installHypothesisCommands(commands);
+                view.renderSuggestedRelations([{sourceCode: 'CP', targetCode: 'BP'}]);
+                return {draft, commands};
+            }
+            const left = surface(), right = surface();
+            left.commands._applyForSession(0);
+            assert.equal(left.draft.relations[0].appliedInCurrentAnalysis, true);
+            assert.equal(right.draft.relations[0].appliedInCurrentAnalysis, undefined);
+            assert.equal(window._applyForSession, originalCommand);
+            assert.equal(requests.length, 0);
+            """);
+    }
+
     private void run(String assertions) throws Exception {
         var script = temporary.resolve("browser.cjs");
         Files.writeString(script, """
             const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+            const {readAnalysisModules, scoringModules} = require(process.argv[3]);
             const canonicalFixture = require(process.argv[4]);
             const S = {}, requests = [];
             const elements = {exportGroup: {style: {}}, exportHint: {classList: {toggle() {}}}};
@@ -69,16 +106,19 @@ class AnalysisBrowserFollowUpTest {
                 fetch: (url, options) => {requests.push({url, options}); return new Promise(() => {});}};
             canonicalFixture.install(context, ['api/analysis-api.js']);
             vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
-            vm.runInContext(fs.readFileSync(process.argv[3], 'utf8').replace('runAnalysis: runAnalysis,',
-                'applyAnalysisResult: applyAnalysisResult, runAnalysis: runAnalysis,'), context);
+            for (const [filename, source] of readAnalysisModules(scoringModules)) {
+                vm.runInContext(source, context, {filename});
+            }
             const window = context.window;
             try {
             """ + assertions + "\n} finally { canonicalFixture.dispose(); }\n");
-        Path base = Path.of("..").toAbsolutePath().normalize().resolve("taxonomy-app/src/main/resources/static/js/core");
+        Path root = Path.of("..").toAbsolutePath().normalize();
+        Path fixtures = root.resolve(".github/scripts");
         var log = temporary.resolve("node.log");
         var process = new ProcessBuilder(List.of(System.getProperty("taxonomy.node.executable"), script.toString(),
-                base.resolve("taxonomy-browse.js").toString(), base.resolve("taxonomy-scoring.js").toString(),
-                Path.of("..").toAbsolutePath().normalize().resolve(".github/scripts/canonical-api-fixture.cjs").toString()))
+                root.resolve("taxonomy-app/src/main/resources/static/js/core/taxonomy-browse.js").toString(),
+                fixtures.resolve("analysis-module-fixture.mjs").toString(),
+                fixtures.resolve("canonical-api-fixture.cjs").toString()))
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             assertThat(process.waitFor(30, TimeUnit.SECONDS)).as("browser checks completed").isTrue();

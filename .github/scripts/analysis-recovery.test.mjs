@@ -1,3 +1,4 @@
+import { recoverySource as source, recoveryFiles, recoveryScripts } from './analysis-recovery-modules.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,6 @@ import { readFileSync } from 'node:fs';
 import { createRejectedAnalysisFixture } from './ui-rejected-analysis-fixture.mjs';
 const analysisSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis.js', import.meta.url), 'utf8');
 const analysisApiSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/api/analysis-api.js', import.meta.url), 'utf8');
-const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
 const promptDisplaySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-prompt-display.js', import.meta.url), 'utf8');
 function node() {
   const listeners = new Map();
@@ -1398,7 +1398,7 @@ function persistedRecovery(shared = {}, admissionReady = true) {
  load('taxonomy-analysis-session-draft.js');
  window.TaxonomyAnalysisSession={state:()=>({ready:C.runtime.sourceReady,workspaceId:C.runtime.workspaceId}),saveNow:()=>C.saveDraft()};
  if(!admissionReady)window.TaxonomyAnalysisSessionReady=Promise.resolve(true);
- load('taxonomy-analysis-recovery.js');load('taxonomy-relations-extension.js');
+ recoveryFiles.forEach(file=>load(file));load('taxonomy-relations-extension.js');
  return {S,C,window,fields,analyses,shared,requests,
   sourceReady(){C.runtime.sourceReady=true;document.dispatchEvent({type:'taxonomy:analysis-source-ready',detail:{workspaceId:C.runtime.workspaceId}});},
   async restore(){if(shared.draft)await C.loadDraft();else document.dispatchEvent({type:'taxonomy:analysis-draft-restored'});await settle();},
@@ -1890,4 +1890,87 @@ test('manual changes made after rediscovery cannot be overwritten by a terminal 
   assert.equal(h.S.currentReasons.CP,'Edited after login');
   assert.equal(h.S.recoveryContext.evidenceConflict,true);
   assert.ok(h.options().some(o=>o.id==='analysisRecoveryLoadResult'));
+});
+
+// Exercise the reusable components without a DOM, session globals, transport or provider.
+function recoveryComponents() {
+  const window = {};
+  for (const [filename, script] of recoveryScripts) {
+    if (filename === 'core/taxonomy-analysis-recovery.js') continue;
+    vm.runInNewContext(script, {window}, {filename});
+  }
+  return window;
+}
+
+test('planning is read-only and distinguishes reuse, relation extension and locally changed evidence', () => {
+  const {TaxonomyRecoveryPlan} = recoveryComponents();
+  const request = {businessText:'Records', provider:'LLM', includeArchitectureView:false,
+    analysisScope:{mode:'TAXONOMIES_ONLY', taxonomyRoots:['A','B']}};
+  const state = {recoveryContext:{id:'saved', request}, analysisRecovery:{state:'COMPLETED', version:2}};
+  const before = structuredClone(state);
+  const planner = TaxonomyRecoveryPlan.create({state, text:(_de, en) => en});
+  const options = {businessText:request.businessText, ready:true, inScope:true, readRequest:() => request,
+    nodeEvidenceMatches:() => true};
+  assert.equal(planner.startPlan(options).kind, 'REUSE');
+  const withRelations = {...request, includeArchitectureView:true, analysisScope:{mode:'FULL', taxonomyRoots:['B','A']}};
+  assert.equal(planner.startPlan({...options, readRequest:() => withRelations}).kind, 'RELATIONS');
+  assert.equal(planner.startPlan({...options, nodeEvidenceMatches:() => false}).kind, 'CONFLICT');
+  assert.equal(planner.startPlan({...options, pending:true, readRequest:assert.fail}).kind, 'OBSERVE');
+  assert.deepEqual(state, before);
+});
+
+test('journal evidence protects edited reasons and retains views only for the previous wording', () => {
+  const {TaxonomyRecoveryEvidence, TaxonomyScoreState} = recoveryComponents();
+  const context = {id:'saved', workspaceId:'a', request:{businessText:'Records', analysisScope:{mode:'TAXONOMIES_ONLY'}}};
+  const oldView = {includedElements:['A']};
+  const state = {lastAnalyzedText:'Older requirement', currentArchView:oldView};
+  const evidence = TaxonomyRecoveryEvidence.create({state, runtime:{}, canHydrate:() => true,
+    sameScope:() => true, acceptResult:TaxonomyScoreState.acceptResult});
+  const result = {recovery:{id:context.id, version:1, state:'COMPLETED'}, rawScores:{A:87}, scores:{A:87}, reasons:{A:'Source'}};
+  assert.equal(evidence.install(result, context, {}).replaceReport, true);
+  assert.equal(state.currentArchView, null, 'the new requirement must not inherit the previous view');
+  assert.ok(evidence.nodeEvidenceMatches(context));
+  state.currentArchView = oldView;
+  assert.equal(evidence.install(result, context, {}).replaceReport, false);
+  assert.equal(state.currentArchView, oldView);
+  state.currentReasons = {A:'Local edit'};
+  const updated = {...result, recovery:{...result.recovery, version:2}, reasons:{A:'Server edit'}};
+  assert.equal(evidence.install(updated, context, {}), false);
+  assert.equal(state.currentReasons.A, 'Local edit');
+  assert.equal(context.evidenceConflict, true);
+  assert.equal(evidence.install(updated, context, {acceptSavedResult:true}).replaceReport, true);
+  assert.equal(state.currentReasons.A, 'Server edit');
+  assert.equal(state.currentArchView, null);
+  assert.ok(evidence.nodeEvidenceMatches(context));
+});
+
+test('independent readers coalesce only their own reads and never save passive observations', async () => {
+  const {TaxonomyRecoveryObserver} = recoveryComponents();
+  let reads = 0, remembered = 0, saved = 0, accepted = 0;
+  let finish;
+  const response = new Promise(resolve => { finish = resolve; });
+  const request = {businessText:'Records'};
+  function reader() {
+    const state = {recoveryContext:{id:'saved', request}, analysisRecovery:{version:1, state:'RUNNING'}};
+    const observer = TaxonomyRecoveryObserver.create({
+      state, inScope:c => c === state.recoveryContext, isBusy:() => false, statusKnown:() => true,
+      read:() => { reads++; return response; }, accept:() => { accepted++; },
+      draft:{isClean:() => true, observe:apply => apply(), remember:() => { remembered++; }, save:() => { saved++; }},
+      progress:{owned:() => false}, feedback:{ui:{}, update(){}, open(){}}
+    });
+    return {state, observer};
+  }
+  const left = reader(), right = reader();
+  const first = left.observer.refresh();
+  assert.equal(left.observer.refresh(), first);
+  const second = right.observer.refresh();
+  assert.notEqual(first, second);
+  await Promise.resolve();
+  left.state.recoveryContext = null;
+  finish({request, recovery:{id:'saved', version:2, state:'COMPLETED'}, result:{scores:{A:80}}});
+  assert.deepEqual(await Promise.all([first, second]), [false, true]);
+  assert.equal(left.state.analysisRecovery.version, 1);
+  assert.equal(right.state.analysisRecovery.version, 2);
+  assert.deepEqual({reads, remembered, saved, accepted}, {reads:2, remembered:1, saved:0, accepted:1});
+  assert.equal(right.observer.isReading(), false);
 });

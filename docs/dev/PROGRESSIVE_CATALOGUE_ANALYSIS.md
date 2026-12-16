@@ -81,6 +81,29 @@ Hybrid search keeps the original rank when another hit also points to a direct h
 
 The inspector uses the same indexed catalogue conditions and applicability records in interim and completed reviews. Keep both language variants in the same order. A relationship may qualify for the conditions view through these records alone. The 32 KiB relationship budget includes the checks, references and quotes.
 
+### Extending assessment and recovery
+
+Keep the existing public entry points for page actions. They compose the following components in `taxonomy-app/src/main/resources/static/js/core`. Choose the component that owns the change.
+
+| Change | Owner | Invariant |
+| --- | --- | --- |
+| Calculate relevance, combine a batch or replace an assessment | `taxonomy-score-state.js` | Each instance works on its supplied state without the DOM. Validate the entire batch, including derived product scores, before changing evidence. |
+| Start, resume or replace an operation | `taxonomy-analysis-execution.js` | Validate the saved input and source before switching observers. Late responses cannot update the new selection. |
+| Present an interim or final assessment | `taxonomy-analysis-result.js`, `taxonomy-score-view.js`, `taxonomy-analysis-log.js` | New and reattached runs share the same progress projection. Only a final response updates the accepted assessment. |
+| Add a display for assessed relationships | `taxonomy-assessment-view.js`, `taxonomy-assessment-reports.js`, `taxonomy-assessment-relations.js` | Bind commands and report visibility to the target draft. Clearing a report in one view leaves its source and other views intact. |
+| Change live review behavior | `taxonomy-preview-query.js`, `taxonomy-preview-review.js`, `taxonomy-preview-refinement.js` | Keep catalogue identity, provisional decisions and scheduling separate from the preview view and workspace adapter. |
+| Change progress or reconnection | `taxonomy-progress-*.js`, `taxonomy-recovery-*.js` | Detaching an observer ends its local reads. Only explicit cancellation asks the server to stop work. Adoption checks the workspace, source and local edits before using the shared score state. |
+
+To test scoring without a page, instantiate `TaxonomyScoreState.create(state)` with a catalogue in `state.taxonomyData`. Use `begin()` for a new operation. For a continuation, keep the source and pass `true` as the second argument to `projectProgress(snapshot, accumulate)`. A complete snapshot also invalidates scores that disappeared. Apply the server result through `acceptResult(result, request)` after the caller validates ownership. The same transition is used for journal retrieval.
+
+The page loads score state before starting the asynchronous session loader. The loader can fetch progress and recovery helpers concurrently while preserving execution order. Update the script groups in `.github/scripts/analysis-module-fixture.mjs` when adding a dependency. Run the following checks from the repository root.
+
+```sh
+node --test .github/scripts/analysis-session-startup.test.mjs .github/scripts/product-score-streaming.test.mjs \
+  .github/scripts/analysis-cluster-recovery.test.mjs .github/scripts/analysis-recovery.test.mjs \
+  .github/scripts/analysis-live-progress.test.mjs taxonomy-app/src/test/js/ux-state-recovery.cjs
+```
+
 ### Extending a graph view
 
 Use `TaxonomyPreviewModel.create` for catalogue candidates or `fromRankedHits` for a search list. Each returns immutable elements and directed relationships. Use `edgeKey` for deduplication and `hitKind` for classification. The latter distinguishes a scoreless direct hit from a neighbour.

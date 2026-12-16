@@ -11,12 +11,19 @@
         '/js/core/taxonomy-analysis-session-core.js',
         '/js/core/taxonomy-analysis-session-api-routing.js',
         '/js/core/taxonomy-analysis-session-transport.js',
+        '/js/core/taxonomy-progress-monitor.js',
+        '/js/core/taxonomy-progress-work.js',
+        '/js/core/taxonomy-progress-view.js',
         '/js/core/taxonomy-analysis-progress.js',
         '/js/core/taxonomy-result-statistics.js',
         '/js/core/taxonomy-requirement-evidence.js',
         '/js/core/taxonomy-copilot-terminal-state.js',
         '/js/core/taxonomy-recovery-viewport.js',
         '/js/core/taxonomy-continuation-discovery.js',
+        '/js/core/taxonomy-recovery-evidence.js',
+        '/js/core/taxonomy-recovery-plan.js',
+        '/js/core/taxonomy-recovery-presentation.js',
+        '/js/core/taxonomy-recovery-observer.js',
         '/js/core/taxonomy-analysis-recovery.js',
         '/js/core/taxonomy-relations-extension.js',
         '/js/core/taxonomy-operation-coordinator.js',
@@ -81,5 +88,17 @@
         document.head.appendChild(script);
     }
 
+    // Fetch the independent helpers concurrently with session setup. Only load()
+    // executes them, in dependency order, and stops on a required script failure.
+    if (window.HTMLLinkElement && document.createElement('link').relList?.supports?.('preload')) {
+        for (const source of sources) {
+            if (!/\/taxonomy-(progress|recovery)-/.test(source)) continue;
+            const hint = document.createElement('link');
+            hint.rel = 'preload';
+            hint.as = 'script';
+            hint.href = applicationUrl(source);
+            document.head.appendChild(hint);
+        }
+    }
     load(0);
 }());

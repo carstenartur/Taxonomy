@@ -1,12 +1,10 @@
+import {progressModules, readAnalysisModules, runAnalysisModules, scoringModules} from './analysis-module-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const base = '../../taxonomy-app/src/main/resources/static/js/';
-const sources = ['api/taxonomy-api-client.js', 'api/analysis-api.js', 'api/analysis-session-api.js',
-    'core/taxonomy-analysis-progress.js', 'core/taxonomy-scoring.js']
-    .map(path => readFileSync(new URL(base + path, import.meta.url), 'utf8'));
+const sources = readAnalysisModules(['api/taxonomy-api-client.js', 'api/analysis-api.js', 'api/analysis-session-api.js',
+    ...progressModules, ...scoringModules]);
 const id = 'cb2a3d71-e849-4a50-9855-1f9cb8f81402';
 const authority = { workspaceId: 'workspace-a', repositoryId: 'repo-a', branch: 'draft', sourceCommit: 'commit-a' };
 const input = { operationId: id, businessText: 'Original durable requirement', provider: 'MOCK',
@@ -94,7 +92,7 @@ function fixture({ status = 'COMPLETED', requestInput, requestResult, startReque
         TaxonomyI18n: window.TaxonomyI18n, TaxonomyUtils: window.TaxonomyUtils, CSS: { escape: value => value },
         setTimeout: schedule, clearTimeout: window.clearTimeout, crypto: { randomUUID: () => id },
         fetch: window.fetch, console: { log() {}, error() {} } });
-    for (const source of sources) vm.runInContext(source, sandbox);
+    runAnalysisModules(sources, sandbox);
     async function tick() {
         const entry = [...timers].find(([, value]) => value.delay === 0);
         assert.ok(entry, 'Existing-operation observation should be scheduled');
@@ -329,3 +327,20 @@ for (const transport of ['POST','Artemis']) {
     if (transport === 'Artemis') {deliver(Response.json(result));await flush();assert.equal(conflicts.length,1);}
  });
 }
+
+test('a rejected recovery choice does not detach the valid analysis already in progress', async () => {
+    let finish;
+    const f = fixture({status:'RUNNING',
+        requestInput: async () => ({...input, scope:{...authority, sourceCommit:'different'}}),
+        startRequest: () => new Promise(resolve => { finish = resolve; })});
+    await flush();
+    const analysis = f.window.TaxonomyScoring.runAnalysis();
+    await f.tick();
+    assert.equal(await f.window.TaxonomyScoring.resumeAnalysis(id, authority), false);
+    finish(Response.json(result));
+    await analysis;
+    assert.equal(f.state.lastAnalysisStatus, 'SUCCESS');
+    assert.equal(f.state.currentRawScores.CP, 80);
+    assert.equal(f.elements.get('businessText').value, 'Unsaved current draft');
+    assert.equal(f.calls.filter(call => call.options.method === 'POST').length, 1);
+});

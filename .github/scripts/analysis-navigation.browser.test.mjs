@@ -1,3 +1,5 @@
+import {scoringModules} from './analysis-module-fixture.mjs';
+import {loadViewScripts} from './architecture-view-fixture.mjs';
 import {installBrowserApiFixture} from './canonical-browser-fixture.mjs';
 /** Native Chromium component acceptance of the production header and controllers.
  * BOOTSTRAP_CSS must name the exact Bootstrap 5.3.9 stylesheet from the project's WebJar.
@@ -484,8 +486,7 @@ for(const legacyStatus of ['unavailable','password-off'])test(`browse bootstrap 
             };
         },legacyStatus);
         await roles(page);
-        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-scoring.js')});
-        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-browse.js')});
+        await loadViewScripts(page, resources, [...scoringModules, 'core/taxonomy-browse.js']);
         await page.evaluate(()=>{document.dispatchEvent(new Event('DOMContentLoaded'));});
         await page.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
         assert.equal(await page.evaluate(()=>document.body.classList.contains('admin-unlocked')),false);

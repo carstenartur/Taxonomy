@@ -1,3 +1,5 @@
+import {recoveryModules, scoringModules} from './analysis-module-fixture.mjs';
+import {installBrowserApiFixture} from './canonical-browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -45,7 +47,7 @@ async function verifyRootClarifications() {
      'CO-1000':{state:'UNKNOWN',score:null,effectiveRelevance:null,descendants:'UNASSESSED',reason:'BLOCKED_BY:CO'}}}};
    window.__providerRequests=0;window.fetch=async()=>{window.__providerRequests++;throw Error('Reading root clarification must not send a request');};
   },{language,messages,reason});
-  for(const file of ['shared/taxonomy-utils.js','core/taxonomy-browse.js','core/taxonomy-scoring.js'])
+  for(const file of ['shared/taxonomy-utils.js','shared/match-scale.js','core/taxonomy-browse.js',...scoringModules])
    await roots.addScriptTag({content:await readFile(new URL('static/js/'+file,root),'utf8')});
   await roots.evaluate(()=>window.TaxonomyBrowse.renderView(window.TaxonomyState.taxonomyData,window.TaxonomyState.currentScores));
   const container=roots.locator('[data-taxonomy-container="CO"]'),question=container.locator('.tax-container-clarification');
@@ -103,8 +105,9 @@ try {
    window.__snapshot={request,recovery,result};window.__resolve(new Response(JSON.stringify(result),{headers:{'content-type':'application/json'}}));
   };
  });
- for(const name of ['taxonomy-scoring.js','taxonomy-recovery-viewport.js','taxonomy-analysis-recovery.js','taxonomy-operation-coordinator.js'])
-  await page.addScriptTag({content:await readFile(new URL('static/js/core/'+name,root),'utf8')});
+ await installBrowserApiFixture(page,fileURLToPath(root));
+ for(const file of new Set([...scoringModules,'core/taxonomy-recovery-viewport.js',...recoveryModules,'core/taxonomy-operation-coordinator.js']))
+  await page.addScriptTag({content:await readFile(new URL('static/js/'+file,root),'utf8')});
  await page.locator('#copilotBtn').click();
  await page.waitForFunction(()=>window.__requests.length===1);
  await page.waitForTimeout(40);
@@ -116,9 +119,18 @@ try {
  report.push({name:'focused-control-not-covered',...barBox});await page.locator('#focusedQaControl').evaluate(e=>e.remove());
  await page.evaluate(()=>scrollTo(0,3000));await page.waitForTimeout(40);
  const scroll=await page.evaluate(()=>scrollY);
- report.push({name:'running-after-scroll',...await inside('#analysisRecoveryBar')});
+ assert(scroll>0,'fixture must scroll beyond the inline progress controls');
+ assert(await page.locator('#analysisRecoveryBar').evaluate(e=>e.getBoundingClientRect().bottom<=0),
+  'inline progress must scroll with the page');
  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('taxonomy:analysis-progress',{detail:{node:'BP-1000'}})));
  await page.waitForTimeout(40);assert.equal(await page.evaluate(()=>scrollY),scroll,'heartbeat moved the page');
+ await page.keyboard.press('Control+Home');
+ await page.waitForFunction(()=>scrollY===0);
+ report.push({name:'running-after-scroll',...await inside('#analysisRecoveryBar')});
+ await inside('#analysisRecoveryReopen');
+ await page.getByRole('button',{name:'Analyse-Status'}).press('Enter');
+ await inside('#analysisRecoveryDialog');
+ await page.locator('#analysisRecoveryClose').click();
  await page.evaluate(()=>window.__finish('PAUSED'));
  await page.locator('#analysisRecoveryDialog[open]').waitFor();
  report.push({name:'paused-desktop',...await inside('#analysisRecoveryDialog')});
@@ -167,7 +179,11 @@ try {
  await page.evaluate(()=>window.__finish('COMPLETED_WITH_GAPS'));
  await page.waitForFunction(()=>window.__partial===true);
  assert.equal(await page.evaluate(()=>window.__followups||0),0);
- report.push({name:'left-open-partial',...await inside('#analysisRecoveryBar')});
+ assert.equal(await page.locator('#analysisRecoveryBar').isVisible(),false);
+ await inside('#analysisRecoveryReopen');
+ await page.getByRole('button',{name:'Analyse-Status'}).press('Enter');
+ await page.locator('#analysisRecoverySummary').filter({hasText:'Teilergebnis'}).waitFor();
+ report.push({name:'left-open-partial',...await inside('#analysisRecoveryDialog')});
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Recovery DOM/scoring/component scenarios passed:',report.length);
 } catch(error){ console.error(error);process.exitCode=1;report.push({failure:error.stack}); }

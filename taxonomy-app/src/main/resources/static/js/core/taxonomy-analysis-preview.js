@@ -11,14 +11,6 @@
     const results = byId('analysisPreviewResults');
     const emptyActions = byId('analysisPreviewEmptyActions');
     const fullAnalysisJump = byId('analysisPreviewGoToAnalysis');
-    const tree = byId('analysisPreviewTree');
-    const associations = byId('analysisPreviewAssociations');
-    const relationshipView = window.TaxonomyRelationshipEvidence.disclosures(byId('analysisPreviewRelationships'), {
-        translate: (key, ...args) => window.TaxonomyI18n.t(key, ...args), label,
-        // Prepared-only hypotheses have their own import and review controls below.
-        include: edge => edge.previewEvidence.some(item => item.kind === 'RECORDED' || item.kind === 'REVIEWED')
-    });
-    const preparedRelationships = byId('analysisPreviewPreparedRelationships');
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
     const candidatePolicy = policy => window.TaxonomyCandidateEvidence?.isReviewPolicy(policy) === true;
@@ -26,205 +18,143 @@
         REJECTED:'reviewRejected', UNREVIEWED:'reviewUnassessed'};
     const projectCandidates = (nodes, report) =>
         window.TaxonomyCandidateEvidence?.projectCandidates(nodes, report, state => t(reviewLabels[state]));
-    let page = window.location.hash.slice(1) || 'analyze';
-    let timer, pendingRun, controller, requestKey, admittedContext;
-    let lastStarted = -Infinity, composing = false;
-    let generation = 0, basis, owner, confirmed, localStatus, accountAllowed = false;
     const action = byId('analysisPreviewRefine'), refinement = byId('analysisPreviewRefinement');
     const autoRefine = byId('analysisPreviewAutoRefine');
-    let automatic, attemptedBasis, presentedRun, suspended = false;
     const architectureLink = byId('analysisPreviewArchitectureLink');
-    const components = byId('analysisPreviewComponents');
-    const graph = byId('analysisPreviewGraph'), graphButton = byId('analysisPreviewGraphButton');
-    const layersButton = byId('analysisPreviewLayersButton'), treeButton = byId('analysisPreviewTreeButton');
-    const graphFallback = byId('analysisPreviewGraphFallback');
-    const graphView = window.TaxonomyArchitecturePreview.graph(graph, {profile:'live', onExplain:requestExplanation});
-    let previewModel, architectureMode = 'graph';
-    const question = byId('analysisPreviewQuestion'), questionStatus = byId('analysisPreviewQuestionStatus');
-    const impactNode = byId('analysisPreviewImpactNode'), impactAction = byId('analysisPreviewImpact');
-    let chosenQuestion = false;
-    let displayedModel, displayedBasis, displayedQuestion, activeRoots = [];
-    const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
-    const inlineHost = byId('analysisInlinePreviewHost');
-    const cataloguePane = workspaceHost?.closest('.taxonomy-browser-body');
-    let catalogueScrollAtOpen = 0;
-    const pairedColumns = window.matchMedia?.('(min-width: 992px)');
-    const shortEditor = window.matchMedia?.('(max-width: 991.98px) and (max-height: 38rem)');
     const advanced = byId('analysisAdvancedControls');
-    let workspaceActive = false, writing = false;
-    const assessedLabels = new Map();
-    const reasonDisclosures = new Map();
-    const branchLabels = new Map();
-    const explanationRequests = new Map();
-    let refinementStart;
     const decisionLink = byId('analysisPreviewDecision');
-    let completedReview, importedReview, recoveredProgress, restoreCanonicalReview = true;
-    const componentGroups = new Map();
-    const pendingImports = new Set();
-    const preparedImportStates = new Map();
-    let layoutSource;
-    const decimal = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:1});
-    const localScore = value => t('localScore', window.TaxonomyPreviewModel.formatLocalScore(value, decimal));
-    const unreviewed = node => node.architectureCandidate === true ? t('reviewUnassessed') : '';
+    let page = window.location.hash.slice(1) || 'analyze';
+    let composing = false, suspended = false, accountAllowed = false;
 
-    function assessmentLabelText(node, span, assessed = node.architectureCandidate && previewModel?.includedElements.find(item => item.nodeCode === node.code)) {
-        const label = assessed?.assessmentLabel || (assessed?.assessedRelevance != null
-            ? t('assessed', decimal.format(assessed.assessedRelevance * 100)) : unreviewed(node));
-        span.textContent = assessed?.reviewProvisional ? t('reviewProvisional', label) : label;
-    }
-
-    function assessmentLabel(node, span = element('span', '', 'analysis-preview-assessed d-inline-block ms-2')) {
-        assessmentLabelText(node, span);
-        if (!assessedLabels.has(node.code)) assessedLabels.set(node.code, []);
-        assessedLabels.get(node.code).push(span);
-        return span;
-    }
-
-    function nodeReasons(code, details = element('details', null, 'analysis-preview-node-reasons')) {
-        let body;
-        if (!details.children.length) {
-            const summary = element('summary', t('reason.show'), 'small');
-            summary.setAttribute('aria-label', t('reason.showFor', code));
-            body = element('dl', null, 'small mb-1');
-            const generate = element('button', t('reason.generate'), 'btn btn-sm btn-outline-secondary');
-            generate.type = 'button';
-            const progress = element('p', '', 'small mb-1');
-            progress.setAttribute('role','status');
-            generate.addEventListener('click', () => requestExplanation(code, generate, progress));
-            details.append(summary, body, generate, progress);
-            details.addEventListener('toggle', () => { if (details.open) fillReasons(code, body); });
+    const {syncWorkspace, revealLiveWorkspace, returnToWriting, revealResults, keepOptionInPlace} =
+        window.TaxonomyPreviewWorkspace.create({byId, panel, input, active:() => page === 'analyze'});
+    const selection = window.TaxonomyPreviewQuery.createSelection({readText:() => input.value, readContext:currentContext});
+    const isCurrent = source => source === selection.confirmed && selection.matches(selection.basis);
+    const imports = window.TaxonomyPreviewQuery.createImports({
+        submit:(payload, options) => window.TaxonomyProposalsApi.fromPrepared(payload, options),
+        isCurrent
+    });
+    const explanations = window.TaxonomyPreviewQuery.createExplanations({
+        isCurrent:source => accountAllowed && isCurrent(source),
+        api:() => window.AnalysisApi,
+        options:() => ({
+            provider:byId('providerSelect')?.value, language:window.TaxonomyContentLanguage?.analysis?.(),
+            text:input.value.trim(), roots:selection.roots, fragments:Boolean(byId('analysisArchitectureFragments')?.checked)
+        }),
+        onResult:(code, result) => view.explain(code, result)
+    });
+    const view = window.TaxonomyPreviewView.create({
+        byId, t, imports, selection, explainNode:explanations.request, selectFragmentSource,
+        rememberPreviewMode:mode => review.rememberPreviewMode(mode),
+        canImport:() => window.TaxonomyRoleSurface?.getContext?.()?.architectureMutationAllowed === true
+            && Boolean(window.TaxonomyProposalsApi?.fromPrepared)
+    });
+    const editor = {
+        get basis() { return selection.basis; }, matches:selection.matches,
+        get active() { return !suspended && page === 'analyze' && !panel.hidden; },
+        get open() { return panel.open; },
+        get canReview() { return Boolean(action); },
+        get loading() { return query.loading(); },
+        get text() { return input.value; },
+        get entity() { return currentEntity(); },
+        get mode() { return view.mode; },
+        get scope() { return window.TaxonomyArchitectureWorkflow.getScope(); },
+        get confirmed() { return selection.confirmed; },
+        get importContext() { return importContext(); },
+        get composing() { return composing; },
+        readBasis:selection.readBasis
+    };
+    const review = window.TaxonomyPreviewReview.create({
+        source:editor,
+        session:{
+            get state() { return window.TaxonomyState; },
+            get account() { return window.TaxonomyRoleSurface?.getContext?.(); },
+            get workspace() { return window.TaxonomyAnalysisSession?.state?.(); },
+            get context() { return window.__TaxonomyAnalysisSessionContext; },
+            get recovery() { return window.TaxonomyAnalysisRecovery; },
+            reportFrom:result => window.TaxonomyScoring?.relationSearchReportFrom(result)
+        },
+        projectCandidates, candidatePolicy, applyReview:view.applyReview, onDecision:updateDecisionLink,
+        onStatus:showReviewStatus, onUnbound:actionStatus,
+        onOpen(mode) {
+            view.mode = mode;
+            panel.open = true;
+            if (live) live.checked = true;
+            refresh(false,true);
+        },
+        onProgressStart() {
+            cancelAutomatic();
+            if (action) action.disabled = true;
+            retry.hidden = true;
         }
-        if (!reasonDisclosures.has(code)) reasonDisclosures.set(code, []);
-        reasonDisclosures.get(code).push(details);
-        if (details.open) fillReasons(code, details.children[1]);
-        return details;
-    }
-
-    function fillReasons(code, body) {
-        const node = confirmed && basisMatches(basis) && previewModel?.includedElements.find(item => item.nodeCode === code);
-        body.replaceChildren();
-        if (!node) return;
-        for (const [heading, value] of window.TaxonomyPreviewModel.reasonRows(node, t)) {
-            body.append(element('dt', heading), element('dd', value));
-        }
-    }
-
-    function updateReasons() {
-        for (const [code, disclosures] of reasonDisclosures) {
-            for (const details of disclosures) if (details.open) fillReasons(code, details.children[1]);
-        }
-    }
-
-    async function requestExplanation(code, button, progress) {
-        const source = confirmed, selected = basis;
-        const provider = byId('providerSelect')?.value;
-        if (!source || !basisMatches(selected) || !accountAllowed
-            || !source.nodes.some(node => node.code === code && node.architectureCandidate)) return;
-        if (['MANUAL','LOCAL_ONNX'].includes(provider) || !window.AnalysisApi?.justifyPreview) {
-            if (progress) progress.textContent = t('reason.unavailable');
-            return;
-        }
-        if (explanationRequests.has(code)) return;
-        const lifetime = new AbortController();
-        const current = () => explanationRequests.get(code) === lifetime && !lifetime.signal.aborted
-            && selected === basis && basisMatches(selected) && confirmed?.sourceKey === source.sourceKey;
-        explanationRequests.set(code,lifetime);
-        button.disabled = true;
-        button.setAttribute('aria-busy','true');
-        if (progress) progress.textContent = t('reason.generating');
-        try {
-            const result = await window.AnalysisApi.justifyPreview({
-                preview:{businessText:input.value.trim(),taxonomyRoots:activeRoots,expectedCommit:source.commit,
-                    expectedSemanticRevision:source.semanticRevision,architectureFragments:Boolean(byId('analysisArchitectureFragments')?.checked)},
-                nodeCode:code,expectedCatalogueRevision:source.catalogueRevision,provider:provider || null,
-                analysisLanguage:window.TaxonomyContentLanguage?.analysis?.()
-            },lifetime.signal);
-            if (!current()) return;
-            if (result?.nodeCode !== code || typeof result.justification !== 'string' || !result.justification.trim())
-                throw new Error('Empty preview explanation');
-            previewModel = window.TaxonomyPreviewModel.withExplanation(previewModel,code,result.justification);
-            updateReasons();
-            presentArchitecture();
-            if (progress) progress.textContent = '';
-        } catch (failure) {
-            if (current() && progress) progress.textContent = t(failure.status === 409 ? 'reason.changed' : 'reason.failed');
-        } finally {
-            if (explanationRequests.get(code) === lifetime) {
-                explanationRequests.delete(code);
-                button.disabled = false;
-                button.removeAttribute('aria-busy');
+    });
+    const {prepareAndRefine, settle:settleRefinementStart, selectionChanged, scheduleAutomatic, cancelAutomatic} =
+        window.TaxonomyPreviewRefinement.create({
+            source:editor, review, clear:clearDetail, begin:beginDetail,
+            validate() {
+                if (!input.value.trim()) throw new Error(window.TaxonomyI18n.t('analyze.no.text'));
+                window.TaxonomyAnalysisScope.read();
+            },
+            open() {
+                panel.open = true;
+                if (live) live.checked = true;
+                refresh(true, true);
+            },
+            message(key) {
+                if (key === 'declined') return refinement?.textContent || t('review');
+                return key === 'running' ? t(key, providerLabel()) : t(key);
+            },
+            autoEnabled:() => autoRefine?.checked && !action.disabled
+                && !window.TaxonomyAnalysisRecovery?.isRestoring?.() && window.TaxonomyReferenceApi?.aiStatus,
+            checkProvider:provider => window.TaxonomyReferenceApi.aiStatus(provider),
+            onUnavailable:() => { refinement.textContent = t('autoUnavailable', providerLabel()); }
+        });
+    const query = window.TaxonomyPreviewQuery.create({
+        source:{
+            scope:() => window.TaxonomyArchitectureWorkflow?.getScope?.(),
+            hasScope:() => Boolean(window.TaxonomyArchitectureWorkflow?.getScope),
+            search:() => window.location.search,
+            model:() => window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.(),
+            lifecycle:() => window.TaxonomyArchitectureLifecycle,
+            workspace:() => window.TaxonomyArchitectureWorkspace
+        },
+        api:() => window.AnalysisApi,
+        async authorize() {
+            const roles = window.TaxonomyRoleSurface;
+            if (roles) await roles.ready;
+            const account = roles ? roles.getContext() : await window.TaxonomyApiClient.getAccountContext();
+            return account?.analysisExecutionAllowed === true;
+        },
+        isCurrent:selection.matches,
+        onPermission(allowed) {
+            accountAllowed = allowed;
+            if (!allowed) {
+                cancel();
+                status.textContent = t('permission');
+                settleRefinementStart(new Error(status.textContent));
             }
+        },
+        onChange:() => refresh(true),
+        onResult(data, roots, text, ticket, context) {
+            keepOptionInPlace(() => render(data, roots, text, ticket, context));
+        },
+        onFailure(failure) {
+            keepOptionInPlace(() => {
+                clearDetail();
+                clearDisplay();
+                const reason = failure.status === 400 ? 'invalid' : failure.status === 401 || failure.status === 403
+                    ? (failure.status === 401 ? 'signedOut' : 'denied') : [404,409,503].includes(failure.status) ? 'unavailable' : 'error';
+                status.textContent = t(reason);
+                settleRefinementStart(new Error(status.textContent));
+                retry.hidden = false;
+            });
         }
-    }
-
-    function responsibility(node, existing = element('small', '', 'taxonomy-responsibility-label d-block')) {
-        const assignment = node.responsibility;
-        existing.textContent = assignment?.name
-            ? window.TaxonomyI18n.t('views.diagram.responsibleUnit', assignment.name) : t('reason.noUnit');
-        existing.title = assignment?.sourceId ? window.TaxonomyI18n.t('responsibility.source', assignment.sourceId) : '';
-        const unit = window.TaxonomyResponsibilityDisplay?.unit?.(assignment);
-        if (unit) existing.style.setProperty('--responsible-unit-color',unit.color);
-        return existing;
-    }
+    });
 
     function currentEntity() {
         const entity = window.TaxonomyAppChrome?.getContext?.();
         return JSON.stringify([entity?.project?.id,entity?.requirement?.id,entity?.requirement?.versionId,
             entity?.source?.snapshotId,entity?.source?.requirementVersionId]);
-    }
-
-    function currentReview() {
-        return completedReview && completedReview.basis === basis && basisMatches(basis) && completedReview.entity === currentEntity()
-            && completedReview.report === window.TaxonomyState?.currentRelationSearchReport
-            && window.__TaxonomyAnalysisSessionContext?.isStale?.() !== true;
-    }
-
-    function projectScores(nodes, update, provisional) {
-        const assessments = Object.create(null);
-        for (const node of nodes) {
-            const score = update.scores?.[node.code];
-            if (!Number.isFinite(score) || score < 0 || score > 100) continue;
-            if (provisional) {
-                // Only project a provisional score with the same role and direct parent in this catalogue.
-                const detail = update.details?.[node.code];
-                const kind = node.analysisRole === 'PRODUCT' ? 'PRODUCT_SUITABILITY'
-                    : node.parentCode ? 'HIERARCHICAL_RELEVANCE' : 'ROOT_RELEVANCE';
-                if (detail?.kind !== kind || (detail.parentCode ?? null) !== (node.parentCode ?? null)
-                    || detail.effectiveRelevance !== score) continue;
-            }
-            assessments[node.code] = {relevance:score / 100, state:'ASSESSED', reason:update.reasons?.[node.code]};
-        }
-        return assessments;
-    }
-
-    function matchesReviewModel(request, model) {
-        return request?.candidateReview === true && request.expectedCatalogueRevision
-            && request.expectedCatalogueRevision === model.catalogueRevision
-            && (request.expectedCommit != null || request.expectedSemanticRevision != null)
-            && (request.expectedCommit == null || request.expectedCommit === model.commit)
-            && (request.expectedSemanticRevision == null || request.expectedSemanticRevision === model.semanticRevision);
-    }
-
-    function restoredReview(model) {
-        if (!restoreCanonicalReview) return null;
-        const state = window.TaxonomyState, context = state?.recoveryContext, request = context?.request;
-        const report = state?.currentRelationSearchReport, recovery = window.TaxonomyAnalysisRecovery;
-        if (context?.confirmed !== true || !matchesReviewModel(request, model)
-            || context.workspaceId !== window.TaxonomyAnalysisSession?.state?.().workspaceId
-            || state.lastAnalyzedText !== input.value.trim() || request.businessText !== state.lastAnalyzedText
-            || window.__TaxonomyAnalysisSessionContext?.matchesAnalysisReference?.() !== true) return null;
-        if (['PAUSED','STOPPED'].includes(state.analysisRecovery?.state)) {
-            if (recovery?.matchesReviewSelection?.() !== true) return null;
-        } else {
-            const plan = recovery?.startPlan?.(true,false,true);
-            if (!plan?.request || !['REUSE','EXTEND','RELATIONS'].includes(plan.kind) || changesCandidateScope(plan,state)
-                || (plan.request.analysisScope?.mode || 'FULL') !== (request.analysisScope?.mode || 'FULL')) return null;
-        }
-        const projection = projectCandidates(model.nodes, report);
-        if (!projection) return null;
-        restoreCanonicalReview = false;
-        attemptedBasis = basis;
-        return {basis,entity:currentEntity(),sourceKey:model.sourceKey,report,reviewedCount:projection.reviewedCount,assessments:projection.assessments};
     }
 
     function importContext() {
@@ -234,260 +164,11 @@
             source?.repositoryId, source?.workspaceScopeKey ?? source?.workspaceId, source?.branch]);
     }
 
-    function importedCatalogue(model) {
-        return JSON.stringify([model.catalogueRevision, model.commit, model.semanticRevision]);
-    }
-
-    function currentImport() {
-        if (!importedReview) return false;
-        const state = window.TaxonomyState;
-        if (importedReview.report !== state?.currentRelationSearchReport || importedReview.binding !== state.currentModelBinding
-            || importedReview.text !== state.lastAnalyzedText || importedReview.text !== input.value
-            || importedReview.context !== importContext()) {
-            importedReview = null;
-            return false;
-        }
-        return true;
-    }
-
     function updateDecisionLink() {
         if (!decisionLink) return;
-        const fromFile = currentImport();
-        decisionLink.hidden = !accountAllowed || !(fromFile || currentReview());
+        const fromFile = review.currentImport();
+        decisionLink.hidden = !accountAllowed || !(fromFile || review.currentReview());
         decisionLink.textContent = t(fromFile ? 'openImportedDecision' : 'openDecision');
-    }
-
-    function revealCatalogueSurface(target) {
-        if (!cataloguePane || !target || panel.parentElement !== workspaceHost) return;
-        const offset = target.getBoundingClientRect().top - cataloguePane.getBoundingClientRect().top - cataloguePane.clientTop;
-        // A live preview may open above a scrolled catalogue. A chosen catalogue
-        // view may already have restored a deeper reading position of its own.
-        if (target === workspaceHost ? offset < 0 : offset > 0) cataloguePane.scrollTop += offset;
-    }
-
-    function syncWorkspace() {
-        if (!workspaceHost || !previewHome) return;
-        const enabled = panel.open && !panel.hidden && page === 'analyze';
-        const host = enabled && (pairedColumns?.matches === false && inlineHost ? inlineHost : workspaceHost);
-        // Move the same view on a breakpoint change. Keep its selection, camera and input caret.
-        if (enabled === workspaceActive && (!enabled || panel.parentElement === host)) return;
-        const focused = panel.contains(document.activeElement) ? document.activeElement : null;
-        const leavingCatalogue = cataloguePane && panel.parentElement === workspaceHost;
-        const catalogueTree = byId('taxonomyTree');
-        const treeTop = () => catalogueTree.getBoundingClientRect().top - cataloguePane.getBoundingClientRect().top;
-        const previousTreeTop = leavingCatalogue ? treeTop() : null;
-        if (cataloguePane && host === workspaceHost) catalogueScrollAtOpen = cataloguePane.scrollTop;
-        workspaceActive = enabled;
-        document.body.classList.toggle('analysis-live-workspace', enabled);
-        workspaceHost.hidden = host !== workspaceHost;
-        if (inlineHost) inlineHost.hidden = host !== inlineHost;
-        if (enabled) {
-            host.append(panel);
-            if (host === workspaceHost) revealCatalogueSurface(workspaceHost);
-        } else previewHome.insertBefore(panel, previewNext?.parentNode === previewHome ? previewNext : null);
-        if (leavingCatalogue) {
-            if (previousTreeTop > cataloguePane.clientTop + 1) cataloguePane.scrollTop = catalogueScrollAtOpen;
-            else cataloguePane.scrollTop += treeTop() - previousTreeTop;
-        }
-        focused?.focus({preventScroll:true});
-    }
-
-    function revealLiveWorkspace() {
-        if (!workspaceActive) return;
-        const start = pairedColumns?.matches ? workspaceHost : shortEditor?.matches ? input : byId('analysisLiveWorkspace');
-        start?.scrollIntoView?.({block:'start', behavior:'instant'});
-    }
-
-    function fitVisibleEditor() {
-        const viewport = window.visualViewport;
-        if (!viewport) return;
-        const occluded = workspaceActive && pairedColumns?.matches === false && viewport.scale === 1
-            && window.innerHeight - viewport.height > 1 && document.activeElement === input;
-        const style = document.body.style;
-        if (!occluded) {
-            style.removeProperty('--analysis-visual-height');
-            return;
-        }
-        style.setProperty('--analysis-visual-height', viewport.height + 'px');
-        const editor = input.getBoundingClientRect();
-        const canvas = !graph?.hidden && graph?.querySelector('svg')?.getBoundingClientRect();
-        const visible = box => box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height;
-        if (visible(editor) && (!canvas || visible(canvas))) return;
-        const top = editor.top - viewport.offsetTop - 8;
-        if (Math.abs(top) > 1) window.scrollBy({top, behavior:'instant'});
-    }
-
-    function returnToWriting() {
-        input.focus({preventScroll:true});
-        // This link explicitly brings the editor and diagram back into view.
-        input.scrollIntoView({block:'nearest', behavior:'instant'});
-        revealLiveWorkspace();
-        fitVisibleEditor();
-    }
-
-    function projection() {
-        if (!previewModel) return null;
-        const selected = question?.value || 'overview';
-        if (displayedBasis !== previewModel || displayedQuestion !== selected) {
-            displayedModel = window.TaxonomyPreviewModel.perspective(previewModel, selected);
-            displayedBasis = previewModel; displayedQuestion = selected;
-        }
-        const counts = displayedModel.perspective;
-        if (questionStatus) questionStatus.textContent = t('questionCounts', counts.nodes, counts.totalNodes,
-            counts.relationships, counts.totalRelationships)
-            + (selected === 'open' && counts.unknownAssessments ? ' ' + t('unknownAssessments', counts.unknownAssessments) : '')
-            + (selected === 'conditions' && counts.unknownConditions ? ' ' + t('unknownConditions', counts.unknownConditions) : '')
-            + (selected === 'conditions' && !counts.complete ? ' ' + t('conditionsPartial') : '')
-            + (selected !== 'overview' && !counts.nodes ? ' ' + t('questionEmpty') : '');
-        return displayedModel;
-    }
-
-    function updateImpactAction() {
-        if (impactAction) impactAction.disabled = confirmed?.publishedCheckpoint !== true || !confirmed.commit || !basisMatches(basis) || !impactNode?.value
-            || !window.TaxonomyGraph?.openForNode;
-    }
-
-    function renderOtherQuestions(model) {
-        if (impactNode) {
-            const selected = impactNode.value;
-            impactNode.replaceChildren();
-            const empty = element('option', t('chooseImpactOrigin')); empty.value = '';
-            impactNode.append(empty);
-            for (const node of model.includedElements) {
-                const option = element('option', node.title + ' (' + node.nodeCode + ')'); option.value = node.nodeCode;
-                impactNode.append(option);
-            }
-            impactNode.value = model.includedElements.some(node => node.nodeCode === selected) ? selected : '';
-            updateImpactAction();
-            const status = byId('analysisPreviewImpactStatus');
-            if (status) status.textContent = (confirmed?.publishedCheckpoint !== true || !confirmed.commit) ? t('impactNeedsVersion') : '';
-        }
-        updateSavedLink();
-    }
-
-    function updateSavedLink() {
-        const saved = byId('analysisPreviewSavedChanges');
-        if (saved) {
-            const context = window.TaxonomyAppChrome?.getContext?.();
-            const project = context?.project?.id, requirement = context?.requirement?.id;
-            const path = /^\d+$/.test(String(project)) && /^\d+$/.test(String(requirement))
-                ? '/projects/' + project + '/requirements/' + requirement : '/projects';
-            const url = new URL(window.TaxonomyI18n.resolveUrl?.(path) || path, window.location.href);
-            url.searchParams.set('lang', window.TaxonomyI18n.getLocale?.() || document.documentElement.lang || 'en');
-            saved.href = window.TaxonomyArchitectureWorkflow?.scopeUrl?.(url.href) || url.href;
-        }
-    }
-
-    function position(parent, child, index) {
-        if (parent.children[index] === child) return;
-        const before = parent.children[index];
-        if (before) parent.insertBefore(child, before);
-        else parent.append(child);
-    }
-
-    function matchCaption(node) {
-        const kind = window.TaxonomyPreviewModel.hitKind(node);
-        const description = node.retrievalProvenance === 'PREPARED_RELATION' ? t('preparedOrigin')
-            : node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT' ? t('fragments.origin')
-            : node.score == null ? '' : localScore(node.score);
-        return [kind && t('hit.' + kind), description].filter(Boolean).join(' · ');
-    }
-
-    // Reserve the wrapping height of a provisional percentage in the actual language and
-    // font. The CSS sizing text stays outside the displayed and accessible assessment.
-    function assessmentSlot(value) {
-        const slot = element('small', '', 'analysis-preview-assessed');
-        slot.dataset.measure = t('reviewProvisional', t('assessed', decimal.format(99.9)));
-        slot.append(value);
-        return slot;
-    }
-
-    function componentLayout(nodes, byCode, source) {
-        if (!components) return;
-        const groups = new Map();
-        const candidates = nodes.filter(node => node.architectureCandidate === true);
-        candidates.sort((a,b) => a.taxonomyRoot.localeCompare(b.taxonomyRoot)
-            || (a.sourceOrder ?? Infinity) - (b.sourceOrder ?? Infinity) || a.code.localeCompare(b.code));
-        for (const node of candidates) {
-            if (!groups.has(node.taxonomyRoot)) groups.set(node.taxonomyRoot, []);
-            groups.get(node.taxonomyRoot).push(node);
-        }
-        const selected = JSON.stringify([window.TaxonomyArchitectureWorkflow?.getScope?.(),
-            source.catalogueRevision, source.commit, source.semanticRevision]);
-        if (selected !== layoutSource) {
-            components.replaceChildren();
-            componentGroups.clear();
-            layoutSource = selected;
-        }
-        for (const [root, group] of componentGroups) {
-            if (!groups.has(root)) { group.section.remove(); componentGroups.delete(root); }
-        }
-        if (!groups.size) { components.textContent = t('noComponents'); return; }
-        if (!componentGroups.size) components.replaceChildren();
-        let column = 0;
-        for (const [root, entries] of groups) {
-            let group = componentGroups.get(root);
-            if (!group) {
-                group = {section:element('section'), list:element('ul'), cards:new Map()};
-                group.section.append(element('h3', byCode.has(root) ? label(byCode.get(root)) : root, 'h6'), group.list);
-                componentGroups.set(root, group);
-            }
-            position(components, group.section, column++);
-            const retained = new Set(entries.map(node => node.code));
-            for (const [code, card] of group.cards) {
-                if (!retained.has(code)) { card.row.remove(); group.cards.delete(code); }
-            }
-            entries.forEach((node, index) => {
-                let card = group.cards.get(node.code);
-                if (!card) {
-                    card = {row:element('li'), local:element('small'), assessed:element('span'),
-                        responsibility:element('small', '', 'taxonomy-responsibility-label d-block')};
-                    card.row.dataset.code = node.code;
-                    card.row.append(element('span',label(node),'d-block'), card.local, assessmentSlot(card.assessed), card.responsibility);
-                    card.reasons = element('details', null, 'analysis-preview-node-reasons');
-                    card.row.append(card.reasons);
-                    group.cards.set(node.code,card);
-                }
-                card.local.textContent = matchCaption(node);
-                assessmentLabel(node, card.assessed);
-                responsibility(node,card.responsibility);
-                nodeReasons(node.code, card.reasons);
-                position(group.list, card.row, index);
-            });
-        }
-    }
-
-    function presentArchitecture() {
-        const available = Boolean(graph && window.d3 && window.TaxonomyImpactMap?.render);
-        const showGraph = available && architectureMode === 'graph';
-        const visible = showGraph && !results.hidden;
-        const showTree = architectureMode === 'tree';
-        if (graph) graph.hidden = !visible;
-        if (components) components.hidden = showGraph || showTree;
-        tree.hidden = Boolean(treeButton) && !showTree;
-        if (byId('analysisPreviewTreeHeading')) byId('analysisPreviewTreeHeading').hidden = !showTree;
-        if (byId('analysisPreviewComponentsHeading')) byId('analysisPreviewComponentsHeading').hidden = showTree;
-        if (graphButton) {
-            graphButton.disabled = !available;
-            graphButton.setAttribute('aria-pressed', String(showGraph));
-        }
-        layersButton?.setAttribute('aria-pressed', String(!showGraph && !showTree));
-        treeButton?.setAttribute('aria-pressed', String(showTree));
-        for (const button of [graphButton,layersButton,treeButton]) {
-            const selected = button?.getAttribute('aria-pressed') === 'true';
-            button?.classList.toggle('btn-primary', selected);
-            button?.classList.toggle('btn-outline-secondary', !selected);
-        }
-        if (graphFallback) graphFallback.hidden = available || showTree;
-        const view = projection();
-        if (!view) return;
-        relationshipView.present(view);
-        const branches = window.TaxonomyPreviewModel.previewShares(view);
-        for (const [code,label] of branchLabels) {
-            const share = branches.shares.get(code);
-            label.textContent = share > 0 ? t('share.' + branches.kind,decimal.format(share)) : '';
-        }
-        graphView.present(view, {visible, layoutNodes:previewModel.includedElements});
     }
 
     function currentContext() {
@@ -502,45 +183,14 @@
             window.TaxonomyContentLanguage?.analysis?.()]);
     }
 
-    function currentBasis() {
-        return JSON.stringify([input.value.trim(), currentContext()]);
-    }
-
     function clearDetail() {
         cancelAutomatic();
-        recoveredProgress = null;
-        const prior = owner; owner = null; prior?.abort();
-        for (const request of explanationRequests.values()) request.abort();
-        explanationRequests.clear();
-        for (const disclosures of reasonDisclosures.values()) for (const details of disclosures) {
-            const button = details.children[2];
-            if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
-            if (details.children[3]) details.children[3].textContent = '';
-        }
-        const hadExplanation = previewModel?.includedElements.some(node => node.llmExplanation);
-        if (hadExplanation)
-            previewModel = window.TaxonomyPreviewModel.withExplanation(previewModel,null,null);
-        for (const pending of pendingImports) pending.abort();
-        pendingImports.clear();
-        for (const [key, state] of preparedImportStates) {
-            if (state.phase === 'pending') preparedImportStates.delete(key);
-        }
-        confirmed = null;
-        updateReasons();
-        reasonDisclosures.clear();
+        review.detach();
+        explanations.cancel();
+        imports.cancel();
+        selection.withdraw();
+        view.clearDetail();
         updateDecisionLink();
-        updateImpactAction();
-        for (const node of previewModel?.nodes || []) {
-            for (const span of assessedLabels.get(node.code) || []) span.textContent = unreviewed(node);
-        }
-        assessedLabels.clear();
-        if (hadExplanation || previewModel?.includedElements.some(node => node.assessmentState !== 'UNREVIEWED')
-            || previewModel?.includedRelationships.some(edge => edge.previewEvidence.some(item => item.kind === 'REVIEWED'))) {
-            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, {});
-            if (question?.value && question.value !== 'overview') renderProjection();
-            else presentArchitecture();
-        }
-        for (const button of preparedRelationships?.querySelectorAll('button') || []) button.disabled = true;
         if (action) { action.disabled = true; action.hidden = true; }
         if (architectureLink) architectureLink.hidden = true;
         if (refinement) refinement.textContent = '';
@@ -551,107 +201,16 @@
         return picker?.selectedOptions?.[0]?.textContent?.trim() || picker?.value || t('serverDefault');
     }
 
-    function basisMatches(selected) {
-        try { return selected === currentBasis(); } catch (_) { return false; }
-    }
-
-    function cancelAutomatic() {
-        if (!automatic) return;
-        clearTimeout(automatic.timer);
-        automatic = null;
-    }
-
-    function liveReviewContext() {
-        const state = window.TaxonomyState, context = state?.recoveryContext, run = state?.analysisRecovery;
-        const session = window.TaxonomyAnalysisSession?.state?.();
-        const account = window.TaxonomyRoleSurface?.getContext?.();
-        if (suspended || page !== 'analyze' || panel.hidden || !session?.ready || !session.workspaceId || session.conflict
-            || account?.analysisExecutionAllowed !== true || window.TaxonomyAnalysisRecovery?.isRestoring?.()
-            || !context || context.evidenceConflict || (!owner?.current() && (!context.confirmed || context.syncState))
-            || context.workspaceId !== session.workspaceId || !run?.id || run.id !== context.id
-            || context.request?.candidateReview !== true || context.request.businessText !== input.value.trim()) return;
-        return {context,run,key:JSON.stringify([account.username,context.workspaceId,run.id])};
-    }
-
-    function rememberPreviewMode(mode) {
-        const review = liveReviewContext();
-        if (!review || review.context.previewMode === mode) return;
-        review.context.previewMode = mode;
-        window.__TaxonomyAnalysisSessionContext?.queueSave?.();
-    }
-
-    function restoreLiveReview() {
-        const review = liveReviewContext();
-        if (!review || review.context.previewMode === 'closed') return;
-        const {context,run,key} = review;
-        if (presentedRun === key) return;
-        const mode = ['graph','layers','tree'].includes(context.previewMode) ? context.previewMode : null;
-        if (!mode && !['RUNNING','PAUSED','STOPPED'].includes(run.state)) return;
-        // A later heartbeat must never undo a deliberate choice to close or change the view.
-        presentedRun = key;
-        if (!owner && !panel.open) {
-            architectureMode = mode || 'graph';
-            panel.open = true;
-            if (live) live.checked = true;
-            refresh(false,true);
-        }
-        attemptedBasis = basis;
-    }
-
-    function scheduleAutomatic() {
-        const provider = byId('providerSelect')?.value;
-        if (!autoRefine?.checked || !panel.open || page !== 'analyze' || automatic || attemptedBasis === basis
-            || !provider || ['LOCAL_ONNX','MANUAL'].includes(provider) || !window.TaxonomyReferenceApi?.aiStatus) return;
-        const pending = {}, selected = basis, source = confirmed;
-        automatic = pending;
-        const current = () => automatic === pending && autoRefine.checked && panel.open && page === 'analyze'
-            && !suspended && !window.TaxonomyAnalysisRecovery?.isRestoring?.()
-            && source === confirmed && selected === basis && basisMatches(selected) && !owner && !action.disabled;
-        pending.timer = setTimeout(async () => {
-            if (!current()) {
-                if (automatic === pending) cancelAutomatic();
-                return;
-            }
-            attemptedBasis = selected;
-            let configured = false;
-            try {
-                const response = await window.TaxonomyReferenceApi.aiStatus(provider);
-                if (response.ok) {
-                    const state = await response.json();
-                    configured = state.availableProviders?.includes(provider)
-                        && (provider !== 'CUSTOM_OPENAI' || state.available && state.connectionStatus === 'REACHABLE');
-                }
-            } catch (_) {
-                // Preserve the explicit action when the automatic preflight fails.
-            }
-            if (current()) {
-                if (configured) beginDetail();
-                else refinement.textContent = t('autoUnavailable', providerLabel());
-            }
-            if (automatic === pending) cancelAutomatic();
-        }, 1500);
-    }
-
-    function widensScope(plan, state) {
-        if (!['EXTEND','REUSE'].includes(plan?.kind)) return false;
-        const requested = plan.request?.analysisScope?.taxonomyRoots;
-        if (requested?.length === 0) return false;
-        const retained = state?.lastAnalysisScope || state?.recoveryContext?.acceptedAnalysisScope
-            || state?.recoveryContext?.request?.analysisScope;
-        const priorRoots = retained?.taxonomyRoots;
-        return !requested || !priorRoots?.length || priorRoots.some(root => !requested.includes(root));
-    }
-
-    function changesCandidateScope(plan, state) {
-        if (!['REUSE','EXTEND','RELATIONS'].includes(plan?.kind)) return false;
-        const prior = state?.lastAnalysisScope || state?.recoveryContext?.acceptedAnalysisScope
-            || state?.recoveryContext?.request?.analysisScope;
-        return JSON.stringify((prior?.taxonomyRoots || []).slice().sort())
-            !== JSON.stringify((plan.request?.analysisScope?.taxonomyRoots || []).slice().sort());
+    function showReviewStatus({key, reviewedCount, architecture, relationships}) {
+        if (key === 'runningReview') refinement.textContent = t(key, reviewedCount, view.verifiedCount());
+        else if (key === 'running') refinement.textContent = t(key, providerLabel());
+        else if (Number.isInteger(reviewedCount)) refinement.textContent = view.reviewSummary(key, reviewedCount);
+        else refinement.textContent = t(key) + (relationships ? ' ' + t('relationships') : '');
+        if (architectureLink && architecture !== undefined) architectureLink.hidden = !architecture;
     }
 
     function actionStatus(forceNew = false, manual = true) {
-        if (!action || !confirmed || owner || recoveredProgress?.displayed) return;
+        if (!action) return;
         const session = window.TaxonomyAnalysisSession?.state?.();
         const standard = byId('analyzeBtn'), recovery = window.TaxonomyAnalysisRecovery;
         const needsProvider = ['MANUAL','LOCAL_ONNX'].includes(byId('providerSelect')?.value)
@@ -659,323 +218,21 @@
         const available = !suspended && accountAllowed && session?.ready && session.workspaceId && !recovery?.isRestoring?.()
             && !session.conflict && !session.restoring && recovery?.startManagedAnalysis && standard && !standard.disabled
             && window.TaxonomyStartupProgress?.analysisReady?.() !== false;
-        const plan = available && !needsProvider ? recovery.startPlan(manual, forceNew === true, true) : null;
-        const state = window.TaxonomyState;
-        const priorCandidate = candidatePolicy(state?.currentRelationSearchReport?.policy)
-            && recovery.canReplaceGeneratedCandidate?.() === true;
-        // A new run clears the previous display. Keep that choice in the ordinary review workflow.
-        const visibleEvidence = ['currentScores','currentRawScores','currentEffectiveScores','currentReasons',
-            'currentNodeAssessments'].some(key => Object.keys(state?.[key] || {}).length > 0)
-            || state?.currentRelationSearchReport?.sources?.length > 0;
-        const replaces = plan?.kind === 'NEW' && visibleEvidence && !priorCandidate && forceNew !== true;
-        const widened = widensScope(plan, state) || changesCandidateScope(plan, state);
-        const legacyExtension = ['EXTEND','RELATIONS'].includes(plan?.kind) && !priorCandidate;
-        const hasCandidates = confirmed.nodes.some(node => node.architectureCandidate === true);
-        const admitted = hasCandidates && plan && ['NEW','EXTEND','RELATIONS'].includes(plan.kind)
-            && !replaces && !widened && !legacyExtension;
+        const decision = review.actionState({forceNew, manual, available, needsProvider});
+        if (!decision) return;
         action.hidden = false;
-        action.disabled = !admitted;
-        refinement.textContent = t(!hasCandidates ? 'noComponents' : needsProvider ? 'manual' : !available ? 'unavailableRun'
-            : replaces ? 'retained' : widened ? 'exactScope' : admitted ? 'ready' : 'review', providerLabel());
-        if (!admitted && !needsProvider && currentReview() && Number.isInteger(completedReview.reviewedCount)) {
-            const status = state.analysisRecovery?.state;
-            if (['COMPLETED', 'COMPLETED_WITH_GAPS', 'PAUSED', 'STOPPED'].includes(status)) {
-                const complete = status === 'COMPLETED' && state.lastAnalysisStatus !== 'PARTIAL';
-                refinement.textContent = reviewSummary(complete ? 'reviewedSuccess' : 'reviewedPartial',
-                    completedReview.reviewedCount);
-                if (architectureLink) architectureLink.hidden = !canOpenReview();
-            }
-        }
-        if (admitted) scheduleAutomatic();
+        action.disabled = !decision.admitted;
+        if (Number.isInteger(decision.reviewedCount)) showReviewStatus({...decision, architecture:review.canOpenReview()});
+        else refinement.textContent = t(decision.key, providerLabel());
+        if (decision.admitted) scheduleAutomatic(byId('providerSelect')?.value);
         else cancelAutomatic();
-    }
-
-    function canOpenReview() {
-        if (owner) return owner.canOpenArchitecture();
-        return Boolean(currentReview() && window.TaxonomyState?.currentArchView
-            && window.__TaxonomyAnalysisSessionContext?.matchesAnalysisReference?.());
-    }
-
-    function verifiedCount() {
-        return previewModel.includedRelationships.filter(edge =>
-            edge.previewEvidence.some(item => item.kind === 'REVIEWED')).length;
-    }
-
-    function reviewSummary(statusKey, count) {
-        // The separate architecture link already announces availability.
-        return t(statusKey, count) + ' ' + t('verifiedCount', verifiedCount());
-    }
-
-    function applyReview(assessments, report, provisional) {
-        if (!previewModel || !confirmed) return;
-        previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments, report?.result?.edges, provisional);
-        const assessed = new Map(previewModel.includedElements.map(item => [item.nodeCode,item]));
-        for (const node of confirmed.nodes) {
-            for (const span of assessedLabels.get(node.code) || []) assessmentLabelText(node, span, assessed.get(node.code) || null);
-        }
-        updateReasons();
-        if (question?.value && question.value !== 'overview') renderProjection();
-        else presentArchitecture();
-    }
-
-    function withdrawPending() {
-        const retained = currentReview() && confirmed?.sourceKey === completedReview.sourceKey ? completedReview : null;
-        applyReview(retained?.assessments || {}, retained?.report, false);
-    }
-
-    // Both an initiating tab and a reconnected reader project the same provisional
-    // evidence. Only a separately confirmed result can become a completed review.
-    function presentProgress(observer, update) {
-        const latest = observer.pending?.sequence ?? observer.sequence;
-        if (Number.isSafeInteger(update.sequence) && update.sequence <= latest) return false;
-        if (!confirmed) {
-            observer.pending = update;
-            return false;
-        }
-        if (Number.isSafeInteger(update.sequence)) observer.sequence = update.sequence;
-        const report = update.relationSearchReport;
-        const key = report && JSON.stringify(report);
-        if (key && key === observer.lastReview) return true;
-        observer.lastReview = key;
-        const reviewed = projectCandidates(confirmed.nodes, report);
-        applyReview(reviewed?.assessments ?? projectScores(confirmed.nodes,update,true), reviewed ? report : null, true);
-        refinement.textContent = reviewed ? t('runningReview', reviewed.reviewedCount, verifiedCount()) : t('running', providerLabel());
-        observer.displayed = true;
-        return true;
-    }
-
-    function matchingRun(id) {
-        const review = liveReviewContext();
-        if (!review || !action || owner || !panel.open || !basisMatches(basis) || review.run.id !== id || review.run.state !== 'RUNNING'
-            || window.TaxonomyAnalysisRecovery?.matchesReviewSelection?.() !== true
-            || (confirmed ? !matchesReviewModel(review.context.request,confirmed) : !pendingRun && !controller)) return null;
-        return review.context;
-    }
-
-    function presentRecoveredProgress(continuationId, update) {
-        if (update?.status !== 'IN_PROGRESS') return false;
-        const context = matchingRun(continuationId);
-        if (!context) return false;
-        if (context !== recoveredProgress?.context) recoveredProgress = {context, sequence:-1};
-        cancelAutomatic();
-        action.disabled = true;
-        return presentProgress(recoveredProgress,update);
-    }
-
-    function reconcileProgress() {
-        const observer = recoveredProgress;
-        if (!observer) return;
-        if (matchingRun(observer.context.id) !== observer.context) {
-            recoveredProgress = null;
-            if (observer.displayed && !owner) withdrawPending();
-        } else if (confirmed && observer.pending) {
-            const update = observer.pending;
-            observer.pending = null;
-            presentProgress(observer,update);
-        }
+        return decision.admitted;
     }
 
     function beginDetail(options = {}) {
         const forceNew = options.forceNew === true;
         const manual = options.manual !== false;
-        actionStatus(forceNew,manual);
-        if (action.disabled || owner || !confirmed || !basisMatches(basis)) return false;
-        cancelAutomatic();
-        attemptedBasis = basis;
-        const source = confirmed, selected = basis, entity = currentEntity(), lifetime = new AbortController();
-        const candidates = source.nodes;
-        const scope = window.TaxonomyArchitectureWorkflow.getScope();
-        const observer = {sequence:-1};
-        let operation, cancelRun, finishRecovered, canonicalView, accepted = false, terminal = false, awaitingReview = false;
-        const job = {
-            signal:lifetime.signal,
-            previewMode:architectureMode,
-            forceNew,
-            manual,
-            expectedScope:{repositoryId:scope?.repositoryId, branch:scope?.branch, sourceCommit:source.commit},
-            pins:{expectedCommit:source.commit, expectedSemanticRevision:source.semanticRevision,
-                expectedCatalogueRevision:source.catalogueRevision, candidateReview:true},
-            current() {
-                return !lifetime.signal.aborted && owner === job && source === confirmed
-                    && selected === basis && basisMatches(selected) && entity === currentEntity();
-            },
-            canOpenArchitecture() { return job.current() && terminal && canonicalView
-                    && canonicalView === window.TaxonomyState?.currentArchView; },
-            bind(id, cancel, finish) {
-                if (!job.current() || operation) return false;
-                operation = id; cancelRun = cancel; finishRecovered = finish;
-                return true;
-            },
-            hasAcceptedResult() { return accepted; },
-            rejected() {
-                if (!job.current() || terminal) return;
-                terminal = true;
-                withdrawPending();
-                refinement.textContent = t('failed');
-                finishRecovered?.('REJECTED');
-            },
-            retainLocalEvidence(status) {
-                if (!job.current() || terminal || awaitingReview) return;
-                awaitingReview = true;
-                withdrawPending();
-                finishRecovered?.(status);
-                refinement.textContent = t('review');
-                architectureLink.hidden = true;
-            },
-            acceptsRecovered(result) {
-                return job.current() && Boolean(operation) && (!result?.analysisOperationId || result.analysisOperationId === operation);
-            },
-            reconcile(result) {
-                if (!job.acceptsRecovered(result) || terminal) return;
-                // The authenticated continuation journal has already admitted and hydrated this result.
-                job.present(operation, {status:result.status, scores:result.effectiveScores || result.scores, reasons:result.reasons,
-                    architecture:Boolean(result.architectureView),
-                    relationSearchReport:window.TaxonomyScoring?.relationSearchReportFrom(result)});
-                finishRecovered?.(result.status);
-            },
-            // A scoped presentation callback. Only the managed scorer that bound this operation may publish.
-            present(id, update) {
-                if (!job.current() || !operation || id !== operation || terminal) return;
-                if (awaitingReview && ['IN_PROGRESS','CHECKING'].includes(update.status)) return;
-                if (update.status === 'CHECKING') { refinement.textContent = t('checking'); return; }
-                if (update.status === 'IN_PROGRESS') return presentProgress(observer,update);
-                const usable = ['SUCCESS','PARTIAL'].includes(update.status);
-                const report = usable ? update.relationSearchReport : null;
-                const reviewed = projectCandidates(candidates, report);
-                const assessments = reviewed?.assessments ?? (usable ? projectScores(candidates, update, false) : {});
-                applyReview(assessments, reviewed ? report : null, false);
-                terminal = true; accepted = true;
-                if (reviewed && ['SUCCESS','PARTIAL'].includes(update.status) && report === window.TaxonomyState?.currentRelationSearchReport) {
-                    completedReview = {basis:selected, entity, sourceKey:source.sourceKey, report, reviewedCount:reviewed?.reviewedCount, assessments};
-                    updateDecisionLink();
-                }
-                canonicalView = update.architecture ? window.TaxonomyState?.currentArchView : null;
-                const statusKey = {SUCCESS:reviewed ? 'reviewedSuccess' : 'success',
-                    PARTIAL:reviewed ? 'reviewedPartial' : 'partial', CANCELLED:'cancelled'}[update.status] || 'failed';
-                refinement.textContent = reviewed ? reviewSummary(statusKey, reviewed.reviewedCount)
-                    : t(statusKey) + (update.architecture ? ' ' + t('relationships') : '');
-                architectureLink.hidden = !canonicalView;
-            },
-            abort() {
-                lifetime.abort();
-                if (!terminal && !awaitingReview) cancelRun?.();
-            }
-        };
-        owner = job; action.disabled = true; retry.hidden = true; refinement.textContent = t('running', providerLabel());
-        const start = window.TaxonomyAnalysisRecovery.startManagedAnalysis(job);
-        function settled() {
-            if (!job.current() || terminal) return;
-            // A bound operation may still be running after a lost START response.
-            if (operation) return;
-            owner = null;
-            actionStatus();
-            refinement.textContent = t('review');
-        }
-        Promise.resolve(start).then(settled, settled);
-        return true;
-    }
-
-    function settleRefinementStart(failure) {
-        const pending = refinementStart;
-        if (!pending) return;
-        refinementStart = null;
-        clearTimeout(pending.timeout);
-        if (failure) pending.reject(failure);
-        else if (!basisMatches(pending.basis)) pending.reject(new Error(t('reason.changed')));
-        else {
-            try {
-                if (beginDetail({forceNew:pending.forceNew,manual:pending.manual})) pending.resolve({started:true});
-                else pending.reject(new Error(refinement?.textContent || t('review')));
-            } catch (rejected) { pending.reject(rejected); }
-        }
-    }
-
-    // The main action shares the same admission and replacement guards as the live refinement button.
-    function prepareAndRefine(options = {}) {
-        const forceNew = options.forceNew === true;
-        const manual = options.manual !== false;
-        if (refinementStart) return refinementStart.promise;
-        if (!input.value.trim()) return Promise.reject(new Error(window.TaxonomyI18n.t('analyze.no.text')));
-        try { window.TaxonomyAnalysisScope.read(); }
-        catch (failure) { return Promise.reject(failure); }
-        if (owner?.current?.()) {
-            const recovery = window.TaxonomyAnalysisRecovery;
-            const plan = recovery?.startPlan(manual, forceNew, true);
-            const continuation = ['EXTEND','RELATIONS'].includes(plan?.kind)
-                && recovery.canReplaceGeneratedCandidate?.() === true
-                && !widensScope(plan,window.TaxonomyState) && !changesCandidateScope(plan,window.TaxonomyState);
-            if (owner.hasAcceptedResult?.() && (forceNew || continuation)) clearDetail();
-            else return Promise.reject(new Error(owner.hasAcceptedResult?.() ? t('review') : t('running',providerLabel())));
-        }
-        // The visible draft already carries all admission pins. A forced replacement or
-        // a continuation still refreshes the catalogue before accepting its new cohort.
-        if (!forceNew && panel.open && page === 'analyze' && confirmed && !composing && basisMatches(basis)) {
-            return beginDetail({forceNew, manual}) ? Promise.resolve({started:true})
-                : Promise.reject(new Error(refinement?.textContent || t('review')));
-        }
-        panel.open = true;
-        if (live) live.checked = true;
-        refresh(true,true);
-        let resolve, reject;
-        const promise = new Promise((accept,decline) => { resolve = accept; reject = decline; });
-        refinementStart = {promise,resolve,reject,basis:currentBasis(),forceNew,manual,
-            timeout:setTimeout(() => settleRefinementStart(new Error(t('unavailableRun'))),30000)};
-        return promise;
-    }
-
-    function element(tag, text, className) {
-        const node = document.createElement(tag);
-        if (text != null) node.textContent = text;
-        if (className) node.className = className;
-        return node;
-    }
-
-    function label(node) {
-        const german = (window.TaxonomyContentLanguage?.uiLanguage?.() || document.documentElement.lang).toLowerCase().startsWith('de');
-        const name = german ? node.nameDe || node.nameEn : node.nameEn || node.nameDe;
-        return name && name !== node.code ? name + ' (' + node.code + ')' : node.code;
-    }
-
-    function renderTree(nodes) {
-        const byCode = new Map(nodes.map(node => [node.code, node]));
-        const children = new Map();
-        for (const node of nodes) {
-            const parent = byCode.has(node.parentCode) ? node.parentCode : null;
-            if (!children.has(parent)) children.set(parent, []);
-            children.get(parent).push(node);
-        }
-        // Put the path to the strongest match first at every level of a wide catalogue.
-        const strongest = new Map();
-        for (const hit of nodes) {
-            let node = hit;
-            while (node && hit.score != null && (strongest.get(node.code) ?? -1) < hit.score) {
-                strongest.set(node.code, hit.score);
-                node = byCode.get(node.parentCode);
-            }
-        }
-        for (const group of children.values()) group.sort((a,b) => strongest.get(b.code) - strongest.get(a.code));
-        const shares = window.TaxonomyPreviewModel.previewShares(projection());
-        function list(parent) {
-            const group = element('ul');
-            for (const node of children.get(parent) || []) {
-                const item = element('li');
-                item.append(element('span', label(node)));
-                const hit = matchCaption(node);
-                if (hit) item.append(element('small', ' ' + hit, node.score == null ? 'text-body-secondary' : 'analysis-preview-score'));
-                item.append(assessmentLabel(node));
-                const share = shares.shares.get(node.code);
-                const branch = element('small',share > 0 ? t('share.' + shares.kind,decimal.format(share)) : '', 'd-block text-body-secondary');
-                branchLabels.set(node.code,branch);
-                item.append(branch);
-                if (node.architectureCandidate || node.responsibility) item.append(responsibility(node));
-                if (node.architectureCandidate) item.append(nodeReasons(node.code));
-                if (children.has(node.code)) item.append(list(node.code));
-                group.append(item);
-            }
-            return group;
-        }
-        tree.replaceChildren(element('p', t('share.help'), 'small text-body-secondary'), list(null));
-        return byCode;
+        return Boolean(actionStatus(forceNew,manual) && review.begin({manual, forceNew}));
     }
 
     function selectFragmentSource(span, submittedText) {
@@ -990,271 +247,43 @@
         input.setSelectionRange(leading + span.start, leading + span.end);
     }
 
-    function matchSummary(displayed, recordedCount) {
-        let direct = 0, fragments = 0, prepared = 0, other = 0;
-        for (const node of displayed) {
-            if (node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT') fragments++;
-            else if (node.retrievalProvenance === 'PREPARED_RELATION') prepared++;
-            else if (window.TaxonomyPreviewModel.hitKind(node) === 'direct') direct++;
-            else other++;
-        }
-        const parts = [t('directMatches', direct)];
-        if (fragments) parts.push(t('fragmentElements', fragments));
-        if (prepared) parts.push(t('preparedNeighbors', prepared));
-        if (other) parts.push(t('otherSuggestions', other));
-        if (recordedCount != null) parts.push(t('recordedCount', recordedCount));
-        return parts.join(' · ');
-    }
-
-    function render(data, roots, submittedText) {
-        const methods = {CATALOGUE_LEXICAL:'lexical',CATALOGUE_ONNX:'semantic',CATALOGUE_HYBRID:'hybrid'};
-        if (!Object.hasOwn(methods, data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
-            throw new Error('Unsupported catalogue preview');
-        }
-        const fragmentQuestion = byId('analysisPreviewFragmentQuestion');
-        if (fragmentQuestion && question) {
-            const hasFragment = data.architectureFragments?.some(f => f.status === 'SUGGESTED' && f.candidates?.length);
-            fragmentQuestion.hidden = fragmentQuestion.disabled = !hasFragment;
-            if (!hasFragment && question.value === 'fragments') question.value = 'overview';
-            if (hasFragment && !chosenQuestion && question.value === 'overview') question.value = 'fragments';
-        }
-        previewModel = window.TaxonomyPreviewModel.create(data, {roots, requirement:submittedText, textVersion:generation,
-            sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
+    function render(data, roots, submittedText, generation, context) {
+        const model = window.TaxonomyPreviewModel.create(data, {roots, requirement:submittedText, textVersion:generation,
+            sourceKey:JSON.stringify([context,data.catalogueRevision,data.commit,data.semanticRevision]),
             language:document.documentElement.lang});
-        // A portable report opens its own decision tree. Never project its findings onto a local hit.
-        if (currentImport()) {
-            const catalogue = importedCatalogue(previewModel);
-            if (importedReview.catalogue && importedReview.catalogue !== catalogue) importedReview = null;
-            else importedReview.catalogue = catalogue;
-        }
-        if (!completedReview) completedReview = restoredReview(previewModel);
-        if (currentReview() && completedReview.sourceKey === previewModel.sourceKey) {
-            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments, completedReview.report.result?.edges);
-        } else {
-            completedReview = null;
-        }
+        const retained = review.reviewFor(model);
+        const initial = retained ? window.TaxonomyPreviewModel.withAssessments(model, retained.assessments, retained.report.result?.edges) : model;
+        const displayed = selection.accept(model, roots, context);
+        const firstResults = view.render(data, initial, submittedText, displayed);
         updateDecisionLink();
-        activeRoots = roots;
-        const displayed = previewModel.nodes.filter(node => node.score != null || node.architectureCandidate === true);
-        const count = displayed.length;
-        retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
-        const recordedCount = Array.isArray(data.relationships) ? previewModel.relationships.length : null;
-        status.textContent = t('method.' + methods[data.method]) + ' · '
-            + (count ? matchSummary(displayed, recordedCount) : t('noMatches'));
-        localStatus = status.textContent;
-        const firstResults = results.hidden;
-        results.hidden = !count;
-        if (emptyActions) emptyActions.hidden = Boolean(count);
         updateFullAnalysisJump();
-        results.setAttribute('aria-busy', 'false');
-        confirmed = count ? previewModel : null;
-        assessedLabels.clear();
-        window.TaxonomyAdministrativeCatalogue?.render(data.publicAdministrationRevision, data.administrativeSources);
-        window.TaxonomyArchitecturePreview.fragments(byId('analysisPreviewFragments'), data, {
-            enabled:byId('analysisArchitectureFragments')?.checked, submittedText,
-            element, label, t, onSource:selectFragmentSource
-        });
-        if (!count) {
-            clearResultRegions();
-            presentArchitecture();
+        if (!selection.confirmed) {
             settleRefinementStart(new Error(t('noComponents')));
             return;
         }
         actionStatus();
-        renderProjection();
-        reconcileProgress();
+        review.reconcileProgress();
         settleRefinementStart();
-        // Bring the first diagram into reach while writing. A toggle, an ordinary
-        // focus change, later result updates and deliberate panning keep their viewport.
-        if (firstResults && workspaceActive && document.activeElement === input && writing
-                && (!window.visualViewport || window.visualViewport.scale === 1)) {
-            const viewport = window.visualViewport;
-            const canvas = !graph?.hidden && graph?.querySelector('svg')?.getBoundingClientRect();
-            const editor = input.getBoundingClientRect();
-            const top = viewport?.offsetTop ?? 0, bottom = top + (viewport?.height ?? window.innerHeight);
-            if (canvas && (editor.top < top || editor.bottom > bottom || canvas.top < top || canvas.bottom > bottom)) {
-                if (pairedColumns?.matches === false && window.innerHeight - viewport?.height > 1) fitVisibleEditor();
-                else revealLiveWorkspace();
-            }
-        }
-    }
-
-    function renderProjection() {
-        const view = projection();
-        if (!view) return;
-        reasonDisclosures.clear();
-        branchLabels.clear();
-        assessedLabels.clear();
-        const scroll = [tree, components].filter(Boolean).map(region => [region, region.scrollTop, region.scrollLeft]);
-        const byCode = renderTree(view.nodes);
-        componentLayout(view.nodes, byCode, view);
-        renderPreparedRelationships(view.preparedFocus, byCode, confirmed);
-        renderOtherQuestions(view);
-        presentArchitecture();
-        associations.replaceChildren();
-        const pairs = view.associations;
-        if (pairs.length) {
-            const list = element('ul', null, 'ps-3 mb-0');
-            for (const pair of pairs) {
-                const source = byCode.get(pair.sourceCode), target = byCode.get(pair.targetCode);
-                const item = element('li', t('pair', label(source), label(target)));
-                item.append(element('small', t('sharedTerms', pair.sharedTerms.join(', ')), 'd-block text-body-secondary'));
-                list.append(item);
-            }
-            associations.append(list);
-        } else {
-            associations.textContent = t(activeRoots.length === 1 ? 'singleRoot' : 'noAssociations');
-        }
-        const revision = view.catalogueRevision;
-        const source = [t('catalogue', /^[0-9a-f]{64}$/.test(revision) ? revision.slice(0,12) : revision)];
-        if (view.commit) source.push(t('commit', view.commit.slice(0, 12)));
-        if (view.semanticRevision != null) source.push(t('revision', view.semanticRevision));
-        byId('analysisPreviewSource').textContent = source.join(' · ');
-        byId('analysisPreviewSource').title = [revision,view.commit].filter(Boolean).join(' · ');
-        for (const [region, top, left] of scroll) {
-            if (top != null) region.scrollTop = top;
-            if (left != null) region.scrollLeft = left;
-        }
-    }
-
-    function renderPreparedRelationships(focus, byCode, source) {
-        if (!preparedRelationships) return;
-        preparedRelationships.replaceChildren();
-        const hypotheses = focus?.hypotheses?.filter(edge => byCode.has(edge.sourceCode) && byCode.has(edge.targetCode)) || [];
-        const importKey = hypothesis => JSON.stringify([previewModel?.sourceKey,
-            hypothesis.preparationId, hypothesis.id, hypothesis.catalogueRevision]);
-        const displayedImports = new Set(hypotheses.map(importKey));
-        for (const [key, state] of preparedImportStates) {
-            if (displayedImports.has(key)) continue;
-            if (state.phase === 'idle') preparedImportStates.delete(key);
-            else state.present = null;
-        }
-        if (!hypotheses.length) {preparedRelationships.textContent = t('noPreparedLinks'); return;}
-        const bundledOnly = hypotheses.every(h => h.preparationId === focus.preparationId
-            && window.TaxonomyPreviewModel.preparedSourceKey(h) === 'analysis.preview.bundledSource');
-        const coverage = bundledOnly ? 'bundledSelection' : focus.complete ? 'preparedComplete' : 'preparedPartial';
-        preparedRelationships.append(element('p', t(coverage), 'form-text'));
-        for (const hypothesis of hypotheses) {
-            const details = element('details', null, 'border rounded p-2 mb-2');
-            const key = 'mermaid.relation.' + hypothesis.relationType.toLowerCase().replaceAll('_','.');
-            const translated = window.TaxonomyI18n.t(key);
-            const type = translated && translated !== key ? translated : hypothesis.relationType;
-            details.append(element('summary', t('recordedLink', label(byCode.get(hypothesis.sourceCode)), type, '→',
-                label(byCode.get(hypothesis.targetCode)))));
-            details.append(element('small', window.TaxonomyI18n.t(window.TaxonomyPreviewModel.preparedSourceKey(hypothesis)),
-                'd-block text-body-secondary mt-2'));
-            const content = window.TaxonomyContentLanguage?.preparedText?.(hypothesis) || hypothesis;
-            details.append(element('p', content.rationale, 'small mt-2 mb-1'));
-            if (content.conditions?.length) {
-                details.append(element('strong', t('preparedConditions'), 'small'));
-                const conditions = element('ul', null, 'small');
-                content.conditions.forEach(condition => conditions.append(element('li', condition)));
-                details.append(conditions);
-            }
-            for (const evidence of hypothesis.evidence || []) {
-                details.append(element('small', evidence.code + ' · ' + t('evidenceField.' + evidence.field), 'text-body-secondary'));
-                details.append(element('blockquote', evidence.quote, 'small border-start ps-2 text-break'));
-            }
-            const publications = window.TaxonomyCataloguePublications?.list(hypothesis);
-            if (publications) details.append(publications);
-            details.append(element('small', t('preparedRequirementCheck'), 'd-block text-body-secondary'));
-            if (window.TaxonomyRoleSurface?.getContext?.()?.architectureMutationAllowed === true && window.TaxonomyProposalsApi?.fromPrepared) {
-                const button = element('button', t('preparedImport'), 'btn btn-sm btn-outline-primary mt-2');
-                button.type = 'button'; button.dataset.preparedHypothesis = hypothesis.id; button.disabled = !source;
-                const feedback = element('p', '', 'small mt-1 mb-0'); feedback.setAttribute('role','status');
-                const key = importKey(hypothesis);
-                let state = preparedImportStates.get(key);
-                if (!state) { state = {phase:'idle'}; preparedImportStates.set(key, state); }
-                // A perspective can replace the controls while the same import is
-                // pending. The request publishes to the currently mounted controls.
-                state.present = () => {
-                    button.disabled = !source || source !== confirmed || !basisMatches(basis)
-                        || state.phase === 'pending' || state.phase === 'done';
-                    feedback.textContent = state.phase === 'done' ? t('preparedImported')
-                        : state.phase === 'pending' ? t('preparedImporting')
-                        : state.phase === 'failed' ? t('preparedImportFailed') : '';
-                };
-                state.present();
-                button.addEventListener('click', async () => {
-                    if (!source || button.disabled || source !== confirmed || !basisMatches(basis)
-                        || preparedImportStates.get(key) !== state || state.phase === 'pending' || state.phase === 'done') return;
-                    state.phase = 'pending'; state.present();
-                    const lifetime = new AbortController(); pendingImports.add(lifetime);
-                    const current = () => !lifetime.signal.aborted && preparedImportStates.get(key) === state
-                        && source === confirmed && basisMatches(basis);
-                    try {
-                        const response = await window.TaxonomyProposalsApi.fromPrepared({preparationId:hypothesis.preparationId,
-                            hypothesisId:hypothesis.id,catalogueRevision:hypothesis.catalogueRevision}, {signal:lifetime.signal});
-                        if (!response.ok) throw new Error('HTTP ' + response.status);
-                        if (current()) { state.phase = 'done'; state.present?.(); }
-                    } catch (_) {
-                        if (current()) { state.phase = 'failed'; state.present?.(); }
-                    } finally {pendingImports.delete(lifetime);}
-                });
-                details.append(button, feedback);
-            }
-            preparedRelationships.append(details);
-        }
-    }
-
-    function clearResultRegions() {
-        relationshipView.clear();
-        for (const region of [tree, components, associations, preparedRelationships, byId('analysisPreviewSource')])
-            region?.replaceChildren();
-        if (byId('analysisPreviewSource')) byId('analysisPreviewSource').title = '';
-        componentGroups.clear();
-        layoutSource = null;
-        if (questionStatus) questionStatus.textContent = '';
-        impactNode?.replaceChildren();
-        if (byId('analysisPreviewImpactStatus')) byId('analysisPreviewImpactStatus').textContent = '';
-        updateImpactAction();
+        revealResults(firstResults);
     }
 
     function clearDisplay() {
-        window.TaxonomyAdministrativeCatalogue?.render(null, []);
-        const fragments = byId('analysisPreviewFragments');
-        if (fragments) { fragments.hidden = true; fragments.replaceChildren(); }
-        graphView.destroy();
-        preparedImportStates.clear();
-        previewModel = displayedModel = displayedBasis = displayedQuestion = admittedContext = null;
-        results.hidden = true;
-        results.setAttribute('aria-busy', 'false');
-        clearResultRegions();
+        imports.cancel(true);
+        selection.clear();
+        view.clearDisplay();
     }
 
     function cancel(retain) {
+        query.cancel();
+        clearPreview(retain);
+    }
+
+    function clearPreview(retain) {
         clearDetail();
         if (emptyActions) emptyActions.hidden = true;
-        generation++;
-        clearTimeout(timer);
-        timer = pendingRun = null;
-        controller?.abort();
-        controller = null;
-        requestKey = null;
         if (!retain) clearDisplay();
         retry.hidden = true;
         status.textContent = '';
-    }
-
-    function queuePending(delay) {
-        clearTimeout(timer);
-        timer = setTimeout(pendingRun, Math.max(delay, lastStarted + 150 - Date.now()));
-    }
-
-    function keepOptionInPlace(update) {
-        const option = document.activeElement;
-        if (!workspaceActive || panel.parentElement !== inlineHost || !option?.matches?.('#analysisRequirementCard input[type="checkbox"]')
-                || !(inlineHost.compareDocumentPosition(option) & Node.DOCUMENT_POSITION_FOLLOWING)) return update();
-        const before = option.getBoundingClientRect();
-        if (before.bottom <= 0 || before.top >= window.innerHeight) return update();
-        // Measure each synchronous update separately. Native scroll anchoring can
-        // absorb part of it; scrolling while waiting for the server stays untouched.
-        try {
-            return update();
-        } finally {
-            const delta = option.getBoundingClientRect().top - before.top;
-            if (document.activeElement === option && Math.abs(delta) >= 1) window.scrollBy({top:delta, behavior:'instant'});
-        }
     }
 
     function refresh(force, immediate) {
@@ -1264,20 +293,18 @@
     function schedulePreview(force, immediate) {
         if (suspended) return;
         syncWorkspace();
-        const text = input.value.trim();
-        let nextBasis, context;
-        try { context = currentContext(); nextBasis = JSON.stringify([text, context]); } catch (_) { nextBasis = null; }
-        if (refinementStart && (nextBasis !== refinementStart.basis || !panel.open || page !== 'analyze'))
-            settleRefinementStart(new Error(t('reason.changed')));
-        const sourceChanged = nextBasis !== basis;
-        if (sourceChanged) { completedReview = null; clearDetail(); basis = nextBasis; }
+        const {text, basis, context, changed, canRetain} = selection.select();
+        selectionChanged(basis, panel.open && page === 'analyze');
+        if (changed) {
+            review.invalidate();
+            clearDetail();
+        }
         if (!panel.open || page !== 'analyze') {
             cancel();
             return;
         }
-        if (owner && confirmed && accountAllowed && !composing) {
-            status.textContent = localStatus;
-            results.hidden = !confirmed.nodes.some(node => node.score != null || node.architectureCandidate === true);
+        if (review.hasOwner && selection.confirmed && accountAllowed && !composing) {
+            view.showConfirmed();
             return;
         }
         let scope;
@@ -1288,168 +315,23 @@
             status.textContent = failure.message;
             return;
         }
-        const retain = Boolean(text && context && context === admittedContext && !(scope.architectureFragments && sourceChanged));
+        const retain = canRetain(scope.architectureFragments);
         const updating = retain && !results.hidden;
-        if (composing) {
-            cancel(retain);
+        function showPending() {
             status.textContent = t(updating ? 'updating' : text ? 'loading' : 'empty');
             results.setAttribute('aria-busy', String(Boolean(text)));
+        }
+        if (composing) {
+            cancel(retain);
+            showPending();
             return;
         }
-        const lifecycle = window.TaxonomyArchitectureLifecycle;
-        const selection = () => JSON.stringify([window.TaxonomyArchitectureWorkflow?.getScope?.(),
-            window.location.search, lifecycle?.selectedAnalysisModel?.()]);
-        const selectedQuery = window.location.search;
-        const requestedModel = lifecycle?.selectedAnalysisModel?.() || {};
-        const key = JSON.stringify([basis, selection()]);
-        if (key === requestKey && !force) {
-            // A boundary can finish a word without changing its trimmed request identity.
-            if (immediate && pendingRun) queuePending(0);
-            return;
-        }
-        cancel(retain);
-        requestKey = key;
-        const ticket = generation, selectedBasis = basis;
-        status.textContent = t(updating ? 'updating' : text ? 'loading' : 'empty');
-        results.setAttribute('aria-busy', String(Boolean(text)));
-        pendingRun = async function () {
-            timer = pendingRun = null;
-            const lifetime = new AbortController();
-            controller = lifetime;
-            try {
-                const roles = window.TaxonomyRoleSurface;
-                if (roles) await roles.ready;
-                const account = roles ? roles.getContext() : await window.TaxonomyApiClient.getAccountContext();
-                if (ticket !== generation || composing) return;
-                accountAllowed = account?.analysisExecutionAllowed === true;
-                if (!accountAllowed) {
-                    cancel();
-                    status.textContent = t('permission');
-                    return;
-                }
-                if (!basisMatches(selectedBasis)) { refresh(true); return; }
-                if (!lifecycle?.ready || !window.TaxonomyArchitectureWorkspace?.ready || !window.TaxonomyArchitectureWorkflow?.getScope) {
-                    throw Object.assign(new Error('Catalogue selection is initializing'), {status:409});
-                }
-                const overview = await lifecycle.ready();
-                if (ticket !== generation || composing) return;
-                const source = selection();
-                const model = lifecycle?.selectedAnalysisModel?.() || {};
-                const pin = new URLSearchParams(selectedQuery);
-                if (pin.has('commit') && pin.get('commit') !== model.expectedCommit
-                    || pin.has('revision') && pin.get('revision') !== String(model.expectedSemanticRevision)
-                    || requestedModel.expectedCommit && requestedModel.expectedCommit !== model.expectedCommit
-                    || requestedModel.expectedSemanticRevision != null && requestedModel.expectedSemanticRevision !== model.expectedSemanticRevision) {
-                    throw Object.assign(new Error('Selected model unavailable'), {status:409});
-                }
-                if (!basisMatches(selectedBasis)) { refresh(true); return; }
-                if (!overview && !model.expectedCommit && model.expectedSemanticRevision == null) {
-                    // The Analyze tab suspends the editor lifecycle. Only its own confirmed
-                    // repository, workspace and branch may then select the current catalogue.
-                    const workspace = window.TaxonomyArchitectureWorkspace;
-                    const ready = await workspace?.ready?.();
-                    const retained = ready && await workspace.analysisScope();
-                    if (ticket !== generation || composing) return;
-                    const visible = window.TaxonomyArchitectureWorkflow?.getScope?.();
-                    if (!retained?.repositoryId || retained.workspaceId == null || !retained.branch
-                        || ['repositoryId','workspaceId','branch'].some(key => retained[key] !== visible?.[key])
-                        || source !== selection()) {
-                        throw Object.assign(new Error('Analysis selection unavailable'), {status:409});
-                    }
-                }
-                const payload = Object.assign({taxonomyRoots:scope.taxonomyRoots}, model);
-                if (scope.architectureFragments) payload.architectureFragments = true;
-                if (scope.publicAdministrationRevision) payload.publicAdministrationRevision = scope.publicAdministrationRevision;
-                if (!text) {
-                    // An empty, open preview can prepare catalogue vectors while the user writes.
-                    await window.AnalysisApi.preparePreview(payload, lifetime.signal);
-                    return;
-                }
-                // Readiness can resolve long after the debounce, so rate-limit the actual API start too.
-                const wait = lastStarted + 150 - Date.now();
-                if (wait > 0) await new Promise(resolve => {
-                    const waiting = setTimeout(finish, wait);
-                    timer = waiting;
-                    lifetime.signal.addEventListener('abort', finish, {once:true});
-                    function finish() {
-                        clearTimeout(waiting);
-                        if (timer === waiting) timer = null;
-                        lifetime.signal.removeEventListener('abort', finish);
-                        resolve();
-                    }
-                });
-                if (ticket !== generation || composing) return;
-                if (source !== selection() || !basisMatches(selectedBasis)) { refresh(true); return; }
-                payload.businessText = text;
-                lastStarted = Date.now();
-                const data = await window.AnalysisApi.preview(payload, lifetime.signal);
-                if (ticket !== generation || composing) return;
-                if (source !== selection() || !basisMatches(selectedBasis)) { refresh(true); return; }
-                if (model.expectedCommit && model.expectedCommit !== data.commit
-                    || model.expectedSemanticRevision != null && model.expectedSemanticRevision !== data.semanticRevision) {
-                    throw Object.assign(new Error('Preview source changed'), {status:409});
-                }
-                keepOptionInPlace(() => render(data, scope.taxonomyRoots, text));
-                admittedContext = context;
-            } catch (failure) {
-                if (ticket !== generation || !text) return;
-                keepOptionInPlace(() => {
-                    clearDetail();
-                    clearDisplay();
-                    const reason = failure.status === 400 ? 'invalid' : failure.status === 401 || failure.status === 403
-                        ? (failure.status === 401 ? 'signedOut' : 'denied') : [404,409,503].includes(failure.status) ? 'unavailable' : 'error';
-                    status.textContent = t(reason);
-                    settleRefinementStart(new Error(status.textContent));
-                    retry.hidden = false;
-                });
-            } finally {
-                if (ticket === generation) controller = null;
-            }
-        };
-        queuePending(text && !immediate ? 300 : 0);
+        query.schedule({text, scope, basis, context, force, immediate, onStart() {
+            clearPreview(retain);
+            showPending();
+        }});
     }
 
-    function committedBoundary(event) {
-        if (event.inputType?.startsWith('delete')) return false;
-        if (['insertLineBreak', 'insertParagraph', 'insertFromPaste', 'insertFromDrop'].includes(event.inputType)) return true;
-        return typeof event.data === 'string' ? /[\s.!?。！？…؟۔]/u.test(event.data) : /[\s.!?。！？…؟۔]$/u.test(input.value);
-    }
-
-    for (const [button, mode] of [[graphButton,'graph'],[treeButton,'tree'],[layersButton,'layers']]) {
-        button?.addEventListener('click', () => {
-            if (button.disabled) return;
-            architectureMode = mode;
-            rememberPreviewMode(mode);
-            presentArchitecture();
-        });
-    }
-    question?.addEventListener('change', () => { chosenQuestion = true; renderProjection(); });
-    byId('analysisArchitectureFragments')?.addEventListener('change', () => { chosenQuestion = false; });
-    impactNode?.addEventListener('change', updateImpactAction);
-    impactAction?.addEventListener('click', async () => {
-        updateImpactAction();
-        if (impactAction.disabled) return;
-        const selected = basis, code = impactNode.value;
-        const expectedContext = {...window.TaxonomyArchitectureWorkflow.getScope(), commit:confirmed.commit};
-        impactAction.disabled = true;
-        try {
-            await window.TaxonomyGraph.openForNode(code, {mode:'enriched',expectedContext,trigger:impactAction});
-        } catch (_) {
-            if (basisMatches(selected)) byId('analysisPreviewImpactStatus').textContent = t('impactFailed');
-        } finally { updateImpactAction(); }
-    });
-    panel.querySelector?.('.analysis-preview-input-link')?.addEventListener('click', event => {
-        event.preventDefault(); returnToWriting();
-    });
-    byId('diagramViewSelector')?.addEventListener('click', event => {
-        if (event.target.closest('button[data-view]')) revealCatalogueSurface(byId('taxonomyTree'));
-    });
-    byId('analysisWorkspacePreviewJump')?.addEventListener('click', () => {
-        const region = architectureMode === 'tree' ? tree : graph && !graph.hidden ? graph : components;
-        const target = emptyActions && !emptyActions.hidden ? status : region?.querySelector('svg') || region;
-        target?.focus({preventScroll:true});
-        target?.scrollIntoView({block:'nearest', behavior:'instant'});
-    });
     byId('analysisPreviewChooseSources')?.addEventListener('click', () => {
         advanced.open = true;
         byId('analysisAdministrativeCatalogue').focus();
@@ -1464,10 +346,10 @@
         byId('analyzeBtn')?.focus();
     });
     decisionLink?.addEventListener('click', () => {
-        if (!accountAllowed || !(currentReview() || currentImport())) { updateDecisionLink(); return; }
+        if (!accountAllowed || !(review.currentReview() || review.currentImport())) { updateDecisionLink(); return; }
         const decision = byId('viewDecision');
         if (!decision || decision.disabled) return;
-        rememberPreviewMode('closed');
+        review.rememberPreviewMode('closed');
         panel.open = false;
         if (live) live.checked = false;
         refresh();
@@ -1481,11 +363,11 @@
         else cancelAutomatic();
     });
     architectureLink?.addEventListener('click', () => {
-        if (!canOpenReview() || architectureLink.hidden) return;
+        if (!review.canOpenReview() || architectureLink.hidden) return;
         const scope = window.TaxonomyArchitectureWorkflow?.getScope?.();
         const workspace = window.TaxonomyArchitectureWorkspace;
         workspace?.open?.('analysis', {source:scope}).catch(() => {
-            if (owner?.current()) refinement.textContent = t('openFailed');
+            if (review.isCurrentOwner()) refinement.textContent = t('openFailed');
         });
     });
     for (const id of ['providerSelect','interactiveMode','includeArchitectureView','analysisExecutionMode']) byId(id)?.addEventListener('change', () => refresh());
@@ -1494,67 +376,33 @@
             .observe(byId('analyzeBtn'), {attributes:true, attributeFilter:['disabled','hidden']});
     document.addEventListener('taxonomy:content-language-changed', () => refresh());
     document.addEventListener('taxonomy:analysis-recovery-updated', () => {
-        restoreLiveReview();
-        reconcileProgress();
-        if (restoreCanonicalReview && !owner && !completedReview && confirmed && basisMatches(basis)) {
-            completedReview = restoredReview(previewModel);
-            if (completedReview && currentReview()) {
-                previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, completedReview.assessments, completedReview.report.result?.edges);
-                renderProjection();
-            }
-        }
+        const retained = review.recover();
+        if (retained) view.restoreReview(retained);
         actionStatus();
         updateDecisionLink();
-        if (architectureLink && !canOpenReview()) architectureLink.hidden = true;
+        if (architectureLink && !review.canOpenReview()) architectureLink.hidden = true;
     });
     for (const event of ['taxonomy:analysis-evidence-imported','taxonomy:analysis-invalidated','taxonomy:analysis-draft-reset',
         'taxonomy:analysis-manual-edit', 'taxonomy:analysis-draft-restored']) document.addEventListener(event, change => {
-        restoreCanonicalReview = event === 'taxonomy:analysis-draft-restored';
-        importedReview = null;
-        const state = window.TaxonomyState, text = change?.detail?.requirement;
-        if (event === 'taxonomy:analysis-evidence-imported' && typeof text === 'string' && text.trim()
-            && text === state?.lastAnalyzedText && text === input.value
-            && candidatePolicy(state.currentRelationSearchReport?.policy)
-            && Array.isArray(state.currentRelationSearchReport.sources)) {
-            importedReview = {report:state.currentRelationSearchReport, binding:state.currentModelBinding,
-                text, context:importContext(), catalogue:confirmed && importedCatalogue(confirmed)};
-        }
-        completedReview = null; clearDetail(); refresh(true);
+        review.reset(event, change?.detail?.requirement);
+        clearDetail();
+        refresh(true);
     });
     document.addEventListener('taxonomy:analysis-text-restored', () => {
-        restoreCanonicalReview = true;
+        review.allowRestore(true);
         refresh(true, true);
     });
     input.addEventListener('compositionstart', () => { composing = true; refresh(); });
     input.addEventListener('compositionend', () => { composing = false; refresh(false, true); });
     input.addEventListener('input', event => {
-        writing = true;
-        if (importedReview) updateDecisionLink();
-        if (!basisMatches(basis)) restoreCanonicalReview = false;
+        updateDecisionLink();
+        if (!selection.matches(selection.basis)) review.allowRestore(false);
         if (event.isComposing) composing = true;
-        refresh(false, !composing && committedBoundary(event));
-    });
-    // A native caret or scroll anchor can change scrollY after input. Only user
-    // interaction cancels bringing the first result into reach while typing.
-    for (const event of ['pointerdown', 'wheel', 'touchmove']) {
-        window.addEventListener?.(event, () => { writing = false; }, {capture:true, passive:true});
-    }
-    // Pinch zoom and deliberate page panning remain under the reader's control.
-    window.visualViewport?.addEventListener('resize', fitVisibleEditor);
-    input.addEventListener('focus', fitVisibleEditor);
-    input.addEventListener('blur', () => {
-        writing = false;
-        document.body.style.removeProperty('--analysis-visual-height');
-    });
-    pairedColumns?.addEventListener?.('change', syncWorkspace);
-    shortEditor?.addEventListener?.('change', event => {
-        if (event.matches && workspaceActive && document.activeElement === input) {
-            input.scrollIntoView({block:'start', behavior:'instant'});
-        }
+        refresh(false, !composing && window.TaxonomyPreviewQuery.committedBoundary(event,input.value));
     });
     live?.addEventListener('change', () => {
         panel.open = live.checked;
-        rememberPreviewMode(panel.open ? architectureMode : 'closed');
+        review.rememberPreviewMode(panel.open ? view.mode : 'closed');
         refresh(false, true);
     });
     panel.addEventListener('toggle', () => {
@@ -1562,12 +410,12 @@
         // The checkbox already handled this state; its delayed native notification must not flush later typing.
         if (live && live.checked === panel.open) return;
         if (live) live.checked = panel.open;
-        rememberPreviewMode(panel.open ? architectureMode : 'closed');
+        review.rememberPreviewMode(panel.open ? view.mode : 'closed');
         refresh(false, true);
         if (panel.open) revealLiveWorkspace();
     });
     retry.addEventListener('click', () => refresh(true));
-    document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; updateSavedLink(); restoreLiveReview(); refresh(); });
+    document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; view.updateSavedLink(); review.restoreLiveReview(); refresh(); });
     for (const name of ['taxonomy:analysis-selection-changed',
         'taxonomy:analysis-source-ready', 'taxonomy:repository-context-changed', 'taxonomy:architecture-scope-changed']) {
         document.addEventListener(name, () => refresh());
@@ -1575,20 +423,19 @@
     let presentedEntity = currentEntity();
     document.addEventListener('taxonomy:entity-context-changed', () => {
         const next = currentEntity();
-        if (next !== presentedEntity) restoreCanonicalReview = false;
-        if (next !== presentedEntity && (owner || completedReview || recoveredProgress)) {
+        if (next !== presentedEntity) review.allowRestore(false);
+        if (next !== presentedEntity && review.hasEvidence) {
             // The local query uses text and catalogue scope. Only the review belongs to a requirement.
-            const hadPreview = Boolean(confirmed);
-            completedReview = null;
+            const hadPreview = Boolean(selection.confirmed);
+            review.invalidate();
             clearDetail();
-            if (hadPreview && basisMatches(basis)) {
-                confirmed = previewModel;
-                renderProjection();
+            if (hadPreview && selection.reattach()) {
+                view.renderProjection();
                 actionStatus();
             }
         }
         presentedEntity = next;
-        updateSavedLink();
+        view.updateSavedLink();
         refresh();
     });
     window.addEventListener?.('pagehide', () => {
@@ -1596,24 +443,28 @@
         // only suspends this page; a back-forward cache return can reuse the owner.
         suspended = true;
         cancelAutomatic();
-        if (!owner) cancel();
+        if (!review.hasOwner) cancel();
     });
     window.addEventListener?.('pageshow', event => {
         if (!event.persisted) return;
         suspended = false;
-        restoreLiveReview();
+        review.restoreLiveReview();
         refresh();
     });
 
     document.addEventListener('taxonomy:roles-ready', () => {
-        if (window.TaxonomyRoleSurface?.getContext?.()?.analysisExecutionAllowed !== true) { accountAllowed = false; completedReview = null; importedReview = null; clearDetail(); }
-        restoreLiveReview();
+        if (window.TaxonomyRoleSurface?.getContext?.()?.analysisExecutionAllowed !== true) {
+            accountAllowed = false;
+            review.invalidate(true);
+            clearDetail();
+        }
+        review.restoreLiveReview();
         refresh(true);
     });
     document.addEventListener('DOMContentLoaded', () => {
         window.TaxonomyArchitectureLifecycle?.onStandChange?.(() => refresh());
-        restoreLiveReview();
+        review.restoreLiveReview();
         refresh();
     });
-    window.TaxonomyAnalysisPreview = Object.freeze({prepareAndRefine,presentRecoveredProgress});
+    window.TaxonomyAnalysisPreview = Object.freeze({prepareAndRefine,presentRecoveredProgress:review.presentRecoveredProgress});
 }());

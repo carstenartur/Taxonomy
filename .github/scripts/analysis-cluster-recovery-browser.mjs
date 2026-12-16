@@ -1,8 +1,9 @@
 // Native-browser acceptance of saved-run controls. HTTP/SSE responses are authored
 // fixtures; API routing, progress observation and result hydration are production code.
+import {progressModules, readAnalysisModules, scoringModules} from './analysis-module-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,11 +11,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const { chromium } = await import(process.env.TAXONOMY_PLAYWRIGHT_MODULE || '@playwright/test');
 const repository = new URL('../../', import.meta.url);
-const resources = new URL('taxonomy-app/src/main/resources/static/js/', repository);
 const output = process.env.TAXONOMY_QA_OUTPUT || fileURLToPath(new URL('target/analysis-cluster-recovery-browser/', repository));
 const scripts = ['api/taxonomy-api-client.js', 'api/analysis-session-api.js',
-    'core/taxonomy-analysis-session-api-routing.js', 'core/taxonomy-analysis-progress.js', 'core/taxonomy-scoring.js'];
-const source = new Map(await Promise.all(scripts.map(async name => [name, await readFile(new URL(name, resources), 'utf8')])));
+    'core/taxonomy-analysis-session-api-routing.js', ...progressModules, ...scoringModules];
+const source = readAnalysisModules(scripts);
 const operationId = 'cb2a3d71-e849-4a50-9855-1f9cb8f81402';
 const authority = { workspaceId: 'workspace-a', repositoryId: 'repo-a', branch: 'draft', sourceCommit: 'commit-a' };
 const originalInput = { operationId, businessText: 'Original durable requirement', provider: 'MOCK',
@@ -129,7 +129,9 @@ function publish(state, value, persist = true) {
     if (persist) state.snapshot = value;
     for (const response of state.clients) emit(response, value);
 }
-async function switchWorkspace(page) {
+async function switchWorkspace(page, endpoint) {
+    // The API client aborts outstanding workspace reads before their late bodies can arrive.
+    const aborted = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname.endsWith(endpoint));
     await page.evaluate(() => {
         const runtime = window.__TaxonomyAnalysisSessionContext.runtime;
         runtime.workspaceId = 'workspace-b'; runtime.analysisGeneration++;
@@ -138,6 +140,7 @@ async function switchWorkspace(page) {
         document.getElementById('scoreOutput').textContent = 'New workspace result';
         document.dispatchEvent(new CustomEvent('taxonomy:analysis-invalidated'));
     });
+    assert.equal((await aborted).failure().errorText, 'net::ERR_ABORTED');
 }
 async function scenario(name, settings, run) {
     const state = current = { snapshot: snapshot(), clients: new Set(), requests: [], ...settings };
@@ -225,11 +228,12 @@ try {
             { holdInput: true }, async (page, state) => {
                 await page.getByRole('button', { name: 'Resume observation', exact: true }).click();
                 await until(() => state.inputResponse, 'Original input request did not arrive');
-                if (change === 'workspace') await switchWorkspace(page);
-                const response = page.waitForResponse(value => value.url().includes('/request?'));
+                if (change === 'workspace') await switchWorkspace(page, '/request');
+                const response = change === 'source' && page.waitForResponse(value => value.url().includes('/request?'));
                 json(state.inputResponse, change === 'source'
                     ? { ...originalInput, scope: { ...authority, sourceCommit: 'new-source' } } : originalInput);
-                await (await response).finished(); await settled(page);
+                if (response) await (await response).finished();
+                await settled(page);
                 assert.equal(await page.locator('#businessText').inputValue(), change === 'workspace'
                     ? 'New workspace draft' : 'Unsaved current draft');
                 assert.equal(await page.locator('#analysisLiveProgress').count(), 0);
@@ -241,10 +245,9 @@ try {
         { snapshot: snapshot('COMPLETED'), holdResult: true }, async (page, state) => {
             await page.getByRole('button', { name: 'Retrieve result', exact: true }).click();
             await until(() => state.resultResponse, 'Persisted result request did not arrive');
-            await switchWorkspace(page);
-            const response = page.waitForResponse(value => value.url().includes('/result?'));
+            await switchWorkspace(page, '/result');
             json(state.resultResponse, result);
-            await (await response).finished(); await settled(page);
+            await settled(page);
             assert.equal(await page.locator('#businessText').inputValue(), 'New workspace draft');
             assert.equal(await page.locator('#scoreOutput').textContent(), 'New workspace result');
             assert.deepEqual(await page.evaluate(() => window.TaxonomyState.currentRawScores), { fresh: 1 });

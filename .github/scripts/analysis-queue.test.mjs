@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { progressModules, readAnalysisModules, runAnalysisModules } from './analysis-module-fixture.mjs';
 
-const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-progress.js', import.meta.url), 'utf8');
+const scripts = readAnalysisModules(progressModules);
 const id = 'cb2a3d71-e849-4a50-9855-1f9cb8f81402';
 function fixture({ cancel, snapshots = [], view = false } = {}) {
     const timers = new Map(), writes = [], observed = [], elements = new Map();
@@ -40,7 +39,7 @@ function fixture({ cancel, snapshots = [], view = false } = {}) {
     };
     const window = { setTimeout: schedule, clearTimeout: unschedule, TaxonomyAnalysisSessionApi: api,
         __TaxonomyAnalysisSessionContext: { runtime: scope } };
-    vm.runInNewContext(source, { window, document, AbortController, console,
+    runAnalysisModules(scripts, { window, document, AbortController, console,
         CustomEvent: class { constructor(name, options) { this.detail = options.detail; } } });
     const monitor = view ? window.TaxonomyAnalysisProgress.start(id, value => observed.push(value))
         : window.TaxonomyAnalysisProgress.createMonitor({ id, context: () => ({ ...scope }), api,

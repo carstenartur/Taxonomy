@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { progressModules, readAnalysisModules, runAnalysisModules } from './analysis-module-fixture.mjs';
 
-const source = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-progress.js', import.meta.url), 'utf8');
+const scripts = readAnalysisModules(progressModules);
 const promptDisplaySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-prompt-display.js', import.meta.url), 'utf8');
 const statisticsSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-result-statistics.js', import.meta.url), 'utf8');
 const clientSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/api/taxonomy-api-client.js', import.meta.url), 'utf8');
@@ -94,7 +95,7 @@ function fixture(fetcher, workspaceId = 'workspace-a', withView = false) {
     vm.runInContext(apiSource, sandbox);
     vm.runInContext(routingSource, sandbox);
     vm.runInContext(promptDisplaySource, sandbox);
-    vm.runInContext(source, sandbox);
+    runAnalysisModules(scripts, sandbox);
     const monitor = withView ? window.TaxonomyAnalysisProgress.start(id, value => snapshots.push({ value }))
         : window.TaxonomyAnalysisProgress.createMonitor({
         id, context: () => ({ ...scope }), api: window.TaxonomyAnalysisSessionApi,
@@ -1703,6 +1704,20 @@ test(`final diagnostic response cannot touch changed ${change} context`, async (
 
 }
 
+test('replacing a finished panel releases its final diagnostic read without cancelling the job', async () => {
+    const f = fixture((url, options) => new Promise((resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+    }), 'workspace-a', true);
+    f.monitor.finish('SUCCESS');
+    const next = f.window.TaxonomyAnalysisProgress.start('11111111-1111-4111-8111-111111111111');
+    await flush();
+    assert.deepEqual(f.calls.map(call => call.options.method), ['GET']);
+    assert.equal(f.calls[0].options.signal.aborted, true);
+    assert.doesNotMatch(f.elements.get('llmCommLogContent').textContent, /Final diagnostic status unavailable/);
+    next.stop();
+    assert.equal(f.timers.size, 0);
+});
+
 test('a stalled final diagnostic read is bounded without changing the successful analysis outcome', async () => {
     const f = fixture((url, options) => new Promise((resolve, reject) => {
         options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
@@ -1910,4 +1925,97 @@ test('fresh login reads a workspace-pinned no-store journal newer than the serve
     assert.equal(options.headers['x-taxonomy-workspace-id'],'workspace-a');
     assert.equal(options.cache,'no-store');
     assert.equal(options.method,'GET');
+});
+
+function progressComponent(name) {
+    const window = {};
+    const filename = 'core/taxonomy-progress-' + name + '.js';
+    vm.runInNewContext(scripts.get(filename), { window, AbortController }, { filename });
+    return window;
+}
+
+test('standalone observer uses its own deadlines and pins a mutable workspace without any DOM', async () => {
+    const { TaxonomyProgressMonitor } = progressComponent('monitor');
+    const scope = { workspaceId: 'workspace-a', generation: 1 };
+    const deadlines = [], timers = new Map(), reads = [], writes = [], snapshots = [];
+    const monitor = TaxonomyProgressMonitor.create({
+        id, observer: true, context: () => scope, intervalMillis: 37, timeoutMillis: 112,
+        setTimeout(fn, delay) { deadlines.push(delay); timers.set(fn, delay); return fn; },
+        clearTimeout(fn) { timers.delete(fn); },
+        api: {
+            async getRunStatus(operation, options) {
+                reads.push([operation, options.workspaceId]);
+                return response(snapshot());
+            },
+            async getRunCallDetail() { reads.push('detail'); },
+            async cancelRun() { writes.push('cancel'); }
+        },
+        onSnapshot: value => snapshots.push(value.sequence), onUnavailable: assert.fail
+    });
+    const [poll] = timers.keys();
+    timers.delete(poll);
+    await poll();
+    assert.deepEqual(deadlines, [0, 112, 37]);
+    assert.deepEqual([...timers.values()], [37]);
+    assert.deepEqual(snapshots, [1]);
+    assert.equal(await monitor.cancel(), false);
+    scope.generation++;
+    assert.equal(monitor.isInScope(), false);
+    await assert.rejects(monitor.detail(1), /STALE_ANALYSIS/);
+    assert.equal(monitor.cancelAndStop(), false);
+    assert.deepEqual(reads, [[id, 'workspace-a']]);
+    assert.deepEqual(writes, []);
+    assert.equal(timers.size, 0);
+});
+
+test('observer detachment during the first cluster snapshot cannot reopen a retired stream', async () => {
+    const f = fixture(async () => response(clusterSnapshot()), 'workspace-a', true);
+    f.monitor.stop();
+    const observer = f.window.TaxonomyAnalysisProgress.observe(id, {
+        current: () => false, scores: assert.fail, cancel: assert.fail
+    });
+    await f.step(0);
+    assert.equal(observer.isCurrent(), false);
+    assert.equal(f.streams.length, 0);
+    assert.equal(f.timers.size, 0);
+    assert.deepEqual(f.calls.map(c => c.options.method), ['GET']);
+});
+
+test('explicit observer cancellation goes to the recovery owner', async () => {
+    const f = fixture(async () => response(snapshot()), 'workspace-a', true);
+    f.monitor.stop();
+    let cancellations = 0;
+    const observer = f.window.TaxonomyAnalysisProgress.observe(id, {
+        current: () => true, scores() {}, cancel: () => { cancellations++; }
+    });
+    await f.step(0);
+    const button = descendants(f.elements.get('analysisLiveProgress'))
+        .find(node => node.tag === 'button' && node.textContent === 'Cancel analysis');
+    button.listeners.get('click')();
+    observer.stop();
+    assert.equal(cancellations, 1);
+    assert.deepEqual(f.calls.map(c => c.options.method), ['GET']);
+});
+
+test('work projections preserve a run’s historical failures and order without sharing state across runs', () => {
+    const { TaxonomyProgressWork } = progressComponent('work');
+    const roots = [{code: 'IP'}, {code: 'BP'}];
+    const model = TaxonomyProgressWork.create({
+        catalogue: () => roots, text: (_, en) => en, german: () => false, isTerminal: status => status === 'PARTIAL'
+    });
+    const first = model.createRun(), next = model.createRun();
+    const nodeProgress = { taxonomies: ['BP', 'IP'].map(root => ({
+        root, total: 3, open: 3, assessed: 0, excluded: 0, positive: 0
+    })) };
+    const running = first({ status: 'RUNNING', nodeProgress, calls: [{ node: 'BP', status: 'FAILED' }] });
+    assert.deepEqual(Array.from(running.rows, row => row.part.root), ['IP', 'BP']);
+    assert.equal(running.positive, 0);
+    const later = first({ status: 'PARTIAL', calls: [] });
+    assert.equal(later.terminal, true);
+    assert.equal(later.rows[1].assessment, 'FAILED');
+    assert.equal(next({ status: 'RUNNING' }).rows.length, 0);
+    const fresh = next({ status: 'RUNNING', nodeProgress });
+    assert.equal(fresh.rows[1].assessment, 'NOT_STARTED');
+    const legacy = next({ nodeProgress: { taxonomies: [{ ...nodeProgress.taxonomies[0], positive: undefined }] } });
+    assert.equal(legacy.positive, null, 'Unknown counts must stay distinct from zero');
 });

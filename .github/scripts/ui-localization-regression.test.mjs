@@ -1,10 +1,11 @@
+import {readAnalysisModules, runAnalysisModules, scoringModules} from './analysis-module-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const root = new URL('../../taxonomy-app/src/main/resources/', import.meta.url);
 const bootstrap = await readFile(new URL('static/js/taxonomy-i18n.js',root),'utf8');
-const scoring = await readFile(new URL('static/js/core/taxonomy-scoring.js',root),'utf8');
+const scoring = readAnalysisModules(scoringModules);
 async function messages(locale) {
   const source=await readFile(new URL(`i18n/messages${locale==='de'?'_de':''}.properties`,root),'utf8');
   return Object.fromEntries(source.split(/\r?\n/).filter(line=>!line.startsWith('#')&&line.includes('=')).map(line=>{
@@ -35,7 +36,8 @@ test('actual German suggested-relation renderer localizes actions while preservi
  const ui=await boot();const nodes=Object.fromEntries(['suggestedRelationsPanel','suggestedRelationsContent','suggestedRelationsBadge'].map(id=>[id,{style:{},innerHTML:'',textContent:''}]));
  ui.document.getElementById=id=>nodes[id];ui.context.TaxonomyI18n=ui.window.TaxonomyI18n;
  ui.context.TaxonomyUtils={escapeHtml:value=>String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')};
- ui.window.TaxonomyState={};vm.runInContext(scoring,ui.context);
+ ui.window.TaxonomyState={};
+ runAnalysisModules(scoring,ui.context);
  ui.window.TaxonomyScoring.renderSuggestedRelations([{hypothesisId:7,status:'PROPOSED',sourceCode:'CP-1',targetCode:'CR-2',sourceName:'Original English title',relationType:'REALIZES',confidence:0.9,reasoning:'Original English evidence'}]);
  const html=nodes.suggestedRelationsContent.innerHTML;
  for(const label of ['Alle ≥80% übernehmen','Dauerhaft übernehmen','Nur für diese Analyse anwenden','Verwerfen','Quelle','Ziel','Konfidenz','Begründung'])assert.ok(html.includes(label),label);

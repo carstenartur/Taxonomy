@@ -1,3 +1,4 @@
+import { recoverySource as source } from './analysis-recovery-modules.mjs';
 import {scoringScripts} from './architecture-view-fixture.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
 import test from 'node:test';
@@ -5,7 +6,6 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js',import.meta.url),'utf8');
 const analysisSource=readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis.js',import.meta.url),'utf8');
 function element(tag='div',text='') {
  const listeners=new Map(),attributes=new Map();
@@ -61,6 +61,7 @@ function harness(language='en') {
   context.fetch=async(url,options)=>{writes.push(JSON.parse(options.body));return new Promise(resolve=>{pending=resolve;});};
   canonicalFixture.install(context, ['api/analysis-api.js']);
   for (const script of scoringScripts) {
+   if (script === 'core/taxonomy-score-state.js') continue;
    const url = new URL('../../taxonomy-app/src/main/resources/static/js/' + script, import.meta.url);
    vm.runInNewContext(readFileSync(url,'utf8'),context,{filename:script});
   }

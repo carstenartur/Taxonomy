@@ -722,7 +722,7 @@ function hypothesisFixture({reviewStatus = 200, reviewStatuses = [], applyStatus
     const run = name => vm.runInContext(readFileSync(path.join(resources, 'static/js', name), 'utf8'),
         context, {filename: name});
     run('core/taxonomy-analysis-session-core.js');
-    run('core/taxonomy-scoring.js');
+    for (const script of require('../../../../.github/scripts/analysis-module-fixture.mjs').scoringModules) run(script);
     run('core/taxonomy-analysis-session-draft.js');
     const C = window.__TaxonomyAnalysisSessionContext;
     C.runtime.workspaceId = 'ws-hypotheses';

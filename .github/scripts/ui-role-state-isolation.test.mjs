@@ -1,3 +1,4 @@
+import { recoverySource } from './analysis-recovery-modules.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,10 +10,9 @@ const draftSource = await readFile(new URL(
 const projectsSource = await readFile(new URL(
   '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-session-projects.js',
   import.meta.url), 'utf8');
-const [coreSource, uiSource, recoverySource, acceptanceSource] = await Promise.all([
+const [coreSource, uiSource, acceptanceSource] = await Promise.all([
   '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-session-core.js',
   '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-session-ui.js',
-  '../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js',
   './ui-role-state-acceptance.mjs'
 ].map(path => readFile(new URL(path, import.meta.url), 'utf8')));
 

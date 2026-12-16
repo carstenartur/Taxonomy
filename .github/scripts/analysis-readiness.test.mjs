@@ -1,3 +1,4 @@
+import {readAnalysisModules, recoveryModules, runAnalysisModules} from './analysis-module-fixture.mjs';
 import canonicalFixture from './canonical-api-fixture.cjs';
 import {scoringScripts} from './architecture-view-fixture.mjs';
 import test from 'node:test';
@@ -6,11 +7,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 
-const scoringModules = new Map(scoringScripts.map(script => [
-    script, readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/' + script, import.meta.url), 'utf8')
-]));
+const scoringModules = readAnalysisModules(scoringScripts);
 const projectionSource = scoringModules.get('shared/architecture-projection.js');
-const recoverySource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-recovery.js', import.meta.url), 'utf8');
+const recoveryScripts = readAnalysisModules(recoveryModules.filter(path => !scoringModules.has(path)));
 const candidateEvidenceSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/candidate-review-evidence.js', import.meta.url), 'utf8');
 
 test('standalone architecture projection filters the graph and preserves the saved evidence and titles', () => {
@@ -156,7 +155,7 @@ function fixture(options = {}) {
     sandbox.setTimeout = () => 1; sandbox.clearTimeout = () => {};
     canonicalFixture.install(sandbox, ['api/analysis-api.js']);
     vm.runInNewContext(candidateEvidenceSource, sandbox);
-    for (const [filename, script] of scoringModules) vm.runInNewContext(script, sandbox, {filename});
+    runAnalysisModules(scoringModules, sandbox);
     function progress() { window.TaxonomyAnalysisProgress = { start: (...args) => {
         observations.push(args); order.push('monitor');
         const workspace = sessionState.workspaceId;
@@ -175,7 +174,7 @@ function fixture(options = {}) {
         sandbox.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
         sandbox.setTimeout = () => 1;
         sandbox.clearTimeout = () => {};
-        vm.runInNewContext(recoverySource, sandbox);
+        runAnalysisModules(recoveryScripts, sandbox);
         return window.TaxonomyAnalysisRecovery;
     }
     return { window, state, sessionState, statuses, calls, observations, progress, renders, order, loadRecovery,
