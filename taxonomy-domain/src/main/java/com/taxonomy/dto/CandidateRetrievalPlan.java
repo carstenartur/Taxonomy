@@ -49,6 +49,19 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
                 architectureFragments, publicAdministrationRevision, administrativeSources, BOUNDED_TARGET_PACKETS, organizationBlocks);
     }
+    /** New admissions may also constrain a single source review to its own offered excerpts. */
+    public CandidateRetrievalPlan withSourceQuoteChoices() {
+        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
+                architectureFragments, publicAdministrationRevision, administrativeSources, SOURCE_QUOTE_CHOICES, organizationBlocks);
+    }
+    /** Freeze corroboration against the same catalogue revision used for admission, never a worker's current index. */
+    public CandidateRetrievalPlan withReviewedSourceQuotes(
+            java.util.function.BiFunction<String, List<String>, List<String>> review) {
+        var reviewed = queries.stream().map(q -> new Query(q.span(), q.method(), q.codes(),
+                review.apply(q.span().exactText(), q.codes()))).toList();
+        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, reviewed, scopeNotes,
+                architectureFragments, publicAdministrationRevision, administrativeSources, REVIEWED_SOURCE_QUOTES, organizationBlocks);
+    }
     public CandidateRetrievalPlan withCompletePreparedRoutes() {
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
                 architectureFragments, publicAdministrationRevision, administrativeSources, COMPLETE_PREPARED_ROUTES, organizationBlocks);
@@ -72,7 +85,11 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public static final String DECISION_POLARITY_POLICY = "source-duty-candidates-v9";
     public static final String COMPLETE_PREPARED_ROUTES = "complete-prepared-routes-v1";
     public static final String BOUNDED_TARGET_PACKETS = "complete-prepared-routes-bounded-targets-v2";
-    public boolean boundedTargetPackets() { return BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy); }
+    public static final String SOURCE_QUOTE_CHOICES = "complete-prepared-routes-source-quotes-v3";
+    public static final String REVIEWED_SOURCE_QUOTES = "complete-prepared-routes-reviewed-source-quotes-v4";
+    public boolean reviewsSourceQuotes() { return REVIEWED_SOURCE_QUOTES.equals(preparedRoutePolicy); }
+    public boolean usesSourceQuoteChoices() { return SOURCE_QUOTE_CHOICES.equals(preparedRoutePolicy) || reviewsSourceQuotes(); }
+    public boolean boundedTargetPackets() { return BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy) || usesSourceQuoteChoices(); }
     public boolean completesPreparedRoutes() { return COMPLETE_PREPARED_ROUTES.equals(preparedRoutePolicy) || boundedTargetPackets(); }
     public boolean reviewsDecisionPolarity() { return DECISION_POLARITY_POLICY.equals(policy); }
     public boolean reviewsOperationalDesign() { return OPERATIONAL_REVIEW_POLICY.equals(policy) || reviewsDecisionPolarity(); }
@@ -87,17 +104,25 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     }
     public static final int MAX_QUERIES = 16;
 
-    public record Query(SourceSpan span, String method, List<String> codes) {
+    public record Query(SourceSpan span, String method, List<String> codes,
+                        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> corroboratedCodes) {
+        public Query(SourceSpan span, String method, List<String> codes) {
+            this(span, method, codes, List.of());
+        }
         public Query {
             if (span == null || span.exactText().isBlank()
                     || !("CATALOGUE_LEXICAL".equals(method) || "CATALOGUE_HYBRID".equals(method)))
                 throw new IllegalArgumentException("Invalid source retrieval query");
             codes = checkedCodes(codes);
+            corroboratedCodes = corroboratedCodes == null ? List.of() : checkedCodes(corroboratedCodes);
+            if (!codes.containsAll(corroboratedCodes))
+                throw new IllegalArgumentException("Source corroboration outside the retrieved candidates");
         }
     }
 
     public CandidateRetrievalPlan {
-        if (preparedRoutePolicy != null && (!(COMPLETE_PREPARED_ROUTES.equals(preparedRoutePolicy) || BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy)) || !reviewsDuties(policy)))
+        if (preparedRoutePolicy != null && (!Set.of(COMPLETE_PREPARED_ROUTES, BOUNDED_TARGET_PACKETS, SOURCE_QUOTE_CHOICES, REVIEWED_SOURCE_QUOTES)
+                .contains(preparedRoutePolicy) || !reviewsDuties(policy)))
             throw new IllegalArgumentException("Unknown prepared relation route policy");
         organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);
         if (!organizationBlocks.isEmpty() && !reviewsDuties(policy)) throw new IllegalArgumentException("Invalid block review policy");

@@ -26,6 +26,25 @@ class CatalogueSearchContextTest {
     }
 
     @Test
+    void sourceReviewCorroboratesBoundUsageAndAliasesInEitherLanguageAndKeepsExclusionsLocal() {
+        var offered = List.of("CR-1007", "CR-1006", "CR-1004");
+        for (String text : List.of("Die Fachstelle verlangt eine Prüfung des Zugriffs auf die Fallakte.",
+                "The archive must check user permissions.", "Access control is required.")) {
+            assertThat(index.sourceReviewCandidates(text, offered)).as(text).containsExactly("CR-1007");
+        }
+        assertThat(index.sourceReviewCandidates("Staff must preserve electronic records without access control.", offered))
+                .containsExactly("CR-1004");
+        assertThat(index.sourceReviewCandidates("Keine Berechtigungsprüfung. Ein elektronisches Archiv ist Pflicht.", offered))
+                .containsExactly("CR-1004");
+        for (String text : List.of("Access control is optional.", "Users must not use access control.",
+                "Access control without a password is optional.", "Zugriffskontrolle ohne Passwort ist nicht vorgesehen.",
+                "Ohne Zugriffskontrolle anmelden.", "Eine Zugriffskontrolle wäre denkbar.",
+                "Eine Anmeldung zur Tagung erfolgt per Post.", "The team needs access to a printer.")) {
+            assertThat(index.sourceReviewCandidates(text, offered)).as(text).isEmpty();
+        }
+    }
+
+    @Test
     void retrievesIndependentCommunicationAndAccessCuesWithoutAssumingMailIsAvailable() {
         for (String request : List.of(
                 "Die Mitarbeitenden müssen sich mit Passwort am Portal anmelden und über einen Gruppenchat abstimmen, "

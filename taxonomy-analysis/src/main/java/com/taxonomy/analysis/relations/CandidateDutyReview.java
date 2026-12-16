@@ -25,7 +25,9 @@ final class CandidateDutyReview {
         return plan.queries().stream()
                 .filter(q -> q.codes().contains(node.id()) && q.span().exactText().length() <= 256
                         && !q.span().exactText().equals(original))
-                .sorted(Comparator.comparingInt(q -> q.codes().indexOf(node.id())))
+                .sorted(Comparator.comparing((CandidateRetrievalPlan.Query q) ->
+                                plan.reviewsSourceQuotes() && !SourceQuoteReview.corroborated(plan, node.id(), q))
+                        .thenComparingInt(q -> q.codes().indexOf(node.id())))
                 .limit(2).toList();
     }
 

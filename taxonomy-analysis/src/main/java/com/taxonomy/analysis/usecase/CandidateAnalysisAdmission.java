@@ -17,6 +17,9 @@ public class CandidateAnalysisAdmission {
     @org.springframework.beans.factory.annotation.Autowired
     private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
 
+    @org.springframework.beans.factory.annotation.Value("${taxonomy.analysis.relations.reviewed-source-quotes:false}")
+    private boolean reviewedSourceQuotes;
+
     private static final int CANDIDATES_PER_ROOT = 16;
     private final RetainedCataloguePreview previews;
 
@@ -77,8 +80,9 @@ public class CandidateAnalysisAdmission {
         var plan = new CandidateRetrievalPlan(policy, sourceHash,
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()
                 .map(query -> new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),
-                        survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes), fragments)
-                .withBoundedTargetPackets();
+                        survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes), fragments);
+        plan = reviewedSourceQuotes ? plan.withReviewedSourceQuotes(selection::sourceReviewCandidates)
+                : plan.withBoundedTargetPackets();
         if (scope.publicAdministrationRevision() != null)
             plan = plan.withAdministrativeSources(scope.publicAdministrationRevision(),
                     administrativeCatalogue.search(scope.publicAdministrationRevision(), text, workspace));

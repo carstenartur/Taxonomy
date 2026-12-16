@@ -31,6 +31,33 @@ class CataloguePreviewIndexTest {
     }
 
     @Test
+    void sourceReviewUsesOnlyTheOfferedCataloguesOwnCompleteTitlesWithinOneAffirmativeClause() {
+        var index = index();
+        var offered = List.of("IP.form", "BP.office", "BP.review", "missing");
+        assertThat(index.sourceReviewCandidates("The front desk shall review permit forms.", offered))
+                .containsExactly("IP.form", "BP.review");
+        assertThat(index.sourceReviewCandidates("Die Behörde muss den Antrag prüfen.", offered))
+                .containsExactly("BP.review");
+        assertThat(index.sourceReviewCandidates("Review the permit.", List.of("IP.form"))).isEmpty();
+        for (String passage : List.of("We value public transparency.", "The permit is issued.",
+                "A review is required. The permit is valid.", "The clerk must not review the permit.",
+                "Die Behörde könnte den Antrag prüfen.", "Antrag prüfen?", " ")) {
+            assertThat(index.sourceReviewCandidates(passage, offered)).as(passage).isEmpty();
+        }
+    }
+
+    @Test
+    void sourceReviewDoesNotBorrowCuesFromAnotherCatalogueWithTheSameCode() {
+        var rows = List.of(node("CR", null, "CR", 0, "Services", "Dienste", null),
+                node("CR-1007", "CR", "CR", 1, "Room reservations", "Raumbuchungen", "Needs access control"));
+        var custom = new CataloguePreviewIndex(List.of(root("CR", rows)));
+        var offered = List.of("CR-1007");
+        assertThat(custom.sourceReviewCandidates("Room reservations are required.", offered)).containsExactly("CR-1007");
+        assertThat(custom.sourceReviewCandidates("Access control is required.", offered)).isEmpty();
+        assertThat(custom.sourceReviewCandidates("Zugriffskontrolle ist erforderlich.", offered)).isEmpty();
+    }
+
+    @Test
     void anUnseenGermanCompoundRequiresBothCompletePartsInTheSameCatalogueNode() {
         var nodes = List.of(node("UA", null, "UA", 0, "Catalogue", "Katalog", null),
                 node("UA.translation", "UA", "UA", 1, "Translator", "Text und Übersetzung", null),
@@ -40,6 +67,10 @@ class CataloguePreviewIndexTest {
                 node("UA.list", "UA", "UA", 1, "List", "Wortliste", null));
         var index = new CataloguePreviewIndex(List.of(root("UA", nodes)));
         var hit = index.query("Das Stadtarchiv benötigt eine Textübersetzung.", Set.of("UA"));
+        var offered = nodes.stream().map(RootCatalogueSnapshot.Node::code).toList();
+        assertThat(index.sourceReviewCandidates("Eine Textübersetzung ist erforderlich.", offered))
+                .containsExactly("UA.translation");
+        assertThat(index.sourceReviewCandidates("Das Archiv benötigt keinen Veranstaltungskalender.", offered)).isEmpty();
         assertThat(hit.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.translation");
         assertThat(index.query("Veranstaltungskalender", Set.of("UA")).matches())
                 .extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.calendar");
