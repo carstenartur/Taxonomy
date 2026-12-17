@@ -395,8 +395,8 @@
                     path: route.path, color: palette.relation(edge.type),
                     // Keep the command name stable as new evidence arrives.
                     ariaLabel: [direction, origin].filter(Boolean).join(', '),
-                    ariaDescription: summary?.text,
-                    tooltip: edge.source + directionArrow(edge) + edge.target + '\n' + [type, origin, edge.includedBecause, summary?.text].filter(Boolean).join('\n'),
+                    ariaDescription: summary?.text || edge.evidence?.rationale,
+                    tooltip: edge.source + directionArrow(edge) + edge.target + '\n' + [type, origin, edge.includedBecause, summary?.text || edge.evidence?.rationale].filter(Boolean).join('\n'),
                     label: label,
                     labelX: dense ? route.labelX : (source.x + source.width / 2 + target.x + target.width / 2) / 2,
                     labelY: dense ? (caption ? caption.y : route.labelY) : (source.y + source.height / 2 + target.y + target.height / 2) / 2 - 5,
@@ -540,6 +540,7 @@
         appendDetailPair(list, t('graph.evidence.provenance'), notRecorded(evidence?.provenance));
         appendDetailPair(list, t('graph.evidence.status'), notRecorded(evidence?.status));
         appendDetailPair(list, t('graph.evidence.confidence'), explorerPercent(evidence?.confidence));
+        if (evidence?.rationale) appendDetailPair(list, t('impactmap.reason'), evidence.rationale);
         parent.appendChild(list);
     }
 

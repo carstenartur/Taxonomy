@@ -176,6 +176,41 @@ class CatalogueAnalysisPreviewControllerTest {
     }
 
     @Test
+    void livePreviewAddsOneAcceptedProjectNeighbourWithoutExpandingTheQueuedReview() {
+        var binding = binding(Set.of("BP", "IP"));
+        var edge = new CatalogueAnalysisPreview.Relationship("BP-1", "IP-1", "PRODUCES",
+                "Reviewed design", "accepted", false, "The issuing office records each decision.");
+        when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
+        doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(binding,
+                List.of(new CataloguePreviewRelationIndex.ProjectRelation(edge, "BP", "IP"))))
+                .when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        var bp = root();
+        var ip = new RootCatalogueSnapshot(bp.schemaVersion(), SOURCE, "IP",
+                List.of(node("IP", null, "Information products", "IP"), node("IP-1", "IP", "Ledger", "IP")),
+                bp.overlayMetadata(), bp.catalogueProvenance());
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(bp, ip));
+
+        var preview = controller.preview(request("permits", Set.of())).getBody();
+        assertThat(preview.relationships()).containsExactly(edge);
+        assertThat(preview.nodes()).extracting(CatalogueAnalysisPreview.Node::code)
+                .containsExactlyInAnyOrder("BP", "BP-1", "IP", "IP-1");
+        assertThat(preview.nodes()).filteredOn(node -> node.code().equals("IP-1")).singleElement().satisfies(node -> {
+            assertThat(node.retrievalProvenance()).isEqualTo("RECORDED_RELATION");
+            assertThat(node.architectureCandidate()).isTrue();
+            assertThat(node.score()).isNull();
+            assertThat(node.nameEn()).isEqualTo("Ledger");
+            assertThat(node.parentCode()).isEqualTo("IP");
+        });
+        assertThat(controller.preview(request("permits", Set.of("BP"))).getBody().relationships()).isEmpty();
+        var admission = new CandidateAnalysisAdmission(new RetainedCataloguePreview(archives, semantic),
+                new CataloguePreviewRelationIndex(archives), Optional.of(models));
+        var cohort = admission.capture("permits", binding, WORKSPACE, AnalysisScope.full());
+        assertThat(cohort.codes()).containsExactly("BP-1");
+        assertThat(cohort.retrievalPlan().wholeSourceCodes()).containsExactly("BP-1");
+        assertThat(cohort.preparedFocus()).isNull();
+    }
+
+    @Test
     void previewAndQueuedReviewKeepTheSameClosedOrganizationSuggestion() {
         var scope = new AnalysisScope(Set.of(), AnalysisMode.FULL, true);
         var binding = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED, "civic", "desk", "design",

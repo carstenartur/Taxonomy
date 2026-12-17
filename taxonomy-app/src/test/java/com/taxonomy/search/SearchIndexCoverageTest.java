@@ -4,7 +4,10 @@ import com.taxonomy.catalog.model.PrimaryRepositorySeedRelationListener;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.model.TaxonomyRelation;
 import com.taxonomy.catalog.service.LocalEmbeddingService;
+import com.taxonomy.catalog.service.SearchService;
+import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.model.RelationType;
+import com.taxonomy.relations.service.HybridSearchService;
 import com.taxonomy.search.config.HibernateSearchAnalysisConfigurer;
 import com.taxonomy.search.config.SpringContextHolder;
 import com.taxonomy.catalog.service.AppInitializationStateService;
@@ -21,6 +24,7 @@ import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.orm.jpa.hibernate.SpringBeanContainer;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,6 +85,46 @@ class SearchIndexCoverageTest {
         } finally {
             ReflectionTestUtils.setField(SpringContextHolder.class, "context", previousContext);
         }
+    }
+
+    @Test
+    void codeLookupMatchesCanonicalCaseAndKeepsExactHitsAheadOfPrefixesAndVectors() {
+        manager.getTransaction().begin();
+        manager.persist(node("BP-4421", "Longer code"));
+        manager.persist(node("BP-442", "Exact code"));
+        manager.persist(node("BP-900", "See BP-442"));
+        manager.getTransaction().commit();
+
+        var search = new SearchService();
+        ReflectionTestUtils.setField(search, "entityManager", manager);
+        assertThat(search.search("bp-44", 10)).extracting(TaxonomyNodeDto::getCode)
+                .contains("BP-442", "BP-4421");
+        for (String query : List.of("BP-442", "bp-442", " Bp-442 ")) {
+            assertThat(search.search(query, 1)).extracting(TaxonomyNodeDto::getCode)
+                    .containsExactly("BP-442");
+        }
+
+        var vectors = mock(LocalEmbeddingService.class);
+        when(vectors.isAvailable()).thenReturn(true);
+        var other = new TaxonomyNodeDto();
+        other.setCode("BP-900");
+        when(vectors.semanticSearch("bp-442", 1)).thenReturn(List.of(other));
+        when(vectors.semanticSearch("bp-442", 2)).thenReturn(List.of(other));
+        var hybrid = new HybridSearchService(search, vectors);
+        assertThat(hybrid.hybridSearch("bp-442", 1)).extracting(TaxonomyNodeDto::getCode)
+                .containsExactly("BP-442");
+        assertThat(hybrid.hybridSearch("bp-442", 2)).extracting(TaxonomyNodeDto::getCode)
+                .containsExactly("BP-442", "BP-900");
+    }
+
+    @Test
+    void longRequirementSearchesFullTextIncludingTheLastWordWithoutBuildingAKeywordWildcard() {
+        seed(false);
+        var search = new SearchService();
+        ReflectionTestUtils.setField(search, "entityManager", manager);
+        String query = "unrelated requirement context ".repeat(40) + "vector";
+        assertThat(search.search(query, 10)).extracting(TaxonomyNodeDto::getCode)
+                .containsExactly("fixture-coverage-second");
     }
 
     @Test

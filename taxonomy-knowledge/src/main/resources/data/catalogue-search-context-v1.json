@@ -6,6 +6,278 @@
   ],
   "entries": [
     {
+      "code": "BP-1500",
+      "uuid": "2a5eed99-d764-4179-b4d0-f3d644f894f3",
+      "title": "Human Resource Management",
+      "english": {
+        "aliases": [
+          "workforce administration",
+          "personnel management process"
+        ],
+        "usage": [
+          "manage the workforce"
+        ],
+        "distinction": "Business process for managing personnel and their employment. A specific software product requires separate evidence."
+      },
+      "german": {
+        "aliases": [
+          "Personalwirtschaft",
+          "Personalverwaltungsprozess"
+        ],
+        "usage": [
+          "Personal verwalten"
+        ],
+        "distinction": "Fachprozess der Verwaltung und des Einsatzes von Personal. Eine bestimmte Anwendung folgt daraus nicht."
+      },
+      "exclusions": [
+        "without workforce administration",
+        "ohne Personalwirtschaft",
+        "keine Personalwirtschaft",
+        "no workforce administration"
+      ],
+      "reviewHints": {
+        "english": [
+          "employee master data",
+          "personnel records",
+          "HR administration"
+        ],
+        "german": [
+          "Personalstammdaten",
+          "Personaldaten verwalten",
+          "Stammdaten der Beschäftigten"
+        ]
+      }
+    },
+    {
+      "code": "BP-1680",
+      "uuid": "c4cd4c86-976c-41b0-bd80-797ed2dba765",
+      "title": "Manage Workforce Compensation and Benefits",
+      "english": {
+        "aliases": [
+          "employee compensation management",
+          "compensation and benefits management"
+        ],
+        "usage": [
+          "manage employee remuneration",
+          "control staff compensation costs"
+        ],
+        "distinction": "Business process for managing remuneration, benefits and their costs across the workforce. Calculating an individual payslip is a narrower task."
+      },
+      "german": {
+        "aliases": [
+          "Vergütungsmanagement",
+          "Entgeltmanagement"
+        ],
+        "usage": [
+          "Vergütung der Beschäftigten steuern",
+          "Vergütungskosten kontrollieren"
+        ],
+        "distinction": "Fachprozess zur Steuerung von Vergütung, Zusatzleistungen und deren Kosten für die Belegschaft. Die Erstellung einer einzelnen Gehaltsabrechnung ist eine engere Aufgabe."
+      },
+      "exclusions": [
+        "no employee compensation management",
+        "without employee compensation management",
+        "kein Vergütungsmanagement",
+        "ohne Vergütungsmanagement",
+        "kein Entgeltmanagement",
+        "ohne Entgeltmanagement"
+      ],
+      "reviewHints": {
+        "english": [
+          "payroll",
+          "salary calculation",
+          "wage accounting"
+        ],
+        "german": [
+          "Personalabrechnung",
+          "Entgeltabrechnung",
+          "Lohnabrechnung",
+          "Gehaltsabrechnung"
+        ]
+      }
+    },
+    {
+      "code": "BR-1101",
+      "uuid": "eeb5aa1c-36eb-4ae7-8321-944856757f1c",
+      "title": "Personnel Administration Roles",
+      "english": {
+        "aliases": [
+          "personnel administrator",
+          "payroll officer",
+          "HR administrator"
+        ],
+        "usage": [
+          "administer employee benefits",
+          "manage leave entitlements"
+        ],
+        "distinction": "Staff responsible for personnel matters such as pay, leave or benefits. An employee receiving pay does not thereby hold an administrative role."
+      },
+      "german": {
+        "aliases": [
+          "Personalsachbearbeitung",
+          "Personalsachbearbeiter",
+          "Personalsachbearbeiterin"
+        ],
+        "usage": [
+          "Urlaubsansprüche verwalten",
+          "Personalzulagen bearbeiten"
+        ],
+        "distinction": "Zuständigkeit für Personalangelegenheiten wie Entgelt, Urlaub oder Zulagen. Der Bezug von Gehalt begründet keine Verwaltungsrolle."
+      },
+      "exclusions": [
+        "without a personnel administrator",
+        "no payroll officer",
+        "no HR administrator",
+        "ohne Personalsachbearbeitung",
+        "keine Personalsachbearbeitung"
+      ]
+    },
+    {
+      "code": "CO-1038",
+      "uuid": "634cdcd8-6b7c-4427-94ba-8098b03b6b0b",
+      "title": "Packet-based Access Services",
+      "english": {
+        "aliases": [
+          "IP network access",
+          "packet-based network access"
+        ],
+        "usage": [
+          "exchange data in IP packets",
+          "transmit IP packets"
+        ],
+        "distinction": "Network access for data carried in IP packets. The client application alone does not establish a transport protocol."
+      },
+      "german": {
+        "aliases": [
+          "IP-Netzzugang",
+          "paketvermittelter Netzzugang"
+        ],
+        "usage": [
+          "Daten in IP-Paketen austauschen",
+          "IP-Pakete übertragen"
+        ],
+        "distinction": "Netzzugang für die Übertragung von Daten in IP-Paketen. Aus einer Anwendung allein lässt sich das verwendete Protokoll nicht ableiten."
+      },
+      "exclusions": [
+        "no IP network access",
+        "without IP network access",
+        "kein IP-Netzzugang",
+        "ohne IP-Netzzugang"
+      ],
+      "reviewHints": {
+        "english": [
+          "online terminal",
+          "web access",
+          "networked terminal"
+        ],
+        "german": [
+          "Online Terminal",
+          "Webzugang",
+          "vernetztes Terminal"
+        ]
+      }
+    },
+    {
+      "code": "CP-1122",
+      "uuid": "943df9e8-eaa8-4fb7-9c9f-076a412f3a99",
+      "title": "IT Services Capabilities",
+      "english": {
+        "aliases": [
+          "IT service delivery",
+          "digital service provision"
+        ],
+        "usage": [
+          "provide application hosting",
+          "deliver IT services"
+        ],
+        "distinction": "Ability to provide digital functions such as application hosting, data processing and information sharing. This capability leaves the choice of individual services open."
+      },
+      "german": {
+        "aliases": [
+          "IT-Servicebereitstellung",
+          "Bereitstellung digitaler Dienste"
+        ],
+        "usage": [
+          "Anwendungshosting anbieten",
+          "IT-Dienste bereitstellen"
+        ],
+        "distinction": "Fähigkeit, digitale Funktionen wie Anwendungshosting, Datenverarbeitung und Informationsaustausch bereitzustellen. Die Auswahl der einzelnen Dienste bleibt offen."
+      },
+      "exclusions": [
+        "no IT service delivery",
+        "without IT service delivery",
+        "keine IT-Servicebereitstellung",
+        "ohne IT-Servicebereitstellung"
+      ],
+      "reviewHints": {
+        "english": [
+          "online service",
+          "web application",
+          "online portal",
+          "browser login",
+          "sign in via browser"
+        ],
+        "german": [
+          "Onlinedienst",
+          "Webanwendung",
+          "Onlineportal",
+          "Anmeldung im Browser",
+          "Online Dienst"
+        ]
+      }
+    },
+    {
+      "code": "CP-1123",
+      "uuid": "50b119f1-9655-48be-9b64-1ee5553ee90f",
+      "title": "Information Protection Capabilities",
+      "english": {
+        "aliases": [
+          "data security",
+          "information assurance"
+        ],
+        "usage": [
+          "protect data from unauthorized access",
+          "restrict access to authorized personnel"
+        ],
+        "distinction": "Ability to protect information and ensure that only authorized personnel have access. A specific authentication mechanism is a separate choice."
+      },
+      "german": {
+        "aliases": [
+          "Datensicherheit",
+          "Informationssicherung"
+        ],
+        "usage": [
+          "Daten vor unbefugtem Zugriff schützen",
+          "Zugriff auf autorisiertes Personal beschränken"
+        ],
+        "distinction": "Fähigkeit, Informationen zu schützen und den Zugriff auf Befugte zu beschränken. Die Wahl des konkreten Anmeldeverfahrens bleibt offen."
+      },
+      "exclusions": [
+        "no information assurance",
+        "without information assurance",
+        "without data security",
+        "no data security",
+        "ohne Datensicherheit",
+        "keine Datensicherheit",
+        "ohne Informationssicherung"
+      ],
+      "reviewHints": {
+        "english": [
+          "access control",
+          "grant access by role",
+          "role based permissions",
+          "restrict access"
+        ],
+        "german": [
+          "Zugriffskontrolle",
+          "Zugriffe nach Rolle",
+          "Rollen begrenzen Zugriffe",
+          "Rollen beschränken Zugriffe",
+          "Zugriff einschränken"
+        ]
+      }
+    },
+    {
       "code": "CR-1006",
       "uuid": "ba82b230-5e03-44bc-897a-ea5890dae4cb",
       "title": "Authentication Services",
@@ -14,12 +286,15 @@
           "user login",
           "sign-in",
           "authentication",
-          "log in"
+          "log in",
+          "central user login",
+          "central sign-in"
         ],
         "usage": [
           "start a user session",
           "verify account credentials",
-          "sign into an account"
+          "sign into an account",
+          "authenticate a user account"
         ],
         "distinction": "Verify a claimed identity using credentials. Registering for an event or deciding which data may be read is a different task."
       },
@@ -28,7 +303,9 @@
           "Benutzeranmeldung",
           "Authentifizierung",
           "Anmeldedienst",
-          "Login"
+          "Login",
+          "zentrale Benutzeranmeldung",
+          "zentraler Login"
         ],
         "usage": [
           "Sitzung beginnen",
@@ -39,7 +316,9 @@
           "Anmeldung mit Passwort",
           "Anmeldung mit Token",
           "am Benutzerkonto anmelden",
-          "Anmeldung im Portal"
+          "Anmeldung im Portal",
+          "am System anmelden",
+          "Anmeldung im Browser"
         ],
         "distinction": "Die behauptete Identität anhand eines Nachweises prüfen. Eine Veranstaltungsanmeldung und die Entscheidung über Leserechte sind andere Aufgaben."
       },
@@ -53,7 +332,13 @@
         "Anmeldung schriftlich",
         "ohne Anmeldung",
         "kein Login",
-        "ohne Authentifizierung"
+        "ohne Authentifizierung",
+        "without central user login",
+        "ohne zentrale Benutzeranmeldung",
+        "Anmeldung zur Tagung",
+        "Anmeldung zur Veranstaltung",
+        "keine zentrale Benutzeranmeldung",
+        "no central user login"
       ]
     },
     {
@@ -64,11 +349,17 @@
         "aliases": [
           "access control",
           "authorization check",
-          "access rights"
+          "access rights",
+          "access audit trail",
+          "role-based access control"
         ],
         "usage": [
           "deny access to records",
-          "check user permissions"
+          "check user permissions",
+          "log access attempts",
+          "restrict access by role",
+          "roles restrict access",
+          "limit access by role"
         ],
         "distinction": "Grant or deny access to a resource. A successful login alone does not establish a right to access it."
       },
@@ -76,13 +367,22 @@
         "aliases": [
           "Zugriffskontrolle",
           "Berechtigungsprüfung",
-          "Zugriffsrechte"
+          "Zugriffsrechte",
+          "Zugriffsprotokoll",
+          "rollenbasierte Zugriffskontrolle"
         ],
         "usage": [
           "Zugriff verweigern",
           "Berechtigung prüfen",
           "Prüfung des Zugriffs",
-          "nur berechtigte Benutzer"
+          "nur berechtigte Benutzer",
+          "Zugriffe protokollieren",
+          "Zugriffe nach Rolle beschränken",
+          "Zugriff nach Rolle begrenzen",
+          "Rollen beschränken Zugriffe",
+          "Rollen begrenzen Zugriffe",
+          "Zugriff durch Rollen beschränken",
+          "Zugriffe durch Rollen begrenzen"
         ],
         "distinction": "Den Zugriff auf eine Ressource gewähren oder verweigern. Eine erfolgreiche Anmeldung allein begründet kein Zugriffsrecht."
       },
@@ -90,7 +390,11 @@
         "without access control",
         "no authorization check",
         "ohne Zugriffskontrolle",
-        "keine Berechtigungsprüfung"
+        "keine Berechtigungsprüfung",
+        "without access audit trail",
+        "ohne Zugriffsprotokoll",
+        "kein Zugriffsprotokoll",
+        "no access audit trail"
       ]
     },
     {
@@ -133,11 +437,14 @@
       "english": {
         "aliases": [
           "identity service",
-          "digital identity"
+          "digital identity",
+          "user identity management",
+          "identity lifecycle management"
         ],
         "usage": [
           "manage user identities",
-          "verify digital identities"
+          "verify digital identities",
+          "provision user identities"
         ],
         "distinction": "Manage digital identities over their life cycle. Check which identity store is available in this operating mode."
       },
@@ -145,11 +452,14 @@
         "aliases": [
           "Identitätsdienst",
           "Identitätsdienste",
-          "digitale Identität"
+          "digitale Identität",
+          "Benutzeridentitätsverwaltung",
+          "Identitätsmanagement"
         ],
         "usage": [
           "Benutzeridentitäten verwalten",
-          "digitale Identitäten prüfen"
+          "digitale Identitäten prüfen",
+          "Benutzeridentitäten anlegen"
         ],
         "distinction": "Digitale Identitäten über ihren Lebenszyklus verwalten. Prüfen, welcher Identitätsspeicher in dieser Betriebsart erreichbar ist."
       },
@@ -158,7 +468,49 @@
         "identity service unavailable",
         "ohne Identitätsdienst",
         "Identitätsdienst nicht erreichbar",
-        "Identitätsdienst ausgefallen"
+        "Identitätsdienst ausgefallen",
+        "no user identity management",
+        "ohne Identitätsmanagement",
+        "ohne Benutzeridentitätsverwaltung",
+        "without user identity management"
+      ]
+    },
+    {
+      "code": "CR-1036",
+      "uuid": "23e89183-25da-402c-aaa4-a878cd5b9a17",
+      "title": "Human Resource Management Services",
+      "english": {
+        "aliases": [
+          "payroll processing service",
+          "HR management service",
+          "personnel administration service"
+        ],
+        "usage": [
+          "process employee payroll",
+          "manage organisational structures"
+        ],
+        "distinction": "Service supporting personnel management, payroll and organisational structures. A payroll user interface is a separate concern."
+      },
+      "german": {
+        "aliases": [
+          "Personalabrechnung",
+          "Personalverwaltungsdienst",
+          "Entgeltabrechnungsdienst"
+        ],
+        "usage": [
+          "Lohnabrechnung durchführen",
+          "Gehaltsabrechnung durchführen",
+          "Organisationsstrukturen verwalten"
+        ],
+        "distinction": "Dienst für Personalverwaltung, Personalabrechnung und Organisationsstrukturen. Die Eingabeoberfläche und die Personalstammdaten haben eigene Aufgaben."
+      },
+      "exclusions": [
+        "without payroll processing service",
+        "no HR management service",
+        "ohne Personalabrechnung",
+        "keine Personalabrechnung",
+        "ohne Personalverwaltungsdienst",
+        "no payroll processing service"
       ]
     },
     {
@@ -239,6 +591,54 @@
         "ohne Chatdienst",
         "kein Chatdienst",
         "keine Sofortnachrichten"
+      ]
+    },
+    {
+      "code": "CR-1065",
+      "uuid": "9a740413-5005-459b-9100-7e7cc08fa41d",
+      "title": "Workflow Services",
+      "english": {
+        "aliases": [
+          "approval routing service",
+          "workflow orchestration service",
+          "workflow engine"
+        ],
+        "usage": [
+          "route requests for approval",
+          "monitor workflow execution",
+          "approve or return for revision",
+          "return for revision after review",
+          "route for approval"
+        ],
+        "distinction": "Service coordinating business process steps, participants and information. A single approval decision does not establish automated routing."
+      },
+      "german": {
+        "aliases": [
+          "Vorgangssteuerungsdienst",
+          "Workflowdienst",
+          "Ablaufsteuerungsdienst",
+          "Genehmigungsworkflow"
+        ],
+        "usage": [
+          "Anträge zur Genehmigung weiterleiten",
+          "Vorgangsbearbeitung steuern",
+          "Genehmigungsprozess überwachen",
+          "zur Genehmigung vorlegen",
+          "nach Prüfung zur Überarbeitung zurückgeben",
+          "genehmigen oder zur Überarbeitung zurückgeben",
+          "genehmigt oder gibt zur Überarbeitung zurück",
+          "mehrstufige Genehmigung steuern"
+        ],
+        "distinction": "Dienst zur Steuerung von Vorgängen und zur Koordination der Beteiligten. Eine einzelne Entscheidung belegt keine automatisierte Weiterleitung."
+      },
+      "exclusions": [
+        "no approval routing service",
+        "without workflow engine",
+        "ohne Genehmigungsworkflow",
+        "ohne Workflowdienst",
+        "ohne Vorgangssteuerungsdienst",
+        "kein Genehmigungsworkflow",
+        "without approval routing service"
       ]
     },
     {
@@ -379,6 +779,55 @@
       ]
     },
     {
+      "code": "CR-1198",
+      "uuid": "37e0f1d2-056a-4f48-a168-744d349ff274",
+      "title": "Records Management Services",
+      "english": {
+        "aliases": [
+          "electronic recordkeeping",
+          "records lifecycle management",
+          "evidence records management",
+          "approval records"
+        ],
+        "usage": [
+          "maintain authoritative records",
+          "preserve record integrity",
+          "retain evidence of approvals",
+          "record approvals for audit"
+        ],
+        "distinction": "Service managing records as authoritative evidence throughout their active life. Infrastructure event logging and long-term archiving have distinct scopes."
+      },
+      "german": {
+        "aliases": [
+          "elektronische Aktenführung",
+          "Schriftgutverwaltung",
+          "Nachweisverwaltung",
+          "Freigabenachweise"
+        ],
+        "usage": [
+          "Nachweise verwalten",
+          "Änderungen an Nachweisen protokollieren",
+          "Integrität von Nachweisen sichern",
+          "Freigaben nachvollziehbar protokollieren",
+          "Freigaben nachvollziehbar protokolliert",
+          "Entscheidungen revisionssicher dokumentieren"
+        ],
+        "distinction": "Dienst zur nachvollziehbaren Verwaltung von Schriftgut als Beleg. Technische Betriebsprotokolle und Langzeitarchivierung haben eigene Zwecke."
+      },
+      "exclusions": [
+        "no electronic recordkeeping",
+        "without records lifecycle management",
+        "keine elektronische Aktenführung",
+        "ohne Schriftgutverwaltung",
+        "ohne elektronische Aktenführung",
+        "without electronic recordkeeping",
+        "without approval records",
+        "no approval records",
+        "keine Freigabenachweise",
+        "ohne Freigabenachweise"
+      ]
+    },
+    {
       "code": "IP-1418",
       "uuid": "508aeec0-3e0e-4252-b072-1a164091f25b",
       "title": "Business Continuity Plans",
@@ -442,6 +891,42 @@
         "no IT recovery plan",
         "ohne IT-Notfallplan",
         "kein IT-Wiederanlaufplan"
+      ]
+    },
+    {
+      "code": "IP-2051",
+      "uuid": "2466df6a-a1cb-4ad1-b89a-3ab08ea9ce1b",
+      "title": "Personnel Management Information Products",
+      "english": {
+        "aliases": [
+          "employee master data",
+          "personnel records",
+          "personnel information products"
+        ],
+        "usage": [
+          "maintain employee master data"
+        ],
+        "distinction": "Information about personnel and their management. Distinguish the information from the software that maintains it."
+      },
+      "german": {
+        "aliases": [
+          "Personalstammdaten",
+          "Mitarbeiterstammdaten",
+          "Personaldatensätze"
+        ],
+        "usage": [
+          "Stammdaten der Beschäftigten",
+          "Stammdaten des Personals"
+        ],
+        "distinction": "Informationen der Personalverwaltung, etwa die Zuordnung einer Person zu einer Organisationseinheit. Die verarbeitende Anwendung ist gesondert zu bestimmen."
+      },
+      "exclusions": [
+        "without employee master data",
+        "no personnel records",
+        "ohne Personalstammdaten",
+        "keine Mitarbeiterstammdaten",
+        "keine Personalstammdaten",
+        "no employee master data"
       ]
     },
     {
@@ -631,6 +1116,90 @@
         "no office applications",
         "ohne Bürosoftware",
         "kein Office-Paket"
+      ]
+    },
+    {
+      "code": "UA-1604",
+      "uuid": "3d89931f-fca2-4bca-bd95-dfb1ffa138fd",
+      "title": "Payroll Applications",
+      "english": {
+        "aliases": [
+          "employee payroll software",
+          "payroll application",
+          "payroll software"
+        ],
+        "usage": [
+          "calculate payroll deductions"
+        ],
+        "distinction": "Application used to calculate pay, deductions and employee benefits. Expense reporting alone does not establish a payroll function."
+      },
+      "german": {
+        "aliases": [
+          "Personalabrechnungssoftware",
+          "Lohnabrechnungsprogramm",
+          "Gehaltsabrechnungssoftware",
+          "Entgeltabrechnungssoftware",
+          "Lohnabrechnungssoftware"
+        ],
+        "usage": [
+          "Lohnabzüge berechnen"
+        ],
+        "distinction": "Anwendung zur Berechnung von Lohn, Gehalt und Abzügen. Die Abrechnung von Reisekosten allein belegt diese Funktion nicht."
+      },
+      "exclusions": [
+        "without employee payroll software",
+        "no payroll application",
+        "ohne Personalabrechnungssoftware",
+        "kein Lohnabrechnungsprogramm",
+        "keine Personalabrechnungssoftware",
+        "no employee payroll software",
+        "without payroll software",
+        "no payroll software",
+        "ohne Entgeltabrechnungssoftware",
+        "keine Entgeltabrechnungssoftware",
+        "ohne Lohnabrechnungssoftware",
+        "keine Lohnabrechnungssoftware"
+      ]
+    },
+    {
+      "code": "UA-1605",
+      "uuid": "2e936050-5589-418d-acd6-813c992dc42b",
+      "title": "Work Time Applications",
+      "english": {
+        "aliases": [
+          "employee time entry",
+          "employee timesheet application",
+          "work time entry"
+        ],
+        "usage": [
+          "record hours worked",
+          "enter working hours"
+        ],
+        "distinction": "Application for recording hours worked and leave. Calendar scheduling and clock synchronisation serve different purposes."
+      },
+      "german": {
+        "aliases": [
+          "Arbeitszeiterfassung",
+          "Arbeitszeitbuchung",
+          "Stundenerfassungssoftware"
+        ],
+        "usage": [
+          "Arbeitszeit erfassen",
+          "Arbeitszeiten erfassen",
+          "Arbeitsstunden eintragen",
+          "geleistete Stunden buchen"
+        ],
+        "distinction": "Anwendung zur Erfassung geleisteter Arbeitsstunden und von Abwesenheiten. Terminplanung und Uhrensynchronisation sind getrennte Aufgaben."
+      },
+      "exclusions": [
+        "no employee time entry",
+        "without work time entry",
+        "ohne Arbeitszeiterfassung",
+        "keine Arbeitszeitbuchung",
+        "Arbeitszeit nicht erfassen",
+        "keine Arbeitszeit erfassen",
+        "keine Arbeitszeiterfassung",
+        "without employee time entry"
       ]
     }
   ]

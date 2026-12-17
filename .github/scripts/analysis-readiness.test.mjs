@@ -78,23 +78,27 @@ test('directed layer labels distinguish proposal evidence and preserve custom sh
     assert.deepEqual([...lanes[3].incoming], ['USES · Vorschlag']);
 });
 
-test('portfolio and live review accept each Java candidate policy with exactly the supported route suffix', () => {
+test('portfolio and live review accept each Java candidate policy with exactly the supported route suffixes', () => {
     const window = {};
     vm.runInNewContext(candidateEvidenceSource, {window});
     const {isReviewPolicy, isCandidate, projectCandidates} = window.TaxonomyCandidateEvidence;
     const dto = name => readFileSync(new URL('../../taxonomy-domain/src/main/java/com/taxonomy/dto/' + name + '.java', import.meta.url), 'utf8');
     const policies = Array.from(dto('CandidateCohort').matchAll(/String\s+\w+\s*=\s*"(candidate-review-[^"]+)"/g), match => match[1]);
-    const suffix = '/' + dto('CandidateRetrievalPlan').match(/COMPLETE_PREPARED_ROUTES\s*=\s*"([^"]+)"/)[1];
+    const suffixes = Array.from(dto('CandidateRetrievalPlan').matchAll(
+        /(?:COMPLETE_PREPARED_ROUTES|GROUNDED_PAIRS)\s*=\s*"([^"]+)"/g), match => '/' + match[1]);
+    assert.equal(suffixes.length, 2);
     assert.ok(policies.length > 0);
     for (const base of policies) {
-        for (const policy of [base, base + suffix]) {
+        for (const policy of [base, ...suffixes.map(suffix => base + suffix)]) {
             const report = {policy, sources:[]};
             assert.equal(isReviewPolicy(policy), true, policy);
             assert.equal(isCandidate({architectureView:{relationSearchReport:report}}), true);
             assert.equal(projectCandidates([], report, String).reviewedCount, 0);
             assert.equal(isCandidate({relationSearchReport:null, architectureView:{relationSearchReport:report}}), false);
         }
-        assert.equal(isReviewPolicy(base + suffix + suffix), false);
+        for (const suffix of suffixes) for (const other of suffixes) {
+            assert.equal(isReviewPolicy(base + suffix + other), false);
+        }
     }
     for (const policy of [null, 1, 'candidate-review-v999', 'candidate-review-v1/unknown', 'hierarchical']) {
         assert.equal(isReviewPolicy(policy), false);

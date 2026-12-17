@@ -5,6 +5,8 @@ import com.taxonomy.workspace.controller.ExplicitRepositoryReadSelection;
 import com.taxonomy.architecture.service.*;
 import com.taxonomy.workspace.service.*;
 import com.taxonomy.dto.GraphNeighborhoodView;
+import com.taxonomy.dto.GraphStructureView;
+import com.taxonomy.dto.GraphStructureView.Direction;
 import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -15,6 +17,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 class GraphContextSelectionTest {
+    @Test void structureRequiresExactAuthorizedSelectionAndExplicitDirectionAndHasNoScores() throws Exception {
+        var graph = mock(ArchitectureGraphQueryService.class);
+        var resolver = mock(WorkspaceResolver.class);
+        var context = RepositoryContext.centralRead("repo", "main", "alice");
+        String commit = "a".repeat(40);
+        doReturn(context).when(resolver).resolveCurrentRepositoryContextForRead();
+        var mvc = MockMvcBuilders.standaloneSetup(new GraphQueryApiController(graph,
+                mock(EnrichedImpactService.class), mock(ApqcHierarchyService.class), new ExplicitRepositoryReadSelection(resolver)))
+                .setControllerAdvice(new ObligationApiErrors()).build();
+        var path = "/api/graph/node/A/structure";
+        mvc.perform(get(path).param("direction", "DOWNSTREAM")).andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("workspaceId", "").param("direction", "DOWNSTREAM")
+                .param("repositoryId", "other").param("branch", "main").param("commitId", commit))
+                .andExpect(status().isConflict());
+        mvc.perform(get(path).param("workspaceId", "").param("repositoryId", "repo")
+                .param("branch", "main").param("commitId", commit)).andExpect(status().isBadRequest());
+        verifyNoInteractions(graph);
+        when(graph.findStructure(context, commit, "A", 2, Direction.DOWNSTREAM)).thenReturn(
+                new GraphStructureView(null, "A", Direction.DOWNSTREAM, 2,
+                        java.util.List.of(new GraphStructureView.Node("B", "B", "UA", 1, null)),
+                        java.util.List.of(new GraphStructureView.Edge(1L, "A", "B", "PRODUCES", 1, null))));
+        mvc.perform(get(path).param("workspaceId", "").param("direction", "DOWNSTREAM")
+                .param("repositoryId", "repo").param("branch", "main").param("commitId", commit))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalRelationships").value(1))
+                .andExpect(jsonPath("$.totalNeighbors").value(1))
+                .andExpect(jsonPath("$.neighbors[0].relevance").doesNotExist())
+                .andExpect(jsonPath("$.traversedRelationships[0].propagatedRelevance").doesNotExist());
+    }
+
     @Test void requiresExplicitSelectionAndRejectsMismatchBeforeTraversal() throws Exception {
         var graph = mock(ArchitectureGraphQueryService.class);
         var resolver = mock(WorkspaceResolver.class);

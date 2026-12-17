@@ -237,6 +237,62 @@ class CataloguePreviewIndexTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void livePreviewResolvesOnlyWholeCatalogueCodesWithoutSemanticDriftOrScopeBypass() {
+        var index = new CataloguePreviewIndex(List.of(
+                root("UA", List.of(node("UA", null, "UA", 0, "Applications", "Anwendungen", null),
+                        node("UA-1605", "UA", "UA", 1, "Room reservations", "Raumbuchungen", null))),
+                root("IP", List.of(node("IP", null, "IP", 0, "Documents", "Dokumente", null),
+                        node("IP-7", "IP", "IP", 1, "Permit forms", "Antragsformulare", null)))));
+        var distractor = java.util.Optional.of(Map.of("IP-7", 98d));
+        for (String code : List.of("UA-1605", "  ua-1605 ", "Ua-1605")) {
+            var live = index.liveQuery(code);
+            var result = live.whole(Set.of(), 12, java.util.Optional.empty());
+            assertThat(result.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("UA-1605");
+            assertThat(result.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("UA");
+            assertThat(live.whole(Set.of(), 12, distractor)).isEqualTo(result);
+            assertThat(live.whole(Set.of("IP"), 12, distractor).matches()).isEmpty();
+        }
+        assertThat(index.liveQuery("UA").whole(Set.of(), 12, distractor).matches()).isEmpty();
+        for (String text : List.of("UA-160", "UA-1606", "No UA-1605.")) {
+            assertThat(index.liveQuery(text).whole(Set.of(), 12, java.util.Optional.empty()).matches()).isEmpty();
+        }
+        assertThat(index.liveQuery("Permit forms without UA-1605").whole(Set.of(), 12, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("IP-7");
+        assertThat(index.sourceReviewCandidates("UA-1605", List.of("UA-1605"))).isEmpty();
+    }
+
+    @Test
+    void emptyLongPreviewRecoversOnlyAnAffirmedRareTitleThatLeadsSemanticRetrieval() {
+        var items = new ArrayList<RootCatalogueSnapshot.Node>();
+        items.add(node("UA", null, "UA", 0, "Applications", "Anwendungen", null));
+        items.add(node("UA.clock", "UA", "UA", 1, "Time tracking", "Anwendungen für Arbeitszeiterfassung", null));
+        var scores = new java.util.HashMap<String, Double>();
+        scores.put("UA.clock", 58.0);
+        for (int i = 0; i < 80; i++) {
+            var code = "UA." + i;
+            items.add(node(code, "UA", "UA", 1, "Task " + i, "Vorgang " + i, null));
+            scores.put(code, i % 2 == 0 ? 20d : 40d);
+        }
+        var index = new CataloguePreviewIndex(List.of(root("UA", items)));
+        var roots = Set.of("UA");
+        String detail = " Beschäftigte aller Standorte erfassen Beginn, Ende und Pausen im Browser. "
+                + "Jede Änderung verlangt eine erneute Freigabe durch die zuständige Führungskraft.";
+        String original = "Wir benötigen eine unternehmensweite Arbeitszeiterfassung." + detail;
+        var live = index.liveQuery(original);
+        assertThat(live.whole(roots, 12, java.util.Optional.empty()).matches()).isEmpty();
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.clock");
+        for (String phrase : List.of("Keine Arbeitszeiterfassung.", "Arbeitszeiterfassung?", "Ein Browser genügt.")) {
+            assertThat(index.liveQuery(phrase + detail).whole(roots, 12, java.util.Optional.of(scores)).matches())
+                    .as(phrase).isEmpty();
+        }
+        scores.put("UA.1", 58.0);
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches()).isEmpty();
+        scores.put("UA.clock", 39.0);
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches()).isEmpty();
+    }
+
     private static CataloguePreviewIndex index() {
         return new CataloguePreviewIndex(List.of(
                 root("BP", List.of(node("BP", null, "BP", 0, "Tasks", "Aufgaben", null),

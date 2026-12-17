@@ -9,6 +9,7 @@ import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
 import java.util.Optional;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
 import org.junit.jupiter.api.Test;
 
@@ -26,12 +27,114 @@ class CataloguePreviewRelationIndexTest {
     private static final String REVISION = CatalogueSnapshotServiceTest.provenance(null).id();
     private static final CatalogueSourceIdentity SOURCE = new CatalogueSourceIdentity("repo", "desk", "draft", COMMIT);
     private static final Relationship USES = new Relationship("UA-1", "CR-1", "USES", "project-source", "proposed", false);
+    private static final Relationship ACCEPTED = new Relationship("UA-1", "CR-1", "USES", "review", "accepted",
+            false, "The client delegates authentication to the shared service.");
     private static final Relationship FULFILLS = new Relationship("CR-1", "CP-1", "FULFILLS", "retained-source", "accepted", false);
     private static final AnalysisModelBinding.Reference ADMBW = new AnalysisModelBinding.Reference(
             "contract", "federal", null, null, Map.of("rule", AdmbwFffmlvProfile.ID,
                     "role", "binding", "scope", "architecture", "edition", "2", "section", "C1-S1"));
     private final CatalogueSnapshotService archives = mock(CatalogueSnapshotService.class);
     private final CataloguePreviewRelationIndex index = new CataloguePreviewRelationIndex(archives);
+
+    @Test
+    void livePreviewKeepsReviewedDirectionAndEvidenceOneHopFromDirectHitsOnly() {
+        var view = index.open(binding(SOURCE, "a", Set.of(), List.of()), roots(SOURCE),
+                List.of(project(ACCEPTED, "UA", "CR"), project(FULFILLS, "CR", "CP")));
+        var app = match("UA-1", "UA");
+        var direct = new Ranking("CATALOGUE_LEXICAL", List.of(app), List.of());
+        var live = view.expandLive(direct, Set.of(), 12, "Client");
+        assertThat(live.relationships()).containsExactly(ACCEPTED);
+        assertThat(live.nodes()).extracting(Node::code).containsExactlyInAnyOrder("UA", "UA-1", "CR", "CR-area", "CR-1");
+        assertThat(live.nodes()).filteredOn(Node::architectureCandidate).extracting(Node::retrievalProvenance)
+                .containsExactly("DIRECT", "RECORDED_RELATION");
+        assertThat(view.expand(direct, Set.of(), 12, "Client")).isEqualTo(direct);
+        assertThat(view.expandLive(direct, Set.of("UA"), 12, "Client")).isEqualTo(direct);
+
+        var service = match("CR-1", "CR");
+        var reverse = new Ranking(direct.method(), List.of(service), List.of());
+        assertThat(view.expandLive(reverse, Set.of(), 12, "Service").relationships())
+                .containsExactlyInAnyOrder(ACCEPTED, FULFILLS);
+        var both = new Ranking(direct.method(), List.of(app, service), List.of());
+        var scoped = view.expandLive(both, Set.of("UA", "CR"), 12, "Client and service");
+        assertThat(scoped.nodes()).containsExactly(app, service);
+        assertThat(scoped.relationships()).containsExactly(ACCEPTED);
+
+        for (var origin : List.of("PREPARED_RELATION", "RECORDED_RELATION", "ARCHITECTURE_FRAGMENT")) {
+            var indirect = new Node("CR-1", "CR-area", "CR", "Service", null, null, "CATEGORY", true, null, origin);
+            var other = new Ranking(direct.method(), List.of(indirect), List.of());
+            assertThat(view.expandLive(other, Set.of(), 12, "Client")).isEqualTo(other);
+        }
+        for (var score : List.of(0d, -1d, Double.NaN, Double.POSITIVE_INFINITY)) {
+            var invalid = new Node("UA-1", "UA", "UA", "Client", null, score, "CATEGORY", true, null);
+            var other = new Ranking(direct.method(), List.of(invalid), List.of());
+            assertThat(view.expandLive(other, Set.of(), 12, "Client")).isEqualTo(other);
+        }
+    }
+
+    @Test
+    void anAcceptedServiceCannotReenterTheLiveViewAgainstAnExplicitScopeExclusion() throws Exception {
+        var binding = binding(SOURCE, "a", Set.of(), List.of());
+        var roots = CatalogueVocabularyBenchmark.snapshots().stream()
+                .filter(root -> binding.rootCodes().contains(root.rootCode()))
+                .map(root -> new RootCatalogueSnapshot(root.schemaVersion(), SOURCE, root.rootCode(), root.nodes(),
+                        root.overlayMetadata(), root.catalogueProvenance())).toList();
+        var service = new Relationship("CR-1006", "CP-1123", "FULFILLS", "review", "accepted", false);
+        var view = index.open(binding, roots, List.of(project(service, "CR", "CP")));
+        var capability = new Ranking("CATALOGUE_LEXICAL", List.of(match("CP-1123", "CP")), List.of());
+        assertThat(view.expandLive(capability, Set.of(), 12, "Access").relationships()).containsExactly(service);
+        assertThat(view.expandLive(capability, Set.of(), 12, "By post. No IT systems are required."))
+                .isEqualTo(capability);
+    }
+
+    @Test
+    void liveNeighboursRequireAnUnambiguousProjectAcceptanceAndCurrentBriefPermission() {
+        var roots = roots(SOURCE);
+        when(archives.previewRelationships(roots)).thenReturn(List.of(ACCEPTED));
+        var direct = new Ranking("CATALOGUE_LEXICAL", List.of(match("UA-1", "UA")), List.of());
+        var accepted = project(ACCEPTED, "UA", "CR");
+        var rejected = project(new Relationship("UA-1", "CR-1", "USES", "review", "rejected", false), "UA", "CR");
+        var foreign = new CataloguePreviewRelationIndex.ProjectRelation(ACCEPTED, "UA", "CR",
+                "01010101-0101-4101-a101-010101010101", null);
+        var reversed = project(new Relationship("CR-1", "UA-1", "USES", "review", "accepted", false), "CR", "UA");
+        var unreviewed = project(new Relationship("UA-1", "CR-1", "USES", "draft", null, false), "UA", "CR");
+        var both = project(new Relationship("UA-1", "CR-1", "RELATED_TO", "review", "accepted", true), "UA", "CR");
+        var veto = project(new Relationship("CR-1", "UA-1", "RELATED_TO", "review", "rejected", false), "CR", "UA");
+        for (var rows : List.of(List.<CataloguePreviewRelationIndex.ProjectRelation>of(), List.of(unreviewed),
+                List.of(rejected), List.of(accepted, rejected), List.of(both, veto), List.of(project(USES, "UA", "CR")),
+                List.of(project(ACCEPTED, "CP", "CR")), List.of(foreign), List.of(reversed))) {
+            var view = new CataloguePreviewRelationIndex(archives)
+                    .open(binding(SOURCE, "b", Set.of(), List.of()), roots, rows);
+            assertThat(view.expandLive(direct, Set.of(), 12, "Client")).as("rows %s", rows).isEqualTo(direct);
+        }
+        for (var restricted : List.of(binding(SOURCE, "a", Set.of("USES"), List.of()),
+                binding(SOURCE, "a", Set.of(), List.of(ADMBW)))) {
+            var view = index.open(restricted, roots, List.of(accepted));
+            assertThat(view.expandLive(direct, Set.of(), 12, "Client")).isEqualTo(direct);
+        }
+    }
+
+    @Test
+    void liveNeighboursRespectBothCapsWithoutHidingDirectRanksOrLeavingDanglingEdges() {
+        var services = new java.util.ArrayList<RootCatalogueSnapshot.Node>();
+        services.add(node("CR", "CR", null, 0));
+        var edges = new java.util.ArrayList<CataloguePreviewRelationIndex.ProjectRelation>();
+        for (int i = 1; i <= 26; i++) {
+            services.add(node("CR-" + i, "CR", "CR", 1));
+            edges.add(project(new Relationship("UA-1", "CR-" + i, "USES", "review", "accepted", false), "UA", "CR"));
+        }
+        var roots = List.of(root(SOURCE, "CR", services.toArray(RootCatalogueSnapshot.Node[]::new)),
+                roots(SOURCE).get(1), roots(SOURCE).get(2));
+        var view = index.open(binding(SOURCE, "b", Set.of(), List.of()), roots, edges);
+        var direct = new Ranking("CATALOGUE_LEXICAL", List.of(match("UA-1", "UA"), match("CR-26", "CR")), List.of());
+        for (int limit : List.of(1, 2, 26)) {
+            var live = view.expandLive(direct, Set.of(), limit, "Client");
+            assertThat(live.nodes()).containsAll(direct.nodes());
+            assertThat(live.relationships()).hasSize(Math.min(limit, 24));
+            assertThat(live.nodes()).filteredOn(node -> node.architectureCandidate() && "CR".equals(node.taxonomyRoot()))
+                    .extracting(Node::code).containsExactlyElementsOf(
+                            live.relationships().stream().map(Relationship::targetCode).toList());
+        }
+    }
 
     @Test
     void retainsTypedDirectionAndSourceStatusForBothScopedMatches() {
@@ -192,6 +295,27 @@ class CataloguePreviewRelationIndexTest {
                 "CATALOGUE_LEXICAL", List.of(service, app), List.of());
         var relevant = selection.expand(both, Set.of("CR", "UA"), 12, "The application authenticates users");
         assertThat(relevant.preparedFocus().hypotheses()).containsExactly(uses);
+    }
+
+    @Test
+    void aNamedFunctionCanUseTheReservedSlotBeforeIncidentalSemanticNeighbors() {
+        var ranked = List.of(match("UA-1", "UA"), match("UA-2", "UA"),
+                match("CR-1", "CR"), match("CR-2", "CR"), match("CR-3", "CR"), match("CR-4", "CR"));
+        var ranking = new Ranking("CATALOGUE_HYBRID", ranked, List.of());
+        var incidental = prepared("incidental", "UA-1", "CR-5", "USES");
+        var named = prepared("named", "UA-2", "CR-6", "USES");
+        var graph = new PreparedRelationGraph("prep", REVISION, "definition", "model", "policy",
+                true, List.of(incidental, named));
+        var catalogue = new java.util.HashMap<String, RootCatalogueSnapshot.Node>();
+        for (var hit : ranked) catalogue.put(hit.code(), node(hit.code(), hit.taxonomyRoot(), null, 0));
+        catalogue.put("CR-5", node("CR-5", "CR", null, 0));
+        catalogue.put("CR-6", node("CR-6", "CR", null, 0));
+        var before = CatalogueCandidateExpansion.expand(ranking, ranked, graph, graph.hypotheses(), catalogue, 4, Set.of());
+        var result = CatalogueCandidateExpansion.expand(ranking, ranked, graph, graph.hypotheses(), catalogue, 4, Set.of("UA-2"));
+        assertThat(before.preparedFocus().hypotheses()).containsExactly(incidental);
+        assertThat(result.preparedFocus().hypotheses()).containsExactly(named);
+        assertThat(result.nodes()).extracting(Node::code).containsExactly("UA-1", "UA-2", "CR-1", "CR-2", "CR-3", "CR-6");
+        assertThat(result.nodes().getLast().score()).isNull();
     }
 
     private static PreparedRelationGraph.Hypothesis prepared(String id, String source, String target, String type) {

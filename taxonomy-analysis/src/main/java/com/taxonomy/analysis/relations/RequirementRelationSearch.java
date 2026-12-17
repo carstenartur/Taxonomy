@@ -9,6 +9,7 @@ import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.analysis.recovery.RelationCallDispatch;
+import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.dto.RelationSearchProgress.Step;
 import com.taxonomy.model.RelationType;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
@@ -291,8 +292,7 @@ public final class RequirementRelationSearch {
                 }
             }
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
-                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches(), options.protectsBranchReview());
+                    : intents(sources, nodes, routes, warnings, selected != null, options, original);
             intents = unfinishedIntents(intents, previous, sources, plan, options, budget.sourceCalls, selected != null);
             Limits l = options.limits();
             plan.expect(intents);
@@ -314,6 +314,8 @@ public final class RequirementRelationSearch {
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult();
             stop = failureReason(interrupted.getCause());
+            result = new Result(result.edges(), normalizeInterrupted(result.unfinished(), stop), result.trace(),
+                    result.calls(), result.visitedBatches(), result.durationMillis());
         } catch (RuntimeException failure) {
             stop = failureReason(failure);
         }
@@ -333,7 +335,7 @@ public final class RequirementRelationSearch {
                     completedTasks.add(List.of(t.sourceId(), t.targetRoot()));
                 else completedSources.remove(t.sourceId());
             });
-            result = new Result(List.copyOf(edges), retainedUnfinished(previous.result(), result, completedTasks,
+            result = new Result(List.copyOf(edges), retainedUnfinished(previous, result, completedTasks,
                     completedSources, retainedLegacySources), List.copyOf(trace), result.calls(), result.visitedBatches(), result.durationMillis());
             if (plan != null) plan.retainUnresolved(previous.tasks(), retainedLegacySources);
         }
@@ -354,7 +356,7 @@ public final class RequirementRelationSearch {
         return options.budget() == null ? report : report.withBudget(options.budget().usage(budget.calls, budget.totalSources.size(), budget.newWork));
     }
 
-    static List<Unfinished> retainedUnfinished(Result previous, Result current, Set<List<String>> completedTasks,
+    static List<Unfinished> retainedUnfinished(RelationSearchReport previous, Result current, Set<List<String>> completedTasks,
             Set<String> completedSources, Set<String> retainedLegacySources) {
         Set<List<String>> unassessedTargets = new HashSet<>(), revisited = new HashSet<>();
         current.unfinished().stream().filter(q -> q.contributionKey() != null
@@ -364,7 +366,7 @@ public final class RequirementRelationSearch {
                 && !(t.outcome() == Outcome.UNRESOLVED && unassessedTargets.contains(List.of(t.contributionKey(), t.targetId()))))
                 .forEach(t -> revisited.add(List.of(t.contributionKey(), t.targetId())));
         var retained = new LinkedHashSet<Unfinished>();
-        for (Unfinished question : previous.unfinished()) {
+        for (Unfinished question : previous.result().unfinished()) {
             if (completedSources.contains(question.sourceId()) || question.targetRoot() != null
                     && completedTasks.contains(List.of(question.sourceId(), question.targetRoot()))) continue;
             List<String> targets = question.targets().stream().filter(target -> question.contributionKey() == null
@@ -375,8 +377,27 @@ public final class RequirementRelationSearch {
                 if (question.targetRoot() == null) retainedLegacySources.add(question.sourceId());
             }
         }
-        retained.addAll(current.unfinished());
+        for (var pending : current.unfinished()) {
+            // At the final limit an identical batch carries a stronger stop reason.
+            // Replace only the exact empty per-slice marker, never a clarification or failure.
+            if ("TOTAL_CALL_BUDGET".equals(pending.reason()) && "".equals(pending.question())
+                    && pending.questionOwner() == null && pending.contributionKey() != null && pending.targetRoot() != null) {
+                retained.remove(new Unfinished(pending.sourceId(), pending.type(), pending.direction(), pending.targets(),
+                        "CALL_BUDGET", "", pending.contributionKey(), pending.targetRoot()));
+            }
+            retained.add(pending);
+        }
         return List.copyOf(retained);
+    }
+
+    static List<Unfinished> normalizeInterrupted(List<Unfinished> unfinished, String stopReason) {
+        if (!AnalysisStoppedException.Reason.CALL_BUDGET.matches(stopReason)) return unfinished;
+        return unfinished.stream().map(question -> "INTERRUPTED".equals(question.reason())
+                && question.question().isEmpty() && question.questionOwner() == null
+                && question.contributionKey() != null && question.targetRoot() != null
+                ? new Unfinished(question.sourceId(), question.type(), question.direction(), question.targets(),
+                        "CALL_BUDGET", "", question.contributionKey(), question.targetRoot())
+                : question).toList();
     }
 
     /**
@@ -485,8 +506,7 @@ public final class RequirementRelationSearch {
                 }
             }
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
-                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches(), options.protectsBranchReview());
+                    : intents(sources, nodes, routes, warnings, selected != null, options, original);
             Map<String, Integer> bounds = new HashMap<>();
             int cap = Math.min(options.limits().maxCalls(), options.limits().maxWorkItems()) + 1;
             for (Intent intent : intents) {
@@ -753,7 +773,9 @@ public final class RequirementRelationSearch {
     }
 
     private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
-                                List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages, String flowOriginal, boolean reviewBranches, boolean protectBranchReview) {
+                                List<String> warnings, boolean directCandidates, Options options, String original) {
+        boolean fairIntents = options.hasFairIntents();
+        String originalPassages = options.passageSchedule() == null ? null : original;
         record GroundedScope(String root, String quote) { }
         Map<GroundedScope, Set<String>> quoted = new HashMap<>();
         for (SourceAssessment source : sources) for (Contribution contribution : source.contributions()) {
@@ -801,9 +823,11 @@ public final class RequirementRelationSearch {
             prioritized.addAll(RelationIntentOrder.fair(ordered.stream().filter(intent -> !focused.contains(intent)).toList(), originalPassages));
             baseline = prioritized;
         } else baseline = focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
-        if (flowOriginal == null) return baseline;
-        return FunctionalHandoffPlanner.prioritize(flowOriginal, baseline, scoredNodes, directCandidates,
-                AnalysisCheckpointSession.previousRelations(), reviewBranches, protectBranchReview).stream()
+        if (directCandidates)
+            baseline = GroundedRelationOrder.prioritize(original, baseline, focused, sources, options.dutyReview());
+        if (options.templates() == null || !Boolean.TRUE.equals(options.templates().functionalHandoffs())) return baseline;
+        return FunctionalHandoffPlanner.prioritize(original, baseline, scoredNodes, directCandidates,
+                AnalysisCheckpointSession.previousRelations(), options.reviewsBranches(), options.protectsBranchReview()).stream()
                 .filter(intent -> intent.contribution().gapPredecessorKey() == null || FunctionalHandoffPlanner.directPeer(intent) != null)
                 .toList();
     }

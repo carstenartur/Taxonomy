@@ -11,6 +11,8 @@ import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.error.SearchUnavailableException;
 import com.taxonomy.workspace.service.RepositoryContext;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.Objects;
@@ -58,10 +60,14 @@ public class BranchGraphVectors {
         return new Status(state.name(), s.generation(), s.sourceCommit(), s.modelKey(), s.nodeCount(), s.relationCount());
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Status rebuild(RepositoryContext context, String expectedCommit) {
         return rebuild(context, expectedCommit, null, null, null, () -> {});
     }
 
+    // Suspend the journal's lease transaction during frozen text preparation and inference.
+    // The store still verifies the head and authorization in its own publication transaction.
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     Status rebuild(RepositoryContext context, String expectedCommit, String acceptedSource,
                    String originalGeneration, String operationGeneration, Runnable authorize) {
         authority.requireHead(context, expectedCommit);

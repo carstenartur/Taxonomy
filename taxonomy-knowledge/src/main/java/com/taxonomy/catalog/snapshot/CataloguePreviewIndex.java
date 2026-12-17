@@ -1,5 +1,7 @@
 package com.taxonomy.catalog.snapshot;
 
+import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.LowerCaseFilter;
@@ -94,6 +96,18 @@ public final class CataloguePreviewIndex {
         return codes.stream().filter(supported::contains).filter(this::architectureCandidate).toList();
     }
 
+    /** Retain the direct leader and any corroborated candidates ahead of review-only leads. */
+    Ranking forReview(Ranking ranking, String text, Set<String> roots, int limit) {
+        String wording = com.taxonomy.dto.DeferredDesignChoice.catalogueWording(text);
+        var hints = context.reviewHints(wording).stream().filter(this::architectureCandidate)
+                .filter(code -> roots.isEmpty() || roots.contains(nodes.get(code).taxonomyRoot())).toList();
+        if (hints.isEmpty()) return ranking;
+        var direct = ranking.nodes().stream().filter(Node::architectureCandidate)
+                .map(Node::code).toList();
+        return CatalogueCandidateExpansion.withReviewHints(ranking, nodes, limit, hints,
+                Set.copyOf(sourceReviewCandidates(wording, direct)));
+    }
+
     public CataloguePreviewIndex(List<RootCatalogueSnapshot> snapshots) {
         this(snapshots, true);
     }
@@ -177,19 +191,56 @@ public final class CataloguePreviewIndex {
     /** Pin lexical evidence to the complete requirement. Passage turns can reorder these rows,
      * but a short sentence containing one incidental word cannot introduce a new diagram card. */
     final class LiveQuery {
+        private final String wording;
         private final QueryTerms terms;
         private final Map<String, Double> qualifying = new HashMap<>();
+        private final boolean exactCode;
 
         private LiveQuery(String text) {
+            wording = text;
             terms = queryTerms(text);
+            // A standalone identifier selects one retained node. A code inside prose is not evidence.
+            String key = text == null ? "" : text.strip();
+            var exact = nodes.get(key);
+            if (exact == null && !key.contains(" ")) exact = nodes.get(key.toUpperCase(Locale.ROOT));
+            exactCode = exact != null;
+            if (exactCode) {
+                qualifying.put(exact.code(), 100d);
+                return;
+            }
             english.score(terms.english(), qualifying, false, true, terms.context().supported());
             german.score(terms.german(), qualifying, true, true, terms.context().supported());
             qualifying.keySet().removeAll(terms.context().excluded());
         }
 
+        boolean exactCode() { return exactCode; }
+
         Result whole(Set<String> roots, int limit, java.util.Optional<Map<String, Double>> semantic) {
-            return semantic.map(scores -> hybrid(qualifying, scores, roots, terms, limit, true))
-                    .orElseGet(() -> project(qualifying, roots, terms, limit, true));
+            if (exactCode || semantic.isEmpty()) return project(qualifying, roots, terms, limit, true);
+            Result result = hybrid(qualifying, semantic.get(), roots, terms, limit, true);
+            if (!result.matches().isEmpty()) return result;
+
+            // A long requirement can dilute a clear title cue below global word coverage.
+            // Admit only an unambiguous semantic leader corroborated within one affirmative
+            // clause. Keep the original one-channel score and the ordinary passage filter.
+            var leaders = grouped(semantic.get(), roots, true, terms.context().excluded()).values().stream()
+                    .flatMap(List::stream).sorted(RANK).limit(2).toList();
+            if (leaders.isEmpty() || leaders.getFirst().score() < SEMANTIC_ONLY_FLOOR
+                    || leaders.size() > 1 && leaders.getFirst().score() == leaders.getLast().score()) return result;
+            Match leader = leaders.getFirst();
+            var clauses = CatalogueSearchContext.reviewClauses(wording);
+            if (clauses.size() < 2) return result;
+            for (String clause : clauses) {
+                var local = queryTerms(clause);
+                if (local.context().excluded().contains(leader.code())) continue;
+                if (!english.rareTitle(local.english(), leader.code()) && !german.rareTitle(local.german(), leader.code()))
+                    continue;
+                if (lexicalScores(local).getOrDefault(leader.code(), 0d) < LIVE_MIN_WORD_COVERAGE) continue;
+                var scores = new HashMap<String, Double>();
+                addRanks(Map.of(leader.root(), new ArrayList<>(List.of(leader))), scores);
+                return project(scores, roots, terms, limit, true);
+            }
+            return result;
         }
 
         Result passage(String text, Set<String> roots, int limit) {
@@ -454,6 +505,15 @@ public final class CataloguePreviewIndex {
 
         private boolean uncommon(int frequency) {
             return frequency <= Math.max(1, documents / 200);
+        }
+
+        private boolean rareTitle(Set<String> terms, String code) {
+            for (String term : terms) {
+                var entries = postings.getOrDefault(term, Map.of());
+                if (Boolean.TRUE.equals(entries.get(code))
+                        && uncommon(entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size())) return true;
+            }
+            return false;
         }
 
         /** The contextual phrases already underwent ordered matching and exclusion checks. */

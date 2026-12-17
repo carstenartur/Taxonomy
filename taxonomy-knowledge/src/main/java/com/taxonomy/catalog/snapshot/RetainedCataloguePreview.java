@@ -178,7 +178,7 @@ public class RetainedCataloguePreview {
             var query = index.liveQuery(wording);
             return passage -> {
                 if (original.equals(passage)) {
-                    var scores = wording.isBlank() ? java.util.Optional.<Map<String, Double>>empty()
+                    var scores = wording.isBlank() || query.exactCode() ? java.util.Optional.<Map<String, Double>>empty()
                             : semantic.scores(index, snapshot, wording);
                     return projection(query.whole(roots, PREVIEW_PER_ROOT, scores), scores.isPresent());
                 }
@@ -190,6 +190,11 @@ public class RetainedCataloguePreview {
         /** Direct, all-depth review candidates. Wrappers cannot consume the per-root review budget. */
         public Ranking candidates(String businessText, Set<String> roots, int limitPerRoot) {
             return rank(businessText, roots, limitPerRoot, true);
+        }
+
+        /** Admission-only expansion, deliberately outside the cached direct retrieval and the live view. */
+        public Ranking forReview(Ranking ranking, String text, Set<String> roots, int limitPerRoot) {
+            return index.forReview(ranking, text, roots, limitPerRoot);
         }
 
         /** Additional interactive preview lanes reuse postings without a separate model embedding for each duty. */

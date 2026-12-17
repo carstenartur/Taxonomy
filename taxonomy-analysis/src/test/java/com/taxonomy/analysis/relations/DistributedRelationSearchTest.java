@@ -564,6 +564,51 @@ class DistributedRelationSearchTest {
     }
 
     @Test
+    void workerBudgetInterruptionIsNormalizedBeforeAggregation() {
+        var engine = search(catalogue(), RequirementRelationSearchContract::answer);
+        var plan = engine.prepare("worker-budget", READ, Map.of(SOURCE.id(), 90d), List.of("root-result"), OPTIONS, true);
+        var grant = RelationSearchDistribution.ready(plan, List.of()).getFirst();
+        var worker = search(catalogue(), prompt -> {
+            throw new com.taxonomy.analysis.service.AnalysisStoppedException(
+                    com.taxonomy.analysis.service.AnalysisStoppedException.Reason.CALL_BUDGET);
+        }).evaluate(READ, plan, grant);
+        assertThat(worker.result().unfinished()).isNotEmpty().allMatch(q -> q.reason().equals("INTERRUPTED"));
+        var report = RelationSearchDistribution.combine(plan, List.of(worker));
+        assertThat(report.result().unfinished()).anyMatch(q -> q.reason().equals("CALL_BUDGET"));
+        assertThat(report.result().unfinished()).doesNotContainAnyElementsOf(worker.result().unfinished());
+    }
+
+    @Test
+    void initialBudgetStopDoesNotRelabelAnEarlierWorkerCancellation() {
+        var engine = search(catalogue(), RequirementRelationSearchContract::answer);
+        var plan = engine.prepare("retain-cancellation", READ, Map.of(SOURCE.id(), 90d), List.of("root-result"), OPTIONS, true);
+        var grant = RelationSearchDistribution.ready(plan, List.of()).getFirst();
+        var cancelledWorker = search(catalogue(), prompt -> {
+            throw new com.taxonomy.analysis.service.AnalysisStoppedException(
+                    com.taxonomy.analysis.service.AnalysisStoppedException.Reason.CANCELLED);
+        }).evaluate(READ, plan, grant);
+        var first = RelationSearchDistribution.combine(plan, List.of(cancelledWorker));
+        var cancelled = cancelledWorker.result().unfinished();
+        assertThat(cancelled).isNotEmpty();
+        assertThat(first.result().unfinished()).containsAll(cancelled);
+
+        var stoppedPlan = new RelationSearchDistribution.Plan(plan.schemaVersion(), plan.preparationId(), plan.originalSha256(),
+                plan.sourceResultIds(), plan.options(), plan.sourceNodes(), plan.targetRoots(), plan.sources(),
+                plan.items(), plan.sourceCalls(), plan.durationMillis(), plan.warnings(), "CALL_BUDGET",
+                plan.included(), plan.inlineReport(), plan.catalogueDefinition());
+        var second = RelationSearchDistribution.combine(stoppedPlan, List.of(), first);
+        assertThat(second.stopReason()).isEqualTo("CALL_BUDGET");
+        assertThat(second.result().unfinished()).containsAll(cancelled);
+
+        var deferredWorker = search(catalogue(), prompt -> {
+            throw new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.DeferredException("CALL_BUDGET");
+        }).evaluate(READ, plan, grant);
+        var third = RelationSearchDistribution.combine(plan, List.of(deferredWorker), second);
+        assertThat(third.result().unfinished()).containsAll(cancelled);
+        assertThat(third.result().unfinished()).anyMatch(q -> q.reason().equals("CALL_BUDGET"));
+    }
+
+    @Test
     void successfulReplayCompletesPreviouslyUnresolvedTask() {
         var engine = search(catalogue(), RequirementRelationSearchContract::answer);
         var plan = engine.prepare("resolve-unresolved", READ, Map.of("process", 90d), List.of("root-result"), OPTIONS, true);
