@@ -341,16 +341,18 @@ public final class RelationSearchDistribution {
             Intent intent = intent(plan, item);
             if (completed == null) {
                 if (progress.previouslyCompleted(intent, item.targetRoot().code())) continue;
-                unfinished.add(new Unfinished(intent.contribution().source().id(), item.type(), item.direction(),
+                var pending = new Unfinished(intent.contribution().source().id(), item.type(), item.direction(),
                         intent.roots().stream().map(Node::id).toList(), schedule.pendingReason(), "",
-                        RelationSearchEngine.contributionKey(intent.contribution(), item.type(), item.direction()), item.targetRoot().code()));
+                        RelationSearchEngine.contributionKey(intent.contribution(), item.type(), item.direction()), item.targetRoot().code());
+                unfinished.addAll(RequirementRelationSearch.normalizeInterrupted(List.of(pending), plan.stopReason()));
                 if (deniedFrontier) {
                     engineCalls++; progress.finished(intent, false); deniedFrontier = false;
                 }
                 continue;
             }
             Result result = completed.result();
-            edges.addAll(result.edges()); trace.addAll(result.trace()); unfinished.addAll(result.unfinished());
+            edges.addAll(result.edges()); trace.addAll(result.trace());
+            unfinished.addAll(RequirementRelationSearch.normalizeInterrupted(result.unfinished(), completed.stopReason()));
             engineCalls += result.calls(); visited += result.visitedBatches();
             duration += result.durationMillis();
             progress.finished(intent, completed.stopReason().isEmpty() && result.searchExhausted());

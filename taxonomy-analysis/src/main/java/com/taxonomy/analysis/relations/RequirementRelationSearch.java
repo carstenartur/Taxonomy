@@ -314,6 +314,8 @@ public final class RequirementRelationSearch {
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult();
             stop = failureReason(interrupted.getCause());
+            result = new Result(result.edges(), normalizeInterrupted(result.unfinished(), stop), result.trace(),
+                    result.calls(), result.visitedBatches(), result.durationMillis());
         } catch (RuntimeException failure) {
             stop = failureReason(failure);
         }
@@ -364,21 +366,14 @@ public final class RequirementRelationSearch {
                 && !(t.outcome() == Outcome.UNRESOLVED && unassessedTargets.contains(List.of(t.contributionKey(), t.targetId()))))
                 .forEach(t -> revisited.add(List.of(t.contributionKey(), t.targetId())));
         var retained = new LinkedHashSet<Unfinished>();
-        // The next slice owns its own stopReason. Preserve a proven call boundary on the
-        // deferred batches themselves, so a replay cannot retain two reasons for the same work.
-        boolean callBudget = AnalysisStoppedException.Reason.CALL_BUDGET.matches(previous.stopReason());
         for (Unfinished question : previous.result().unfinished()) {
             if (completedSources.contains(question.sourceId()) || question.targetRoot() != null
                     && completedTasks.contains(List.of(question.sourceId(), question.targetRoot()))) continue;
             List<String> targets = question.targets().stream().filter(target -> question.contributionKey() == null
                     || !revisited.contains(List.of(question.contributionKey(), target))).toList();
             if (!targets.isEmpty()) {
-                String reason = callBudget && "INTERRUPTED".equals(question.reason())
-                        && "".equals(question.question()) && question.questionOwner() == null
-                        && question.contributionKey() != null && question.targetRoot() != null
-                        ? "CALL_BUDGET" : question.reason();
                 retained.add(new Unfinished(question.sourceId(), question.type(), question.direction(), targets,
-                        reason, question.question(), question.contributionKey(), question.targetRoot(), question.questionOwner()));
+                        question.reason(), question.question(), question.contributionKey(), question.targetRoot(), question.questionOwner()));
                 if (question.targetRoot() == null) retainedLegacySources.add(question.sourceId());
             }
         }
@@ -393,6 +388,16 @@ public final class RequirementRelationSearch {
             retained.add(pending);
         }
         return List.copyOf(retained);
+    }
+
+    static List<Unfinished> normalizeInterrupted(List<Unfinished> unfinished, String stopReason) {
+        if (!AnalysisStoppedException.Reason.CALL_BUDGET.matches(stopReason)) return unfinished;
+        return unfinished.stream().map(question -> "INTERRUPTED".equals(question.reason())
+                && question.question().isEmpty() && question.questionOwner() == null
+                && question.contributionKey() != null && question.targetRoot() != null
+                ? new Unfinished(question.sourceId(), question.type(), question.direction(), question.targets(),
+                        "CALL_BUDGET", "", question.contributionKey(), question.targetRoot())
+                : question).toList();
     }
 
     /**

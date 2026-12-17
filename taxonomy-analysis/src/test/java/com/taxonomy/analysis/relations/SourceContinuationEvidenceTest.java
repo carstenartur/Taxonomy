@@ -17,6 +17,37 @@ import static org.junit.jupiter.api.Assertions.*;
 class SourceContinuationEvidenceTest {
     private static final String QUESTION = "Which evidence record is in scope?";
 
+    @Test void initialBudgetStopDoesNotRelabelAnEarlierCancellation() {
+        var previous = new RelationSearchReport[1];
+        var journal = journal(previous);
+        try (var ignored = new AnalysisCheckpointSession(journal)) {
+            previous[0] = session(prompt -> {
+                var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+                if (input.has("nodes")) return answer(prompt);
+                throw new AnalysisStoppedException(AnalysisStoppedException.Reason.CANCELLED);
+            }).search(READ, Map.of(SOURCE.id(), 10d), OPTIONS);
+        }
+        var cancelled = previous[0].result().unfinished();
+        assertFalse(cancelled.isEmpty());
+        try (var ignored = new AnalysisCheckpointSession(journal)) {
+            previous[0] = new RequirementRelationSearch(catalogue(), new RelationCompatibilityMatrix(),
+                    RequirementRelationSearchContract::answer,
+                    () -> { throw new AnalysisStoppedException(AnalysisStoppedException.Reason.CALL_BUDGET); })
+                    .search(READ, Map.of(SOURCE.id(), 10d), OPTIONS);
+        }
+        assertTrue(AnalysisStoppedException.Reason.CALL_BUDGET.matches(previous[0].stopReason()));
+        assertTrue(previous[0].result().unfinished().containsAll(cancelled));
+        try (var ignored = new AnalysisCheckpointSession(journal)) {
+            var resumed = session(prompt -> {
+                var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+                if (input.has("nodes")) return answer(prompt);
+                throw new AnalysisCheckpointSession.DeferredException("CALL_BUDGET");
+            }).search(READ, Map.of(SOURCE.id(), 10d), OPTIONS);
+            assertTrue(resumed.result().unfinished().containsAll(cancelled));
+            assertTrue(resumed.result().unfinished().stream().anyMatch(q -> q.reason().equals("CALL_BUDGET")));
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(value = AnalysisStoppedException.Reason.class,
             names = {"CALL_BUDGET", "CANCELLED", "MEMORY_PRESSURE", "AWAITING_DECISION"})
@@ -33,7 +64,8 @@ class SourceContinuationEvidenceTest {
         assertTrue(cause.matches(previous[0].stopReason()));
         var interrupted = previous[0].result().unfinished();
         assertFalse(interrupted.isEmpty());
-        assertTrue(interrupted.stream().allMatch(q -> "INTERRUPTED".equals(q.reason()) && q.question().isEmpty()));
+        assertTrue(interrupted.stream().allMatch(q -> (cause == AnalysisStoppedException.Reason.CALL_BUDGET
+                ? "CALL_BUDGET" : "INTERRUPTED").equals(q.reason()) && q.question().isEmpty()));
 
         try (var session = new AnalysisCheckpointSession(journal)) {
             var next = session(prompt -> {
@@ -79,6 +111,18 @@ class SourceContinuationEvidenceTest {
         var merged = RequirementRelationSearch.retainedUnfinished(previous, current, Set.of(), Set.of(), new HashSet<>());
         assertTrue(merged.containsAll(retained));
         assertEquals(retained.size() + 1, merged.size());
+    }
+
+    @Test void reportBudgetDoesNotReclassifyAnAmbiguousRetainedInterruption() {
+        var old = new Unfinished("process", "CONSUMES", Direction.OUTGOING, List.of("IP"),
+                "INTERRUPTED", "", "key", "IP");
+        var previous = new RelationSearchReport(2, "source", "policy", List.of(),
+                new Result(List.of(), List.of(old), List.of(), 1, 0, 0), 1, 1, 0, List.of(), "CALL_BUDGET");
+        var deferred = new Unfinished("process", "CONSUMES", Direction.OUTGOING, List.of("IP"),
+                "CALL_BUDGET", "", "key", "IP");
+        var current = new Result(List.of(), List.of(deferred), List.of(), 1, 0, 0);
+        assertEquals(List.of(old, deferred),
+                RequirementRelationSearch.retainedUnfinished(previous, current, Set.of(), Set.of(), new HashSet<>()));
     }
 
     @Test void interruptionOfTheNextSourceCohortRetainsTheEarlierTargetClarification() {
