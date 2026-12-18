@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureReviewSheet.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ArchitectureReviewSheet.java</span></div><h1>ArchitectureReviewSheet.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.export.DiagramPresentation;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import org.apache.poi.common.usermodel.HyperlinkType;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.xssf.usermodel.XSSFColor;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** Printable, localized reading order over the unchanged, machine-readable sheets. */
+final class ArchitectureReviewSheet {
+<span class="fc" id="L24">    private static final int[] WIDTHS = {23, 54, 56, 23};</span>
+    private static final String HEADING = &quot;164865&quot;;
+    private final FunctionalDesign design;
+    private final List&lt;RequirementDuty&gt; duties;
+    private final DiagramModel graph;
+    private final String snapshot;
+    private final boolean de;
+    private final boolean showResponsibilities;
+    private final String reportRoots;
+<span class="fc" id="L33">    private final Map&lt;String, ArrayDeque&lt;String&gt;&gt; addresses = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L34">    private final Map&lt;SourceSpan, String&gt; sources = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L35">    private final Map&lt;String, CellStyle[]&gt; styles = new HashMap&lt;&gt;();</span>
+    private Sheet sheet;
+    private int next;
+    private int links;
+
+    ArchitectureReviewSheet(FunctionalDesign design, List&lt;RequirementDuty&gt; duties, DiagramModel graph,
+<span class="fc" id="L41">                            String snapshot, boolean german, boolean showResponsibilities, String reportRoots) {</span>
+<span class="fc" id="L42">        this.showResponsibilities = showResponsibilities;</span>
+<span class="fc" id="L43">        this.reportRoots = reportRoots;</span>
+<span class="fc" id="L44">        this.design = design;</span>
+<span class="fc" id="L45">        this.duties = duties;</span>
+<span class="fc" id="L46">        this.graph = graph;</span>
+<span class="fc" id="L47">        this.snapshot = snapshot;</span>
+<span class="fc" id="L48">        de = german;</span>
+        // Match the source numbering of the full Word and PDF reports, even when open issues come first here.
+<span class="fc" id="L50">        design.steps().forEach(step -&gt; cite(step.source()));</span>
+<span class="fc" id="L51">        design.transfers().forEach(transfer -&gt; cite(transfer.source()));</span>
+<span class="fc" id="L52">    }</span>
+
+    /** Data may span several physical rows, so link to the first actual cell rather than a logical row number. */
+    void record(Row row, Map&lt;String, Integer&gt; fields, List&lt;String&gt; cells) {
+<span class="fc" id="L56">        String kind = cells.get(fields.get(&quot;row_kind&quot;));</span>
+<span class="fc bfc" id="L57" title="All 4 branches covered.">        String field = switch (kind) {</span>
+<span class="fc" id="L58">            case &quot;functional_step&quot;, &quot;functional_transfer&quot;, &quot;functional_unassessed_source&quot;, &quot;source_requirement&quot;, &quot;duty&quot; -&gt; &quot;source_quote&quot;;</span>
+<span class="fc" id="L59">            case &quot;functional_gap&quot; -&gt; &quot;reason&quot;;</span>
+<span class="fc" id="L60">            case &quot;architecture_element&quot;, &quot;architecture_relation&quot; -&gt; &quot;id&quot;;</span>
+<span class="fc" id="L61">            default -&gt; null;</span>
+        };
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (field == null) return;</span>
+<span class="fc" id="L64">        String address = new CellReference(row.getSheet().getSheetName(), row.getRowNum(), fields.get(field), true, true)</span>
+<span class="fc" id="L65">                .formatAsString();</span>
+<span class="fc" id="L66">        addresses.computeIfAbsent(kind, unused -&gt; new ArrayDeque&lt;&gt;()).add(address);</span>
+<span class="fc" id="L67">    }</span>
+
+    void reserveFirstSheet(Workbook workbook) {
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        sheet = workbook.createSheet(de ? &quot;Prüfübersicht&quot; : &quot;Review&quot;);</span>
+<span class="fc" id="L71">    }</span>
+
+    void render(Workbook workbook) {
+<span class="fc" id="L74">        int index = workbook.getSheetIndex(sheet);</span>
+<span class="fc" id="L75">        workbook.setActiveSheet(index);</span>
+<span class="fc" id="L76">        workbook.setSelectedTab(index);</span>
+<span class="fc" id="L77">        sheet.setDisplayGridlines(false);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        for (int c = 0; c &lt; WIDTHS.length; c++) sheet.setColumnWidth(c, 256 * WIDTHS[c]);</span>
+<span class="fc bfc" id="L79" title="All 4 branches covered.">        entry(null, de ? &quot;Prüfbereich&quot; : &quot;Review area&quot;, de ? &quot;Gegenstand&quot; : &quot;Subject&quot;,</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">                de ? &quot;Details und Prüfbedarf&quot; : &quot;Details and review needs&quot;, de ? &quot;Quelle / Daten&quot; : &quot;Source / data&quot;);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        boolean partial = design.status() == FunctionalDesign.Status.PARTIAL;</span>
+<span class="fc bfc" id="L82" title="All 6 branches covered.">        entry(&quot;source_requirement&quot;, partial ? (de ? &quot;Teilentwurf&quot; : &quot;Partial design&quot;) : (de ? &quot;Entwurf&quot; : &quot;Proposal&quot;),</span>
+<span class="fc bfc" id="L83" title="All 4 branches covered.">                (de ? &quot;Schritte · &quot; : &quot;Steps · &quot;) + design.steps().size() + (de ? &quot;    Übergaben · &quot; : &quot;    Handoffs · &quot;)</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                        + design.transfers().size() + (snapshot == null ? &quot;&quot; : &quot;\nSnapshot &quot; + snapshot),</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                de ? &quot;Vorgesehenes Verhalten. Betriebsnachweise gesondert prüfen. Quellen verlinken auf die Daten. [Beginn, Ende) zählt ab 0 in UTF-16.&quot;</span>
+<span class="fc" id="L86">                        : &quot;Proposed behaviour. Verify operational evidence separately. Source links open the data. [Start, end) counts UTF-16 units from 0.&quot;,</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                de ? &quot;Originaltext&quot; : &quot;Original text&quot;);</span>
+<span class="pc bpc" id="L88" title="1 of 4 branches missed.">        if (!reportRoots.isBlank()) entry(null, de ? &quot;Berichtsauswahl&quot; : &quot;Report selection&quot;, reportRoots,</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                de ? &quot;Die Auswahl begrenzt die Katalogelemente. Der Fachentwurf gilt für die gesamte Anforderung.&quot;</span>
+<span class="pc" id="L90">                        : &quot;The selection limits catalogue elements. The design covers the entire requirement.&quot;, &quot;&quot;);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (String gap : design.gaps())</span>
+<span class="fc bfc" id="L92" title="All 4 branches covered.">            entry(&quot;functional_gap&quot;, de ? &quot;Offene Frage&quot; : &quot;Open question&quot;, gap, &quot;&quot;, de ? &quot;Fachentwurf&quot; : &quot;Functional design&quot;);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        for (var span : design.unassessedSources())</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">            entry(&quot;functional_unassessed_source&quot;, de ? &quot;Ungeprüft&quot; : &quot;Unassessed&quot;, span.exactText(), &quot;&quot;, cite(span));</span>
+<span class="fc" id="L95">        var participants = new HashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        for (var step : design.steps()) {</span>
+<span class="fc" id="L97">            String person = step.actor();</span>
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">            if (!step.role().isBlank() &amp;&amp; !step.role().equals(person)) {</span>
+<span class="pc bpc" id="L99" title="2 of 4 branches missed.">                person = person.isBlank() ? label(de ? &quot;Rolle&quot; : &quot;Role&quot;, step.role()) : person + &quot; (&quot; + step.role() + &quot;)&quot;;</span>
+            }
+<span class="pc bpc" id="L101" title="3 of 4 branches missed.">            participants.put(step.id(), person.isBlank() ? (de ? &quot;Akteur offen&quot; : &quot;Actor unspecified&quot;) : person);</span>
+<span class="fc" id="L102">        }</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        for (var edge : design.transfers()) {</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">            entry(&quot;functional_transfer&quot;, (de ? &quot;Übergabe&quot; : &quot;Handoff&quot;) + &quot;\n&quot; + edge.fromStep() + &quot; → &quot; + edge.toStep(),</span>
+<span class="fc" id="L105">                    join(participants.get(edge.fromStep()) + &quot; → &quot; + participants.get(edge.toStep()),</span>
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">                            label(de ? &quot;Gegenstand&quot; : &quot;Object&quot;, edge.object())),</span>
+<span class="fc" id="L107">                    join(edge.state(), edge.reference()), cite(edge.source()));</span>
+<span class="fc" id="L108">        }</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        for (var step : design.steps()) {</span>
+<span class="fc" id="L110">            entry(&quot;functional_step&quot;, step.id() + &quot;\n&quot; + kind(step.kind()),</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                    join(step.action(), participants.get(step.id()), label(de ? &quot;Gegenstand&quot; : &quot;Object&quot;, step.object())),</span>
+<span class="fc bfc" id="L112" title="All 4 branches covered.">                    join(label(de ? &quot;Eingang&quot; : &quot;Input&quot;, step.inputState()), label(de ? &quot;Ergebnis&quot; : &quot;Output&quot;, step.outputState()),</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                            label(de ? &quot;Bedingung&quot; : &quot;Condition&quot;, step.condition())), cite(step.source()));</span>
+<span class="fc" id="L114">        }</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        for (var duty : duties) {</span>
+<span class="pc bpc" id="L116" title="3 of 4 branches missed.">            String state = switch (duty.state()) {</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">                case OPEN -&gt; de ? &quot;Offen&quot; : &quot;Open&quot;;</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">                case CONDITIONAL -&gt; de ? &quot;Bedingt&quot; : &quot;Conditional&quot;;</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">                case CONFLICT -&gt; de ? &quot;Widersprüchlich&quot; : &quot;Conflicting&quot;;</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">                case DESIGN_SUPPORTED -&gt; de ? &quot;Im Entwurf belegt&quot; : &quot;Supported in design&quot;;</span>
+            };
+<span class="pc bpc" id="L122" title="2 of 4 branches missed.">            entry(&quot;duty&quot;, (duty.origin() == RequirementDuty.Origin.MODEL ? (de ? &quot;Prüfkriterium&quot; : &quot;Criterion&quot;)</span>
+<span class="pc bnc" id="L123" title="All 2 branches missed.">                    : (de ? &quot;Prüfkandidat&quot; : &quot;Unreviewed candidate&quot;)) + &quot;\n&quot; + state, duty.span().exactText(),</span>
+<span class="fc" id="L124">                    join(kind(duty.kind()), duty.requiredEvidence(), duty.condition()), cite(duty.span()));</span>
+<span class="fc" id="L125">        }</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        var nodes = graph.nodes().stream().filter(n -&gt; !n.container()).toList();</span>
+<span class="fc bfc" id="L127" title="All 4 branches covered.">        entry(null, de ? &quot;Katalog&quot; : &quot;Catalogue&quot;, (de ? &quot;Elemente · &quot; : &quot;Elements · &quot;) + nodes.size(),</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">                (de ? &quot;Gerichtete Beziehungen · &quot; : &quot;Directed relationships · &quot;) + graph.edges().size(), &quot;&quot;);</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        for (var node : nodes)</span>
+<span class="fc" id="L130">            entry(&quot;architecture_element&quot;, &quot;Element&quot;, DiagramPresentation.nodeLabel(node, de),</span>
+<span class="pc bpc" id="L131" title="5 of 6 branches missed.">                    !showResponsibilities || node.responsibility() == null ? &quot;&quot; : label(de ? &quot;Zuständig&quot; : &quot;Responsible&quot;, node.responsibility().name()), node.id());</span>
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        for (var edge : graph.edges())</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">            entry(&quot;architecture_relation&quot;, de ? &quot;Beziehung&quot; : &quot;Relationship&quot;, edge.sourceId() + &quot; → &quot; + edge.targetId(),</span>
+<span class="nc" id="L134">                    join(DiagramPresentation.relationshipLabel(edge.relationType(), de),</span>
+<span class="nc" id="L135">                            DiagramPresentation.relationshipStatus(edge.metadata(), de)), edge.id());</span>
+<span class="fc" id="L136">        sheet.createFreezePane(1, 1);</span>
+<span class="fc" id="L137">        sheet.setAutoFilter(new CellRangeAddress(0, next - 1, 0, WIDTHS.length - 1));</span>
+<span class="fc" id="L138">        TabularReportWriter.printLayout(sheet, PrintSetup.A4_PAPERSIZE);</span>
+<span class="fc" id="L139">        workbook.setPrintArea(index, 0, WIDTHS.length - 1, 0, next - 1);</span>
+<span class="fc" id="L140">    }</span>
+
+    private String kind(RequirementDuty.Kind kind) {
+<span class="pc bpc" id="L143" title="3 of 4 branches missed.">        return switch (kind) {</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">            case FUNCTION -&gt; de ? &quot;Funktion&quot; : &quot;Function&quot;;</span>
+<span class="nc bnc" id="L145" title="All 2 branches missed.">            case PROHIBITION -&gt; de ? &quot;Verbot&quot; : &quot;Prohibition&quot;;</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">            case CONSTRAINT -&gt; de ? &quot;Rahmenbedingung&quot; : &quot;Constraint&quot;;</span>
+<span class="nc bnc" id="L147" title="All 2 branches missed.">            case QUALITY -&gt; de ? &quot;Qualität&quot; : &quot;Quality&quot;;</span>
+        };
+    }
+
+    private String cite(SourceSpan span) {
+<span class="fc" id="L152">        return sources.computeIfAbsent(span, unused -&gt; &quot;Q&quot; + (sources.size() + 1)) + &quot; [&quot; + span.start() + &quot;, &quot; + span.end() + &quot;)&quot;;</span>
+    }
+
+    private static String label(String label, String value) {
+<span class="pc bpc" id="L156" title="1 of 4 branches missed.">        return value == null || value.isBlank() ? &quot;&quot; : label + &quot; · &quot; + value;</span>
+    }
+
+    private static String join(String... parts) {
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        return Stream.of(parts).filter(Objects::nonNull).filter(s -&gt; !s.isBlank()).collect(Collectors.joining(&quot;\n&quot;));</span>
+    }
+
+    private void entry(String kind, String category, String subject, String details, String reference) {
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        String target = kind == null ? null : addresses.get(kind).removeFirst();</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        var fill = next == 0 ? HEADING</span>
+<span class="fc bfc" id="L166" title="All 4 branches covered.">                : &quot;functional_gap&quot;.equals(kind) || &quot;functional_unassessed_source&quot;.equals(kind) ? &quot;FFF4D8&quot;</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                : next % 2 == 0 ? &quot;EDF5F9&quot; : &quot;FFFFFF&quot;;</span>
+<span class="fc" id="L168">        var palette = styles.computeIfAbsent(fill, this::palette);</span>
+<span class="fc" id="L169">        String[] parts = {category, Objects.toString(subject, &quot;&quot;), details, reference};</span>
+        boolean more;
+        do {
+<span class="fc" id="L172">            more = false;</span>
+<span class="fc" id="L173">            var row = sheet.createRow(next++);</span>
+<span class="fc" id="L174">            int lines = 1;</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            for (int i = 0; i &lt; parts.length; i++) {</span>
+                // Bound each printed row without dropping text or splitting UTF-16 pairs at the Excel cell limit.
+<span class="fc" id="L177">                String text = parts[i];</span>
+<span class="fc" id="L178">                int width = WIDTHS[i] * 4 / 5;</span>
+<span class="fc" id="L179">                int count = 1, column = 0, end = 0;</span>
+<span class="pc bpc" id="L180" title="1 of 4 branches missed.">                while (end &lt; text.length() &amp;&amp; count &lt; 14) {</span>
+<span class="fc" id="L181">                    int cp = text.codePointAt(end);</span>
+<span class="fc" id="L182">                    end += Character.charCount(cp);</span>
+<span class="fc bfc" id="L183" title="All 4 branches covered.">                    if (cp == '\n' || ++column &gt;= width) {</span>
+<span class="fc" id="L184">                        count++;</span>
+<span class="fc" id="L185">                        column = 0;</span>
+                    }
+<span class="fc" id="L187">                }</span>
+<span class="fc" id="L188">                lines = Math.max(lines, count);</span>
+<span class="fc" id="L189">                var cell = row.createCell(i);</span>
+<span class="fc" id="L190">                cell.setCellValue(text.substring(0, end));</span>
+<span class="fc" id="L191">                parts[i] = text.substring(end);</span>
+<span class="pc bpc" id="L192" title="1 of 2 branches missed.">                more |= !parts[i].isEmpty();</span>
+<span class="pc bpc" id="L193" title="2 of 8 branches missed.">                if (i == 3 &amp;&amp; target != null &amp;&amp; !text.isBlank() &amp;&amp; links &lt; 65000) {</span>
+<span class="fc" id="L194">                    var link = sheet.getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.DOCUMENT);</span>
+<span class="fc" id="L195">                    link.setAddress(target);</span>
+<span class="fc" id="L196">                    cell.setHyperlink(link);</span>
+<span class="fc" id="L197">                    cell.setCellStyle(palette[2]);</span>
+<span class="fc" id="L198">                    links++;</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">                } else cell.setCellStyle(palette[i == 0 ? 1 : 0]);</span>
+            }
+<span class="fc" id="L201">            row.setHeightInPoints(9 + lines * 15);</span>
+<span class="pc bpc" id="L202" title="1 of 2 branches missed.">        } while (more);</span>
+<span class="fc" id="L203">    }</span>
+
+    private CellStyle[] palette(String fill) {
+<span class="fc" id="L206">        var wb = sheet.getWorkbook();</span>
+<span class="fc" id="L207">        var palette = new CellStyle[3];</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        for (int i = 0; i &lt; palette.length; i++) {</span>
+<span class="fc" id="L209">            var font = wb.createFont();</span>
+<span class="fc" id="L210">            font.setFontHeightInPoints((short) 11);</span>
+<span class="fc bfc" id="L211" title="All 4 branches covered.">            font.setBold(HEADING.equals(fill) || i == 1);</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            font.setColor((HEADING.equals(fill) ? IndexedColors.WHITE</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">                    : i == 2 ? IndexedColors.DARK_TEAL : IndexedColors.BLACK).getIndex());</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">            if (i == 2) font.setUnderline(Font.U_SINGLE);</span>
+<span class="fc" id="L215">            var style = wb.createCellStyle();</span>
+<span class="fc" id="L216">            style.setFont(font);</span>
+<span class="fc" id="L217">            style.setWrapText(true);</span>
+<span class="fc" id="L218">            style.setVerticalAlignment(VerticalAlignment.CENTER);</span>
+<span class="fc" id="L219">            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);</span>
+<span class="fc" id="L220">            style.setFillForegroundColor(new XSSFColor(java.util.HexFormat.of().parseHex(fill)));</span>
+<span class="fc" id="L221">            palette[i] = style;</span>
+        }
+<span class="fc" id="L223">        return palette;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

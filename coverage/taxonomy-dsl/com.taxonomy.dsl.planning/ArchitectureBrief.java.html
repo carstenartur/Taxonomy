@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureBrief.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.planning</a> &gt; <span class="el_source">ArchitectureBrief.java</span></div><h1>ArchitectureBrief.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.planning;
+
+import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
+import com.taxonomy.dsl.requirements.RequirementTrace;
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.PropertyAst;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
+import com.taxonomy.dsl.model.CanonicalArchitectureModel;
+import com.taxonomy.dsl.validation.RelationMetamodel;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/** The commission is an authored canonical source in the selected architecture's version history. */
+public final class ArchitectureBrief {
+    public static final String ID = &quot;architecture-brief&quot;;
+<span class="fc" id="L23">    private static final String ALTERNATE_ID = PlanningBlocks.identity(&quot;architecture-brief-&quot;, &quot;canonical-architecture-brief&quot;);</span>
+    public static final String VERSION = &quot;1&quot;;
+<span class="fc" id="L25">    public static final String ADMBW_WHOLE_CHECKPOINT = AdmbwFffmlvProfile.ID + &quot;-whole-checkpoint&quot;;</span>
+    public static final String RULE = &quot;exclude-relation-v1&quot;;
+    private static final String PREFIX = &quot;x-brief.&quot;;
+    private static final String FIELD = PREFIX + &quot;field.&quot;;
+    private static final String REF = PREFIX + &quot;ref.&quot;;
+    public static final String TARGET_ORGANIZATION = &quot;targetOrganizationId&quot;;
+    public static final String TARGET_ORGANIZATION_PROPERTY = FIELD + TARGET_ORGANIZATION;
+<span class="fc" id="L32">    public static final List&lt;String&gt; FIELDS = List.of(&quot;objective&quot;, &quot;decision&quot;, &quot;stakeholders&quot;, &quot;boundary&quot;, &quot;stage&quot;,</span>
+            &quot;referenceArchitecture&quot;, &quot;views&quot;, &quot;deliverables&quot;, &quot;context&quot;, TARGET_ORGANIZATION);
+<span class="fc" id="L34">    private static final Set&lt;String&gt; LOCATOR = Set.of(&quot;identifier&quot;, &quot;edition&quot;, &quot;section&quot;);</span>
+<span class="fc" id="L35">    private static final Set&lt;String&gt; APPLICATION = Set.of(&quot;role&quot;, &quot;scope&quot;, &quot;appliesTo&quot;, &quot;purpose&quot;, &quot;derivation&quot;, &quot;rule&quot;, &quot;relation&quot;);</span>
+    private ArchitectureBrief() {}
+
+    public record Reference(String id, Map&lt;String, String&gt; values, String sourceId, String sourceVersionId, String sourceFragmentId) {
+<span class="fc" id="L39">        public Reference { values = Map.copyOf(values); }</span>
+    }
+
+    private static final String PIN = PREFIX + &quot;requirement.&quot;;
+    public record Binding(RequirementTrace.Link link, String evidenceQuote) {
+<span class="fc" id="L44">        public Binding {</span>
+<span class="pc bpc" id="L45" title="3 of 6 branches missed.">            if (link == null || !businessKey(link.projectKey()) || !businessKey(link.requirementKey())</span>
+<span class="pc bpc" id="L46" title="3 of 6 branches missed.">                    || link.requirementVersion() &lt; 1 || link.contentHash() == null || !link.contentHash().matches(&quot;[a-f0-9]{64}&quot;))</span>
+<span class="nc" id="L47">                throw new IllegalArgumentException(&quot;An exact requirement version is required&quot;);</span>
+<span class="pc bpc" id="L48" title="3 of 6 branches missed.">            if (evidenceQuote == null || evidenceQuote.isBlank() || evidenceQuote.length() &gt; 4096)</span>
+<span class="nc" id="L49">                throw new IllegalArgumentException(&quot;An exact requirement excerpt of up to 4096 characters is required&quot;);</span>
+<span class="fc" id="L50">        }</span>
+        private static boolean businessKey(String value) {
+<span class="pc bpc" id="L52" title="2 of 4 branches missed.">            return value != null &amp;&amp; value.matches(&quot;[A-Za-z0-9][A-Za-z0-9._-]{0,63}&quot;);</span>
+        }
+    }
+
+    public record Snapshot(boolean present, String version, Map&lt;String, String&gt; fields, List&lt;Reference&gt; references, List&lt;Binding&gt; bindings, String problem) {
+<span class="fc" id="L57">        public Snapshot { fields = Map.copyOf(fields); references = List.copyOf(references); bindings = List.copyOf(bindings); }</span>
+
+        public boolean requiresAdmbwRelationDirections() {
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">            if (problem != null) throw new IllegalArgumentException(problem);</span>
+<span class="fc" id="L61">            return references.stream().anyMatch(ref -&gt; ArchitectureBrief.requiresAdmbwRelationDirections(ref.values()));</span>
+        }
+
+        public boolean requiresWholeAdmbwDelivery() {
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">            if (problem != null) throw new IllegalArgumentException(problem);</span>
+<span class="fc" id="L66">            return references.stream().map(Reference::values).anyMatch(values -&gt;</span>
+<span class="pc bpc" id="L67" title="2 of 4 branches missed.">                    ADMBW_WHOLE_CHECKPOINT.equals(values.get(&quot;rule&quot;)) &amp;&amp; ArchitectureBrief.requiresAdmbwRelationDirections(values));</span>
+        }
+
+        /** Only explicit rules with a binding source and whole-architecture scope affect generation. */
+        public Set&lt;String&gt; excludedRelationTypes() {
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            if (problem != null) throw new IllegalArgumentException(problem);</span>
+<span class="fc" id="L73">            var excluded = new TreeSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (var reference : references) {</span>
+<span class="fc" id="L75">                var values = reference.values();</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">                if (RULE.equals(values.get(&quot;rule&quot;))) excluded.add(values.get(&quot;relation&quot;));</span>
+<span class="fc" id="L77">            }</span>
+<span class="fc" id="L78">            return Set.copyOf(excluded);</span>
+        }
+    }
+
+    public static Snapshot read(CanonicalArchitectureModel model) {
+<span class="fc bfc" id="L83" title="All 4 branches covered.">        var sources = model.getSources().stream().filter(s -&gt; reservedId(s.getId()) &amp;&amp; ID.equals(s.getSourceType())).toList();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (sources.isEmpty()) return new Snapshot(false, null, Map.of(), List.of(), List.of(), null);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (sources.size() != 1) return new Snapshot(true, null, Map.of(), List.of(), List.of(), &quot;AMBIGUOUS_ARCHITECTURE_BRIEF&quot;);</span>
+<span class="fc" id="L86">        var properties = sources.getFirst().getExtensions();</span>
+<span class="fc" id="L87">        var version = properties.get(PREFIX + &quot;version&quot;);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (!VERSION.equals(version)) return new Snapshot(true, version, Map.of(), List.of(), List.of(), &quot;UNSUPPORTED_ARCHITECTURE_BRIEF&quot;);</span>
+        try {
+<span class="fc" id="L90">            return decode(model, properties);</span>
+<span class="fc" id="L91">        } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L92">            return new Snapshot(true, version, Map.of(), List.of(), List.of(), &quot;INVALID_ARCHITECTURE_BRIEF&quot;);</span>
+        }
+    }
+
+    private static Snapshot decode(CanonicalArchitectureModel model, Map&lt;String, String&gt; properties) {
+<span class="fc" id="L97">        Map&lt;String, String&gt; fields = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L98">        Map&lt;String, Map&lt;String, String&gt;&gt; groups = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        for (var entry : properties.entrySet()) {</span>
+<span class="fc" id="L100">            var key = entry.getKey();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">            if (key.startsWith(FIELD)) fields.put(key.substring(FIELD.length()), entry.getValue());</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            if (key.startsWith(REF)) {</span>
+<span class="fc" id="L103">                var path = key.substring(REF.length()).split(&quot;\\.&quot;, 2);</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">                if (path.length != 2) throw new IllegalArgumentException(&quot;Malformed architecture reference&quot;);</span>
+<span class="fc" id="L105">                PlanningEntry.token(path[0], &quot;reference id&quot;);</span>
+<span class="fc" id="L106">                groups.computeIfAbsent(path[0], id -&gt; new TreeMap&lt;&gt;()).put(path[1], entry.getValue());</span>
+            }
+<span class="fc" id="L108">        }</span>
+<span class="fc" id="L109">        validateFields(fields);</span>
+<span class="fc" id="L110">        validateTargetOrganization(model, fields);</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">        if (groups.size() &gt; PlanningInformation.MAX_ENTRIES) throw new IllegalArgumentException(&quot;Too many architecture references&quot;);</span>
+<span class="fc" id="L112">        List&lt;Reference&gt; references = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        for (var group : groups.entrySet()) {</span>
+<span class="fc" id="L114">            var stored = group.getValue();</span>
+<span class="fc" id="L115">            var values = new TreeMap&lt;&gt;(StandardReferenceProfile.describe(model, stored.get(&quot;source&quot;),</span>
+<span class="fc" id="L116">                    stored.get(&quot;sourceVersion&quot;), stored.get(&quot;sourceFragment&quot;), stored.get(&quot;x-unversioned-section&quot;)));</span>
+<span class="fc bfc" id="L117" title="All 4 branches covered.">            for (String key : APPLICATION) if (stored.containsKey(key)) values.put(key, stored.get(key));</span>
+<span class="fc" id="L118">            validateReference(values);</span>
+<span class="fc" id="L119">            references.add(new Reference(group.getKey(), values, stored.get(&quot;source&quot;), stored.get(&quot;sourceVersion&quot;), stored.get(&quot;sourceFragment&quot;)));</span>
+<span class="fc" id="L120">        }</span>
+<span class="fc" id="L121">        Map&lt;Integer, Map&lt;String, String&gt;&gt; pins = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        for (var entry : properties.entrySet()) {</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            if (!entry.getKey().startsWith(PIN)) continue;</span>
+<span class="fc" id="L124">            String[] path = entry.getKey().substring(PIN.length()).split(&quot;\\.&quot;, 2);</span>
+<span class="pc bpc" id="L125" title="2 of 4 branches missed.">            if (path.length != 2 || !path[0].matches(&quot;0|[1-9][0-9]{0,2}&quot;))</span>
+<span class="nc" id="L126">                throw new IllegalArgumentException(&quot;Malformed requirement pin&quot;);</span>
+<span class="fc" id="L127">            pins.computeIfAbsent(Integer.parseInt(path[0]), ignored -&gt; new TreeMap&lt;&gt;()).put(path[1], entry.getValue());</span>
+<span class="fc" id="L128">        }</span>
+<span class="fc" id="L129">        var bindings = new ArrayList&lt;Binding&gt;();</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        for (var entry : pins.entrySet()) {</span>
+<span class="fc" id="L131">            var pin = entry.getValue();</span>
+<span class="pc bpc" id="L132" title="2 of 4 branches missed.">            if (entry.getKey() != bindings.size() || !pin.keySet().equals(Set.of(&quot;project&quot;, &quot;requirement&quot;, &quot;version&quot;, &quot;hash&quot;, &quot;quote&quot;)))</span>
+<span class="nc" id="L133">                throw new IllegalArgumentException(&quot;Malformed requirement pin&quot;);</span>
+<span class="fc" id="L134">            bindings.add(new Binding(new RequirementTrace.Link(pin.get(&quot;project&quot;), pin.get(&quot;requirement&quot;),</span>
+<span class="fc" id="L135">                    Integer.parseInt(pin.get(&quot;version&quot;)), pin.get(&quot;hash&quot;)), pin.get(&quot;quote&quot;)));</span>
+<span class="fc" id="L136">        }</span>
+<span class="fc" id="L137">        validateBindings(bindings);</span>
+<span class="fc" id="L138">        return new Snapshot(true, VERSION, fields, references, bindings, null);</span>
+    }
+
+    public static String store(String dsl, Map&lt;String, String&gt; fields) {
+<span class="fc" id="L142">        validateFields(fields);</span>
+<span class="fc" id="L143">        var model = new ArchitectureDslCommands().model(dsl);</span>
+<span class="fc" id="L144">        validateTargetOrganization(model, fields);</span>
+<span class="fc" id="L145">        var previous = read(model);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        if (previous.problem() != null) throw new IllegalArgumentException(previous.problem());</span>
+<span class="fc" id="L147">        Map&lt;String, String&gt; updated = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L148">        fields.forEach((key, value) -&gt; updated.put(FIELD + key, value));</span>
+<span class="fc" id="L149">        return replace(dsl, FIELD, updated, true);</span>
+    }
+
+    private static void validateBindings(List&lt;Binding&gt; bindings) {
+<span class="fc" id="L153">        var seen = new java.util.HashSet&lt;List&lt;String&gt;&gt;();</span>
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">        if (bindings.size() &gt; PlanningInformation.MAX_ENTRIES) throw new IllegalArgumentException(&quot;Too many requirement pins&quot;);</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        for (var binding : bindings)</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            if (!seen.add(List.of(binding.link().projectKey(), binding.link().requirementKey())))</span>
+<span class="fc" id="L157">                throw new IllegalArgumentException(&quot;Duplicate requirement pin&quot;);</span>
+<span class="fc" id="L158">    }</span>
+
+    public static String bind(String dsl, List&lt;Binding&gt; bindings) {
+<span class="fc" id="L161">        var before = read(new ArchitectureDslCommands().model(dsl));</span>
+<span class="pc bpc" id="L162" title="2 of 4 branches missed.">        if (!before.present() || before.problem() != null) throw new IllegalArgumentException(&quot;A supported architecture brief is required&quot;);</span>
+<span class="fc" id="L163">        validateBindings(bindings);</span>
+<span class="fc" id="L164">        var updated = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        for (int index = 0; index &lt; bindings.size(); index++) {</span>
+<span class="fc" id="L166">            var binding = bindings.get(index);</span>
+<span class="fc" id="L167">            String prefix = PIN + index + &quot;.&quot;;</span>
+<span class="fc" id="L168">            updated.put(prefix + &quot;project&quot;, binding.link().projectKey());</span>
+<span class="fc" id="L169">            updated.put(prefix + &quot;requirement&quot;, binding.link().requirementKey());</span>
+<span class="fc" id="L170">            updated.put(prefix + &quot;version&quot;, Integer.toString(binding.link().requirementVersion()));</span>
+<span class="fc" id="L171">            updated.put(prefix + &quot;hash&quot;, binding.link().contentHash());</span>
+<span class="fc" id="L172">            updated.put(prefix + &quot;quote&quot;, binding.evidenceQuote());</span>
+        }
+<span class="fc" id="L174">        return replace(dsl, PIN, updated, false);</span>
+    }
+
+    public static String putReference(String dsl, String id, Map&lt;String, String&gt; values) {
+<span class="fc" id="L178">        PlanningEntry.token(id, &quot;reference id&quot;);</span>
+<span class="fc" id="L179">        validateReference(values);</span>
+<span class="fc" id="L180">        var current = read(new ArchitectureDslCommands().model(dsl));</span>
+<span class="pc bpc" id="L181" title="2 of 4 branches missed.">        if (!current.present() || current.problem() != null) throw new IllegalArgumentException(&quot;A supported architecture brief is required&quot;);</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">        if (current.references().size() == PlanningInformation.MAX_ENTRIES</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">                &amp;&amp; current.references().stream().noneMatch(r -&gt; r.id().equals(id)))</span>
+<span class="nc" id="L184">            throw new IllegalArgumentException(&quot;Too many architecture references&quot;);</span>
+<span class="fc" id="L185">        Map&lt;String, String&gt; locator = new LinkedHashMap&lt;&gt;(values);</span>
+<span class="fc" id="L186">        locator.keySet().retainAll(LOCATOR);</span>
+<span class="fc" id="L187">        var canonical = StandardReferenceProfile.locate(dsl, locator);</span>
+<span class="pc bpc" id="L188" title="3 of 4 branches missed.">        if (reservedId(canonical.values().get(&quot;source&quot;)) &amp;&amp; ID.equals(ArchitectureSemanticPatch.index(canonical.dsl())</span>
+<span class="nc" id="L189">                .get(&quot;source:&quot; + canonical.values().get(&quot;source&quot;)).property(&quot;type&quot;)))</span>
+<span class="nc" id="L190">            throw new IllegalArgumentException(&quot;A brief cannot cite itself&quot;);</span>
+<span class="fc" id="L191">        var prefix = REF + id + &quot;.&quot;;</span>
+<span class="fc" id="L192">        var updated = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L193">        canonical.values().forEach((key, value) -&gt; updated.put(prefix + key, value));</span>
+<span class="fc bfc" id="L194" title="All 4 branches covered.">        for (String key : APPLICATION) if (values.containsKey(key)) updated.put(prefix + key, values.get(key));</span>
+<span class="fc" id="L195">        return replace(canonical.dsl(), prefix, updated, false);</span>
+    }
+
+    public static String removeReference(String dsl, String id) {
+<span class="fc" id="L199">        PlanningEntry.token(id, &quot;reference id&quot;);</span>
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">        if (read(new ArchitectureDslCommands().model(dsl)).references().stream().noneMatch(r -&gt; r.id().equals(id)))</span>
+<span class="nc" id="L201">            throw new IllegalArgumentException(&quot;Unknown architecture reference&quot;);</span>
+<span class="fc" id="L202">        return replace(dsl, REF + id + &quot;.&quot;, Map.of(), false);</span>
+    }
+
+    private static String replace(String dsl, String prefix, Map&lt;String, String&gt; updated, boolean create) {
+<span class="fc" id="L206">        var blocks = ArchitectureSemanticPatch.index(dsl);</span>
+<span class="fc" id="L207">        var preferred = blocks.get(&quot;source:&quot; + ID);</span>
+<span class="fc" id="L208">        var alternate = blocks.get(&quot;source:&quot; + ALTERNATE_ID);</span>
+<span class="pc bpc" id="L209" title="1 of 4 branches missed.">        var id = alternate != null &amp;&amp; ID.equals(alternate.property(&quot;type&quot;))</span>
+<span class="fc bfc" id="L210" title="All 4 branches covered.">                || preferred != null &amp;&amp; !ID.equals(preferred.property(&quot;type&quot;)) ? ALTERNATE_ID : ID;</span>
+<span class="fc" id="L211">        var before = blocks.get(&quot;source:&quot; + id);</span>
+<span class="fc" id="L212">        Map&lt;String, String&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        if (before == null) {</span>
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">            if (!create) throw new IllegalArgumentException(&quot;Architecture brief missing&quot;);</span>
+<span class="fc" id="L215">            properties.put(&quot;type&quot;, ID);</span>
+<span class="fc" id="L216">            properties.put(&quot;title&quot;, &quot;Architecture brief&quot;);</span>
+<span class="fc" id="L217">            properties.put(PREFIX + &quot;version&quot;, VERSION);</span>
+        } else {
+<span class="pc bpc" id="L219" title="2 of 4 branches missed.">            if (!ID.equals(before.property(&quot;type&quot;)) || !VERSION.equals(before.property(PREFIX + &quot;version&quot;)))</span>
+<span class="nc" id="L220">                throw new IllegalArgumentException(&quot;Foreign source or unsupported architecture brief&quot;);</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">            for (PropertyAst p : before.getProperties()) {</span>
+<span class="pc bpc" id="L222" title="1 of 2 branches missed.">                if (properties.putIfAbsent(p.key(), p.value()) != null)</span>
+<span class="nc" id="L223">                    throw new IllegalArgumentException(&quot;Duplicate architecture brief property&quot;);</span>
+<span class="fc" id="L224">            }</span>
+        }
+<span class="fc" id="L226">        properties.keySet().removeIf(key -&gt; key.startsWith(prefix));</span>
+<span class="fc" id="L227">        properties.putAll(updated);</span>
+<span class="fc" id="L228">        long size = properties.entrySet().stream().filter(entry -&gt; entry.getKey().startsWith(PREFIX))</span>
+<span class="fc" id="L229">                .mapToLong(entry -&gt; entry.getKey().length() + entry.getValue().length()).sum();</span>
+<span class="pc bpc" id="L230" title="1 of 2 branches missed.">        if (size &gt; PlanningInformation.MAX_CHARACTERS) throw new IllegalArgumentException(&quot;Architecture brief exceeds the metadata budget&quot;);</span>
+<span class="fc" id="L231">        var after = PlanningBlocks.block(&quot;source&quot;, id, properties);</span>
+<span class="fc" id="L232">        return ArchitectureSemanticPatch.replace(dsl, before, after);</span>
+    }
+
+<span class="fc bfc" id="L235" title="All 4 branches covered.">    private static boolean reservedId(String id) { return ID.equals(id) || ALTERNATE_ID.equals(id); }</span>
+
+    public static boolean presentIn(Map&lt;String, BlockAst&gt; blocks) {
+<span class="pc bpc" id="L238" title="1 of 4 branches missed.">        return isBrief(blocks.get(&quot;source:&quot; + ID)) || isBrief(blocks.get(&quot;source:&quot; + ALTERNATE_ID));</span>
+    }
+
+<span class="pc bpc" id="L241" title="1 of 4 branches missed.">    private static boolean isBrief(BlockAst block) { return block != null &amp;&amp; ID.equals(block.property(&quot;type&quot;)); }</span>
+
+    public static boolean ownsChange(String before, String after, String blockId) {
+<span class="pc bpc" id="L244" title="1 of 4 branches missed.">        if (!blockId.equals(&quot;source:&quot; + ID) &amp;&amp; !blockId.equals(&quot;source:&quot; + ALTERNATE_ID)) return false;</span>
+<span class="fc" id="L245">        var old = ArchitectureSemanticPatch.index(before).get(blockId);</span>
+<span class="fc" id="L246">        var updated = ArchitectureSemanticPatch.index(after).get(blockId);</span>
+<span class="pc bpc" id="L247" title="4 of 8 branches missed.">        return (old == null || isBrief(old)) &amp;&amp; (updated == null || isBrief(updated));</span>
+    }
+
+    private static void validateTargetOrganization(CanonicalArchitectureModel model, Map&lt;String, String&gt; fields) {
+<span class="fc" id="L251">        String target = fields.get(TARGET_ORGANIZATION);</span>
+<span class="fc bfc" id="L252" title="All 4 branches covered.">        if (target != null &amp;&amp; model.getOrganizations().stream().filter(unit -&gt; target.equals(unit.id())).count() != 1)</span>
+<span class="fc" id="L253">            throw new IllegalArgumentException(&quot;Target organization must identify one organization in this architecture&quot;);</span>
+<span class="fc" id="L254">    }</span>
+
+    public static boolean isTargetOrganizationReference(BlockAst source, String organizationId) {
+<span class="pc bpc" id="L257" title="1 of 4 branches missed.">        return &quot;source&quot;.equals(source.getKind()) &amp;&amp; source.getHeaderTokens().size() == 1</span>
+<span class="pc bpc" id="L258" title="2 of 4 branches missed.">                &amp;&amp; reservedId(source.getHeaderTokens().getFirst()) &amp;&amp; ID.equals(source.property(&quot;type&quot;))</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">                &amp;&amp; source.propertyValues(TARGET_ORGANIZATION_PROPERTY).contains(organizationId);</span>
+    }
+
+    private static void validateFields(Map&lt;String, String&gt; fields) {
+<span class="pc bpc" id="L263" title="2 of 4 branches missed.">        if (!FIELDS.containsAll(fields.keySet()) || fields.getOrDefault(&quot;objective&quot;, &quot;&quot;).isBlank())</span>
+<span class="nc" id="L264">            throw new IllegalArgumentException(&quot;An architecture objective and supported fields are required&quot;);</span>
+<span class="fc" id="L265">        fields.forEach((k, v) -&gt; PlanningEntry.text(v, 4096, k));</span>
+<span class="pc bpc" id="L266" title="1 of 4 branches missed.">        if (fields.containsKey(&quot;context&quot;) &amp;&amp; !Set.of(&quot;public-services&quot;, &quot;federal&quot;, &quot;european&quot;, &quot;admbw&quot;, &quot;custom&quot;).contains(fields.get(&quot;context&quot;)))</span>
+<span class="nc" id="L267">            throw new IllegalArgumentException(&quot;Unknown architecture reference context&quot;);</span>
+<span class="pc bpc" id="L268" title="1 of 4 branches missed.">        if (fields.containsKey(&quot;stage&quot;) &amp;&amp; !Set.of(&quot;current&quot;, &quot;target&quot;, &quot;transition&quot;).contains(fields.get(&quot;stage&quot;)))</span>
+<span class="nc" id="L269">            throw new IllegalArgumentException(&quot;Unknown architecture stage&quot;);</span>
+<span class="fc" id="L270">    }</span>
+
+    /** Only an expressly binding, versioned source may constrain generation to the supported ADMBw profile. */
+    public static boolean requiresAdmbwRelationDirections(Map&lt;String, String&gt; values) {
+<span class="fc bfc" id="L274" title="All 4 branches covered.">        return (AdmbwFffmlvProfile.ID.equals(values.get(&quot;rule&quot;)) || ADMBW_WHOLE_CHECKPOINT.equals(values.get(&quot;rule&quot;)))</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">                &amp;&amp; bindingArchitectureRule(values)</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">                &amp;&amp; !values.containsKey(&quot;relation&quot;);</span>
+    }
+
+    private static boolean bindingArchitectureRule(Map&lt;String, String&gt; values) {
+<span class="fc bfc" id="L280" title="All 4 branches covered.">        return &quot;binding&quot;.equals(values.get(&quot;role&quot;)) &amp;&amp; &quot;architecture&quot;.equals(values.get(&quot;scope&quot;))</span>
+<span class="fc bfc" id="L281" title="All 4 branches covered.">                &amp;&amp; !values.getOrDefault(&quot;edition&quot;, &quot;&quot;).isBlank() &amp;&amp; !values.getOrDefault(&quot;section&quot;, &quot;&quot;).isBlank();</span>
+    }
+
+    private static void validateReference(Map&lt;String, String&gt; values) {
+<span class="fc" id="L285">        values.forEach((key, value) -&gt; {</span>
+<span class="pc bpc" id="L286" title="1 of 4 branches missed.">            if (!LOCATOR.contains(key) &amp;&amp; !APPLICATION.contains(key)) throw new IllegalArgumentException(&quot;Unknown reference field&quot;);</span>
+<span class="fc" id="L287">            PlanningEntry.text(value, 4096, key);</span>
+<span class="fc" id="L288">        });</span>
+<span class="pc bpc" id="L289" title="1 of 2 branches missed.">        if (values.getOrDefault(&quot;identifier&quot;, &quot;&quot;).isBlank()</span>
+<span class="pc bpc" id="L290" title="1 of 2 branches missed.">                || !Set.of(&quot;binding&quot;, &quot;guidance&quot;, &quot;open&quot;).contains(values.getOrDefault(&quot;role&quot;, &quot;&quot;))</span>
+<span class="pc bpc" id="L291" title="1 of 2 branches missed.">                || !Set.of(&quot;architecture&quot;, &quot;deliverable&quot;, &quot;background&quot;).contains(values.getOrDefault(&quot;scope&quot;, &quot;&quot;)))</span>
+<span class="nc" id="L292">            throw new IllegalArgumentException(&quot;Reference identifier, role and scope are required&quot;);</span>
+<span class="pc bpc" id="L293" title="1 of 4 branches missed.">        if (&quot;deliverable&quot;.equals(values.get(&quot;scope&quot;)) &amp;&amp; values.getOrDefault(&quot;appliesTo&quot;, &quot;&quot;).isBlank())</span>
+<span class="nc" id="L294">            throw new IllegalArgumentException(&quot;A deliverable reference needs its named scope&quot;);</span>
+<span class="pc bpc" id="L295" title="1 of 4 branches missed.">        if (values.containsKey(&quot;rule&quot;) || values.containsKey(&quot;relation&quot;)) {</span>
+<span class="fc bfc" id="L296" title="All 4 branches covered.">            boolean excludeType = RULE.equals(values.get(&quot;rule&quot;)) &amp;&amp; bindingArchitectureRule(values)</span>
+<span class="pc bpc" id="L297" title="1 of 2 branches missed.">                    &amp;&amp; RelationMetamodel.relationTypes().contains(values.getOrDefault(&quot;relation&quot;, &quot;&quot;));</span>
+<span class="fc bfc" id="L298" title="All 4 branches covered.">            if (!excludeType &amp;&amp; !requiresAdmbwRelationDirections(values))</span>
+<span class="fc" id="L299">                throw new IllegalArgumentException(&quot;Choose a supported rule on a binding architecture-wide source with an edition and section. Only the exclusion rule takes a relation type.&quot;);</span>
+        }
+<span class="fc" id="L301">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

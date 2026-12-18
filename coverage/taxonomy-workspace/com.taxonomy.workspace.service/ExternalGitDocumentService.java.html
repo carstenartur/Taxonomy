@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ExternalGitDocumentService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.service</a> &gt; <span class="el_source">ExternalGitDocumentService.java</span></div><h1>ExternalGitDocumentService.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.service;
+
+import com.taxonomy.backup.PortableGitPaths;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.workspace.model.SystemRepository;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectInserter;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.Repository;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpRequest;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Locale;
+
+/**
+ * Read one explicitly selected GitHub blob without importing Git history, changing
+ * topology, publishing refs, or writing to either the remote or the local workspace.
+ */
+@Service
+public class ExternalGitDocumentService {
+    public static final int MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_METADATA_BYTES = 1024 * 1024;
+<span class="fc" id="L32">    private static final Duration OPERATION_TIMEOUT = Duration.ofSeconds(45);</span>
+<span class="fc" id="L33">    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);</span>
+    private final SystemRepositoryService repositories;
+    private final RepositoryMembershipService memberships;
+    private final ExternalGitCredentials credentials;
+    private final GitHubDocumentHttpClient http;
+    private final ObjectMapper json;
+
+    public ExternalGitDocumentService(SystemRepositoryService repositories,
+                                      RepositoryMembershipService memberships,
+                                      ExternalGitCredentials credentials,
+                                      GitHubDocumentHttpClient http,
+<span class="fc" id="L44">                                      ObjectMapper json) {</span>
+<span class="fc" id="L45">        this.repositories = repositories;</span>
+<span class="fc" id="L46">        this.memberships = memberships;</span>
+<span class="fc" id="L47">        this.credentials = credentials;</span>
+<span class="fc" id="L48">        this.http = http;</span>
+<span class="fc" id="L49">        this.json = json;</span>
+<span class="fc" id="L50">    }</span>
+
+    public Preview preview(Selection selection, String actor) {
+<span class="pc bpc" id="L53" title="2 of 6 branches missed.">        if (selection == null || selection.repositoryId() == null || selection.repositoryId().isBlank())</span>
+<span class="fc" id="L54">            throw invalid(&quot;Select a local architecture repository before opening a GitHub document.&quot;);</span>
+<span class="fc" id="L55">        SystemRepository local = selectedRepository(selection.repositoryId(), actor);</span>
+<span class="fc" id="L56">        GitHubRepository remote = GitHubRepository.parse(selection.remoteUrl());</span>
+<span class="fc" id="L57">        String ref = requireRef(selection.ref());</span>
+<span class="fc" id="L58">        String path = requirePath(selection.path());</span>
+<span class="fc" id="L59">        boolean authenticated = credentials.isConfigured(local.getRepositoryId(), local.isPrimaryRepo());</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (authenticated) requireCredentialBinding(local, remote);</span>
+<span class="fc" id="L61">        var read = new Read(local, remote, System.nanoTime() + OPERATION_TIMEOUT.toNanos());</span>
+<span class="fc" id="L62">        String commit = resolveCommit(read, ref);</span>
+<span class="fc" id="L63">        JsonNode commitMetadata = read.json(&quot;/git/commits/&quot; + commit, false);</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        if (!commit.equals(sha(commitMetadata.path(&quot;sha&quot;)))) throw invalidResponse();</span>
+<span class="fc" id="L65">        String tree = sha(commitMetadata.path(&quot;tree&quot;).path(&quot;sha&quot;));</span>
+<span class="fc" id="L66">        String[] segments = path.split(&quot;/&quot;);</span>
+<span class="fc" id="L67">        JsonNode entry = null;</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        for (int index = 0; index &lt; segments.length; index++) {</span>
+<span class="fc" id="L69">            JsonNode metadata = read.json(&quot;/git/trees/&quot; + tree, false);</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">            if (!tree.equals(sha(metadata.path(&quot;sha&quot;))) || metadata.path(&quot;truncated&quot;).asBoolean()</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">                    || !metadata.path(&quot;tree&quot;).isArray()) throw invalidResponse();</span>
+<span class="fc" id="L72">            entry = null;</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            for (JsonNode candidate : metadata.path(&quot;tree&quot;)) {</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                if (segments[index].equals(candidate.path(&quot;path&quot;).asText())) {</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">                    if (entry != null) throw invalidResponse();</span>
+<span class="fc" id="L76">                    entry = candidate;</span>
+                }
+<span class="fc" id="L78">            }</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">            if (entry == null) throw notFound();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            boolean directory = index &lt; segments.length - 1;</span>
+<span class="fc" id="L81">            String mode = entry.path(&quot;mode&quot;).asText();</span>
+<span class="fc" id="L82">            String type = entry.path(&quot;type&quot;).asText();</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            if (directory) {</span>
+<span class="pc bpc" id="L84" title="2 of 4 branches missed.">                if (!&quot;040000&quot;.equals(mode) || !&quot;tree&quot;.equals(type)) throw unsupported();</span>
+<span class="fc" id="L85">                tree = sha(entry.path(&quot;sha&quot;));</span>
+<span class="pc bpc" id="L86" title="2 of 6 branches missed.">            } else if (!(&quot;100644&quot;.equals(mode) || &quot;100755&quot;.equals(mode)) || !&quot;blob&quot;.equals(type)) {</span>
+<span class="fc" id="L87">                throw unsupported();</span>
+            }
+        }
+<span class="pc bpc" id="L90" title="3 of 6 branches missed.">        if (entry == null || !entry.path(&quot;size&quot;).isIntegralNumber() || !entry.path(&quot;size&quot;).canConvertToLong()</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                || entry.path(&quot;size&quot;).asLong() &lt; 0)</span>
+<span class="nc" id="L92">            throw invalidResponse();</span>
+<span class="fc" id="L93">        long length = entry.path(&quot;size&quot;).asLong();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        if (length &gt; MAX_DOCUMENT_BYTES) throw tooLarge();</span>
+<span class="fc" id="L95">        String blobId = sha(entry.path(&quot;sha&quot;));</span>
+<span class="fc" id="L96">        byte[] blob = read.body(&quot;/git/blobs/&quot; + blobId, &quot;application/vnd.github.raw+json&quot;,</span>
+                MAX_DOCUMENT_BYTES, false);
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">        if (blob.length != length || !blobId.equals(new ObjectInserter.Formatter().idFor(Constants.OBJ_BLOB, blob).name()))</span>
+<span class="fc" id="L99">            throw invalidResponse();</span>
+<span class="fc" id="L100">        String dsl = utf8(blob);</span>
+<span class="fc" id="L101">        selectedRepository(selection.repositoryId(), actor);</span>
+        // The exact source is returned for the existing editor/validation flow. Parsing is
+        // deliberately not a claim that this external document is an accepted architecture.
+<span class="fc" id="L104">        return new Preview(dsl, remote.url(), ref, path, commit, StableIdentityHash.sha256(dsl),</span>
+                authenticated, blob.length);
+    }
+
+    private SystemRepository selectedRepository(String repositoryId, String actor) {
+        SystemRepository local;
+<span class="fc" id="L110">        try { local = repositories.getRepository(repositoryId); }</span>
+<span class="pc" id="L111">        catch (IllegalArgumentException absent) { throw localNotFound(); }</span>
+        // Reading with a repository's deployment secret is a maintenance capability, even
+        // if its architecture catalogue is public. There is no implicit primary fallback.
+<span class="fc bfc" id="L114" title="All 4 branches covered.">        if (local == null || !memberships.canMaintain(local, actor)) throw localNotFound();</span>
+<span class="fc" id="L115">        return local;</span>
+    }
+
+    private void requireCredentialBinding(SystemRepository local, GitHubRepository requested) {
+<span class="fc" id="L119">        String binding = credentials.documentRemoteUrl(local.getRepositoryId());</span>
+<span class="pc bpc" id="L120" title="1 of 4 branches missed.">        if (binding == null || binding.isBlank()) binding = local.getExternalUrl();</span>
+<span class="pc bpc" id="L121" title="1 of 4 branches missed.">        if (binding == null || binding.isBlank()) throw new ExternalDocumentProblem(400, &quot;CREDENTIAL_BINDING_REQUIRED&quot;,</span>
+                &quot;Bind this repository's GitHub credential to its document repository URL in deployment configuration.&quot;);
+        GitHubRepository allowed;
+<span class="fc" id="L124">        try { allowed = GitHubRepository.parse(binding); }</span>
+<span class="nc" id="L125">        catch (ExternalDocumentProblem invalid) {</span>
+<span class="nc" id="L126">            throw new ExternalDocumentProblem(400, &quot;CREDENTIAL_BINDING_REQUIRED&quot;,</span>
+                    &quot;The deployment credential needs a valid GitHub document repository URL binding.&quot;);
+<span class="fc" id="L128">        }</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (!allowed.equals(requested)) throw new ExternalDocumentProblem(403, &quot;CREDENTIAL_SCOPE_MISMATCH&quot;,</span>
+                &quot;This repository's credential is not authorized for the requested GitHub repository.&quot;);
+<span class="fc" id="L131">    }</span>
+
+    private String resolveCommit(Read read, String ref) {
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        if (ObjectId.isId(ref)) return ref.toLowerCase(Locale.ROOT);</span>
+        JsonNode selected;
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (ref.startsWith(&quot;refs/&quot;)) {</span>
+<span class="fc" id="L137">            selected = read.json(&quot;/git/ref/&quot; + encode(ref.substring(&quot;refs/&quot;.length())), false);</span>
+        } else {
+<span class="fc" id="L139">            JsonNode branch = read.json(&quot;/git/ref/heads/&quot; + encode(ref), true);</span>
+<span class="fc" id="L140">            JsonNode tag = read.json(&quot;/git/ref/tags/&quot; + encode(ref), true);</span>
+<span class="pc bpc" id="L141" title="1 of 4 branches missed.">            if (branch != null &amp;&amp; tag != null) throw new ExternalDocumentProblem(409, &quot;AMBIGUOUS_REF&quot;,</span>
+                    &quot;Both a branch and tag have that name. Select refs/heads/... or refs/tags/... explicitly.&quot;);
+<span class="pc bpc" id="L143" title="1 of 2 branches missed.">            selected = branch == null ? tag : branch;</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">            if (selected == null) throw notFound();</span>
+        }
+<span class="fc" id="L146">        JsonNode target = selected.path(&quot;object&quot;);</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        for (int depth = 0; depth &lt; 8; depth++) {</span>
+<span class="fc" id="L148">            String object = sha(target.path(&quot;sha&quot;));</span>
+<span class="fc" id="L149">            String type = target.path(&quot;type&quot;).asText();</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">            if (&quot;commit&quot;.equals(type)) return object;</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">            if (!&quot;tag&quot;.equals(type)) throw unsupported();</span>
+<span class="fc" id="L152">            target = read.json(&quot;/git/tags/&quot; + object, false).path(&quot;object&quot;);</span>
+        }
+<span class="nc" id="L154">        throw unsupported();</span>
+    }
+
+    static String requireRef(String ref) {
+<span class="pc bpc" id="L158" title="1 of 6 branches missed.">        if (ref == null || ref.isBlank() || ref.length() &gt; 255) throw invalid(&quot;Select a Git branch, tag, or full commit SHA.&quot;);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (ObjectId.isId(ref)) return ref;</span>
+<span class="fc bfc" id="L160" title="All 4 branches covered.">        boolean qualified = ref.startsWith(&quot;refs/heads/&quot;) || ref.startsWith(&quot;refs/tags/&quot;);</span>
+<span class="fc bfc" id="L161" title="All 8 branches covered.">        if (ref.startsWith(&quot;refs/&quot;) &amp;&amp; !qualified || !Repository.isValidRefName(qualified ? ref : &quot;refs/heads/&quot; + ref))</span>
+<span class="fc" id="L162">            throw invalid(&quot;Select a valid branch, tag, or full commit SHA; revision expressions are not supported.&quot;);</span>
+<span class="fc" id="L163">        return ref;</span>
+    }
+
+    static String requirePath(String path) {
+        try {
+<span class="pc bpc" id="L168" title="2 of 6 branches missed.">            if (path == null || path.length() &gt; 1024 || path.split(&quot;/&quot;, -1).length &gt; 16</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                    || !path.endsWith(&quot;.taxdsl&quot;)) throw new IllegalArgumentException();</span>
+<span class="fc" id="L170">            return PortableGitPaths.requireFile(path);</span>
+<span class="fc" id="L171">        } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L172">            throw invalid(&quot;Select a relative .taxdsl file path without traversal, reserved names, or empty segments.&quot;);</span>
+        }
+    }
+
+    private static String utf8(byte[] bytes) {
+        try {
+<span class="fc" id="L178">            String content = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)</span>
+<span class="fc" id="L179">                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();</span>
+<span class="fc bfc" id="L180" title="All 4 branches covered.">            if (content.isBlank() || content.indexOf('\0') &gt;= 0) throw unsupported();</span>
+<span class="fc" id="L181">            return content;</span>
+<span class="fc" id="L182">        } catch (CharacterCodingException invalid) { throw unsupported(); }</span>
+    }
+
+    private final class Read {
+        private final SystemRepository local;
+        private final GitHubRepository remote;
+        private final long deadline;
+
+<span class="fc" id="L190">        private Read(SystemRepository local, GitHubRepository remote, long deadline) {</span>
+<span class="fc" id="L191">            this.local = local; this.remote = remote; this.deadline = deadline;</span>
+<span class="fc" id="L192">        }</span>
+
+        private JsonNode json(String suffix, boolean optional) {
+<span class="fc" id="L195">            byte[] body = body(suffix, &quot;application/vnd.github+json&quot;, MAX_METADATA_BYTES, optional);</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">            if (body == null) return null;</span>
+            try {
+<span class="fc" id="L198">                JsonNode result = json.readTree(body);</span>
+<span class="pc bpc" id="L199" title="2 of 4 branches missed.">                if (result == null || !result.isObject()) throw invalidResponse();</span>
+<span class="fc" id="L200">                return result;</span>
+<span class="nc" id="L201">            } catch (ExternalDocumentProblem safe) { throw safe; }</span>
+<span class="fc" id="L202">            catch (RuntimeException invalid) { throw invalidResponse(); }</span>
+        }
+
+        private byte[] body(String suffix, String accept, int limit, boolean optional) {
+<span class="fc" id="L206">            long remaining = deadline - System.nanoTime();</span>
+<span class="pc bpc" id="L207" title="1 of 2 branches missed.">            if (remaining &lt;= 0) throw new ExternalDocumentProblem(504, &quot;REMOTE_TIMEOUT&quot;, &quot;The GitHub document request timed out.&quot;);</span>
+<span class="fc" id="L208">            var request = HttpRequest.newBuilder(URI.create(&quot;https://api.github.com/repos/&quot; + remote.owner() + &quot;/&quot; + remote.name() + suffix))</span>
+<span class="fc" id="L209">                    .timeout(Duration.ofNanos(Math.min(remaining, REQUEST_TIMEOUT.toNanos())))</span>
+<span class="fc" id="L210">                    .header(&quot;Accept&quot;, accept).header(&quot;X-GitHub-Api-Version&quot;, &quot;2022-11-28&quot;)</span>
+<span class="fc" id="L211">                    .header(&quot;User-Agent&quot;, &quot;Taxonomy-Architecture-Document-Preview&quot;).GET();</span>
+<span class="fc" id="L212">            try { credentials.configureGitHub(request, local.getRepositoryId(), local.isPrimaryRepo()); }</span>
+<span class="nc" id="L213">            catch (IllegalArgumentException invalid) {</span>
+<span class="nc" id="L214">                throw new ExternalDocumentProblem(400, &quot;CREDENTIAL_BINDING_REQUIRED&quot;, &quot;The GitHub deployment credential is invalid.&quot;);</span>
+<span class="fc" id="L215">            }</span>
+<span class="fc" id="L216">            var response = http.get(request.build(), limit);</span>
+<span class="fc bfc" id="L217" title="All 4 branches covered.">            if (response.status() == 404 &amp;&amp; optional) return null;</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">            if (response.status() == 404) throw notFound();</span>
+<span class="pc bpc" id="L219" title="1 of 4 branches missed.">            if (response.status() == 429 || response.status() == 403</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">                    &amp;&amp; (response.headers().firstValue(&quot;Retry-After&quot;).isPresent()</span>
+<span class="pc bpc" id="L221" title="1 of 2 branches missed.">                    || response.headers().firstValue(&quot;X-RateLimit-Remaining&quot;).filter(&quot;0&quot;::equals).isPresent()))</span>
+<span class="fc" id="L222">                throw new ExternalDocumentProblem(429, &quot;REMOTE_RATE_LIMITED&quot;, &quot;GitHub's request limit was reached. Try again later.&quot;);</span>
+<span class="pc bpc" id="L223" title="1 of 4 branches missed.">            if (response.status() == 401 || response.status() == 403)</span>
+<span class="fc" id="L224">                throw new ExternalDocumentProblem(403, &quot;REMOTE_ACCESS_DENIED&quot;, &quot;GitHub denied access. Check the repository-scoped read credential.&quot;);</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">            if (response.status() != 200)</span>
+<span class="fc" id="L226">                throw new ExternalDocumentProblem(502, &quot;REMOTE_UNAVAILABLE&quot;, &quot;GitHub did not return the selected document. Redirects are not followed.&quot;);</span>
+<span class="pc bpc" id="L227" title="1 of 2 branches missed.">            if (response.body().length &gt; limit) throw tooLarge();</span>
+<span class="fc" id="L228">            return response.body();</span>
+        }
+    }
+
+<span class="fc" id="L232">    static record GitHubRepository(String owner, String name) {</span>
+        static GitHubRepository parse(String value) {
+            try {
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">                URI uri = URI.create(value == null ? &quot;&quot; : value.strip());</span>
+<span class="fc bfc" id="L236" title="All 4 branches covered.">                if (!&quot;https&quot;.equalsIgnoreCase(uri.getScheme()) || !&quot;github.com&quot;.equalsIgnoreCase(uri.getHost())</span>
+<span class="fc bfc" id="L237" title="All 6 branches covered.">                        || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null</span>
+<span class="pc bpc" id="L238" title="3 of 4 branches missed.">                        || uri.getPort() != -1 &amp;&amp; uri.getPort() != 443) throw new IllegalArgumentException();</span>
+<span class="fc" id="L239">                String[] parts = uri.getRawPath().split(&quot;/&quot;, -1);</span>
+<span class="pc bpc" id="L240" title="3 of 4 branches missed.">                if (parts.length == 4 &amp;&amp; parts[3].isEmpty()) parts = java.util.Arrays.copyOf(parts, 3);</span>
+<span class="pc bpc" id="L241" title="1 of 4 branches missed.">                if (parts.length != 3 || !parts[1].matches(&quot;[A-Za-z0-9][A-Za-z0-9-]{0,38}&quot;)</span>
+<span class="fc bfc" id="L242" title="All 2 branches covered.">                        || !parts[2].matches(&quot;[A-Za-z0-9_.-]{1,100}&quot;)) throw new IllegalArgumentException();</span>
+<span class="fc" id="L243">                String name = parts[2].replaceFirst(&quot;(?i)\\.git$&quot;, &quot;&quot;);</span>
+<span class="pc bpc" id="L244" title="3 of 6 branches missed.">                if (name.isEmpty() || name.equals(&quot;.&quot;) || name.equals(&quot;..&quot;)) throw new IllegalArgumentException();</span>
+<span class="fc" id="L245">                return new GitHubRepository(parts[1].toLowerCase(Locale.ROOT), name.toLowerCase(Locale.ROOT));</span>
+<span class="fc" id="L246">            } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L247">                throw invalid(&quot;Use a credential-free HTTPS GitHub repository URL with owner and repository name.&quot;);</span>
+            }
+        }
+<span class="fc" id="L250">        String url() { return &quot;https://github.com/&quot; + owner + &quot;/&quot; + name; }</span>
+    }
+
+<span class="fc" id="L253">    private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8).replace(&quot;+&quot;, &quot;%20&quot;); }</span>
+    private static String sha(JsonNode value) {
+<span class="pc bpc" id="L255" title="2 of 4 branches missed.">        if (!value.isTextual() || !ObjectId.isId(value.asText())) throw invalidResponse();</span>
+<span class="fc" id="L256">        return value.asText().toLowerCase(Locale.ROOT);</span>
+    }
+<span class="fc" id="L258">    private static ExternalDocumentProblem invalid(String message) { return new ExternalDocumentProblem(400, &quot;INVALID_SELECTION&quot;, message); }</span>
+<span class="fc" id="L259">    private static ExternalDocumentProblem localNotFound() { return new ExternalDocumentProblem(404, &quot;REPOSITORY_NOT_FOUND&quot;, &quot;The selected local repository is unavailable or requires OWNER or MAINTAINER access.&quot;); }</span>
+<span class="fc" id="L260">    private static ExternalDocumentProblem notFound() { return new ExternalDocumentProblem(404, &quot;REMOTE_NOT_FOUND&quot;, &quot;The GitHub repository, ref, or file is unavailable. Private repositories require a scoped read credential.&quot;); }</span>
+<span class="fc" id="L261">    private static ExternalDocumentProblem unsupported() { return new ExternalDocumentProblem(422, &quot;UNSUPPORTED_DOCUMENT&quot;, &quot;Select a regular, nonempty UTF-8 architecture DSL file; symlinks and submodules are not supported.&quot;); }</span>
+<span class="fc" id="L262">    private static ExternalDocumentProblem invalidResponse() { return new ExternalDocumentProblem(502, &quot;REMOTE_RESPONSE_INVALID&quot;, &quot;GitHub returned incomplete or invalid document metadata.&quot;); }</span>
+<span class="fc" id="L263">    private static ExternalDocumentProblem tooLarge() { return new ExternalDocumentProblem(413, &quot;DOCUMENT_TOO_LARGE&quot;, &quot;The architecture DSL exceeds the 4 MiB preview limit.&quot;); }</span>
+
+<span class="fc" id="L265">    public record Selection(String repositoryId, String remoteUrl, String ref, String path) { }</span>
+<span class="fc" id="L266">    public record Preview(String dsl, String remoteUrl, String ref, String path, String resolvedCommit,</span>
+                          String sha256, boolean credentialConfigured, int bytes) { }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

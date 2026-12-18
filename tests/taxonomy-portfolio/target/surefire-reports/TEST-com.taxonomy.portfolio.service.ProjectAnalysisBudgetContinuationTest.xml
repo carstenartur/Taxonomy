@@ -1,0 +1,1041 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="23.382" tests="35" errors="0" skipped="0" failures="0" flakes="0">
+  <properties>
+    <property name="java.specification.version" value="25"/>
+    <property name="sun.jnu.encoding" value="UTF-8"/>
+    <property name="java.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/classes:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark/0.64.8/flexmark-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-ast/0.64.8/flexmark-util-ast-0.64.8.jar:/home/runner/.m2/repository/org/jetbrains/annotations/24.0.1/annotations-24.0.1.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-builder/0.64.8/flexmark-util-builder-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-collection/0.64.8/flexmark-util-collection-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-data/0.64.8/flexmark-util-data-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-dependency/0.64.8/flexmark-util-dependency-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-format/0.64.8/flexmark-util-format-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-html/0.64.8/flexmark-util-html-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-misc/0.64.8/flexmark-util-misc-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-sequence/0.64.8/flexmark-util-sequence-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-visitor/0.64.8/flexmark-util-visitor-0.64.8.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting/target/taxonomy-reporting-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-templates-api/target/taxonomy-templates-api-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-runtime/target/taxonomy-extension-runtime-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/pf4j/pf4j/3.16.1/pf4j-3.16.1.jar:/home/runner/.m2/repository/com/github/zafarkhaja/java-semver/0.10.2/java-semver-0.10.2.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-actuator/4.2.0/spring-boot-starter-actuator-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-micrometer-metrics/4.2.0/spring-boot-starter-micrometer-metrics-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-micrometer-metrics/4.2.0/spring-boot-micrometer-metrics-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-micrometer-observation/4.2.0/spring-boot-micrometer-observation-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-actuator-autoconfigure/4.2.0/spring-boot-actuator-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-actuator/4.2.0/spring-boot-actuator-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-health/4.2.0/spring-boot-health-4.2.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-jakarta9/1.18.0/micrometer-jakarta9-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-core/1.18.0/micrometer-core-1.18.0.jar:/home/runner/.m2/repository/org/hdrhistogram/HdrHistogram/2.2.2/HdrHistogram-2.2.2.jar:/home/runner/.m2/repository/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.23.0/jackson-datatype-jsr310-2.23.0.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.23.0/jackson-core-2.23.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting-api/target/taxonomy-reporting-api-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/taxonomy-domain-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/taxonomy-dsl-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/taxonomy-sparx-mapping-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/taxonomy-export-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/jena/jena-arq/6.3.0/jena-arq-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-core/6.3.0/jena-core-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-base/6.3.0/jena-base-6.3.0.jar:/home/runner/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar:/home/runner/.m2/repository/com/github/andrewoma/dexx/collection/0.7/collection-0.7.jar:/home/runner/.m2/repository/org/apache/jena/jena-iri3986/6.3.0/jena-iri3986-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-langtag/6.3.0/jena-langtag-6.3.0.jar:/home/runner/.m2/repository/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar:/home/runner/.m2/repository/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar:/home/runner/.m2/repository/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.jar:/home/runner/.m2/repository/org/slf4j/jcl-over-slf4j/2.0.20/jcl-over-slf4j-2.0.20.jar:/home/runner/.m2/repository/com/apicatalog/titanium-json-ld/1.7.0/titanium-json-ld-1.7.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-jcs/1.1.1/titanium-jcs-1.1.1.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-api/1.0.0/titanium-rdf-api-1.0.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-n-quads/1.0.2/titanium-rdf-n-quads-1.0.2.jar:/home/runner/.m2/repository/org/glassfish/jakarta.json/2.0.1/jakarta.json-2.0.1.jar:/home/runner/.m2/repository/com/google/protobuf/protobuf-java/4.36.2/protobuf-java-4.36.2.jar:/home/runner/.m2/repository/org/apache/thrift/libthrift/0.25.0/libthrift-0.25.0.jar:/home/runner/.m2/repository/org/apache/commons/commons-text/1.15.0/commons-text-1.15.0.jar:/home/runner/.m2/repository/com/thoughtworks/xstream/xstream/1.4.21/xstream-1.4.21.jar:/home/runner/.m2/repository/io/github/x-stream/mxparser/1.2.2/mxparser-1.2.2.jar:/home/runner/.m2/repository/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml-full/6.0.1/poi-ooxml-full-6.0.1.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.23.0/jackson-databind-2.23.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/taxonomy-extension-api-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/taxonomy-workspace-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-flyway/4.2.0/spring-boot-starter-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-flyway/4.2.0/spring-boot-flyway-4.2.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-orm/8.4.2.Final/hibernate-search-mapper-orm-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-engine/8.4.2.Final/hibernate-search-engine-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-pojo-base/8.4.2.Final/hibernate-search-mapper-pojo-base-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-util-common/8.4.2.Final/hibernate-search-util-common-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/orm/hibernate-core/7.4.15.Final/hibernate-core-7.4.15.Final.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-runtime/4.0.9/jaxb-runtime-4.0.9.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-core/4.0.9/jaxb-core-4.0.9.jar:/home/runner/.m2/repository/org/eclipse/angus/angus-activation/2.0.3/angus-activation-2.0.3.jar:/home/runner/.m2/repository/org/glassfish/jaxb/txw2/4.0.9/txw2-4.0.9.jar:/home/runner/.m2/repository/com/sun/istack/istack-commons-runtime/4.1.2/istack-commons-runtime-4.1.2.jar:/home/runner/.m2/repository/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar:/home/runner/.m2/repository/org/antlr/antlr4-runtime/4.13.2/antlr4-runtime-4.13.2.jar:/home/runner/.m2/repository/org/hibernate/models/hibernate-models/1.1.1/hibernate-models-1.1.1.jar:/home/runner/.m2/repository/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar:/home/runner/.m2/repository/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar:/home/runner/.m2/repository/io/smallrye/jandex/3.3.2/jandex-3.3.2.jar:/home/runner/.m2/repository/org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit/7.8.1.202611041320-r/org.eclipse.jgit-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/com/googlecode/javaewah/JavaEWAH/1.2.3/JavaEWAH-1.2.3.jar:/home/runner/.m2/repository/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit.gpg.bc/7.8.1.202611041320-r/org.eclipse.jgit.gpg.bc-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/org/bouncycastle/bcpg-jdk18on/1.85/bcpg-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcprov-jdk18on/1.85.2/bcprov-jdk18on-1.85.2.jar:/home/runner/.m2/repository/org/bouncycastle/bcutil-jdk18on/1.85/bcutil-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcpkix-jdk18on/1.85/bcpkix-jdk18on-1.85.jar:/home/runner/.m2/repository/io/github/carstenartur/jgit-storage-hibernate-core/0.12.2/jgit-storage-hibernate-core-0.12.2.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-knowledge/target/taxonomy-knowledge-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/commons/commons-csv/1.14.1/commons-csv-1.14.1.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-core/9.12.3/lucene-core-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-analysis-common/9.12.3/lucene-analysis-common-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queryparser/9.12.3/lucene-queryparser-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queries/9.12.3/lucene-queries-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-sandbox/9.12.3/lucene-sandbox-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-facet/9.12.3/lucene-facet-9.12.3.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-backend-lucene/8.4.2.Final/hibernate-search-backend-lucene-8.4.2.Final.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-join/9.12.3/lucene-join-9.12.3.jar:/home/runner/.m2/repository/com/carrotsearch/hppc/0.10.0/hppc-0.10.0.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-highlighter/9.12.3/lucene-highlighter-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-memory/9.12.3/lucene-memory-9.12.3.jar:/home/runner/.m2/repository/ai/djl/api/0.41.0/api-0.41.0.jar:/home/runner/.m2/repository/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar:/home/runner/.m2/repository/ai/djl/huggingface/tokenizers/0.41.0/tokenizers-0.41.0.jar:/home/runner/.m2/repository/ai/djl/onnxruntime/onnxruntime-engine/0.41.0/onnxruntime-engine-0.41.0.jar:/home/runner/.m2/repository/com/microsoft/onnxruntime/onnxruntime/1.21.1/onnxruntime-1.21.1.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-architecture/target/taxonomy-architecture-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-web/4.2.0/spring-boot-starter-web-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jackson/4.2.0/spring-boot-starter-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat/4.2.0/spring-boot-starter-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat-runtime/4.2.0/spring-boot-starter-tomcat-runtime-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-web-server/4.2.0/spring-boot-web-server-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-websocket/11.0.27/tomcat-embed-websocket-11.0.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-tomcat/4.2.0/spring-boot-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-http-converter/4.2.0/spring-boot-http-converter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-webmvc/4.2.0/spring-boot-webmvc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-servlet/4.2.0/spring-boot-servlet-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-data-jpa/4.2.0/spring-boot-starter-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jdbc/4.2.0/spring-boot-starter-jdbc-4.2.0.jar:/home/runner/.m2/repository/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-jpa/4.2.0/spring-boot-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-commons/4.2.0/spring-boot-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-persistence/4.2.0/spring-boot-persistence-4.2.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jpa/4.2.0/spring-boot-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aspects/7.1.0/spring-aspects-7.1.0.jar:/home/runner/.m2/repository/org/aspectj/aspectjweaver/1.9.27/aspectjweaver-1.9.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-sql/4.2.0/spring-boot-sql-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-transaction/4.2.0/spring-boot-transaction-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-jdbc/7.1.0/spring-jdbc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-security/4.2.0/spring-boot-starter-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-security/4.2.0/spring-boot-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-config/7.2.0/spring-security-config-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/springdoc/springdoc-openapi-starter-common/3.2.1/springdoc-openapi-starter-common-3.2.1.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-validation/4.2.0/spring-boot-validation-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-el/11.0.27/tomcat-embed-el-11.0.27.jar:/home/runner/.m2/repository/org/hibernate/validator/hibernate-validator/9.1.6.Final/hibernate-validator-9.1.6.Final.jar:/home/runner/.m2/repository/com/fasterxml/classmate/1.8.0/classmate-1.8.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-core/3.0.0/swagger-core-3.0.0.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-databind/3.1.7/jackson-databind-3.1.7.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-annotations/3.0.0/swagger-annotations-3.0.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-models/3.0.0/swagger-models-3.0.0.jar:/home/runner/.m2/repository/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar:/home/runner/.m2/repository/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.7/jackson-dataformat-yaml-3.1.7.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-core/3.1.7/jackson-core-3.1.7.jar:/home/runner/.m2/repository/org/snakeyaml/snakeyaml-engine/3.0.1/snakeyaml-engine-3.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-lang3/3.21.0/commons-lang3-3.21.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jackson/4.2.0/spring-boot-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-test/7.2.0/spring-security-test-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-core/7.2.0/spring-security-core-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-crypto/7.2.0/spring-security-crypto-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-web/7.2.0/spring-security-web-7.2.0.jar:/home/runner/.m2/repository/org/hsqldb/hsqldb/2.7.3/hsqldb-2.7.3.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5/1.5.1/archunit-junit5-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5-api/1.5.1/archunit-junit5-api-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit/1.5.1/archunit-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5-engine/1.5.1/archunit-junit5-engine-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5-engine-api/1.5.1/archunit-junit5-engine-api-1.5.1.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-analysis/target/taxonomy-analysis-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar:/home/runner/.m2/repository/org/apache/poi/poi/6.0.1/poi-6.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/home/runner/.m2/repository/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3.jar:/home/runner/.m2/repository/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/.m2/repository/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar:/home/runner/.m2/repository/com/github/virtuald/curvesapi/1.08/curvesapi-1.08.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox/3.0.8/pdfbox-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox-io/3.0.8/pdfbox-io-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/fontbox/3.0.8/fontbox-3.0.8.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar"/>
+    <property name="java.vm.vendor" value="Eclipse Adoptium"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="java.vendor.url" value="https://adoptium.net/"/>
+    <property name="user.timezone" value="Etc/UTC"/>
+    <property name="os.name" value="Linux"/>
+    <property name="java.vm.specification.version" value="25"/>
+    <property name="keycloak.container.image" value="quay.io/keycloak/keycloak:26.7.0"/>
+    <property name="taxonomy.test.browser.offline" value="maven:false"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="sun.boot.library.path" value="/usr/lib/jvm/temurin-25-jdk-amd64/lib"/>
+    <property name="runKeycloakTests" value="true"/>
+    <property name="sun.java.command" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/surefire/surefirebooter-20261218181150163_2524.jar /home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/surefire 2026-12-18T17-59-53_650-jvmRun1 surefire-20261218181150163_2522tmp surefire_16-20261218181150163_2523tmp"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="surefire.test.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/classes:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark/0.64.8/flexmark-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-ast/0.64.8/flexmark-util-ast-0.64.8.jar:/home/runner/.m2/repository/org/jetbrains/annotations/24.0.1/annotations-24.0.1.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-builder/0.64.8/flexmark-util-builder-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-collection/0.64.8/flexmark-util-collection-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-data/0.64.8/flexmark-util-data-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-dependency/0.64.8/flexmark-util-dependency-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-format/0.64.8/flexmark-util-format-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-html/0.64.8/flexmark-util-html-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-misc/0.64.8/flexmark-util-misc-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-sequence/0.64.8/flexmark-util-sequence-0.64.8.jar:/home/runner/.m2/repository/com/vladsch/flexmark/flexmark-util-visitor/0.64.8/flexmark-util-visitor-0.64.8.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting/target/taxonomy-reporting-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-templates-api/target/taxonomy-templates-api-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-runtime/target/taxonomy-extension-runtime-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/pf4j/pf4j/3.16.1/pf4j-3.16.1.jar:/home/runner/.m2/repository/com/github/zafarkhaja/java-semver/0.10.2/java-semver-0.10.2.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-actuator/4.2.0/spring-boot-starter-actuator-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-micrometer-metrics/4.2.0/spring-boot-starter-micrometer-metrics-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-micrometer-metrics/4.2.0/spring-boot-micrometer-metrics-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-micrometer-observation/4.2.0/spring-boot-micrometer-observation-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-actuator-autoconfigure/4.2.0/spring-boot-actuator-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-actuator/4.2.0/spring-boot-actuator-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-health/4.2.0/spring-boot-health-4.2.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-jakarta9/1.18.0/micrometer-jakarta9-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-core/1.18.0/micrometer-core-1.18.0.jar:/home/runner/.m2/repository/org/hdrhistogram/HdrHistogram/2.2.2/HdrHistogram-2.2.2.jar:/home/runner/.m2/repository/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.23.0/jackson-datatype-jsr310-2.23.0.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.23.0/jackson-core-2.23.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-reporting-api/target/taxonomy-reporting-api-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/taxonomy-domain-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/taxonomy-dsl-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/taxonomy-sparx-mapping-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/taxonomy-export-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/jena/jena-arq/6.3.0/jena-arq-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-core/6.3.0/jena-core-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-base/6.3.0/jena-base-6.3.0.jar:/home/runner/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar:/home/runner/.m2/repository/com/github/andrewoma/dexx/collection/0.7/collection-0.7.jar:/home/runner/.m2/repository/org/apache/jena/jena-iri3986/6.3.0/jena-iri3986-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-langtag/6.3.0/jena-langtag-6.3.0.jar:/home/runner/.m2/repository/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar:/home/runner/.m2/repository/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar:/home/runner/.m2/repository/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.jar:/home/runner/.m2/repository/org/slf4j/jcl-over-slf4j/2.0.20/jcl-over-slf4j-2.0.20.jar:/home/runner/.m2/repository/com/apicatalog/titanium-json-ld/1.7.0/titanium-json-ld-1.7.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-jcs/1.1.1/titanium-jcs-1.1.1.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-api/1.0.0/titanium-rdf-api-1.0.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-n-quads/1.0.2/titanium-rdf-n-quads-1.0.2.jar:/home/runner/.m2/repository/org/glassfish/jakarta.json/2.0.1/jakarta.json-2.0.1.jar:/home/runner/.m2/repository/com/google/protobuf/protobuf-java/4.36.2/protobuf-java-4.36.2.jar:/home/runner/.m2/repository/org/apache/thrift/libthrift/0.25.0/libthrift-0.25.0.jar:/home/runner/.m2/repository/org/apache/commons/commons-text/1.15.0/commons-text-1.15.0.jar:/home/runner/.m2/repository/com/thoughtworks/xstream/xstream/1.4.21/xstream-1.4.21.jar:/home/runner/.m2/repository/io/github/x-stream/mxparser/1.2.2/mxparser-1.2.2.jar:/home/runner/.m2/repository/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml-full/6.0.1/poi-ooxml-full-6.0.1.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.23.0/jackson-databind-2.23.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/taxonomy-extension-api-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/taxonomy-workspace-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-flyway/4.2.0/spring-boot-starter-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-flyway/4.2.0/spring-boot-flyway-4.2.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-orm/8.4.2.Final/hibernate-search-mapper-orm-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-engine/8.4.2.Final/hibernate-search-engine-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-pojo-base/8.4.2.Final/hibernate-search-mapper-pojo-base-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-util-common/8.4.2.Final/hibernate-search-util-common-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/orm/hibernate-core/7.4.15.Final/hibernate-core-7.4.15.Final.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-runtime/4.0.9/jaxb-runtime-4.0.9.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-core/4.0.9/jaxb-core-4.0.9.jar:/home/runner/.m2/repository/org/eclipse/angus/angus-activation/2.0.3/angus-activation-2.0.3.jar:/home/runner/.m2/repository/org/glassfish/jaxb/txw2/4.0.9/txw2-4.0.9.jar:/home/runner/.m2/repository/com/sun/istack/istack-commons-runtime/4.1.2/istack-commons-runtime-4.1.2.jar:/home/runner/.m2/repository/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar:/home/runner/.m2/repository/org/antlr/antlr4-runtime/4.13.2/antlr4-runtime-4.13.2.jar:/home/runner/.m2/repository/org/hibernate/models/hibernate-models/1.1.1/hibernate-models-1.1.1.jar:/home/runner/.m2/repository/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar:/home/runner/.m2/repository/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar:/home/runner/.m2/repository/io/smallrye/jandex/3.3.2/jandex-3.3.2.jar:/home/runner/.m2/repository/org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit/7.8.1.202611041320-r/org.eclipse.jgit-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/com/googlecode/javaewah/JavaEWAH/1.2.3/JavaEWAH-1.2.3.jar:/home/runner/.m2/repository/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit.gpg.bc/7.8.1.202611041320-r/org.eclipse.jgit.gpg.bc-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/org/bouncycastle/bcpg-jdk18on/1.85/bcpg-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcprov-jdk18on/1.85.2/bcprov-jdk18on-1.85.2.jar:/home/runner/.m2/repository/org/bouncycastle/bcutil-jdk18on/1.85/bcutil-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcpkix-jdk18on/1.85/bcpkix-jdk18on-1.85.jar:/home/runner/.m2/repository/io/github/carstenartur/jgit-storage-hibernate-core/0.12.2/jgit-storage-hibernate-core-0.12.2.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-knowledge/target/taxonomy-knowledge-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/commons/commons-csv/1.14.1/commons-csv-1.14.1.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-core/9.12.3/lucene-core-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-analysis-common/9.12.3/lucene-analysis-common-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queryparser/9.12.3/lucene-queryparser-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queries/9.12.3/lucene-queries-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-sandbox/9.12.3/lucene-sandbox-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-facet/9.12.3/lucene-facet-9.12.3.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-backend-lucene/8.4.2.Final/hibernate-search-backend-lucene-8.4.2.Final.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-join/9.12.3/lucene-join-9.12.3.jar:/home/runner/.m2/repository/com/carrotsearch/hppc/0.10.0/hppc-0.10.0.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-highlighter/9.12.3/lucene-highlighter-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-memory/9.12.3/lucene-memory-9.12.3.jar:/home/runner/.m2/repository/ai/djl/api/0.41.0/api-0.41.0.jar:/home/runner/.m2/repository/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar:/home/runner/.m2/repository/ai/djl/huggingface/tokenizers/0.41.0/tokenizers-0.41.0.jar:/home/runner/.m2/repository/ai/djl/onnxruntime/onnxruntime-engine/0.41.0/onnxruntime-engine-0.41.0.jar:/home/runner/.m2/repository/com/microsoft/onnxruntime/onnxruntime/1.21.1/onnxruntime-1.21.1.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-architecture/target/taxonomy-architecture-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-web/4.2.0/spring-boot-starter-web-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jackson/4.2.0/spring-boot-starter-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat/4.2.0/spring-boot-starter-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat-runtime/4.2.0/spring-boot-starter-tomcat-runtime-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-web-server/4.2.0/spring-boot-web-server-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-websocket/11.0.27/tomcat-embed-websocket-11.0.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-tomcat/4.2.0/spring-boot-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-http-converter/4.2.0/spring-boot-http-converter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-webmvc/4.2.0/spring-boot-webmvc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-servlet/4.2.0/spring-boot-servlet-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-data-jpa/4.2.0/spring-boot-starter-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jdbc/4.2.0/spring-boot-starter-jdbc-4.2.0.jar:/home/runner/.m2/repository/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-jpa/4.2.0/spring-boot-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-commons/4.2.0/spring-boot-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-persistence/4.2.0/spring-boot-persistence-4.2.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jpa/4.2.0/spring-boot-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aspects/7.1.0/spring-aspects-7.1.0.jar:/home/runner/.m2/repository/org/aspectj/aspectjweaver/1.9.27/aspectjweaver-1.9.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-sql/4.2.0/spring-boot-sql-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-transaction/4.2.0/spring-boot-transaction-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-jdbc/7.1.0/spring-jdbc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-security/4.2.0/spring-boot-starter-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-security/4.2.0/spring-boot-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-config/7.2.0/spring-security-config-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/springdoc/springdoc-openapi-starter-common/3.2.1/springdoc-openapi-starter-common-3.2.1.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-validation/4.2.0/spring-boot-validation-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-el/11.0.27/tomcat-embed-el-11.0.27.jar:/home/runner/.m2/repository/org/hibernate/validator/hibernate-validator/9.1.6.Final/hibernate-validator-9.1.6.Final.jar:/home/runner/.m2/repository/com/fasterxml/classmate/1.8.0/classmate-1.8.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-core/3.0.0/swagger-core-3.0.0.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-databind/3.1.7/jackson-databind-3.1.7.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-annotations/3.0.0/swagger-annotations-3.0.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-models/3.0.0/swagger-models-3.0.0.jar:/home/runner/.m2/repository/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar:/home/runner/.m2/repository/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.7/jackson-dataformat-yaml-3.1.7.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-core/3.1.7/jackson-core-3.1.7.jar:/home/runner/.m2/repository/org/snakeyaml/snakeyaml-engine/3.0.1/snakeyaml-engine-3.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-lang3/3.21.0/commons-lang3-3.21.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jackson/4.2.0/spring-boot-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-test/7.2.0/spring-security-test-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-core/7.2.0/spring-security-core-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-crypto/7.2.0/spring-security-crypto-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-web/7.2.0/spring-security-web-7.2.0.jar:/home/runner/.m2/repository/org/hsqldb/hsqldb/2.7.3/hsqldb-2.7.3.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5/1.5.1/archunit-junit5-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5-api/1.5.1/archunit-junit5-api-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit/1.5.1/archunit-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5-engine/1.5.1/archunit-junit5-engine-1.5.1.jar:/home/runner/.m2/repository/com/tngtech/archunit/archunit-junit5-engine-api/1.5.1/archunit-junit5-engine-api-1.5.1.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-analysis/target/taxonomy-analysis-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar:/home/runner/.m2/repository/org/apache/poi/poi/6.0.1/poi-6.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/home/runner/.m2/repository/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3.jar:/home/runner/.m2/repository/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/.m2/repository/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar:/home/runner/.m2/repository/com/github/virtuald/curvesapi/1.08/curvesapi-1.08.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox/3.0.8/pdfbox-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox-io/3.0.8/pdfbox-io-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/fontbox/3.0.8/fontbox-3.0.8.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="/home/runner"/>
+    <property name="user.language" value="en"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2026-11-17"/>
+    <property name="java.home" value="/usr/lib/jvm/temurin-25-jdk-amd64"/>
+    <property name="file.separator" value="/"/>
+    <property name="basedir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio"/>
+    <property name="java.vm.compressedOopsMode" value="Zero based"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="taxonomy.test.browser.cache" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/selenium"/>
+    <property name="surefire.real.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio/target/surefire/surefirebooter-20261218181150163_2524.jar"/>
+    <property name="taxonomy.ui.skip" value="true"/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="java.runtime.version" value="25.0.5.1+2-LTS"/>
+    <property name="user.name" value="runner"/>
+    <property name="stdout.encoding" value="UTF-8"/>
+    <property name="path.separator" value=":"/>
+    <property name="os.version" value="7.0.0-1024-azure"/>
+    <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="taxonomy.test.browser.version" value="149.0.7827.55"/>
+    <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
+    <property name="java.vendor.version" value="Temurin-25.0.5.1+2"/>
+    <property name="localRepository" value="/home/runner/.m2/repository"/>
+    <property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/>
+    <property name="java.io.tmpdir" value="/tmp"/>
+    <property name="java.version" value="25.0.5.1"/>
+    <property name="taxonomy.node.executable" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/frontend/node/node"/>
+    <property name="user.dir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-portfolio"/>
+    <property name="os.arch" value="amd64"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="native.encoding" value="UTF-8"/>
+    <property name="java.library.path" value="/usr/java/packages/lib:/usr/lib64:/lib64:/lib:/usr/lib"/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="UTF-8"/>
+    <property name="java.vendor" value="Eclipse Adoptium"/>
+    <property name="java.vm.version" value="25.0.5.1+2-LTS"/>
+    <property name="stdin.encoding" value="UTF-8"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
+    <property name="java.class.version" value="69.0"/>
+    <property name="runOnnxTests" value="true"/>
+  </properties>
+  <testcase name="matchingSnapshotOnlyBindsOnceAcrossEligibilityPrepareAndBegin(boolean)[1]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.921">
+    <system-out><![CDATA[18:13:09.017 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:09.026 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-11579746814242172755/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:09.057 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:09.092 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:09.808 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:09.809 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="matchingSnapshotOnlyBindsOnceAcrossEligibilityPrepareAndBegin(boolean)[2]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.777">
+    <system-out><![CDATA[18:13:09.942 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:09.953 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-16201837959697572454/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:09.987 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:10.020 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:10.588 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:10.589 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="queuedBoundWorkspaceRetainsItsOwnerForOneAuthorizedBudgetCycle" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="1.123">
+    <system-out><![CDATA[18:13:10.717 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:10.725 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-5312989607047580322/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:10.754 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:10.784 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:11.263 [pool-7-thread-1] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:11.264 [pool-7-thread-1] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+18:13:11.489 [pool-7-thread-1] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:11.701 [pool-7-thread-1] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="aZeroStartBudgetCannotQueueAnEmptyManualOrAutomaticCycle(boolean, boolean)[1]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.418">
+    <system-out><![CDATA[18:13:11.840 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:11.848 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-12405044351006840603/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:11.881 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:11.911 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:12.133 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:12.134 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="aZeroStartBudgetCannotQueueAnEmptyManualOrAutomaticCycle(boolean, boolean)[2]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.413">
+    <system-out><![CDATA[18:13:12.257 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:12.266 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-11970057656410617413/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:12.294 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:12.323 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:12.544 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:12.544 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="aZeroStartBudgetCannotQueueAnEmptyManualOrAutomaticCycle(boolean, boolean)[3]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.738">
+    <system-out><![CDATA[18:13:12.672 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:12.680 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-4759392112691763366/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:12.710 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:12.742 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:13.284 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:13.284 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="aZeroStartBudgetCannotQueueAnEmptyManualOrAutomaticCycle(boolean, boolean)[4]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.638">
+    <system-out><![CDATA[18:13:13.414 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:13.423 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-145484623263612919/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:13.451 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:13.480 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:13.922 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:13.923 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="unchangedProjectBindingContinuesWithExactlyTheFrozenProviderAndRequirementVersion" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.658">
+    <system-out><![CDATA[18:13:14.049 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:14.057 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-7872591793402208253/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:14.093 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:14.130 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:14.580 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:14.580 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="anotherTenantCannotReadOrPrepareThePartialItem" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.503">
+    <system-out><![CDATA[18:13:14.706 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:14.714 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-12299312363695307618/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:14.740 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:14.770 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="changedProjectProviderAdmissionCannotQueueAnotherCycle(String)[1]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.506">
+    <system-out><![CDATA[18:13:15.211 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:15.219 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-5945281003243289996/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:15.247 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:15.276 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="changedProjectProviderAdmissionCannotQueueAnotherCycle(String)[2]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.506">
+    <system-out><![CDATA[18:13:15.717 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:15.726 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-7759396890247375031/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:15.755 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:15.786 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="pinnedRequirementVersionCanResumeAfterANewerVersionBecomesCurrent" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.673">
+    <system-out><![CDATA[18:13:16.224 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:16.232 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-13704306549958735549/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:16.258 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:16.285 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:16.643 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentVersion] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:16.772 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="queuedContinuationCanBeCancelledWithoutConsumingAnotherCycle" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.471">
+    <system-out><![CDATA[18:13:16.897 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:16.905 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-5015815693505972500/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:16.932 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:16.958 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="copilotReevaluatesExistingPassSnapshotsWhileKeepingVerificationJournalsIndependent" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.9">
+    <system-out><![CDATA[18:13:17.369 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:17.378 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-10119255314059832961/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:17.404 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:17.431 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:17.865 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:18.011 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:18.011 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+18:13:18.135 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:18.136 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="providerAdmissionIsRecheckedBeforeAQueuedContinuationOpensItsJournal" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.5">
+    <system-out><![CDATA[18:13:18.269 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:18.278 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-2289340187141749390/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:18.304 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:18.333 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="newerRequirementVersionCannotReuseOldContinuationAuthority" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.663">
+    <system-out><![CDATA[18:13:18.770 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:18.779 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-18165638221666886657/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:18.807 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:18.836 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:19.109 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentVersion] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:19.305 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="acceptedClarificationSurvivesRestartWhileIndependentBudgetWorkCompletes(boolean)[1]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.907">
+    <system-out><![CDATA[18:13:19.435 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:19.443 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-3850646001958557050/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:19.472 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:19.500 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:19.919 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:19.934 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-3850646001958557050/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:19.969 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:20.004 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:20.201 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:20.202 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="acceptedClarificationSurvivesRestartWhileIndependentBudgetWorkCompletes(boolean)[2]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.849">
+    <system-out><![CDATA[18:13:20.343 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:20.352 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-12006562953368753783/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:20.381 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:20.413 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:20.771 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:20.784 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-12006562953368753783/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:20.816 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:20.853 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:21.052 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:21.053 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="aChangedWorkerVersionTakesPrecedenceOverMalformedLegacyPolicyInputs" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.487">
+    <system-out><![CDATA[18:13:21.207 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:21.216 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-12594387141098962567/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:21.243 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:21.273 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:21.554 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentVersion] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="explicitCycleSurvivesDatabaseRestartAndCompletesSavedSnapshotWithoutRepeatingSuccessfulQuestions" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.875">
+    <system-out><![CDATA[18:13:21.681 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:21.689 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-872920008540275101/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:21.715 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:21.741 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:22.166 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:22.176 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-872920008540275101/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:22.209 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:22.239 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:22.416 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:22.417 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="aClarificationLikeErrorCannotDisguiseABlockingPersistedQuestionState(String)[1]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.404">
+    <system-out><![CDATA[18:13:22.557 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:22.565 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-18177136924100749829/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:22.593 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:22.622 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="aClarificationLikeErrorCannotDisguiseABlockingPersistedQuestionState(String)[2]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.488">
+    <system-out><![CDATA[18:13:22.961 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:22.969 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-5531403762354475007/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:22.997 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:23.090 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="aClarificationLikeErrorCannotDisguiseABlockingPersistedQuestionState(String)[3]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.4">
+    <system-out><![CDATA[18:13:23.449 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:23.457 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-520187841468840879/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:23.486 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:23.514 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="aClarificationLikeErrorCannotDisguiseABlockingPersistedQuestionState(String)[4]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.4">
+    <system-out><![CDATA[18:13:23.849 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:23.859 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-4079192176085809984/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:23.888 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:23.918 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="continuationReadChecksExactIdentityWithoutHydratingUnusedPayloads" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.606">
+    <system-out><![CDATA[18:13:24.249 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:24.257 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-4244318343199267345/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:24.285 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:24.312 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="functionalProgressSharesTheActualTwentyFourCallContinuationEnvelope(String)[1]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="1.207">
+    <system-out><![CDATA[18:13:24.857 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:24.865 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-18438175721618075630/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:24.894 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:24.924 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:24.969 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentVersion] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:24.981 [main] INFO com.taxonomy.analysis.service.LlmGatewayRegistry -- LlmGatewayRegistry initialised with 7 gateways
+18:13:25.059 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1131 characters)
+18:13:25.069 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (342 characters)
+18:13:25.085 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.092 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.098 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.103 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.110 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.118 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.124 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.130 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.136 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.142 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:25.148 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (820 characters)
+18:13:25.160 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.167 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.174 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.180 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.187 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.194 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.201 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.207 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.213 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.219 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.226 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.232 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.239 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.380 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (439 characters)
+18:13:25.398 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.405 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.414 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.423 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.429 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.436 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.441 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.448 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.454 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.460 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.466 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.471 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.478 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.484 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.490 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.496 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.504 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.511 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.521 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.528 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.534 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.540 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.548 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.600 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:25.600 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+18:13:25.707 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.714 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.721 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.727 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.733 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.740 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.747 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.755 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.762 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.769 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.776 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.783 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.790 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.797 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.803 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.809 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.815 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.820 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.827 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.833 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.840 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:25.847 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:25.854 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:25.860 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:25.926 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:25.926 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="functionalProgressSharesTheActualTwentyFourCallContinuationEnvelope(String)[2]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="1.167">
+    <system-out><![CDATA[18:13:26.064 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:26.073 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-3329959443678935519/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:26.101 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:26.129 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:26.235 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentVersion] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:26.236 [main] INFO com.taxonomy.analysis.service.LlmGatewayRegistry -- LlmGatewayRegistry initialised with 7 gateways
+18:13:26.276 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1066 characters)
+18:13:26.283 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (272 characters)
+18:13:26.296 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.303 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.309 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.314 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.320 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.326 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.331 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.337 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.342 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.348 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:26.354 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (820 characters)
+18:13:26.366 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.373 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.380 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.386 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.392 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.400 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.407 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.414 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.420 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.427 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.433 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.440 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.447 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.550 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (263 characters)
+18:13:26.556 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (268 characters)
+18:13:26.573 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (439 characters)
+18:13:26.589 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.596 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.601 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.607 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.613 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.618 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.624 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.630 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.635 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.640 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.646 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.652 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.658 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.663 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.669 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.675 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.681 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.688 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.696 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.703 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.710 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.780 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:26.781 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+18:13:26.899 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.906 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.913 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.919 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.926 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.932 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.939 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.945 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.951 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.958 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.964 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.971 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:26.978 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:26.984 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:26.990 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:26.997 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.003 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.010 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.016 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.022 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.028 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.034 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.041 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.047 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.102 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:27.102 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="functionalProgressSharesTheActualTwentyFourCallContinuationEnvelope(String)[3]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="1.138">
+    <system-out><![CDATA[18:13:27.231 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:27.240 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-6503103112148910651/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:27.270 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:27.304 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:27.347 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentVersion] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:27.349 [main] INFO com.taxonomy.analysis.service.LlmGatewayRegistry -- LlmGatewayRegistry initialised with 7 gateways
+18:13:27.387 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (503 characters)
+18:13:27.394 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (224 characters)
+18:13:27.407 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.413 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.419 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.425 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.430 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.436 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.441 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.447 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.452 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.458 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (1201 characters)
+18:13:27.463 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (820 characters)
+18:13:27.475 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.481 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.487 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.493 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.499 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.505 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.511 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.518 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.525 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.531 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.537 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.543 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.549 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.720 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (439 characters)
+18:13:27.737 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.744 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.750 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.756 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.762 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.768 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.774 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.780 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.785 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.791 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.797 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.803 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.810 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.816 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.822 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.827 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.834 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.839 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.846 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.851 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:27.858 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:27.863 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:27.869 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:27.916 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:27.917 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+18:13:28.031 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:28.049 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:28.056 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:28.062 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:28.068 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:28.074 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:28.080 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:28.087 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:28.093 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:28.100 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:28.107 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:28.114 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:28.120 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:28.126 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:28.132 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:28.139 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:28.145 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:28.151 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:28.157 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:28.163 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:28.169 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (299 characters)
+18:13:28.175 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (470 characters)
+18:13:28.183 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (473 characters)
+18:13:28.189 [main] INFO com.taxonomy.analysis.service.OpenAiCompatibleGateway -- LLM Response [CUSTOM_OPENAI] received (298 characters)
+18:13:28.242 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:28.243 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="exhaustedTotalRefusesReadAndEnqueueUntilTheConfiguredLimitIsRaised" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.413">
+    <system-out><![CDATA[18:13:28.369 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:28.378 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-17487303286363345083/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:28.409 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:28.440 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:28.659 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:28.660 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="explicitContinuationAfterTheRunDeadlineReusesAnswersAndPreservesOpenQuestions" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.681">
+    <system-out><![CDATA[18:13:28.781 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:28.789 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-425066483671912285/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:28.814 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:28.901 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:29.320 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:29.320 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="historicalProjectAndJournalUseTheLedgerOrItsOriginalFallbackBeforeEnqueue(boolean)[1]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.535">
+    <system-out><![CDATA[18:13:29.465 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:29.474 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-3960349404640727304/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:29.505 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:29.535 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:29.872 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:29.873 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="historicalProjectAndJournalUseTheLedgerOrItsOriginalFallbackBeforeEnqueue(boolean)[2]" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.616">
+    <system-out><![CDATA[18:13:30.002 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:30.014 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-10163243743088195787/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:30.045 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:30.093 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:30.493 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:30.494 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="cancellationOfAnotherCopilotPassAlsoBlocksBudgetContinuation" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.636">
+    <system-out><![CDATA[18:13:30.618 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:30.627 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-4487216104972740880/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:30.652 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:30.681 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:31.089 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+  <testcase name="switchingToArtemisCannotSilentlyRunALocalContinuation" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.71">
+    <system-out><![CDATA[18:13:31.253 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:31.261 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-10270026123991635643/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:31.286 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:31.312 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:31.680 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:31.692 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-10270026123991635643/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:31.718 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:31.799 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="sourceCohortLimitAlsoRequiresAnExplicitActionEvenWithUnusedCallBudget" classname="com.taxonomy.portfolio.service.ProjectAnalysisBudgetContinuationTest" time="0.431">
+    <system-out><![CDATA[18:13:31.964 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+18:13:31.972 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:file:/tmp/junit-5276059197402675656/continuation]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 20
+18:13:31.997 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+18:13:32.022 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+18:13:32.273 [main] WARN org.hibernate.orm.core -- HHH000502: The [currentAnalysisSnapshot] property of the [com.taxonomy.portfolio.model.ProjectRequirement] entity was modified, but it won't be updated because the property is immutable.
+18:13:32.273 [main] WARN org.hibernate.orm.core -- HHH000502: The [snapshot] property of the [com.taxonomy.portfolio.model.RequirementAnalysisJobItem] entity was modified, but it won't be updated because the property is immutable.
+]]></system-out>
+  </testcase>
+</testsuite>

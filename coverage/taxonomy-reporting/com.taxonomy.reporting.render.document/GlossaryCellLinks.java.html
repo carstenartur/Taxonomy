@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GlossaryCellLinks.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">GlossaryCellLinks.java</span></div><h1>GlossaryCellLinks.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import org.apache.poi.common.usermodel.HyperlinkType;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellReference;
+import java.util.*;
+
+/** Resolve in-document jumps after streaming, using actual first rows even when large cells spill. */
+final class GlossaryCellLinks {
+<span class="fc" id="L10">    private record Key(String kind, String id) {}</span>
+<span class="fc" id="L11">    private record Jump(Hyperlink link, Key dest) {}</span>
+    private final Workbook workbook;
+    private final Set&lt;String&gt; nodeIds;
+<span class="fc" id="L14">    private final Map&lt;Key,String&gt; targets = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L15">    private final List&lt;Jump&gt; jumps = new ArrayList&lt;&gt;();</span>
+    private final CellStyle style;
+
+<span class="fc" id="L18">    GlossaryCellLinks(Workbook wb, Set&lt;String&gt; nodeIds) {</span>
+<span class="fc" id="L19">        workbook = wb;</span>
+<span class="fc" id="L20">        this.nodeIds = nodeIds;</span>
+<span class="fc" id="L21">        style = wb.createCellStyle();</span>
+<span class="fc" id="L22">        var font = wb.createFont();</span>
+<span class="fc" id="L23">        font.setColor(IndexedColors.DARK_TEAL.getIndex());</span>
+<span class="fc" id="L24">        font.setUnderline(Font.U_SINGLE);</span>
+<span class="fc" id="L25">        style.setFont(font);</span>
+<span class="fc" id="L26">        style.setWrapText(true);</span>
+<span class="fc" id="L27">        style.setVerticalAlignment(VerticalAlignment.TOP);</span>
+<span class="fc" id="L28">    }</span>
+
+    void record(Row row, Map&lt;String,Integer&gt; fields, List&lt;String&gt; cells) {
+<span class="fc" id="L31">        String kind = cells.get(fields.get(&quot;row_kind&quot;));</span>
+<span class="fc" id="L32">        int idColumn = fields.get(&quot;id&quot;);</span>
+<span class="fc" id="L33">        String id = cells.get(idColumn);</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        if (&quot;architecture_container&quot;.equals(kind)) kind = &quot;architecture_element&quot;;</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        if (!Set.of(&quot;architecture_element&quot;, &quot;architecture_relation&quot;, &quot;glossary_term&quot;, &quot;glossary_use&quot;, &quot;glossary_passage&quot;).contains(kind)) return;</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (!&quot;glossary_use&quot;.equals(kind))</span>
+<span class="fc" id="L37">            targets.put(new Key(kind, id), new CellReference(row.getSheet().getSheetName(), row.getRowNum(), idColumn, true, true).formatAsString());</span>
+<span class="pc bpc" id="L38" title="1 of 5 branches missed.">        switch (kind) {</span>
+            case &quot;architecture_element&quot; -&gt; {
+<span class="pc bpc" id="L40" title="2 of 4 branches missed.">                if (fields.containsKey(&quot;catalogue_term_id&quot;) &amp;&amp; !cells.get(fields.get(&quot;catalogue_term_id&quot;)).isEmpty())</span>
+<span class="fc" id="L41">                    jump(row.getCell(idColumn), &quot;glossary_term&quot;, id);</span>
+            }
+<span class="fc" id="L43">            case &quot;glossary_term&quot; -&gt; jump(row.getCell(idColumn), &quot;architecture_element&quot;, id);</span>
+            case &quot;glossary_use&quot; -&gt; {
+<span class="fc" id="L45">                jump(row.getCell(idColumn), &quot;glossary_term&quot;, id);</span>
+<span class="fc" id="L46">                int column = fields.get(&quot;related_id&quot;);</span>
+<span class="fc" id="L47">                jump(row.getCell(fields.get(&quot;related_label&quot;)), cells.get(fields.get(&quot;related_kind&quot;)), cells.get(column));</span>
+<span class="fc" id="L48">            }</span>
+            case &quot;architecture_relation&quot; -&gt; {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                for (String target : List.of(&quot;catalogue_from&quot;, &quot;catalogue_to&quot;)) {</span>
+<span class="fc" id="L51">                    int column = fields.get(target);</span>
+                    // The graph endpoint always exists, even when it has no glossary entry.
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">                    if (nodeIds.contains(cells.get(column))) jump(row.getCell(column), &quot;architecture_element&quot;, cells.get(column));</span>
+<span class="fc" id="L54">                }</span>
+<span class="fc" id="L55">            }</span>
+            default -&gt; { }
+        }
+<span class="fc" id="L58">    }</span>
+
+    private void jump(Cell cell, String kind, String id) {
+<span class="fc" id="L61">        var link = workbook.getCreationHelper().createHyperlink(HyperlinkType.DOCUMENT);</span>
+<span class="fc" id="L62">        cell.setHyperlink(link);</span>
+<span class="fc" id="L63">        cell.setCellStyle(style);</span>
+<span class="fc" id="L64">        jumps.add(new Jump(link, new Key(kind, id)));</span>
+<span class="fc" id="L65">    }</span>
+
+    void finish() {
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        for (var jump : jumps) {</span>
+<span class="fc" id="L69">            var address = targets.get(jump.dest());</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">            if (address == null) throw new IllegalArgumentException(&quot;Missing glossary navigation target &quot; + jump.dest());</span>
+<span class="fc" id="L71">            jump.link().setAddress(address);</span>
+<span class="fc" id="L72">        }</span>
+<span class="fc" id="L73">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

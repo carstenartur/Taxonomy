@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ProjectDataImportController.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.composition.architecture</a> &gt; <span class="el_source">ProjectDataImportController.java</span></div><h1>ProjectDataImportController.java</h1><pre class="source lang-java linenums">package com.taxonomy.composition.architecture;
+
+import com.taxonomy.dsl.export.ProjectDataSeed;
+import com.taxonomy.editor.ArchitectureCommandPort.Context;
+import com.taxonomy.editor.ArchitectureCommandPort.Metadata;
+import com.taxonomy.editor.ArchitectureEditorService;
+import com.taxonomy.workspace.service.ProjectCatalogueSeed;
+import io.swagger.v3.oas.annotations.Operation;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.*;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.List;
+
+import static com.taxonomy.composition.architecture.ArchitectureLifecycleService.*;
+
+@RestController
+@com.taxonomy.shared.features.ConditionalOnFeature(&quot;portfolio&quot;)
+@RequestMapping(&quot;/api/architecture/editor/project-data&quot;)
+public class ProjectDataImportController {
+    private final LifecycleHttpContext contexts;
+    private final ArchitectureLifecycleService lifecycle;
+    private final ArchitectureEditorService editor;
+    private final ProjectDataSeed datasets;
+    private final TransactionTemplate transaction;
+
+    public ProjectDataImportController(LifecycleHttpContext contexts, ArchitectureLifecycleService lifecycle,
+<span class="fc" id="L31">            ArchitectureEditorService editor, ProjectDataSeed datasets, PlatformTransactionManager transactions) {</span>
+<span class="fc" id="L32">        this.contexts = contexts;</span>
+<span class="fc" id="L33">        this.lifecycle = lifecycle;</span>
+<span class="fc" id="L34">        this.editor = editor;</span>
+<span class="fc" id="L35">        this.datasets = datasets;</span>
+<span class="fc" id="L36">        this.transaction = new TransactionTemplate(transactions);</span>
+<span class="fc" id="L37">    }</span>
+
+    public record Request(Context context, Metadata metadata, String provider, String datasetHash) {
+<span class="fc" id="L40">        public Request {</span>
+<span class="fc" id="L41">            java.util.Objects.requireNonNull(context);</span>
+<span class="fc" id="L42">            java.util.Objects.requireNonNull(metadata);</span>
+<span class="fc" id="L43">            ProjectCatalogueSeed.requireProvider(provider);</span>
+<span class="fc" id="L44">        }</span>
+    }
+<span class="fc" id="L46">    public record Preview(Context context, String datasetHash, int added, int existing) {}</span>
+
+    @PostMapping(&quot;/preview&quot;)
+    @Operation(summary=&quot;Preview additive import of an installed project dataset into the selected workspace&quot;,
+            description=&quot;Checks the selected workspace revision and reports new and existing organizational units. The dataset hash binds a subsequent import to the reviewed source.&quot;)
+    public ResponseEntity&lt;Preview&gt; preview(@RequestBody Request request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) throws IOException {
+<span class="fc" id="L53">        LifecycleHttpContext.requireRevision(request.context(), ifMatch, null);</span>
+<span class="fc" id="L54">        var context = contexts.resolveForRead();</span>
+<span class="fc" id="L55">        lifecycle.authorize(context, true);</span>
+<span class="fc" id="L56">        requireContext(context, request.context());</span>
+<span class="fc" id="L57">        var document = editor.read(context, null);</span>
+<span class="fc" id="L58">        requireStand(request.context(), document.context());</span>
+<span class="fc" id="L59">        var plan = datasets.planImport(document.dsl(), request.provider());</span>
+<span class="fc" id="L60">        return LifecycleHttpContext.response(document.context()).body(new Preview(document.context(), plan.datasetHash(),</span>
+<span class="fc" id="L61">                plan.added(), plan.existing()));</span>
+    }
+
+    @PostMapping(&quot;/import&quot;)
+    @Operation(summary=&quot;Import the reviewed dataset into this workspace and checkpoint its original identities&quot;,
+            description=&quot;Checks the workspace revision and dataset hash before adding new organizational units with their source identities. Existing units keep their local changes. An unchanged import returns the current revision.&quot;)
+    public ResponseEntity&lt;Publication&gt; apply(@RequestBody Request request,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) throws IOException {
+<span class="fc" id="L69">        LifecycleHttpContext.requireRevision(request.context(), ifMatch, null);</span>
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">        if (request.datasetHash() == null || !request.datasetHash().matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="nc" id="L71">            throw problem(&quot;PREVIEW_CHANGED&quot;, &quot;Preview the selected project dataset before importing it&quot;);</span>
+<span class="fc" id="L72">        var context = contexts.resolveForRead();</span>
+<span class="fc" id="L73">        lifecycle.authorize(context, true);</span>
+<span class="fc" id="L74">        requireContext(context, request.context());</span>
+<span class="fc" id="L75">        var checkpoint = checkpointMetadata(request.metadata());</span>
+<span class="fc" id="L76">        String intent = fingerprint(&quot;project-data-import-v1&quot;, request.context(), request.metadata(), request.provider(), request.datasetHash());</span>
+        // Provider code runs before the workspace transaction. A retry after a completed import
+        // reuses its journal receipt even if the plugin is no longer installed.
+<span class="fc" id="L79">        var observed = editor.read(context, null);</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        var plan = observed.context().equals(request.context()) ? datasets.planImport(observed.dsl(), request.provider()) : null;</span>
+<span class="pc bpc" id="L81" title="2 of 4 branches missed.">        if (plan != null &amp;&amp; !plan.datasetHash().equals(request.datasetHash()))</span>
+<span class="nc" id="L82">            throw problem(&quot;PREVIEW_CHANGED&quot;, &quot;The dataset changed since the preview&quot;);</span>
+        Context accepted;
+        try {
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">            if (plan != null &amp;&amp; plan.added() == 0) {</span>
+<span class="fc" id="L86">                var unchanged = transaction.execute(status -&gt; {</span>
+                    try {
+<span class="fc" id="L88">                        return editor.collaborationBoundary(context, current -&gt; {</span>
+<span class="fc" id="L89">                            requireStand(request.context(), current.context());</span>
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">                            if (!&quot;READY&quot;.equals(current.projectionState()) || !current.dsl().equals(observed.dsl()))</span>
+<span class="nc" id="L91">                                throw problem(&quot;VERSION_CHANGED&quot;, &quot;The workspace changed since the preview&quot;);</span>
+<span class="fc" id="L92">                            return new Publication(current.context(), &quot;UNCHANGED&quot;, null, null, null);</span>
+                        });
+<span class="nc" id="L94">                    } catch (IOException failure) { throw new UncheckedIOException(failure); }</span>
+                });
+<span class="fc" id="L96">                return LifecycleHttpContext.response(unchanged.context()).body(unchanged);</span>
+            }
+<span class="fc" id="L98">            accepted = transaction.execute(status -&gt; {</span>
+                try {
+<span class="fc" id="L100">                    return editor.acceptIntegration(context, request.context(), request.metadata(), intent, List.of(), source -&gt; {</span>
+<span class="pc bpc" id="L101" title="2 of 4 branches missed.">                        if (plan == null || !source.equals(observed.dsl()))</span>
+<span class="nc" id="L102">                            throw problem(&quot;VERSION_CHANGED&quot;, &quot;The workspace changed since the preview&quot;);</span>
+<span class="fc" id="L103">                        return plan.source();</span>
+                    }, checkpoint);
+<span class="nc" id="L105">                } catch (IOException failure) { throw new UncheckedIOException(failure); }</span>
+            });
+<span class="pc" id="L107">        } catch (UncheckedIOException failure) { throw failure.getCause(); }</span>
+<span class="fc" id="L108">        var result = lifecycle.finish(context, accepted, checkpoint);</span>
+<span class="fc" id="L109">        return LifecycleHttpContext.response(result.context()).body(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

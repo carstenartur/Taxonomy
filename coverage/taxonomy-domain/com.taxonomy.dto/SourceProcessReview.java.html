@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SourceProcessReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">SourceProcessReview.java</span></div><h1>SourceProcessReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.text.BreakIterator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** A reading of explicit source clauses, independent of the catalogue and any design evidence. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L13">public record SourceProcessReview(String sourceSha256, List&lt;Clause&gt; clauses, int unexaminedSentences) {</span>
+    /** Absolute UTF-16 offsets into the same source revision, end exclusive. */
+<span class="fc" id="L15">    public record Range(int start, int end) {</span>
+<span class="fc" id="L16">        public String text(String original) { return original.substring(start, end); }</span>
+    }
+<span class="fc" id="L18">    public record Transfer(Range sender, Range verb, Range recipient, Range object) { }</span>
+<span class="fc" id="L19">    public enum Kind { TRANSFER, CONDITION, OTHERWISE }</span>
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L21">    public record Clause(Kind kind, Range span, Range condition, Range action, Integer alternativeTo, Transfer transfer) { }</span>
+
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    private static final String CONDITION_WORDS = &quot;wenn|falls|sofern|sobald|im Falle|if|when|unless|once|in case of&quot;;
+    private static final String OTHERWISE_WORDS = &quot;andernfalls|sonst|otherwise&quot;;
+<span class="fc" id="L26">    private static final Pattern CONDITIONAL = Pattern.compile(&quot;^(?:&quot; + CONDITION_WORDS + &quot;)\\b&quot;, FLAGS);</span>
+    // &quot;Bei der Eingangsstelle&quot; names a place. Only an explicit quantity threshold identifies this kind of decision.
+<span class="fc" id="L28">    private static final Pattern QUANTIFIED = Pattern.compile(</span>
+            &quot;^(?iu:bei)\\s+(?:(?iu:einem|einer|dem|der)\\s+\\p{Lu}[\\p{L}-]+\\s+(?:(?iu:von)\\s+)?)?&quot;
+                    + &quot;(?iu:mehr als|weniger als|mindestens|höchstens|genau|unter|über)\\s+&quot;
+                    + &quot;(?:[+−-]?\\d|(?iu:ein(?:s|e[nmrs]?)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\\b)&quot;);
+<span class="fc" id="L32">    private static final Pattern INVERSION = Pattern.compile(</span>
+            &quot;^(?:ist|sind|liegt|liegen|fehlt|fehlen|stimmt|stimmen|erreicht|überschreitet|unterschreitet)\\b&quot;, FLAGS);
+<span class="fc" id="L34">    private static final Pattern OTHERWISE = Pattern.compile(&quot;^(&quot; + OTHERWISE_WORDS + &quot;)\\b(,)?\\s*&quot;, FLAGS);</span>
+<span class="fc" id="L35">    private static final Pattern ENGLISH_SUBJECT = Pattern.compile(&quot;^(?:the|a|an|he|she|it|they|we|you|this|that)\\b&quot;, FLAGS);</span>
+<span class="fc" id="L36">    private static final Pattern EMBEDDED = Pattern.compile(&quot;\\b(?:&quot; + CONDITION_WORDS + &quot;|&quot; + OTHERWISE_WORDS + &quot;)\\b&quot;, FLAGS);</span>
+    private static final String DE_NOUN = &quot;\\p{Lu}[\\p{L}-]*&quot;;
+    private static final String DE_ACTOR = &quot;(?&lt;sender&gt;(?i:der|die|das) &quot; + DE_NOUN + &quot;)&quot;;
+    private static final String DE_VERB = &quot;(?&lt;verb&gt;(?i:sendet|schickt|übergibt|übermittelt|liefert|meldet))&quot;;
+    private static final String DE_REST = &quot; (?&lt;recipient&gt;(?i:dem|der) &quot; + DE_NOUN
+            + &quot;) (?&lt;object&gt;(?i:den|die|das|einen|eine|ein) &quot; + DE_NOUN + &quot;)[.!]?&quot;;
+    private static final String DE_ADDRESSED = &quot; (?&lt;object&gt;(?i:den|die|das|einen|eine|ein) &quot; + DE_NOUN
+            + &quot;) (?i:an) (?&lt;recipient&gt;(?i:den|die|das) &quot; + DE_NOUN + &quot;)[.!]?&quot;;
+<span class="fc" id="L44">    private static final Pattern GERMAN_ADDRESSED = Pattern.compile(DE_ACTOR + &quot; &quot; + DE_VERB + DE_ADDRESSED);</span>
+<span class="fc" id="L45">    private static final Pattern INVERTED_ADDRESSED = Pattern.compile(DE_VERB + &quot; &quot; + DE_ACTOR + DE_ADDRESSED);</span>
+<span class="fc" id="L46">    private static final Pattern GERMAN = Pattern.compile(DE_ACTOR + &quot; &quot; + DE_VERB + DE_REST);</span>
+<span class="fc" id="L47">    private static final Pattern INVERTED_GERMAN = Pattern.compile(DE_VERB + &quot; &quot; + DE_ACTOR + DE_REST);</span>
+<span class="fc" id="L48">    private static final Pattern ENGLISH = Pattern.compile(</span>
+            &quot;(?&lt;sender&gt;the [\\p{L}-]+) (?&lt;verb&gt;sends|delivers|forwards|submits|returns|hands) &quot;
+                    + &quot;(?&lt;object&gt;(?:the|a|an) [\\p{L}-]+) to (?&lt;recipient&gt;the [\\p{L}-]+)[.!]?&quot;, FLAGS);
+
+    /** Coordinates and their original text share the same register and are kept together only during rendering. */
+<span class="fc" id="L53">    public record Reading(String original, SourceProcessReview review) { }</span>
+
+    public static Reading read(RequirementEvidenceRegister register) {
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">        if (register.version() &lt; 7 || register.passages().isEmpty()) return null;</span>
+<span class="fc" id="L57">        var original = register.sourceText();</span>
+<span class="fc" id="L58">        var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);</span>
+<span class="fc" id="L59">        sentences.setText(original);</span>
+<span class="fc" id="L60">        var clauses = new ArrayList&lt;Clause&gt;();</span>
+<span class="fc" id="L61">        Clause previous = null;</span>
+<span class="fc" id="L62">        int unexamined = 0;</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {</span>
+<span class="fc bfc" id="L64" title="All 4 branches covered.">            if (clauses.size() &gt;= 128 || end - start &gt; 4096) {</span>
+<span class="fc" id="L65">                unexamined++;</span>
+<span class="fc" id="L66">                previous = null;</span>
+<span class="fc" id="L67">                continue;</span>
+            }
+<span class="fc" id="L69">            var sentence = trim(original, start, end);</span>
+<span class="fc" id="L70">            var clause = read(original, sentence, previous);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            if (clause != null) clauses.add(clause);</span>
+<span class="fc" id="L72">            previous = clause; // An intervening sentence breaks the link, even when it contains no recognised wording.</span>
+        }
+<span class="pc bpc" id="L74" title="1 of 4 branches missed.">        return clauses.isEmpty() &amp;&amp; unexamined == 0 ? null</span>
+<span class="fc" id="L75">                : new Reading(original, new SourceProcessReview(register.sourceSha256(), List.copyOf(clauses), unexamined));</span>
+    }
+
+    private static Clause read(String original, Range sentence, Clause previous) {
+<span class="fc" id="L79">        String text = sentence.text(original);</span>
+<span class="pc bpc" id="L80" title="1 of 6 branches missed.">        if (text.isEmpty() || text.endsWith(&quot;?&quot;) || DeferredDesignChoice.matches(text)) return null;</span>
+<span class="fc" id="L81">        var otherwise = OTHERWISE.matcher(text);</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (otherwise.find()) {</span>
+<span class="fc" id="L83">            var action = trim(original, sentence.start() + otherwise.end(), sentence.end());</span>
+<span class="fc" id="L84">            boolean nested = EMBEDDED.matcher(text).region(otherwise.end(), text.length()).find();</span>
+<span class="pc bpc" id="L85" title="1 of 6 branches missed.">            if (!nested &amp;&amp; &quot;otherwise&quot;.equalsIgnoreCase(otherwise.group(1)) &amp;&amp; otherwise.group(2) == null</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">                    &amp;&amp; !ENGLISH_SUBJECT.matcher(action.text(original)).find()) return null;</span>
+<span class="fc bfc" id="L87" title="All 8 branches covered.">            Integer preceding = !nested &amp;&amp; previous != null &amp;&amp; previous.kind() == Kind.CONDITION &amp;&amp; previous.action() != null</span>
+<span class="fc" id="L88">                    ? previous.span().start() : null;</span>
+<span class="fc" id="L89">            return new Clause(Kind.OTHERWISE, sentence, null, action, preceding, transfer(original, action));</span>
+        }
+<span class="fc" id="L91">        int comma = text.indexOf(',');</span>
+<span class="fc bfc" id="L92" title="All 8 branches covered.">        if (CONDITIONAL.matcher(text).find() || QUANTIFIED.matcher(text).find() || comma &gt; 0 &amp;&amp; INVERSION.matcher(text).find()) {</span>
+            // Multiple delimiters, nested conditions, and unsigned nominal conditions need human interpretation.
+<span class="pc bpc" id="L94" title="1 of 6 branches missed.">            if (comma &lt;= 0 || comma != text.lastIndexOf(',') || text.indexOf(';') &gt;= 0</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">                    || EMBEDDED.matcher(text).region(1, text.length()).find())</span>
+<span class="fc" id="L96">                return new Clause(Kind.CONDITION, sentence, null, null, null, null);</span>
+<span class="fc" id="L97">            var guard = trim(original, sentence.start(), sentence.start() + comma);</span>
+<span class="fc" id="L98">            var action = trim(original, sentence.start() + comma + 1, sentence.end());</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">            if (action.start() == action.end()) return new Clause(Kind.CONDITION, sentence, null, null, null, null);</span>
+<span class="fc" id="L100">            return new Clause(Kind.CONDITION, sentence, guard, action, null, transfer(original, action));</span>
+        }
+<span class="fc" id="L102">        var handoff = transfer(original, sentence);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        return handoff == null ? null : new Clause(Kind.TRANSFER, sentence, null, sentence, null, handoff);</span>
+    }
+
+    private static Transfer transfer(String original, Range action) {
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (var pattern : List.of(GERMAN, INVERTED_GERMAN, GERMAN_ADDRESSED, INVERTED_ADDRESSED, ENGLISH)) {</span>
+<span class="fc" id="L108">            var candidate = pattern.matcher(original).region(action.start(), action.end());</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            if (candidate.matches()) return new Transfer(group(candidate, &quot;sender&quot;), group(candidate, &quot;verb&quot;),</span>
+<span class="fc" id="L110">                    group(candidate, &quot;recipient&quot;), group(candidate, &quot;object&quot;));</span>
+<span class="fc" id="L111">        }</span>
+<span class="fc" id="L112">        return null;</span>
+    }
+
+<span class="fc" id="L115">    private static Range group(Matcher matcher, String name) { return new Range(matcher.start(name), matcher.end(name)); }</span>
+
+    private static Range trim(String original, int start, int end) {
+<span class="pc bpc" id="L118" title="1 of 4 branches missed.">        while (start &lt; end &amp;&amp; Character.isWhitespace(original.charAt(start))) start++;</span>
+<span class="pc bpc" id="L119" title="1 of 4 branches missed.">        while (end &gt; start &amp;&amp; Character.isWhitespace(original.charAt(end - 1))) end--;</span>
+<span class="fc" id="L120">        return new Range(start, end);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

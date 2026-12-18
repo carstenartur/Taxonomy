@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureViewContext.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.pipeline</a> &gt; <span class="el_source">ArchitectureViewContext.java</span></div><h1>ArchitectureViewContext.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.pipeline;
+
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.api.TaxonomyNodeLookup;
+import com.taxonomy.catalog.service.PropagationResult;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.RelationHypothesisDto;
+import com.taxonomy.dto.RequirementAnchor;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.dto.RequirementElementView;
+import com.taxonomy.dto.RequirementRelationshipView;
+import com.taxonomy.relations.service.AdmittedRelationRules;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Carries all intermediate state through each step of the
+ * {@link ArchitectureViewPipeline}.
+ *
+ * &lt;p&gt;Created once per {@code build()} invocation and mutated in place by each
+ * pipeline step. Only the final {@link #getView()} result is returned to the caller.
+ */
+public class ArchitectureViewContext {
+
+    // --- Inputs (immutable after construction) -------------------------
+
+    private final Map&lt;String, Double&gt; scores;
+    private final String businessText;
+    private final int maxArchitectureNodes;
+
+    /**
+     * May be {@code null} when no provisional relations are provided.
+     * Steps may augment (never replace) this list.
+     */
+    private List&lt;RelationHypothesisDto&gt; provisionalRelations;
+
+    // --- Pipeline state (built up step by step) ------------------------
+
+<span class="fc" id="L44">    private List&lt;RequirementAnchor&gt; anchors = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L45">    private Map&lt;String, Double&gt; anchorRelevances = new LinkedHashMap&lt;&gt;();</span>
+    private PropagationResult propagation;
+<span class="fc" id="L47">    private final Map&lt;String, String&gt; pathCache = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L48">    private final Map&lt;String, Optional&lt;TaxonomyNode&gt;&gt; catalogueNodes = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L49">    private List&lt;RequirementElementView&gt; elements = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L50">    private List&lt;RequirementRelationshipView&gt; relationships = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L51">    private boolean usedProvisional = false;</span>
+    private boolean reportedRelationOmission;
+
+    // --- Output --------------------------------------------------------
+
+<span class="fc" id="L56">    private final RequirementArchitectureView view = new RequirementArchitectureView();</span>
+
+    // --- Construction --------------------------------------------------
+
+    public ArchitectureViewContext(Map&lt;String, Double&gt; scores,
+                                   String businessText,
+                                   int maxArchitectureNodes,
+<span class="fc" id="L63">                                   List&lt;RelationHypothesisDto&gt; provisionalRelations) {</span>
+<span class="fc" id="L64">        this.scores = scores;</span>
+<span class="fc" id="L65">        this.businessText = businessText;</span>
+<span class="fc" id="L66">        this.maxArchitectureNodes = maxArchitectureNodes;</span>
+<span class="fc" id="L67">        this.provisionalRelations = provisionalRelations;</span>
+<span class="fc" id="L68">    }</span>
+
+    // --- Utility -------------------------------------------------------
+
+    /**
+     * Builds (and caches) a hierarchy-path string for the given node code,
+     * e.g. {@code &quot;CP &gt; CP-1000 &gt; CP-1023&quot;}, using the real taxonomy parent chain.
+     *
+     * @param nodeCode        taxonomy node code to resolve
+     * @param taxonomyService service used to look up the path-to-root
+     * @return the path string, or the code itself when no path is found
+     */
+    public String buildHierarchyPath(String nodeCode, TaxonomyService taxonomyService) {
+<span class="fc" id="L81">        return pathCache.computeIfAbsent(nodeCode, code -&gt; {</span>
+<span class="fc" id="L82">            List&lt;TaxonomyNode&gt; path = taxonomyService.getPathToRoot(code);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            if (path.isEmpty()) {</span>
+<span class="fc" id="L84">                return code;</span>
+            }
+<span class="fc" id="L86">            StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            for (int i = 0; i &lt; path.size(); i++) {</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                if (i &gt; 0) sb.append(&quot; &gt; &quot;);</span>
+<span class="fc" id="L89">                sb.append(path.get(i).getCode());</span>
+            }
+<span class="fc" id="L91">            return sb.toString();</span>
+        });
+    }
+
+    Optional&lt;TaxonomyNode&gt; catalogueNode(String id, TaxonomyNodeLookup lookup) {
+<span class="fc" id="L96">        return catalogueNodes.computeIfAbsent(id, code -&gt; AdmittedRelationRules.catalogueNode(code, lookup));</span>
+    }
+
+    boolean hasRelationRestrictions() {
+<span class="fc" id="L100">        return AdmittedRelationRules.restrictsArchitecture();</span>
+    }
+
+    Map&lt;String, String&gt; elementRoots() {
+<span class="fc" id="L104">        Map&lt;String, String&gt; roots = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        for (RequirementElementView element : elements) {</span>
+<span class="fc" id="L106">            roots.put(element.getNodeCode(), element.getTaxonomySheet());</span>
+<span class="fc" id="L107">        }</span>
+<span class="fc" id="L108">        return roots;</span>
+    }
+
+    boolean admitsRelation(String sourceId, String sourceRoot, String type, String targetId, String targetRoot) {
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (AdmittedRelationRules.allowsArchitectureRelation(sourceId, sourceRoot, type, targetId, targetRoot)) return true;</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (!reportedRelationOmission) {</span>
+<span class="fc" id="L114">            view.getNotes().add(&quot;RELATION_PROFILE: omitted a relationship outside the binding architecture rules: &quot;</span>
+                    + sourceId + &quot; — &quot; + type + &quot; → &quot; + targetId + &quot;.&quot;);
+<span class="fc" id="L116">            reportedRelationOmission = true;</span>
+        }
+<span class="fc" id="L118">        return false;</span>
+    }
+
+    boolean hasOmittedProfileRelation() {
+<span class="fc" id="L122">        return reportedRelationOmission;</span>
+    }
+
+    // --- Getters / setters ---------------------------------------------
+
+<span class="fc" id="L127">    public Map&lt;String, Double&gt; getScores() { return scores; }</span>
+
+<span class="fc" id="L129">    public String getBusinessText() { return businessText; }</span>
+
+<span class="fc" id="L131">    public int getMaxArchitectureNodes() { return maxArchitectureNodes; }</span>
+
+<span class="fc" id="L133">    public List&lt;RelationHypothesisDto&gt; getProvisionalRelations() { return provisionalRelations; }</span>
+
+    public void setProvisionalRelations(List&lt;RelationHypothesisDto&gt; provisionalRelations) {
+<span class="nc" id="L136">        this.provisionalRelations = provisionalRelations;</span>
+<span class="nc" id="L137">    }</span>
+
+<span class="fc" id="L139">    public List&lt;RequirementAnchor&gt; getAnchors() { return anchors; }</span>
+
+<span class="fc" id="L141">    public void setAnchors(List&lt;RequirementAnchor&gt; anchors) { this.anchors = anchors; }</span>
+
+<span class="nc" id="L143">    public Map&lt;String, Double&gt; getAnchorRelevances() { return anchorRelevances; }</span>
+
+    public void setAnchorRelevances(Map&lt;String, Double&gt; anchorRelevances) {
+<span class="fc" id="L146">        this.anchorRelevances = anchorRelevances;</span>
+<span class="fc" id="L147">    }</span>
+
+<span class="fc" id="L149">    public PropagationResult getPropagation() { return propagation; }</span>
+
+<span class="fc" id="L151">    public void setPropagation(PropagationResult propagation) { this.propagation = propagation; }</span>
+
+<span class="nc" id="L153">    public Map&lt;String, String&gt; getPathCache() { return pathCache; }</span>
+
+<span class="fc" id="L155">    public List&lt;RequirementElementView&gt; getElements() { return elements; }</span>
+
+<span class="fc" id="L157">    public void setElements(List&lt;RequirementElementView&gt; elements) { this.elements = elements; }</span>
+
+<span class="fc" id="L159">    public List&lt;RequirementRelationshipView&gt; getRelationships() { return relationships; }</span>
+
+    public void setRelationships(List&lt;RequirementRelationshipView&gt; relationships) {
+<span class="fc" id="L162">        this.relationships = relationships;</span>
+<span class="fc" id="L163">    }</span>
+
+<span class="fc" id="L165">    public boolean isUsedProvisional() { return usedProvisional; }</span>
+
+<span class="fc" id="L167">    public void setUsedProvisional(boolean usedProvisional) { this.usedProvisional = usedProvisional; }</span>
+
+<span class="fc" id="L169">    public RequirementArchitectureView getView() { return view; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

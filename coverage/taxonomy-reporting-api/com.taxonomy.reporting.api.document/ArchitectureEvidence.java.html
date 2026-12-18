@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureEvidence.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting-api</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.api.document</a> &gt; <span class="el_source">ArchitectureEvidence.java</span></div><h1>ArchitectureEvidence.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.api.document;
+
+import com.taxonomy.diagram.*;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/** Integrity rules for the graph and scene carried by a frozen report. No layout or live reads. */
+public final class ArchitectureEvidence {
+    private ArchitectureEvidence() {}
+
+    public static void validateEvidence(DiagramModel model, DiagramScene scene) {
+<span class="fc" id="L12">        validateEvidence(model, scene, false);</span>
+<span class="fc" id="L13">    }</span>
+
+    /** A source-bound functional design may accompany a genuinely empty catalogue graph. */
+    public static void validateEvidence(DiagramModel model, DiagramScene scene, boolean allowEmpty) {
+<span class="pc bpc" id="L17" title="2 of 4 branches missed.">        if (model == null</span>
+                || scene == null
+<span class="pc bpc" id="L19" title="1 of 4 branches missed.">                || model.nodes() == null</span>
+<span class="pc bpc" id="L20" title="1 of 2 branches missed.">                || !allowEmpty &amp;&amp; model.nodes().isEmpty()</span>
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">                || model.edges() == null)</span>
+<span class="nc" id="L22">            throw new IllegalArgumentException(&quot;Missing frozen architecture graph&quot;);</span>
+<span class="fc" id="L23">        var nodeIds = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L24">        var edgeIds = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        for (var node : model.nodes())</span>
+<span class="pc bpc" id="L26" title="3 of 6 branches missed.">            if (node.id() == null || node.id().isBlank() || !nodeIds.add(node.id()))</span>
+<span class="nc" id="L27">                throw new IllegalArgumentException(&quot;Invalid architecture node ID&quot;);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        for (var edge : model.edges()) {</span>
+<span class="pc bpc" id="L29" title="3 of 6 branches missed.">            if (edge.id() == null || edge.id().isBlank() || !edgeIds.add(edge.id()))</span>
+<span class="nc" id="L30">                throw new IllegalArgumentException(&quot;Invalid architecture relation ID&quot;);</span>
+<span class="pc bpc" id="L31" title="1 of 4 branches missed.">            if (!nodeIds.contains(edge.sourceId()) || !nodeIds.contains(edge.targetId()))</span>
+<span class="fc" id="L32">                throw new IllegalArgumentException(</span>
+<span class="fc" id="L33">                        &quot;Missing architecture relation endpoint: &quot; + edge.id());</span>
+<span class="fc" id="L34">        }</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        if (scene.nodes().size() != nodeIds.size()</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">                || scene.edges().size() != edgeIds.size()</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">                || !nodeIds.equals(</span>
+<span class="fc" id="L38">                        scene.nodes().stream()</span>
+<span class="fc" id="L39">                                .map(DiagramSceneNode::id)</span>
+<span class="fc" id="L40">                                .collect(Collectors.toSet()))</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">                || !edgeIds.equals(</span>
+<span class="fc" id="L42">                        scene.edges().stream()</span>
+<span class="fc" id="L43">                                .map(DiagramSceneEdge::id)</span>
+<span class="fc" id="L44">                                .collect(Collectors.toSet())))</span>
+<span class="nc" id="L45">            throw new IllegalArgumentException(&quot;Incomplete frozen architecture scene&quot;);</span>
+<span class="fc" id="L46">        Map&lt;String, DiagramNode&gt; canonical =</span>
+<span class="fc" id="L47">                model.nodes().stream().collect(Collectors.toMap(DiagramNode::id, n -&gt; n));</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (var n : scene.nodes())</span>
+<span class="fc" id="L49">            if (!new DiagramNode(</span>
+<span class="fc" id="L50">                            n.id(),</span>
+<span class="fc" id="L51">                            n.label(),</span>
+<span class="fc" id="L52">                            n.type(),</span>
+<span class="fc" id="L53">                            n.relevance(),</span>
+<span class="fc" id="L54">                            n.anchor(),</span>
+<span class="fc" id="L55">                            n.layer(),</span>
+<span class="fc" id="L56">                            n.depth(),</span>
+<span class="fc" id="L57">                            n.selectedForImpact(),</span>
+<span class="fc" id="L58">                            n.parentId(),</span>
+<span class="fc" id="L59">                            n.container(),</span>
+<span class="fc" id="L60">                            n.responsibility(),</span>
+<span class="fc" id="L61">                            n.missingMeasurements(), n.catalogueUuid(), n.catalogueOrigin(), n.catalogueTerm(), n.fragmentProposal())</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                    .equals(canonical.get(n.id())))</span>
+<span class="fc" id="L63">                throw new IllegalArgumentException(</span>
+<span class="fc" id="L64">                        &quot;Contradictory architecture scene node &quot; + n.id());</span>
+<span class="fc" id="L65">        Map&lt;String, DiagramEdge&gt; edges =</span>
+<span class="fc" id="L66">                model.edges().stream().collect(Collectors.toMap(DiagramEdge::id, e -&gt; e));</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (var e : scene.edges())</span>
+<span class="fc" id="L68">            if (!new DiagramEdge(</span>
+<span class="fc" id="L69">                            e.id(),</span>
+<span class="fc" id="L70">                            e.sourceId(),</span>
+<span class="fc" id="L71">                            e.targetId(),</span>
+<span class="fc" id="L72">                            e.relationType(),</span>
+<span class="fc" id="L73">                            e.relevance(),</span>
+<span class="fc" id="L74">                            e.relationCategory(), e.metadata())</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                    .equals(edges.get(e.id())))</span>
+<span class="fc" id="L76">                throw new IllegalArgumentException(</span>
+<span class="fc" id="L77">                        &quot;Contradictory architecture scene relation &quot; + e.id());</span>
+<span class="fc" id="L78">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

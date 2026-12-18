@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DiscoveryContextTable.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">DiscoveryContextTable.java</span></div><h1>DiscoveryContextTable.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+/** Lossless, request-local encoding. Never changes domain objects or removes unique context. */
+final class DiscoveryContextTable {
+    private DiscoveryContextTable() {}
+
+    static List&lt;JsonNode&gt; nodeQuestionLists(ObjectNode data) {
+<span class="fc" id="L17">        var lists = new ArrayList&lt;JsonNode&gt;();</span>
+<span class="fc" id="L18">        lists.add(data.path(&quot;openDecisions&quot;));</span>
+<span class="fc" id="L19">        data.path(&quot;children&quot;).forEach(child -&gt; lists.add(child.path(&quot;questionProposals&quot;)));</span>
+<span class="fc" id="L20">        data.path(&quot;inheritedDecisionContext&quot;).forEach(history -&gt; lists.add(history.path(&quot;questions&quot;)));</span>
+<span class="fc" id="L21">        return lists;</span>
+    }
+
+    static List&lt;ObjectNode&gt; discoveries(List&lt;JsonNode&gt; questionLists) {
+<span class="fc" id="L25">        var discoveries = new ArrayList&lt;ObjectNode&gt;();</span>
+<span class="fc" id="L26">        questionLists.forEach(questions -&gt; questions.forEach(question -&gt; {</span>
+<span class="fc" id="L27">            collect(question.path(&quot;discoveries&quot;), discoveries);</span>
+<span class="fc" id="L28">            question.path(&quot;origins&quot;).forEach(origin -&gt; collect(origin.path(&quot;discoveries&quot;), discoveries));</span>
+<span class="fc" id="L29">        }));</span>
+<span class="fc" id="L30">        return discoveries;</span>
+    }
+
+    static boolean encode(ObjectMapper json, ObjectNode data, List&lt;JsonNode&gt; questionLists) {
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (data.has(&quot;discoveryContextTable&quot;)) return false;</span>
+<span class="fc" id="L35">        var discoveries = discoveries(questionLists);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (discoveries.stream().anyMatch(discovery -&gt; discovery.has(&quot;contextRef&quot;))) return false;</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        discoveries.removeIf(discovery -&gt; !discovery.path(&quot;context&quot;).isString());</span>
+<span class="fc" id="L38">        var counts = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc" id="L39">        discoveries.forEach(d -&gt; counts.merge(d.path(&quot;context&quot;).asText(), 1, Integer::sum));</span>
+<span class="fc" id="L40">        var table = json.createObjectNode();</span>
+<span class="fc" id="L41">        var references = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        for (var discovery : discoveries) {</span>
+<span class="fc" id="L43">            String context = discovery.path(&quot;context&quot;).asText();</span>
+            // Short strings cost less inline than a reference plus table entry.
+<span class="fc bfc" id="L45" title="All 4 branches covered.">            if (context.length() &lt;= 128 || counts.get(context) &lt; 2) continue;</span>
+<span class="fc" id="L46">            String key = references.computeIfAbsent(context, ignored -&gt; &quot;context-&quot; + (references.size() + 1));</span>
+<span class="fc" id="L47">            table.put(key, context);</span>
+<span class="fc" id="L48">            discovery.remove(&quot;context&quot;);</span>
+<span class="fc" id="L49">            discovery.put(&quot;contextRef&quot;, key);</span>
+<span class="fc" id="L50">        }</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if (table.isEmpty()) return false;</span>
+<span class="fc" id="L52">        data.set(&quot;discoveryContextTable&quot;, table);</span>
+<span class="fc" id="L53">        return true;</span>
+    }
+
+    /** Select encoding including its instruction overhead under every prompt-budget measure. */
+    static boolean improvesBudget(String encoded, String inline, String instruction) {
+<span class="fc" id="L58">        String complete = instruction + encoded;</span>
+<span class="fc" id="L59">        long encodedCharacters = complete.codePointCount(0, complete.length());</span>
+<span class="fc" id="L60">        long inlineCharacters = inline.codePointCount(0, inline.length());</span>
+<span class="fc" id="L61">        long encodedBytes = complete.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;</span>
+<span class="fc" id="L62">        long inlineBytes = inline.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;</span>
+<span class="pc bpc" id="L63" title="4 of 8 branches missed.">        return encodedCharacters &lt;= inlineCharacters &amp;&amp; encodedBytes &lt;= inlineBytes</span>
+                &amp;&amp; (encodedCharacters &lt; inlineCharacters || encodedBytes &lt; inlineBytes);
+    }
+
+    private static void collect(JsonNode discoveries, List&lt;ObjectNode&gt; target) {
+<span class="fc" id="L68">        discoveries.forEach(discovery -&gt; {</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">            if (discovery instanceof ObjectNode object) target.add(object);</span>
+<span class="fc" id="L70">        });</span>
+<span class="fc" id="L71">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

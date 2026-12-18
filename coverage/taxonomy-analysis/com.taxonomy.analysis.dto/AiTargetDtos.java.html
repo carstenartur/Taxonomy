@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AiTargetDtos.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.dto</a> &gt; <span class="el_source">AiTargetDtos.java</span></div><h1>AiTargetDtos.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.dto;
+
+import java.util.List;
+import java.util.regex.Pattern;
+
+/** Public, credential-free descriptions of AI targets that Taxonomy can address. */
+public final class AiTargetDtos {
+
+    private AiTargetDtos() {
+    }
+
+<span class="fc" id="L12">    public enum AiTargetMode {</span>
+<span class="fc" id="L13">        REMOTE,</span>
+<span class="fc" id="L14">        LOCAL,</span>
+<span class="fc" id="L15">        MOCK,</span>
+<span class="fc" id="L16">        REPLAY</span>
+    }
+
+<span class="fc" id="L19">    public enum AiTargetHealth {</span>
+<span class="fc" id="L20">        READY,</span>
+<span class="fc" id="L21">        UNAVAILABLE</span>
+    }
+
+    /** Conservative input limits applied before provider dispatch. */
+<span class="fc" id="L25">    public record PromptBudget(</span>
+            int maxInputCharacters,
+            int maxInputBytes,
+            int estimatedMaxInputTokens) {
+    }
+
+    /**
+     * Stable, non-secret identity of one configured model endpoint.
+     *
+     * &lt;p&gt;The configuration fingerprint identifies endpoint/model/budget changes
+     * without exposing credentials or the custom endpoint URL.&lt;/p&gt;
+     */
+<span class="fc" id="L37">    public record AiTargetDescriptor(</span>
+            String targetId,
+            String displayName,
+            String provider,
+            String model,
+            AiTargetMode mode,
+            AiTargetHealth health,
+            boolean available,
+            boolean providerStreamingSupported,
+            boolean providerCancellationSupported,
+            PromptBudget promptBudget,
+            String configurationFingerprint,
+            String unavailableReason) {
+        // Public model identifiers can contain an owner namespace and a tag.
+        // Require ordinary name segments so URLs, absolute paths and traversal are omitted.
+        private static final String MODEL_SEGMENT = &quot;[A-Za-z0-9][A-Za-z0-9._-]*&quot;;
+<span class="fc" id="L53">        private static final Pattern MODEL_ID = Pattern.compile(</span>
+                &quot;(?:&quot; + MODEL_SEGMENT + &quot;/)?&quot; + MODEL_SEGMENT + &quot;(?::&quot; + MODEL_SEGMENT + &quot;)?&quot;);
+
+        /** Public alias suitable for display and immutable handoff records. */
+        public String publicModelId() {
+<span class="fc bfc" id="L58" title="All 4 branches covered.">            return model != null &amp;&amp; model.length() &lt;= 128 &amp;&amp; !&quot;unspecified&quot;.equals(model)</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">                    &amp;&amp; MODEL_ID.matcher(model).matches() ? model : null;</span>
+        }
+    }
+
+<span class="fc" id="L63">    public record AiTargetCatalogView(</span>
+            AiTargetDescriptor activeTarget,
+            List&lt;AiTargetDescriptor&gt; targets) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

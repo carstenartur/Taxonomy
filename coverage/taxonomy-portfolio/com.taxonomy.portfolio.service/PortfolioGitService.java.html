@@ -1,0 +1,809 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioGitService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioGitService.java</span></div><h1>PortfolioGitService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.DocumentAst;
+import com.taxonomy.dsl.ast.MetaAst;
+import com.taxonomy.dsl.ast.PropertyAst;
+import com.taxonomy.dsl.ast.SourceLocation;
+import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
+import com.taxonomy.dsl.requirements.RequirementRealization;
+import com.taxonomy.dsl.requirements.RequirementTrace;
+import com.taxonomy.dsl.parser.TaxDslParser;
+import com.taxonomy.dsl.serializer.TaxDslSerializer;
+import com.taxonomy.workspace.service.WorkspacePortfolioDocumentPort.DocumentHandle;
+import com.taxonomy.workspace.service.WorkspacePortfolioDocumentPort;
+import com.taxonomy.workspace.service.BranchHeadConflictException;
+import com.taxonomy.portfolio.dto.PortfolioDtos.CreateProjectRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.CreateRequirementRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.CreateRequirementVersionRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ProjectView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SourceReference;
+import com.taxonomy.portfolio.dto.PortfolioDtos.UpdateProjectRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.UpdateRequirementRequest;
+import com.taxonomy.portfolio.model.ArchitectureProject;
+import com.taxonomy.portfolio.model.PortfolioTypes.Criticality;
+import com.taxonomy.portfolio.model.PortfolioTypes.MappingOrigin;
+import com.taxonomy.portfolio.model.PortfolioTypes.ProjectStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.RequirementStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.RequirementType;
+import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
+import com.taxonomy.portfolio.model.ProjectRequirement;
+import com.taxonomy.portfolio.model.ProjectRequirementVersion;
+import com.taxonomy.portfolio.repository.ArchitectureProjectRepository;
+import com.taxonomy.portfolio.repository.CurrentPortfolioElementMappingRow;
+import com.taxonomy.portfolio.repository.ProjectRequirementRepository;
+import com.taxonomy.portfolio.repository.ProjectRequirementVersionRepository;
+import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Projects the durable project/requirement portfolio into the canonical Git DSL
+ * and materializes merged DSL blocks back into a workspace projection.
+ *
+ * &lt;p&gt;Operational analysis jobs and large immutable snapshot payloads remain in
+ * the database. Stable project identities, requirement versions and current
+ * requirement-to-taxonomy decisions are Git-native and can be merged between
+ * contributors.&lt;/p&gt;
+ */
+@Service
+public class PortfolioGitService {
+
+    public static final String PROJECT_BLOCK = &quot;project&quot;;
+    public static final String REQUIREMENT_BLOCK = &quot;projectRequirement&quot;;
+    public static final String VERSION_BLOCK = &quot;requirementVersion&quot;;
+    public static final String MANAGED_PROPERTY = &quot;x-portfolio-managed&quot;;
+
+<span class="fc" id="L73">    private static final Set&lt;String&gt; OWNED_BLOCKS =</span>
+<span class="fc" id="L74">            Set.of(PROJECT_BLOCK, REQUIREMENT_BLOCK, VERSION_BLOCK);</span>
+<span class="fc" id="L75">    private static final Map&lt;String, Set&lt;String&gt;&gt; OWNED_PROPERTIES = Map.of(</span>
+<span class="fc" id="L76">            PROJECT_BLOCK, Set.of(&quot;title&quot;, &quot;description&quot;, &quot;status&quot;, &quot;owner&quot;, &quot;workspaceId&quot;, &quot;targetArchitecture&quot;,</span>
+                    &quot;targetDate&quot;, &quot;budgetAmount&quot;, &quot;budgetCurrency&quot;, MANAGED_PROPERTY),
+<span class="fc" id="L78">            REQUIREMENT_BLOCK, Set.of(&quot;title&quot;, &quot;status&quot;, &quot;priority&quot;, &quot;criticality&quot;, &quot;requirementType&quot;, &quot;reviewStatus&quot;, &quot;owner&quot;,</span>
+                    &quot;currentVersionId&quot;, &quot;currentVersionNumber&quot;, &quot;currentSnapshotId&quot;, MANAGED_PROPERTY),
+<span class="fc" id="L80">            VERSION_BLOCK, Set.of(&quot;text&quot;, &quot;contentHash&quot;, &quot;changeReason&quot;, &quot;createdBy&quot;, &quot;createdAt&quot;, &quot;sourceArtifactId&quot;,</span>
+                    &quot;sourceVersionId&quot;, &quot;sourceFragmentIds&quot;, &quot;sectionReference&quot;, &quot;pageNumber&quot;, &quot;originalText&quot;, MANAGED_PROPERTY),
+<span class="fc" id="L82">            &quot;requirement&quot;, Set.of(&quot;title&quot;, &quot;text&quot;, MANAGED_PROPERTY, &quot;x-project-key&quot;, &quot;x-requirement-key&quot;, &quot;x-version&quot;,</span>
+                    &quot;x-content-hash&quot;, &quot;x-review-status&quot;, &quot;x-owner&quot;),
+<span class="fc" id="L84">            &quot;mapping&quot;, Set.of(&quot;score&quot;, &quot;source&quot;, MANAGED_PROPERTY, &quot;x-relevance&quot;, &quot;x-confidence&quot;, &quot;x-origin&quot;, &quot;x-review-status&quot;,</span>
+                    &quot;x-action-status&quot;, &quot;x-evidence&quot;, &quot;x-decision-by&quot;, &quot;x-decision-at&quot;, &quot;x-decision-comment&quot;));
+<span class="fc" id="L86">    private static final SourceLocation GENERATED =</span>
+            new SourceLocation(&quot;portfolio-projection&quot;, 1, 1);
+
+    private final ProjectPortfolioService projectService;
+    private final ArchitectureProjectRepository projectRepository;
+    private final ProjectRequirementRepository requirementRepository;
+    private final ProjectRequirementVersionRepository versionRepository;
+    private final RequirementElementMappingRepository elementMappingRepository;
+    private final WorkspacePortfolioDocumentPort repositoryFactory;
+<span class="fc" id="L95">    private final TaxDslParser parser = new TaxDslParser();</span>
+<span class="fc" id="L96">    private final TaxDslSerializer serializer = new TaxDslSerializer();</span>
+
+    public PortfolioGitService(ProjectPortfolioService projectService,
+                               ArchitectureProjectRepository projectRepository,
+                               ProjectRequirementRepository requirementRepository,
+                               ProjectRequirementVersionRepository versionRepository,
+                               RequirementElementMappingRepository elementMappingRepository,
+<span class="fc" id="L103">                               WorkspacePortfolioDocumentPort repositoryFactory) {</span>
+<span class="fc" id="L104">        this.projectService = projectService;</span>
+<span class="fc" id="L105">        this.projectRepository = projectRepository;</span>
+<span class="fc" id="L106">        this.requirementRepository = requirementRepository;</span>
+<span class="fc" id="L107">        this.versionRepository = versionRepository;</span>
+<span class="fc" id="L108">        this.elementMappingRepository = elementMappingRepository;</span>
+<span class="fc" id="L109">        this.repositoryFactory = repositoryFactory;</span>
+<span class="fc" id="L110">    }</span>
+
+    /** Return a standalone deterministic DSL document for the current workspace portfolio. */
+    @Transactional(readOnly = true)
+    public String exportPortfolio(String username, WorkspaceContext context) {
+<span class="fc" id="L115">        return exportPortfolio(username, context, VersionSelection.HISTORY);</span>
+    }
+
+    /** Current owner projection: exact saved version only, without loading historical bodies. */
+    protected String exportCurrentPortfolio(String username, WorkspaceContext context) {
+<span class="fc" id="L120">        return exportPortfolio(username, context, VersionSelection.CURRENT);</span>
+    }
+
+    private String exportPortfolio(String username, WorkspaceContext context, VersionSelection selection) {
+<span class="fc" id="L124">        DocumentAst document = new DocumentAst(</span>
+                new MetaAst(MetaAst.LANGUAGE_ID, MetaAst.CURRENT_VERSION,
+                        &quot;portfolio&quot;, GENERATED),
+<span class="fc" id="L127">                portfolioBlocks(username, context, selection));</span>
+<span class="fc" id="L128">        return serializer.serialize(document);</span>
+    }
+
+    /** Replace only portfolio-owned blocks while preserving the remaining architecture DSL. */
+    @Transactional(readOnly = true)
+    public String contributeTo(String existingDsl, String username, WorkspaceContext context) {
+<span class="fc" id="L134">        DocumentAst existing = parseOrEmpty(existingDsl);</span>
+<span class="fc" id="L135">        Map&lt;String, BlockAst&gt; sourceBlocks = ArchitectureSemanticPatch.index(existingDsl);</span>
+<span class="fc" id="L136">        List&lt;BlockAst&gt; blocks = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        for (BlockAst block : existing.getBlocks()) {</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            if (!isPortfolioManaged(block)) blocks.add(block);</span>
+<span class="fc" id="L139">        }</span>
+<span class="fc" id="L140">        List&lt;BlockAst&gt; contributed = portfolioBlocks(username, context);</span>
+<span class="fc" id="L141">        Map&lt;String, String&gt; identities = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L142" title="All 4 branches covered.">        for (BlockAst block : contributed) if (&quot;requirement&quot;.equals(block.getKind())) {</span>
+<span class="fc" id="L143">            String identity = resolveRequirementIdentity(block.property(&quot;x-project-key&quot;), block.property(&quot;x-requirement-key&quot;), existing.getBlocks(), contributed);</span>
+<span class="fc" id="L144">            identities.put(block.getHeaderTokens().getFirst(), identity);</span>
+        }
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        for (BlockAst block : contributed) {</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            if (Set.of(&quot;requirement&quot;, &quot;mapping&quot;).contains(block.getKind())) {</span>
+<span class="fc" id="L148">                List&lt;String&gt; header = new ArrayList&lt;&gt;(block.getHeaderTokens());</span>
+<span class="fc" id="L149">                header.set(0, identities.getOrDefault(header.getFirst(), header.getFirst()));</span>
+<span class="fc" id="L150">                block = new BlockAst(block.getKind(), header, block.getProperties(), block.getChildren(), block.getExtensions(), null);</span>
+            }
+<span class="fc" id="L152">            BlockAst old = sourceBlocks.get(ArchitectureSemanticPatch.key(block));</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">            if (&quot;requirement&quot;.equals(block.getKind())) {</span>
+<span class="fc" id="L154">                block = com.taxonomy.dsl.planning.PlanningInformation.retain(block, old);</span>
+<span class="fc" id="L155">                block = RequirementRealization.retain(block, old);</span>
+<span class="fc" id="L156">                block = RequirementTrace.retain(block, old);</span>
+            }
+<span class="fc" id="L158">            block = retainUnownedProperties(block, old);</span>
+<span class="fc" id="L159">            blocks.add(block);</span>
+<span class="fc" id="L160">        }</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        MetaAst meta = existing.getMeta() != null</span>
+<span class="fc" id="L162">                ? existing.getMeta()</span>
+<span class="fc" id="L163">                : new MetaAst(MetaAst.LANGUAGE_ID, MetaAst.CURRENT_VERSION,</span>
+                        &quot;default&quot;, GENERATED);
+<span class="fc" id="L165">        String projected = serializer.serialize(new DocumentAst(meta, blocks));</span>
+<span class="pc bpc" id="L166" title="1 of 4 branches missed.">        return existingDsl == null || existingDsl.isBlank() ? projected : ArchitectureSemanticPatch.applyProjection(existingDsl, projected);</span>
+    }
+
+    /** Portfolio text owns its declared fields; imported/source annotations retain their original values. */
+    private static BlockAst retainUnownedProperties(BlockAst generated, BlockAst existing) {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (existing == null) return generated;</span>
+<span class="fc" id="L172">        Set&lt;String&gt; generatedKeys = generated.getProperties().stream().map(PropertyAst::key).collect(java.util.stream.Collectors.toSet());</span>
+<span class="fc" id="L173">        Set&lt;String&gt; owned = OWNED_PROPERTIES.getOrDefault(generated.getKind(), Set.of());</span>
+<span class="fc" id="L174">        List&lt;PropertyAst&gt; values = new ArrayList&lt;&gt;(generated.getProperties());</span>
+<span class="fc bfc" id="L175" title="All 4 branches covered.">        existing.getProperties().stream().filter(p -&gt; !owned.contains(p.key()) &amp;&amp; !generatedKeys.contains(p.key())).forEach(values::add);</span>
+<span class="fc" id="L176">        Map&lt;String, String&gt; extensions = new LinkedHashMap&lt;&gt;(generated.getExtensions());</span>
+<span class="fc" id="L177">        values.stream().filter(PropertyAst::isExtension).forEach(p -&gt; extensions.put(p.key(), p.value()));</span>
+<span class="fc" id="L178">        return new BlockAst(generated.getKind(), generated.getHeaderTokens(), values, generated.getChildren(), extensions, null);</span>
+    }
+
+    /** Resolve exact business identity without mutating storage or migrating canonical references. */
+    @Transactional(readOnly = true)
+    public String planRequirementIdentity(String projectKey, String requirementKey, String dsl,
+                                          String username, WorkspaceContext context) {
+<span class="fc" id="L185">        return resolveRequirementIdentity(projectKey, requirementKey, parseOrEmpty(dsl).getBlocks(), portfolioBlocks(username, context));</span>
+    }
+
+    private static String resolveRequirementIdentity(String projectKey, String requirementKey,
+                                                      List&lt;BlockAst&gt; existing, List&lt;BlockAst&gt; contributed) {
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        List&lt;BlockAst&gt; matching = existing.stream().filter(b -&gt; &quot;requirement&quot;.equals(b.getKind())</span>
+<span class="fc bfc" id="L191" title="All 4 branches covered.">                &amp;&amp; projectKey.equals(b.property(&quot;x-project-key&quot;)) &amp;&amp; requirementKey.equals(b.property(&quot;x-requirement-key&quot;))).toList();</span>
+<span class="pc bpc" id="L192" title="1 of 2 branches missed.">        if (matching.size() &gt; 1) throw identityMismatch();</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        String id = matching.isEmpty() ? canonicalRequirementId(projectKey, requirementKey) : matching.getFirst().getHeaderTokens().getFirst();</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        for (BlockAst block : java.util.stream.Stream.concat(existing.stream(), contributed.stream()).toList()) {</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">            if (!&quot;requirement&quot;.equals(block.getKind())) continue;</span>
+<span class="fc bfc" id="L196" title="All 4 branches covered.">            boolean same = projectKey.equals(block.property(&quot;x-project-key&quot;)) &amp;&amp; requirementKey.equals(block.property(&quot;x-requirement-key&quot;));</span>
+<span class="fc bfc" id="L197" title="All 4 branches covered.">            if (!same &amp;&amp; (id.equals(block.getHeaderTokens().getFirst())</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">                    || canonicalRequirementId(projectKey, requirementKey).equals(block.getHeaderTokens().getFirst()))) throw identityMismatch();</span>
+<span class="fc" id="L199">        }</span>
+<span class="fc" id="L200">        return id;</span>
+    }
+    private static PortfolioException identityMismatch() {
+<span class="fc" id="L203">        return new PortfolioException(PortfolioException.Kind.CONFLICT, &quot;REQUIREMENT_IDENTITY_MISMATCH&quot;,</span>
+                &quot;Canonical requirement identity is ambiguous; resolve the exact project and requirement keys before importing&quot;, null);
+    }
+
+    /** Commit the complete current portfolio projection to a branch. */
+    @Transactional(readOnly = true)
+    public CommitResult commit(String branch,
+                               String message,
+                               String username,
+                               WorkspaceContext context) throws IOException {
+<span class="fc" id="L213">        DocumentHandle repository = repositoryFactory.resolveRepository(context);</span>
+<span class="fc" id="L214">        return commitAtHead(repository, branch, repository.getHeadCommit(branch), message, username, context);</span>
+    }
+
+    /** Use the same captured repository and parent that the application will report to the caller. */
+    @Transactional(readOnly = true)
+    public CommitResult commitAtHead(DocumentHandle repository,
+                                     String branch,
+                                     String expectedHead,
+                                     String message,
+                                     String username,
+                                     WorkspaceContext context) throws IOException {
+<span class="pc bpc" id="L225" title="1 of 2 branches missed.">        String current = expectedHead == null ? null : repository.getDslAtCommit(expectedHead);</span>
+<span class="fc" id="L226">        String projected = contributeTo(current, username, context);</span>
+<span class="pc bpc" id="L227" title="2 of 4 branches missed.">        String rationale = message == null || message.isBlank()</span>
+<span class="pc" id="L228">                ? &quot;Update Git-backed project requirement portfolio&quot; : message.strip();</span>
+        try {
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            if (normalize(current).equals(normalize(projected))) {</span>
+<span class="fc" id="L231">                return new CommitResult(repository.verifyHeadForVersion(branch, expectedHead, username, rationale),</span>
+                        false, branch);
+            }
+<span class="fc" id="L234">            String commit = repository.commitDslIfHeadMatches(branch, expectedHead, projected, username, rationale);</span>
+<span class="fc" id="L235">            return new CommitResult(commit, true, branch);</span>
+<span class="fc" id="L236">        } catch (BranchHeadConflictException conflict) {</span>
+<span class="fc" id="L237">            throw PortfolioException.conflict(&quot;Portfolio branch changed while preparing the commit; refresh and retry.&quot;);</span>
+        }
+    }
+
+    /** Materialize the portfolio blocks at a branch HEAD into the target workspace. */
+    @Transactional
+    public MaterializeResult materializeHead(String branch,
+                                             String username,
+                                             WorkspaceContext context) throws IOException {
+<span class="fc" id="L246">        DocumentHandle repository = repositoryFactory.resolveRepository(context);</span>
+<span class="fc" id="L247">        String dsl = repository.getDslAtHead(branch);</span>
+<span class="pc bpc" id="L248" title="2 of 4 branches missed.">        if (dsl == null || dsl.isBlank()) {</span>
+<span class="nc" id="L249">            return new MaterializeResult(0, 0, 0, List.of(&quot;Branch has no DSL content&quot;));</span>
+        }
+<span class="fc" id="L251">        return materialize(dsl, username, context);</span>
+    }
+
+    /** Validate every prospective owner input and retained immutable identity before any Git ref can move. */
+    @Transactional
+    public void validateMaterialization(String dsl, String username, WorkspaceContext context) {
+<span class="fc" id="L257">        DocumentAst document = parser.parse(dsl, &quot;portfolio-preflight.taxdsl&quot;);</span>
+<span class="fc" id="L258">        validateNormalizedIdentities(document);</span>
+<span class="fc" id="L259">        List&lt;String&gt; warnings = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L260">        String scope = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L261">        Map&lt;String, BlockAst&gt; projectBlocks = keyed(document, PROJECT_BLOCK, 1, warnings);</span>
+<span class="fc" id="L262">        Map&lt;String, BlockAst&gt; requirementBlocks = keyed(document, REQUIREMENT_BLOCK, 2, warnings);</span>
+<span class="fc" id="L263">        Map&lt;String, List&lt;BlockAst&gt;&gt; versionBlocks = groupedVersions(document, warnings);</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        for (var entry : versionBlocks.entrySet().stream()</span>
+<span class="fc" id="L265">                .sorted(Map.Entry.comparingByKey()).toList()) {</span>
+<span class="fc" id="L266">            String[] keys = entry.getKey().split(&quot;\\u0000&quot;, -1);</span>
+<span class="fc" id="L267">            ArchitectureProject project = projectRepository.findByScopeKeyAndProjectKeyIgnoreCase(scope, keys[0]).orElse(null);</span>
+<span class="pc bpc" id="L268" title="1 of 2 branches missed.">            ProjectRequirement requirement = project == null ? null : requirementRepository</span>
+<span class="fc" id="L269">                    .findByProjectIdAndScopeKeyAndRequirementKeyIgnoreCase(project.getId(), scope, keys[1]).orElse(null);</span>
+<span class="fc" id="L270">            List&lt;ProjectPortfolioService.ImportedVersion&gt; versions = entry.getValue().stream()</span>
+<span class="fc" id="L271">                    .sorted(Comparator.comparingInt(this::versionNumber))</span>
+<span class="fc" id="L272">                    .map(block -&gt; importedVersion(block, warnings)).toList();</span>
+<span class="pc bpc" id="L273" title="1 of 2 branches missed.">            projectService.validateRequirementVersionImports(project == null ? null : project.getId(),</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">                    requirement == null ? null : requirement.getId(), versions, username, context);</span>
+<span class="fc" id="L275">        }</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        for (var entry : projectBlocks.entrySet()) {</span>
+<span class="fc" id="L277">            var existing = projectRepository.findByScopeKeyAndProjectKeyIgnoreCase(scope, entry.getKey()).orElse(null);</span>
+<span class="pc bpc" id="L278" title="1 of 2 branches missed.">            if (existing == null) ProjectPortfolioService.validatedProjectInput(createProjectInput(entry.getKey(), entry.getValue(), warnings));</span>
+<span class="fc" id="L279">            else ProjectPortfolioService.validatedProjectInput(updateProjectInput(entry.getValue(), existing, warnings),</span>
+<span class="fc" id="L280">                    existing.getBudgetAmount(), existing.getBudgetCurrency());</span>
+<span class="fc" id="L281">        }</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">        for (var entry : requirementBlocks.entrySet()) {</span>
+<span class="fc" id="L283">            String[] keys = entry.getKey().split(&quot;\\u0000&quot;, -1);</span>
+<span class="fc" id="L284">            List&lt;BlockAst&gt; versions = versionBlocks.getOrDefault(entry.getKey(), List.of()).stream()</span>
+<span class="fc" id="L285">                    .sorted(Comparator.comparingInt(this::versionNumber)).toList();</span>
+            // Materialization deliberately does not create orphan identities or requirements without a version.
+<span class="pc bpc" id="L287" title="2 of 4 branches missed.">            if (!projectBlocks.containsKey(keys[0]) || versions.isEmpty()) continue;</span>
+<span class="fc" id="L288">            var project = projectRepository.findByScopeKeyAndProjectKeyIgnoreCase(scope, keys[0]).orElse(null);</span>
+<span class="pc bpc" id="L289" title="1 of 2 branches missed.">            var existing = project == null ? null : requirementRepository</span>
+<span class="fc" id="L290">                    .findByProjectIdAndScopeKeyAndRequirementKeyIgnoreCase(project.getId(), scope, keys[1]).orElse(null);</span>
+<span class="pc bpc" id="L291" title="1 of 2 branches missed.">            if (existing == null) ProjectPortfolioService.validatedRequirementInput(</span>
+<span class="fc" id="L292">                    createRequirementInput(keys[1], entry.getValue(), versions.getFirst(), username, warnings),</span>
+<span class="fc" id="L293">                    importedVersion(versions.getFirst(), warnings));</span>
+<span class="nc" id="L294">            else projectService.validateRequirementImportMetadata(existing, updateRequirementInput(entry.getValue(), existing, warnings));</span>
+<span class="nc" id="L295">        }</span>
+<span class="fc" id="L296">    }</span>
+
+    /**
+     * Upsert projects, requirement identities and immutable versions from DSL.
+     * Deletions are intentionally not propagated automatically; removing business
+     * records requires an explicit archival decision rather than a Git omission.
+     */
+    @Transactional
+    public MaterializeResult materialize(String dsl,
+                                         String username,
+                                         WorkspaceContext context) {
+<span class="fc" id="L307">        DocumentAst document = parser.parse(dsl, &quot;portfolio-materialize.taxdsl&quot;);</span>
+<span class="fc" id="L308">        validateNormalizedIdentities(document);</span>
+<span class="fc" id="L309">        List&lt;String&gt; warnings = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L310">        Map&lt;String, BlockAst&gt; projectBlocks = keyed(document, PROJECT_BLOCK, 1, warnings);</span>
+<span class="fc" id="L311">        Map&lt;String, BlockAst&gt; requirementBlocks = keyed(document, REQUIREMENT_BLOCK, 2, warnings);</span>
+<span class="fc" id="L312">        Map&lt;String, List&lt;BlockAst&gt;&gt; versionBlocks = groupedVersions(document, warnings);</span>
+
+<span class="fc" id="L314">        int projects = 0;</span>
+<span class="fc" id="L315">        int requirements = 0;</span>
+<span class="fc" id="L316">        int versions = 0;</span>
+<span class="fc" id="L317">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L318">        Map&lt;String, ProjectView&gt; materializedProjects = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="fc bfc" id="L320" title="All 2 branches covered.">        for (Map.Entry&lt;String, BlockAst&gt; entry : projectBlocks.entrySet()) {</span>
+<span class="fc" id="L321">            String projectKey = entry.getKey();</span>
+<span class="fc" id="L322">            BlockAst block = entry.getValue();</span>
+<span class="fc" id="L323">            ArchitectureProject existing = projectRepository</span>
+<span class="fc" id="L324">                    .findByScopeKeyAndProjectKeyIgnoreCase(scopeKey, projectKey)</span>
+<span class="fc" id="L325">                    .orElse(null);</span>
+            ProjectView view;
+<span class="fc bfc" id="L327" title="All 2 branches covered.">            if (existing == null) {</span>
+<span class="fc" id="L328">                view = projectService.createProject(createProjectInput(projectKey, block, warnings), username, context);</span>
+<span class="fc" id="L329">                projects++;</span>
+            } else {
+<span class="fc" id="L331">                view = projectService.updateProject(existing.getId(), updateProjectInput(block, existing, warnings), username, context);</span>
+            }
+<span class="fc" id="L333">            materializedProjects.put(projectKey, view);</span>
+<span class="fc" id="L334">        }</span>
+
+<span class="fc" id="L336">        List&lt;Map.Entry&lt;String, BlockAst&gt;&gt; orderedRequirements = requirementBlocks.entrySet().stream()</span>
+<span class="fc" id="L337">                .sorted(Map.Entry.comparingByKey())</span>
+<span class="fc" id="L338">                .toList();</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">        for (Map.Entry&lt;String, BlockAst&gt; entry : orderedRequirements) {</span>
+<span class="fc" id="L340">            String composite = entry.getKey();</span>
+<span class="fc" id="L341">            String[] keys = composite.split(&quot;\\u0000&quot;, -1);</span>
+<span class="fc" id="L342">            String projectKey = keys[0];</span>
+<span class="fc" id="L343">            String requirementKey = keys[1];</span>
+<span class="fc" id="L344">            ProjectView project = materializedProjects.get(projectKey);</span>
+<span class="pc bpc" id="L345" title="1 of 2 branches missed.">            if (project == null) {</span>
+<span class="nc" id="L346">                warnings.add(&quot;Requirement &quot; + projectKey + &quot;/&quot; + requirementKey</span>
+                        + &quot; references a project block that is not available&quot;);
+<span class="nc" id="L348">                continue;</span>
+            }
+<span class="fc" id="L350">            BlockAst block = entry.getValue();</span>
+<span class="fc" id="L351">            List&lt;BlockAst&gt; versionsForRequirement = versionBlocks</span>
+<span class="fc" id="L352">                    .getOrDefault(composite, List.of()).stream()</span>
+<span class="fc" id="L353">                    .sorted(Comparator.comparingInt(this::versionNumber))</span>
+<span class="fc" id="L354">                    .toList();</span>
+<span class="pc bpc" id="L355" title="1 of 2 branches missed.">            if (versionsForRequirement.isEmpty()) {</span>
+<span class="nc" id="L356">                warnings.add(&quot;Requirement &quot; + projectKey + &quot;/&quot; + requirementKey</span>
+                        + &quot; has no requirementVersion block&quot;);
+<span class="nc" id="L358">                continue;</span>
+            }
+
+<span class="fc" id="L361">            ProjectRequirement existingRequirement = requirementRepository</span>
+<span class="fc" id="L362">                    .findByProjectIdAndScopeKeyAndRequirementKeyIgnoreCase(</span>
+<span class="fc" id="L363">                            project.id(), scopeKey, requirementKey)</span>
+<span class="fc" id="L364">                    .orElse(null);</span>
+            RequirementView requirementView;
+<span class="fc" id="L366">            BlockAst firstVersion = versionsForRequirement.getFirst();</span>
+<span class="fc bfc" id="L367" title="All 2 branches covered.">            if (existingRequirement == null) {</span>
+<span class="fc" id="L368">                requirementView = projectService.createImportedRequirement(</span>
+<span class="fc" id="L369">                        project.id(),</span>
+<span class="fc" id="L370">                        createRequirementInput(requirementKey, block, firstVersion, username, warnings),</span>
+<span class="fc" id="L371">                        importedVersion(firstVersion, warnings),</span>
+                        username,
+                        context);
+<span class="fc" id="L374">                requirements++;</span>
+<span class="fc" id="L375">                versions++;</span>
+            } else {
+<span class="fc" id="L377">                requirementView = projectService.updateRequirement(</span>
+<span class="fc" id="L378">                        project.id(), existingRequirement.getId(),</span>
+<span class="fc" id="L379">                        updateRequirementInput(block, existingRequirement, warnings),</span>
+                        username,
+                        context);
+            }
+
+<span class="fc bfc" id="L384" title="All 2 branches covered.">            for (BlockAst version : versionsForRequirement) {</span>
+<span class="fc" id="L385">                int number = versionNumber(version);</span>
+<span class="fc" id="L386">                boolean exists = versionRepository.findByRequirementIdAndScopeKeyAndVersionNumber(</span>
+<span class="fc" id="L387">                        requirementView.id(), scopeKey, number).isPresent();</span>
+<span class="fc" id="L388">                projectService.importRequirementVersion(project.id(), requirementView.id(),</span>
+<span class="fc" id="L389">                        importedVersion(version, warnings), username, context);</span>
+<span class="fc bfc" id="L390" title="All 2 branches covered.">                if (!exists) versions++;</span>
+<span class="fc" id="L391">            }</span>
+<span class="fc" id="L392">        }</span>
+<span class="fc" id="L393">        return new MaterializeResult(projects, requirements, versions, List.copyOf(warnings));</span>
+    }
+
+    private CreateProjectRequest createProjectInput(String key, BlockAst block, List&lt;String&gt; warnings) {
+<span class="fc" id="L397">        return new CreateProjectRequest(key, required(block, &quot;title&quot;, key), block.property(&quot;description&quot;),</span>
+<span class="fc" id="L398">                enumValue(ProjectStatus.class, block.property(&quot;status&quot;), ProjectStatus.PLANNING), block.property(&quot;targetArchitecture&quot;),</span>
+<span class="fc" id="L399">                dateValue(block.property(&quot;targetDate&quot;), warnings, identity(block)),</span>
+<span class="fc" id="L400">                decimalValue(block.property(&quot;budgetAmount&quot;), warnings, identity(block)), block.property(&quot;budgetCurrency&quot;));</span>
+    }
+
+    private UpdateProjectRequest updateProjectInput(BlockAst block, ArchitectureProject existing, List&lt;String&gt; warnings) {
+<span class="fc" id="L404">        return new UpdateProjectRequest(required(block, &quot;title&quot;, existing.getTitle()), block.property(&quot;description&quot;),</span>
+<span class="fc" id="L405">                enumValue(ProjectStatus.class, block.property(&quot;status&quot;), existing.getStatus()), block.property(&quot;targetArchitecture&quot;),</span>
+<span class="fc" id="L406">                dateValue(block.property(&quot;targetDate&quot;), warnings, identity(block)),</span>
+<span class="fc" id="L407">                decimalValue(block.property(&quot;budgetAmount&quot;), warnings, identity(block)), block.property(&quot;budgetCurrency&quot;));</span>
+    }
+
+    private CreateRequirementRequest createRequirementInput(String key, BlockAst block, BlockAst version,
+                                                             String username, List&lt;String&gt; warnings) {
+<span class="fc" id="L412">        return new CreateRequirementRequest(key, required(block, &quot;title&quot;, key), required(version, &quot;text&quot;, &quot;&quot;),</span>
+<span class="fc" id="L413">                enumValue(RequirementStatus.class, block.property(&quot;status&quot;), RequirementStatus.DRAFT),</span>
+<span class="fc" id="L414">                intValue(block.property(&quot;priority&quot;), 50, warnings, identity(block)),</span>
+<span class="fc" id="L415">                enumValue(Criticality.class, block.property(&quot;criticality&quot;), Criticality.MEDIUM),</span>
+<span class="fc" id="L416">                enumValue(RequirementType.class, block.property(&quot;requirementType&quot;), RequirementType.FUNCTIONAL),</span>
+<span class="fc" id="L417">                enumValue(ReviewStatus.class, block.property(&quot;reviewStatus&quot;), ReviewStatus.PROPOSED),</span>
+<span class="fc" id="L418">                valueOrDefault(block.property(&quot;owner&quot;), username), version.property(&quot;changeReason&quot;), sourceReference(version, warnings));</span>
+    }
+
+    private UpdateRequirementRequest updateRequirementInput(BlockAst block, ProjectRequirement existing, List&lt;String&gt; warnings) {
+<span class="fc" id="L422">        return new UpdateRequirementRequest(required(block, &quot;title&quot;, existing.getTitle()),</span>
+<span class="fc" id="L423">                enumValue(RequirementStatus.class, block.property(&quot;status&quot;), existing.getStatus()),</span>
+<span class="fc" id="L424">                intValue(block.property(&quot;priority&quot;), existing.getPriority(), warnings, identity(block)),</span>
+<span class="fc" id="L425">                enumValue(Criticality.class, block.property(&quot;criticality&quot;), existing.getCriticality()),</span>
+<span class="fc" id="L426">                enumValue(RequirementType.class, block.property(&quot;requirementType&quot;), existing.getRequirementType()),</span>
+<span class="fc" id="L427">                enumValue(ReviewStatus.class, block.property(&quot;reviewStatus&quot;), existing.getReviewStatus()),</span>
+<span class="fc" id="L428">                valueOrDefault(block.property(&quot;owner&quot;), existing.getOwnerUsername()));</span>
+    }
+
+    private List&lt;BlockAst&gt; portfolioBlocks(String username, WorkspaceContext context) {
+<span class="fc" id="L432">        return portfolioBlocks(username, context, VersionSelection.HISTORY);</span>
+    }
+
+    private List&lt;BlockAst&gt; portfolioBlocks(String username, WorkspaceContext context, VersionSelection selection) {
+<span class="fc" id="L436">        List&lt;BlockAst&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L437">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L438">        List&lt;ArchitectureProject&gt; projects = projectRepository</span>
+<span class="fc" id="L439">                .findByScopeKeyOrderByUpdatedAtDesc(scopeKey).stream()</span>
+<span class="fc" id="L440">                .sorted(Comparator.comparing(ArchitectureProject::getProjectKey))</span>
+<span class="fc" id="L441">                .toList();</span>
+
+<span class="fc bfc" id="L443" title="All 2 branches covered.">        for (ArchitectureProject project : projects) {</span>
+<span class="fc" id="L444">            result.add(block(PROJECT_BLOCK, List.of(project.getProjectKey()), properties(</span>
+<span class="fc" id="L445">                    &quot;title&quot;, project.getTitle(),</span>
+<span class="fc" id="L446">                    &quot;description&quot;, project.getDescription(),</span>
+<span class="fc" id="L447">                    &quot;status&quot;, name(project.getStatus()),</span>
+<span class="fc" id="L448">                    &quot;owner&quot;, project.getOwnerUsername(),</span>
+<span class="fc" id="L449">                    &quot;workspaceId&quot;, project.getWorkspaceId(),</span>
+<span class="fc" id="L450">                    &quot;targetArchitecture&quot;, project.getTargetArchitecture(),</span>
+<span class="fc" id="L451">                    &quot;targetDate&quot;, string(project.getTargetDate()),</span>
+<span class="fc" id="L452">                    &quot;budgetAmount&quot;, string(project.getBudgetAmount()),</span>
+<span class="fc" id="L453">                    &quot;budgetCurrency&quot;, project.getBudgetCurrency(),</span>
+                    MANAGED_PROPERTY, &quot;true&quot;)));
+
+<span class="fc" id="L456">            List&lt;ProjectRequirement&gt; requirements = requirementRepository</span>
+<span class="fc" id="L457">                    .findByProjectIdAndScopeKeyOrderByRequirementKeyAsc(</span>
+<span class="fc" id="L458">                            project.getId(), scopeKey);</span>
+<span class="fc" id="L459">            Map&lt;Long, List&lt;CurrentPortfolioElementMappingRow&gt;&gt; mappingsByRequirement =</span>
+<span class="fc" id="L460">                    mappingsByRequirement(project.getId(), scopeKey);</span>
+<span class="fc bfc" id="L461" title="All 2 branches covered.">            for (ProjectRequirement requirement : requirements) {</span>
+<span class="fc" id="L462">                List&lt;ProjectRequirementVersion&gt; versions = versions(requirement, scopeKey, selection);</span>
+<span class="fc" id="L463">                ProjectRequirementVersion current = versions.stream()</span>
+<span class="fc" id="L464">                        .filter(version -&gt; Objects.equals(version.getId(), requirement.getCurrentVersionId()))</span>
+<span class="fc" id="L465">                        .findFirst()</span>
+<span class="fc bfc" id="L466" title="All 2 branches covered.">                        .orElse(versions.isEmpty() ? null : versions.getLast());</span>
+<span class="fc" id="L467">                result.add(block(REQUIREMENT_BLOCK,</span>
+<span class="fc" id="L468">                        List.of(project.getProjectKey(), requirement.getRequirementKey()), properties(</span>
+<span class="fc" id="L469">                                &quot;title&quot;, requirement.getTitle(),</span>
+<span class="fc" id="L470">                                &quot;status&quot;, name(requirement.getStatus()),</span>
+<span class="fc" id="L471">                                &quot;priority&quot;, Integer.toString(requirement.getPriority()),</span>
+<span class="fc" id="L472">                                &quot;criticality&quot;, name(requirement.getCriticality()),</span>
+<span class="fc" id="L473">                                &quot;requirementType&quot;, name(requirement.getRequirementType()),</span>
+<span class="fc" id="L474">                                &quot;reviewStatus&quot;, name(requirement.getReviewStatus()),</span>
+<span class="fc" id="L475">                                &quot;owner&quot;, requirement.getOwnerUsername(),</span>
+<span class="fc bfc" id="L476" title="All 2 branches covered.">                                &quot;currentVersionId&quot;, selection == VersionSelection.HISTORY ? string(requirement.getCurrentVersionId()) : null,</span>
+<span class="fc bfc" id="L477" title="All 4 branches covered.">                                &quot;currentVersionNumber&quot;, selection == VersionSelection.CURRENT &amp;&amp; current != null ? string(current.getVersionNumber()) : null,</span>
+<span class="fc" id="L478">                                &quot;currentSnapshotId&quot;, requirement.getCurrentAnalysisSnapshotId(),</span>
+                                MANAGED_PROPERTY, &quot;true&quot;)));
+
+<span class="fc bfc" id="L481" title="All 2 branches covered.">                for (ProjectRequirementVersion version : versions) {</span>
+<span class="fc" id="L482">                    result.add(block(VERSION_BLOCK,</span>
+<span class="fc" id="L483">                            List.of(project.getProjectKey(), requirement.getRequirementKey(),</span>
+<span class="fc" id="L484">                                    Integer.toString(version.getVersionNumber())), properties(</span>
+<span class="fc" id="L485">                                    &quot;text&quot;, version.getText(),</span>
+<span class="fc" id="L486">                                    &quot;contentHash&quot;, version.getContentHash(),</span>
+<span class="fc bfc" id="L487" title="All 2 branches covered.">                                    &quot;changeReason&quot;, selection == VersionSelection.HISTORY ? version.getChangeReason() : null,</span>
+<span class="fc" id="L488">                                    &quot;createdBy&quot;, version.getCreatedBy(),</span>
+<span class="fc" id="L489">                                    &quot;createdAt&quot;, string(version.getCreatedAt()),</span>
+<span class="fc" id="L490">                                    &quot;sourceArtifactId&quot;, string(version.getSourceArtifactId()),</span>
+<span class="fc" id="L491">                                    &quot;sourceVersionId&quot;, string(version.getSourceVersionId()),</span>
+<span class="fc" id="L492">                                    &quot;sourceFragmentIds&quot;, version.getSourceFragmentIdsJson(),</span>
+<span class="fc" id="L493">                                    &quot;sectionReference&quot;, version.getSectionReference(),</span>
+<span class="fc" id="L494">                                    &quot;pageNumber&quot;, string(version.getPageNumber()),</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">                                    &quot;originalText&quot;, selection == VersionSelection.HISTORY ? version.getOriginalText() : null,</span>
+                                    MANAGED_PROPERTY, &quot;true&quot;)));
+<span class="fc" id="L497">                }</span>
+
+<span class="fc bfc" id="L499" title="All 2 branches covered.">                if (current == null) continue;</span>
+<span class="fc" id="L500">                String canonicalId = canonicalRequirementId(</span>
+<span class="fc" id="L501">                        project.getProjectKey(), requirement.getRequirementKey());</span>
+<span class="fc" id="L502">                result.add(block(&quot;requirement&quot;, List.of(canonicalId), properties(</span>
+<span class="fc" id="L503">                        &quot;title&quot;, requirement.getTitle(),</span>
+<span class="fc" id="L504">                        &quot;text&quot;, current.getText(),</span>
+                        MANAGED_PROPERTY, &quot;true&quot;,
+<span class="fc" id="L506">                        &quot;x-project-key&quot;, project.getProjectKey(),</span>
+<span class="fc" id="L507">                        &quot;x-requirement-key&quot;, requirement.getRequirementKey(),</span>
+<span class="fc" id="L508">                        &quot;x-version&quot;, Integer.toString(current.getVersionNumber()),</span>
+<span class="fc" id="L509">                        &quot;x-content-hash&quot;, current.getContentHash(),</span>
+<span class="fc" id="L510">                        &quot;x-review-status&quot;, name(requirement.getReviewStatus()),</span>
+<span class="fc" id="L511">                        &quot;x-owner&quot;, requirement.getOwnerUsername())));</span>
+
+                for (CurrentPortfolioElementMappingRow mapping : mappingsByRequirement
+<span class="fc bfc" id="L514" title="All 2 branches covered.">                        .getOrDefault(requirement.getId(), List.of())) {</span>
+                    // A fragment supplies review candidates, never a measured or automatically adopted mapping.
+<span class="fc bfc" id="L516" title="All 2 branches covered.">                    boolean fragment = mapping.mappingOrigin() == MappingOrigin.FRAGMENT_PROPOSAL;</span>
+<span class="fc bfc" id="L517" title="All 4 branches covered.">                    if (fragment &amp;&amp; mapping.reviewStatus() != ReviewStatus.CONFIRMED</span>
+<span class="fc bfc" id="L518" title="All 2 branches covered.">                            &amp;&amp; mapping.reviewStatus() != ReviewStatus.REJECTED) continue;</span>
+<span class="fc" id="L519">                    result.add(block(&quot;mapping&quot;,</span>
+<span class="fc" id="L520">                            List.of(canonicalId, &quot;-&gt;&quot;, mapping.nodeCode()), properties(</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">                                    &quot;score&quot;, fragment ? null : com.taxonomy.dto.AnalysisPercentages.canonical(mapping.directScore()),</span>
+<span class="fc" id="L522">                                    &quot;source&quot;, mapping.snapshotId(),</span>
+                                    MANAGED_PROPERTY, &quot;true&quot;,
+<span class="fc bfc" id="L524" title="All 2 branches covered.">                                    &quot;x-relevance&quot;, fragment ? null : Double.toString(mapping.relevance()),</span>
+<span class="fc bfc" id="L525" title="All 2 branches covered.">                                    &quot;x-confidence&quot;, fragment ? null : Double.toString(mapping.confidence()),</span>
+<span class="fc" id="L526">                                    &quot;x-origin&quot;, name(mapping.mappingOrigin()),</span>
+<span class="fc" id="L527">                                    &quot;x-review-status&quot;, name(mapping.reviewStatus()),</span>
+<span class="fc" id="L528">                                    &quot;x-action-status&quot;, name(mapping.actionStatus()),</span>
+<span class="fc" id="L529">                                    &quot;x-evidence&quot;, mapping.actionEvidence(),</span>
+<span class="fc" id="L530">                                    &quot;x-decision-by&quot;, mapping.decisionBy(),</span>
+<span class="fc" id="L531">                                    &quot;x-decision-at&quot;, string(mapping.decisionAt()),</span>
+<span class="fc" id="L532">                                    &quot;x-decision-comment&quot;, mapping.decisionComment())));</span>
+<span class="fc" id="L533">                }</span>
+<span class="fc" id="L534">            }</span>
+<span class="fc" id="L535">        }</span>
+<span class="fc" id="L536">        return result;</span>
+    }
+
+<span class="fc" id="L539">    private enum VersionSelection { CURRENT, HISTORY }</span>
+
+    private List&lt;ProjectRequirementVersion&gt; versions(ProjectRequirement requirement, String scopeKey, VersionSelection selection) {
+<span class="fc bfc" id="L542" title="All 2 branches covered.">        if (selection == VersionSelection.CURRENT) {</span>
+<span class="fc bfc" id="L543" title="All 2 branches covered.">            if (requirement.getCurrentVersionId() == null) return List.of();</span>
+<span class="fc" id="L544">            return List.of(versionRepository.findByIdAndRequirementIdAndScopeKey(</span>
+<span class="fc" id="L545">                    requirement.getCurrentVersionId(), requirement.getId(), scopeKey)</span>
+<span class="fc" id="L546">                    .orElseThrow(() -&gt; PortfolioException.conflict(&quot;Current requirement version is unavailable in its tenant&quot;)));</span>
+        }
+<span class="fc" id="L548">        return versionRepository.findByRequirementIdAndScopeKeyOrderByVersionNumberDesc(requirement.getId(), scopeKey).stream()</span>
+<span class="fc" id="L549">                .sorted(Comparator.comparingInt(ProjectRequirementVersion::getVersionNumber)).toList();</span>
+    }
+
+    private Map&lt;Long, List&lt;CurrentPortfolioElementMappingRow&gt;&gt; mappingsByRequirement(
+            Long projectId, String scopeKey) {
+<span class="fc" id="L554">        Map&lt;Long, List&lt;CurrentPortfolioElementMappingRow&gt;&gt; result = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L555" title="All 2 branches covered.">        for (CurrentPortfolioElementMappingRow mapping : elementMappingRepository</span>
+<span class="fc" id="L556">                .findCurrentPortfolioMappingsForProject(projectId, scopeKey)) {</span>
+<span class="fc" id="L557">            Long requirementId = mapping.requirementId();</span>
+<span class="fc" id="L558">            result.computeIfAbsent(requirementId, ignored -&gt; new ArrayList&lt;&gt;()).add(mapping);</span>
+<span class="fc" id="L559">        }</span>
+<span class="fc" id="L560">        return result;</span>
+    }
+
+    private boolean isPortfolioManaged(BlockAst block) {
+<span class="fc bfc" id="L564" title="All 2 branches covered.">        return OWNED_BLOCKS.contains(block.getKind())</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">                || (Set.of(&quot;requirement&quot;, &quot;mapping&quot;).contains(block.getKind())</span>
+<span class="fc bfc" id="L566" title="All 2 branches covered.">                &amp;&amp; &quot;true&quot;.equalsIgnoreCase(block.property(MANAGED_PROPERTY)));</span>
+    }
+
+    private DocumentAst parseOrEmpty(String dsl) {
+<span class="pc bpc" id="L570" title="1 of 4 branches missed.">        if (dsl == null || dsl.isBlank()) {</span>
+<span class="fc" id="L571">            return new DocumentAst(</span>
+                    new MetaAst(MetaAst.LANGUAGE_ID, MetaAst.CURRENT_VERSION,
+                            &quot;default&quot;, GENERATED),
+<span class="fc" id="L574">                    List.of());</span>
+        }
+<span class="fc" id="L576">        return parser.parse(dsl, &quot;architecture.taxdsl&quot;);</span>
+    }
+
+    /** Reject source aliases before separate raw blocks can address the same owner identity. */
+    protected final void validateNormalizedIdentities(DocumentAst document) {
+<span class="fc" id="L581">        Set&lt;String&gt; identities = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L582" title="All 2 branches covered.">        for (BlockAst block : document.getBlocks()) {</span>
+<span class="fc" id="L583">            List&lt;String&gt; header = block.getHeaderTokens();</span>
+<span class="fc bfc" id="L584" title="All 4 branches covered.">            String normalized = switch (block.getKind()) {</span>
+<span class="pc bpc" id="L585" title="1 of 2 branches missed.">                case PROJECT_BLOCK -&gt; header.isEmpty() ? null</span>
+<span class="fc" id="L586">                        : ProjectPortfolioService.normalizeBusinessKey(header.getFirst(), &quot;projectKey&quot;);</span>
+<span class="pc bpc" id="L587" title="1 of 2 branches missed.">                case REQUIREMENT_BLOCK -&gt; header.size() &lt; 2 ? null</span>
+<span class="fc" id="L588">                        : normalizedRequirementIdentity(header.get(0), header.get(1));</span>
+<span class="pc bpc" id="L589" title="1 of 2 branches missed.">                case VERSION_BLOCK -&gt; header.size() &lt; 3 ? null</span>
+<span class="fc" id="L590">                        : normalizedRequirementIdentity(header.get(0), header.get(1)) + '\u0000' + versionNumber(block);</span>
+<span class="fc" id="L591">                default -&gt; null;</span>
+            };
+<span class="fc bfc" id="L593" title="All 4 branches covered.">            if (normalized != null &amp;&amp; !identities.add(block.getKind() + '\u0000' + normalized)) {</span>
+<span class="fc" id="L594">                throw PortfolioException.conflict(&quot;Duplicate normalized &quot; + block.getKind()</span>
+<span class="fc" id="L595">                        + &quot; identity: &quot; + normalized.replace('\u0000', '/'));</span>
+            }
+<span class="fc" id="L597">        }</span>
+<span class="fc" id="L598">    }</span>
+
+    protected static String normalizedRequirementIdentity(String project, String requirement) {
+<span class="fc" id="L601">        return ProjectPortfolioService.normalizeBusinessKey(project, &quot;projectKey&quot;) + '\u0000'</span>
+<span class="fc" id="L602">                + ProjectPortfolioService.normalizeBusinessKey(requirement, &quot;requirementKey&quot;);</span>
+    }
+
+    private Map&lt;String, BlockAst&gt; keyed(DocumentAst document,
+                                        String kind,
+                                        int headerSize,
+                                        List&lt;String&gt; warnings) {
+<span class="fc" id="L609">        Map&lt;String, BlockAst&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L610" title="All 2 branches covered.">        for (BlockAst block : document.blocksOfKind(kind)) {</span>
+<span class="pc bpc" id="L611" title="1 of 2 branches missed.">            if (block.getHeaderTokens().size() &lt; headerSize) {</span>
+<span class="nc" id="L612">                warnings.add(&quot;Invalid &quot; + kind + &quot; header at &quot; + block.getSourceLocation());</span>
+<span class="nc" id="L613">                continue;</span>
+            }
+<span class="fc bfc" id="L615" title="All 2 branches covered.">            String key = headerSize == 1</span>
+<span class="fc" id="L616">                    ? block.getHeaderTokens().getFirst()</span>
+<span class="fc" id="L617">                    : block.getHeaderTokens().get(0) + &quot;\u0000&quot; + block.getHeaderTokens().get(1);</span>
+<span class="pc bpc" id="L618" title="1 of 2 branches missed.">            if (result.putIfAbsent(key, block) != null) {</span>
+<span class="nc" id="L619">                warnings.add(&quot;Duplicate &quot; + kind + &quot; block: &quot; + key.replace('\u0000', '/'));</span>
+            }
+<span class="fc" id="L621">        }</span>
+<span class="fc" id="L622">        return result;</span>
+    }
+
+    private Map&lt;String, List&lt;BlockAst&gt;&gt; groupedVersions(DocumentAst document,
+                                                         List&lt;String&gt; warnings) {
+<span class="fc" id="L627">        Map&lt;String, List&lt;BlockAst&gt;&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L628" title="All 2 branches covered.">        for (BlockAst block : document.blocksOfKind(VERSION_BLOCK)) {</span>
+<span class="pc bpc" id="L629" title="1 of 2 branches missed.">            if (block.getHeaderTokens().size() &lt; 3) {</span>
+<span class="nc" id="L630">                warnings.add(&quot;Invalid requirementVersion header at &quot; + block.getSourceLocation());</span>
+<span class="nc" id="L631">                continue;</span>
+            }
+<span class="fc" id="L633">            String key = block.getHeaderTokens().get(0) + &quot;\u0000&quot; + block.getHeaderTokens().get(1);</span>
+<span class="fc" id="L634">            result.computeIfAbsent(key, ignored -&gt; new ArrayList&lt;&gt;()).add(block);</span>
+<span class="fc" id="L635">        }</span>
+<span class="fc" id="L636">        return result;</span>
+    }
+
+    protected final int versionNumber(BlockAst block) {
+        try {
+<span class="fc" id="L641">            int number = Integer.parseInt(block.getHeaderTokens().get(2));</span>
+<span class="pc bpc" id="L642" title="1 of 2 branches missed.">            if (number &gt; 0) return number;</span>
+<span class="nc" id="L643">        } catch (RuntimeException exception) {</span>
+<span class="nc" id="L644">            throw PortfolioException.validation(&quot;Invalid immutable requirement version number: &quot; + identity(block));</span>
+<span class="nc" id="L645">        }</span>
+<span class="nc" id="L646">        throw PortfolioException.validation(&quot;Immutable requirement version number must be positive: &quot; + identity(block));</span>
+    }
+
+    private ProjectPortfolioService.ImportedVersion importedVersion(BlockAst block, List&lt;String&gt; warnings) {
+<span class="fc" id="L650">        Instant createdAt = null;</span>
+<span class="pc bpc" id="L651" title="1 of 2 branches missed.">        if (block.property(&quot;createdAt&quot;) != null) {</span>
+<span class="fc" id="L652">            try { createdAt = Instant.parse(block.property(&quot;createdAt&quot;)); }</span>
+<span class="pc" id="L653">            catch (java.time.DateTimeException invalid) { throw PortfolioException.validation(&quot;Invalid immutable requirement creation time&quot;); }</span>
+        }
+<span class="fc" id="L655">        return new ProjectPortfolioService.ImportedVersion(versionNumber(block), block.property(&quot;text&quot;), block.property(&quot;contentHash&quot;),</span>
+<span class="fc" id="L656">                block.property(&quot;changeReason&quot;), sourceReference(block, warnings), block.property(&quot;createdBy&quot;), createdAt);</span>
+    }
+
+    private SourceReference sourceReference(BlockAst block, List&lt;String&gt; warnings) {
+<span class="fc" id="L660">        return new SourceReference(</span>
+<span class="fc" id="L661">                longValue(block.property(&quot;sourceArtifactId&quot;), warnings, identity(block)),</span>
+<span class="fc" id="L662">                longValue(block.property(&quot;sourceVersionId&quot;), warnings, identity(block)),</span>
+<span class="fc" id="L663">                longList(block.property(&quot;sourceFragmentIds&quot;), warnings, identity(block)),</span>
+<span class="fc" id="L664">                block.property(&quot;sectionReference&quot;),</span>
+<span class="fc" id="L665">                integerValue(block.property(&quot;pageNumber&quot;), warnings, identity(block)),</span>
+<span class="fc" id="L666">                block.property(&quot;originalText&quot;));</span>
+    }
+
+    private static BlockAst block(String kind, List&lt;String&gt; header, List&lt;PropertyAst&gt; properties) {
+<span class="fc" id="L670">        return new BlockAst(kind, header, properties, List.of(), Map.of(), GENERATED);</span>
+    }
+
+    private static List&lt;PropertyAst&gt; properties(String... pairs) {
+<span class="fc" id="L674">        List&lt;PropertyAst&gt; properties = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L675" title="All 2 branches covered.">        for (int index = 0; index + 1 &lt; pairs.length; index += 2) {</span>
+<span class="fc" id="L676">            String value = pairs[index + 1];</span>
+<span class="fc bfc" id="L677" title="All 2 branches covered.">            if (value != null) {</span>
+<span class="fc" id="L678">                properties.add(new PropertyAst(pairs[index], value, GENERATED));</span>
+            }
+        }
+<span class="fc" id="L681">        return properties;</span>
+    }
+
+    private static String canonicalRequirementId(String projectKey, String requirementKey) {
+<span class="fc" id="L685">        return (projectKey + &quot;__&quot; + requirementKey).replaceAll(&quot;[^A-Za-z0-9._-]&quot;, &quot;_&quot;);</span>
+    }
+
+    private static String identity(BlockAst block) {
+<span class="fc" id="L689">        return block.getKind() + &quot; &quot; + String.join(&quot; &quot;, block.getHeaderTokens());</span>
+    }
+
+    private static String required(BlockAst block, String property, String fallback) {
+<span class="fc" id="L693">        String value = block.property(property);</span>
+<span class="pc bpc" id="L694" title="2 of 4 branches missed.">        return value == null || value.isBlank() ? fallback : value;</span>
+    }
+
+    private static String valueOrDefault(String value, String fallback) {
+<span class="pc bpc" id="L698" title="2 of 4 branches missed.">        return value == null || value.isBlank() ? fallback : value;</span>
+    }
+
+    private static String name(Enum&lt;?&gt; value) {
+<span class="pc bpc" id="L702" title="1 of 2 branches missed.">        return value == null ? null : value.name();</span>
+    }
+
+    private static String string(Object value) {
+<span class="fc bfc" id="L706" title="All 2 branches covered.">        return value == null ? null : value.toString();</span>
+    }
+
+    private static String normalize(String text) {
+<span class="pc bpc" id="L710" title="1 of 2 branches missed.">        return text == null ? &quot;&quot; : text.strip();</span>
+    }
+
+    private static &lt;E extends Enum&lt;E&gt;&gt; E enumValue(Class&lt;E&gt; type, String value, E fallback) {
+<span class="pc bpc" id="L714" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) return fallback;</span>
+        try {
+<span class="fc" id="L716">            return Enum.valueOf(type, value.strip().toUpperCase());</span>
+<span class="nc" id="L717">        } catch (IllegalArgumentException exception) {</span>
+<span class="nc" id="L718">            return fallback;</span>
+        }
+    }
+
+    private static LocalDate dateValue(String value,
+                                       List&lt;String&gt; warnings,
+                                       String identity) {
+<span class="pc bpc" id="L725" title="3 of 4 branches missed.">        if (value == null || value.isBlank()) return null;</span>
+        try {
+<span class="nc" id="L727">            return LocalDate.parse(value);</span>
+<span class="nc" id="L728">        } catch (RuntimeException exception) {</span>
+<span class="nc" id="L729">            warnings.add(identity + &quot; has invalid date: &quot; + value);</span>
+<span class="nc" id="L730">            return null;</span>
+        }
+    }
+
+    private static BigDecimal decimalValue(String value,
+                                           List&lt;String&gt; warnings,
+                                           String identity) {
+<span class="pc bpc" id="L737" title="3 of 4 branches missed.">        if (value == null || value.isBlank()) return null;</span>
+        try {
+<span class="nc" id="L739">            return new BigDecimal(value);</span>
+<span class="nc" id="L740">        } catch (RuntimeException exception) {</span>
+<span class="nc" id="L741">            warnings.add(identity + &quot; has invalid decimal: &quot; + value);</span>
+<span class="nc" id="L742">            return null;</span>
+        }
+    }
+
+    private static int intValue(String value,
+                                int fallback,
+                                List&lt;String&gt; warnings,
+                                String identity) {
+<span class="fc" id="L750">        Integer parsed = integerValue(value, warnings, identity);</span>
+<span class="pc bpc" id="L751" title="1 of 2 branches missed.">        return parsed != null ? parsed : fallback;</span>
+    }
+
+    private static Integer integerValue(String value,
+                                        List&lt;String&gt; warnings,
+                                        String identity) {
+<span class="pc bpc" id="L757" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) return null;</span>
+        try {
+<span class="fc" id="L759">            return Integer.valueOf(value);</span>
+<span class="nc" id="L760">        } catch (RuntimeException exception) {</span>
+<span class="nc" id="L761">            warnings.add(identity + &quot; has invalid integer: &quot; + value);</span>
+<span class="nc" id="L762">            return null;</span>
+        }
+    }
+
+    private static Long longValue(String value,
+                                  List&lt;String&gt; warnings,
+                                  String identity) {
+<span class="pc bpc" id="L769" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) return null;</span>
+        try {
+<span class="fc" id="L771">            return Long.valueOf(value);</span>
+<span class="nc" id="L772">        } catch (RuntimeException exception) {</span>
+<span class="nc" id="L773">            warnings.add(identity + &quot; has invalid long value: &quot; + value);</span>
+<span class="nc" id="L774">            return null;</span>
+        }
+    }
+
+    private static List&lt;Long&gt; longList(String value,
+                                       List&lt;String&gt; warnings,
+                                       String identity) {
+<span class="pc bpc" id="L781" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) return List.of();</span>
+<span class="fc" id="L782">        String normalized = value.replace(&quot;[&quot;, &quot;&quot;).replace(&quot;]&quot;, &quot;&quot;).replace(&quot;\&quot;&quot;, &quot;&quot;);</span>
+<span class="fc" id="L783">        List&lt;Long&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L784" title="All 2 branches covered.">        for (String token : normalized.split(&quot;,&quot;)) {</span>
+<span class="fc" id="L785">            String trimmed = token.strip();</span>
+<span class="pc bpc" id="L786" title="1 of 2 branches missed.">            if (trimmed.isEmpty()) continue;</span>
+            try {
+<span class="nc" id="L788">                result.add(Long.valueOf(trimmed));</span>
+<span class="nc" id="L789">            } catch (NumberFormatException exception) {</span>
+<span class="nc" id="L790">                warnings.add(identity + &quot; has invalid fragment ID: &quot; + trimmed);</span>
+<span class="nc" id="L791">            }</span>
+        }
+<span class="fc" id="L793">        return List.copyOf(result);</span>
+    }
+
+<span class="fc" id="L796">    public record CommitResult(String commitId, boolean changed, String branch) {</span>
+    }
+
+    public record MaterializeResult(
+            int projectsCreated,
+            int requirementsCreated,
+            int versionsCreated,
+            List&lt;String&gt; warnings) {
+<span class="fc" id="L804">        public MaterializeResult {</span>
+<span class="pc bpc" id="L805" title="1 of 2 branches missed.">            warnings = warnings == null ? List.of() : List.copyOf(warnings);</span>
+<span class="fc" id="L806">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalDesignTable.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">FunctionalDesignTable.java</span></div><h1>FunctionalDesignTable.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/** Editable rows of the source-bound proposal. Step IDs are local to the same snapshot and source. */
+public final class FunctionalDesignTable {
+    private FunctionalDesignTable() { }
+
+<span class="fc" id="L17">    public static final List&lt;String&gt; COLUMNS = List.of(&quot;row_kind&quot;, &quot;id&quot;, &quot;status&quot;, &quot;kind&quot;, &quot;actor&quot;, &quot;role&quot;,</span>
+            &quot;action&quot;, &quot;object&quot;, &quot;input_state&quot;, &quot;output_state&quot;, &quot;condition&quot;, &quot;from_step&quot;, &quot;to_step&quot;, &quot;state&quot;,
+            &quot;reference&quot;, &quot;source_quote&quot;, &quot;start_utf16&quot;, &quot;end_utf16_exclusive&quot;, &quot;reason&quot;, &quot;source_sha256&quot;, &quot;proposal_origin&quot;);
+
+<span class="fc" id="L21">    static final List&lt;String&gt; SOURCE_COLUMNS = List.of(&quot;row_kind&quot;, &quot;id&quot;, &quot;status&quot;, &quot;kind&quot;, &quot;duty_origin&quot;,</span>
+            &quot;required_evidence&quot;, &quot;actor&quot;, &quot;object&quot;, &quot;condition&quot;, &quot;source_quote&quot;, &quot;start_utf16&quot;,
+            &quot;end_utf16_exclusive&quot;, &quot;source_sha256&quot;);
+
+    static List&lt;RequirementDuty&gt; duties(FunctionalDesign design, String original, RequirementEvidenceRegister register) {
+<span class="fc bfc" id="L26" title="All 4 branches covered.">        if (register == null || !design.sourceSha256().equals(register.sourceSha256())) return List.of();</span>
+<span class="fc" id="L27">        return register.duties().stream().filter(duty -&gt; duty.span().matches(original)).toList();</span>
+    }
+
+    /** Offsets on the functional rows can be replayed against this complete, unmodified revision. */
+    static void sources(FunctionalDesign design, String original, List&lt;RequirementDuty&gt; duties,
+                        Consumer&lt;Map&lt;String, String&gt;&gt; write) {
+<span class="fc" id="L33">        write.accept(source(design, original));</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        for (var duty : duties) {</span>
+<span class="fc" id="L35">            var row = row(&quot;duty&quot;, design, duty.span());</span>
+<span class="fc" id="L36">            row.put(&quot;id&quot;, duty.id());</span>
+<span class="fc" id="L37">            row.put(&quot;status&quot;, duty.state().name());</span>
+<span class="fc" id="L38">            row.put(&quot;kind&quot;, duty.kind().name());</span>
+<span class="fc" id="L39">            row.put(&quot;duty_origin&quot;, duty.origin().name());</span>
+<span class="fc" id="L40">            row.put(&quot;required_evidence&quot;, duty.requiredEvidence());</span>
+<span class="fc" id="L41">            row.put(&quot;actor&quot;, duty.actor());</span>
+<span class="fc" id="L42">            row.put(&quot;object&quot;, duty.object());</span>
+<span class="fc" id="L43">            row.put(&quot;condition&quot;, duty.condition());</span>
+<span class="fc" id="L44">            write.accept(row);</span>
+<span class="fc" id="L45">        }</span>
+<span class="fc" id="L46">    }</span>
+
+    public static Map&lt;String, String&gt; source(FunctionalDesign design, String original) {
+<span class="fc" id="L49">        return Map.of(&quot;row_kind&quot;, &quot;source_requirement&quot;, &quot;source_sha256&quot;, design.sourceSha256(),</span>
+<span class="fc" id="L50">                &quot;source_quote&quot;, original, &quot;start_utf16&quot;, &quot;0&quot;, &quot;end_utf16_exclusive&quot;, Integer.toString(original.length()));</span>
+    }
+
+    public static void write(FunctionalDesign design, Consumer&lt;Map&lt;String, String&gt;&gt; write) {
+<span class="fc" id="L54">        write.accept(row(&quot;functional_design&quot;, design, null));</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        for (var step : design.steps()) {</span>
+<span class="fc" id="L56">            var row = row(&quot;functional_step&quot;, design, step.source());</span>
+<span class="fc" id="L57">            row.put(&quot;id&quot;, step.id());</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">            if (step.derivation() != null) row.put(&quot;proposal_origin&quot;, step.derivation().key());</span>
+<span class="fc" id="L59">            row.put(&quot;kind&quot;, step.kind().name());</span>
+<span class="fc" id="L60">            row.put(&quot;actor&quot;, step.actor());</span>
+<span class="fc" id="L61">            row.put(&quot;role&quot;, step.role());</span>
+<span class="fc" id="L62">            row.put(&quot;action&quot;, step.action());</span>
+<span class="fc" id="L63">            row.put(&quot;object&quot;, step.object());</span>
+<span class="fc" id="L64">            row.put(&quot;condition&quot;, step.condition());</span>
+<span class="fc" id="L65">            row.put(&quot;input_state&quot;, step.inputState());</span>
+<span class="fc" id="L66">            row.put(&quot;output_state&quot;, step.outputState());</span>
+<span class="fc" id="L67">            write.accept(row);</span>
+<span class="fc" id="L68">        }</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        for (var transfer : design.transfers()) {</span>
+<span class="fc" id="L70">            var row = row(&quot;functional_transfer&quot;, design, transfer.source());</span>
+<span class="fc" id="L71">            row.put(&quot;from_step&quot;, transfer.fromStep());</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">            if (transfer.derivation() != null) row.put(&quot;proposal_origin&quot;, transfer.derivation().key());</span>
+<span class="fc" id="L73">            row.put(&quot;to_step&quot;, transfer.toStep());</span>
+<span class="fc" id="L74">            row.put(&quot;object&quot;, transfer.object());</span>
+<span class="fc" id="L75">            row.put(&quot;state&quot;, transfer.state());</span>
+<span class="fc" id="L76">            row.put(&quot;reference&quot;, transfer.reference());</span>
+<span class="fc" id="L77">            write.accept(row);</span>
+<span class="fc" id="L78">        }</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        for (var question : design.gaps()) {</span>
+<span class="fc" id="L80">            var row = row(&quot;functional_gap&quot;, design, null);</span>
+<span class="fc" id="L81">            row.put(&quot;reason&quot;, question);</span>
+<span class="fc" id="L82">            write.accept(row);</span>
+<span class="fc" id="L83">        }</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        for (var clarification : design.clarifications()) {</span>
+<span class="fc" id="L85">            var row = row(&quot;functional_clarification&quot;, design, clarification.source());</span>
+<span class="fc" id="L86">            row.put(&quot;reason&quot;, clarification.question());</span>
+<span class="fc" id="L87">            write.accept(row);</span>
+<span class="fc" id="L88">        }</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        for (var passage : design.unassessedSources()) {</span>
+<span class="fc" id="L90">            write.accept(row(&quot;functional_unassessed_source&quot;, design, passage));</span>
+<span class="fc" id="L91">        }</span>
+<span class="fc" id="L92">    }</span>
+
+    private static Map&lt;String, String&gt; row(String type, FunctionalDesign design, SourceSpan passage) {
+<span class="fc" id="L95">        var row = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L96">        row.put(&quot;row_kind&quot;, type);</span>
+<span class="fc" id="L97">        row.put(&quot;status&quot;, design.status().name());</span>
+<span class="fc" id="L98">        row.put(&quot;source_sha256&quot;, design.sourceSha256());</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (passage != null) {</span>
+<span class="fc" id="L100">            row.put(&quot;source_quote&quot;, passage.exactText());</span>
+<span class="fc" id="L101">            row.put(&quot;start_utf16&quot;, Integer.toString(passage.start()));</span>
+<span class="fc" id="L102">            row.put(&quot;end_utf16_exclusive&quot;, Integer.toString(passage.end()));</span>
+        }
+<span class="fc" id="L104">        return row;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

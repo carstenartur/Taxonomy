@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueCandidateExpansion.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">CatalogueCandidateExpansion.java</span></div><h1>CatalogueCandidateExpansion.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
+
+import java.util.*;
+
+/** One hop from direct anchors. A busy root retains at least three quarters of its direct ranks. */
+final class CatalogueCandidateExpansion {
+    private CatalogueCandidateExpansion() { }
+
+    static Ranking expand(Ranking ranking, List&lt;Node&gt; direct, PreparedRelationGraph graph, List&lt;Hypothesis&gt; allowed,
+                          Map&lt;String, RootCatalogueSnapshot.Node&gt; catalogue, int limitPerRoot, Set&lt;String&gt; supported) {
+<span class="fc" id="L18">        var byCode = new HashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L19">        var adjacency = new HashMap&lt;String, List&lt;Hypothesis&gt;&gt;();</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        for (var edge : allowed) {</span>
+<span class="fc" id="L21">            adjacency.computeIfAbsent(edge.sourceCode(), unused -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+<span class="fc" id="L22">            adjacency.computeIfAbsent(edge.targetCode(), unused -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+<span class="fc" id="L23">        }</span>
+<span class="fc" id="L24">        adjacency.values().forEach(edges -&gt; edges.sort(Comparator.comparing(Hypothesis::id)));</span>
+<span class="fc" id="L25">        var admitted = new LinkedHashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L26">        var counts = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        for (var node : direct) {</span>
+<span class="fc" id="L28">            byCode.put(node.code(), node);</span>
+<span class="fc" id="L29">            admit(node, admitted, counts, limitPerRoot - limitPerRoot / 4);</span>
+<span class="fc" id="L30">        }</span>
+<span class="fc" id="L31">        var selected = new LinkedHashSet&lt;Hypothesis&gt;();</span>
+        // The global per-root cut already protected the direct leaders. Spend the neighbour
+        // reserve on a named function before incidental semantic matches can fill it.
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        var seeds = supported.isEmpty() ? direct : direct.stream()</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                .sorted(Comparator.comparing(node -&gt; !supported.contains(node.code()))).toList();</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        for (var seed : seeds) {</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            if (!admit(seed, admitted, counts, limitPerRoot)) continue;</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            for (var edge : adjacency.getOrDefault(seed.code(), List.of())) {</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">                if (selected.size() &gt;= 256) break;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">                String other = seed.code().equals(edge.sourceCode()) ? edge.targetCode() : edge.sourceCode();</span>
+<span class="fc" id="L41">                Node neighbor = byCode.get(other);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">                if (neighbor == null) neighbor = project(catalogue.get(other), &quot;PREPARED_RELATION&quot;);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                if (admit(neighbor, admitted, counts, limitPerRoot)) selected.add(edge);</span>
+<span class="fc" id="L44">            }</span>
+<span class="fc" id="L45">        }</span>
+<span class="fc" id="L46">        var nodes = ancestors(admitted.keySet(), catalogue);</span>
+<span class="fc" id="L47">        direct.stream().filter(n -&gt; admitted.containsKey(n.code())).forEach(nodes::add);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        admitted.values().stream().filter(n -&gt; !byCode.containsKey(n.code())).forEach(nodes::add);</span>
+<span class="pc bnc" id="L49" title="All 2 branches missed.">        var associations = ranking.associations().stream().filter(pair -&gt; admitted.containsKey(pair.sourceCode())</span>
+<span class="pc bnc" id="L50" title="All 2 branches missed.">                &amp;&amp; admitted.containsKey(pair.targetCode())).toList();</span>
+<span class="fc" id="L51">        return new Ranking(ranking.method(), List.copyOf(nodes), associations, List.of(),</span>
+<span class="fc" id="L52">                new PreparedRelationGraph.Focus(graph.preparationId(), graph.catalogueRevision(), graph.complete(),</span>
+<span class="fc" id="L53">                        List.copyOf(selected)));</span>
+    }
+
+    /** Reserve at most a quarter per root for unscored alternatives on the analysis path only. */
+    static Ranking withReviewHints(Ranking ranking, Map&lt;String, RootCatalogueSnapshot.Node&gt; catalogue,
+                                   int limit, List&lt;String&gt; hints, Set&lt;String&gt; corroborated) {
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">        if (limit &lt; 4 || hints.isEmpty()) return ranking;</span>
+<span class="fc" id="L60">        var selected = new LinkedHashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L61">        var counts = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc" id="L62">        var direct = new LinkedHashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L63">        var affected = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (var hint : hints) affected.add(catalogue.get(hint).taxonomyRoot());</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (var node : ranking.nodes()) {</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">            if (!node.architectureCandidate()) continue;</span>
+<span class="fc" id="L67">            direct.putIfAbsent(node.code(), node);</span>
+<span class="fc bfc" id="L68" title="All 4 branches covered.">            if (!affected.contains(node.taxonomyRoot()) || !counts.containsKey(node.taxonomyRoot())</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">                    || corroborated.contains(node.code()))</span>
+<span class="fc" id="L70">                admit(node, selected, counts, limit);</span>
+<span class="fc" id="L71">        }</span>
+<span class="fc" id="L72">        var reserved = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (var code : hints) {</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">            if (selected.containsKey(code)) continue;</span>
+            // Reordering a real result must preserve its score and provenance.
+<span class="fc" id="L76">            var hint = direct.get(code);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            if (hint == null) hint = project(catalogue.get(code), &quot;REVIEW_HINT&quot;);</span>
+<span class="pc bpc" id="L78" title="1 of 4 branches missed.">            if (reserved.getOrDefault(hint.taxonomyRoot(), 0) &lt; limit / 4 &amp;&amp; admit(hint, selected, counts, limit))</span>
+<span class="fc" id="L79">                reserved.merge(hint.taxonomyRoot(), 1, Integer::sum);</span>
+<span class="fc" id="L80">        }</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (reserved.isEmpty()) return ranking;</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (var node : direct.values()) admit(node, selected, counts, limit);</span>
+        // The global position is also used to rank targets. Refill each root's own positions
+        // before appending any new positions in roots with spare capacity.
+<span class="fc" id="L85">        var positions = new LinkedHashMap&lt;String, ArrayDeque&lt;Node&gt;&gt;();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        for (var node : selected.values())</span>
+<span class="fc" id="L87">            positions.computeIfAbsent(node.taxonomyRoot(), unused -&gt; new ArrayDeque&lt;&gt;()).add(node);</span>
+<span class="fc" id="L88">        var nodes = ancestors(selected.keySet(), catalogue);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        for (var node : direct.values()) {</span>
+<span class="fc" id="L90">            var queue = positions.get(node.taxonomyRoot());</span>
+<span class="pc bpc" id="L91" title="2 of 4 branches missed.">            if (queue != null &amp;&amp; !queue.isEmpty()) nodes.add(queue.remove());</span>
+<span class="fc" id="L92">        }</span>
+<span class="fc" id="L93">        positions.values().forEach(nodes::addAll);</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        var associations = ranking.associations().stream().filter(a -&gt; selected.containsKey(a.sourceCode())</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">                &amp;&amp; selected.containsKey(a.targetCode())).toList();</span>
+<span class="fc" id="L96">        return new Ranking(ranking.method(), List.copyOf(nodes), associations);</span>
+    }
+
+    /** Preserve every original rank. Spend the remaining budget only on neighbours with a visible edge. */
+    static Ranking withRecordedNeighbors(Ranking ranking, Iterator&lt;Relationship&gt; verified,
+                                         Map&lt;String, RootCatalogueSnapshot.Node&gt; catalogue,
+                                         int limitPerRoot, int maxShown) {
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (!verified.hasNext()) return ranking;</span>
+<span class="fc" id="L104">        var admitted = new LinkedHashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L105">        var counts = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        for (var node : ranking.nodes()) {</span>
+<span class="pc bpc" id="L107" title="1 of 4 branches missed.">            if (node.architectureCandidate() &amp;&amp; admitted.putIfAbsent(node.code(), node) == null)</span>
+<span class="fc" id="L108">                counts.merge(node.taxonomyRoot(), 1, Integer::sum);</span>
+<span class="fc" id="L109">        }</span>
+<span class="fc" id="L110">        var original = Set.copyOf(admitted.keySet());</span>
+<span class="fc" id="L111">        var relationships = new LinkedHashSet&lt;&gt;(ranking.relationships());</span>
+<span class="fc bfc" id="L112" title="All 4 branches covered.">        while (relationships.size() &lt; maxShown &amp;&amp; verified.hasNext()) {</span>
+<span class="fc" id="L113">            var edge = verified.next();</span>
+            // Existing pairs were already ranked. Never use newly added neighbours as seeds.
+<span class="fc bfc" id="L115" title="All 2 branches covered.">            if (original.contains(edge.sourceCode()) == original.contains(edge.targetCode())) continue;</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            String other = original.contains(edge.sourceCode()) ? edge.targetCode() : edge.sourceCode();</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            if (admit(project(catalogue.get(other), &quot;RECORDED_RELATION&quot;), admitted, counts, limitPerRoot))</span>
+<span class="fc" id="L118">                relationships.add(edge);</span>
+<span class="fc" id="L119">        }</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (admitted.size() == original.size()) return ranking;</span>
+<span class="fc" id="L121">        var nodes = new LinkedHashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L122">        ancestors(admitted.keySet(), catalogue).forEach(node -&gt; nodes.put(node.code(), node));</span>
+<span class="fc" id="L123">        ranking.nodes().forEach(node -&gt; nodes.put(node.code(), node));</span>
+<span class="fc" id="L124">        nodes.putAll(admitted);</span>
+<span class="fc" id="L125">        return new Ranking(ranking.method(), List.copyOf(nodes.values()), ranking.associations(),</span>
+<span class="fc" id="L126">                List.copyOf(relationships), ranking.preparedFocus());</span>
+    }
+
+    static Ranking exclude(Ranking ranking, Set&lt;String&gt; excluded, Map&lt;String, RootCatalogueSnapshot.Node&gt; catalogue) {
+<span class="pc bpc" id="L130" title="2 of 6 branches missed.">        if (excluded.isEmpty() || ranking.nodes().stream().noneMatch(n -&gt; n.architectureCandidate()</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">                &amp;&amp; excluded.contains(n.code()))) return ranking;</span>
+<span class="nc" id="L132">        var retained = ranking.nodes().stream().filter(Node::architectureCandidate)</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">                .filter(n -&gt; !excluded.contains(n.code())).toList();</span>
+<span class="nc" id="L134">        var selected = retained.stream().map(Node::code).collect(java.util.stream.Collectors.toSet());</span>
+<span class="nc" id="L135">        var nodes = ancestors(selected, catalogue);</span>
+<span class="nc" id="L136">        nodes.addAll(retained);</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        var associations = ranking.associations().stream().filter(a -&gt; selected.contains(a.sourceCode())</span>
+<span class="nc bnc" id="L138" title="All 2 branches missed.">                &amp;&amp; selected.contains(a.targetCode())).toList();</span>
+<span class="nc" id="L139">        return new Ranking(ranking.method(), List.copyOf(nodes), associations);</span>
+    }
+
+    private static List&lt;Node&gt; ancestors(Set&lt;String&gt; selected, Map&lt;String, RootCatalogueSnapshot.Node&gt; catalogue) {
+<span class="fc" id="L143">        var ancestors = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        for (var code : selected) {</span>
+<span class="fc" id="L145">            var parent = catalogue.get(code).parentCode();</span>
+<span class="fc bfc" id="L146" title="All 4 branches covered.">            while (parent != null &amp;&amp; ancestors.add(parent)) parent = catalogue.get(parent).parentCode();</span>
+<span class="fc" id="L147">        }</span>
+<span class="fc" id="L148">        ancestors.removeAll(selected);</span>
+<span class="fc" id="L149">        var nodes = new ArrayList&lt;Node&gt;();</span>
+<span class="fc" id="L150">        ancestors.stream().map(catalogue::get).sorted(Comparator.comparingInt(RootCatalogueSnapshot.Node::level)</span>
+<span class="fc" id="L151">                .thenComparing(RootCatalogueSnapshot.Node::code)).forEach(node -&gt; nodes.add(project(node, &quot;ANCESTOR&quot;)));</span>
+<span class="fc" id="L152">        return nodes;</span>
+    }
+
+    private static boolean admit(Node node, Map&lt;String, Node&gt; admitted, Map&lt;String, Integer&gt; counts, int cap) {
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (admitted.containsKey(node.code())) return true;</span>
+<span class="pc bpc" id="L157" title="1 of 4 branches missed.">        if (admitted.size() &gt;= CandidateCohort.MAX_CANDIDATES || counts.getOrDefault(node.taxonomyRoot(), 0) &gt;= cap)</span>
+<span class="fc" id="L158">            return false;</span>
+<span class="fc" id="L159">        admitted.put(node.code(), node);</span>
+<span class="fc" id="L160">        counts.merge(node.taxonomyRoot(), 1, Integer::sum);</span>
+<span class="fc" id="L161">        return true;</span>
+    }
+
+    private static Node project(RootCatalogueSnapshot.Node source, String provenance) {
+<span class="fc" id="L165">        return new Node(source.code(), source.parentCode(), source.taxonomyRoot(), source.nameEn(), source.nameDe(), null,</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">                source.analysisRole(), !&quot;ANCESTOR&quot;.equals(provenance), source.sortOrder(), provenance);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

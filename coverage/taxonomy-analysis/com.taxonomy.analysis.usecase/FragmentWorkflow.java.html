@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FragmentWorkflow.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">FragmentWorkflow.java</span></div><h1>FragmentWorkflow.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.analysis.usecase.FragmentWorkflows.Rule;
+import com.taxonomy.analysis.usecase.FragmentWorkflows.Template;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Finding;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Status;
+import com.taxonomy.dto.FunctionalDesign.*;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Source-bound proposals. A service dependency alone must never create a business step. */
+final class FragmentWorkflow {
+    private static Pattern words(String pattern) {
+<span class="fc" id="L20">        return Pattern.compile(&quot;(?iuU)\\b(?:&quot; + pattern + &quot;)\\b&quot;);</span>
+    }
+
+<span class="fc" id="L23">    private static final Pattern UNCERTAIN = words(&quot;nicht|nie|niemals|kein\\p{L}*|verboten|unberechtigt\\p{L}*|&quot;</span>
+            + &quot;weder|statt|falls|sofern|wenn|ggf|optional|unklar|offen|entfällt|entfallen|ausgeschlossen|&quot;
+            + &quot;no|not|never|cannot|forbidden|prohibited|unauthori[sz]ed|unless|if|whether|excluded|might|may|should not&quot;);
+<span class="fc" id="L26">    private static final Pattern REQUIRE = words(&quot;muss|müssen|soll|sollen|erforderlich|verpflichtend|must|shall|required|needs? to&quot;);</span>
+<span class="fc" id="L27">    private static final Pattern ALTERNATIVE = words(&quot;oder|or|alternativ|before|bevor&quot;);</span>
+<span class="fc" id="L28">    private static final Pattern SHARED_CONTEXT = words(&quot;Chat|Chatnachrichten|Sofortnachrichten|Notfall\\p{L}*|&quot;</span>
+            + &quot;Ausfall\\p{L}*|berechtigte[nrms]?|emergency|outage|contingency|instant|authori[sz]ed&quot;);
+<span class="fc" id="L30">    private static final Pattern SESSION = words(&quot;Sitzung|session&quot;);</span>
+<span class="fc" id="L31">    private static final Pattern START = words(&quot;beginnen|starten|eröffnen|aufbauen|start|begin|open|establish&quot;);</span>
+<span class="fc" id="L32">    private static final Pattern MESSAGE = words(&quot;\\p{L}*nachrichten|messages&quot;);</span>
+<span class="fc" id="L33">    private static final Pattern EXCHANGE = words(&quot;austauschen|wechselseitig|exchange|interchange&quot;);</span>
+<span class="fc" id="L34">    private static final Pattern DOCUMENT = words(&quot;\\p{L}*dokument(?:e|en)?|documents?&quot;);</span>
+<span class="fc" id="L35">    private static final Pattern SINGLE_DOCUMENT = words(&quot;\\p{L}*dokument|document&quot;);</span>
+<span class="fc" id="L36">    private static final Pattern READ = words(&quot;lesen|read&quot;);</span>
+<span class="fc" id="L37">    private static final Pattern SAVE = words(&quot;speichern|sichern|save&quot;);</span>
+<span class="fc" id="L38">    private static final Pattern CHANGE = words(&quot;Änderung(?:en)?|Bearbeitung|changes?|edits?|revision&quot;);</span>
+<span class="fc" id="L39">    private static final Pattern CONVERSATION = words(&quot;(?:selben|gleichen|gemeinsamen) (?:Chat|Gespräch|Unterhaltung)|&quot;</span>
+            + &quot;(?:same|shared) (?:chat|conversation|thread)&quot;);
+<span class="fc" id="L41">    private static final Pattern SAME_DOCUMENT = words(&quot;(?:demselben|dasselbe|desselben|selben|gleichen) Dokument(?:s|es)?|&quot;</span>
+            + &quot;same (?:shared )?document&quot;);
+<span class="fc" id="L43">    private static final Pattern ARTICLE = Pattern.compile(&quot;(?iuU)^(?:the|das|die|den)\\s+&quot;);</span>
+<span class="fc" id="L44">    private static final Pattern DOCUMENT_REFERENCE = words(</span>
+            &quot;(?:dieses|dasselbe|desselben|demselben|gleiche|selbe) Dokument(?:s|es)?(?: erneut| wieder)?|&quot;
+            + &quot;(?:that|same) (?:shared )?document(?: again)?&quot;);
+<span class="fc" id="L47">    private static final Pattern SAVED_VERSION = Pattern.compile(&quot;(?iuU)^(?:gespeicherte[nrms]? (?:Stand|Version|Änderung(?:en)?) &quot;</span>
+            + &quot;|saved (?:version|changes?) of (?:the )?)&quot;);
+<span class="fc" id="L49">    private static final Pattern CLAUSE_BOUNDARY = Pattern.compile(</span>
+<span class="fc" id="L50">            &quot;(?iuU)[,.;]|\\b(?:und|and)\\b|(&quot; + StateHandoffs.SEQUENCE.pattern() + &quot;)&quot;);</span>
+<span class="fc" id="L51">    private static final Pattern COORDINATED_CHANGE_DE = Pattern.compile(&quot;(?iuU)\\s+und\\s+&quot;</span>
+            + &quot;(?:(?:eine?|die)\\s+)?(?:neue[nrms]?\\s+)?gemeinsame[nrms]?\\s+&quot;);
+<span class="fc" id="L53">    private static final Pattern COORDINATED_CHANGE_EN = Pattern.compile(&quot;(?iuU)\\s+&quot;</span>
+            + &quot;(?:(?:a|the|one)\\s+)?(?:new\\s+)?(?:shared|joint|common)\\s+&quot;);
+<span class="fc" id="L55">    private static final Pattern NOUN_SCOPE = words(&quot;and|or|in|on|to|from|at|for|with|without|of|before|after&quot;);</span>
+<span class="fc" id="L56">    private static final Pattern DOCUMENTATION = words(&quot;dokumentieren|aufzeichnen|beschreiben|enthalten|&quot;</span>
+            + &quot;record|document|describe|contain|include&quot;);
+<span class="fc" id="L58">    private static final Pattern WITHOUT = Pattern.compile(&quot;(?iuU)\\b(?:ohne|without)\\b&quot;);</span>
+    private final boolean de;
+<span class="fc" id="L60">    private final List&lt;Step&gt; steps = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L61">    private final List&lt;Transfer&gt; transfers = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L62">    private final List&lt;String&gt; gaps = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L64">    private FragmentWorkflow(Locale language) { de = &quot;de&quot;.equals(language.getLanguage()); }</span>
+<span class="fc" id="L65">    List&lt;Step&gt; steps() { return steps; }</span>
+<span class="fc" id="L66">    List&lt;Transfer&gt; transfers() { return transfers; }</span>
+<span class="fc" id="L67">    List&lt;String&gt; gaps() { return gaps; }</span>
+
+    static FragmentWorkflow compose(List&lt;ArchitectureFragmentMatch&gt; matches, Locale language, List&lt;SourceSpan&gt; passages) {
+<span class="fc" id="L70">        var result = new FragmentWorkflow(language);</span>
+<span class="fc" id="L71">        record Applied(ArchitectureFragmentMatch match, List&lt;Rule&gt; rules) {}</span>
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        var admitted = matches.stream().filter(match -&gt; match.status() == Status.SUGGESTED &amp;&amp; !match.candidates().isEmpty())</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                .map(match -&gt; new Applied(match, FragmentWorkflows.rules(match))).filter(item -&gt; !item.rules().isEmpty()).toList();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        for (var passage : passages) {</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            for (var item : admitted) {</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">                for (var rule : item.rules()) result.apply(item.match(), rule, passage);</span>
+<span class="fc" id="L77">            }</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">            if (result.steps.size() &gt;= 32) break;</span>
+<span class="fc" id="L79">        }</span>
+<span class="fc" id="L80">        return result;</span>
+    }
+
+<span class="fc bfc" id="L83" title="All 2 branches covered.">    private String t(String german, String english) { return de ? german : english; }</span>
+
+    private void apply(ArchitectureFragmentMatch match, Rule rule, SourceSpan passage) {
+<span class="fc" id="L86">        var text = passage.exactText();</span>
+<span class="pc bpc" id="L87" title="2 of 8 branches missed.">        if (text.length() &gt; 800 || text.contains(&quot;?&quot;) || text.contains(&quot;„&quot;) || text.contains(&quot;\&quot;&quot;)</span>
+<span class="pc bpc" id="L88" title="3 of 6 branches missed.">                || text.contains(&quot;“&quot;) || text.contains(&quot;”&quot;) || text.contains(&quot;«&quot;)) return;</span>
+<span class="fc" id="L89">        var origin = new Derivation(Origin.FRAGMENT, match.id(), match.version());</span>
+<span class="fc" id="L90">        String role = rule.role();</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (rule.template() == Template.REVIEW_AND_APPROVE) {</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            if (direct(match, passage, role)) approval(rule, passage, origin);</span>
+<span class="fc" id="L93">            return;</span>
+        }
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        if (rule.template() == Template.RECOVERY) {</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            if (direct(match, passage, role)</span>
+<span class="pc bpc" id="L97" title="3 of 4 branches missed.">                    &amp;&amp; (REQUIRE.matcher(text).find() || explicitWorkflow(match, passage))) {</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                if (UNCERTAIN.matcher(text).find()) {</span>
+<span class="fc" id="L99">                    review(passage, t(&quot;Welche Handlungen sind in dieser Wiederanlaufklausel erlaubt, ausgeschlossen oder noch bedingt?&quot;,</span>
+                            &quot;Which actions in this recovery clause are permitted, excluded or still conditional?&quot;));
+<span class="fc" id="L101">                    return;</span>
+                }
+                // Approval, comparison, documentation and execution are distinct duties. Retain the
+                // complete clause, including its guards, instead of creating actions from its nouns.
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                var kind = DOCUMENTATION.matcher(text).find() ? RequirementDuty.Kind.CONSTRAINT : RequirementDuty.Kind.FUNCTION;</span>
+<span class="fc" id="L106">                steps.add(new Step(id(), &quot;&quot;, &quot;&quot;, text, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, kind, passage, origin));</span>
+<span class="fc" id="L107">                review(passage, t(&quot;Die Schritte, Bedingungen und Übergaben dieser Wiederanlaufklausel müssen fachlich geprüft werden.&quot;,</span>
+                        &quot;The steps, conditions and handoffs in this recovery clause need functional review.&quot;));
+            }
+<span class="fc" id="L110">            return;</span>
+        }
+        // An exception is a retained constraint, never a source of positive actions.
+<span class="fc" id="L113">        var without = WITHOUT.matcher(text);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        int boundary = without.find() ? without.start() : text.length();</span>
+<span class="fc" id="L115">        int separator = text.indexOf(';');</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        String positive = text.substring(0, separator &lt; 0 ? boundary : Math.min(separator, boundary));</span>
+<span class="fc bfc" id="L117" title="All 4 branches covered.">        if (!REQUIRE.matcher(positive).find() || ALTERNATIVE.matcher(positive).find()) return;</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (rule.template() == Template.ACCESS_DENIAL) {</span>
+<span class="pc bpc" id="L119" title="2 of 4 branches missed.">            if (!direct(match, passage, role) || UNCERTAIN.matcher(positive).find()) return;</span>
+<span class="fc" id="L120">            AccessDenial.parse(text).ifPresent(denial -&gt; {</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">                for (String object : denial.objects()) {</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">                    for (var operation : denial.operations()) {</span>
+<span class="fc" id="L123">                        steps.add(new Step(id(), denial.actor(), t(&quot;Anfragende Seite&quot;, &quot;Requester&quot;), t(operation.german, operation.english),</span>
+                                object, &quot;&quot;, &quot;&quot;, &quot;&quot;, RequirementDuty.Kind.PROHIBITION, passage, origin));
+<span class="fc" id="L125">                    }</span>
+<span class="fc" id="L126">                }</span>
+<span class="fc" id="L127">            });</span>
+<span class="fc" id="L128">            return;</span>
+        }
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (UNCERTAIN.matcher(text.substring(0, boundary)).find()) return;</span>
+<span class="fc" id="L131">        String condition = text.substring(boundary);</span>
+<span class="pc bpc" id="L132" title="2 of 4 branches missed.">        switch (rule.template()) {</span>
+            case SESSION -&gt; {
+<span class="nc" id="L134">                String object = literal(SESSION, positive);</span>
+<span class="nc bnc" id="L135" title="All 4 branches missed.">                if (!object.isEmpty() &amp;&amp; START.matcher(positive).find()</span>
+<span class="nc bnc" id="L136" title="All 4 branches missed.">                        &amp;&amp; (near(match, passage, role) || near(match, passage, rule.contextRole()))) {</span>
+<span class="nc" id="L137">                    pair(passage, origin, object, condition, &quot;&quot;,</span>
+<span class="nc" id="L138">                            new Action(&quot;&quot;, t(&quot;Zugangsprüfung&quot;, &quot;Access check&quot;),</span>
+<span class="nc" id="L139">                                    t(&quot;Berechtigung für die Sitzung prüfen&quot;, &quot;Check session eligibility&quot;),</span>
+<span class="nc" id="L140">                                    t(&quot;Zugangsvoraussetzungen erfüllt&quot;, &quot;access prerequisites met&quot;)),</span>
+<span class="nc" id="L141">                            new Action(&quot;&quot;, t(&quot;Anmeldung&quot;, &quot;Sign-in&quot;), t(&quot;Sitzung eröffnen&quot;, &quot;Start session&quot;),</span>
+<span class="nc" id="L142">                                    t(&quot;gestartet&quot;, &quot;started&quot;)));</span>
+                }
+<span class="nc" id="L144">            }</span>
+            case EXCHANGE -&gt; {
+<span class="fc" id="L146">                String object = literal(MESSAGE, positive);</span>
+<span class="pc bpc" id="L147" title="1 of 4 branches missed.">                if (!object.isEmpty() &amp;&amp; EXCHANGE.matcher(positive).find()</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">                        &amp;&amp; near(match, passage, role)</span>
+<span class="pc bpc" id="L149" title="1 of 4 branches missed.">                        &amp;&amp; (direct(match, passage, role) || SHARED_CONTEXT.matcher(positive).find())) {</span>
+<span class="fc" id="L150">                    String context = literal(CONVERSATION, positive);</span>
+<span class="fc" id="L151">                    pair(passage, origin, object, condition, context,</span>
+<span class="fc" id="L152">                            new Action(&quot;&quot;, t(&quot;Sendende Seite&quot;, &quot;Sender&quot;),</span>
+<span class="fc" id="L153">                                    t(&quot;Nachrichten senden&quot;, &quot;Send messages&quot;), t(&quot;gesendet&quot;, &quot;sent&quot;)),</span>
+<span class="fc" id="L154">                            new Action(&quot;&quot;, t(&quot;Empfangende Seite&quot;, &quot;Recipient&quot;),</span>
+<span class="fc" id="L155">                                    t(&quot;Nachrichten empfangen&quot;, &quot;Receive messages&quot;), t(&quot;empfangen&quot;, &quot;received&quot;)));</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                    if (context.isEmpty()) review(passage, t(&quot;Welcher Gesprächskontext verbindet die gesendeten und empfangenen Nachrichten?&quot;,</span>
+                            &quot;Which conversation context connects the sent and received messages?&quot;));
+                }
+<span class="fc" id="L159">            }</span>
+            case EDIT_DOCUMENT -&gt; {
+<span class="fc" id="L161">                String document = literal(DOCUMENT, positive);</span>
+<span class="pc bpc" id="L162" title="1 of 4 branches missed.">                if (!document.isEmpty() &amp;&amp; near(match, passage, role)</span>
+<span class="pc bpc" id="L163" title="3 of 4 branches missed.">                        &amp;&amp; (direct(match, passage, role) || SHARED_CONTEXT.matcher(positive).find())</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">                        &amp;&amp; readsThenSaves(positive)) {</span>
+<span class="fc" id="L165">                    documents(passage, origin, document, condition, positive);</span>
+                }
+<span class="fc" id="L167">            }</span>
+            default -&gt; { }
+        }
+<span class="fc" id="L170">    }</span>
+
+    private void approval(Rule rule, SourceSpan source, Derivation origin) {
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        for (var clause : rule.clauses()) {</span>
+<span class="fc" id="L174">            var match = clause.matcher(source.exactText());</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            if (!match.matches()) continue;</span>
+<span class="fc" id="L176">            String object = match.group(&quot;object&quot;);</span>
+<span class="fc" id="L177">            String reviewer = match.group(&quot;reviewer&quot;);</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">            String approver = match.group(&quot;approver&quot;) == null ? reviewer : match.group(&quot;approver&quot;);</span>
+<span class="fc" id="L179">            pair(source, origin, object, &quot;&quot;, &quot;&quot;,</span>
+<span class="fc" id="L180">                    new Action(reviewer, t(&quot;Prüfung&quot;, &quot;Review&quot;), t(&quot;Dokument prüfen&quot;, &quot;Review document&quot;), t(&quot;geprüft&quot;, &quot;reviewed&quot;)),</span>
+<span class="fc" id="L181">                    new Action(approver, t(&quot;Freigabe&quot;, &quot;Approval&quot;), t(&quot;Dokument freigeben&quot;, &quot;Approve document&quot;),</span>
+<span class="fc" id="L182">                            t(&quot;freigegeben&quot;, &quot;approved&quot;)));</span>
+<span class="fc" id="L183">            return;</span>
+        }
+<span class="fc" id="L185">    }</span>
+
+    private void documents(SourceSpan source, Derivation origin, String document, String condition, String text) {
+<span class="fc" id="L188">        var read = READ.matcher(text); read.find();</span>
+<span class="fc" id="L189">        var save = SAVE.matcher(text); save.find(read.end());</span>
+<span class="fc" id="L190">        int saveEnd = save.end();</span>
+<span class="fc" id="L191">        var saving = predicate(text, read.end(), save);</span>
+<span class="fc" id="L192">        String change = literal(CHANGE, saving.argument());</span>
+<span class="pc bpc" id="L193" title="1 of 4 branches missed.">        String context = saving.sequenced() &amp;&amp; !change.isEmpty() ? literal(SAME_DOCUMENT, saving.argument()) : &quot;&quot;;</span>
+<span class="fc bfc" id="L194" title="All 4 branches covered.">        boolean coordinated = context.isEmpty() &amp;&amp; coordinatedChange(text, read.start(), read.end(), save.start(), saveEnd);</span>
+<span class="fc bfc" id="L195" title="All 4 branches covered.">        boolean connected = !context.isEmpty() || coordinated;</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        if (coordinated) review(source, t(&quot;Wie wird die gemeinsame Änderung dem gelesenen Dokumentstand zugeordnet?&quot;,</span>
+                &quot;How is the shared change associated with the document version that was read?&quot;));
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        if (!connected) {</span>
+<span class="fc" id="L199">            steps.add(new Step(id(), &quot;&quot;, t(&quot;Lesende Seite&quot;, &quot;Reader&quot;), t(&quot;Dokumentstand lesen&quot;, &quot;Read document version&quot;),</span>
+                    document, &quot;&quot;, &quot;&quot;, condition, RequirementDuty.Kind.FUNCTION, source, origin));
+            // A change elsewhere must not inherit the document's identity or version.
+<span class="fc" id="L202">            steps.add(new Step(id(), &quot;&quot;, t(&quot;Bearbeitende Seite&quot;, &quot;Editor&quot;), t(&quot;Änderung speichern&quot;, &quot;Save change&quot;),</span>
+                    change, &quot;&quot;, &quot;&quot;, condition, RequirementDuty.Kind.FUNCTION, source, origin));
+<span class="fc" id="L204">            review(source, t(&quot;Bezieht sich die gespeicherte Änderung auf dasselbe Dokument? Welche Übergabe verbindet Lesen und Speichern?&quot;,</span>
+                    &quot;Does the saved change belong to the same document? What handoff connects reading and saving?&quot;));
+        }
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        Step saved = connected ? pair(source, origin, document, condition, context,</span>
+<span class="fc" id="L208">                new Action(&quot;&quot;, t(&quot;Lesende Seite&quot;, &quot;Reader&quot;), t(&quot;Dokumentstand lesen&quot;, &quot;Read document version&quot;), t(&quot;gelesen&quot;, &quot;read&quot;)),</span>
+<span class="fc" id="L209">                new Action(&quot;&quot;, t(&quot;Bearbeitende Seite&quot;, &quot;Editor&quot;), t(&quot;Änderung speichern&quot;, &quot;Save change&quot;),</span>
+<span class="fc" id="L210">                        t(&quot;Änderung gespeichert&quot;, &quot;change saved&quot;))) : null;</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        if (read.find(saveEnd)) {</span>
+<span class="fc" id="L212">            var reading = predicate(text, saveEnd, read);</span>
+<span class="fc" id="L213">            String object = ARTICLE.matcher(reading.argument()).replaceFirst(&quot;&quot;);</span>
+<span class="fc" id="L214">            var version = SAVED_VERSION.matcher(object);</span>
+<span class="fc" id="L215">            boolean explicitVersion = version.find();</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">            String reference = explicitVersion ? object.substring(version.end()) : object;</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            if (!DOCUMENT_REFERENCE.matcher(reference).matches()) {</span>
+<span class="fc" id="L218">                steps.add(new Step(id(), &quot;&quot;, t(&quot;Lesende Seite&quot;, &quot;Reader&quot;), t(&quot;Lesen&quot;, &quot;Read&quot;), object,</span>
+                        &quot;&quot;, &quot;&quot;, condition, RequirementDuty.Kind.FUNCTION, source, origin));
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">                if (object.isBlank()) review(source, t(&quot;Was soll gelesen werden?&quot;, &quot;What should be read?&quot;));</span>
+<span class="fc" id="L221">                return;</span>
+            }
+<span class="pc bpc" id="L223" title="2 of 6 branches missed.">            boolean sameVersion = connected &amp;&amp; reading.sequenced() &amp;&amp; explicitVersion;</span>
+<span class="fc" id="L224">            var reread = new Step(id(), &quot;&quot;, t(&quot;Lesende Seite&quot;, &quot;Reader&quot;),</span>
+<span class="fc" id="L225">                    t(&quot;Dokumentstand erneut lesen&quot;, &quot;Read document version again&quot;), document,</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">                    sameVersion ? saved.outputState() : &quot;&quot;, &quot;&quot;, condition, RequirementDuty.Kind.FUNCTION, source, origin);</span>
+<span class="fc" id="L227">            steps.add(reread);</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">            if (sameVersion) transfers.add(new Transfer(saved.id(), reread.id(), document, saved.outputState(), source, &quot;&quot;, origin));</span>
+<span class="fc" id="L229">            else review(source, t(&quot;Welcher gespeicherte Dokumentstand soll beim erneuten Lesen verfügbar sein?&quot;,</span>
+                    &quot;Which saved document version must be available when it is read again?&quot;));
+        }
+<span class="fc" id="L232">    }</span>
+
+    /** A coordinated shared change can refer to the sole document without repeating its name. */
+    private static boolean coordinatedChange(String text, int readStart, int readEnd, int saveStart, int saveEnd) {
+<span class="fc" id="L236">        var document = DOCUMENT.matcher(text);</span>
+<span class="pc bpc" id="L237" title="2 of 4 branches missed.">        if (!document.find() || !SINGLE_DOCUMENT.matcher(document.group()).matches()) return false;</span>
+<span class="fc" id="L238">        int documentStart = document.start(), documentEnd = document.end();</span>
+<span class="pc bpc" id="L239" title="2 of 6 branches missed.">        if (document.find() || READ.matcher(text).find(readEnd) || SAVE.matcher(text).find(saveEnd)) return false;</span>
+<span class="fc" id="L240">        var change = CHANGE.matcher(text);</span>
+<span class="pc bpc" id="L241" title="1 of 2 branches missed.">        if (!change.find(readEnd)) return false;</span>
+<span class="fc" id="L242">        int changeStart = change.start(), changeEnd = change.end();</span>
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">        if (change.find()) return false;</span>
+<span class="pc bpc" id="L244" title="1 of 4 branches missed.">        if (documentEnd &lt;= readStart &amp;&amp; changeEnd &lt;= saveStart) {</span>
+<span class="pc bpc" id="L245" title="1 of 2 branches missed.">            return text.substring(documentEnd, readStart).isBlank()</span>
+<span class="fc bfc" id="L246" title="All 2 branches covered.">                    &amp;&amp; COORDINATED_CHANGE_DE.matcher(text.substring(readEnd, changeStart)).matches()</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">                    &amp;&amp; text.substring(changeEnd, saveStart).isBlank()</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">                    &amp;&amp; changeEnding(text, saveEnd, true);</span>
+        }
+<span class="pc bpc" id="L250" title="3 of 6 branches missed.">        if (readEnd &lt;= documentStart &amp;&amp; documentEnd &lt;= saveStart &amp;&amp; saveEnd &lt;= changeStart) {</span>
+<span class="fc" id="L251">            String nounPhrase = text.substring(readEnd, documentStart);</span>
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">            return nounPhrase.matches(&quot;(?iuU)\\s+(?:[\\p{L}\\p{M}-]+\\s+)*&quot;)</span>
+<span class="pc bpc" id="L253" title="1 of 2 branches missed.">                    &amp;&amp; !NOUN_SCOPE.matcher(nounPhrase).find()</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">                    &amp;&amp; text.substring(documentEnd, saveStart).matches(&quot;(?iuU)\\s+and\\s+&quot;)</span>
+<span class="fc bfc" id="L255" title="All 2 branches covered.">                    &amp;&amp; COORDINATED_CHANGE_EN.matcher(text.substring(saveEnd, changeStart)).matches()</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">                    &amp;&amp; changeEnding(text, changeEnd, false);</span>
+        }
+<span class="nc" id="L258">        return false;</span>
+    }
+
+    /** Scan forwards so whitespace is never partitioned by backtracking. */
+    static boolean changeEnding(String text, int start, boolean german) {
+<span class="fc" id="L263">        int next = endingWhitespace(text, start, german);</span>
+<span class="fc" id="L264">        String modal = &quot;können&quot;;</span>
+<span class="fc bfc" id="L265" title="All 4 branches covered.">        if (german &amp;&amp; text.regionMatches(true, next, modal, 0, modal.length())) {</span>
+<span class="fc" id="L266">            next = endingWhitespace(text, next + modal.length(), true);</span>
+        }
+<span class="fc bfc" id="L268" title="All 4 branches covered.">        if (next &lt; text.length() &amp;&amp; &quot;,.;&quot;.indexOf(text.charAt(next)) &gt;= 0) next++;</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        return endingWhitespace(text, next, german) == text.length();</span>
+    }
+
+    private static int endingWhitespace(String text, int start, boolean german) {
+<span class="fc" id="L273">        int next = start;</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        while (next &lt; text.length()) {</span>
+<span class="fc" id="L275">            char character = text.charAt(next);</span>
+<span class="pc bpc" id="L276" title="1 of 6 branches missed.">            boolean ascii = character == ' ' || character &gt;= '\t' &amp;&amp; character &lt;= '\r';</span>
+            // The German grammar used Unicode White_Space; the English grammar used ASCII whitespace.
+<span class="fc bfc" id="L278" title="All 8 branches covered.">            if (!ascii &amp;&amp; !(german &amp;&amp; (character == '\u0085' || Character.isSpaceChar(character)))) break;</span>
+<span class="fc" id="L279">            next++;</span>
+<span class="fc" id="L280">        }</span>
+<span class="fc" id="L281">        return next;</span>
+    }
+
+<span class="fc" id="L284">    private record Predicate(String argument, boolean sequenced) { }</span>
+
+    /** In these modal clauses German objects precede the verb and English objects follow it.
+     * A conjunction starts a separate predicate without establishing an order. */
+    private static Predicate predicate(String text, int after, Matcher verb) {
+<span class="fc" id="L289">        var boundary = CLAUSE_BOUNDARY.matcher(text).region(after, text.length());</span>
+<span class="fc" id="L290">        int start = after, end = text.length();</span>
+<span class="fc" id="L291">        boolean sequenced = false;</span>
+<span class="pc bpc" id="L292" title="1 of 2 branches missed.">        while (boundary.find()) {</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">            if (boundary.start() &gt;= verb.end()) { end = boundary.start(); break; }</span>
+<span class="fc" id="L294">            start = boundary.end();</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">            sequenced = boundary.group(1) != null;</span>
+        }
+<span class="fc bfc" id="L297" title="All 4 branches covered.">        boolean english = verb.group().equalsIgnoreCase(&quot;read&quot;) || verb.group().equalsIgnoreCase(&quot;save&quot;);</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">        String argument = english ? text.substring(verb.end(), end) : text.substring(start, verb.start());</span>
+<span class="fc" id="L299">        return new Predicate(argument.strip(), sequenced);</span>
+    }
+
+    private static boolean explicitWorkflow(ArchitectureFragmentMatch match, SourceSpan passage) {
+<span class="nc bnc" id="L303" title="All 4 branches missed.">        return match.roles().stream().anyMatch(role -&gt; role.reviewRole() != null &amp;&amp; role.finding() == Finding.PRESENT</span>
+<span class="nc bnc" id="L304" title="All 4 branches missed.">                &amp;&amp; role.evidence().start() &gt;= passage.start() &amp;&amp; role.evidence().end() &lt;= passage.end()</span>
+<span class="nc bnc" id="L305" title="All 2 branches missed.">                &amp;&amp; passage.exactText().contains(role.evidence().exactText()));</span>
+    }
+
+    private static boolean readsThenSaves(String text) {
+<span class="fc" id="L309">        var read = READ.matcher(text);</span>
+<span class="pc bpc" id="L310" title="2 of 6 branches missed.">        return read.find() &amp;&amp; CHANGE.matcher(text).find(read.end()) &amp;&amp; SAVE.matcher(text).find(read.end());</span>
+    }
+
+    private static boolean direct(ArchitectureFragmentMatch match, SourceSpan span, String role) {
+<span class="pc bpc" id="L314" title="1 of 4 branches missed.">        return match.roles().stream().anyMatch(r -&gt; role.equals(r.id()) &amp;&amp; r.finding() == Finding.PRESENT</span>
+<span class="fc bfc" id="L315" title="All 4 branches covered.">                &amp;&amp; r.evidence().start() &lt; span.end() &amp;&amp; r.evidence().end() &gt; span.start());</span>
+    }
+
+    // Repeated mentions often express the actual action a few clauses after its introduction.
+    private static boolean near(ArchitectureFragmentMatch match, SourceSpan span, String role) {
+<span class="pc bpc" id="L320" title="2 of 4 branches missed.">        return match.roles().stream().anyMatch(r -&gt; role.equals(r.id()) &amp;&amp; r.finding() == Finding.PRESENT</span>
+<span class="pc bpc" id="L321" title="2 of 4 branches missed.">                &amp;&amp; r.evidence().start() &lt; span.end() + 1200 &amp;&amp; r.evidence().end() &gt; span.start() - 1200);</span>
+    }
+
+    private static String literal(Pattern pattern, String text) {
+<span class="fc" id="L325">        var match = pattern.matcher(text);</span>
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        return match.find() ? match.group() : &quot;&quot;;</span>
+    }
+
+    private void review(SourceSpan source, String question) {
+<span class="fc" id="L330">        gaps.add(t(&quot;Quelle [&quot;, &quot;Source [&quot;) + source.start() + &quot;, &quot; + source.end() + &quot;): “&quot;</span>
+<span class="fc" id="L331">                + source.exactText() + &quot;” · &quot; + question);</span>
+<span class="fc" id="L332">    }</span>
+
+<span class="fc" id="L334">    private String id() { return &quot;S&quot; + (steps.size() + 1); }</span>
+
+<span class="fc" id="L336">    private record Action(String actor, String role, String name, String outcome) {}</span>
+
+    private Step pair(SourceSpan source, Derivation origin, String object, String condition, String context,
+                      Action first, Action second) {
+<span class="fc bfc" id="L340" title="All 2 branches covered.">        String scopedObject = object + (context.isEmpty() ? &quot;&quot; : &quot; · &quot; + context);</span>
+<span class="fc" id="L341">        String state = scopedObject + &quot; · &quot; + first.outcome();</span>
+<span class="fc" id="L342">        var from = new Step(id(), first.actor(), first.role(), first.name(), object, &quot;&quot;, state, condition,</span>
+                RequirementDuty.Kind.FUNCTION, source, origin);
+<span class="fc" id="L344">        steps.add(from);</span>
+<span class="fc" id="L345">        var to = new Step(id(), second.actor(), second.role(), second.name(), object, state, scopedObject + &quot; · &quot; + second.outcome(),</span>
+                condition, RequirementDuty.Kind.FUNCTION, source, origin);
+<span class="fc" id="L347">        steps.add(to);</span>
+<span class="fc" id="L348">        transfers.add(new Transfer(from.id(), to.id(), object, state, source, &quot;&quot;, origin));</span>
+<span class="fc" id="L349">        return to;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

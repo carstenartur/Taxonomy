@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationRationales.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.model</a> &gt; <span class="el_source">RelationRationales.java</span></div><h1>RelationRationales.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.model;
+
+import com.taxonomy.dsl.ast.DocumentAst;
+
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/** Reasons from a single TaxDSL document. These never create or admit a relationship. */
+public final class RelationRationales {
+    private RelationRationales() { }
+
+    public record Edge(String source, String type, String target) {
+<span class="fc" id="L16">        public Edge {</span>
+<span class="fc" id="L17">            type = type.toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L18">        }</span>
+    }
+
+    /** Explicit x-rationale wins. Otherwise retain all distinct, unambiguously attached summaries in order. */
+    public static Map&lt;Edge, String&gt; from(DocumentAst document) {
+<span class="fc" id="L23">        Map&lt;Edge, String&gt; result = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L24">        Map&lt;Edge, Set&lt;String&gt;&gt; summaries = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L25">        Set&lt;Edge&gt; declared = new java.util.HashSet&lt;&gt;();</span>
+<span class="fc" id="L26">        Set&lt;Edge&gt; ambiguous = new java.util.HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        for (var block : document.getBlocks()) {</span>
+<span class="fc" id="L28">            var ids = block.getHeaderTokens();</span>
+<span class="pc bpc" id="L29" title="1 of 4 branches missed.">            if (&quot;relation&quot;.equals(block.getKind()) &amp;&amp; ids.size() == 3) {</span>
+<span class="fc" id="L30">                var key = new Edge(ids.getFirst(), ids.get(1), ids.getLast());</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">                if (!declared.add(key)) ambiguous.add(key);</span>
+<span class="fc" id="L32">                String reason = block.getExtensions().get(&quot;x-rationale&quot;);</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">                if (reason != null &amp;&amp; !reason.isBlank()) result.put(key, reason.strip());</span>
+<span class="pc bpc" id="L34" title="1 of 4 branches missed.">            } else if (&quot;evidence&quot;.equals(block.getKind()) &amp;&amp; block.propertyValues(&quot;for-relation&quot;).size() == 1</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                    &amp;&amp; block.propertyValues(&quot;summary&quot;).size() == 1) {</span>
+<span class="fc" id="L36">                String[] ref = block.property(&quot;for-relation&quot;).strip().split(&quot;\\s+&quot;);</span>
+<span class="fc" id="L37">                String summary = block.property(&quot;summary&quot;).strip();</span>
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">                if (ref.length == 3 &amp;&amp; !summary.isEmpty()) {</span>
+<span class="fc" id="L39">                    summaries.computeIfAbsent(new Edge(ref[0], ref[1], ref[2]), ignored -&gt; new LinkedHashSet&lt;&gt;())</span>
+<span class="fc" id="L40">                            .add(summary);</span>
+                }
+            }
+<span class="fc" id="L43">        }</span>
+<span class="fc" id="L44">        summaries.forEach((key, texts) -&gt; {</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            if (declared.contains(key)) result.putIfAbsent(key, String.join(&quot;\n&quot;, texts));</span>
+<span class="fc" id="L46">        });</span>
+<span class="fc" id="L47">        ambiguous.forEach(result::remove);</span>
+<span class="fc" id="L48">        return Map.copyOf(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

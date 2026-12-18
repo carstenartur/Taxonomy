@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueRelationValidator.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.relations</a> &gt; <span class="el_source">CatalogueRelationValidator.java</span></div><h1>CatalogueRelationValidator.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.relations;
+
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node;
+import com.taxonomy.catalog.relations.CatalogueRelationCandidates.Pair;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Decision;
+import java.util.*;
+
+/** Validates provider decisions against the directed plan and the original bilingual scalar fields. */
+public final class CatalogueRelationValidator {
+    private CatalogueRelationValidator() { }
+
+    public static void validate(Pair pair, Map&lt;String,Node&gt; nodes, Decision decision) {
+<span class="pc bpc" id="L13" title="2 of 4 branches missed.">        if (!pair.sourceCode().equals(decision.sourceCode()) || !pair.targetCode().equals(decision.targetCode()))</span>
+<span class="nc" id="L14">            throw new IllegalArgumentException(&quot;Decision does not match the claimed pair&quot;);</span>
+<span class="fc" id="L15">        boolean supported = &quot;SUPPORTED&quot;.equals(decision.outcome());</span>
+<span class="pc bpc" id="L16" title="2 of 4 branches missed.">        if (decision.outcome() == null || !Set.of(&quot;SUPPORTED&quot;, &quot;UNSUPPORTED&quot;, &quot;SOURCE_CONFLICT&quot;, &quot;INSUFFICIENT_EVIDENCE&quot;).contains(decision.outcome()))</span>
+<span class="nc" id="L17">            throw new IllegalArgumentException(&quot;Invalid pair outcome&quot;);</span>
+<span class="pc bpc" id="L18" title="1 of 8 branches missed.">        if (supported != (decision.relationType() != null) || supported &amp;&amp; !pair.allowedTypes().contains(decision.relationType()))</span>
+<span class="fc" id="L19">            throw new IllegalArgumentException(&quot;Relation direction is outside the retained catalogue definition&quot;);</span>
+<span class="pc bpc" id="L20" title="3 of 6 branches missed.">        if (decision.rationale() == null || decision.rationale().isBlank() || decision.rationale().length() &gt; 4000</span>
+<span class="pc bpc" id="L21" title="4 of 8 branches missed.">                || decision.conditions().size() &gt; 16 || decision.conditions().stream().anyMatch(s -&gt; s.isBlank() || s.length() &gt; 1024)</span>
+<span class="pc bpc" id="L22" title="1 of 2 branches missed.">                || decision.evidence().size() &gt; 16) throw new IllegalArgumentException(&quot;Invalid catalogue decision detail&quot;);</span>
+<span class="fc" id="L23">        var endpoints = Set.of(pair.sourceCode(), pair.targetCode());</span>
+<span class="fc" id="L24">        var cited = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        for (var evidence : decision.evidence()) {</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">            if (!endpoints.contains(evidence.code())) throw new IllegalArgumentException(&quot;Evidence must cite the claimed endpoints&quot;);</span>
+<span class="fc" id="L27">            var node = nodes.get(evidence.code());</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">            if (node == null) throw new IllegalArgumentException(&quot;Missing retained endpoint&quot;);</span>
+<span class="pc bpc" id="L29" title="3 of 5 branches missed.">            String field = switch (evidence.field()) {</span>
+<span class="nc" id="L30">                case &quot;nameEn&quot; -&gt; node.nameEn();</span>
+<span class="nc" id="L31">                case &quot;nameDe&quot; -&gt; node.nameDe();</span>
+<span class="fc" id="L32">                case &quot;descriptionEn&quot; -&gt; node.descriptionEn();</span>
+<span class="fc" id="L33">                case &quot;descriptionDe&quot; -&gt; node.descriptionDe();</span>
+<span class="nc" id="L34">                default -&gt; throw new IllegalArgumentException(&quot;Unknown retained evidence field&quot;);</span>
+            };
+<span class="pc bpc" id="L36" title="3 of 8 branches missed.">            if (evidence.quote().isBlank() || evidence.quote().length() &gt; 2000 || field == null || !field.contains(evidence.quote()))</span>
+<span class="fc" id="L37">                throw new IllegalArgumentException(&quot;Evidence quote must be an exact excerpt of its named field&quot;);</span>
+<span class="fc" id="L38">            cited.add(node.code());</span>
+<span class="fc" id="L39">        }</span>
+<span class="fc bfc" id="L40" title="All 6 branches covered.">        if ((supported || &quot;UNSUPPORTED&quot;.equals(decision.outcome())) &amp;&amp; !cited.equals(endpoints))</span>
+<span class="fc" id="L41">            throw new IllegalArgumentException(&quot;A supported or unsupported relationship must cite both endpoints&quot;);</span>
+<span class="fc bfc" id="L42" title="All 4 branches covered.">        if (&quot;SOURCE_CONFLICT&quot;.equals(decision.outcome()) &amp;&amp; new HashSet&lt;&gt;(decision.evidence()).size() &lt; 2)</span>
+<span class="fc" id="L43">            throw new IllegalArgumentException(&quot;A source conflict must cite two distinct retained excerpts&quot;);</span>
+<span class="fc" id="L44">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

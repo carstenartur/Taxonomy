@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AdministrativeSourceMatch.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">AdministrativeSourceMatch.java</span></div><h1>AdministrativeSourceMatch.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/** External vocabulary evidence. Its identifiers are never C3 node codes or requirement statements. */
+public record AdministrativeSourceMatch(Source source, List&lt;String&gt; matchedTerms) {
+    public static final String BUNDLED_REVISION = &quot;bundled-2&quot;;
+    public static final String FIRST_BUNDLED_REVISION = &quot;bundled-1&quot;;
+
+<span class="fc" id="L15">    public enum Level { MUNICIPAL, STATE, FEDERAL, EU }</span>
+<span class="fc" id="L16">    public enum Kind { SERVICE, PROCESS, DATA_FIELD, CLASSIFICATION, COMPONENT, VOCABULARY, REFERENCE_ARCHITECTURE }</span>
+<span class="fc" id="L17">    public enum Role { REGULATION, IMPLEMENTING_RULES, EXECUTION, POSSIBLE_EXECUTION, PUBLICATION, REFERENCE }</span>
+<span class="fc" id="L18">    public record Responsibility(Level level, Role role) {}</span>
+<span class="fc" id="L19">    public record Crosswalk(String relation, String status, String mappingRevision, String code, String uuid, String targetTitle,</span>
+            String workbookSha256, String rationale) {}
+    /** ArchiMate exchange identifiers and property values retain the publisher's spelling and direction. */
+<span class="fc" id="L22">    public record ModelNode(String id, String type, String name) {}</span>
+    public record ModelEdge(String id, String type, String source, String target,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) Map&lt;String, String&gt; qualifiers) {
+<span class="fc" id="L25">        public ModelEdge {</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">            qualifiers = qualifiers == null ? Map.of() : Collections.unmodifiableMap(new TreeMap&lt;&gt;(qualifiers));</span>
+<span class="fc" id="L27">        }</span>
+
+        public ModelEdge(String id, String type, String source, String target) {
+<span class="fc" id="L30">            this(id, type, source, target, Map.of());</span>
+<span class="fc" id="L31">        }</span>
+    }
+
+    public record ModelExcerpt(List&lt;ModelNode&gt; nodes, List&lt;ModelEdge&gt; edges, List&lt;String&gt; searchTerms) {
+<span class="fc" id="L35">        public ModelExcerpt {</span>
+<span class="fc" id="L36">            nodes = List.copyOf(nodes);</span>
+<span class="fc" id="L37">            edges = List.copyOf(edges);</span>
+<span class="fc" id="L38">            searchTerms = List.copyOf(searchTerms);</span>
+<span class="fc" id="L39">            var nodeIds = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L40">            var edgeIds = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            for (var node : nodes) {</span>
+<span class="pc bpc" id="L42" title="3 of 6 branches missed.">                if (node.id().isBlank() || node.type().isBlank() || !nodeIds.add(node.id()))</span>
+<span class="nc" id="L43">                    throw new IllegalArgumentException(&quot;Invalid or duplicate external model element: &quot; + node.id());</span>
+<span class="fc" id="L44">            }</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            for (var edge : edges) {</span>
+<span class="pc bpc" id="L46" title="3 of 6 branches missed.">                if (edge.id().isBlank() || edge.type().isBlank() || !edgeIds.add(edge.id())</span>
+<span class="pc bpc" id="L47" title="2 of 4 branches missed.">                        || !nodeIds.contains(edge.source()) || !nodeIds.contains(edge.target()))</span>
+<span class="nc" id="L48">                    throw new IllegalArgumentException(&quot;Invalid external model relationship: &quot; + edge.id());</span>
+<span class="fc" id="L49">            }</span>
+<span class="fc" id="L50">        }</span>
+    }
+
+    /** Prepared model excerpt and localized retrieval vocabulary, read from a pinned edition. */
+    public record ModelView(String scheme, String externalId, String title, String version, String publisher,
+            String jurisdiction, String sourceUri, String sourceSha256, List&lt;String&gt; terms,
+            List&lt;ModelNode&gt; nodes, List&lt;ModelEdge&gt; edges) {
+<span class="fc" id="L57">        public ModelView {</span>
+<span class="fc" id="L58">            terms = List.copyOf(terms);</span>
+<span class="fc" id="L59">            nodes = List.copyOf(nodes);</span>
+<span class="fc" id="L60">            edges = List.copyOf(edges);</span>
+<span class="fc" id="L61">        }</span>
+    }
+
+    public record Source(String scheme, String externalId, String title, Kind kind, String publisher,
+            String jurisdiction, List&lt;Responsibility&gt; responsibilities, String sourceUri, String version,
+            String releaseStatus, boolean availableForMatching, List&lt;String&gt; replacements, String sourceSha256,
+            Map&lt;String,String&gt; attributes, List&lt;Crosswalk&gt; crosswalks,
+            @JsonInclude(JsonInclude.Include.NON_NULL) ModelExcerpt model) {
+        public Source(String scheme, String externalId, String title, Kind kind, String publisher,
+                String jurisdiction, List&lt;Responsibility&gt; responsibilities, String sourceUri, String version,
+                String releaseStatus, boolean availableForMatching, List&lt;String&gt; replacements, String sourceSha256,
+                Map&lt;String,String&gt; attributes, List&lt;Crosswalk&gt; crosswalks) {
+<span class="fc" id="L73">            this(scheme, externalId, title, kind, publisher, jurisdiction, responsibilities, sourceUri, version,</span>
+                    releaseStatus, availableForMatching, replacements, sourceSha256, attributes, crosswalks, null);
+<span class="fc" id="L75">        }</span>
+
+<span class="fc" id="L77">        public Source {</span>
+<span class="fc" id="L78">            responsibilities = List.copyOf(responsibilities);</span>
+<span class="fc" id="L79">            replacements = List.copyOf(replacements);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            attributes = attributes == null ? java.util.Map.of() : java.util.Map.copyOf(attributes);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            crosswalks = crosswalks == null ? List.of() : List.copyOf(crosswalks);</span>
+<span class="fc" id="L82">        }</span>
+    }
+
+<span class="fc" id="L85">    public AdministrativeSourceMatch {</span>
+<span class="fc" id="L86">        matchedTerms = List.copyOf(matchedTerms);</span>
+<span class="fc" id="L87">    }</span>
+
+    public static boolean isBundledRevision(String revision) {
+<span class="fc bfc" id="L90" title="All 4 branches covered.">        return BUNDLED_REVISION.equals(revision) || FIRST_BUNDLED_REVISION.equals(revision);</span>
+    }
+
+    public static String checkRevision(String revision) {
+<span class="pc bpc" id="L94" title="1 of 6 branches missed.">        if (revision != null &amp;&amp; !(isBundledRevision(revision) || revision.matches(&quot;[a-f0-9]{40}&quot;)))</span>
+<span class="nc" id="L95">            throw new IllegalArgumentException(&quot;Unknown public administration catalogue revision format&quot;);</span>
+<span class="fc" id="L96">        return revision;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

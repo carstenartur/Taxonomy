@@ -1,0 +1,537 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalyzeRequirementUseCase.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">AnalyzeRequirementUseCase.java</span></div><h1>AnalyzeRequirementUseCase.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.extension.api.llm.ProviderId;
+
+import com.taxonomy.analysis.dto.AiTargetDtos.AiTargetDescriptor;
+import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
+import com.taxonomy.analysis.service.AnalysisRelationGenerator;
+import com.taxonomy.analysis.service.LlmProvider;
+import com.taxonomy.analysis.service.LlmService;
+import com.taxonomy.architecture.service.RequirementArchitectureViewService;
+import com.taxonomy.architecture.service.AnalysisCopilotService;
+import com.taxonomy.dto.AnalysisClarification;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.export.DiagramViewMetadata;
+import com.taxonomy.architecture.service.ArchitectureReportMetadataPort;
+import com.taxonomy.relations.service.HypothesisService;
+import com.taxonomy.workspace.service.WorkspaceViewContextReadPort;
+import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.taxonomy.analysis.service.AnalysisProgressRegistry;
+import com.taxonomy.analysis.service.AnalysisRunControl;
+import com.taxonomy.analysis.service.AnalysisStoppedException;
+import com.taxonomy.analysis.cluster.ClusterAnalysisExecution;
+
+import com.taxonomy.analysis.dag.AnalysisOperationContext;
+import com.taxonomy.analysis.dag.AnalysisTaskId;
+import com.taxonomy.analysis.dag.AnalysisTaskOutcome;
+import com.taxonomy.analysis.dag.RelationAnalysisTask;
+import com.taxonomy.analysis.dag.TaxonomyShardRoot;
+import com.taxonomy.analysis.dag.inprocess.InProcessAnalysisOperation;
+import com.taxonomy.dto.ViewContext;
+import com.taxonomy.workspace.service.WorkspaceContext;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+@Service
+public class AnalyzeRequirementUseCase {
+<span class="fc" id="L45">    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AnalyzeRequirementUseCase.class);</span>
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
+
+
+    @Autowired(required = false)
+    private ClusterAnalysisExecution clusterExecution;
+
+    @Autowired
+    private AnalysisProgressRegistry analysisProgressRegistry;
+
+    @Autowired
+    private com.taxonomy.catalog.snapshot.CatalogueSnapshotService catalogueSnapshots;
+
+
+    @Autowired
+    private com.taxonomy.analysis.relations.RequirementRelationSearchService requirementRelationSearch;
+
+    @Autowired
+    private FunctionalDesignAnalysis functionalDesign;
+
+    private final LlmService llmService;
+    private final AiPromptBudgetPolicy promptBudgetPolicy;
+    private final RequirementArchitectureViewService architectureViewService;
+    private final AnalysisRelationGenerator analysisRelationGenerator;
+    private final HypothesisService hypothesisService;
+    private final WorkspaceViewContextReadPort repositoryStateService;
+    private final ArchitectureReportMetadataPort metadataPort;
+<span class="fc" id="L73">    private final AnalysisCopilotService copilot = new AnalysisCopilotService();</span>
+
+    public AnalyzeRequirementUseCase(
+            LlmService llmService,
+            AiPromptBudgetPolicy promptBudgetPolicy,
+            RequirementArchitectureViewService architectureViewService,
+            AnalysisRelationGenerator analysisRelationGenerator,
+            HypothesisService hypothesisService,
+            WorkspaceViewContextReadPort repositoryStateService,
+<span class="fc" id="L82">            ArchitectureReportMetadataPort metadataPort) {</span>
+<span class="fc" id="L83">        this.llmService = llmService;</span>
+<span class="fc" id="L84">        this.promptBudgetPolicy = promptBudgetPolicy;</span>
+<span class="fc" id="L85">        this.architectureViewService = architectureViewService;</span>
+<span class="fc" id="L86">        this.analysisRelationGenerator = analysisRelationGenerator;</span>
+<span class="fc" id="L87">        this.hypothesisService = hypothesisService;</span>
+<span class="fc" id="L88">        this.repositoryStateService = repositoryStateService;</span>
+<span class="fc" id="L89">        this.metadataPort = metadataPort;</span>
+<span class="fc" id="L90">    }</span>
+
+    /**
+     * Analyze a request. Ad-hoc requests persist generated hypotheses immediately.
+     * Project analyses carry immutable snapshot provenance; their caller owns a
+     * durable claim boundary and therefore persists hypotheses only after that
+     * claim has been revalidated and locked.
+     */
+    public AnalyzeRequirementResult analyze(AnalyzeRequirementCommand command) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        return execute(command, command.provenance() == null ? Submission.AD_HOC : Submission.QUEUED, null);</span>
+    }
+
+    /** Finish a locally scored project snapshot from retained evidence after the worker rechecks ownership. */
+    public void completeProjectDesign(AnalyzeRequirementCommand command, AnalysisResult result) {
+<span class="pc bpc" id="L104" title="1 of 6 branches missed.">        if (functionalDesign != null &amp;&amp; command.provenance() != null &amp;&amp; !&quot;ERROR&quot;.equals(result.getStatus())) {</span>
+<span class="fc" id="L105">            functionalDesign.retain(command, result);</span>
+        }
+<span class="fc" id="L107">    }</span>
+
+    /** Resume the accepted delivery's durable analysis, or capture its input for first admission. */
+    public AnalyzeRequirementResult analyzeUnpublished(String operationId, WorkspaceContext scope, String requirementText,
+                                                        Supplier&lt;AnalyzeRequirementCommand&gt; admission) {
+<span class="fc" id="L112">        AnalysisTaskId.requireOperationId(operationId);</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (clustered()) {</span>
+<span class="fc" id="L114">            var resumeScope = new ClusterAnalysisExecution.ResumeScope(</span>
+<span class="fc" id="L115">                    scope.username(), scope.repositoryId(), scope.workspaceId(), scope.currentBranch());</span>
+<span class="fc" id="L116">            var retained = clusterExecution.resumeUnpublished(operationId, resumeScope, requirementText);</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            if (retained.isPresent()) return new AnalyzeRequirementResult(retained.get());</span>
+        }
+<span class="fc" id="L119">        var command = admission.get();</span>
+<span class="pc bpc" id="L120" title="2 of 4 branches missed.">        if (!scope.equals(command.workspaceContext()) || !Objects.equals(scope.username(), command.username())</span>
+<span class="pc bpc" id="L121" title="2 of 4 branches missed.">                || !Objects.equals(requirementText, command.businessText()) || command.provenance() != null</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                || command.continuationBinding() != null) {</span>
+<span class="nc" id="L123">            throw new IllegalArgumentException(&quot;Analysis input does not match the accepted delivery&quot;);</span>
+        }
+<span class="fc" id="L125">        return execute(command, Submission.QUEUED, operationId);</span>
+    }
+
+<span class="fc" id="L128">    private enum Submission { AD_HOC, QUEUED }</span>
+
+    private boolean clustered() {
+<span class="fc bfc" id="L131" title="All 4 branches covered.">        return clusterExecution != null &amp;&amp; !com.taxonomy.analysis.recovery.AnalysisCheckpointSession.active();</span>
+    }
+
+    private AnalyzeRequirementResult execute(AnalyzeRequirementCommand command, Submission submission, String operationId) {
+<span class="fc" id="L135">        command = freezeGenerationContract(command);</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (clustered()) {</span>
+<span class="fc" id="L137">            ViewContext view = resolveViewContext(command);</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            var context = operationId == null ? operationContext(command, view)</span>
+<span class="fc" id="L139">                    : AnalysisOperationContexts.create(operationId, command, view);</span>
+<span class="fc" id="L140">            return analyze(command, context, view);</span>
+        }
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        boolean publishHypotheses = submission == Submission.AD_HOC</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                &amp;&amp; !com.taxonomy.analysis.recovery.AnalysisCheckpointSession.active();</span>
+<span class="fc bfc" id="L144" title="All 4 branches covered.">        if (analysisProgressRegistry == null || AnalysisRunControl.active()) {</span>
+<span class="fc" id="L145">            return analyze(command, publishHypotheses);</span>
+        }
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        try (var run = submission == Submission.QUEUED</span>
+<span class="fc" id="L148">                ? analysisProgressRegistry.openDurable(null, command.username(), command.workspaceContext(), command.provenance())</span>
+<span class="pc" id="L149">                : analysisProgressRegistry.open(null, command.username(), command.workspaceContext(), null)) {</span>
+<span class="fc" id="L150">            AnalyzeRequirementResult result = analyze(command, publishHypotheses);</span>
+<span class="fc" id="L151">            run.finish(result.analysisResult());</span>
+<span class="fc" id="L152">            return result;</span>
+        }
+    }
+
+    /** The HTTP adapter supplies the operation ID before durable admission. */
+    public AnalyzeRequirementResult analyze(AnalyzeRequirementCommand command, AnalysisOperationContext context,
+                                             ViewContext view) {
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">        if (clusterExecution == null) throw new IllegalStateException(&quot;Cluster execution is not configured&quot;);</span>
+<span class="fc" id="L160">        command = freezeGenerationContract(command);</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        llmService.requireProviderAdmissible(command.provider(), command.provenance() != null);</span>
+<span class="fc" id="L162">        var target = promptBudgetPolicy.requireWithinBudget(command.businessText(), command.provider());</span>
+        // Root scoring, relation work and rendering have already been persisted when this returns.
+<span class="pc" id="L164">        return analysisResult(command, target, clusterExecution.execute(context, command, view, ignored -&gt; { }));</span>
+    }
+
+    private AnalyzeRequirementResult analyze(AnalyzeRequirementCommand command,
+                                             boolean persistHypotheses) {
+<span class="fc" id="L169">        long startedNanos = System.nanoTime();</span>
+<span class="fc" id="L170">        InProcessAnalysisOperation operation = null;</span>
+<span class="fc" id="L171">        com.taxonomy.catalog.snapshot.FrozenCatalogueContext.Scope catalogueScope = null;</span>
+<span class="fc" id="L172">        try (var profile = com.taxonomy.relations.service.AdmittedRelationRules.open(command.modelBinding());</span>
+<span class="fc" id="L173">             var reasonScope = com.taxonomy.analysis.service.AnalysisReasonContext.open(command.analysisReasonLength());</span>
+<span class="fc" id="L174">             var languageScope = com.taxonomy.analysis.service.AnalysisLanguageContext.open(command.analysisLanguage());</span>
+<span class="fc bfc" id="L175" title="All 6 branches covered.">             var mockScope = command.retainedAnalysis() != null || command.providerBinding() != null || &quot;MOCK&quot;.equalsIgnoreCase(command.provider())</span>
+<span class="fc" id="L176">                ? llmService.withProviderBinding(command.provider(), command.providerBinding()) : null) {</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">            llmService.requireProviderAdmissible(command.provider(), command.provenance() != null);</span>
+<span class="fc" id="L178">            applyProviderOverride(command.provider());</span>
+            // An unbound provider choice does not disable global mock execution.
+<span class="fc bfc" id="L180" title="All 2 branches covered.">            String executionProvider = llmService.isMockMode() ? &quot;MOCK&quot; : command.provider();</span>
+<span class="fc" id="L181">            var target = promptBudgetPolicy.requireWithinBudget(</span>
+<span class="fc" id="L182">                    command.businessText(), executionProvider);</span>
+            // Exact read authority is captured once before any task and reported on the result.
+<span class="fc" id="L184">            ViewContext viewContext = resolveViewContext(command);</span>
+<span class="fc" id="L185">            operation = InProcessAnalysisOperation.open(operationContext(command, viewContext), null);</span>
+
+<span class="fc bfc" id="L187" title="All 2 branches covered.">            catalogueScope = command.candidateCohort() != null</span>
+<span class="fc" id="L188">                    ? AdmittedCatalogue.openForCandidates(catalogueSnapshots, command.modelBinding(), command.workspaceContext())</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">                    : command.retainedAnalysis() != null ? AdmittedCatalogue.open(catalogueSnapshots, command.modelBinding(), command.workspaceContext())</span>
+<span class="fc" id="L190">                    : AdmittedCatalogue.openForScoring(catalogueSnapshots, command.modelBinding(), command.workspaceContext(),</span>
+                            llmService);
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            if (command.retainedAnalysis() != null) {</span>
+<span class="fc" id="L193">                var original = command.retainedAnalysis().getViewContext();</span>
+<span class="pc bpc" id="L194" title="3 of 6 branches missed.">                if (original == null || viewContext == null || !java.util.Objects.equals(original.basedOnCommit(), viewContext.basedOnCommit())</span>
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">                        || !java.util.Objects.equals(original.basedOnBranch(), viewContext.basedOnBranch()))</span>
+<span class="nc" id="L196">                    throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,</span>
+                            &quot;The original source changed before relation execution&quot;);
+<span class="fc bfc" id="L198" title="All 2 branches covered.">                if (catalogueScope == null) catalogueScope = bindRetainedCatalogue(command, viewContext);</span>
+            }
+            // Source behaviour gets the first use of the same provider/claim/runtime budget.
+            // A new execution does not inherit the previous slice's TIME_LIMIT diagnostic.
+<span class="fc" id="L202">            var functional = new AnalysisResult();</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">            if (command.retainedAnalysis() != null) functional.setFunctionalDesign(command.retainedAnalysis().getFunctionalDesign());</span>
+<span class="fc" id="L204">            AnalysisStoppedException executionStop = null;</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">            if (functionalDesign != null) {</span>
+<span class="fc" id="L206">                try { functionalDesign.complete(command, functional); }</span>
+<span class="fc" id="L207">                catch (AnalysisStoppedException stopped) { executionStop = stopped; }</span>
+            }
+            AnalysisResult result;
+            try {
+<span class="fc bfc" id="L211" title="All 2 branches covered.">                result = command.retainedAnalysis() != null</span>
+<span class="fc" id="L212">                        ? new tools.jackson.databind.ObjectMapper().readValue(new tools.jackson.databind.ObjectMapper().writeValueAsString(command.retainedAnalysis()), AnalysisResult.class)</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">                        : executionStop != null ? afterDesignStop(command, executionStop)</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">                        : command.candidateCohort() != null ? llmService.unscoredCandidateBase(command.analysisScope())</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">                        : command.analysisScope().legacyFull() ? llmService.analyzeWithBudget(command.businessText())</span>
+<span class="fc" id="L216">                        : llmService.analyzeWithBudget(command.businessText(), command.analysisScope());</span>
+<span class="fc" id="L217">            } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L218">                executionStop = stopped;</span>
+<span class="pc bpc" id="L219" title="1 of 2 branches missed.">                result = stopped.partialResult() == null ? new AnalysisResult(java.util.Map.of(), java.util.List.of()) : stopped.partialResult();</span>
+<span class="fc" id="L220">            }</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">            if (functional.getFunctionalDesign() != null) result.setFunctionalDesign(functional.getFunctionalDesign());</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (executionStop != null) {</span>
+<span class="fc" id="L223">                result.setStatus(&quot;PARTIAL&quot;); result.setErrorMessage(executionStop.getMessage());</span>
+<span class="pc bpc" id="L224" title="1 of 2 branches missed.">                var warnings = new java.util.ArrayList&lt;&gt;(result.getWarnings() == null ? java.util.List.&lt;String&gt;of() : result.getWarnings());</span>
+<span class="fc" id="L225">                warnings.add(executionStop.getMessage()); result.setWarnings(warnings);</span>
+            }
+            // Reports from an earlier retained result do not describe this new execution.
+<span class="fc" id="L228">            result.setCopilot(null);</span>
+<span class="fc" id="L229">            result.setAnalysisScope(command.analysisScope());</span>
+<span class="fc" id="L230">            result.setAdministrativeSources(command.administrativeSources());</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">            result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());</span>
+<span class="fc" id="L232">            result.setModelBinding(command.modelBinding());</span>
+<span class="fc" id="L233">            result.setAnalysisReasonLength(command.analysisReasonLength());</span>
+<span class="fc" id="L234">            result.setAnalysisLanguage(command.analysisLanguage());</span>
+<span class="fc bfc" id="L235" title="All 4 branches covered.">            if (result.getAnalysisCoverage() != null &amp;&amp; (result.getErrorMessage() == null</span>
+<span class="pc bpc" id="L236" title="1 of 2 branches missed.">                    || result.getErrorMessage().startsWith(&quot;RELATION_SEARCH_PARTIAL:&quot;))) {</span>
+<span class="fc" id="L237">                var cause = result.getAnalysisCoverage().assessmentProblem(result.getRecovery(), command.analysisLanguage());</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">                if (cause != null) {</span>
+<span class="fc" id="L239">                    result.setErrorMessage(cause);</span>
+<span class="pc bpc" id="L240" title="1 of 2 branches missed.">                    if (&quot;SUCCESS&quot;.equals(result.getStatus())) result.setStatus(&quot;PARTIAL&quot;);</span>
+                }
+            }
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            if (command.retainedAnalysis() != null) {</span>
+<span class="fc" id="L244">                AnalysisRunControl.planNodes(command.analysisScope().selectedTree(result.getTree()));</span>
+<span class="fc" id="L245">                var retainedEvidence = new com.taxonomy.dto.LlmCallDetail();</span>
+<span class="fc" id="L246">                retainedEvidence.setScores(result.getRawScores()); retainedEvidence.setProvider(result.getProvider());</span>
+<span class="fc" id="L247">                retainedEvidence.setNodeAssessments(result.getNodeAssessments());</span>
+                // Publish accepted source coverage without fabricating a new provider attempt.
+<span class="fc" id="L249">                AnalysisRunControl.assessment(retainedEvidence);</span>
+            }
+<span class="fc bfc" id="L251" title="All 4 branches covered.">            if (executionStop == null &amp;&amp; command.requiresSourcePreparation()</span>
+<span class="fc bfc" id="L252" title="All 6 branches covered.">                    &amp;&amp; (command.retainedAnalysis() != null || result.getErrorMessage() == null || !isCooperativeStop(result.getErrorMessage()))) {</span>
+                try {
+<span class="fc" id="L254">                    AnalysisRunControl.phase(&quot;RELATIONS&quot;, null);</span>
+<span class="fc" id="L255">                    runRelationTask(operation, command, result, persistHypotheses);</span>
+<span class="fc" id="L256">                } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L257">                    result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="fc" id="L258">                    result.setErrorMessage(stopped.getMessage());</span>
+<span class="pc bpc" id="L259" title="1 of 2 branches missed.">                    var warnings = new java.util.ArrayList&lt;&gt;(result.getWarnings() == null</span>
+<span class="pc" id="L260">                            ? java.util.List.&lt;String&gt;of() : result.getWarnings());</span>
+<span class="fc" id="L261">                    warnings.add(stopped.getMessage());</span>
+<span class="fc" id="L262">                    result.setWarnings(warnings);</span>
+<span class="fc" id="L263">                } catch (RuntimeException relationFailure) {</span>
+<span class="fc" id="L264">                    com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(relationFailure);</span>
+<span class="pc bpc" id="L265" title="1 of 2 branches missed.">                    if (!&quot;ERROR&quot;.equals(result.getStatus())) result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="fc" id="L266">                    String warning = &quot;RELATION_EVALUATION_FAILED: retained node assessments remain usable; &quot;</span>
+<span class="fc" id="L267">                            + relationFailure.getClass().getSimpleName();</span>
+<span class="pc bpc" id="L268" title="1 of 2 branches missed.">                    var warnings = new java.util.ArrayList&lt;&gt;(result.getWarnings() == null ? java.util.List.&lt;String&gt;of() : result.getWarnings());</span>
+<span class="fc" id="L269">                    warnings.add(warning); result.setWarnings(warnings);</span>
+<span class="pc bpc" id="L270" title="1 of 2 branches missed.">                    if (result.getErrorMessage() == null) result.setErrorMessage(warning);</span>
+<span class="fc" id="L271">                }</span>
+            }
+            // Projection consumes retained evidence only. A failed/paused relation request
+            // must not prevent the user from seeing already accepted node assessments.
+<span class="fc" id="L275">            enrichWithArchitectureView(command, result);</span>
+<span class="fc" id="L276">            result.setViewContext(viewContext);</span>
+<span class="fc bfc" id="L277" title="All 2 branches covered.">            if (command.includeArchitectureView())</span>
+<span class="fc" id="L278">                result.setCopilot(copilot.analyze(result, command.businessText()));</span>
+<span class="fc" id="L279">            result.setAnalysisDurationMillis(Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L));</span>
+<span class="fc" id="L280">            result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());</span>
+<span class="fc bfc" id="L281" title="All 4 branches covered.">            if (functionalDesign != null &amp;&amp; command.includeArchitectureView()</span>
+<span class="pc bpc" id="L282" title="1 of 2 branches missed.">                    &amp;&amp; !&quot;ERROR&quot;.equals(result.getStatus())) {</span>
+<span class="fc" id="L283">                functionalDesign.retain(command, result);</span>
+            }
+<span class="fc" id="L285">            return analysisResult(command, target, result);</span>
+        } finally {
+<span class="fc bfc" id="L287" title="All 2 branches covered.">            if (operation != null) operation.close();</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">            if (catalogueScope != null) catalogueScope.close();</span>
+<span class="fc" id="L289">            llmService.clearRequestProvider();</span>
+        }
+    }
+
+    /** A provider budget can expire before traversal. Only read the already bound catalogue locally. */
+    private AnalysisResult afterDesignStop(AnalyzeRequirementCommand command, AnalysisStoppedException stop) {
+<span class="fc" id="L295">        var cohort = command.candidateCohort();</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">        if ((stop.reason() == AnalysisStoppedException.Reason.TIME_LIMIT</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">                || stop.reason() == AnalysisStoppedException.Reason.CALL_BUDGET)</span>
+<span class="pc bpc" id="L298" title="3 of 6 branches missed.">                &amp;&amp; command.includeArchitectureView() &amp;&amp; command.analysisScope().includesRelations()</span>
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">                &amp;&amp; cohort != null &amp;&amp; cohort.retrievalPlan() != null</span>
+<span class="pc bpc" id="L300" title="1 of 2 branches missed.">                &amp;&amp; CandidateAnalysisAdmission.usesFragments(command.analysisScope(), command.modelBinding())</span>
+<span class="pc bpc" id="L301" title="1 of 2 branches missed.">                &amp;&amp; !cohort.retrievalPlan().architectureFragments().isEmpty()) {</span>
+<span class="fc" id="L302">            return llmService.unscoredCandidateBase(command.analysisScope());</span>
+        }
+<span class="fc" id="L304">        return new AnalysisResult(java.util.Map.of(), java.util.List.of());</span>
+    }
+
+    private static AnalyzeRequirementResult analysisResult(AnalyzeRequirementCommand command,
+                                                            AiTargetDescriptor target, AnalysisResult result) {
+        // Fresh in-process work uses the target resolved before scoring. Durable and retained
+        // results carry their own recorded identity; missing historical data stays unknown.
+<span class="pc bpc" id="L311" title="2 of 6 branches missed.">        if (target != null &amp;&amp; result != null &amp;&amp; command.retainedAnalysis() == null</span>
+<span class="pc bpc" id="L312" title="1 of 4 branches missed.">                &amp;&amp; (result.getAnalysisOperationId() == null || result.getAnalysisOperationId().isBlank())) {</span>
+<span class="pc bpc" id="L313" title="1 of 4 branches missed.">            boolean modelMissing = result.getAnalysisModelName() == null || result.getAnalysisModelName().isBlank();</span>
+<span class="pc bpc" id="L314" title="1 of 6 branches missed.">            if (modelMissing &amp;&amp; (result.getAnalysisProviderId() == null || result.getAnalysisProviderId().isBlank()))</span>
+<span class="fc" id="L315">                result.setAnalysisProviderId(target.provider());</span>
+<span class="pc bpc" id="L316" title="1 of 4 branches missed.">            if (modelMissing &amp;&amp; target.provider().equals(result.getAnalysisProviderId()))</span>
+<span class="fc" id="L317">                result.setAnalysisModelName(target.publicModelId());</span>
+        }
+<span class="fc" id="L319">        return new AnalyzeRequirementResult(result);</span>
+    }
+
+    private AnalyzeRequirementCommand freezeGenerationContract(AnalyzeRequirementCommand command) {
+<span class="fc" id="L323">        var revision = command.analysisScope().publicAdministrationRevision();</span>
+<span class="pc bpc" id="L324" title="3 of 4 branches missed.">        if (revision != null &amp;&amp; command.administrativeSources() == null) {</span>
+<span class="nc bnc" id="L325" title="All 2 branches missed.">            var plan = command.candidateCohort() == null ? null : command.candidateCohort().retrievalPlan();</span>
+<span class="nc bnc" id="L326" title="All 4 branches missed.">            var sources = plan != null &amp;&amp; revision.equals(plan.publicAdministrationRevision()) ? plan.administrativeSources()</span>
+<span class="nc" id="L327">                    : administrativeCatalogue.search(revision, command.businessText(), command.workspaceContext());</span>
+<span class="nc" id="L328">            command = command.withAdministrativeSources(sources);</span>
+        }
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        if (command.analysisReasonLength() == null) command = command.withAnalysisReasonLength(</span>
+<span class="fc" id="L331">                com.taxonomy.analysis.service.AnalysisReasonContext.effective(llmService.resolveAnalysisReasonLength(null)));</span>
+<span class="pc bpc" id="L332" title="1 of 6 branches missed.">        if (command.analysisLanguage() == null &amp;&amp; command.continuationBinding() == null &amp;&amp; command.provenance() == null</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">                &amp;&amp; !com.taxonomy.analysis.recovery.AnalysisCheckpointSession.active()) {</span>
+<span class="fc" id="L334">            command = command.withAnalysisLanguage(com.taxonomy.analysis.service.AnalysisLanguageContext.resolveCurrentRequest(null));</span>
+        }
+<span class="fc" id="L336">        return command;</span>
+    }
+
+    private com.taxonomy.catalog.snapshot.FrozenCatalogueContext.Scope bindRetainedCatalogue(
+            AnalyzeRequirementCommand command, ViewContext view) {
+<span class="pc bpc" id="L341" title="1 of 2 branches missed.">        if (catalogueSnapshots == null) throw new IllegalStateException(&quot;Frozen relation catalogue is unavailable&quot;);</span>
+<span class="fc" id="L342">        var workspace = command.workspaceContext();</span>
+<span class="fc" id="L343">        var source = new com.taxonomy.catalog.snapshot.CatalogueSourceIdentity(workspace.repositoryId(),</span>
+<span class="fc" id="L344">                workspace.workspaceId(), workspace.currentBranch(), view.basedOnCommit());</span>
+<span class="pc bpc" id="L345" title="1 of 2 branches missed.">        var roots = command.retainedAnalysis().getTree().stream().map(node -&gt; node.getTaxonomyRoot() == null</span>
+<span class="pc" id="L346">                ? node.getCode() : node.getTaxonomyRoot()).collect(java.util.stream.Collectors.toSet());</span>
+<span class="fc" id="L347">        var frozen = catalogueSnapshots.captureRoots(source, roots);</span>
+<span class="pc bpc" id="L348" title="1 of 2 branches missed.">        if (!com.taxonomy.analysis.recovery.AnalysisContinuationCatalogue.matches(command.retainedAnalysis().getTree(), frozen))</span>
+<span class="nc" id="L349">            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,</span>
+                    &quot;The retained catalogue changed before relation execution&quot;);
+<span class="fc" id="L351">        return catalogueSnapshots.bind(source, roots, frozen);</span>
+    }
+
+    /**
+     * Operation identity shared by every task: the durable run identity when a
+     * progress run is active, the exact workspace authority and a requirement
+     * reference instead of the requirement text.
+     */
+    private static AnalysisOperationContext operationContext(AnalyzeRequirementCommand command,
+                                                             ViewContext viewContext) {
+<span class="fc" id="L361">        String runId = AnalysisRunControl.currentOperationId();</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        String operationId = runId != null ? runId : UUID.randomUUID().toString();</span>
+<span class="fc" id="L363">        return AnalysisOperationContexts.create(operationId, command, viewContext);</span>
+    }
+
+    /** Executes relation work as the operation's {@link RelationAnalysisTask}. */
+    private void runRelationTask(InProcessAnalysisOperation operation, AnalyzeRequirementCommand command,
+                                 AnalysisResult result, boolean persistHypotheses) {
+<span class="fc" id="L369">        List&lt;TaxonomyShardRoot&gt; targets = command.analysisScope().taxonomyRoots().stream()</span>
+<span class="fc" id="L370">                .map(TaxonomyShardRoot::of).toList();</span>
+<span class="fc" id="L371">        AnalysisStoppedException[] stopped = new AnalysisStoppedException[1];</span>
+<span class="fc" id="L372">        operation.runRelationTasks(targets, task -&gt; {</span>
+<span class="pc bpc" id="L373" title="1 of 2 branches missed.">            if (!task.envelope().requirement().matches(command.businessText())) {</span>
+<span class="nc" id="L374">                throw new IllegalStateException(&quot;Task requirement reference does not match the analysed requirement&quot;);</span>
+            }
+            try {
+<span class="fc bfc" id="L377" title="All 4 branches covered.">                enrichWithRelationHypotheses(command, result, persistHypotheses &amp;&amp; command.retainedAnalysis() == null);</span>
+<span class="fc" id="L378">            } catch (AnalysisStoppedException stop) {</span>
+<span class="fc" id="L379">                stopped[0] = stop;</span>
+<span class="fc" id="L380">                return operation.messages().completed(task, AnalysisTaskOutcome.STOPPED, 0, stop.reason().name());</span>
+<span class="fc" id="L381">            }</span>
+<span class="fc" id="L382">            var report = result.getRelationSearchReport();</span>
+<span class="fc bfc" id="L383" title="All 2 branches covered.">            if (report != null) {</span>
+<span class="pc bpc" id="L384" title="1 of 2 branches missed.">                int edges = report.result() == null ? 0 : report.result().edges().size();</span>
+<span class="fc bfc" id="L385" title="All 2 branches covered.">                return operation.messages().completed(task, report.isSearchExhausted()</span>
+<span class="fc" id="L386">                        ? AnalysisTaskOutcome.COMPLETED : AnalysisTaskOutcome.PARTIAL, edges, null);</span>
+            }
+<span class="pc bpc" id="L388" title="1 of 2 branches missed.">            int relations = result.getProvisionalRelations() == null ? 0 : result.getProvisionalRelations().size();</span>
+<span class="fc" id="L389">            return operation.messages().completed(task, AnalysisTaskOutcome.COMPLETED, relations, null);</span>
+        });
+<span class="fc bfc" id="L391" title="All 2 branches covered.">        if (stopped[0] != null) throw stopped[0];</span>
+<span class="fc" id="L392">    }</span>
+
+    private static boolean isCooperativeStop(String message) {
+<span class="pc bpc" id="L395" title="1 of 6 branches missed.">        return message.startsWith(&quot;AWAITING_DECISION:&quot;) || message.startsWith(&quot;MEMORY_PRESSURE:&quot;) || message.startsWith(&quot;CANCELLED:&quot;)</span>
+<span class="pc bpc" id="L396" title="2 of 4 branches missed.">                || message.startsWith(&quot;TIME_LIMIT:&quot;) || message.startsWith(&quot;CALL_BUDGET:&quot;);</span>
+    }
+
+    private void applyProviderOverride(String provider) {
+<span class="pc bpc" id="L400" title="1 of 4 branches missed.">        if (provider == null || provider.isBlank()</span>
+<span class="fc bfc" id="L401" title="All 2 branches covered.">                || &quot;MOCK&quot;.equalsIgnoreCase(provider)) {</span>
+<span class="fc" id="L402">            return;</span>
+        }
+        try {
+<span class="fc" id="L405">            llmService.setRequestProviderId(new ProviderId(provider));</span>
+<span class="fc" id="L406">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L407">            throw new UnknownAnalysisProviderException(provider);</span>
+<span class="fc" id="L408">        }</span>
+<span class="fc" id="L409">    }</span>
+
+    private void enrichWithRelationHypotheses(AnalyzeRequirementCommand command,
+                                               AnalysisResult result,
+                                               boolean persistHypotheses) {
+<span class="pc bpc" id="L414" title="1 of 2 branches missed.">        if (result.getScores() == null) {</span>
+<span class="nc" id="L415">            return;</span>
+        }
+<span class="fc" id="L417">        var cohort = command.candidateCohort();</span>
+<span class="fc bfc" id="L418" title="All 6 branches covered.">        if (cohort != null || requirementRelationSearch != null &amp;&amp; requirementRelationSearch.isEnabled()) {</span>
+<span class="pc bpc" id="L419" title="1 of 2 branches missed.">            if (requirementRelationSearch == null) throw new IllegalStateException(&quot;Candidate assessment is unavailable&quot;);</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">            var report = cohort == null ? requirementRelationSearch.search(command.businessText(), result.getScores())</span>
+<span class="fc" id="L421">                    : requirementRelationSearch.searchCandidates(command.businessText(), cohort,</span>
+<span class="fc" id="L422">                            command.modelBinding().rootCodes().stream().filter(command.analysisScope()::selects)</span>
+<span class="fc" id="L423">                                    .collect(java.util.stream.Collectors.toUnmodifiableSet()),</span>
+<span class="fc" id="L424">                            command.analysisScope().includesRelations());</span>
+<span class="fc" id="L425">            result.setRelationSearchReport(report);</span>
+            // Scope, conditions and choices must not leak into globally accepted catalogue edges.
+            // The existing analysis snapshot persists the typed report; adoption is a separate action.
+<span class="fc" id="L428">            result.setProvisionalRelations(java.util.List.of());</span>
+<span class="fc bfc" id="L429" title="All 2 branches covered.">            if (!report.isSearchExhausted()) {</span>
+<span class="pc bpc" id="L430" title="1 of 2 branches missed.">                if (!&quot;ERROR&quot;.equals(result.getStatus())) result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="fc" id="L431">                String summary = relationDiagnostic(report, command.analysisLanguage());</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">                if (result.getErrorMessage() == null) {</span>
+<span class="fc" id="L433">                    String primary = AnalysisStoppedException.primaryRelationDiagnostic(report.stopReason(), summary);</span>
+<span class="fc bfc" id="L434" title="All 4 branches covered.">                    if (noRelationWork(report) &amp;&amp; report.warnings().stream().allMatch(w -&gt; w.startsWith(&quot;ROOT_SOURCE_UNRESOLVED&quot;))) {</span>
+<span class="fc" id="L435">                        var question = AnalysisClarification.from(result).stream()</span>
+<span class="pc bpc" id="L436" title="3 of 4 branches missed.">                                .filter(q -&gt; &quot;ROOT&quot;.equals(q.kind()) || &quot;REQUIREMENT_CONTRIBUTION&quot;.equals(q.kind())).findFirst();</span>
+<span class="pc bpc" id="L437" title="1 of 2 branches missed.">                        if (question.isPresent()) {</span>
+<span class="fc" id="L438">                            var open = question.get();</span>
+<span class="pc bpc" id="L439" title="1 of 2 branches missed.">                            primary = command.analysisLanguage() == AnalysisLanguage.GERMAN</span>
+<span class="nc" id="L440">                                    ? &quot;Für &quot; + open.nodes().getFirst() + &quot; ist eine fachliche Rückfrage offen: &quot; + open.wording()</span>
+<span class="fc" id="L441">                                    : &quot;The assessment of &quot; + open.nodes().getFirst() + &quot; needs clarification: &quot; + open.wording();</span>
+                        }
+                    }
+<span class="fc" id="L444">                    result.setErrorMessage(primary);</span>
+                }
+<span class="fc" id="L446">                var warnings = new java.util.ArrayList&lt;&gt;(result.getWarnings());</span>
+<span class="fc" id="L447">                warnings.add(summary);</span>
+<span class="fc" id="L448">                report.warnings().stream().limit(8).forEach(warnings::add);</span>
+<span class="fc bfc" id="L449" title="All 2 branches covered.">                report.result().unfinished().stream().filter(u -&gt; !u.question().isBlank()).limit(8)</span>
+<span class="fc" id="L450">                        .map(u -&gt; u.sourceId() + &quot;: &quot; + u.question()).forEach(warnings::add);</span>
+<span class="fc" id="L451">                result.setWarnings(warnings);</span>
+            }
+<span class="fc" id="L453">            return;</span>
+        }
+<span class="fc" id="L455">        result.setProvisionalRelations(analysisRelationGenerator.generate(result.getScores()));</span>
+<span class="fc bfc" id="L456" title="All 4 branches covered.">        if (persistHypotheses &amp;&amp; !result.getProvisionalRelations().isEmpty()) {</span>
+<span class="fc" id="L457">            hypothesisService.persistFromAnalysis(</span>
+<span class="fc" id="L458">                    result.getProvisionalRelations(),</span>
+                    null,
+<span class="fc" id="L460">                    command.workspaceContext());</span>
+        }
+<span class="fc" id="L462">    }</span>
+
+    private static boolean noRelationWork(RelationSearchReport report) {
+<span class="fc" id="L465">        var progress = report.progress();</span>
+<span class="fc bfc" id="L466" title="All 8 branches covered.">        return report.totalCalls() == 0 &amp;&amp; report.result().unfinished().isEmpty() &amp;&amp; report.stopReason().isBlank()</span>
+<span class="pc bpc" id="L467" title="1 of 4 branches missed.">                &amp;&amp; (progress == null || progress.totalSearches() == 0 &amp;&amp; progress.totalSources() == progress.assessedSources());</span>
+    }
+
+    private static String relationDiagnostic(RelationSearchReport report, AnalysisLanguage language) {
+<span class="fc bfc" id="L471" title="All 2 branches covered.">        if (noRelationWork(report)) {</span>
+<span class="fc" id="L472">            boolean needsSource = report.warnings().stream().anyMatch(w -&gt; w.startsWith(&quot;ROOT_SOURCE_UNRESOLVED&quot;));</span>
+<span class="fc bfc" id="L473" title="All 2 branches covered.">            if (language == AnalysisLanguage.GERMAN) {</span>
+<span class="pc bpc" id="L474" title="1 of 2 branches missed.">                return needsSource ? &quot;RELATION_SEARCH_PARTIAL: Für die Beziehungsprüfung fehlt ein konkreter Beitrag unterhalb der Katalogwurzel.&quot;</span>
+<span class="nc" id="L475">                        : &quot;RELATION_SEARCH_PARTIAL: Die Suche ist unvollständig. Es wurde keine Beziehung geprüft.&quot;;</span>
+            }
+<span class="fc bfc" id="L477" title="All 2 branches covered.">            return needsSource ? &quot;RELATION_SEARCH_PARTIAL: Relationship checks need a concrete contribution below the catalogue root.&quot;</span>
+<span class="fc" id="L478">                    : &quot;RELATION_SEARCH_PARTIAL: The search is incomplete. No relationship was evaluated.&quot;;</span>
+        }
+<span class="fc" id="L480">        return &quot;RELATION_SEARCH_PARTIAL: &quot; + report.totalCalls() + &quot;/&quot; + report.maxCalls()</span>
+<span class="fc" id="L481">                + &quot; evaluation attempts; &quot; + report.result().unfinished().size() + &quot; unfinished search batches.&quot;</span>
+<span class="fc bfc" id="L482" title="All 2 branches covered.">                + (report.progress() == null ? &quot;&quot; : &quot; &quot;</span>
+<span class="fc" id="L483">                        + (report.progress().totalSources() - report.progress().assessedSources()) + &quot; unassessed sources; &quot;</span>
+<span class="fc" id="L484">                        + report.progress().pendingSearches() + &quot; pending and &quot;</span>
+<span class="fc" id="L485">                        + report.progress().unresolvedSearches() + &quot; unresolved source/target searches.&quot;)</span>
+<span class="fc bfc" id="L486" title="All 2 branches covered.">                + (report.stopReason().isEmpty() ? &quot;&quot; : &quot; &quot; + report.stopReason());</span>
+    }
+
+    private void enrichWithArchitectureView(AnalyzeRequirementCommand command, AnalysisResult result) {
+<span class="pc bpc" id="L490" title="1 of 4 branches missed.">        if (!command.includeArchitectureView() || result.getScores() == null) {</span>
+<span class="fc" id="L491">            return;</span>
+        }
+<span class="fc" id="L493">        int maxNodes = command.maxArchitectureNodes();</span>
+<span class="fc" id="L494">        RequirementArchitectureView archView = null;</span>
+        try {
+<span class="fc bfc" id="L496" title="All 2 branches covered.">            if (result.getRelationSearchReport() != null) {</span>
+<span class="fc" id="L497">                archView = PartialArchitectureProjection.project(result, command,</span>
+<span class="fc" id="L498">                        navigationContext -&gt; architectureViewService.buildFromEvidence(result.getScores(),</span>
+<span class="fc" id="L499">                                result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext,</span>
+<span class="fc" id="L500">                                command.businessText()));</span>
+            } else {
+<span class="fc bfc" id="L502" title="All 6 branches covered.">                if (&quot;SUCCESS&quot;.equals(result.getStatus()) &amp;&amp; command.analysisScope().includesRelations()</span>
+<span class="pc bpc" id="L503" title="1 of 2 branches missed.">                        &amp;&amp; (requirementRelationSearch == null || !requirementRelationSearch.isEnabled())) {</span>
+                    // Preserve only the explicitly configured legacy path, never an error fallback.
+<span class="fc" id="L505">                    archView = architectureViewService.build(PartialArchitectureProjection.directArchitectureScores(result), command.businessText(),</span>
+<span class="fc" id="L506">                            maxNodes, result.getProvisionalRelations());</span>
+                }
+<span class="fc" id="L508">                var existing = archView;</span>
+<span class="fc" id="L509">                archView = PartialArchitectureProjection.project(result, command, ignored -&gt; existing);</span>
+            }
+<span class="fc" id="L511">            DiagramViewMetadata meta = metadataPort.resolve();</span>
+<span class="fc" id="L512">            archView.setViewTitle(meta.viewTitle()); archView.setViewDescription(meta.viewDescription());</span>
+<span class="fc" id="L513">            archView.setContainmentEnabled(meta.containmentEnabled()); archView.setActiveRules(meta.activeRules());</span>
+<span class="fc" id="L514">        } catch (RuntimeException renderingFailure) {</span>
+<span class="fc" id="L515">            com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(renderingFailure);</span>
+<span class="fc" id="L516">            log.warn(&quot;Architecture view projection could not complete for analysis {}&quot;, result.getAnalysisOperationId(), renderingFailure);</span>
+<span class="pc bpc" id="L517" title="2 of 4 branches missed.">            if (!&quot;ERROR&quot;.equals(result.getStatus()) &amp;&amp; !&quot;CANCELLED&quot;.equals(result.getStatus())) result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="pc bpc" id="L518" title="1 of 2 branches missed.">            var warnings = new java.util.ArrayList&lt;&gt;(result.getWarnings() == null ? java.util.List.&lt;String&gt;of() : result.getWarnings());</span>
+<span class="fc" id="L519">            String warning = &quot;ARCHITECTURE_VIEW_INCOMPLETE: using retained assessments; &quot; + renderingFailure.getClass().getSimpleName();</span>
+<span class="fc" id="L520">            warnings.add(warning); result.setWarnings(warnings);</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">            if (result.getErrorMessage() == null) result.setErrorMessage(warning);</span>
+            // Keep a successfully projected evidence view if only presentation metadata failed.
+<span class="fc" id="L523">            archView = PartialArchitectureProjection.complete(result, archView, maxNodes);</span>
+<span class="fc" id="L524">        }</span>
+<span class="pc bpc" id="L525" title="1 of 2 branches missed.">        if (command.businessText() != null) archView.setOriginalRequirementText(command.businessText());</span>
+<span class="fc" id="L526">        archView.setAnalysisStatus(result.getStatus());</span>
+<span class="fc" id="L527">        result.setArchitectureView(archView);</span>
+<span class="fc" id="L528">    }</span>
+
+    private ViewContext resolveViewContext(AnalyzeRequirementCommand command) {
+<span class="fc" id="L531">        String effectiveUsername = command.workspaceContext().username();</span>
+<span class="fc" id="L532">        String branch = command.workspaceContext().currentBranch();</span>
+<span class="fc" id="L533">        var view = repositoryStateService.getViewContext(effectiveUsername, branch, command.workspaceContext());</span>
+<span class="fc" id="L534">        return AnalysisOperationContexts.selectedView(command, view);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

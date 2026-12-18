@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisContinuationHeartbeat.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.recovery</a> &gt; <span class="el_source">AnalysisContinuationHeartbeat.java</span></div><h1>AnalysisContinuationHeartbeat.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.recovery;
+
+import com.taxonomy.analysis.recovery.AnalysisContinuationStore.Claim;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+
+/** One application timer watches local executions independently of provider request latency. */
+@Component
+class AnalysisContinuationHeartbeat implements AutoCloseable {
+<span class="fc" id="L24">    private static final Logger LOGGER = LoggerFactory.getLogger(AnalysisContinuationHeartbeat.class);</span>
+<span class="fc" id="L25">    private final ConcurrentMap&lt;String, Claim&gt; watched = new ConcurrentHashMap&lt;&gt;();</span>
+<span class="fc" id="L26">    private final Set&lt;String&gt; inFlight = ConcurrentHashMap.newKeySet();</span>
+<span class="fc" id="L27">    private final ExecutorService renewals = Executors.newVirtualThreadPerTaskExecutor();</span>
+    private final ScheduledExecutorService timer;
+    private final Predicate&lt;Claim&gt; renew;
+
+    @Autowired
+    AnalysisContinuationHeartbeat(AnalysisContinuationStore store) {
+<span class="fc" id="L33">        this(store::renewLocal, Duration.ofSeconds(25));</span>
+<span class="fc" id="L34">    }</span>
+
+<span class="fc" id="L36">    AnalysisContinuationHeartbeat(Predicate&lt;Claim&gt; renew, Duration interval) {</span>
+<span class="fc" id="L37">        this.renew = renew;</span>
+<span class="fc" id="L38">        timer = Executors.newSingleThreadScheduledExecutor(task -&gt; {</span>
+<span class="fc" id="L39">            var thread = new Thread(task, &quot;analysis-continuation-heartbeat&quot;);</span>
+<span class="fc" id="L40">            thread.setDaemon(true);</span>
+<span class="fc" id="L41">            return thread;</span>
+        });
+<span class="fc" id="L43">        long millis = interval.toMillis();</span>
+<span class="fc" id="L44">        timer.scheduleWithFixedDelay(() -&gt; watched.forEach(this::scheduleRenewal), millis, millis, TimeUnit.MILLISECONDS);</span>
+<span class="fc" id="L45">    }</span>
+
+    private void scheduleRenewal(String token, Claim claim) {
+        // A row lock or slow connection may delay this token. Other tokens still get their own renewal.
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (!inFlight.add(token)) return;</span>
+        try {
+<span class="fc" id="L51">            renewals.execute(() -&gt; renewIfWatched(token, claim));</span>
+<span class="nc" id="L52">        } catch (RejectedExecutionException shuttingDown) {</span>
+<span class="nc" id="L53">            inFlight.remove(token);</span>
+<span class="fc" id="L54">        }</span>
+<span class="fc" id="L55">    }</span>
+
+    private void renewIfWatched(String token, Claim claim) {
+        try {
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">            if (watched.get(token) == claim &amp;&amp; !renew.test(claim)) watched.remove(token, claim);</span>
+<span class="nc" id="L60">        } catch (RuntimeException failure) {</span>
+            // A temporary database failure is not proof of lease loss. The database validates it on every write.
+<span class="nc bnc" id="L62" title="All 2 branches missed.">            if (watched.get(token) == claim)</span>
+<span class="nc" id="L63">                LOGGER.warn(&quot;Could not renew analysis journal {} ({})&quot;, claim.id(), failure.getClass().getSimpleName());</span>
+        } finally {
+<span class="fc" id="L65">            inFlight.remove(token);</span>
+        }
+<span class="fc" id="L67">    }</span>
+
+    void watch(Claim claim) {
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (!timer.isShutdown()) watched.put(claim.token(), claim);</span>
+<span class="fc" id="L71">    }</span>
+
+<span class="fc" id="L73">    void unwatch(Claim claim) { watched.remove(claim.token(), claim); }</span>
+
+    @Override
+    @PreDestroy
+    public void close() {
+<span class="fc" id="L78">        timer.shutdownNow();</span>
+<span class="fc" id="L79">        watched.clear();</span>
+<span class="fc" id="L80">        renewals.shutdownNow();</span>
+<span class="fc" id="L81">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

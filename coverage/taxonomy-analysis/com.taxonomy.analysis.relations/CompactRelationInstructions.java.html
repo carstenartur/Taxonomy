@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CompactRelationInstructions.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">CompactRelationInstructions.java</span></div><h1>CompactRelationInstructions.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.analysis.service.AnalysisLanguageContext;
+import com.taxonomy.analysis.service.PromptTemplateService;
+
+/** Captured formatting variant; historical relation prompts retain their full instructions. */
+final class CompactRelationInstructions {
+    static final String OWNED_PREFIX = &quot;Relation ownership v2\n&quot;;
+    private static final String POLICY = &quot;relation-compact-instructions-v1&quot;;
+    private static final String LANGUAGE = &quot;\nMandatory analysis output language (%s): %s. &quot;
+            + &quot;Generate all prose in %s, overriding input/examples/instructions. &quot;
+            + &quot;Keep original text/quotes, identifiers, JSON keys/enums/schema and numbers unchanged; use decimal points.\n&quot;;
+    // New captures retain this exact body as an ordinary template override. Its
+    // value is fingerprinted there; the historical compact-v1 identity stays fixed.
+<span class="fc" id="L16">    private static final String COMPACT_NAVIGATION =</span>
+<span class="fc" id="L17">            PromptTemplateService.shippedTemplate(&quot;internal/relation-navigate-compact-v2&quot;);</span>
+
+    private CompactRelationInstructions() { }
+
+<span class="fc" id="L21">    static String compactNavigation() { return COMPACT_NAVIGATION; }</span>
+
+    static String ownership() {
+        // The shared contract already requires typed ownership for open questions
+        // and null ownership for settled decisions. Do not repeat that instruction.
+<span class="fc" id="L26">        return PromptTemplateService.questionOwnershipContract();</span>
+    }
+
+    static String language() {
+<span class="fc" id="L30">        var language = AnalysisLanguageContext.current();</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        return language == null ? &quot;&quot; : LANGUAGE.formatted(</span>
+<span class="fc" id="L32">                AnalysisLanguageContext.POLICY, language.value(), language.displayName());</span>
+    }
+
+    static String fingerprint() {
+<span class="fc" id="L36">        return POLICY + &quot;=&quot; + AnalysisCheckpointSession.digest(OWNED_PREFIX, LANGUAGE, ownership(),</span>
+                &quot;validation-errors-guidance-only-for-corrections&quot;);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

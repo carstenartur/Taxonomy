@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReformulationCheckpointStore.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.reformulation</a> &gt; <span class="el_source">ReformulationCheckpointStore.java</span></div><h1>ReformulationCheckpointStore.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.reformulation;
+
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.portfolio.service.PortfolioJsonCodec;
+import org.springframework.stereotype.Component;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/** Aggregate-internal storage. The caller holds the scoped proposal/run locks and active-run check. */
+@Component
+class ReformulationCheckpointStore {
+    static final int MAX_RESULT_BYTES = 8 * 1024 * 1024;
+    private final ReformulationNodeCheckpointRepository checkpoints;
+    private final PortfolioJsonCodec json;
+
+<span class="fc" id="L20">    ReformulationCheckpointStore(ReformulationNodeCheckpointRepository checkpoints, PortfolioJsonCodec json) {</span>
+<span class="fc" id="L21">        this.checkpoints = checkpoints; this.json = json;</span>
+<span class="fc" id="L22">    }</span>
+    Optional&lt;String&gt; lookup(ReformulationProposal proposal, String kind, String fingerprint) {
+<span class="fc" id="L24">        validate(kind, fingerprint);</span>
+<span class="fc" id="L25">        return lookup(proposal.getId(), proposal.getScopeKey(), kind, fingerprint);</span>
+    }
+    Optional&lt;String&gt; lookup(String proposalId, String scopeKey, String kind, String fingerprint) {
+<span class="fc" id="L28">        validate(kind, fingerprint);</span>
+<span class="fc" id="L29">        return checkpoints.findPayloadByIdAndProposalIdAndScopeKey(key(proposalId, scopeKey, kind, fingerprint), proposalId, scopeKey);</span>
+    }
+    String complete(ReformulationProposal proposal, String runId, String kind, String fingerprint, String payload) {
+<span class="fc" id="L32">        validate(kind, fingerprint);</span>
+<span class="fc" id="L33">        validateResult(payload);</span>
+<span class="fc" id="L34">        return complete(proposal.getId(), proposal.getScopeKey(), runId, kind, fingerprint, payload);</span>
+    }
+    String complete(String proposalId, String scopeKey, String runId, String kind, String fingerprint, String payload) {
+<span class="fc" id="L37">        validate(kind, fingerprint);</span>
+<span class="fc" id="L38">        validateResult(payload);</span>
+<span class="fc" id="L39">        var previous = lookup(proposalId, scopeKey, kind, fingerprint);</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (previous.isPresent()) return previous.get();</span>
+<span class="fc" id="L41">        checkpoints.saveAndFlush(new ReformulationNodeCheckpoint(key(proposalId, scopeKey, kind, fingerprint), proposalId, scopeKey,</span>
+<span class="fc" id="L42">                runId, kind, fingerprint, payload, Instant.now()));</span>
+<span class="fc" id="L43">        return payload;</span>
+    }
+    private String key(String proposalId, String scopeKey, String kind, String fingerprint) {
+<span class="fc" id="L46">        return StableIdentityHash.sha256(json.write(List.of(scopeKey, proposalId, kind, fingerprint)));</span>
+    }
+    private static void validateResult(String payload) {
+<span class="fc bfc" id="L49" title="All 6 branches covered.">        if (payload == null || payload.isBlank() || payload.getBytes(StandardCharsets.UTF_8).length &gt; MAX_RESULT_BYTES)</span>
+<span class="fc" id="L50">            throw PortfolioException.validation(&quot;CHECKPOINT_RESULT_TOO_LARGE_OR_EMPTY&quot;);</span>
+<span class="fc" id="L51">    }</span>
+    private static void validate(String kind, String fingerprint) {
+<span class="fc bfc" id="L53" title="All 6 branches covered.">        if (kind == null || !Set.of(&quot;NODE&quot;, &quot;RECONCILE&quot;, &quot;REWORD&quot;, &quot;NODE_GROUP&quot;, &quot;NODE_AGGREGATE&quot;).contains(kind)</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                || fingerprint == null || !fingerprint.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="fc" id="L55">            throw PortfolioException.validation(&quot;Invalid reformulation checkpoint identity&quot;);</span>
+<span class="fc" id="L56">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

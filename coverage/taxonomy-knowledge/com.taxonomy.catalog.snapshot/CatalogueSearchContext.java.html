@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueSearchContext.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">CatalogueSearchContext.java</span></div><h1>CatalogueSearchContext.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.snapshot.CatalogueSearchVocabulary.Fields;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** Additional, publication-bound search cues. These are retrieval hints, never catalogue assertions. */
+final class CatalogueSearchContext {
+<span class="fc" id="L19">    private static final Pattern WORD = Pattern.compile(&quot;[\\p{L}\\p{M}\\p{N}]+&quot;);</span>
+<span class="fc" id="L20">    private static final Pattern CLAUSE = Pattern.compile(</span>
+            &quot;(?iuU)[.!;\\r\\n]+|(?&lt;=\\?)|\\b(?:but|instead|however|aber|stattdessen|sondern|jedoch)\\b&quot;);
+<span class="fc" id="L22">    private static final Pattern COORDINATION = Pattern.compile(&quot;(?iuU),\\s*(?:(?:and|und)\\s+)?|\\b(?:and|und)\\b&quot;);</span>
+<span class="fc" id="L23">    private static final Pattern REQUIRED = Pattern.compile(&quot;(?iuU)\\b(?:must|shall|muss|müssen)\\b&quot;);</span>
+<span class="fc" id="L24">    private static final Pattern INDEPENDENT = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:local|independent|separate|lokal\\p{L}*|unabhängig\\p{L}*|eigenständig\\p{L}*|separat\\p{L}*|getrennt\\p{L}*)\\b&quot;);
+<span class="fc" id="L26">    private static final Pattern UNCERTAIN = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:may|might|could|would|perhaps|possibly|optional|uncertain|unknown&quot;
+            + &quot;|könnte\\p{L}*|würde\\p{L}*|sollte\\p{L}*|vielleicht|möglicherweise|denkbar|eventuell|fraglich|unklar)\\b&quot;);
+<span class="fc" id="L29">    private static final Pattern NEGATION = Pattern.compile(&quot;(?iuU)\\b(?:no|not|never|without|kein\\p{L}*|nicht|ohne|weder)\\b&quot;);</span>
+<span class="fc" id="L30">    private static final Pattern REVIEW_EXCLUSION = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:cannot|forbidden|prohibited|excluded|unavailable|nie|niemals|unzulässig|verboten|ausgeschlossen|untersagt)\\b&quot;);
+<span class="fc" id="L32">    private static final Pattern DEPENDENCY_CONDITION = Pattern.compile(&quot;(?iuU)\\b(?:without|ohne)\\b&quot;);</span>
+<span class="fc" id="L33">    private static final Pattern UNAVAILABLE = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:unavailable|outage|offline|ausgefallen|ausfall|nicht\\s+(?:erreichbar|verfügbar))\\b&quot;);
+    // @ stands for exactly the matched cue. Keep the negation attached to its own predicate.
+<span class="fc" id="L36">    private static final Pattern PROHIBITED_USE = Pattern.compile(</span>
+            &quot;(?:@ (?:must|shall) (?:not|never) be (?:used|employed|deployed)&quot;
+            + &quot;|@ (?:darf|dürfen) (?:nicht|nie|niemals) (?:verwendet|eingesetzt|genutzt|benutzt) werden&quot;
+            + &quot;|\\b(?:must|shall) (?:not|never) (?:use|employ|deploy)(?: (?:the|a|an|any))? @&quot;
+            + &quot;|\\b(?:darf|dürfen) (?:kein(?:en|e|em|er|es)? @|(?:nicht|nie|niemals) (?:(?:den|die|das) )?@&quot;
+            + &quot;|(?:(?:den|die|das) )?@ (?:nicht|nie|niemals)) (?:verwenden|einsetzen|nutzen|benutzen))$&quot;);
+<span class="fc" id="L42">    private static final Set&lt;String&gt; TECHNICAL_ROOTS = Set.of(&quot;UA&quot;, &quot;CR&quot;, &quot;CI&quot;, &quot;CO&quot;);</span>
+    // Only an unqualified, independent scope statement can turn off technical suggestions.
+<span class="fc" id="L44">    private static final Pattern NO_SYSTEM = Pattern.compile(</span>
+            &quot;(?iuU)(?:(?:es (?:wird|werden|soll|sollen) )?kein(?:e)? IT[- ]Systeme? &quot;
+            + &quot;(?:(?:wird|werden|soll|sollen) )?(?:eingesetzt|benötigt|verwendet|genutzt)(?: werden)?&quot;
+            + &quot;|no IT systems? (?:(?:is|are|shall be|will be|must be) )?(?:used|needed|required|involved))&quot;);
+<span class="fc" id="L48">    private static final Pattern DIGITAL = Pattern.compile(</span>
+            &quot;(?iuU)\\b(?:digital\\w*|elektronisch\\w*|electronic\\w*|online\\w*|computer\\w*|software\\w*|\\w*portal&quot;
+            + &quot;|(?-i:IT)|\\w*systeme?|\\w*systems|web\\w*|\\w*anwendung\\w*|app|API|\\w*datenbank|database|server)\\b&quot;);
+    private static final int MAX_SKIPPED_WORDS = 4;
+<span class="fc" id="L52">    private static final Pack PACK = load();</span>
+
+<span class="fc" id="L54">    private record File(String source, Set&lt;String&gt; workbookSha256, List&lt;Row&gt; entries) {}</span>
+<span class="fc" id="L55">    record Row(String code, String uuid, String title, Fields english, Fields german, List&lt;String&gt; exclusions,</span>
+               ReviewHints reviewHints) {}
+<span class="fc" id="L57">    record ReviewHints(List&lt;String&gt; english, List&lt;String&gt; german) {}</span>
+<span class="fc" id="L58">    private record Pack(String source, Set&lt;String&gt; digests, Map&lt;String, Row&gt; rows) {}</span>
+<span class="fc" id="L59">    private record Cue(String code, List&lt;String&gt; words, boolean exclusion, boolean unavailable, int gap) {</span>
+        int end(List&lt;String&gt; sentence, int start) {
+            // Ordered terms in a short window, including stop words such as &quot;no&quot; and &quot;without&quot;.
+<span class="fc" id="L62">            int end = Math.min(sentence.size(), start + words.size() + gap);</span>
+<span class="fc" id="L63">            int next = 1, matchedEnd = start + 1;</span>
+<span class="fc bfc" id="L64" title="All 4 branches covered.">            for (int i = start + 1; i &lt; end &amp;&amp; next &lt; words.size(); i++) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                if (words.get(next).equals(sentence.get(i))) { next++; matchedEnd = i + 1; }</span>
+            }
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            return next == words.size() ? matchedEnd : -1;</span>
+        }
+    }
+
+<span class="fc" id="L71">    record Evidence(Set&lt;String&gt; supported, Set&lt;String&gt; excluded) {</span>
+<span class="fc" id="L72">        private static final Evidence EMPTY = new Evidence(Set.of(), Set.of());</span>
+    }
+<span class="fc" id="L74">    private record Matches(Set&lt;String&gt; positive, Set&lt;String&gt; negative, Set&lt;String&gt; outages) {}</span>
+
+<span class="fc" id="L76">    private final Map&lt;String, List&lt;Cue&gt;&gt; byFirstWord = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L77">    private final Map&lt;String, List&lt;Cue&gt;&gt; reviewByWord = new HashMap&lt;&gt;();</span>
+    private final Set&lt;String&gt; technicalCodes;
+
+<span class="fc" id="L80">    CatalogueSearchContext(List&lt;RootCatalogueSnapshot&gt; snapshots) {</span>
+<span class="fc" id="L81">        var technical = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (var snapshot : snapshots) {</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            for (var node : snapshot.nodes()) {</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                if (TECHNICAL_ROOTS.contains(snapshot.rootCode())</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                        &amp;&amp; CatalogueSearchVocabulary.pinned(snapshot, node.code(), node.taxonomyRoot(), PACK.digests()))</span>
+<span class="fc" id="L86">                    technical.add(node.code());</span>
+<span class="fc" id="L87">                var row = lookup(snapshot, node);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                if (row == null) continue;</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                for (var fields : List.of(row.english(), row.german())) {</span>
+<span class="fc" id="L90">                    fields.aliases().forEach(phrase -&gt; add(row.code(), phrase, false, 0));</span>
+<span class="fc" id="L91">                    fields.usage().forEach(phrase -&gt; add(row.code(), phrase, false, MAX_SKIPPED_WORDS));</span>
+<span class="fc" id="L92">                }</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">                if (row.reviewHints() != null) {</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">                    for (var language : List.of(row.reviewHints().english(), row.reviewHints().german())) {</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">                        for (var phrase : language) {</span>
+<span class="fc" id="L96">                            var tokens = words(phrase);</span>
+<span class="fc" id="L97">                            reviewByWord.computeIfAbsent(tokens.getFirst(), unused -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                                    .add(new Cue(row.code(), tokens, false, false, tokens.size() &gt;= 3 ? MAX_SKIPPED_WORDS : 0));</span>
+<span class="fc" id="L99">                        }</span>
+<span class="fc" id="L100">                    }</span>
+                }
+<span class="fc" id="L102">                row.exclusions().forEach(phrase -&gt; add(row.code(), phrase, true, MAX_SKIPPED_WORDS));</span>
+<span class="fc" id="L103">            }</span>
+<span class="fc" id="L104">        }</span>
+<span class="fc" id="L105">        technicalCodes = Set.copyOf(technical);</span>
+<span class="fc" id="L106">    }</span>
+
+    static Row lookup(RootCatalogueSnapshot snapshot, RootCatalogueSnapshot.Node node) {
+<span class="fc" id="L109">        return lookup(snapshot, node.code(), node.uuid(), node.nameEn(), node.taxonomyRoot());</span>
+    }
+
+    static Row lookup(RootCatalogueSnapshot snapshot, String code, String uuid, String title, String root) {
+<span class="fc" id="L113">        var row = PACK.rows().get(code);</span>
+<span class="fc bfc" id="L114" title="All 4 branches covered.">        return row != null &amp;&amp; row.uuid().equals(uuid) &amp;&amp; row.title().equals(title)</span>
+<span class="fc bfc" id="L115" title="All 4 branches covered.">                &amp;&amp; CatalogueSearchVocabulary.pinned(snapshot, code, root, PACK.digests()) ? row : null;</span>
+    }
+
+<span class="fc" id="L118">    static String source() { return PACK.source(); }</span>
+
+    private void add(String code, String phrase, boolean exclusion, int gap) {
+<span class="fc" id="L121">        var terms = words(phrase);</span>
+<span class="pc bpc" id="L122" title="2 of 6 branches missed.">        if (terms.isEmpty() || exclusion &amp;&amp; terms.size() &lt; 2)</span>
+<span class="nc" id="L123">            throw new IllegalStateException(&quot;Invalid catalogue context phrase for &quot; + code);</span>
+<span class="fc bfc" id="L124" title="All 4 branches covered.">        var cue = new Cue(code, terms, exclusion, exclusion &amp;&amp; UNAVAILABLE.matcher(phrase).find(), gap);</span>
+<span class="fc" id="L125">        byFirstWord.computeIfAbsent(terms.getFirst(), ignored -&gt; new ArrayList&lt;&gt;()).add(cue);</span>
+<span class="fc" id="L126">    }</span>
+
+    /** Weaker hints only open a review. They never enter the alias, evidence or glossary index. */
+    List&lt;String&gt; reviewHints(String text) {
+<span class="pc bpc" id="L130" title="1 of 6 branches missed.">        if (text == null || text.isBlank() || reviewByWord.isEmpty()) return List.of();</span>
+<span class="fc" id="L131">        var hints = new java.util.LinkedHashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        for (String clause : reviewClauses(text)) {</span>
+<span class="fc" id="L133">            var tokens = words(clause);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            for (int i = 0; i &lt; tokens.size(); i++) {</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">                for (var cue : reviewByWord.getOrDefault(tokens.get(i), List.of())) {</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">                    if (cue.end(tokens, i) &gt;= 0) hints.add(cue.code());</span>
+<span class="fc" id="L137">                }</span>
+            }
+<span class="fc" id="L139">        }</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (hints.isEmpty()) return List.of();</span>
+<span class="fc" id="L141">        var evidence = match(text);</span>
+<span class="fc" id="L142">        hints.removeAll(evidence.supported());</span>
+<span class="fc" id="L143">        hints.removeAll(evidence.excluded());</span>
+<span class="fc" id="L144">        return List.copyOf(hints);</span>
+    }
+
+    Evidence match(String text) {
+<span class="fc bfc" id="L148" title="All 8 branches covered.">        if (text == null || text.isBlank() || byFirstWord.isEmpty() &amp;&amp; technicalCodes.isEmpty()) return Evidence.EMPTY;</span>
+<span class="fc" id="L149">        var clauses = CLAUSE.split(text);</span>
+<span class="fc" id="L150">        boolean noSystem = false;</span>
+<span class="fc" id="L151">        var supported = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L152">        var excluded = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L153">        var affirmed = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        for (String clause : clauses) {</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">            if (NO_SYSTEM.matcher(clause.strip()).matches()) {</span>
+<span class="fc" id="L156">                noSystem = true;</span>
+<span class="fc" id="L157">                continue;</span>
+            }
+<span class="fc" id="L159">            var matches = matches(clause);</span>
+<span class="fc" id="L160">            var positive = new HashSet&lt;&gt;(matches.positive());</span>
+            // An outage in one scenario does not suppress a separately requested service in another.
+<span class="fc" id="L162">            positive.removeAll(matches.negative());</span>
+<span class="fc" id="L163">            var definite = new HashSet&lt;&gt;(matches(affirmativePart(clause)).positive());</span>
+<span class="fc" id="L164">            definite.retainAll(positive);</span>
+<span class="fc" id="L165">            affirmed.addAll(definite);</span>
+            // A coordinated replacement has its own explicit duty; the failed primary is not reinstated.
+<span class="fc" id="L167">            var replacements = replacements(clause, matches.outages());</span>
+<span class="fc" id="L168">            positive.addAll(replacements);</span>
+<span class="fc" id="L169">            affirmed.addAll(replacements);</span>
+<span class="fc" id="L170">            supported.addAll(positive);</span>
+<span class="fc" id="L171">            excluded.addAll(matches.negative());</span>
+        }
+<span class="fc" id="L173">        excluded.removeAll(affirmed);</span>
+<span class="fc bfc" id="L174" title="All 4 branches covered.">        if (noSystem &amp;&amp; java.util.Collections.disjoint(supported, technicalCodes)</span>
+<span class="pc bpc" id="L175" title="1 of 4 branches missed.">                &amp;&amp; java.util.Arrays.stream(clauses).noneMatch(clause -&gt; !NO_SYSTEM.matcher(clause.strip()).matches()</span>
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">                    &amp;&amp; DIGITAL.matcher(clause).find()))</span>
+<span class="fc" id="L177">            excluded.addAll(technicalCodes);</span>
+<span class="fc" id="L178">        supported.removeAll(excluded);</span>
+<span class="fc" id="L179">        return new Evidence(Set.copyOf(supported), Set.copyOf(excluded));</span>
+    }
+
+    private Matches matches(String text) {
+<span class="fc" id="L183">        var positive = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L184">        var negative = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L185">        var outages = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L186">        var prohibited = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L187">        var tokens = words(text);</span>
+<span class="fc bfc" id="L188" title="All 4 branches covered.">        boolean asserted = text.indexOf('?') &lt; 0 &amp;&amp; !UNCERTAIN.matcher(text).find();</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        for (int i = 0; i &lt; tokens.size(); i++) {</span>
+<span class="fc" id="L190">            var cues = byFirstWord.get(tokens.get(i));</span>
+<span class="fc bfc" id="L191" title="All 2 branches covered.">            if (cues == null) continue;</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            for (var cue : cues) {</span>
+<span class="fc" id="L193">                int end = cue.end(tokens, i);</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                if (end &lt; 0) continue;</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">                if (cue.exclusion()) {</span>
+<span class="fc" id="L196">                    negative.add(cue.code());</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                    (cue.unavailable() ? outages : prohibited).add(cue.code());</span>
+<span class="fc bfc" id="L198" title="All 4 branches covered.">                } else if (asserted &amp;&amp; prohibitedUse(tokens, i, end)) {</span>
+<span class="fc" id="L199">                    negative.add(cue.code());</span>
+<span class="fc" id="L200">                    prohibited.add(cue.code());</span>
+                } else {
+<span class="fc" id="L202">                    positive.add(cue.code());</span>
+                }
+<span class="fc" id="L204">            }</span>
+        }
+<span class="fc" id="L206">        outages.removeAll(prohibited);</span>
+<span class="fc" id="L207">        return new Matches(positive, negative, outages);</span>
+    }
+
+    private static boolean prohibitedUse(List&lt;String&gt; tokens, int start, int end) {
+        // The longest direct predicate has four words on either side. A trailing guard
+        // (&quot;must not use chat without ...&quot;) is not a categorical ban on the application.
+<span class="fc" id="L213">        int stop = end;</span>
+<span class="fc bfc" id="L214" title="All 4 branches covered.">        while (stop &lt; tokens.size() &amp;&amp; !Set.of(&quot;and&quot;, &quot;und&quot;).contains(tokens.get(stop))) {</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            if (stop - end == 4) return false;</span>
+<span class="fc" id="L216">            stop++;</span>
+        }
+<span class="fc" id="L218">        String before = String.join(&quot; &quot;, tokens.subList(Math.max(0, start - 4), start));</span>
+<span class="fc" id="L219">        String after = String.join(&quot; &quot;, tokens.subList(end, stop));</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        return PROHIBITED_USE.matcher(before + &quot; @&quot; + (after.isEmpty() ? &quot;&quot; : &quot; &quot; + after)).find();</span>
+    }
+
+    private Set&lt;String&gt; replacements(String clause, Set&lt;String&gt; outages) {
+<span class="pc bpc" id="L224" title="1 of 4 branches missed.">        if (outages.isEmpty() || clause.indexOf('?') &gt;= 0) return Set.of();</span>
+<span class="fc" id="L225">        var result = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L226">        var boundary = COORDINATION.matcher(clause);</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        while (boundary.find()) {</span>
+<span class="fc" id="L228">            String duty = affirmativePart(clause.substring(boundary.end()));</span>
+<span class="pc bpc" id="L229" title="1 of 4 branches missed.">            if (!REQUIRED.matcher(duty).find() || !INDEPENDENT.matcher(duty).find()) continue;</span>
+<span class="fc" id="L230">            var matches = matches(duty);</span>
+<span class="fc" id="L231">            var positive = new HashSet&lt;&gt;(matches.positive());</span>
+<span class="fc" id="L232">            positive.removeAll(matches.negative());</span>
+<span class="fc" id="L233">            positive.retainAll(outages);</span>
+<span class="fc" id="L234">            result.addAll(positive);</span>
+<span class="fc" id="L235">        }</span>
+<span class="fc" id="L236">        return result;</span>
+    }
+
+    /** A review needs a local affirmative clause. Never combine words across independent duties. */
+    static List&lt;String&gt; reviewClauses(String passage) {
+<span class="fc" id="L241">        return CLAUSE.splitAsStream(passage)</span>
+<span class="pc bpc" id="L242" title="1 of 4 branches missed.">                .filter(clause -&gt; !REVIEW_EXCLUSION.matcher(clause).find() &amp;&amp; !UNCERTAIN.matcher(clause).find())</span>
+                // A trailing &quot;without X&quot; supplies no cue. A negated predicate after it still applies.
+<span class="fc bfc" id="L244" title="All 2 branches covered.">                .filter(clause -&gt; !NEGATION.matcher(DEPENDENCY_CONDITION.matcher(clause).replaceAll(&quot; &quot;)).find())</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">                .map(CatalogueSearchContext::affirmativePart).filter(clause -&gt; !clause.isBlank()).toList();</span>
+    }
+
+    private static String affirmativePart(String clause) {
+<span class="fc bfc" id="L249" title="All 2 branches covered.">        if (clause.indexOf('?') &gt;= 0) return &quot;&quot;;</span>
+        // A trailing dependency condition does not negate the duty before it. Its own cues affirm nothing.
+<span class="fc" id="L251">        var condition = DEPENDENCY_CONDITION.matcher(clause);</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        String duty = condition.find() ? clause.substring(0, condition.start()) : clause;</span>
+<span class="fc bfc" id="L253" title="All 4 branches covered.">        return UNCERTAIN.matcher(duty).find() || NEGATION.matcher(duty).find() ? &quot;&quot; : duty;</span>
+    }
+
+    private static List&lt;String&gt; words(String text) {
+<span class="fc" id="L257">        var matcher = WORD.matcher(text.toLowerCase(Locale.ROOT));</span>
+<span class="fc" id="L258">        var tokens = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        while (matcher.find()) tokens.add(matcher.group());</span>
+<span class="fc" id="L260">        return tokens;</span>
+    }
+
+    private static Pack load() {
+<span class="fc" id="L264">        try (var stream = Objects.requireNonNull(CatalogueSearchContext.class</span>
+<span class="fc" id="L265">                .getResourceAsStream(&quot;/data/catalogue-search-context-v1.json&quot;))) {</span>
+<span class="fc" id="L266">            var file = new ObjectMapper().readValue(stream, File.class);</span>
+<span class="fc" id="L267">            var rows = new HashMap&lt;String, Row&gt;();</span>
+<span class="fc bfc" id="L268" title="All 2 branches covered.">            for (var row : file.entries()) {</span>
+<span class="pc bpc" id="L269" title="1 of 2 branches missed.">                if (rows.putIfAbsent(row.code(), row) != null)</span>
+<span class="nc" id="L270">                    throw new IllegalStateException(&quot;Duplicate catalogue context target &quot; + row.code());</span>
+<span class="fc" id="L271">            }</span>
+<span class="fc" id="L272">            return new Pack(file.source(), Set.copyOf(file.workbookSha256()), Map.copyOf(rows));</span>
+<span class="nc" id="L273">        } catch (IOException error) {</span>
+<span class="nc" id="L274">            throw new ExceptionInInitializerError(error);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

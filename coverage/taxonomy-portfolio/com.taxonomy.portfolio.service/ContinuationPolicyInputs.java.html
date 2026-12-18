@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ContinuationPolicyInputs.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">ContinuationPolicyInputs.java</span></div><h1>ContinuationPolicyInputs.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RelationSearchBudget;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Immutable snapshot fields consulted by continuation policy. */
+record ContinuationPolicyInputs(String status, Recovery recovery, String errorMessage, List&lt;String&gt; warnings,
+                                RelationEvidence relation, boolean modelBound, FunctionalEvidence functional) {
+<span class="fc" id="L14">    ContinuationPolicyInputs {</span>
+        // Historical warning arrays can contain null. Policy decides whether to inspect them.
+<span class="pc bpc" id="L16" title="1 of 2 branches missed.">        warnings = warnings == null ? null : Collections.unmodifiableList(new ArrayList&lt;&gt;(warnings));</span>
+<span class="fc" id="L17">    }</span>
+
+    record Recovery(String id, long version, String state, List&lt;OpenQuestion&gt; openQuestions) {
+<span class="fc" id="L20">        Recovery { openQuestions = List.copyOf(openQuestions); }</span>
+    }
+
+<span class="fc" id="L23">    record OpenQuestion(String key, String error, boolean skipped, boolean outcomeUncertain) { }</span>
+
+    record FunctionalEvidence(String sourceSha256, List&lt;FunctionalDesign.Clarification&gt; clarifications) {
+<span class="fc" id="L26">        FunctionalEvidence { clarifications = List.copyOf(clarifications); }</span>
+    }
+
+    record RelationEvidence(String originalSha256, String stopReason, List&lt;Source&gt; sources, List&lt;Unfinished&gt; unfinished, List&lt;String&gt; warnings,
+                            RelationSearchBudget budget) {
+<span class="fc" id="L31">        RelationEvidence {</span>
+<span class="fc" id="L32">            sources = List.copyOf(sources);</span>
+<span class="fc" id="L33">            unfinished = List.copyOf(unfinished);</span>
+<span class="fc" id="L34">            warnings = List.copyOf(warnings);</span>
+<span class="fc" id="L35">        }</span>
+    }
+
+<span class="fc" id="L38">    record Source(String nodeId, String question) { }</span>
+
+<span class="fc" id="L40">    record Unfinished(String reason, String question) { }</span>
+
+    static ContinuationPolicyInputs from(AnalysisResult analysis) {
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (analysis == null) return null;</span>
+<span class="fc" id="L44">        var recovery = analysis.getRecovery();</span>
+<span class="fc" id="L45">        var report = analysis.getRelationSearchReport();</span>
+<span class="fc" id="L46">        var functional = analysis.getFunctionalDesign();</span>
+<span class="fc" id="L47">        return new ContinuationPolicyInputs(analysis.getStatus(),</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">                recovery == null ? null : new Recovery(recovery.id(), recovery.version(), recovery.state(),</span>
+<span class="fc" id="L49">                        recovery.openQuestions().stream().map(question -&gt; new OpenQuestion(</span>
+<span class="fc" id="L50">                                question.key(), question.error(), question.skipped(), question.outcomeUncertain())).toList()),</span>
+<span class="fc" id="L51">                analysis.getErrorMessage(), analysis.getWarnings(),</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">                report == null ? null : new RelationEvidence(report.originalSha256(), report.stopReason(),</span>
+<span class="fc" id="L53">                        report.sources().stream().map(source -&gt; new Source(</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                                source.node() == null ? null : source.node().id(), source.question())).toList(),</span>
+<span class="fc" id="L55">                        report.result().unfinished().stream().map(work -&gt; new Unfinished(work.reason(), work.question())).toList(),</span>
+<span class="fc bfc" id="L56" title="All 4 branches covered.">                        report.warnings(), report.budget() != null || report.progress() == null</span>
+<span class="fc" id="L57">                                ? report.budget() : report.progress().budget()),</span>
+<span class="fc bfc" id="L58" title="All 4 branches covered.">                analysis.getModelBinding() != null, functional == null ? null</span>
+<span class="fc" id="L59">                        : new FunctionalEvidence(functional.sourceSha256(), functional.clarifications()));</span>
+    }
+
+    /** Conservative accounting for strings, record headers, list storage and references. */
+    long retainedBytes() {
+<span class="fc" id="L64">        long bytes = 128L + stringBytes(status) + stringBytes(errorMessage) + stringsBytes(warnings);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (recovery != null) {</span>
+<span class="fc" id="L66">            bytes += 192L + stringBytes(recovery.id()) + stringBytes(recovery.state());</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            for (var question : recovery.openQuestions()) {</span>
+<span class="fc" id="L68">                bytes += 80L + stringBytes(question.key()) + stringBytes(question.error());</span>
+<span class="fc" id="L69">            }</span>
+        }
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (relation != null) {</span>
+<span class="fc" id="L72">            bytes += 320L + stringBytes(relation.originalSha256()) + stringBytes(relation.stopReason()) + stringsBytes(relation.warnings());</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            if (relation.budget() != null) bytes += 64L;</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (var source : relation.sources()) {</span>
+<span class="fc" id="L75">                bytes += 80L + stringBytes(source.nodeId()) + stringBytes(source.question());</span>
+<span class="fc" id="L76">            }</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            for (var work : relation.unfinished()) {</span>
+<span class="fc" id="L78">                bytes += 80L + stringBytes(work.reason()) + stringBytes(work.question());</span>
+<span class="fc" id="L79">            }</span>
+        }
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (functional != null) {</span>
+<span class="fc" id="L82">            bytes += 192L + stringBytes(functional.sourceSha256());</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            for (var clarification : functional.clarifications())</span>
+<span class="fc" id="L84">                bytes += 160L + stringBytes(clarification.source().exactText()) + stringBytes(clarification.question());</span>
+        }
+<span class="fc" id="L86">        return bytes;</span>
+    }
+
+    private static long stringsBytes(List&lt;String&gt; strings) {
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">        if (strings == null) return 0;</span>
+<span class="fc" id="L91">        long bytes = 128L;</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (String value : strings) bytes += 16L + stringBytes(value);</span>
+<span class="fc" id="L93">        return bytes;</span>
+    }
+
+    static long stringBytes(String value) {
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        return value == null ? 0 : 64L + 2L * value.length();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

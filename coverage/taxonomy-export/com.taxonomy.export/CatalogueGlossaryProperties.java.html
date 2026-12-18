@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueGlossaryProperties.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">CatalogueGlossaryProperties.java</span></div><h1>CatalogueGlossaryProperties.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.dto.CatalogueTerm;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/** Lossless shape properties shared by editable formats. Aliases are JSON arrays so delimiters are ordinary text. */
+public final class CatalogueGlossaryProperties {
+<span class="fc" id="L17">    private static final java.util.regex.Pattern SPACE = java.util.regex.Pattern.compile(&quot;[\\n\\r\\t ]+&quot;);</span>
+<span class="fc" id="L18">    private static final JsonMapper JSON = new JsonMapper();</span>
+    private CatalogueGlossaryProperties() { }
+
+    public static Map&lt;String, String&gt; from(CatalogueTerm term) {
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (term == null) return Map.of();</span>
+<span class="fc" id="L23">        var values = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L24">        add(values, &quot;taxonomy.catalogueNameEn&quot;, term.nameEn());</span>
+<span class="fc" id="L25">        add(values, &quot;taxonomy.catalogueNameDe&quot;, term.nameDe());</span>
+<span class="fc" id="L26">        add(values, &quot;taxonomy.catalogueDescriptionEn&quot;, term.descriptionEn());</span>
+<span class="fc" id="L27">        add(values, &quot;taxonomy.catalogueDescriptionDe&quot;, term.descriptionDe());</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (!term.aliasesEn().isEmpty()) values.put(&quot;taxonomy.catalogueAliasesEn&quot;, CatalogueTermJson.aliases(term.aliasesEn()));</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (!term.aliasesDe().isEmpty()) values.put(&quot;taxonomy.catalogueAliasesDe&quot;, CatalogueTermJson.aliases(term.aliasesDe()));</span>
+<span class="fc" id="L30">        return values;</span>
+    }
+
+    // Native Archi collapses paragraph breaks on re-export of single-line string properties.
+    // Keep an exact companion only when the ordinary, editable property can lose whitespace.
+    public static Map&lt;String, String&gt; forArchiMate(CatalogueTerm term) {
+<span class="fc" id="L36">        Map&lt;String, String&gt; properties = from(term);</span>
+<span class="fc" id="L37">        var result = new LinkedHashMap&lt;&gt;(properties);</span>
+<span class="fc" id="L38">        properties.forEach((key, value) -&gt; {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            if (!singleLine(value).equals(value))</span>
+<span class="fc" id="L40">                result.put(key + &quot;.utf8Base64&quot;, Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8)));</span>
+<span class="fc" id="L41">        });</span>
+<span class="fc" id="L42">        return result;</span>
+    }
+
+    public static CatalogueTerm readArchiMate(Function&lt;String, String&gt; property) {
+<span class="fc" id="L46">        return read(key -&gt; {</span>
+<span class="fc" id="L47">            String visible = property.apply(key);</span>
+<span class="fc" id="L48">            String encoded = property.apply(key + &quot;.utf8Base64&quot;);</span>
+<span class="fc bfc" id="L49" title="All 4 branches covered.">            if (visible == null || encoded == null) return visible;</span>
+            try {
+<span class="fc" id="L51">                String exact = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);</span>
+                // An actual edit in Archi takes precedence over the original companion.
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                return visible.equals(singleLine(exact)) ? exact : visible;</span>
+<span class="nc" id="L54">            } catch (IllegalArgumentException malformedCompanion) {</span>
+<span class="nc" id="L55">                return visible;</span>
+            }
+        });
+    }
+
+    private static String singleLine(String value) {
+<span class="fc" id="L61">        return SPACE.matcher(value).replaceAll(&quot; &quot;).strip();</span>
+    }
+
+    private static void add(Map&lt;String, String&gt; values, String key, String value) {
+<span class="pc bpc" id="L65" title="1 of 4 branches missed.">        if (value != null &amp;&amp; !value.isBlank()) values.put(key, value);</span>
+<span class="fc" id="L66">    }</span>
+
+    public static CatalogueTerm read(Function&lt;String, String&gt; property) {
+<span class="fc" id="L69">        String nameEn = property.apply(&quot;taxonomy.catalogueNameEn&quot;), nameDe = property.apply(&quot;taxonomy.catalogueNameDe&quot;);</span>
+<span class="fc" id="L70">        String descEn = property.apply(&quot;taxonomy.catalogueDescriptionEn&quot;), descDe = property.apply(&quot;taxonomy.catalogueDescriptionDe&quot;);</span>
+<span class="fc" id="L71">        var en = aliases(property.apply(&quot;taxonomy.catalogueAliasesEn&quot;));</span>
+<span class="fc" id="L72">        var de = aliases(property.apply(&quot;taxonomy.catalogueAliasesDe&quot;));</span>
+<span class="pc bpc" id="L73" title="5 of 12 branches missed.">        if (nameEn == null &amp;&amp; nameDe == null &amp;&amp; descEn == null &amp;&amp; descDe == null &amp;&amp; en.isEmpty() &amp;&amp; de.isEmpty()) return null;</span>
+<span class="fc" id="L74">        return new CatalogueTerm(nameEn, nameDe, descEn, descDe, en, de);</span>
+    }
+
+    private static List&lt;String&gt; aliases(String raw) {
+<span class="pc bpc" id="L78" title="1 of 4 branches missed.">        if (raw == null || raw.isBlank()) return List.of();</span>
+        com.fasterxml.jackson.databind.JsonNode array;
+<span class="fc" id="L80">        try { array = JSON.readTree(raw); }</span>
+<span class="pc" id="L81">        catch (JsonProcessingException ex) { throw new IllegalArgumentException(&quot;Invalid catalogue aliases&quot;, ex); }</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        if (!array.isArray()) throw new IllegalArgumentException(&quot;Expected an array of catalogue aliases&quot;);</span>
+<span class="fc" id="L83">        var names = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        for (var name : array) {</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">            if (!name.isTextual()) throw new IllegalArgumentException(&quot;Expected a catalogue alias string&quot;);</span>
+<span class="fc" id="L86">            names.add(name.textValue());</span>
+<span class="fc" id="L87">        }</span>
+<span class="fc" id="L88">        return List.copyOf(names);</span>
+    }
+
+    static List&lt;String&gt; lines(CatalogueTerm term, DiagramLanguage lang) {
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (term == null) return List.of();</span>
+<span class="fc" id="L93">        List&lt;String&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L94">        String description = term.description(lang.german());</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        if (description != null) lines.add(lang.text(&quot;Catalogue description: &quot;, &quot;Katalogbeschreibung: &quot;) + description);</span>
+<span class="fc" id="L96">        var names = term.aliases(lang.german());</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (!names.isEmpty()) lines.add(lang.text(&quot;Search terms: &quot;, &quot;Suchbegriffe: &quot;) + String.join(&quot; · &quot;, names));</span>
+<span class="fc" id="L98">        return List.copyOf(lines);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

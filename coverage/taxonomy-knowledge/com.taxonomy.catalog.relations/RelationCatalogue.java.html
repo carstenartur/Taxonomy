@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationCatalogue.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.relations</a> &gt; <span class="el_source">RelationCatalogue.java</span></div><h1>RelationCatalogue.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.relations;
+
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.validation.RelationMetamodel;
+import com.taxonomy.identity.StableIdentityHash;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.*;
+
+/** Identifies only retained catalogue input. Deliberately excludes the caller's architecture-operation identity. */
+<span class="fc" id="L13">record RelationCatalogue(String revision, String sourceFingerprint, String definitionFingerprint, CatalogueDefinition definition) {</span>
+<span class="fc" id="L14">    private static final ObjectMapper JSON = new ObjectMapper();</span>
+
+    static RelationCatalogue of(List&lt;RootCatalogueSnapshot&gt; roots) {
+<span class="pc bpc" id="L17" title="1 of 2 branches missed.">        if (roots.isEmpty()) throw new IllegalArgumentException(&quot;A retained catalogue snapshot is required&quot;);</span>
+<span class="fc" id="L18">        var first = roots.getFirst();</span>
+<span class="fc" id="L19">        var generation = first.catalogueProvenance();</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        var definition = first.catalogueDefinition() == null ? CatalogueDefinition.standard() : first.catalogueDefinition().definition();</span>
+<span class="fc" id="L21">        var selected = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        for (var root : roots) {</span>
+<span class="pc bpc" id="L23" title="2 of 4 branches missed.">            if (!selected.add(root.rootCode()) || !generation.equals(root.catalogueProvenance())</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">                    || !Objects.equals(root.catalogueDefinition(), first.catalogueDefinition()))</span>
+<span class="nc" id="L25">                throw new IllegalArgumentException(&quot;Mixed catalogue source or definition&quot;);</span>
+<span class="fc" id="L26">        }</span>
+<span class="fc" id="L27">        return new RelationCatalogue(generation.id(), hash(generation),</span>
+<span class="fc" id="L28">                hash(RelationMetamodel.VERSION, definition.spec(), definition.relationDomains()), definition);</span>
+    }
+
+    static Map&lt;String,Node&gt; nodes(List&lt;RootCatalogueSnapshot&gt; roots) {
+<span class="fc" id="L32">        var nodes = new TreeMap&lt;String,Node&gt;();</span>
+<span class="fc bfc" id="L33" title="All 4 branches covered.">        for (var root : roots) for (var node : root.nodes()) {</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">            if (nodes.put(node.code(), node) != null) throw new IllegalArgumentException(&quot;Duplicate catalogue code&quot;);</span>
+<span class="fc" id="L35">        }</span>
+<span class="fc" id="L36">        return nodes;</span>
+    }
+
+    static String hash(Object... fields) {
+<span class="fc" id="L40">        return StableIdentityHash.sha256(JSON.writeValueAsString(fields));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

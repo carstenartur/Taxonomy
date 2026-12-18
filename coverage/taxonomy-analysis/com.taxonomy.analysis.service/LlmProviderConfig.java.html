@@ -1,0 +1,710 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>LlmProviderConfig.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.service</a> &gt; <span class="el_source">LlmProviderConfig.java</span></div><h1>LlmProviderConfig.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.service;
+
+import com.taxonomy.dto.AiAvailabilityLevel;
+import com.taxonomy.extension.api.llm.ProviderId;
+import com.taxonomy.extension.api.llm.LlmTransportExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import com.taxonomy.catalog.service.LocalEmbeddingService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Centralises LLM provider selection, credentials, endpoints and readiness diagnostics. */
+@Component
+public class LlmProviderConfig {
+
+<span class="fc" id="L25">    private static final Logger log = LoggerFactory.getLogger(LlmProviderConfig.class);</span>
+
+    static final String GEMINI_URL =
+            &quot;https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=&quot;;
+
+    static final String OPENAI_URL = &quot;https://api.openai.com/v1/chat/completions&quot;;
+    static final String DEEPSEEK_URL = &quot;https://api.deepseek.com/v1/chat/completions&quot;;
+    static final String QWEN_URL = &quot;https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions&quot;;
+    static final String LLAMA_URL = &quot;https://api.llama-api.com/chat/completions&quot;;
+    static final String MISTRAL_URL = &quot;https://api.mistral.ai/v1/chat/completions&quot;;
+
+    /** Internal marker for an intentionally unauthenticated custom endpoint. Never sent as a header. */
+    static final String CUSTOM_NO_AUTH_API_KEY = &quot;__taxonomy_custom_no_auth__&quot;;
+
+    static final String OPENAI_MODEL = &quot;gpt-4o-mini&quot;;
+    static final String DEEPSEEK_MODEL = &quot;deepseek-chat&quot;;
+    static final String QWEN_MODEL = &quot;qwen-plus&quot;;
+    static final String LLAMA_MODEL = &quot;llama3.1-70b&quot;;
+    static final String MISTRAL_MODEL = &quot;mistral-small-latest&quot;;
+
+<span class="fc" id="L45">    private static final ThreadLocal&lt;ProviderId&gt; requestProviderOverride = new ThreadLocal&lt;&gt;();</span>
+<span class="fc" id="L46">    private static final ThreadLocal&lt;Boolean&gt; requestMockOverride = new ThreadLocal&lt;&gt;();</span>
+<span class="fc" id="L47">    private static final ThreadLocal&lt;RequestProviderScope&gt; providerScopes = new ThreadLocal&lt;&gt;();</span>
+
+    @Value(&quot;${llm.provider:}&quot;)
+    private String llmProviderConfig;
+
+    @Value(&quot;${llm.mock:false}&quot;)
+    private boolean llmMock;
+
+    @Value(&quot;${gemini.api.key:}&quot;)
+    private String geminiApiKey;
+
+    @Value(&quot;${openai.api.key:}&quot;)
+    private String openaiApiKey;
+
+    @Value(&quot;${deepseek.api.key:}&quot;)
+    private String deepseekApiKey;
+
+    @Value(&quot;${qwen.api.key:}&quot;)
+    private String qwenApiKey;
+
+    @Value(&quot;${llama.api.key:}&quot;)
+    private String llamaApiKey;
+
+    @Value(&quot;${mistral.api.key:}&quot;)
+    private String mistralApiKey;
+
+    @Value(&quot;${custom.llm.url:}&quot;)
+    private String customLlmUrl;
+
+    @Value(&quot;${custom.llm.model:}&quot;)
+    private String customLlmModel;
+
+    @Value(&quot;${custom.llm.api.key:}&quot;)
+    private String customLlmApiKey;
+
+    @Value(&quot;${custom.llm.context-window-tokens:0}&quot;)
+    private int customLlmContextWindowTokens;
+
+<span class="fc" id="L85">    @Value(&quot;${custom.llm.max-output-tokens:4096}&quot;)</span>
+    private int customLlmMaxOutputTokens = 4096;
+
+<span class="fc" id="L88">    @Value(&quot;${custom.llm.structured-output-enabled:true}&quot;)</span>
+    private boolean customLlmStructuredOutputEnabled = true;
+
+<span class="fc" id="L91">    public int getCustomLlmContextWindowTokens() { return customLlmContextWindowTokens; }</span>
+<span class="fc" id="L92">    public int getCustomLlmMaxOutputTokens() { return customLlmMaxOutputTokens; }</span>
+<span class="fc" id="L93">    public boolean isCustomLlmStructuredOutputEnabled() { return customLlmStructuredOutputEnabled; }</span>
+
+    /** Zero means unknown; this is operator/model configuration, never a tokenizer count. */
+    public int getContextWindowTokens(ProviderId provider) {
+<span class="nc bnc" id="L97" title="All 2 branches missed.">        return LlmProvider.CUSTOM_OPENAI.id().equals(provider) ? getCustomLlmContextWindowTokens() : 0;</span>
+    }
+
+    public int getMaxOutputTokens(ProviderId provider) {
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        return LlmProvider.CUSTOM_OPENAI.id().equals(provider) ? getCustomLlmMaxOutputTokens() : 4096;</span>
+    }
+
+    /** Public non-secret completion settings that affect the admitted model request. */
+    public String completionConfigurationRevision(ProviderId provider) {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (!LlmProvider.CUSTOM_OPENAI.id().equals(provider)) return null;</span>
+<span class="fc" id="L107">        return &quot;custom-completion-v1\0&quot; + getCustomLlmContextWindowTokens()</span>
+<span class="fc" id="L108">                + &quot;\0&quot; + getCustomLlmMaxOutputTokens() + &quot;\0&quot; + isCustomLlmStructuredOutputEnabled()</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                + (isCustomLlmStructuredOutputEnabled() ? &quot;\0&quot; + AssessmentCompletion.ROOT_SCHEMA + &quot;\0&quot; + AssessmentCompletion.CHILD_SCHEMA : &quot;&quot;);</span>
+    }
+
+    private final LocalEmbeddingService localEmbeddingService;
+    private final ScenarioReplayProviders replays;
+<span class="fc" id="L114">    private Map&lt;ProviderId, LlmTransportExtension&gt; externalProviders = Map.of();</span>
+    private Environment environment;
+    private com.taxonomy.extension.api.plugin.ExtensionCatalog catalog;
+
+<span class="fc" id="L118">    private ProviderRateQuotas providerQuotas = ProviderRateQuotas.NONE;</span>
+
+    /** The same startup port used by gateways supplies the public token contract only. */
+    @Autowired(required = false)
+<span class="fc" id="L122">    public void configureProviderQuotas(ProviderRateQuotas quotas) { providerQuotas = java.util.Objects.requireNonNull(quotas); }</span>
+
+    /** Local observation only; mutable remote model aliases cannot establish identical inference inputs. */
+    public String verifiedInferenceIdentity(String provider) {
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (isScenarioReplay(provider)) {</span>
+<span class="fc" id="L127">            return replays.find(new ProviderId(provider)).map(ScenarioReplayProviders.Replay::contentIdentity)</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">                    .filter(identity -&gt; !identity.isBlank()).orElse(null);</span>
+        }
+<span class="pc bpc" id="L130" title="2 of 6 branches missed.">        if (&quot;LOCAL_ONNX&quot;.equals(provider) &amp;&amp; !isMockMode() &amp;&amp; localEmbeddingService != null) {</span>
+<span class="fc" id="L131">            var artifact = localEmbeddingService.runtimeInformation().loadedArtifact();</span>
+<span class="pc bpc" id="L132" title="2 of 6 branches missed.">            return artifact == null || artifact.inferenceIdentity() == null || artifact.inferenceIdentity().isBlank()</span>
+<span class="fc" id="L133">                    ? null : artifact.inferenceIdentity();</span>
+        }
+<span class="fc" id="L135">        return null;</span>
+    }
+
+    /** Null preserves every TPM-off identity byte; this never reserves quota or calls a transport. */
+    public String tokenContractRevision(ProviderId provider) {
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) return null;</span>
+<span class="fc" id="L141">        var budget = providerQuotas.requiredBudget(provider);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (budget == null) return null;</span>
+<span class="fc" id="L143">        OpenAiResponsesTokenContract.requireContract(LlmProvider.builtin(provider).orElse(null),</span>
+<span class="fc" id="L144">                getOpenAiCompatibleUrl(provider), getOpenAiCompatibleModel(provider), budget);</span>
+<span class="fc" id="L145">        return OpenAiResponsesTokenContract.ADAPTER + &quot;\0&quot; + OpenAiResponsesTokenContract.MODEL</span>
+                + &quot;\0input-text-v1\0truncation-disabled\0&quot; + OpenAiResponsesTokenContract.COUNT_URL
+<span class="fc" id="L147">                + &quot;\0&quot; + OpenAiResponsesTokenContract.GENERATION_URL + &quot;\0&quot; + budget.inputUpperBound()</span>
+<span class="fc" id="L148">                + &quot;\0&quot; + budget.maximumOutputTokens();</span>
+    }
+
+    @Autowired
+    void initializeExtensions(org.springframework.beans.factory.ObjectProvider&lt;LlmTransportExtension&gt; extensions,
+                              Environment environment,
+                              org.springframework.beans.factory.ObjectProvider&lt;com.taxonomy.extension.api.plugin.ExtensionCatalog&gt; catalogs) {
+<span class="fc" id="L155">        var catalog = catalogs.getIfAvailable();</span>
+<span class="fc" id="L156">        this.catalog = catalog;</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (catalog == null) {</span>
+<span class="pc bnc" id="L158" title="All 2 branches missed.">            configureExtensions(extensions.orderedStream().filter(e -&gt; !(e instanceof BuiltinLlmTransportExtension)).toList(), environment);</span>
+        } else {
+<span class="fc" id="L160">            var leases = catalog.acquireAll(com.taxonomy.shared.extension.ExtensionKind.LLM_PROVIDER, LlmTransportExtension.class);</span>
+<span class="fc" id="L161">            try { configureExtensions(leases.stream().map(com.taxonomy.extension.api.plugin.ExtensionLease::extension)</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">                    .filter(e -&gt; !(e instanceof BuiltinLlmTransportExtension)).toList(), environment); }</span>
+<span class="fc" id="L163">            finally { leases.forEach(com.taxonomy.extension.api.plugin.ExtensionLease::close); }</span>
+        }
+<span class="fc" id="L165">    }</span>
+
+    void configureExtensions(List&lt;LlmTransportExtension&gt; extensions, Environment environment) {
+<span class="fc" id="L168">        Map&lt;ProviderId, LlmTransportExtension&gt; validated = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        for (var extension : extensions) {</span>
+<span class="fc" id="L170">            ProviderId id = new ProviderId(extension.descriptor().providerId());</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">            if (LlmProvider.builtin(new ProviderId(id.value().replace('-', '_'))).isPresent()</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">                    || replays.owns(id)</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">                    || validated.putIfAbsent(id, extension) != null) {</span>
+<span class="nc" id="L174">                throw new IllegalStateException(&quot;Duplicate LLM provider ID: &quot; + id);</span>
+            }
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">            if (extension.transport() == null</span>
+<span class="pc bpc" id="L177" title="1 of 2 branches missed.">                    || !id.equals(new ProviderId(extension.transport().providerName()))) {</span>
+<span class="nc" id="L178">                throw new IllegalStateException(&quot;Provider transport identity mismatch: &quot; + id);</span>
+            }
+<span class="fc" id="L180">        }</span>
+<span class="fc" id="L181">        this.externalProviders = Map.copyOf(validated);</span>
+<span class="fc" id="L182">        this.environment = environment;</span>
+<span class="fc" id="L183">    }</span>
+
+    /** STARTUP-only transports have the lifetime of this application context. */
+<span class="fc" id="L186">    List&lt;LlmTransportExtension&gt; externalTransports() { return List.copyOf(externalProviders.values()); }</span>
+
+    public ProviderId requireRegisteredProvider(String value) {
+<span class="fc" id="L189">        ProviderId id = new ProviderId(value);</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        if (replays.owns(id)) {</span>
+<span class="fc bfc" id="L191" title="All 2 branches covered.">            if (replays.find(id).isEmpty())</span>
+<span class="fc" id="L192">                throw new IllegalArgumentException(&quot;No executable LLM provider registered: &quot; + id);</span>
+<span class="fc" id="L193">            return id;</span>
+        }
+<span class="fc bfc" id="L195" title="All 4 branches covered.">        if (LlmProvider.builtin(id).isEmpty() &amp;&amp; !externalProviders.containsKey(id)) {</span>
+<span class="fc" id="L196">            throw new IllegalArgumentException(&quot;No executable LLM provider registered: &quot; + id);</span>
+        }
+<span class="fc" id="L198">        return id;</span>
+    }
+
+    public List&lt;ProviderId&gt; registeredProviderIds() {
+<span class="fc" id="L202">        var ids = new java.util.TreeSet&lt;ProviderId&gt;(java.util.Comparator.comparing(ProviderId::value));</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        for (LlmProvider builtin : LlmProvider.values()) ids.add(builtin.id());</span>
+<span class="fc" id="L204">        ids.addAll(externalProviders.keySet());</span>
+<span class="fc" id="L205">        return List.copyOf(ids);</span>
+    }
+
+    private String externalSetting(ProviderId id, String setting, String fallback) {
+<span class="fc" id="L209">        requireRegisteredProvider(id.value());</span>
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">        return environment == null ? fallback : environment.getProperty(</span>
+<span class="fc" id="L211">                &quot;taxonomy.llm.providers.&quot; + id.value().toLowerCase(Locale.ROOT) + &quot;.&quot; + setting, fallback);</span>
+    }
+
+    public String getApiKey(ProviderId id) {
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        if (replays.owns(id)) return &quot;&quot;;</span>
+<span class="fc" id="L216">        var builtin = LlmProvider.builtin(id);</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">        return builtin.isPresent() ? getApiKey(builtin.get()) : externalSetting(id, &quot;api-key&quot;, &quot;&quot;);</span>
+    }
+
+    public boolean requiresApiKey(ProviderId id) {
+<span class="fc" id="L221">        var builtin = LlmProvider.builtin(id);</span>
+<span class="pc bpc" id="L222" title="3 of 4 branches missed.">        if (builtin.isPresent()) return builtin.get() != LlmProvider.CUSTOM_OPENAI</span>
+<span class="nc bnc" id="L223" title="All 2 branches missed.">                &amp;&amp; builtin.get() != LlmProvider.LOCAL_ONNX;</span>
+<span class="fc" id="L224">        requireRegisteredProvider(id.value());</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        if (replays.owns(id)) return false;</span>
+<span class="fc" id="L226">        return externalProviders.get(id).descriptor().requiresApiKey();</span>
+    }
+
+    public boolean hasConfiguredApiKey(ProviderId id) {
+<span class="fc" id="L230">        return LlmProvider.builtin(id).map(this::hasConfiguredApiKey)</span>
+<span class="pc" id="L231">                .orElseGet(() -&gt; hasText(getApiKey(id)));</span>
+    }
+
+    public String getOpenAiCompatibleUrl(ProviderId id) {
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (replays.owns(id)) return requireScenarioReplay(id).endpointIdentity();</span>
+<span class="fc" id="L236">        return LlmProvider.builtin(id).map(this::getOpenAiCompatibleUrl)</span>
+<span class="fc" id="L237">                .orElseGet(() -&gt; externalSetting(id, &quot;endpoint-identity&quot;, &quot;plugin:&quot; + id.value()));</span>
+    }
+
+    public String getOpenAiCompatibleModel(ProviderId id) {
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        if (replays.owns(id)) return requireScenarioReplay(id).model();</span>
+<span class="fc" id="L242">        return LlmProvider.builtin(id).map(this::getOpenAiCompatibleModel)</span>
+<span class="fc" id="L243">                .orElseGet(() -&gt; externalSetting(id, &quot;model&quot;, id.value()));</span>
+    }
+
+    public boolean isProviderConfigured(ProviderId id) {
+<span class="fc" id="L247">        var builtin = LlmProvider.builtin(id);</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">        if (builtin.isPresent()) return isProviderConfigured(builtin.get());</span>
+<span class="fc bfc" id="L249" title="All 2 branches covered.">        if (replays.owns(id)) return replays.find(id).isPresent();</span>
+<span class="fc" id="L250">        var extension = externalProviders.get(id);</span>
+<span class="pc bpc" id="L251" title="4 of 6 branches missed.">        return extension != null &amp;&amp; (!extension.descriptor().requiresApiKey() || hasText(getApiKey(id)));</span>
+    }
+
+    public String getProviderConfigurationError(ProviderId id) {
+<span class="fc" id="L255">        var builtin = LlmProvider.builtin(id);</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        if (builtin.isPresent()) return getProviderConfigurationError(builtin.get());</span>
+<span class="pc bpc" id="L257" title="2 of 4 branches missed.">        if (replays.owns(id)) return replays.find(id).isPresent()</span>
+<span class="pc" id="L258">                ? null : &quot;No executable LLM provider registered: &quot; + id;</span>
+<span class="nc bnc" id="L259" title="All 2 branches missed.">        if (!externalProviders.containsKey(id)) return &quot;No executable LLM provider registered: &quot; + id;</span>
+<span class="nc bnc" id="L260" title="All 2 branches missed.">        return isProviderConfigured(id) ? null : &quot;Provider credential is required for &quot; + id;</span>
+    }
+
+    public LlmProviderConfig(LocalEmbeddingService localEmbeddingService) {
+<span class="fc" id="L264">        this(localEmbeddingService, ScenarioReplayProviders.NONE);</span>
+<span class="fc" id="L265">    }</span>
+
+    @Autowired
+    public LlmProviderConfig(LocalEmbeddingService localEmbeddingService,
+                             org.springframework.beans.factory.ObjectProvider&lt;ScenarioReplayProviders&gt; replays) {
+<span class="pc" id="L270">        this(localEmbeddingService, replays.getIfAvailable(() -&gt; ScenarioReplayProviders.NONE));</span>
+<span class="fc" id="L271">    }</span>
+
+<span class="fc" id="L273">    public LlmProviderConfig(LocalEmbeddingService localEmbeddingService, ScenarioReplayProviders replays) {</span>
+<span class="fc" id="L274">        this.replays = java.util.Objects.requireNonNull(replays, &quot;replays&quot;);</span>
+<span class="fc" id="L275">        this.localEmbeddingService = localEmbeddingService;</span>
+<span class="fc" id="L276">    }</span>
+
+    /** Configured inference family; resolving a target never loads model weights. */
+    public String getLocalModelId() {
+<span class="fc" id="L280">        return localEmbeddingService.configuredModelId();</span>
+    }
+
+    /** Structured, operator-facing validation result for {@code CUSTOM_OPENAI}. */
+<span class="fc" id="L284">    public record CustomOpenAiConfigurationStatus(boolean valid, String code, String message) {</span>
+        static CustomOpenAiConfigurationStatus ready() {
+<span class="fc" id="L286">            return new CustomOpenAiConfigurationStatus(true, &quot;READY&quot;, &quot;CUSTOM_OPENAI is configured.&quot;);</span>
+        }
+
+        static CustomOpenAiConfigurationStatus invalid(String code, String message) {
+<span class="fc" id="L290">            return new CustomOpenAiConfigurationStatus(false, code, message);</span>
+        }
+    }
+
+    public void setRequestProvider(LlmProvider provider) {
+<span class="pc bpc" id="L295" title="1 of 2 branches missed.">        setRequestProviderId(provider == null ? null : provider.id());</span>
+<span class="fc" id="L296">    }</span>
+
+    public void setRequestProviderId(ProviderId provider) {
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">        if (provider == null) requestProviderOverride.remove();</span>
+<span class="fc" id="L300">        else requestProviderOverride.set(requireRegisteredProvider(provider.value()));</span>
+<span class="fc" id="L301">    }</span>
+
+    public void clearRequestProvider() {
+<span class="fc" id="L304">        requestProviderOverride.remove();</span>
+<span class="fc" id="L305">    }</span>
+
+    /** Bind the admitted provider identity, including MOCK, independently of this worker's defaults. */
+    public RequestProviderScope withRequestProvider(String frozenProvider) {
+<span class="pc bpc" id="L309" title="2 of 4 branches missed.">        if (frozenProvider == null || frozenProvider.isBlank()) {</span>
+<span class="nc" id="L310">            throw new IllegalArgumentException(&quot;Frozen provider is required&quot;);</span>
+        }
+<span class="fc" id="L312">        boolean mock = &quot;MOCK&quot;.equalsIgnoreCase(frozenProvider.trim());</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">        ProviderId provider = mock ? null : requireRegisteredProvider(frozenProvider);</span>
+<span class="fc" id="L314">        com.taxonomy.extension.api.plugin.ExtensionLease&lt;com.taxonomy.extension.api.llm.LlmProviderExtension&gt; lease = null;</span>
+        // A scenario replay is classpath-owned; it has no plugin artifact to lease.
+<span class="fc bfc" id="L316" title="All 4 branches covered.">        if (catalog != null &amp;&amp; !isScenarioReplay(provider)) {</span>
+<span class="fc" id="L317">            lease = catalog.acquire(new com.taxonomy.extension.api.plugin.ExtensionKey(</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">                    com.taxonomy.shared.extension.ExtensionKind.LLM_PROVIDER, mock ? &quot;LOCAL_ONNX&quot; : provider.value()),</span>
+                    com.taxonomy.extension.api.llm.LlmProviderExtension.class);
+        }
+<span class="fc" id="L321">        var scope = new RequestProviderScope(lease);</span>
+<span class="fc bfc" id="L322" title="All 2 branches covered.">        if (provider == null) requestProviderOverride.remove(); else requestProviderOverride.set(provider);</span>
+<span class="fc" id="L323">        requestMockOverride.set(mock);</span>
+<span class="fc" id="L324">        providerScopes.set(scope);</span>
+<span class="fc" id="L325">        return scope;</span>
+    }
+
+    /** Freeze the exact admitted artifact and public configuration before any quota reservation. */
+    public com.taxonomy.extension.api.plugin.PluginInvocation captureProviderBinding(String provider) {
+<span class="pc bpc" id="L330" title="1 of 2 branches missed.">        boolean mock = &quot;MOCK&quot;.equalsIgnoreCase(provider == null ? null : provider.trim());</span>
+<span class="fc bfc" id="L331" title="All 2 branches covered.">        ProviderId id = mock ? new ProviderId(&quot;LOCAL_ONNX&quot;) : requireRegisteredProvider(provider);</span>
+<span class="fc bfc" id="L332" title="All 2 branches covered.">        if (replays.owns(id)) return null;</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        if (catalog == null) {</span>
+<span class="pc bpc" id="L334" title="1 of 4 branches missed.">            if (mock || LlmProvider.builtin(id).isPresent()) return null; // isolated/legacy built-in integrations</span>
+<span class="nc" id="L335">            throw new ProviderPluginUnavailableException(&quot;PROVIDER_PLUGIN_UNAVAILABLE&quot;);</span>
+        }
+<span class="fc" id="L337">        try (var lease = catalog.acquire(new com.taxonomy.extension.api.plugin.ExtensionKey(</span>
+<span class="fc" id="L338">                com.taxonomy.shared.extension.ExtensionKind.LLM_PROVIDER, id.value()),</span>
+                com.taxonomy.extension.api.llm.LlmProviderExtension.class)) {
+<span class="fc bfc" id="L340" title="All 4 branches covered.">            String revision = mock ? &quot;mock-v1&quot; : id.value().equals(&quot;LOCAL_ONNX&quot;)</span>
+<span class="fc" id="L341">                    ? &quot;onnx:&quot; + getLocalModelId() : publicConfiguration(id);</span>
+<span class="fc" id="L342">            var hash = java.security.MessageDigest.getInstance(&quot;SHA-256&quot;).digest(</span>
+<span class="fc bfc" id="L343" title="All 2 branches covered.">                    ((mock ? &quot;MOCK&quot; : id.value()) + &quot;\0&quot; + revision).getBytes(java.nio.charset.StandardCharsets.UTF_8));</span>
+<span class="fc" id="L344">            return new com.taxonomy.extension.api.plugin.PluginInvocation(lease.plugin(), java.util.HexFormat.of().formatHex(hash));</span>
+<span class="fc" id="L345">        } catch (ProviderPluginUnavailableException unavailable) { throw unavailable; }</span>
+<span class="fc" id="L346">        catch (Exception unavailable) { throw new ProviderPluginUnavailableException(&quot;PROVIDER_PLUGIN_UNAVAILABLE&quot;); }</span>
+    }
+
+    private String publicConfiguration(ProviderId id) {
+<span class="fc" id="L350">        String operatorRevision = &quot;builtin-v1&quot;;</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">        if (LlmProvider.builtin(id).isEmpty()) {</span>
+<span class="fc" id="L352">            operatorRevision = externalSetting(id, &quot;configuration-revision&quot;, &quot;&quot;);</span>
+<span class="fc bfc" id="L353" title="All 2 branches covered.">            if (!operatorRevision.matches(&quot;[A-Za-z0-9._-]{1,128}&quot;))</span>
+<span class="fc" id="L354">                throw new ProviderPluginUnavailableException(&quot;PROVIDER_CONFIGURATION_REVISION_REQUIRED&quot;);</span>
+        }
+<span class="fc bfc" id="L356" title="All 2 branches covered.">        String endpoint = id.value().equals(&quot;GEMINI&quot;) ? GEMINI_URL : getOpenAiCompatibleUrl(id);</span>
+        try {
+<span class="pc bpc" id="L358" title="1 of 2 branches missed.">            URI uri = URI.create(endpoint == null ? &quot;&quot; : endpoint);</span>
+            // Credentials, query and fragment are never included, even if an old endpoint allowed them.
+<span class="fc" id="L360">            endpoint = new URI(uri.getScheme(), null, uri.getHost(), uri.getPort(), uri.getPath(), null, null).toString();</span>
+<span class="fc" id="L361">        } catch (Exception invalid) { endpoint = &quot;plugin:&quot; + id.value(); }</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        String model = id.value().equals(&quot;GEMINI&quot;) ? endpoint : getOpenAiCompatibleModel(id);</span>
+<span class="fc" id="L363">        String ordinary = operatorRevision + &quot;\0&quot; + endpoint + &quot;\0&quot; + model;</span>
+<span class="fc" id="L364">        String completionConfiguration = completionConfigurationRevision(id);</span>
+<span class="fc bfc" id="L365" title="All 2 branches covered.">        if (completionConfiguration != null) ordinary += &quot;\0&quot; + completionConfiguration;</span>
+<span class="fc" id="L366">        String tokenContract = tokenContractRevision(id);</span>
+<span class="fc bfc" id="L367" title="All 2 branches covered.">        return tokenContract == null ? ordinary : ordinary + &quot;\0&quot; + tokenContract;</span>
+    }
+
+    public RequestProviderScope withRequestProvider(String provider,
+            com.taxonomy.extension.api.plugin.PluginInvocation frozen) {
+<span class="fc bfc" id="L372" title="All 2 branches covered.">        if (frozen == null) {</span>
+<span class="fc bfc" id="L373" title="All 4 branches covered.">            if (!&quot;MOCK&quot;.equalsIgnoreCase(provider) &amp;&amp; !isScenarioReplay(provider)</span>
+<span class="fc bfc" id="L374" title="All 2 branches covered.">                    &amp;&amp; LlmProvider.builtin(new ProviderId(provider)).isEmpty())</span>
+<span class="fc" id="L375">                throw new ProviderPluginUnavailableException(&quot;PROVIDER_BINDING_REQUIRED&quot;);</span>
+        } else {
+            com.taxonomy.extension.api.plugin.PluginInvocation available;
+<span class="fc" id="L378">            try { available = captureProviderBinding(provider); }</span>
+<span class="fc" id="L379">            catch (IllegalArgumentException unavailable) { throw new ProviderPluginUnavailableException(&quot;PROVIDER_PLUGIN_UNAVAILABLE&quot;); }</span>
+<span class="pc bpc" id="L380" title="1 of 4 branches missed.">            if (available == null || !frozen.plugin().equals(available.plugin()))</span>
+<span class="fc" id="L381">                throw new ProviderPluginUnavailableException(&quot;PROVIDER_PLUGIN_UNAVAILABLE&quot;);</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">            if (!frozen.configurationRevision().equals(available.configurationRevision()))</span>
+<span class="fc" id="L383">                throw new ProviderPluginUnavailableException(&quot;PROVIDER_CONFIGURATION_CHANGED&quot;);</span>
+        }
+        try {
+<span class="fc" id="L386">            var scope = withRequestProvider(provider);</span>
+<span class="pc bpc" id="L387" title="2 of 6 branches missed.">            if (frozen != null &amp;&amp; (scope.lease == null || !frozen.plugin().equals(scope.lease.plugin()))) {</span>
+<span class="nc" id="L388">                scope.close(); throw new ProviderPluginUnavailableException(&quot;PROVIDER_PLUGIN_UNAVAILABLE&quot;);</span>
+            }
+<span class="fc" id="L390">            return scope;</span>
+<span class="nc" id="L391">        } catch (com.taxonomy.extension.api.plugin.ExtensionUnavailableException unavailable) {</span>
+<span class="nc" id="L392">            throw new ProviderPluginUnavailableException(&quot;PROVIDER_PLUGIN_UNAVAILABLE&quot;);</span>
+        }
+    }
+
+    public static final class RequestProviderScope implements AutoCloseable {
+<span class="fc" id="L397">        private final Thread owner = Thread.currentThread();</span>
+<span class="fc" id="L398">        private final ProviderId previousProvider = requestProviderOverride.get();</span>
+<span class="fc" id="L399">        private final Boolean previousMock = requestMockOverride.get();</span>
+<span class="fc" id="L400">        private final RequestProviderScope previousScope = providerScopes.get();</span>
+        private boolean closed;
+
+        private final com.taxonomy.extension.api.plugin.ExtensionLease&lt;com.taxonomy.extension.api.llm.LlmProviderExtension&gt; lease;
+<span class="fc" id="L404">        private RequestProviderScope(com.taxonomy.extension.api.plugin.ExtensionLease&lt;com.taxonomy.extension.api.llm.LlmProviderExtension&gt; lease) {</span>
+<span class="fc" id="L405">            this.lease = lease;</span>
+<span class="fc" id="L406">        }</span>
+
+        @Override public void close() {
+<span class="pc bpc" id="L409" title="1 of 2 branches missed.">            if (closed) return;</span>
+<span class="pc bpc" id="L410" title="2 of 4 branches missed.">            if (Thread.currentThread() != owner || providerScopes.get() != this) {</span>
+<span class="nc" id="L411">                throw new IllegalStateException(&quot;Provider scopes must close in order on their owning thread&quot;);</span>
+            }
+<span class="fc bfc" id="L413" title="All 2 branches covered.">            if (previousProvider == null) requestProviderOverride.remove(); else requestProviderOverride.set(previousProvider);</span>
+<span class="fc bfc" id="L414" title="All 2 branches covered.">            if (previousMock == null) requestMockOverride.remove(); else requestMockOverride.set(previousMock);</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">            if (previousScope == null) providerScopes.remove(); else providerScopes.set(previousScope);</span>
+<span class="fc" id="L416">            closed = true;</span>
+<span class="fc bfc" id="L417" title="All 2 branches covered.">            if (lease != null) lease.close();</span>
+<span class="fc" id="L418">        }</span>
+    }
+
+    /** Compatibility accessor for built-in callers. New execution paths use the open ID. */
+    public LlmProvider getActiveProvider() {
+<span class="fc" id="L423">        return LlmProvider.builtin(getActiveProviderId()).orElseThrow(() -&gt;</span>
+<span class="nc" id="L424">                new IllegalStateException(&quot;External provider requires the open provider-ID accessor&quot;));</span>
+    }
+
+    public ProviderId getActiveProviderId() {
+<span class="fc" id="L428">        ProviderId override = requestProviderOverride.get();</span>
+<span class="fc bfc" id="L429" title="All 2 branches covered.">        if (override != null) return requireRegisteredProvider(override.value());</span>
+<span class="fc bfc" id="L430" title="All 4 branches covered.">        if (llmProviderConfig != null &amp;&amp; !llmProviderConfig.isBlank()) {</span>
+<span class="pc bpc" id="L431" title="1 of 2 branches missed.">            if (isScenarioReplay(llmProviderConfig))</span>
+<span class="nc" id="L432">                throw new IllegalArgumentException(&quot;A scenario replay can only be bound to a run, not configured globally&quot;);</span>
+<span class="fc" id="L433">            return requireRegisteredProvider(llmProviderConfig);</span>
+        }
+<span class="fc bfc" id="L435" title="All 2 branches covered.">        if (hasText(geminiApiKey)) return LlmProvider.GEMINI.id();</span>
+<span class="fc bfc" id="L436" title="All 2 branches covered.">        if (hasText(openaiApiKey)) return LlmProvider.OPENAI.id();</span>
+<span class="fc bfc" id="L437" title="All 2 branches covered.">        if (hasText(deepseekApiKey)) return LlmProvider.DEEPSEEK.id();</span>
+<span class="fc bfc" id="L438" title="All 2 branches covered.">        if (hasText(qwenApiKey)) return LlmProvider.QWEN.id();</span>
+<span class="fc bfc" id="L439" title="All 2 branches covered.">        if (hasText(llamaApiKey)) return LlmProvider.LLAMA.id();</span>
+<span class="fc bfc" id="L440" title="All 2 branches covered.">        if (hasText(mistralApiKey)) return LlmProvider.MISTRAL.id();</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        if (isCustomOpenAiConfigured()) return LlmProvider.CUSTOM_OPENAI.id();</span>
+<span class="fc" id="L442">        return LlmProvider.GEMINI.id();</span>
+    }
+
+    public String getActiveProviderName() {
+<span class="fc bfc" id="L446" title="All 2 branches covered.">        if (isMockMode()) return &quot;Mock&quot;;</span>
+<span class="fc" id="L447">        ProviderId id = getActiveProviderId();</span>
+<span class="fc bfc" id="L448" title="All 2 branches covered.">        if (replays.owns(id)) return requireScenarioReplay(id).displayName();</span>
+<span class="fc" id="L449">        var builtin = LlmProvider.builtin(id);</span>
+<span class="pc bpc" id="L450" title="1 of 2 branches missed.">        if (builtin.isEmpty()) return externalProviders.get(id).descriptor().providerName();</span>
+<span class="fc bfc" id="L451" title="All 8 branches covered.">        return switch (builtin.get()) {</span>
+<span class="fc" id="L452">            case GEMINI -&gt; &quot;Gemini&quot;;</span>
+<span class="fc" id="L453">            case OPENAI -&gt; &quot;OpenAI&quot;;</span>
+<span class="fc" id="L454">            case DEEPSEEK -&gt; &quot;DeepSeek&quot;;</span>
+<span class="fc" id="L455">            case QWEN -&gt; &quot;Qwen&quot;;</span>
+<span class="fc" id="L456">            case LLAMA -&gt; &quot;Llama&quot;;</span>
+<span class="fc" id="L457">            case MISTRAL -&gt; &quot;Mistral&quot;;</span>
+<span class="fc" id="L458">            case CUSTOM_OPENAI -&gt; &quot;Custom OpenAI-compatible&quot;;</span>
+<span class="fc" id="L459">            case LOCAL_ONNX -&gt; &quot;Local (ONNX embeddings)&quot;;</span>
+        };
+    }
+
+    public List&lt;String&gt; getAvailableProviders() {
+<span class="fc" id="L464">        List&lt;String&gt; providers = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L465">        providers.add(&quot;LOCAL_ONNX&quot;);</span>
+<span class="fc bfc" id="L466" title="All 2 branches covered.">        if (hasText(geminiApiKey)) providers.add(&quot;GEMINI&quot;);</span>
+<span class="fc bfc" id="L467" title="All 2 branches covered.">        if (hasText(openaiApiKey)) providers.add(&quot;OPENAI&quot;);</span>
+<span class="fc bfc" id="L468" title="All 2 branches covered.">        if (hasText(deepseekApiKey)) providers.add(&quot;DEEPSEEK&quot;);</span>
+<span class="fc bfc" id="L469" title="All 2 branches covered.">        if (hasText(qwenApiKey)) providers.add(&quot;QWEN&quot;);</span>
+<span class="fc bfc" id="L470" title="All 2 branches covered.">        if (hasText(llamaApiKey)) providers.add(&quot;LLAMA&quot;);</span>
+<span class="fc bfc" id="L471" title="All 2 branches covered.">        if (hasText(mistralApiKey)) providers.add(&quot;MISTRAL&quot;);</span>
+<span class="fc bfc" id="L472" title="All 2 branches covered.">        if (isCustomOpenAiConfigured()) providers.add(&quot;CUSTOM_OPENAI&quot;);</span>
+<span class="fc" id="L473">        externalProviders.keySet().stream().filter(this::isProviderConfigured)</span>
+<span class="fc" id="L474">                .map(ProviderId::value).sorted().forEach(providers::add);</span>
+<span class="fc" id="L475">        return providers;</span>
+    }
+
+    /**
+     * Returns the transport credential. CUSTOM_OPENAI always returns either the real optional
+     * bearer token or an internal no-auth marker, even when URL/model validation fails. This keeps
+     * provider-agnostic callers from misdiagnosing an invalid endpoint as a missing API key.
+     */
+    public String getApiKey(LlmProvider provider) {
+<span class="fc bfc" id="L484" title="All 8 branches covered.">        return switch (provider) {</span>
+<span class="fc" id="L485">            case GEMINI -&gt; geminiApiKey;</span>
+<span class="fc" id="L486">            case OPENAI -&gt; openaiApiKey;</span>
+<span class="fc" id="L487">            case DEEPSEEK -&gt; deepseekApiKey;</span>
+<span class="fc" id="L488">            case QWEN -&gt; qwenApiKey;</span>
+<span class="fc" id="L489">            case LLAMA -&gt; llamaApiKey;</span>
+<span class="fc" id="L490">            case MISTRAL -&gt; mistralApiKey;</span>
+<span class="fc" id="L491">            case CUSTOM_OPENAI -&gt; customOpenAiTransportApiKey();</span>
+<span class="fc" id="L492">            case LOCAL_ONNX -&gt; null;</span>
+        };
+    }
+
+    public boolean hasConfiguredApiKey(LlmProvider provider) {
+<span class="fc bfc" id="L497" title="All 8 branches covered.">        return switch (provider) {</span>
+<span class="fc" id="L498">            case GEMINI -&gt; hasText(geminiApiKey);</span>
+<span class="fc" id="L499">            case OPENAI -&gt; hasText(openaiApiKey);</span>
+<span class="fc" id="L500">            case DEEPSEEK -&gt; hasText(deepseekApiKey);</span>
+<span class="fc" id="L501">            case QWEN -&gt; hasText(qwenApiKey);</span>
+<span class="fc" id="L502">            case LLAMA -&gt; hasText(llamaApiKey);</span>
+<span class="fc" id="L503">            case MISTRAL -&gt; hasText(mistralApiKey);</span>
+<span class="fc" id="L504">            case CUSTOM_OPENAI -&gt; hasText(customLlmApiKey);</span>
+<span class="fc" id="L505">            case LOCAL_ONNX -&gt; false;</span>
+        };
+    }
+
+    public String getOpenAiCompatibleUrl(LlmProvider provider) {
+<span class="fc bfc" id="L510" title="All 7 branches covered.">        return switch (provider) {</span>
+<span class="fc" id="L511">            case OPENAI -&gt; OPENAI_URL;</span>
+<span class="fc" id="L512">            case DEEPSEEK -&gt; DEEPSEEK_URL;</span>
+<span class="fc" id="L513">            case QWEN -&gt; QWEN_URL;</span>
+<span class="fc" id="L514">            case LLAMA -&gt; LLAMA_URL;</span>
+<span class="fc" id="L515">            case MISTRAL -&gt; MISTRAL_URL;</span>
+<span class="fc" id="L516">            case CUSTOM_OPENAI -&gt; trimToEmpty(customLlmUrl);</span>
+<span class="fc" id="L517">            default -&gt; throw new IllegalArgumentException(&quot;Not an OpenAI-compatible provider: &quot; + provider);</span>
+        };
+    }
+
+    public String getOpenAiCompatibleModel(LlmProvider provider) {
+<span class="fc bfc" id="L522" title="All 7 branches covered.">        return switch (provider) {</span>
+<span class="fc" id="L523">            case OPENAI -&gt; OPENAI_MODEL;</span>
+<span class="fc" id="L524">            case DEEPSEEK -&gt; DEEPSEEK_MODEL;</span>
+<span class="fc" id="L525">            case QWEN -&gt; QWEN_MODEL;</span>
+<span class="fc" id="L526">            case LLAMA -&gt; LLAMA_MODEL;</span>
+<span class="fc" id="L527">            case MISTRAL -&gt; MISTRAL_MODEL;</span>
+<span class="fc" id="L528">            case CUSTOM_OPENAI -&gt; trimToEmpty(customLlmModel);</span>
+<span class="fc" id="L529">            default -&gt; throw new IllegalArgumentException(&quot;Unknown provider: &quot; + provider);</span>
+        };
+    }
+
+    public String getGeminiUrl() {
+<span class="fc" id="L534">        return GEMINI_URL;</span>
+    }
+
+    public CustomOpenAiConfigurationStatus getCustomOpenAiConfigurationStatus() {
+<span class="fc" id="L538">        var endpoint = validateCustomOpenAiConfiguration(customLlmUrl, customLlmModel);</span>
+<span class="fc bfc" id="L539" title="All 2 branches covered.">        if (!endpoint.valid()) return endpoint;</span>
+<span class="fc bfc" id="L540" title="All 4 branches covered.">        if (customLlmContextWindowTokens &lt; 0 || customLlmContextWindowTokens &gt; 1_000_000_000) {</span>
+<span class="fc" id="L541">            return CustomOpenAiConfigurationStatus.invalid(&quot;INVALID_CONTEXT_WINDOW&quot;,</span>
+                    &quot;CUSTOM_LLM_CONTEXT_WINDOW_TOKENS must be 0 (unknown) or between 1 and 1000000000.&quot;);
+        }
+<span class="fc bfc" id="L544" title="All 4 branches covered.">        if (customLlmMaxOutputTokens &lt; 1 || customLlmMaxOutputTokens &gt; 1_000_000) {</span>
+<span class="fc" id="L545">            return CustomOpenAiConfigurationStatus.invalid(&quot;INVALID_MAX_OUTPUT_TOKENS&quot;,</span>
+                    &quot;CUSTOM_LLM_MAX_OUTPUT_TOKENS must be between 1 and 1000000.&quot;);
+        }
+<span class="fc bfc" id="L548" title="All 4 branches covered.">        if (customLlmContextWindowTokens &gt; 0 &amp;&amp; customLlmMaxOutputTokens &gt;= customLlmContextWindowTokens) {</span>
+<span class="fc" id="L549">            return CustomOpenAiConfigurationStatus.invalid(&quot;OUTPUT_RESERVATION_EXHAUSTS_CONTEXT&quot;,</span>
+                    &quot;CUSTOM_LLM_MAX_OUTPUT_TOKENS must be smaller than CUSTOM_LLM_CONTEXT_WINDOW_TOKENS when the context window is known.&quot;);
+        }
+<span class="fc" id="L552">        return endpoint;</span>
+    }
+
+    /** Shared validation used by readiness diagnostics and the HTTP gateway. */
+    static CustomOpenAiConfigurationStatus validateCustomOpenAiConfiguration(
+            String configuredUrl, String configuredModel) {
+<span class="fc bfc" id="L558" title="All 2 branches covered.">        if (!hasText(configuredUrl)) {</span>
+<span class="fc" id="L559">            return CustomOpenAiConfigurationStatus.invalid(&quot;MISSING_URL&quot;,</span>
+                    &quot;CUSTOM_LLM_URL is required when LLM_PROVIDER=CUSTOM_OPENAI.&quot;);
+        }
+<span class="fc bfc" id="L562" title="All 2 branches covered.">        if (!hasText(configuredModel)) {</span>
+<span class="fc" id="L563">            return CustomOpenAiConfigurationStatus.invalid(&quot;MISSING_MODEL&quot;,</span>
+                    &quot;CUSTOM_LLM_MODEL is required when LLM_PROVIDER=CUSTOM_OPENAI.&quot;);
+        }
+
+        URI uri;
+        try {
+<span class="fc" id="L569">            uri = URI.create(configuredUrl.trim());</span>
+<span class="fc" id="L570">        } catch (IllegalArgumentException exception) {</span>
+<span class="fc" id="L571">            return CustomOpenAiConfigurationStatus.invalid(&quot;INVALID_URL&quot;,</span>
+                    &quot;CUSTOM_LLM_URL is not a valid URI.&quot;);
+<span class="fc" id="L573">        }</span>
+
+<span class="fc" id="L575">        String scheme = uri.getScheme();</span>
+<span class="fc bfc" id="L576" title="All 4 branches covered.">        if (!&quot;http&quot;.equalsIgnoreCase(scheme) &amp;&amp; !&quot;https&quot;.equalsIgnoreCase(scheme)) {</span>
+<span class="fc" id="L577">            return CustomOpenAiConfigurationStatus.invalid(&quot;UNSUPPORTED_SCHEME&quot;,</span>
+                    &quot;CUSTOM_LLM_URL must use http or https.&quot;);
+        }
+<span class="fc bfc" id="L580" title="All 2 branches covered.">        if (uri.getHost() == null) {</span>
+<span class="fc" id="L581">            return CustomOpenAiConfigurationStatus.invalid(&quot;MISSING_HOST&quot;,</span>
+                    &quot;CUSTOM_LLM_URL must contain a host name.&quot;);
+        }
+<span class="fc bfc" id="L584" title="All 2 branches covered.">        if (uri.getUserInfo() != null) {</span>
+<span class="fc" id="L585">            return CustomOpenAiConfigurationStatus.invalid(&quot;USER_INFO_NOT_ALLOWED&quot;,</span>
+                    &quot;CUSTOM_LLM_URL must not contain credentials; use optional CUSTOM_LLM_API_KEY instead.&quot;);
+        }
+<span class="fc" id="L588">        String path = uri.getPath();</span>
+<span class="pc bpc" id="L589" title="1 of 4 branches missed.">        if (path == null || !path.endsWith(&quot;/chat/completions&quot;)) {</span>
+<span class="fc" id="L590">            return CustomOpenAiConfigurationStatus.invalid(&quot;INVALID_PATH&quot;,</span>
+                    &quot;CUSTOM_LLM_URL must end with /chat/completions.&quot;);
+        }
+<span class="fc" id="L593">        return CustomOpenAiConfigurationStatus.ready();</span>
+    }
+
+    public boolean isCustomOpenAiConfigured() {
+<span class="fc" id="L597">        return getCustomOpenAiConfigurationStatus().valid();</span>
+    }
+
+    public boolean isProviderConfigured(LlmProvider provider) {
+<span class="fc bfc" id="L601" title="All 8 branches covered.">        return switch (provider) {</span>
+<span class="fc" id="L602">            case GEMINI -&gt; hasText(geminiApiKey);</span>
+<span class="fc" id="L603">            case OPENAI -&gt; hasText(openaiApiKey);</span>
+<span class="fc" id="L604">            case DEEPSEEK -&gt; hasText(deepseekApiKey);</span>
+<span class="fc" id="L605">            case QWEN -&gt; hasText(qwenApiKey);</span>
+<span class="fc" id="L606">            case LLAMA -&gt; hasText(llamaApiKey);</span>
+<span class="fc" id="L607">            case MISTRAL -&gt; hasText(mistralApiKey);</span>
+<span class="fc" id="L608">            case CUSTOM_OPENAI -&gt; isCustomOpenAiConfigured();</span>
+<span class="fc" id="L609">            case LOCAL_ONNX -&gt; localEmbeddingService.isAvailable();</span>
+        };
+    }
+
+    /** Returns a precise operator-facing reason when the selected provider is not ready. */
+    public String getProviderConfigurationError(LlmProvider provider) {
+<span class="pc bpc" id="L615" title="3 of 8 branches missed.">        return switch (provider) {</span>
+<span class="pc bpc" id="L616" title="1 of 2 branches missed.">            case GEMINI -&gt; hasText(geminiApiKey) ? null : &quot;GEMINI_API_KEY is required.&quot;;</span>
+<span class="pc bpc" id="L617" title="1 of 2 branches missed.">            case OPENAI -&gt; hasText(openaiApiKey) ? null : &quot;OPENAI_API_KEY is required.&quot;;</span>
+<span class="nc bnc" id="L618" title="All 2 branches missed.">            case DEEPSEEK -&gt; hasText(deepseekApiKey) ? null : &quot;DEEPSEEK_API_KEY is required.&quot;;</span>
+<span class="pc bpc" id="L619" title="1 of 2 branches missed.">            case QWEN -&gt; hasText(qwenApiKey) ? null : &quot;DASHSCOPE_API_KEY is required.&quot;;</span>
+<span class="nc bnc" id="L620" title="All 2 branches missed.">            case LLAMA -&gt; hasText(llamaApiKey) ? null : &quot;LLAMA_API_KEY is required.&quot;;</span>
+<span class="nc bnc" id="L621" title="All 2 branches missed.">            case MISTRAL -&gt; hasText(mistralApiKey) ? null : &quot;MISTRAL_API_KEY is required.&quot;;</span>
+            case CUSTOM_OPENAI -&gt; {
+<span class="fc" id="L623">                CustomOpenAiConfigurationStatus status = getCustomOpenAiConfigurationStatus();</span>
+<span class="fc bfc" id="L624" title="All 2 branches covered.">                yield status.valid() ? null : status.message();</span>
+            }
+<span class="pc bpc" id="L626" title="1 of 2 branches missed.">            case LOCAL_ONNX -&gt; localEmbeddingService.isAvailable()</span>
+<span class="nc" id="L627">                    ? null</span>
+<span class="fc" id="L628">                    : &quot;Local semantic embedding is disabled or unavailable. Set &quot;</span>
+                    + &quot;TAXONOMY_EMBEDDING_ENABLED=true and provide a local model or explicitly &quot;
+                    + &quot;allow a runtime download.&quot;;
+        };
+    }
+
+    public boolean hasAnyCloudApiKey() {
+<span class="pc bpc" id="L635" title="1 of 2 branches missed.">        return hasText(geminiApiKey)</span>
+<span class="nc bnc" id="L636" title="All 2 branches missed.">                || hasText(openaiApiKey)</span>
+<span class="nc bnc" id="L637" title="All 2 branches missed.">                || hasText(deepseekApiKey)</span>
+<span class="nc bnc" id="L638" title="All 2 branches missed.">                || hasText(qwenApiKey)</span>
+<span class="nc bnc" id="L639" title="All 2 branches missed.">                || hasText(llamaApiKey)</span>
+<span class="nc bnc" id="L640" title="All 2 branches missed.">                || hasText(mistralApiKey)</span>
+<span class="pc bnc" id="L641" title="All 2 branches missed.">                || hasText(customLlmApiKey);</span>
+    }
+
+    public boolean hasAnyHttpProviderConfiguration() {
+<span class="pc bpc" id="L645" title="1 of 2 branches missed.">        return hasText(geminiApiKey)</span>
+<span class="nc bnc" id="L646" title="All 2 branches missed.">                || hasText(openaiApiKey)</span>
+<span class="nc bnc" id="L647" title="All 2 branches missed.">                || hasText(deepseekApiKey)</span>
+<span class="nc bnc" id="L648" title="All 2 branches missed.">                || hasText(qwenApiKey)</span>
+<span class="nc bnc" id="L649" title="All 2 branches missed.">                || hasText(llamaApiKey)</span>
+<span class="nc bnc" id="L650" title="All 2 branches missed.">                || hasText(mistralApiKey)</span>
+<span class="nc bnc" id="L651" title="All 2 branches missed.">                || isCustomOpenAiConfigured()</span>
+<span class="pc bnc" id="L652" title="All 2 branches missed.">                || externalProviders.keySet().stream().anyMatch(this::isProviderConfigured);</span>
+    }
+
+    public AiAvailabilityLevel getAvailabilityLevel() {
+<span class="fc bfc" id="L656" title="All 2 branches covered.">        if (isMockMode()) return AiAvailabilityLevel.FULL;</span>
+<span class="fc" id="L657">        ProviderId provider = getActiveProviderId();</span>
+<span class="fc bfc" id="L658" title="All 2 branches covered.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="fc bfc" id="L659" title="All 2 branches covered.">            return localEmbeddingService.isAvailable()</span>
+<span class="fc" id="L660">                    ? AiAvailabilityLevel.LIMITED</span>
+<span class="fc" id="L661">                    : AiAvailabilityLevel.UNAVAILABLE;</span>
+        }
+<span class="fc bfc" id="L663" title="All 2 branches covered.">        if (isProviderConfigured(provider)) return AiAvailabilityLevel.FULL;</span>
+<span class="fc bfc" id="L664" title="All 2 branches covered.">        return localEmbeddingService.isAvailable()</span>
+<span class="fc" id="L665">                ? AiAvailabilityLevel.LIMITED</span>
+<span class="fc" id="L666">                : AiAvailabilityLevel.UNAVAILABLE;</span>
+    }
+
+    public boolean isAvailable() {
+<span class="fc bfc" id="L670" title="All 2 branches covered.">        return getAvailabilityLevel() != AiAvailabilityLevel.UNAVAILABLE;</span>
+    }
+
+    public boolean isMockMode() {
+<span class="fc" id="L674">        Boolean override = requestMockOverride.get();</span>
+<span class="fc bfc" id="L675" title="All 2 branches covered.">        return override == null ? llmMock : override;</span>
+    }
+
+    private String customOpenAiTransportApiKey() {
+<span class="fc bfc" id="L679" title="All 2 branches covered.">        return hasText(customLlmApiKey) ? customLlmApiKey : CUSTOM_NO_AUTH_API_KEY;</span>
+    }
+
+    private static boolean hasText(String value) {
+<span class="fc bfc" id="L683" title="All 4 branches covered.">        return value != null &amp;&amp; !value.isBlank();</span>
+    }
+
+    private static String trimToEmpty(String value) {
+<span class="fc bfc" id="L687" title="All 2 branches covered.">        return value == null ? &quot;&quot; : value.trim();</span>
+    }
+
+    /** True for provider ids in a scenario-replay namespace; such providers are only usable when bound to a run. */
+    public boolean isScenarioReplay(ProviderId id) {
+<span class="fc bfc" id="L692" title="All 4 branches covered.">        return id != null &amp;&amp; replays.owns(id);</span>
+    }
+
+    public boolean isScenarioReplay(String provider) {
+<span class="pc bpc" id="L696" title="1 of 6 branches missed.">        if (provider == null || provider.isBlank() || &quot;MOCK&quot;.equalsIgnoreCase(provider.strip())) return false;</span>
+        try {
+<span class="fc" id="L698">            return isScenarioReplay(new ProviderId(provider.strip()));</span>
+<span class="fc" id="L699">        } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L700">            return false;</span>
+        }
+    }
+
+    /** Executable scenario replay for an owned provider id. */
+    public ScenarioReplayProviders.Replay requireScenarioReplay(ProviderId id) {
+<span class="fc" id="L706">        return replays.find(id).orElseThrow(() -&gt;</span>
+<span class="nc" id="L707">                new IllegalArgumentException(&quot;No executable LLM provider registered: &quot; + id));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

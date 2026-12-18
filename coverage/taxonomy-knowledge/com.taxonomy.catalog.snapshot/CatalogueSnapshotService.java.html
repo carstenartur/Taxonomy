@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueSnapshotService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">CatalogueSnapshotService.java</span></div><h1>CatalogueSnapshotService.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
+import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.catalog.service.CatalogueOverlayService;
+import com.taxonomy.catalog.service.RelationSeedParser;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.catalog.provenance.CatalogueSourceBytes;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.relations.service.RelationProjectionReadService.RelationProjectionUnavailableException;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import java.io.IOException;
+import java.util.Comparator;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/** Admission captures evidence once; workers bind only authoritative persisted root records. */
+@Service
+public class CatalogueSnapshotService {
+    private final TaxonomyNodeRepository repository;
+    private final CatalogueOverlayService overlay;
+    private final CatalogueRuntimePolicy policy;
+    private final CatalogueSourceJournal sources;
+    private final RetainedCatalogueDefinitions definitions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FrozenCatalogueEmbeddingService localEmbeddings;
+
+    private RetainedHierarchy lastHierarchy;
+    private RetainedCsv lastRelationCsv;
+
+    public CatalogueSnapshotService(TaxonomyNodeRepository repository, CatalogueOverlayService overlay,
+                                    CatalogueRuntimePolicy policy, CatalogueSourceJournal sources) {
+<span class="fc" id="L47">        this(repository, overlay, policy, sources, null);</span>
+<span class="fc" id="L48">    }</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public CatalogueSnapshotService(TaxonomyNodeRepository repository, CatalogueOverlayService overlay,
+<span class="fc" id="L52">            CatalogueRuntimePolicy policy, CatalogueSourceJournal sources, RetainedCatalogueDefinitions definitions) {</span>
+<span class="fc" id="L53">        this.definitions = definitions;</span>
+<span class="fc" id="L54">        this.repository = repository;</span>
+<span class="fc" id="L55">        this.overlay = overlay;</span>
+<span class="fc" id="L56">        this.policy = policy;</span>
+<span class="fc" id="L57">        this.sources = sources;</span>
+<span class="fc" id="L58">    }</span>
+
+    /** The coordinator selects from this definition before captureRoots verifies the locked generation. */
+    public CatalogueDefinition currentDefinition() {
+<span class="fc" id="L62">        policy.requireCurrentCatalogueAllowed();</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        return definitions == null ? CatalogueDefinition.standard() : definitions.current();</span>
+    }
+
+    /** Singleton convenience; callers needing multiple roots must use one captureRoots call. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+    public RootCatalogueSnapshot captureRoot(CatalogueSourceIdentity source, String rootCode) {
+<span class="fc" id="L69">        return captureRoots(source, Set.of(rootCode)).getFirst();</span>
+    }
+
+    /**
+     * Freeze all requested roots under one import gate. The caller authorizes the architecture
+     * operation identity; the independently retained catalogue provenance identifies the shared
+     * official dataset actually read, never a fictitious mapping from an architecture Git commit.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+    public List&lt;RootCatalogueSnapshot&gt; captureRoots(CatalogueSourceIdentity source, Set&lt;String&gt; rootCodes) {
+<span class="fc" id="L79">        policy.requireCurrentCatalogueAllowed();</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        if (FrozenCatalogueContext.current() != null) {</span>
+<span class="nc" id="L81">            throw new IllegalStateException(&quot;Cannot capture current catalogue inside a frozen snapshot scope&quot;);</span>
+        }
+<span class="fc" id="L83">        Objects.requireNonNull(source, &quot;source&quot;);</span>
+<span class="pc bpc" id="L84" title="2 of 4 branches missed.">        if (rootCodes == null || rootCodes.isEmpty()) throw new IllegalArgumentException(&quot;Required roots are empty&quot;);</span>
+<span class="fc" id="L85">        var provenance = sources.lockForCapture();</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        var definition = definitions == null ? CatalogueDefinition.standard() : definitions.forGeneration(provenance);</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (!definition.rootCodes().containsAll(rootCodes))</span>
+<span class="nc" id="L88">            throw new IllegalArgumentException(&quot;Unknown root in the retained catalogue definition&quot;);</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        var spec = definition.spec().equals(CatalogueDefinition.standard().spec()) ? null : definition.spec();</span>
+<span class="fc" id="L90">        var metadata = overlay.getOverlayMetadata();</span>
+<span class="fc" id="L91">        RootCatalogueSnapshot.requireMatchingOverlay(provenance, metadata);</span>
+<span class="fc" id="L92">        return rootCodes.stream().sorted().map(root -&gt; {</span>
+<span class="fc" id="L93">            var nodes = repository.findByTaxonomyRootOrderByLevelAscNameEnAsc(root).stream()</span>
+<span class="fc" id="L94">                    .map(node -&gt; RootCatalogueSnapshot.Node.capture(node, overlay.getNodeMetadata(node.getCode()),</span>
+<span class="fc" id="L95">                            overlay.hasParentPatch(node.getCode()))).toList();</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">            return new RootCatalogueSnapshot(spec == null ? RootCatalogueSnapshot.SCHEMA_VERSION</span>
+<span class="pc" id="L97">                    : RootCatalogueSnapshot.CONFIGURED_SCHEMA_VERSION, source, root, nodes, metadata, provenance, null, spec);</span>
+<span class="fc" id="L98">        }).toList();</span>
+    }
+
+    /** Reconstruct shared preparation input exclusively from the current retained generation. */
+    @Transactional(readOnly = true)
+    public List&lt;RootCatalogueSnapshot&gt; captureCatalogueOnly() {
+<span class="fc" id="L104">        policy.requireCurrentCatalogueAllowed();</span>
+<span class="fc" id="L105">        var generation = sources.current();</span>
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">        if (generation == null) throw new IllegalStateException(&quot;Catalogue source generation is unavailable&quot;);</span>
+        try {
+<span class="fc" id="L108">            sources.verifyRecordedInput(generation.relations());</span>
+<span class="fc" id="L109">        } catch (IOException failure) {</span>
+<span class="fc" id="L110">            throw new IllegalStateException(&quot;The retained catalogue relation input is unavailable&quot;, failure);</span>
+<span class="fc" id="L111">        }</span>
+        // An inert identity satisfies the snapshot contract without binding any project or reading its model.
+<span class="fc" id="L113">        var source = new CatalogueSourceIdentity(&quot;retained-catalogue&quot;, null, &quot;catalogue&quot;, generation.id());</span>
+<span class="fc" id="L114">        return captureRevision(source, generation.id(), Set.of());</span>
+    }
+
+    /**
+     * Rebuild the given journal revision from its verified workbook and overlay bytes.
+     * An empty selection includes all roots in that revision. Historical database row IDs are unavailable.
+     */
+    @Transactional(readOnly = true)
+    public List&lt;RootCatalogueSnapshot&gt; captureRevision(CatalogueSourceIdentity source, String catalogueRevision,
+                                                      Set&lt;String&gt; rootCodes) {
+<span class="fc" id="L124">        policy.requireCurrentCatalogueAllowed();</span>
+<span class="fc" id="L125">        Objects.requireNonNull(source, &quot;source&quot;);</span>
+<span class="fc" id="L126">        Objects.requireNonNull(rootCodes, &quot;rootCodes&quot;);</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">        if (FrozenCatalogueContext.current() != null) throw new IllegalStateException(&quot;Catalogue capture is already bound&quot;);</span>
+<span class="fc" id="L128">        var generation = sources.findRevision(catalogueRevision)</span>
+<span class="pc" id="L129">                .orElseThrow(() -&gt; new IllegalStateException(&quot;The requested catalogue revision is unavailable&quot;));</span>
+        // Even a warm hierarchy must fail if this revision or its retained blobs are unavailable or damaged.
+        try {
+<span class="fc" id="L132">            var workbook = sources.retainedWorkbook(generation.workbook());</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            var overlayBytes = generation.overlay().use() == Use.NOT_USED ? null : sources.retainedInput(generation.overlay());</span>
+<span class="fc" id="L134">            var hierarchy = retainedHierarchy(workbook, overlayBytes);</span>
+<span class="fc" id="L135">            var definition = hierarchy.definition();</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">            var selected = rootCodes.isEmpty() ? definition.rootCodes() : rootCodes;</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">            if (!definition.rootCodes().containsAll(selected))</span>
+<span class="fc" id="L138">                throw new IllegalArgumentException(&quot;Unknown root in the requested catalogue revision&quot;);</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            var spec = definition.spec().equals(CatalogueDefinition.standard().spec()) ? null : definition.spec();</span>
+<span class="fc" id="L140">            return selected.stream().sorted().map(root -&gt; new RootCatalogueSnapshot(</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                    spec == null ? RootCatalogueSnapshot.SCHEMA_VERSION : RootCatalogueSnapshot.CONFIGURED_SCHEMA_VERSION,</span>
+<span class="fc" id="L142">                    source, root, hierarchy.nodes().get(root), hierarchy.metadata(), generation, null, spec)).toList();</span>
+<span class="fc" id="L143">        } catch (IOException failure) {</span>
+<span class="fc" id="L144">            throw new IllegalStateException(&quot;The requested catalogue inputs are unavailable&quot;, failure);</span>
+        }
+    }
+
+    /** Only the content-derived data are shared. Each caller binds its own source, generation and selected roots. */
+<span class="fc" id="L149">    private record RetainedHierarchy(String workbookSha256, String overlaySha256, CatalogueDefinition definition,</span>
+            CatalogueOverlayService.OverlayMetadata metadata, Map&lt;String, List&lt;RootCatalogueSnapshot.Node&gt;&gt; nodes,
+            List&lt;Relationship&gt; workbookRelations) { }
+
+<span class="fc" id="L153">    private record RetainedCsv(String sha256, List&lt;Relationship&gt; relationships) { }</span>
+
+    /** Relations from the exact retained inputs of the preview's already verified snapshot. */
+    List&lt;Relationship&gt; previewRelationships(List&lt;RootCatalogueSnapshot&gt; captured) {
+<span class="fc" id="L157">        var generation = captured.getFirst().catalogueProvenance();</span>
+        try {
+<span class="pc bpc" id="L159" title="1 of 3 branches missed.">            return switch (generation.relations().use()) {</span>
+<span class="fc" id="L160">                case APPLIED -&gt; retainedCsv(sources.retainedInput(generation.relations()));</span>
+<span class="fc" id="L161">                case NOT_USED -&gt; retainedWorkbookRelations(generation);</span>
+<span class="nc" id="L162">                case PARSE_FAILED, NOT_RETAINED -&gt; List.of();</span>
+            };
+<span class="fc" id="L164">        } catch (IOException failure) {</span>
+<span class="fc" id="L165">            throw new IllegalStateException(&quot;The retained catalogue relations are unavailable&quot;, failure);</span>
+        }
+    }
+
+    private List&lt;Relationship&gt; retainedWorkbookRelations(CatalogueSourceJournal.Snapshot generation) throws IOException {
+<span class="fc" id="L170">        var workbook = generation.workbook();</span>
+<span class="fc" id="L171">        var overlayReference = generation.overlay();</span>
+<span class="fc" id="L172">        synchronized (this) {</span>
+<span class="pc bpc" id="L173" title="2 of 4 branches missed.">            if (lastHierarchy != null &amp;&amp; lastHierarchy.workbookSha256().equals(workbook.sha256())</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">                    &amp;&amp; Objects.equals(lastHierarchy.overlaySha256(), overlayReference.sha256())) {</span>
+<span class="fc" id="L175">                return lastHierarchy.workbookRelations();</span>
+            }
+<span class="nc" id="L177">        }</span>
+<span class="nc" id="L178">        var workbookBytes = sources.retainedWorkbook(workbook);</span>
+<span class="nc bnc" id="L179" title="All 2 branches missed.">        var overlayBytes = overlayReference.use() == Use.NOT_USED ? null : sources.retainedInput(overlayReference);</span>
+<span class="nc" id="L180">        return retainedHierarchy(workbookBytes, overlayBytes).workbookRelations();</span>
+    }
+
+    private synchronized List&lt;Relationship&gt; retainedCsv(CatalogueSourceBytes bytes) throws IOException {
+<span class="pc bpc" id="L184" title="1 of 4 branches missed.">        if (lastRelationCsv == null || !lastRelationCsv.sha256().equals(bytes.sha256())) {</span>
+<span class="fc" id="L185">            try (var input = bytes.openStream()) {</span>
+<span class="fc" id="L186">                var relationships = RelationSeedParser.parse(input).stream().map(row -&gt; {</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">                    var provenance = row.sourceReference() == null ? row.toProvenance()</span>
+<span class="fc" id="L188">                            : row.toProvenance() + &quot; (&quot; + row.sourceReference() + &quot;)&quot;;</span>
+<span class="fc" id="L189">                    return new Relationship(row.sourceCode(), row.targetCode(), row.relationType().name(),</span>
+<span class="fc" id="L190">                            provenance, row.status(), false);</span>
+<span class="fc" id="L191">                }).toList();</span>
+<span class="fc" id="L192">                lastRelationCsv = new RetainedCsv(bytes.sha256(), relationships);</span>
+            }
+        }
+<span class="fc" id="L195">        return lastRelationCsv.relationships();</span>
+    }
+
+    private synchronized RetainedHierarchy retainedHierarchy(CatalogueSourceBytes workbook, CatalogueSourceBytes overlayBytes)
+            throws IOException {
+<span class="fc bfc" id="L200" title="All 2 branches covered.">        String overlaySha256 = overlayBytes == null ? null : overlayBytes.sha256();</span>
+<span class="fc bfc" id="L201" title="All 4 branches covered.">        if (lastHierarchy != null &amp;&amp; lastHierarchy.workbookSha256().equals(workbook.sha256())</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">                &amp;&amp; Objects.equals(lastHierarchy.overlaySha256(), overlaySha256)) return lastHierarchy;</span>
+
+<span class="fc" id="L204">        try (var input = workbook.openStream(); var book = new XSSFWorkbook(input)) {</span>
+<span class="fc" id="L205">            var hierarchy = TaxonomyService.readWorkbookNodes(book);</span>
+<span class="fc" id="L206">            var retained = overlay.applyRetainedHierarchy(hierarchy.nodes(), hierarchy.uuidToCode(), overlayBytes);</span>
+<span class="fc" id="L207">            var nodes = hierarchy.nodes().values().stream()</span>
+<span class="fc" id="L208">                    .map(node -&gt; RootCatalogueSnapshot.Node.capture(node, retained.getNodeMetadata(node.getCode()),</span>
+<span class="fc" id="L209">                            retained.hasParentPatch(node.getCode())))</span>
+<span class="fc" id="L210">                    .sorted(Comparator.comparingInt(RootCatalogueSnapshot.Node::level).thenComparing(RootCatalogueSnapshot.Node::nameEn)</span>
+<span class="fc" id="L211">                            .thenComparing(RootCatalogueSnapshot.Node::code))</span>
+<span class="fc" id="L212">                    .collect(Collectors.groupingBy(RootCatalogueSnapshot.Node::taxonomyRoot, Collectors.toUnmodifiableList()));</span>
+<span class="fc" id="L213">            lastHierarchy = new RetainedHierarchy(workbook.sha256(), overlaySha256, hierarchy.definition(),</span>
+<span class="fc" id="L214">                    retained.getOverlayMetadata(), Map.copyOf(nodes), TaxonomyService.readWorkbookRelations(book)</span>
+<span class="fc" id="L215">                            .orElseGet(List::of).stream().map(row -&gt; new Relationship(row.sourceCode(), row.targetCode(),</span>
+<span class="fc" id="L216">                                    row.type().name(), &quot;excel&quot;, null, false)).toList());</span>
+<span class="fc" id="L217">            return lastHierarchy;</span>
+        }
+    }
+
+    /** Empty means that the exact-source relation projection has not been prepared. */
+    public Optional&lt;List&lt;RootCatalogueSnapshot&gt;&gt; prepareLocalScoring(CatalogueSourceIdentity source,
+            Set&lt;String&gt; roots, List&lt;RootCatalogueSnapshot&gt; archived, String actor) {
+<span class="pc bpc" id="L224" title="1 of 2 branches missed.">        if (localEmbeddings == null) throw new IllegalStateException(&quot;Local ONNX catalogue preparation is unavailable&quot;);</span>
+        try {
+<span class="fc" id="L226">            return Optional.of(localEmbeddings.decorateForActor(actor, source, archived, roots));</span>
+<span class="fc" id="L227">        } catch (FrozenCatalogueEmbeddingService.ProjectionUnavailable | RelationProjectionUnavailableException pending) {</span>
+<span class="fc" id="L228">            return Optional.empty();</span>
+        }
+    }
+
+    public FrozenCatalogueContext.Scope bind(CatalogueSourceIdentity expectedSource, Set&lt;String&gt; requiredRoots,
+                                             Collection&lt;RootCatalogueSnapshot&gt; snapshots) {
+<span class="fc" id="L234">        policy.requireConfiguredRoots(requiredRoots);</span>
+<span class="fc" id="L235">        return FrozenCatalogueContext.bind(new FrozenCatalogueView(expectedSource, requiredRoots, snapshots));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

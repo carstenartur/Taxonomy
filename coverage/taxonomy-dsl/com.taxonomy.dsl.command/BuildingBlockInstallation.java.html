@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>BuildingBlockInstallation.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.command</a> &gt; <span class="el_source">BuildingBlockInstallation.java</span></div><h1>BuildingBlockInstallation.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.command;
+
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
+import com.taxonomy.dsl.command.ArchitectureCommand.*;
+import com.taxonomy.dsl.model.CatalogueReference;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import static com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
+
+/** Pinned graph adoption and conservative updates. No source declaration becomes a requirement claim. */
+final class BuildingBlockInstallation {
+    private BuildingBlockInstallation() {}
+<span class="fc" id="L14">    private record Manifest(Installation installation, Map&lt;String, String&gt; baseline, Set&lt;String&gt; owned, Set&lt;String&gt; relations,</span>
+                            Map&lt;String, InterfaceContract&gt; interfaceContracts) {}
+    private record InterfaceContract(String type, String catalogueUuid) {
+<span class="fc" id="L17">        private InterfaceContract {</span>
+<span class="fc" id="L18">            identifier(type, 128);</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">            if (catalogueUuid != null) text(catalogueUuid, 8000, true);</span>
+<span class="fc" id="L20">        }</span>
+        static InterfaceContract from(BlockAst element) {
+<span class="fc" id="L22">            return new InterfaceContract(element.getHeaderTokens().get(2), element.property(CatalogueReference.UUID_PROPERTY));</span>
+        }
+        boolean matchesType(BlockAst element) {
+<span class="pc bpc" id="L25" title="2 of 4 branches missed.">            return element != null &amp;&amp; element.getHeaderTokens().size() == 3</span>
+<span class="pc bpc" id="L26" title="1 of 4 branches missed.">                    &amp;&amp; &quot;type&quot;.equals(element.getHeaderTokens().get(1)) &amp;&amp; type.equals(element.getHeaderTokens().get(2));</span>
+        }
+        boolean matchesIdentity(BlockAst element) {
+<span class="fc bfc" id="L29" title="All 4 branches covered.">            return catalogueUuid == null || element.propertyValues(CatalogueReference.UUID_PROPERTY).size() &lt;= 1</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">                    &amp;&amp; catalogueUuid.equalsIgnoreCase(Objects.toString(element.property(CatalogueReference.UUID_PROPERTY), &quot;&quot;));</span>
+        }
+        String encoded() {
+            // A missing UUID imposes no identity restriction. Base64 preserves even an explicitly empty value.
+<span class="fc bfc" id="L34" title="All 2 branches covered.">            return type + (catalogueUuid == null ? &quot;&quot; : &quot; &quot;</span>
+<span class="fc" id="L35">                    + Base64.getEncoder().encodeToString(catalogueUuid.getBytes(StandardCharsets.UTF_8)));</span>
+        }
+        static InterfaceContract decode(String value) {
+            try {
+<span class="fc" id="L39">                int split = value.indexOf(' ');</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">                var contract = new InterfaceContract(split &lt; 0 ? value : value.substring(0, split), split &lt; 0 ? null</span>
+<span class="fc" id="L41">                        : new String(Base64.getDecoder().decode(value.substring(split + 1)), StandardCharsets.UTF_8));</span>
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">                if (!contract.encoded().equals(value)) throw new IllegalArgumentException(&quot;Noncanonical interface contract&quot;);</span>
+<span class="fc" id="L43">                return contract;</span>
+<span class="fc" id="L44">            } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L45">                throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Invalid installed interface contract&quot;);</span>
+            }
+        }
+    }
+
+<span class="fc" id="L50">    static Installation read(BlockAst view) { return manifest(view).installation(); }</span>
+
+    private static Manifest manifest(BlockAst view) {
+<span class="fc" id="L53">        String instance = view.property(INSTANCE_ID);</span>
+<span class="fc" id="L54">        requireView(view, INSTANCE, instanceViewId(instance));</span>
+<span class="fc" id="L55">        var source = new SourcePin(view.property(REPOSITORY), view.property(BRANCH), view.property(COMMIT),</span>
+<span class="fc" id="L56">                view.property(ID), view.property(VERSION), view.property(DIGEST));</span>
+<span class="fc" id="L57">        var bindings = decodeMap(view.property(BINDINGS));</span>
+<span class="fc" id="L58">        var ids = decodeMap(view.property(ELEMENT_IDS));</span>
+<span class="pc bpc" id="L59" title="3 of 6 branches missed.">        if (ids.isEmpty() || ids.size() &gt; MAX_ELEMENTS || !ids.entrySet().containsAll(bindings.entrySet())</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                || new HashSet&lt;&gt;(ids.values()).size() != ids.size())</span>
+<span class="nc" id="L61">            throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Invalid installed element and interface identities&quot;);</span>
+<span class="fc" id="L62">        var expectedOwnedElements = new TreeSet&lt;String&gt;();</span>
+<span class="fc" id="L63">        ids.forEach((original, target) -&gt; {</span>
+<span class="fc" id="L64">            identifier(original, 128); identifier(target, 128);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (!bindings.containsKey(original)) {</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">                if (!target.equals(elementId(instance, original)))</span>
+<span class="nc" id="L67">                    throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Installed element identity is not bound to this instance&quot;);</span>
+<span class="fc" id="L68">                expectedOwnedElements.add(&quot;element:&quot; + target);</span>
+            }
+<span class="fc" id="L70">        });</span>
+<span class="fc" id="L71">        var relations = lines(view.property(RELATIONS));</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (String id : relations) {</span>
+<span class="fc" id="L73">            var relation = relation(id);</span>
+<span class="pc bpc" id="L74" title="2 of 4 branches missed.">            if (!ids.containsValue(relation.sourceId()) || !ids.containsValue(relation.targetId()))</span>
+<span class="nc" id="L75">                throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Installed relationship is outside its instance&quot;);</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        var baseline = decodeMap(view.property(BASELINE));</span>
+<span class="fc" id="L78">        var owned = lines(view.property(OWNED));</span>
+<span class="fc" id="L79">        var allowed = new HashSet&lt;&gt;(expectedOwnedElements);</span>
+<span class="fc" id="L80">        relations.forEach(id -&gt; allowed.add(&quot;relation:&quot; + id));</span>
+<span class="pc bpc" id="L81" title="2 of 4 branches missed.">        if (!baseline.keySet().equals(allowed) || !baseline.keySet().containsAll(owned)</span>
+<span class="pc bpc" id="L82" title="3 of 6 branches missed.">                || !owned.containsAll(expectedOwnedElements) || baseline.values().stream().anyMatch(value -&gt; !value.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="pc bpc" id="L83" title="2 of 4 branches missed.">                || view.propertyValues(&quot;include&quot;).size() != ids.size() || !Set.copyOf(view.propertyValues(&quot;include&quot;)).equals(Set.copyOf(ids.values())))</span>
+<span class="nc" id="L84">            throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Installed graph provenance is incomplete&quot;);</span>
+<span class="fc" id="L85">        return new Manifest(new Installation(instance, source, bindings, ids), Map.copyOf(baseline), owned, relations,</span>
+<span class="fc" id="L86">                interfaceContracts(view.property(INTERFACE_CONTRACTS), bindings.keySet()));</span>
+    }
+
+    private static Map&lt;String, InterfaceContract&gt; interfaceContracts(String value, Set&lt;String&gt; interfaces) {
+        // Legacy manifests remain readable. Their original interface contracts cannot be inferred from mutable targets.
+<span class="fc bfc" id="L91" title="All 4 branches covered.">        if (value == null) return interfaces.isEmpty() ? Map.of() : null;</span>
+<span class="fc" id="L92">        var encoded = decodeMap(value);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (!encoded.keySet().equals(interfaces))</span>
+<span class="fc" id="L94">            throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Installed interface contracts must cover every binding exactly once&quot;);</span>
+<span class="fc" id="L95">        var contracts = new TreeMap&lt;String, InterfaceContract&gt;();</span>
+<span class="fc" id="L96">        encoded.forEach((id, contract) -&gt; contracts.put(id, InterfaceContract.decode(contract)));</span>
+<span class="fc" id="L97">        return Map.copyOf(contracts);</span>
+    }
+
+    static String adopt(ArchitectureDslCommands commands, String source, AdoptBuildingBlock command) {
+<span class="fc" id="L101">        String viewId = instanceViewId(command.instanceId());</span>
+<span class="fc" id="L102">        var pin = command.source();</span>
+<span class="fc" id="L103">        var publication = command.publication();</span>
+<span class="pc bpc" id="L104" title="2 of 4 branches missed.">        if (!pin.blockId().equals(publication.blockId()) || !pin.version().equals(publication.version())</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                || !pin.digest().equals(publication.digest()))</span>
+<span class="fc" id="L106">            throw problem(&quot;BLOCK_SOURCE_MISMATCH&quot;, &quot;The source pin must identify this exact publication&quot;);</span>
+<span class="pc bpc" id="L107" title="1 of 4 branches missed.">        if (policies(source).stream().anyMatch(rule -&gt; rule.repositoryId().equals(pin.repositoryId())</span>
+<span class="pc bpc" id="L108" title="1 of 4 branches missed.">                &amp;&amp; rule.blockId().equals(pin.blockId()) &amp;&amp; rule.mode() == Policy.EXCLUDE))</span>
+<span class="fc" id="L109">            throw problem(&quot;BUILDING_BLOCK_EXCLUDED&quot;, &quot;The target organisation excludes this building block&quot;);</span>
+<span class="fc" id="L110">        var target = ArchitectureSemanticPatch.index(source);</span>
+<span class="fc" id="L111">        var oldView = target.get(&quot;view:&quot; + viewId);</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        Manifest previous = oldView == null ? null : manifest(oldView);</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">        if (previous != null &amp;&amp; previous.installation().source().equals(pin)</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">                &amp;&amp; previous.installation().interfaceBindings().equals(command.interfaceBindings())) {</span>
+<span class="fc" id="L115">            requireReviewedInterfaces(previous);</span>
+<span class="fc" id="L116">            requireNoChanges(changedInterfaces(target, previous));</span>
+<span class="fc" id="L117">            return source;</span>
+        }
+<span class="pc bpc" id="L119" title="1 of 6 branches missed.">        if (previous == null &amp;&amp; command.previousSource() != null || previous != null</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">                &amp;&amp; !previous.installation().source().equals(command.previousSource()))</span>
+<span class="fc" id="L121">            throw problem(&quot;BLOCK_PREVIOUS_VERSION&quot;, &quot;Update requires the exact currently installed source pin&quot;);</span>
+<span class="pc bpc" id="L122" title="1 of 4 branches missed.">        if (previous != null &amp;&amp; (!pin.repositoryId().equals(previous.installation().source().repositoryId())</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">                || !pin.blockId().equals(previous.installation().source().blockId())))</span>
+<span class="nc" id="L124">            throw problem(&quot;BLOCK_SOURCE_MISMATCH&quot;, &quot;An instance can update only the same repository and building block identity&quot;);</span>
+<span class="fc bfc" id="L125" title="All 4 branches covered.">        if (previous != null &amp;&amp; pin.version().equals(previous.installation().source().version())</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">                &amp;&amp; !pin.digest().equals(previous.installation().source().digest()))</span>
+<span class="fc" id="L127">            throw problem(&quot;IMMUTABLE_BLOCK_VERSION&quot;, &quot;The installed version cannot be redefined at another source commit; select a new version&quot;);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        if (previous != null) requireUnedited(target, previous);</span>
+<span class="fc" id="L129">        var graph = BuildingBlockPublication.graph(publication.graphDsl(), publication.interfaceElementIds());</span>
+<span class="fc" id="L130">        var ids = bind(command.instanceId(), graph, publication.interfaceElementIds(), command.interfaceBindings(), target);</span>
+<span class="pc bpc" id="L131" title="1 of 4 branches missed.">        if (previous != null &amp;&amp; command.interfaceBindings().values().stream().anyMatch(id -&gt; previous.owned().contains(&quot;element:&quot; + id)))</span>
+<span class="nc" id="L132">            throw problem(&quot;BLOCK_INTERFACE_BINDINGS&quot;, &quot;An instance cannot bind an interface to its own replaceable member&quot;);</span>
+
+<span class="fc" id="L134">        var desiredElements = new TreeMap&lt;String, BlockAst&gt;();</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        for (var entry : graph.elements().entrySet()) {</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">            if (publication.interfaceElementIds().contains(entry.getKey())) continue;</span>
+<span class="fc" id="L137">            String id = ids.get(entry.getKey());</span>
+<span class="fc" id="L138">            String type = entry.getValue().getHeaderTokens().get(2);</span>
+<span class="fc" id="L139">            commands.requireType(type);</span>
+<span class="fc" id="L140">            var fields = properties(entry.getValue());</span>
+<span class="fc" id="L141">            fields.putAll(origin(pin, command.instanceId())); fields.put(&quot;x-block-source-element&quot;, entry.getKey());</span>
+<span class="fc" id="L142">            desiredElements.put(&quot;element:&quot; + id, ArchitectureDslCommands.block(&quot;element&quot;, List.of(id, &quot;type&quot;, type), fields, null));</span>
+<span class="fc" id="L143">        }</span>
+<span class="fc" id="L144">        var desiredRelations = new TreeMap&lt;String, BlockAst&gt;();</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        for (var entry : graph.relations().entrySet()) {</span>
+<span class="fc" id="L146">            var original = relation(entry.getKey());</span>
+<span class="fc" id="L147">            var remapped = new RelationKey(ids.get(original.sourceId()), original.relationType(), ids.get(original.targetId()));</span>
+<span class="fc" id="L148">            var fields = properties(entry.getValue());</span>
+<span class="fc" id="L149">            fields.putAll(origin(pin, command.instanceId())); fields.put(&quot;x-block-source-relation&quot;, original.id());</span>
+<span class="fc" id="L150">            desiredRelations.put(&quot;relation:&quot; + remapped.id(), ArchitectureDslCommands.block(&quot;relation&quot;,</span>
+<span class="fc" id="L151">                    List.of(remapped.sourceId(), remapped.relationType(), remapped.targetId()), fields, null));</span>
+<span class="fc" id="L152">        }</span>
+        // Remove the old owner view in memory so only genuinely external references prevent a removal.
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        String next = oldView == null ? source : ArchitectureSemanticPatch.replace(source, oldView, null);</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (previous != null) {</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            for (String key : previous.owned().stream().filter(key -&gt; key.startsWith(&quot;relation:&quot;)).sorted().toList())</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                if (!desiredRelations.containsKey(key)) next = commands.apply(next, new DeleteArchitectureRelation(relation(key.substring(9)))).dsl();</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">            for (String key : previous.owned().stream().filter(key -&gt; key.startsWith(&quot;element:&quot;)).sorted().toList())</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                if (!desiredElements.containsKey(key)) next = commands.apply(next, new DeleteArchitectureElement(key.substring(8))).dsl();</span>
+        }
+<span class="fc" id="L161">        var owned = new TreeSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        for (var entry : desiredElements.entrySet()) {</span>
+<span class="fc" id="L163">            var current = ArchitectureSemanticPatch.index(next).get(entry.getKey());</span>
+<span class="pc bpc" id="L164" title="2 of 6 branches missed.">            if (current != null &amp;&amp; (previous == null || !previous.owned().contains(entry.getKey())))</span>
+<span class="nc" id="L165">                throw new ArchitectureDslCommands.CommandProblem(&quot;BLOCK_IDENTITY_CONFLICT&quot;, &quot;instanceId&quot;,</span>
+<span class="nc" id="L166">                        &quot;An independently authored element already uses an installed identity&quot;, List.of(entry.getKey()));</span>
+<span class="fc" id="L167">            next = ArchitectureSemanticPatch.replace(next, current, entry.getValue());</span>
+<span class="fc" id="L168">            owned.add(entry.getKey());</span>
+<span class="fc" id="L169">        }</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        for (var entry : desiredRelations.entrySet()) {</span>
+<span class="fc" id="L171">            var blocks = ArchitectureSemanticPatch.index(next);</span>
+<span class="fc" id="L172">            var current = blocks.get(entry.getKey());</span>
+<span class="fc" id="L173">            var relation = relation(entry.getKey().substring(9));</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">            if (current == null) {</span>
+<span class="fc" id="L175">                next = commands.createRelation(next, blocks, relation, &quot;proposed&quot;, properties(entry.getValue()));</span>
+<span class="fc" id="L176">                owned.add(entry.getKey());</span>
+<span class="pc bpc" id="L177" title="1 of 4 branches missed.">            } else if (previous != null &amp;&amp; previous.owned().contains(entry.getKey())) {</span>
+                // Validate against the current destination profile even for a previously installed edge.
+<span class="fc" id="L179">                String without = ArchitectureSemanticPatch.replace(next, current, null);</span>
+<span class="fc" id="L180">                commands.createRelation(without, ArchitectureSemanticPatch.index(without), relation, &quot;proposed&quot;, properties(entry.getValue()));</span>
+<span class="fc" id="L181">                next = ArchitectureSemanticPatch.replace(next, current, entry.getValue());</span>
+<span class="fc" id="L182">                owned.add(entry.getKey());</span>
+<span class="fc" id="L183">            } else {</span>
+                // Existing local edges keep their status and evidence. Reuse does not claim ownership of them.
+<span class="fc bfc" id="L185" title="All 2 branches covered.">                if (&quot;rejected&quot;.equals(current.property(&quot;status&quot;)))</span>
+<span class="fc" id="L186">                    throw problem(&quot;BLOCK_REJECTED_TARGET_RELATION&quot;, &quot;Review the existing rejected relationship before reusing this block&quot;);</span>
+<span class="fc" id="L187">                String without = ArchitectureSemanticPatch.replace(next, current, null);</span>
+<span class="fc" id="L188">                commands.createRelation(without, ArchitectureSemanticPatch.index(without), relation, &quot;proposed&quot;, Map.of());</span>
+            }
+<span class="fc" id="L190">        }</span>
+<span class="fc" id="L191">        var installedBlocks = ArchitectureSemanticPatch.index(next);</span>
+<span class="fc" id="L192">        var baseline = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L193">        desiredElements.keySet().forEach(key -&gt; baseline.put(key, hash(canonical(installedBlocks.get(key)))));</span>
+<span class="fc" id="L194">        desiredRelations.keySet().forEach(key -&gt; baseline.put(key, hash(canonical(installedBlocks.get(key)))));</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        var fields = oldView == null ? new TreeMap&lt;String, String&gt;() : properties(oldView);</span>
+<span class="fc" id="L196">        fields.putAll(origin(pin, command.instanceId()));</span>
+<span class="fc" id="L197">        fields.put(KIND, INSTANCE); fields.put(&quot;title&quot;, publication.title()); fields.put(&quot;description&quot;, publication.description());</span>
+<span class="fc" id="L198">        fields.put(BINDINGS, encodeMap(command.interfaceBindings())); fields.put(ELEMENT_IDS, encodeMap(ids));</span>
+<span class="fc" id="L199">        var contracts = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L200">        publication.interfaceElementIds().forEach(id -&gt; contracts.put(id, InterfaceContract.from(graph.elements().get(id)).encoded()));</span>
+<span class="fc" id="L201">        fields.put(INTERFACE_CONTRACTS, encodeMap(contracts));</span>
+<span class="fc" id="L202">        fields.put(BASELINE, encodeMap(baseline)); fields.put(OWNED, lines(owned));</span>
+<span class="fc" id="L203">        fields.put(RELATIONS, lines(desiredRelations.keySet().stream().map(key -&gt; key.substring(9)).toList()));</span>
+<span class="fc" id="L204">        next = ArchitectureSemanticPatch.replace(next, null, view(viewId, ids.values(), fields));</span>
+<span class="fc" id="L205">        commands.validateReconciledSource(source, next);</span>
+<span class="fc" id="L206">        return next;</span>
+    }
+
+    private static Map&lt;String, String&gt; bind(String instance, BuildingBlockPublication.Graph graph, Set&lt;String&gt; interfaces,
+            Map&lt;String, String&gt; bindings, Map&lt;String, BlockAst&gt; target) {
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        if (!interfaces.equals(bindings.keySet())) throw problem(&quot;BLOCK_INTERFACE_BINDINGS&quot;, &quot;Bind every declared interface exactly once&quot;);</span>
+<span class="fc" id="L212">        var ids = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        for (var entry : graph.elements().entrySet()) {</span>
+<span class="fc" id="L214">            String sourceId = entry.getKey();</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            if (!interfaces.contains(sourceId)) { ids.put(sourceId, elementId(instance, sourceId)); continue; }</span>
+<span class="fc" id="L216">            String id = bindings.get(sourceId); identifier(id, 128);</span>
+<span class="fc" id="L217">            var existing = target.get(&quot;element:&quot; + id);</span>
+<span class="fc" id="L218">            var contract = InterfaceContract.from(entry.getValue());</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">            if (!contract.matchesType(existing))</span>
+<span class="fc" id="L220">                throw problem(&quot;BLOCK_INTERFACE_TYPE&quot;, &quot;Bind the published interface to an existing element of its exact type&quot;);</span>
+<span class="fc" id="L221">            properties(existing);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (!contract.matchesIdentity(existing))</span>
+<span class="fc" id="L223">                throw problem(&quot;BLOCK_INTERFACE_IDENTITY&quot;, &quot;A catalogue interface must retain its exact catalogue identity&quot;);</span>
+<span class="fc" id="L224">            ids.put(sourceId, id);</span>
+<span class="fc" id="L225">        }</span>
+<span class="pc bpc" id="L226" title="1 of 2 branches missed.">        if (new HashSet&lt;&gt;(ids.values()).size() != ids.size()) throw problem(&quot;BLOCK_INTERFACE_BINDINGS&quot;, &quot;Different graph members need distinct identities&quot;);</span>
+<span class="fc" id="L227">        return ids;</span>
+    }
+
+    private static void requireUnedited(Map&lt;String, BlockAst&gt; target, Manifest previous) {
+<span class="fc" id="L231">        requireReviewedInterfaces(previous);</span>
+<span class="fc" id="L232">        requireNoChanges(changedMembers(target, previous));</span>
+<span class="fc" id="L233">    }</span>
+    private static void requireReviewedInterfaces(Manifest previous) {
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (previous.interfaceContracts() == null) throw new ArchitectureDslCommands.CommandProblem(&quot;BLOCK_LOCAL_CONFLICT&quot;, &quot;buildingBlock&quot;,</span>
+                &quot;Installed interface contracts were not recorded; review the pinned source before replacing this legacy installation&quot;,
+<span class="fc" id="L237">                previous.installation().interfaceBindings().values().stream().map(id -&gt; &quot;element:&quot; + id).sorted().toList());</span>
+<span class="fc" id="L238">    }</span>
+    private static void requireNoChanges(Set&lt;String&gt; changed) {
+<span class="fc bfc" id="L240" title="All 2 branches covered.">        if (!changed.isEmpty()) throw new ArchitectureDslCommands.CommandProblem(&quot;BLOCK_LOCAL_CONFLICT&quot;, &quot;buildingBlock&quot;,</span>
+<span class="fc" id="L241">                &quot;Installed members have local changes or interface bindings no longer match their contracts; review them before choosing an update&quot;, List.copyOf(changed));</span>
+<span class="fc" id="L242">    }</span>
+    static boolean unchanged(Map&lt;String, BlockAst&gt; target, BlockAst view) {
+<span class="fc" id="L244">        var previous = manifest(view);</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        return previous.interfaceContracts() != null</span>
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">                &amp;&amp; previous.installation().elementIds().values().stream().allMatch(id -&gt; target.containsKey(&quot;element:&quot; + id))</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">                &amp;&amp; changedMembers(target, previous).isEmpty();</span>
+    }
+    private static Set&lt;String&gt; changedMembers(Map&lt;String, BlockAst&gt; target, Manifest previous) {
+<span class="fc" id="L250">        var changed = changedInterfaces(target, previous);</span>
+<span class="fc" id="L251">        previous.baseline().forEach((key, digest) -&gt; {</span>
+<span class="fc" id="L252">            var current = target.get(key);</span>
+<span class="pc bpc" id="L253" title="1 of 4 branches missed.">            if (current == null || !digest.equals(hash(canonical(current)))) changed.add(key);</span>
+<span class="fc" id="L254">        });</span>
+<span class="fc" id="L255">        return changed;</span>
+    }
+    private static Set&lt;String&gt; changedInterfaces(Map&lt;String, BlockAst&gt; target, Manifest previous) {
+<span class="fc" id="L258">        var changed = new TreeSet&lt;String&gt;();</span>
+<span class="fc" id="L259">        previous.interfaceContracts().forEach((id, contract) -&gt; {</span>
+<span class="fc" id="L260">            String key = &quot;element:&quot; + previous.installation().interfaceBindings().get(id);</span>
+<span class="fc" id="L261">            var current = target.get(key);</span>
+<span class="fc bfc" id="L262" title="All 4 branches covered.">            if (!contract.matchesType(current) || !contract.matchesIdentity(current)) changed.add(key);</span>
+<span class="fc" id="L263">        });</span>
+<span class="fc" id="L264">        return changed;</span>
+    }
+    static Map&lt;String, String&gt; origin(SourcePin pin, String instance) {
+<span class="fc" id="L267">        var fields = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L268">        fields.put(REPOSITORY, pin.repositoryId()); fields.put(BRANCH, pin.branch()); fields.put(COMMIT, pin.commit());</span>
+<span class="fc" id="L269">        fields.put(ID, pin.blockId()); fields.put(VERSION, pin.version()); fields.put(DIGEST, pin.digest()); fields.put(INSTANCE_ID, instance);</span>
+<span class="fc" id="L270">        return fields;</span>
+    }
+<span class="fc" id="L272">    private static String elementId(String instance, String sourceId) { return &quot;bb-&quot; + instance + &quot;-&quot; + hash(sourceId).substring(0, 20); }</span>
+    private static RelationKey relation(String value) {
+<span class="fc" id="L274">        var tokens = value.split(&quot; &quot;, -1);</span>
+<span class="pc bpc" id="L275" title="1 of 2 branches missed.">        if (tokens.length != 3) throw problem(&quot;INVALID_BUILDING_BLOCK&quot;, &quot;Invalid directed relationship identity&quot;);</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        for (String token : tokens) identifier(token, 128);</span>
+<span class="fc" id="L277">        return new RelationKey(tokens[0], tokens[1], tokens[2]);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

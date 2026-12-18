@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CandidateRetrievalPlan.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">CandidateRetrievalPlan.java</span></div><h1>CandidateRetrievalPlan.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+/** Frozen local search provenance. A retrieved candidate is not a supported requirement claim. */
+public record CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
+        List&lt;String&gt; wholeSourceCodes, List&lt;Query&gt; queries,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map&lt;String, String&gt; scopeNotes,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;ArchitectureFragmentMatch&gt; architectureFragments,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String publicAdministrationRevision,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;AdministrativeSourceMatch&gt; administrativeSources,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String preparedRoutePolicy,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;OrganizationBlockMatch&gt; organizationBlocks) {
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List&lt;String&gt; wholeSourceCodes,
+            List&lt;Query&gt; queries, Map&lt;String,String&gt; scopeNotes, List&lt;ArchitectureFragmentMatch&gt; architectureFragments,
+            String publicAdministrationRevision, List&lt;AdministrativeSourceMatch&gt; administrativeSources, String preparedRoutePolicy) {
+<span class="fc" id="L23">        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, architectureFragments,</span>
+<span class="fc" id="L24">                publicAdministrationRevision, administrativeSources, preparedRoutePolicy, List.of());</span>
+<span class="fc" id="L25">    }</span>
+
+    public CandidateRetrievalPlan withOrganizationBlocks(List&lt;OrganizationBlockMatch&gt; matches) {
+<span class="fc" id="L28">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,</span>
+                architectureFragments, publicAdministrationRevision, administrativeSources, preparedRoutePolicy, matches);
+    }
+
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List&lt;String&gt; wholeSourceCodes,
+            List&lt;Query&gt; queries, Map&lt;String,String&gt; scopeNotes, List&lt;ArchitectureFragmentMatch&gt; architectureFragments,
+            String publicAdministrationRevision, List&lt;AdministrativeSourceMatch&gt; administrativeSources) {
+<span class="fc" id="L35">        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, architectureFragments,</span>
+                publicAdministrationRevision, administrativeSources, null);
+<span class="fc" id="L37">    }</span>
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List&lt;String&gt; wholeSourceCodes,
+            List&lt;Query&gt; queries, Map&lt;String,String&gt; scopeNotes, List&lt;ArchitectureFragmentMatch&gt; architectureFragments) {
+<span class="fc" id="L40">        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, architectureFragments, null, List.of());</span>
+<span class="fc" id="L41">    }</span>
+    public CandidateRetrievalPlan withAdministrativeSources(String revision,List&lt;AdministrativeSourceMatch&gt; matches) {
+<span class="fc" id="L43">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,</span>
+                architectureFragments, revision, matches, preparedRoutePolicy, organizationBlocks);
+    }
+    /** New live admissions may use the complete endpoint description with the captured ancestor identities
+     * when sending all ancestor prose would otherwise prevent a single candidate from being examined. */
+    public CandidateRetrievalPlan withBoundedTargetPackets() {
+<span class="fc" id="L49">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,</span>
+                architectureFragments, publicAdministrationRevision, administrativeSources, BOUNDED_TARGET_PACKETS, organizationBlocks);
+    }
+    /** Scheduling hints only. These admissions retain independent source and target decisions. */
+    public CandidateRetrievalPlan withGroundedPairPriority() {
+<span class="fc" id="L54">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,</span>
+                architectureFragments, publicAdministrationRevision, administrativeSources, GROUNDED_PAIRS, organizationBlocks);
+    }
+    /** Also allow independently reviewed alternatives sharing a passage with a corroborated endpoint. */
+    public CandidateRetrievalPlan withSharedPassagePriority() {
+<span class="fc" id="L59">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,</span>
+                architectureFragments, publicAdministrationRevision, administrativeSources, SHARED_PASSAGE_PAIRS, organizationBlocks);
+    }
+    /** New admissions may also constrain a single source review to its own offered excerpts. */
+    public CandidateRetrievalPlan withSourceQuoteChoices() {
+<span class="fc" id="L64">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,</span>
+                architectureFragments, publicAdministrationRevision, administrativeSources, SOURCE_QUOTE_CHOICES, organizationBlocks);
+    }
+    /** Freeze corroboration against the same catalogue revision used for admission, never a worker's current index. */
+    public CandidateRetrievalPlan withReviewedSourceQuotes(
+            java.util.function.BiFunction&lt;String, List&lt;String&gt;, List&lt;String&gt;&gt; review) {
+<span class="fc" id="L70">        var reviewed = queries.stream().map(q -&gt; new Query(q.span(), q.method(), q.codes(),</span>
+<span class="fc" id="L71">                review.apply(q.span().exactText(), q.codes()))).toList();</span>
+<span class="fc" id="L72">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, reviewed, scopeNotes,</span>
+                architectureFragments, publicAdministrationRevision, administrativeSources, REVIEWED_SOURCE_QUOTES, organizationBlocks);
+    }
+    public CandidateRetrievalPlan withCompletePreparedRoutes() {
+<span class="fc" id="L76">        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,</span>
+                architectureFragments, publicAdministrationRevision, administrativeSources, COMPLETE_PREPARED_ROUTES, organizationBlocks);
+    }
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
+            List&lt;String&gt; wholeSourceCodes, List&lt;Query&gt; queries, Map&lt;String,String&gt; scopeNotes) {
+<span class="fc" id="L81">        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, List.of());</span>
+<span class="fc" id="L82">    }</span>
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
+            List&lt;String&gt; wholeSourceCodes, List&lt;Query&gt; queries) {
+<span class="fc" id="L85">        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, Map.of());</span>
+<span class="fc" id="L86">    }</span>
+    public static final String POLICY = &quot;source-passage-candidates-v1&quot;;
+    public static final String DUTY_POLICY = &quot;source-duty-candidates-v2&quot;;
+    public static final String SHARED_CONTEXT_POLICY = &quot;source-duty-candidates-v3&quot;;
+    public static final String RANKED_TARGET_POLICY = &quot;source-duty-candidates-v4&quot;;
+    public static final String COMPACT_TARGET_POLICY = &quot;source-duty-candidates-v5&quot;;
+    public static final String ADJACENT_TARGET_POLICY = &quot;source-duty-candidates-v6&quot;;
+    public static final String WORKFLOW_REVIEW_POLICY = &quot;source-duty-candidates-v7&quot;;
+    public static final String OPERATIONAL_REVIEW_POLICY = &quot;source-duty-candidates-v8&quot;;
+    public static final String DECISION_POLARITY_POLICY = &quot;source-duty-candidates-v9&quot;;
+    public static final String COMPLETE_PREPARED_ROUTES = &quot;complete-prepared-routes-v1&quot;;
+    public static final String BOUNDED_TARGET_PACKETS = &quot;complete-prepared-routes-bounded-targets-v2&quot;;
+    public static final String SOURCE_QUOTE_CHOICES = &quot;complete-prepared-routes-source-quotes-v3&quot;;
+    public static final String REVIEWED_SOURCE_QUOTES = &quot;complete-prepared-routes-reviewed-source-quotes-v4&quot;;
+    public static final String GROUNDED_PAIRS = &quot;complete-prepared-routes-grounded-pairs-v5&quot;;
+    public static final String SHARED_PASSAGE_PAIRS = &quot;complete-prepared-routes-shared-passage-v6&quot;;
+<span class="fc" id="L102">    public boolean prioritizesSharedPassages() { return SHARED_PASSAGE_PAIRS.equals(preparedRoutePolicy); }</span>
+<span class="fc bfc" id="L103" title="All 4 branches covered.">    public boolean prioritizesGroundedPairs() { return GROUNDED_PAIRS.equals(preparedRoutePolicy) || prioritizesSharedPassages(); }</span>
+<span class="fc" id="L104">    public boolean reviewsSourceQuotes() { return REVIEWED_SOURCE_QUOTES.equals(preparedRoutePolicy); }</span>
+<span class="fc bfc" id="L105" title="All 4 branches covered.">    public boolean usesSourceQuoteChoices() { return SOURCE_QUOTE_CHOICES.equals(preparedRoutePolicy) || reviewsSourceQuotes(); }</span>
+<span class="fc bfc" id="L106" title="All 6 branches covered.">    public boolean boundedTargetPackets() { return BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy) || usesSourceQuoteChoices() || prioritizesGroundedPairs(); }</span>
+<span class="fc bfc" id="L107" title="All 4 branches covered.">    public boolean completesPreparedRoutes() { return COMPLETE_PREPARED_ROUTES.equals(preparedRoutePolicy) || boundedTargetPackets(); }</span>
+<span class="fc" id="L108">    public boolean reviewsDecisionPolarity() { return DECISION_POLARITY_POLICY.equals(policy); }</span>
+<span class="fc bfc" id="L109" title="All 4 branches covered.">    public boolean reviewsOperationalDesign() { return OPERATIONAL_REVIEW_POLICY.equals(policy) || reviewsDecisionPolarity(); }</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">    public boolean prioritizesWorkflowReview() { return WORKFLOW_REVIEW_POLICY.equals(policy) || reviewsOperationalDesign(); }</span>
+<span class="fc bfc" id="L111" title="All 4 branches covered.">    public boolean ranksAdjacentPassages() { return ADJACENT_TARGET_POLICY.equals(policy) || prioritizesWorkflowReview(); }</span>
+<span class="fc bfc" id="L112" title="All 4 branches covered.">    public boolean compactsOversizeTargets() { return COMPACT_TARGET_POLICY.equals(policy) || ranksAdjacentPassages(); }</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">    public boolean ranksTargets() { return RANKED_TARGET_POLICY.equals(policy) || compactsOversizeTargets(); }</span>
+<span class="fc bfc" id="L114" title="All 4 branches covered.">    public boolean usesSharedContext() { return ranksTargets() || SHARED_CONTEXT_POLICY.equals(policy); }</span>
+<span class="fc" id="L115">    public boolean reviewsDuties() { return reviewsDuties(policy); }</span>
+    private static boolean reviewsDuties(String policy) {
+<span class="fc bfc" id="L117" title="All 16 branches covered.">        return DUTY_POLICY.equals(policy) || SHARED_CONTEXT_POLICY.equals(policy) || RANKED_TARGET_POLICY.equals(policy) || COMPACT_TARGET_POLICY.equals(policy) || ADJACENT_TARGET_POLICY.equals(policy) || WORKFLOW_REVIEW_POLICY.equals(policy) || OPERATIONAL_REVIEW_POLICY.equals(policy) || DECISION_POLARITY_POLICY.equals(policy);</span>
+    }
+    public static final int MAX_QUERIES = 16;
+
+    public record Query(SourceSpan span, String method, List&lt;String&gt; codes,
+                        @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;String&gt; corroboratedCodes) {
+        public Query(SourceSpan span, String method, List&lt;String&gt; codes) {
+<span class="fc" id="L124">            this(span, method, codes, List.of());</span>
+<span class="fc" id="L125">        }</span>
+<span class="fc" id="L126">        public Query {</span>
+<span class="pc bpc" id="L127" title="2 of 4 branches missed.">            if (span == null || span.exactText().isBlank()</span>
+<span class="pc bpc" id="L128" title="1 of 4 branches missed.">                    || !(&quot;CATALOGUE_LEXICAL&quot;.equals(method) || &quot;CATALOGUE_HYBRID&quot;.equals(method)))</span>
+<span class="nc" id="L129">                throw new IllegalArgumentException(&quot;Invalid source retrieval query&quot;);</span>
+<span class="fc" id="L130">            codes = checkedCodes(codes);</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">            corroboratedCodes = corroboratedCodes == null ? List.of() : checkedCodes(corroboratedCodes);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            if (!codes.containsAll(corroboratedCodes))</span>
+<span class="fc" id="L133">                throw new IllegalArgumentException(&quot;Source corroboration outside the retrieved candidates&quot;);</span>
+<span class="fc" id="L134">        }</span>
+    }
+
+<span class="fc" id="L137">    public CandidateRetrievalPlan {</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (preparedRoutePolicy != null &amp;&amp; (!Set.of(COMPLETE_PREPARED_ROUTES, BOUNDED_TARGET_PACKETS, SOURCE_QUOTE_CHOICES, REVIEWED_SOURCE_QUOTES, GROUNDED_PAIRS, SHARED_PASSAGE_PAIRS)</span>
+<span class="pc bpc" id="L139" title="2 of 4 branches missed.">                .contains(preparedRoutePolicy) || !reviewsDuties(policy)))</span>
+<span class="nc" id="L140">            throw new IllegalArgumentException(&quot;Unknown prepared relation route policy&quot;);</span>
+<span class="fc" id="L141">        organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);</span>
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">        if (!organizationBlocks.isEmpty() &amp;&amp; !reviewsDuties(policy)) throw new IllegalArgumentException(&quot;Invalid block review policy&quot;);</span>
+<span class="fc" id="L143">        AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        administrativeSources = administrativeSources == null ? List.of() : List.copyOf(administrativeSources);</span>
+<span class="pc bpc" id="L145" title="2 of 6 branches missed.">        if (administrativeSources.size() &gt; 12 || (publicAdministrationRevision == null &amp;&amp; !administrativeSources.isEmpty()))</span>
+<span class="nc" id="L146">            throw new IllegalArgumentException(&quot;Invalid administrative source selection&quot;);</span>
+<span class="pc bpc" id="L147" title="3 of 8 branches missed.">        if (!(POLICY.equals(policy) || reviewsDuties(policy)) || originalSha256 == null || !originalSha256.matches(&quot;[0-9a-f]{64}&quot;))</span>
+<span class="nc" id="L148">            throw new IllegalArgumentException(&quot;Invalid source retrieval identity&quot;);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">        if (architectureFragments.size() &gt; ArchitectureFragmentMatch.CURRENT_IDS.size() || architectureFragments.stream().map(ArchitectureFragmentMatch::id)</span>
+<span class="pc bpc" id="L151" title="2 of 6 branches missed.">                .distinct().count() != architectureFragments.size() || (!architectureFragments.isEmpty() &amp;&amp; !reviewsDuties(policy)))</span>
+<span class="nc" id="L152">            throw new IllegalArgumentException(&quot;Invalid architecture fragment selection&quot;);</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        scopeNotes = scopeNotes == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.TreeMap&lt;&gt;(scopeNotes));</span>
+<span class="pc bpc" id="L154" title="2 of 6 branches missed.">        if (scopeNotes.size() &gt; CandidateCohort.MAX_CANDIDATES || (!reviewsDuties(policy) &amp;&amp; !scopeNotes.isEmpty())</span>
+<span class="pc bpc" id="L155" title="4 of 8 branches missed.">                || scopeNotes.values().stream().anyMatch(note -&gt; note == null || note.isBlank() || note.length() &gt; 512))</span>
+<span class="nc" id="L156">            throw new IllegalArgumentException(&quot;Invalid catalogue scope notes&quot;);</span>
+<span class="fc" id="L157">        wholeSourceCodes = checkedCodes(wholeSourceCodes);</span>
+<span class="fc" id="L158">        queries = List.copyOf(queries);</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">        if (totalPassages &lt; queries.size() || queries.size() &gt; MAX_QUERIES)</span>
+<span class="nc" id="L160">            throw new IllegalArgumentException(&quot;Invalid source retrieval coverage&quot;);</span>
+<span class="fc" id="L161">        int end = 0;</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        for (Query query : queries) {</span>
+<span class="pc bpc" id="L163" title="1 of 2 branches missed.">            if (query.span().start() &lt; end) throw new IllegalArgumentException(&quot;Overlapping source retrieval queries&quot;);</span>
+<span class="fc" id="L164">            end = query.span().end();</span>
+<span class="fc" id="L165">        }</span>
+<span class="fc" id="L166">    }</span>
+
+    public void requireCohort(List&lt;String&gt; codes) {
+<span class="fc" id="L169">        var admitted = Set.copyOf(codes);</span>
+<span class="fc bfc" id="L170" title="All 4 branches covered.">        if (organizationBlocks.stream().flatMap(block -&gt; block.elements().stream()).anyMatch(e -&gt; !admitted.contains(e.code())))</span>
+<span class="fc" id="L171">            throw new IllegalArgumentException(&quot;Published block outside admitted cohort&quot;);</span>
+<span class="pc bpc" id="L172" title="2 of 4 branches missed.">        if (architectureFragments.stream().flatMap(f -&gt; f.candidates().stream()).anyMatch(c -&gt; !admitted.contains(c.code())))</span>
+<span class="nc" id="L173">            throw new IllegalArgumentException(&quot;Fragment binding outside admitted cohort&quot;);</span>
+<span class="pc bpc" id="L174" title="2 of 8 branches missed.">        if (!admitted.containsAll(scopeNotes.keySet()) || !admitted.containsAll(wholeSourceCodes) || queries.stream().anyMatch(query -&gt; !admitted.containsAll(query.codes())))</span>
+<span class="fc" id="L175">            throw new IllegalArgumentException(&quot;Source retrieval provenance is outside the admitted cohort&quot;);</span>
+<span class="fc" id="L176">    }</span>
+
+    /** Full input identity remains authoritative even if just one passage changed. */
+    public void requireSource(String original) {
+<span class="pc bpc" id="L180" title="1 of 4 branches missed.">        if (original == null || !originalSha256.equals(StableIdentityHash.sha256(original)))</span>
+<span class="fc" id="L181">            throw new IllegalArgumentException(&quot;Candidate retrieval belongs to another original requirement&quot;);</span>
+<span class="pc bpc" id="L182" title="2 of 4 branches missed.">        if (organizationBlocks.stream().anyMatch(block -&gt; !block.evidence().matches(original)))</span>
+<span class="nc" id="L183">            throw new IllegalArgumentException(&quot;Published block wording differs from the original requirement&quot;);</span>
+<span class="fc" id="L184">        architectureFragments.forEach(fragment -&gt; fragment.requireSource(original));</span>
+<span class="fc" id="L185">        var passages = sourceSpans(original, policy);</span>
+<span class="pc bpc" id="L186" title="1 of 4 branches missed.">        if (passages.size() != totalPassages || queries.size() != Math.min(MAX_QUERIES, totalPassages))</span>
+<span class="fc" id="L187">            throw new IllegalArgumentException(&quot;Candidate retrieval source coverage differs&quot;);</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        for (int i = 0; i &lt; queries.size(); i++) {</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            int position = queries.size() &lt;= 1 ? 0 : (int) ((long) i * (passages.size() - 1) / (queries.size() - 1));</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">            if (!queries.get(i).span().equals(passages.get(position)))</span>
+<span class="fc" id="L191">                throw new IllegalArgumentException(&quot;Candidate retrieval source position differs&quot;);</span>
+        }
+<span class="fc" id="L193">    }</span>
+
+    /** Reopening a historical cohort repeats its original segmentation and offsets. */
+    public static List&lt;SourceSpan&gt; sourceSpans(String original, String policy) {
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        var passages = SourceSpan.passages(original).stream().filter(span -&gt; !span.exactText().isBlank()).toList();</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        if (POLICY.equals(policy)) return passages;</span>
+<span class="pc bpc" id="L199" title="1 of 2 branches missed.">        if (!reviewsDuties(policy)) throw new IllegalArgumentException(&quot;Unknown source retrieval policy&quot;);</span>
+<span class="fc" id="L200">        var hints = RequirementDutyHints.analyze(original);</span>
+<span class="pc bpc" id="L201" title="2 of 4 branches missed.">        if (!hints.isComplete() || hints.fragments().isEmpty()) return passages;</span>
+<span class="fc" id="L202">        var fragments = hints.fragments().stream().map(RequirementDutyHints.Fragment::span).toList();</span>
+        // Reuse the former keys and their verbatim whitespace when semantic boundaries agree.
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        if (fragments.size() == passages.size()) {</span>
+<span class="fc" id="L205">            boolean same = true;</span>
+<span class="pc bpc" id="L206" title="1 of 4 branches missed.">            for (int i = 0; i &lt; fragments.size() &amp;&amp; same; i++) {</span>
+<span class="fc" id="L207">                same = passages.get(i).exactText().strip().equals(fragments.get(i).exactText());</span>
+            }
+<span class="pc bpc" id="L209" title="1 of 2 branches missed.">            if (same) return passages;</span>
+        }
+<span class="fc" id="L211">        return fragments;</span>
+    }
+
+    private static List&lt;String&gt; checkedCodes(List&lt;String&gt; codes) {
+<span class="fc" id="L215">        var result = List.copyOf(codes);</span>
+<span class="pc bpc" id="L216" title="2 of 4 branches missed.">        if (result.size() &gt; CandidateCohort.MAX_CANDIDATES || new HashSet&lt;&gt;(result).size() != result.size()</span>
+<span class="pc bpc" id="L217" title="3 of 6 branches missed.">                || result.stream().anyMatch(code -&gt; code.isBlank() || code.length() &gt; 256))</span>
+<span class="nc" id="L218">            throw new IllegalArgumentException(&quot;Invalid source retrieval candidates&quot;);</span>
+<span class="fc" id="L219">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

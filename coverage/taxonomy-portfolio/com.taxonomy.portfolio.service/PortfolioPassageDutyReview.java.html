@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioPassageDutyReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioPassageDutyReview.java</span></div><h1>PortfolioPassageDutyReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.catalog.service.LocalEmbeddingService;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+
+/** Independent passage interpretations with a fresh context review for each requested requirement version. */
+@Service
+public class PortfolioPassageDutyReview {
+    private static final int MAX_PASSAGES = 64;
+    private static final int MAX_SOURCE_LENGTH = 24000;
+    private static final int MAX_PASSAGE_LENGTH = 1024;
+    private static final int MAX_CACHED_PASSAGES = 256;
+    private static final String POLICY = &quot;portfolio-passage-duty-v1&quot;;
+<span class="fc" id="L20">    public enum Reading {</span>
+<span class="fc" id="L21">        FUNCTION(&quot;A user or system must perform an action and deliver a result.&quot;, &quot;Eine Stelle muss eine Handlung ausführen und ein Ergebnis liefern.&quot;),</span>
+<span class="fc" id="L22">        PROHIBITION(&quot;An action must never occur, including unauthorized access or duplicate effects.&quot;, &quot;Eine Handlung ist verboten, auch bei fehlender Berechtigung oder Wiederholung.&quot;),</span>
+<span class="fc" id="L23">        QUALITY(&quot;A measurable time, availability, reliability or capacity target must be met.&quot;, &quot;Eine messbare Frist, Verfügbarkeit, Zuverlässigkeit oder Kapazität muss erreicht werden.&quot;),</span>
+<span class="fc" id="L24">        CONSTRAINT(&quot;A condition, exception or prerequisite limits when an obligation applies.&quot;, &quot;Eine Bedingung, Ausnahme oder Voraussetzung schränkt die Geltung einer Pflicht ein.&quot;),</span>
+<span class="fc" id="L25">        BACKGROUND(&quot;This passage provides background, an example or an explanation.&quot;, &quot;Diese Passage liefert Hintergrund, ein Beispiel oder eine Erläuterung.&quot;);</span>
+        final List&lt;String&gt; examples;
+<span class="fc" id="L27">        Reading(String english, String german) { examples = List.of(english, german); }</span>
+    }
+
+<span class="fc" id="L30">    public record Row(int passage, SourceSpan span, String change, Reading first, Reading second,</span>
+                      boolean reused, List&lt;Integer&gt; relatedChanges) {}
+<span class="fc" id="L32">    public record Impact(String dutyId, String quote, String previousState, List&lt;Integer&gt; historicalWitnesses,</span>
+                         List&lt;Integer&gt; sourcePassages, String review) {}
+<span class="fc" id="L34">    public record Result(Long sourceVersionId, Long targetVersionId, String sourceSha256, String targetSha256,</span>
+                         String policy, String inferenceIdentity, String status, boolean wholeSourceChanged,
+                         int evaluatedPassages, int reusedPassages, List&lt;Row&gt; rows, List&lt;Impact&gt; priorDuties) {}
+<span class="fc" id="L37">    private record Scope(String actor, String workspace, long project, long requirement, String modelBinding,</span>
+                         String inferenceIdentity) {}
+<span class="fc" id="L39">    private record Key(Scope scope, String text) {}</span>
+<span class="fc" id="L40">    private record Interpretation(float[] vector, Reading first, Reading second) {}</span>
+<span class="fc" id="L41">    private record Anchors(String identity, List&lt;float[]&gt; vectors) {}</span>
+
+    private final PortfolioVersionComparisonService versions;
+    private final LocalEmbeddingService embedding;
+    private final PortfolioJsonCodec json;
+<span class="fc" id="L46">    private final Map&lt;Key, Interpretation&gt; cache = new LinkedHashMap&lt;&gt;(32, .75f, true);</span>
+    private Anchors reference;
+
+<span class="fc" id="L49">    PortfolioPassageDutyReview(PortfolioVersionComparisonService versions, LocalEmbeddingService embedding, PortfolioJsonCodec json) {</span>
+<span class="fc" id="L50">        this.versions = versions;</span>
+<span class="fc" id="L51">        this.embedding = embedding;</span>
+<span class="fc" id="L52">        this.json = json;</span>
+<span class="fc" id="L53">    }</span>
+
+    public Result review(long projectId, long requirementId, PortfolioVersionComparisonService.Request request,
+            String actor, WorkspaceContext workspace) {
+<span class="fc" id="L57">        var input = versions.dutyInput(projectId, requirementId, request, actor, workspace);</span>
+<span class="fc" id="L58">        var result = classify(projectId, requirementId, request, actor, input);</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        if (!input.equals(versions.dutyInput(projectId, requirementId, request, actor, workspace)))</span>
+<span class="nc" id="L60">            throw PortfolioException.conflict(&quot;REVIEW_CONTEXT_CHANGED&quot;);</span>
+<span class="fc" id="L61">        return result;</span>
+    }
+
+    private Result classify(long project, long requirement, PortfolioVersionComparisonService.Request request,
+            String actor, PortfolioVersionComparisonService.DutyInput input) {
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        boolean changed = !input.source().equals(input.target());</span>
+<span class="fc" id="L67">        var baseline = new Result(request.sourceVersionId(), request.targetVersionId(), StableIdentityHash.sha256(input.source()),</span>
+<span class="fc" id="L68">                StableIdentityHash.sha256(input.target()), POLICY, null, &quot;FULL_REVIEW_REQUIRED&quot;, changed, 0, 0, List.of(), List.of());</span>
+<span class="pc bpc" id="L69" title="2 of 4 branches missed.">        if (input.source().length() &gt; MAX_SOURCE_LENGTH || input.target().length() &gt; MAX_SOURCE_LENGTH)</span>
+<span class="nc" id="L70">            return status(baseline, &quot;SOURCE_LIMIT&quot;, List.of());</span>
+<span class="fc" id="L71">        var delta = VersionPassageComparison.compare(input.source(), input.target(), input.originalEvidence());</span>
+<span class="fc" id="L72">        var impacts = impacts(input, delta, changed);</span>
+<span class="pc bpc" id="L73" title="2 of 4 branches missed.">        if (delta.target().size() &gt; MAX_PASSAGES || delta.previous().size() &gt; MAX_PASSAGES</span>
+<span class="pc bpc" id="L74" title="2 of 4 branches missed.">                || delta.target().stream().anyMatch(row -&gt; row.span().exactText().length() &gt; MAX_PASSAGE_LENGTH))</span>
+<span class="nc" id="L75">            return status(baseline, &quot;SOURCE_LIMIT&quot;, impacts);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (!canReviewPassages(input.model()))</span>
+<span class="fc" id="L77">            return status(baseline, &quot;MODEL_BINDING_UNRESOLVED&quot;, impacts);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (!embedding.isAvailable()) return status(baseline, &quot;MODEL_UNAVAILABLE&quot;, impacts);</span>
+        try {
+<span class="fc" id="L80">            String identity = embedding.embeddingIndexKey();</span>
+<span class="pc bpc" id="L81" title="2 of 4 branches missed.">            if (identity == null || !identity.matches(&quot;[a-f0-9]{64}&quot;)) return status(baseline, &quot;MODEL_UNAVAILABLE&quot;, impacts);</span>
+<span class="fc" id="L82">            var scope = new Scope(actor, input.scopeKey(), project, requirement, StableIdentityHash.sha256(json.write(input.model())), identity);</span>
+<span class="fc" id="L83">            var anchors = anchors(identity);</span>
+<span class="fc" id="L84">            var all = new LinkedHashMap&lt;Integer, Interpretation&gt;();</span>
+<span class="fc" id="L85">            var staged = new LinkedHashMap&lt;Key, Interpretation&gt;();</span>
+<span class="fc" id="L86">            var hits = new HashSet&lt;Integer&gt;();</span>
+<span class="fc" id="L87">            var occurrences = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            for (var row : delta.target()) occurrences.merge(row.span().exactText(), 1, Integer::sum);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            for (var row : delta.target()) {</span>
+<span class="fc" id="L90">                String text = row.span().exactText();</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                if (text.isBlank()) continue;</span>
+<span class="fc" id="L92">                var key = new Key(scope, text);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">                boolean unique = occurrences.get(text) == 1;</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">                Interpretation reading = unique &amp;&amp; row.match() == VersionPassageComparison.Match.UNCHANGED</span>
+<span class="pc bpc" id="L95" title="1 of 4 branches missed.">                        &amp;&amp; row.counterpartOccurrences() == 1 ? cached(key) : null;</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">                if (reading == null) {</span>
+<span class="fc" id="L97">                    reading = interpret(vector(embedding.embedQuery(text)), anchors);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                    if (unique) staged.put(key, reading);</span>
+<span class="fc" id="L99">                } else hits.add(row.index());</span>
+<span class="fc" id="L100">                all.put(row.index(), reading);</span>
+<span class="fc" id="L101">            }</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">            if (!identity.equals(embedding.embeddingIndexKey())) return status(baseline, &quot;MODEL_CHANGED&quot;, impacts);</span>
+<span class="fc" id="L103">            remember(staged);</span>
+<span class="fc" id="L104">            var rows = new ArrayList&lt;Row&gt;();</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">            for (var row : delta.target()) {</span>
+<span class="fc" id="L106">                var reading = all.get(row.index());</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">                if (reading == null) continue;</span>
+<span class="fc" id="L108">                record Related(int passage, double similarity) {}</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                var changes = delta.target().stream().filter(other -&gt; other.index() != row.index()</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">                                &amp;&amp; other.match() != VersionPassageComparison.Match.UNCHANGED &amp;&amp; all.containsKey(other.index()))</span>
+<span class="fc" id="L111">                        .map(other -&gt; new Related(other.index(), cosine(reading.vector(), all.get(other.index()).vector())))</span>
+<span class="fc" id="L112">                        .sorted(Comparator.comparingDouble(Related::similarity).reversed().thenComparingInt(Related::passage))</span>
+<span class="fc" id="L113">                        .limit(3).map(Related::passage).toList();</span>
+<span class="fc" id="L114">                rows.add(new Row(row.index(), row.span(), row.match().name(), reading.first(), reading.second(),</span>
+<span class="fc" id="L115">                        hits.contains(row.index()), changes));</span>
+<span class="fc" id="L116">            }</span>
+            // Changed passages and ambiguous quotes get the first review positions. The exact original
+            // occurrence index remains available even when the presentation order changes.
+<span class="fc" id="L119">            rows.sort(Comparator.comparing(row -&gt; &quot;UNCHANGED&quot;.equals(row.change())));</span>
+<span class="fc" id="L120">            return new Result(request.sourceVersionId(), request.targetVersionId(), baseline.sourceSha256(),</span>
+<span class="fc" id="L121">                    baseline.targetSha256(), POLICY, identity, &quot;CANDIDATES&quot;, changed, rows.size() - hits.size(),</span>
+<span class="fc" id="L122">                    hits.size(), List.copyOf(rows), impacts);</span>
+<span class="nc" id="L123">        } catch (InterruptedException interrupted) {</span>
+<span class="nc" id="L124">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L125">            return status(baseline, &quot;MODEL_UNAVAILABLE&quot;, impacts);</span>
+<span class="nc" id="L126">        } catch (Exception | LinkageError unavailable) {</span>
+<span class="nc" id="L127">            return status(baseline, &quot;MODEL_UNAVAILABLE&quot;, impacts);</span>
+        }
+    }
+
+    private static Result status(Result base, String state, List&lt;Impact&gt; impacts) {
+<span class="fc" id="L132">        return new Result(base.sourceVersionId(), base.targetVersionId(), base.sourceSha256(), base.targetSha256(),</span>
+<span class="fc" id="L133">                POLICY, null, state, base.wholeSourceChanged(), 0, 0, List.of(), impacts);</span>
+    }
+
+    private static List&lt;Impact&gt; impacts(PortfolioVersionComparisonService.DutyInput input,
+            VersionPassageComparison delta, boolean changed) {
+<span class="fc" id="L138">        var register = input.originalEvidence();</span>
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">        if (register == null) return List.of();</span>
+<span class="fc" id="L140">        var results = new ArrayList&lt;Impact&gt;();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        for (var duty : register.duties()) {</span>
+<span class="fc" id="L142">            var positions = new TreeSet&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">            for (var row : delta.previous()) {</span>
+<span class="fc" id="L144">                var span = row.span();</span>
+<span class="fc bfc" id="L145" title="All 4 branches covered.">                if (span.start() &lt; duty.span().end() &amp;&amp; duty.span().start() &lt; span.end()) positions.add(row.index());</span>
+<span class="fc" id="L146">            }</span>
+<span class="fc" id="L147">            boolean unknown = false;</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">            for (int index : duty.witnessIndices()) {</span>
+<span class="nc" id="L149">                var witness = register.witnesses().get(index);</span>
+<span class="nc" id="L150">                var location = witness.location().passage();</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">                if (location == null) unknown = true; else positions.add(location);</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">                for (var condition : witness.catalogueConditions()) {</span>
+<span class="nc" id="L153">                    var dependency = condition.location().passage();</span>
+<span class="nc bnc" id="L154" title="All 2 branches missed.">                    if (dependency == null) unknown = true; else positions.add(dependency);</span>
+<span class="nc" id="L155">                }</span>
+<span class="nc" id="L156">            }</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            for (var literal : List.of(duty.actor(), duty.object(), duty.condition())) {</span>
+<span class="pc bpc" id="L158" title="1 of 2 branches missed.">                if (literal.isEmpty()) continue;</span>
+<span class="nc" id="L159">                int first = input.source().indexOf(literal);</span>
+<span class="nc bnc" id="L160" title="All 4 branches missed.">                if (first &lt; 0 || first != input.source().lastIndexOf(literal)) { unknown = true; continue; }</span>
+<span class="nc bnc" id="L161" title="All 6 branches missed.">                for (var row : delta.previous()) if (first &lt; row.span().end() &amp;&amp; row.span().start() &lt; first + literal.length())</span>
+<span class="nc" id="L162">                    positions.add(row.index());</span>
+<span class="nc" id="L163">            }</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            boolean direct = positions.stream().anyMatch(index -&gt; delta.previous().get(index).match() != VersionPassageComparison.Match.UNCHANGED);</span>
+<span class="fc bfc" id="L165" title="All 4 branches covered.">            String action = !changed ? &quot;SOURCE_ONLY&quot; : direct ? &quot;SOURCE_DEPENDENCY_CHANGED&quot;</span>
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">                    : unknown ? &quot;SOURCE_DEPENDENCY_AMBIGUOUS&quot; : &quot;RECHECK_WHOLE_SOURCE&quot;;</span>
+<span class="fc" id="L167">            results.add(new Impact(duty.id(), duty.span().exactText(), duty.state().name(), duty.witnessIndices(),</span>
+<span class="fc" id="L168">                    List.copyOf(positions), action));</span>
+<span class="fc" id="L169">        }</span>
+<span class="fc" id="L170">        return List.copyOf(results);</span>
+    }
+
+    private static boolean canReviewPassages(AnalysisModelBinding model) {
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">        if (model == null) return false;</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        if (model.state() == AnalysisModelBinding.State.RESOLVED) return true;</span>
+        // A local reading uses the passage and pinned model. An explicitly unassigned brief is a distinct cache scope.
+<span class="pc bpc" id="L177" title="2 of 4 branches missed.">        return model.state() == AnalysisModelBinding.State.BRIEF_UNASSIGNED &amp;&amp; model.briefVersion() == null</span>
+<span class="pc bpc" id="L178" title="2 of 6 branches missed.">                &amp;&amp; model.commit() != null &amp;&amp; model.catalogueRevision() != null &amp;&amp; model.catalogueDefinitionVersion() != null</span>
+<span class="pc bpc" id="L179" title="2 of 4 branches missed.">                &amp;&amp; !model.rootCodes().isEmpty() &amp;&amp; model.profileProblem() == null;</span>
+    }
+
+<span class="fc" id="L182">    private synchronized Interpretation cached(Key key) { return cache.get(key); }</span>
+
+    private synchronized void remember(Map&lt;Key, Interpretation&gt; staged) {
+<span class="fc" id="L185">        staged.forEach(cache::put);</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">        while (cache.size() &gt; MAX_CACHED_PASSAGES) cache.remove(cache.keySet().iterator().next());</span>
+<span class="fc" id="L187">    }</span>
+
+    private Anchors anchors(String identity) throws Exception {
+<span class="fc bfc" id="L190" title="All 4 branches covered.">        synchronized (this) { if (reference != null &amp;&amp; reference.identity().equals(identity)) return reference; }</span>
+<span class="fc" id="L191">        var vectors = new ArrayList&lt;float[]&gt;();</span>
+<span class="fc bfc" id="L192" title="All 4 branches covered.">        for (var kind : Reading.values()) for (String example : kind.examples) vectors.add(vector(embedding.embedDocument(example)));</span>
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">        if (!identity.equals(embedding.embeddingIndexKey())) throw new IllegalStateException(&quot;Embedding identity changed&quot;);</span>
+<span class="fc" id="L194">        var built = new Anchors(identity, List.copyOf(vectors));</span>
+<span class="fc" id="L195">        synchronized (this) { reference = built; }</span>
+<span class="fc" id="L196">        return built;</span>
+    }
+
+    private static Interpretation interpret(float[] vector, Anchors anchors) {
+<span class="fc" id="L200">        var scores = new EnumMap&lt;Reading, Double&gt;(Reading.class);</span>
+<span class="fc" id="L201">        int index = 0;</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        for (var kind : Reading.values()) {</span>
+<span class="fc" id="L203">            double best = -Double.MAX_VALUE;</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">            for (int i = 0; i &lt; kind.examples.size(); i++) best = Math.max(best, cosine(vector, anchors.vectors().get(index++)));</span>
+<span class="fc" id="L205">            scores.put(kind, best);</span>
+        }
+<span class="fc" id="L207">        var ranked = Arrays.stream(Reading.values()).sorted(Comparator.comparingDouble((Reading kind) -&gt; scores.get(kind)).reversed()).toList();</span>
+<span class="fc" id="L208">        return new Interpretation(vector, ranked.get(0), ranked.get(1));</span>
+    }
+
+    private static float[] vector(float[] raw) {
+<span class="pc bpc" id="L212" title="2 of 4 branches missed.">        if (raw == null || raw.length != 384) throw new IllegalArgumentException(&quot;Invalid embedding&quot;);</span>
+<span class="fc" id="L213">        double sum = 0;</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">        for (float value : raw) sum += (double)value * value;</span>
+<span class="pc bpc" id="L215" title="2 of 4 branches missed.">        if (!Double.isFinite(sum) || sum &lt;= 0) throw new IllegalArgumentException(&quot;Invalid embedding&quot;);</span>
+<span class="fc" id="L216">        var normalized = raw.clone();</span>
+<span class="fc" id="L217">        double norm = Math.sqrt(sum);</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        for (int i = 0; i &lt; normalized.length; i++) normalized[i] = (float)(normalized[i] / norm);</span>
+<span class="fc" id="L219">        return normalized;</span>
+    }
+
+    private static double cosine(float[] left, float[] right) {
+<span class="fc" id="L223">        double sum = 0;</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        for (int i = 0; i &lt; left.length; i++) sum += (double)left[i] * right[i];</span>
+<span class="fc" id="L225">        return sum;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

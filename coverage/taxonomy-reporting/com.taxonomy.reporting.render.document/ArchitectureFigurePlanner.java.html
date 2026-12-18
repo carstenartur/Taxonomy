@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureFigurePlanner.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ArchitectureFigurePlanner.java</span></div><h1>ArchitectureFigurePlanner.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.diagram.*;
+import com.taxonomy.export.LayeredDiagramLayoutService;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+/** Deterministic, complete graph partitions; all limits are checked before raster allocation. */
+<span class="fc" id="L10">public final class ArchitectureFigurePlanner {</span>
+    public static final int MAX_NODES = 500, MAX_EDGES = 1000, MAX_PANELS = 250;
+    public static final double MAX_DETAIL_WIDTH = 1010, MAX_DETAIL_HEIGHT = 650;
+
+    public record Panel(
+            String id,
+            DiagramModel diagram,
+            DiagramScene scene,
+            List&lt;String&gt; nodeIds,
+            List&lt;String&gt; edgeIds,
+            boolean overview) {
+<span class="fc" id="L21">        public Panel {</span>
+<span class="fc" id="L22">            nodeIds = List.copyOf(nodeIds);</span>
+<span class="fc" id="L23">            edgeIds = List.copyOf(edgeIds);</span>
+<span class="fc" id="L24">        }</span>
+    }
+
+    public record Plan(Panel overview, List&lt;Panel&gt; details) {
+<span class="fc" id="L28">        public Plan {</span>
+<span class="fc" id="L29">            details = List.copyOf(details);</span>
+<span class="fc" id="L30">        }</span>
+
+        /** An isolated node has the same labels and drawing in the overview and the detail. */
+        public List&lt;Panel&gt; figures() {
+<span class="pc bpc" id="L34" title="1 of 4 branches missed.">            if (overview.nodeIds().size() == 1 &amp;&amp; overview.edgeIds().isEmpty()) return List.of(overview);</span>
+<span class="fc" id="L35">            var figures = new ArrayList&lt;Panel&gt;();</span>
+<span class="fc" id="L36">            figures.add(overview);</span>
+<span class="fc" id="L37">            figures.addAll(details);</span>
+<span class="fc" id="L38">            return List.copyOf(figures);</span>
+        }
+    }
+
+<span class="fc" id="L42">    private final LayeredDiagramLayoutService layout = new LayeredDiagramLayoutService();</span>
+
+    public Plan plan(DiagramModel diagram, DiagramScene scene) {
+<span class="fc" id="L45">        validate(diagram, scene);</span>
+<span class="fc" id="L46">        Map&lt;String, DiagramNode&gt; nodes =</span>
+<span class="fc" id="L47">                diagram.nodes().stream()</span>
+<span class="fc" id="L48">                        .sorted(Comparator.comparing(DiagramNode::id))</span>
+<span class="fc" id="L49">                        .collect(</span>
+<span class="fc" id="L50">                                Collectors.toMap(</span>
+<span class="pc" id="L51">                                        DiagramNode::id, n -&gt; n, (a, b) -&gt; a, LinkedHashMap::new));</span>
+<span class="fc" id="L52">        List&lt;Panel&gt; panels = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L53">        List&lt;DiagramEdge&gt; current = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L54">        LinkedHashSet&lt;String&gt; ids = new LinkedHashSet&lt;&gt;();</span>
+        for (var edge :
+<span class="fc bfc" id="L56" title="All 2 branches covered.">                diagram.edges().stream().sorted(Comparator.comparing(DiagramEdge::id)).toList()) {</span>
+<span class="fc" id="L57">            var proposed = new LinkedHashSet&lt;&gt;(ids);</span>
+<span class="fc" id="L58">            proposed.add(edge.sourceId());</span>
+<span class="fc" id="L59">            proposed.add(edge.targetId());</span>
+<span class="fc" id="L60">            var proposedEdges = new ArrayList&lt;&gt;(current);</span>
+<span class="fc" id="L61">            proposedEdges.add(edge);</span>
+<span class="fc bfc" id="L62" title="All 4 branches covered.">            if (!current.isEmpty() &amp;&amp; !fits(diagram, nodes, proposed, proposedEdges)) {</span>
+<span class="fc" id="L63">                panels.add(panel(diagram, nodes, ids, current, panels.size() + 1));</span>
+<span class="fc" id="L64">                current = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L65">                ids.clear();</span>
+            }
+<span class="fc" id="L67">            ids.add(edge.sourceId());</span>
+<span class="fc" id="L68">            ids.add(edge.targetId());</span>
+<span class="fc" id="L69">            current.add(edge);</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">            if (!fits(diagram, nodes, ids, current))</span>
+<span class="nc" id="L71">                throw new IllegalArgumentException(</span>
+<span class="nc" id="L72">                        &quot;Word detail panel cannot meet layout bounds: &quot; + edge.id());</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (!current.isEmpty()) panels.add(panel(diagram, nodes, ids, current, panels.size() + 1));</span>
+<span class="fc" id="L75">        Set&lt;String&gt; covered =</span>
+<span class="fc" id="L76">                panels.stream().flatMap(p -&gt; p.nodeIds().stream()).collect(Collectors.toSet());</span>
+<span class="fc" id="L77">        ids = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        for (String id : nodes.keySet()) {</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            if (covered.contains(id)) continue;</span>
+<span class="fc" id="L80">            var proposed = new LinkedHashSet&lt;&gt;(ids);</span>
+<span class="fc" id="L81">            proposed.add(id);</span>
+<span class="fc bfc" id="L82" title="All 4 branches covered.">            if (!ids.isEmpty() &amp;&amp; !fits(diagram, nodes, proposed, List.of())) {</span>
+<span class="fc" id="L83">                panels.add(panel(diagram, nodes, ids, List.of(), panels.size() + 1));</span>
+<span class="fc" id="L84">                ids.clear();</span>
+            }
+<span class="fc" id="L86">            ids.add(id);</span>
+<span class="fc" id="L87">        }</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (!ids.isEmpty()) panels.add(panel(diagram, nodes, ids, List.of(), panels.size() + 1));</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (panels.size() &gt; MAX_PANELS)</span>
+<span class="nc" id="L90">            throw new IllegalArgumentException(</span>
+                    &quot;Word document policy ceiling exceeded: detail panels&quot;);
+<span class="fc" id="L92">        Set&lt;String&gt; actualNodes =</span>
+<span class="fc" id="L93">                panels.stream().flatMap(p -&gt; p.nodeIds().stream()).collect(Collectors.toSet());</span>
+<span class="fc" id="L94">        Set&lt;String&gt; actualEdges =</span>
+<span class="fc" id="L95">                panels.stream().flatMap(p -&gt; p.edgeIds().stream()).collect(Collectors.toSet());</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">        if (!actualNodes.equals(nodes.keySet())</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">                || !actualEdges.equals(</span>
+<span class="fc" id="L98">                        diagram.edges().stream().map(DiagramEdge::id).collect(Collectors.toSet())))</span>
+<span class="nc" id="L99">            throw new IllegalArgumentException(&quot;Incomplete architecture detail coverage&quot;);</span>
+<span class="fc" id="L100">        return new Plan(overview(diagram, scene), panels);</span>
+    }
+
+    /** The identical retained overview can be embedded in a report without planning print pages. */
+    public static Panel overview(DiagramModel diagram, DiagramScene scene) {
+<span class="fc" id="L105">        return new Panel(&quot;architecture-overview&quot;, diagram, scene,</span>
+<span class="fc" id="L106">                diagram.nodes().stream().map(DiagramNode::id).sorted().toList(),</span>
+<span class="fc" id="L107">                diagram.edges().stream().map(DiagramEdge::id).sorted().toList(), true);</span>
+    }
+
+    private boolean fits(
+            DiagramModel source,
+            Map&lt;String, DiagramNode&gt; nodes,
+            Set&lt;String&gt; ids,
+            List&lt;DiagramEdge&gt; edges) {
+<span class="pc bpc" id="L115" title="1 of 4 branches missed.">        if (ids.size() &gt; 12 || edges.size() &gt; 18) return false;</span>
+<span class="fc" id="L116">        DiagramScene scene = layout.layout(subset(source, nodes, ids, edges));</span>
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">        return scene.width() &lt;= MAX_DETAIL_WIDTH &amp;&amp; scene.height() &lt;= MAX_DETAIL_HEIGHT;</span>
+    }
+
+    private Panel panel(
+            DiagramModel source,
+            Map&lt;String, DiagramNode&gt; nodes,
+            Set&lt;String&gt; ids,
+            List&lt;DiagramEdge&gt; edges,
+            int number) {
+<span class="fc" id="L126">        DiagramModel model = subset(source, nodes, ids, edges);</span>
+<span class="fc" id="L127">        DiagramScene scene = layout.layout(model);</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (ids.size() &gt; 12</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">                || edges.size() &gt; 18</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">                || scene.width() &gt; MAX_DETAIL_WIDTH</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">                || scene.height() &gt; MAX_DETAIL_HEIGHT)</span>
+<span class="nc" id="L132">            throw new IllegalArgumentException(&quot;Word detail panel exceeds actual scene bounds&quot;);</span>
+<span class="fc" id="L133">        return new Panel(</span>
+                &quot;architecture-detail-&quot; + number,
+                model,
+                scene,
+<span class="fc" id="L137">                ids.stream().sorted().toList(),</span>
+<span class="fc" id="L138">                edges.stream().map(DiagramEdge::id).toList(),</span>
+                false);
+    }
+
+    private DiagramModel subset(
+            DiagramModel source,
+            Map&lt;String, DiagramNode&gt; nodes,
+            Set&lt;String&gt; ids,
+            List&lt;DiagramEdge&gt; edges) {
+<span class="fc" id="L147">        return new DiagramModel(</span>
+<span class="fc" id="L148">                source.title(),</span>
+<span class="fc" id="L149">                ids.stream().sorted().map(nodes::get).toList(),</span>
+<span class="fc" id="L150">                List.copyOf(edges),</span>
+<span class="fc" id="L151">                source.layout());</span>
+    }
+
+    public static void validate(DiagramModel model, DiagramScene scene) {
+<span class="fc" id="L155">        validateEvidence(model, scene);</span>
+<span class="pc bpc" id="L156" title="1 of 4 branches missed.">        if (model.nodes().size() &gt; MAX_NODES || model.edges().size() &gt; MAX_EDGES)</span>
+<span class="fc" id="L157">            throw new IllegalArgumentException(&quot;Word document policy ceiling exceeded: maximum 500 nodes and 1000 relations&quot;);</span>
+<span class="fc" id="L158">    }</span>
+
+    public static void validateEvidence(DiagramModel model, DiagramScene scene) {
+<span class="fc" id="L161">        com.taxonomy.reporting.api.document.ArchitectureEvidence.validateEvidence(model, scene);</span>
+<span class="fc" id="L162">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

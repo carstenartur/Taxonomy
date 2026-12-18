@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DecisionTreeEvidenceBuilder.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.report</a> &gt; <span class="el_source">DecisionTreeEvidenceBuilder.java</span></div><h1>DecisionTreeEvidenceBuilder.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.report;
+
+import com.taxonomy.dto.AnalysisScoreDetail;
+import com.taxonomy.dto.RequirementNodeAssessment;
+
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport.*;
+import com.taxonomy.reporting.api.document.DecisionTreeOverview;
+import com.taxonomy.reporting.api.document.DecisionTreeOverview.*;
+import com.taxonomy.dto.TaxonomyNodeDto;
+import java.util.*;
+import static com.taxonomy.reporting.api.document.DecisionTreeOverview.bookmark;
+
+/** Derives navigation evidence from the captured taxonomy, before any renderer sees it. */
+public final class DecisionTreeEvidenceBuilder {
+    private DecisionTreeEvidenceBuilder() {}
+
+    /** Include rejected roots and missing alternatives even when they do not create a positive chapter. */
+    public static DecisionTreeOverview fromEvidence(List&lt;TaxonomyNodeDto&gt; tree, Map&lt;String, Double&gt; scores,
+            List&lt;DecisionChapter&gt; chapters, Set&lt;String&gt; roots, boolean german) {
+<span class="nc" id="L20">        return fromEvidence(tree, scores, chapters, roots, german, Map.of(), Map.of(), Map.of(), null);</span>
+    }
+
+    public static DecisionTreeOverview fromEvidence(List&lt;TaxonomyNodeDto&gt; tree, Map&lt;String, Double&gt; scores,
+            List&lt;DecisionChapter&gt; chapters, Set&lt;String&gt; roots, boolean german, Map&lt;String, AnalysisScoreDetail&gt; scoreDetails,
+            Map&lt;String, Finding&gt; findings, Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments, ReviewCounts review) {
+<span class="fc" id="L26">        var chapterByCode = new HashMap&lt;String, DecisionChapter&gt;();</span>
+<span class="fc" id="L27">        chapters.forEach(chapter -&gt; chapterByCode.put(chapter.parentCode(), chapter));</span>
+<span class="fc" id="L28">        var values = new HashMap&lt;&gt;(findings);</span>
+<span class="fc" id="L29">        scoreDetails.forEach((code, detail) -&gt; {</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">            if (unresolvedProduct(detail))</span>
+<span class="fc" id="L31">                values.putIfAbsent(code, new Finding(State.WEIGHT_UNKNOWN, detail.rawScore(), null, null, List.of(), List.of()));</span>
+<span class="fc" id="L32">        });</span>
+<span class="fc" id="L33">        assessments.forEach((code, claims) -&gt; values.compute(code, (key, finding) -&gt;</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">                (finding == null ? new Finding(State.ASSESSED) : finding).withAssessments(claims)));</span>
+<span class="fc" id="L35">        var included = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L36" title="All 4 branches covered.">        for (var root : tree) if (roots.contains(root.getCode())) includeEvidence(root, scores, values, included, true);</span>
+<span class="fc" id="L37">        var rows = new ArrayList&lt;DecisionTreeRow&gt;();</span>
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        for (var root : tree) if (roots.contains(root.getCode()))</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            appendEvidence(root, 0, included, scores, chapterByCode, rows, german, scoreDetails, values, review != null);</span>
+<span class="fc" id="L40">        return new DecisionTreeOverview(rows, List.of(), review);</span>
+    }
+
+    private static boolean includeEvidence(TaxonomyNodeDto node, Map&lt;String, Double&gt; scores,
+            Map&lt;String, Finding&gt; findings, Set&lt;String&gt; included, boolean required) {
+<span class="fc bfc" id="L45" title="All 6 branches covered.">        boolean keep = required || scores.containsKey(node.getCode()) || findings.containsKey(node.getCode());</span>
+<span class="pc bpc" id="L46" title="1 of 4 branches missed.">        for (var child : node.getChildren() == null ? List.&lt;TaxonomyNodeDto&gt;of() : node.getChildren())</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            keep |= includeEvidence(child, scores, findings, included, scores.getOrDefault(node.getCode(), 0d) &gt; 0);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (keep) included.add(node.getCode());</span>
+<span class="fc" id="L49">        return keep;</span>
+    }
+
+    private static void appendEvidence(TaxonomyNodeDto node, int depth, Set&lt;String&gt; included,
+            Map&lt;String, Double&gt; scores, Map&lt;String, DecisionChapter&gt; chapters, List&lt;DecisionTreeRow&gt; rows,
+            boolean german, Map&lt;String, AnalysisScoreDetail&gt; details, Map&lt;String, Finding&gt; findings, boolean candidateReview) {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (!included.contains(node.getCode())) return;</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        var children = node.getChildren() == null ? List.&lt;TaxonomyNodeDto&gt;of() : node.getChildren();</span>
+<span class="fc" id="L57">        var chapter = chapters.get(node.getCode());</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        String title = german ? node.getNameDe() : node.getNameEn();</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">        if (title == null || title.isBlank()) title = node.getNameEn();</span>
+<span class="pc bpc" id="L60" title="2 of 4 branches missed.">        if (title == null || title.isBlank()) title = node.getCode();</span>
+<span class="fc" id="L61">        Double score = scores.get(node.getCode());</span>
+<span class="fc" id="L62">        Finding finding = findings.get(node.getCode());</span>
+<span class="fc" id="L63">        var detail = details.get(node.getCode());</span>
+<span class="fc" id="L64">        Disposition disposition = disposition(score, children.isEmpty());</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (unresolvedProduct(detail)) {</span>
+<span class="fc" id="L66">            finding = finding.withUnknownWeight(detail.rawScore());</span>
+<span class="fc" id="L67">            score = null;</span>
+<span class="fc" id="L68">            disposition = Disposition.NOT_EVALUATED;</span>
+<span class="fc bfc" id="L69" title="All 6 branches covered.">        } else if (score != null &amp;&amp; score &gt; 0 &amp;&amp; !children.isEmpty()</span>
+<span class="fc bfc" id="L70" title="All 4 branches covered.">                &amp;&amp; children.stream().noneMatch(child -&gt; scores.getOrDefault(child.getCode(), 0d) &gt; 0)) {</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            boolean evaluated = children.stream().allMatch(child -&gt; scores.containsKey(child.getCode())</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">                    &amp;&amp; !unresolvedProduct(details.get(child.getCode())));</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            disposition = evaluated ? Disposition.SELECTED_PARENT : Disposition.CHILDREN_OPEN;</span>
+<span class="pc bpc" id="L74" title="1 of 4 branches missed.">            if (finding == null) finding = new Finding(evaluated ? State.STOPPED : State.CHILDREN_OPEN);</span>
+<span class="fc bfc" id="L75" title="All 4 branches covered.">        } else if (candidateReview &amp;&amp; score == null) {</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            if (finding == null) finding = new Finding(State.CONTEXT);</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            disposition = finding.state() == State.CONTEXT ? Disposition.NAVIGATION : Disposition.CANDIDATE_REVIEW;</span>
+        }
+<span class="fc" id="L79">        rows.add(new DecisionTreeRow(depth, node.getCode(), title, score, disposition,</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">                chapter == null ? null : chapter.number(), chapter == null ? null : bookmark(chapter), null, finding));</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for (var child : children) appendEvidence(child, depth + 1, included, scores, chapters, rows, german,</span>
+                details, findings, candidateReview);
+<span class="fc" id="L83">    }</span>
+
+    private static boolean unresolvedProduct(AnalysisScoreDetail detail) {
+<span class="fc bfc" id="L86" title="All 6 branches covered.">        return detail != null &amp;&amp; detail.isProductSuitability() &amp;&amp; detail.parentScore() == null;</span>
+    }
+
+    private static Disposition disposition(Double score, boolean leaf) {
+<span class="fc bfc" id="L90" title="All 4 branches covered.">        return score == null ? Disposition.NOT_EVALUATED : score == 0 ? Disposition.REJECTED</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">                : leaf ? Disposition.LEAF_CANDIDATE : Disposition.CONTINUED;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

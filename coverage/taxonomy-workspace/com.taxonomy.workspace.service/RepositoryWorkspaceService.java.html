@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RepositoryWorkspaceService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.service</a> &gt; <span class="el_source">RepositoryWorkspaceService.java</span></div><h1>RepositoryWorkspaceService.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.service;
+
+import com.taxonomy.workspace.storage.DslGitRepository;
+import com.taxonomy.workspace.storage.DslGitRepositoryFactory;
+import com.taxonomy.workspace.storage.GitHistoryTransfer;
+import com.taxonomy.workspace.model.RepositoryLifecycleState;
+import com.taxonomy.workspace.model.SystemRepository;
+import com.taxonomy.workspace.model.UserWorkspace;
+import com.taxonomy.workspace.model.WorkspaceProvisioningStatus;
+import com.taxonomy.workspace.model.WorkspaceRelationshipType;
+import com.taxonomy.workspace.repository.UserWorkspaceRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/** Creates isolated working copies from an explicitly selected central repository. */
+@Service
+public class RepositoryWorkspaceService {
+
+    private static final String WORKSPACE_BRANCH = &quot;draft&quot;;
+    private static final String TRACKING_BRANCH = &quot;sync-base&quot;;
+
+<span class="fc" id="L27">    private WorkspaceActorAccess actorAccess = WorkspaceActorAccess.unavailable();</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureActorAccess(WorkspaceActorAccess actorAccess) {
+<span class="fc" id="L31">        this.actorAccess = java.util.Objects.requireNonNull(actorAccess);</span>
+<span class="fc" id="L32">    }</span>
+
+    private final UserWorkspaceRepository workspaceRepository;
+    private final SystemRepositoryService systemRepositoryService;
+    private final DslGitRepositoryFactory repositoryFactory;
+    private final RepositoryMembershipService memberships;
+
+    public RepositoryWorkspaceService(
+            UserWorkspaceRepository workspaceRepository,
+            SystemRepositoryService systemRepositoryService,
+            DslGitRepositoryFactory repositoryFactory,
+<span class="fc" id="L43">            RepositoryMembershipService memberships) {</span>
+<span class="fc" id="L44">        this.workspaceRepository = workspaceRepository;</span>
+<span class="fc" id="L45">        this.systemRepositoryService = systemRepositoryService;</span>
+<span class="fc" id="L46">        this.repositoryFactory = repositoryFactory;</span>
+<span class="fc" id="L47">        this.memberships = memberships;</span>
+<span class="fc" id="L48">    }</span>
+
+    public static final class WorkspaceNameConflict extends IllegalStateException {
+<span class="fc" id="L51">        public WorkspaceNameConflict() { super(&quot;This working-copy name is already in use&quot;); }</span>
+    }
+
+    /**
+     * Create and provision a personal working copy from the requested repository and branch.
+     *
+     * &lt;p&gt;This method deliberately has no surrounding Spring transaction. The initial
+     * {@link WorkspaceProvisioningStatus#PROVISIONING} metadata must commit before JGit
+     * allocation starts, and a later {@link WorkspaceProvisioningStatus#FAILED} update must
+     * remain durable even though the caller receives an exception. Each Spring Data
+     * {@code save} operation supplies its own transaction boundary.&lt;/p&gt;
+     *
+     * &lt;p&gt;Persist the captured source checkpoint before copying its Git objects. Start
+     * {@code draft} and {@code sync-base} at that commit even if the source advances.&lt;/p&gt;
+     */
+    public UserWorkspace createWorkingCopy(
+            String username,
+            String sourceRepositoryId,
+            String requestedSourceBranch,
+            String displayName,
+            String description) {
+<span class="fc" id="L72">        String user = requireText(username, &quot;username&quot;);</span>
+<span class="fc" id="L73">        SystemRepository source = systemRepositoryService.getRepository(sourceRepositoryId);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (source.getLifecycleState() != RepositoryLifecycleState.ACTIVE) {</span>
+<span class="fc" id="L75">            throw new IllegalStateException(</span>
+                    &quot;Source repository is not active: &quot; + sourceRepositoryId);
+        }
+
+<span class="pc bpc" id="L79" title="1 of 4 branches missed.">        String sourceBranch = requestedSourceBranch == null || requestedSourceBranch.isBlank()</span>
+<span class="fc" id="L80">                ? source.getDefaultBranch()</span>
+<span class="fc" id="L81">                : requestedSourceBranch.strip();</span>
+<span class="fc" id="L82">        String name = requireText(displayName, &quot;displayName&quot;);</span>
+<span class="fc" id="L83">        requireContribution(source, user);</span>
+<span class="fc" id="L84">        Instant now = Instant.now();</span>
+
+<span class="fc" id="L86">        UserWorkspace workspace = new UserWorkspace();</span>
+<span class="fc" id="L87">        workspace.setWorkspaceId(UUID.randomUUID().toString());</span>
+<span class="fc" id="L88">        workspace.setUsername(user);</span>
+<span class="fc" id="L89">        actorAccess.currentOwnerPrincipal(user).ifPresent(workspace::assignOwnerPrincipal);</span>
+<span class="fc" id="L90">        workspace.setDisplayName(name);</span>
+<span class="fc" id="L91">        workspace.setDescription(description);</span>
+<span class="fc" id="L92">        workspace.setCurrentBranch(WORKSPACE_BRANCH);</span>
+<span class="fc" id="L93">        workspace.setBaseBranch(sourceBranch);</span>
+<span class="fc" id="L94">        workspace.setSourceBranch(sourceBranch);</span>
+<span class="fc" id="L95">        workspace.setSourceRepositoryId(source.getRepositoryId());</span>
+<span class="fc" id="L96">        workspace.setRelationshipType(WorkspaceRelationshipType.WORKING_COPY);</span>
+<span class="fc" id="L97">        workspace.setShared(false);</span>
+<span class="fc" id="L98">        workspace.setDefault(false);</span>
+<span class="fc" id="L99">        workspace.setArchived(false);</span>
+<span class="fc" id="L100">        workspace.setTopologyMode(source.getTopologyMode());</span>
+<span class="fc" id="L101">        workspace.setProvisioningStatus(WorkspaceProvisioningStatus.PROVISIONING);</span>
+<span class="fc" id="L102">        workspace.setSyncTargetBranch(sourceBranch);</span>
+<span class="fc" id="L103">        workspace.setCreatedAt(now);</span>
+<span class="fc" id="L104">        workspace.setLastAccessedAt(now);</span>
+<span class="fc" id="L105">        workspace.setProvisioningSyncBaseBranch(TRACKING_BRANCH);</span>
+<span class="fc" id="L106">        var claim = new WorkspaceProvisioningClaim(workspace);</span>
+<span class="fc" id="L107">        claim.initialize();</span>
+<span class="fc" id="L108">        boolean reservationAttempted = false;</span>
+<span class="fc" id="L109">        boolean workspaceStorageAttempted = false;</span>
+        try {
+<span class="fc" id="L111">            DslGitRepository sourceGit =</span>
+<span class="fc" id="L112">                    repositoryFactory.getCentralRepository(source.getRepositoryId());</span>
+<span class="fc" id="L113">            String sourceCommit = sourceGit.getHeadCommit(sourceBranch);</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">            if (sourceCommit == null) throw new IOException(&quot;Source branch has no commit&quot;);</span>
+<span class="fc" id="L115">            sourceGit.verifySnapshot(sourceCommit);</span>
+<span class="fc" id="L116">            String sourceDsl = sourceGit.getDslAtCommit(sourceCommit, GitHistoryTransfer.MAX_OBJECT_BYTES);</span>
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">            if (sourceDsl == null || sourceDsl.isBlank()) {</span>
+<span class="fc" id="L118">                throw new IllegalStateException(</span>
+                        &quot;Source branch has no architecture content: &quot; + sourceBranch);
+            }
+
+<span class="fc" id="L122">            workspace.setBaseCommit(sourceCommit);</span>
+<span class="fc" id="L123">            reservationAttempted = true;</span>
+<span class="fc" id="L124">            workspaceRepository.save(workspace);</span>
+<span class="fc" id="L125">            workspaceStorageAttempted = true;</span>
+<span class="fc" id="L126">            DslGitRepository workspaceGit = repositoryFactory.openWorkspaceRepository(workspace.getWorkspaceId());</span>
+<span class="fc" id="L127">            GitHistoryTransfer.copyCommitClosure(sourceGit, workspaceGit, sourceCommit, List.of());</span>
+<span class="fc" id="L128">            return claim.apply(workspaceRepository, current -&gt; {</span>
+<span class="fc" id="L129">                systemRepositoryService.readCurrentAuthorization(source.getRepositoryId(),</span>
+<span class="fc" id="L130">                        metadata -&gt; requireContribution(metadata, user));</span>
+<span class="fc" id="L131">                workspaceGit.recordUpstreamForkPoint(source.getRepositoryId(), sourceBranch, sourceCommit, user);</span>
+<span class="fc" id="L132">                workspaceGit.fastForwardIfHeadMatches(WORKSPACE_BRANCH, null, sourceCommit, user,</span>
+                        &quot;Create working copy from &quot; + sourceBranch);
+<span class="fc" id="L134">                WorkspaceProvisioningClaim.adoptIntegrationBase(workspaceGit, TRACKING_BRANCH, sourceCommit);</span>
+<span class="fc" id="L135">                current.setLastFetchedCommit(sourceCommit);</span>
+<span class="fc" id="L136">                current.setLastIntegratedCommit(sourceCommit);</span>
+<span class="fc" id="L137">                WorkspaceProvisioningClaim.markProvisioned(current, sourceCommit);</span>
+<span class="fc" id="L138">            });</span>
+<span class="fc" id="L139">        } catch (IOException | RuntimeException exception) {</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            if (reservationAttempted) {</span>
+                // An insert can commit before its acknowledgement is lost. Only the current
+                // worker may record failure or remove storage after that point.
+<span class="fc" id="L143">                boolean cleanupAllocatedStorage = workspaceStorageAttempted;</span>
+<span class="fc" id="L144">                claim.fail(workspaceRepository, exception, current -&gt; {</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">                    if (cleanupAllocatedStorage) repositoryFactory.deleteWorkspaceRepository(current.getWorkspaceId());</span>
+<span class="fc" id="L146">                });</span>
+<span class="fc" id="L147">            } else {</span>
+<span class="fc" id="L148">                workspace.setProvisioningStatus(WorkspaceProvisioningStatus.FAILED);</span>
+<span class="fc" id="L149">                workspace.setProvisioningError(WorkspaceProvisioningStatus.FAILURE_MESSAGE);</span>
+<span class="fc" id="L150">                workspaceRepository.save(workspace);</span>
+            }
+<span class="fc bfc" id="L152" title="All 6 branches covered.">            if (reservationAttempted &amp;&amp; !workspaceStorageAttempted</span>
+                    &amp;&amp; exception instanceof org.springframework.dao.DataIntegrityViolationException
+<span class="fc" id="L154">                    &amp;&amp; workspaceRepository.findByUsernameAndDisplayName(user, name)</span>
+<span class="pc bpc" id="L155" title="2 of 4 branches missed.">                            .filter(existing -&gt; !existing.getWorkspaceId().equals(workspace.getWorkspaceId())).isPresent()) {</span>
+<span class="fc" id="L156">                throw new WorkspaceNameConflict();</span>
+            }
+<span class="fc bfc" id="L158" title="All 2 branches covered.">            if (exception instanceof org.springframework.web.server.ResponseStatusException conflict) throw conflict;</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            if (exception instanceof AccessDeniedException denied) {</span>
+<span class="fc" id="L160">                throw denied;</span>
+            }
+<span class="fc" id="L162">            throw new IllegalStateException(</span>
+                    &quot;Could not provision working copy from repository &quot; + sourceRepositoryId,
+                    exception);
+        }
+    }
+
+    private void requireContribution(SystemRepository repository, String user) {
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        if (!memberships.canContribute(repository, user)) {</span>
+<span class="fc" id="L170">            throw new AccessDeniedException(&quot;Current source repository CONTRIBUTOR role is required&quot;);</span>
+        }
+<span class="fc" id="L172">    }</span>
+
+    private static String requireText(String value, String field) {
+<span class="fc bfc" id="L175" title="All 4 branches covered.">        if (value == null || value.isBlank()) {</span>
+<span class="fc" id="L176">            throw new IllegalArgumentException(field + &quot; must not be blank&quot;);</span>
+        }
+<span class="fc" id="L178">        return value.strip();</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

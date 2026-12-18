@@ -1,0 +1,456 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureEditorExportController.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.composition.architecture</a> &gt; <span class="el_source">ArchitectureEditorExportController.java</span></div><h1>ArchitectureEditorExportController.java</h1><pre class="source lang-java linenums">package com.taxonomy.composition.architecture;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
+import com.taxonomy.dsl.admbw.AdmbwPreparation;
+import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
+import com.taxonomy.editor.ArchitectureEditorExportPort;
+import com.taxonomy.editor.ArchitectureEditorExportPort.ExportDocument;
+import com.taxonomy.export.ArchitecturePdfRenderer;
+import com.taxonomy.export.CanonicalVisioScene;
+import com.taxonomy.export.VisioPackageBuilder;
+import com.taxonomy.export.SvgDiagramRenderer;
+import com.taxonomy.extension.api.integration.AdmbwQeaExport;
+import com.taxonomy.extension.api.integration.IntegrationConnectorExtension;
+import com.taxonomy.extension.api.plugin.ExtensionCatalog;
+import com.taxonomy.extension.api.plugin.ExtensionUnavailableException;
+import com.taxonomy.model.WorkspaceOverlayScope;
+import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.WorkspaceResolver;
+import jakarta.servlet.http.HttpServletRequest;
+import org.eclipse.jgit.lib.ObjectId;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Spring composition for immutable architecture exports.
+ *
+ * &lt;p&gt;Workspace/editor owns exact document state and the neutral render-ready scene;
+ * this controller owns the cross-boundary HTTP/export orchestration.&lt;/p&gt;
+ */
+@RestController
+@Tag(name = &quot;Architecture editor exports&quot;)
+public final class ArchitectureEditorExportController {
+
+    private final ArchitectureEditorExportPort exports;
+    private final WorkspaceResolver resolver;
+    private final SvgDiagramRenderer svg;
+    private final ArchitecturePdfRenderer pdf;
+    private final ExtensionCatalog catalog;
+    private final VisioPackageBuilder visio;
+
+    public ArchitectureEditorExportController(
+            ArchitectureEditorExportPort exports,
+            WorkspaceResolver resolver,
+            SvgDiagramRenderer svg,
+            ArchitecturePdfRenderer pdf,
+            ExtensionCatalog catalog,
+<span class="fc" id="L69">            VisioPackageBuilder visio) {</span>
+<span class="fc" id="L70">        this.exports = Objects.requireNonNull(exports, &quot;exports&quot;);</span>
+<span class="fc" id="L71">        this.resolver = Objects.requireNonNull(resolver, &quot;resolver&quot;);</span>
+<span class="fc" id="L72">        this.svg = Objects.requireNonNull(svg, &quot;svg&quot;);</span>
+<span class="fc" id="L73">        this.pdf = Objects.requireNonNull(pdf, &quot;pdf&quot;);</span>
+<span class="fc" id="L74">        this.catalog = Objects.requireNonNull(catalog, &quot;catalog&quot;);</span>
+<span class="fc" id="L75">        this.visio = Objects.requireNonNull(visio, &quot;visio&quot;);</span>
+<span class="fc" id="L76">    }</span>
+
+<span class="fc" id="L78">    public record AdmbwAssessment(String repositoryId, String workspaceScopeKey, String branch, String commit,</span>
+                                  AdmbwFffmlvProfile.Report assessment, List&lt;AdmbwFffmlvProfile.Issue&gt; qeaIssues) { }
+
+<span class="fc" id="L81">    public record AdmbwPreflight(String commit, String coverage) { }</span>
+
+    @GetMapping(value = &quot;/api/architecture/editor.admbw.json&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;Prepare ADMBw C1-S1 and R7 from an exact architecture checkpoint&quot;,
+            description = &quot;Exports typed authoring data, structural findings and manual reviews for the public FFFmLV 2.0 and ADMBw 2026.05 subset. Requires a reachable Git checkpoint in the authenticated selected context. Optional viewId scopes C1-S1 only. Native EA delivery and acceptance require separate verification.&quot;)
+    public ResponseEntity&lt;AdmbwAssessment&gt; admbw(
+            @RequestParam String repositoryId,
+            @RequestParam String workspaceScopeKey,
+            @RequestParam String branch,
+            @RequestParam String commit,
+            @RequestParam String projectCode,
+            @RequestParam(required = false) String viewId) throws IOException {
+<span class="fc" id="L93">        var assessment = assessAdmbw(repositoryId, workspaceScopeKey, branch, commit, projectCode, viewId);</span>
+<span class="fc" id="L94">        return ResponseEntity.ok()</span>
+<span class="fc" id="L95">                .cacheControl(CacheControl.noStore())</span>
+<span class="fc" id="L96">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;attachment; filename=admbw-assessment.json&quot;)</span>
+<span class="fc" id="L97">                .header(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;)</span>
+<span class="fc" id="L98">                .body(assessment);</span>
+    }
+
+    @PostMapping(value = &quot;/api/architecture/editor.admbw.qea&quot;,
+            consumes = {AdmbwQeaExport.MEDIA_TYPE, MediaType.APPLICATION_OCTET_STREAM_VALUE})
+    @Operation(summary = &quot;Download a native ADMBw QEA copy&quot;,
+            description = &quot;Requires the Sparx plugin, a structurally checked Git checkpoint in the selected context, and the GUID of a model root in the supplied QEA basis. The output adds C1-S1 and R7 to a private copy for manual review.&quot;,
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @Content(mediaType = AdmbwQeaExport.MEDIA_TYPE, schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))))
+    @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Native QEA copy for manual review&quot;,
+            content = @Content(mediaType = AdmbwQeaExport.MEDIA_TYPE, schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;)))
+    public ResponseEntity&lt;byte[]&gt; admbwQea(
+            @RequestParam String repositoryId,
+            @RequestParam String workspaceScopeKey,
+            @RequestParam String branch,
+            @RequestParam String commit,
+            @RequestParam String projectCode,
+            @RequestParam(required = false) String viewId,
+            @RequestParam String rootPackageGuid,
+            @RequestParam(defaultValue = &quot;false&quot;) boolean requireCompleteCoverage,
+            HttpServletRequest request) throws IOException {
+<span class="fc" id="L119">        return withNativeDelivery(repositoryId, workspaceScopeKey, branch, commit, projectCode, viewId,</span>
+                rootPackageGuid, requireCompleteCoverage, request, (writer, delivery, basis, checked) -&gt; {
+<span class="fc" id="L121">                    var file = writer.exportAdmbw(delivery, rootPackageGuid, basis);</span>
+<span class="fc" id="L122">                    return nativeResponse(checked)</span>
+<span class="fc" id="L123">                            .contentType(MediaType.parseMediaType(file.mediaType()))</span>
+<span class="fc" id="L124">                            .header(HttpHeaders.CONTENT_DISPOSITION,</span>
+<span class="fc" id="L125">                                    ContentDisposition.attachment().filename(file.filename()).build().toString())</span>
+<span class="fc" id="L126">                            .body(file.content());</span>
+                });
+    }
+
+    @PostMapping(value = &quot;/api/architecture/editor.admbw.qea/preflight&quot;,
+            consumes = {AdmbwQeaExport.MEDIA_TYPE, MediaType.APPLICATION_OCTET_STREAM_VALUE},
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;Check native ADMBw delivery against a supplied QEA basis&quot;,
+            description = &quot;Checks the exact authorized checkpoint, reviewed native bindings and the native writer constraints on a disposable private copy. Returns the checked commit and coverage status without downloading or publishing a file. Export repeats the checks against its own supplied basis.&quot;,
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @Content(mediaType = AdmbwQeaExport.MEDIA_TYPE, schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;))))
+    public ResponseEntity&lt;AdmbwPreflight&gt; admbwQeaPreflight(
+            @RequestParam String repositoryId,
+            @RequestParam String workspaceScopeKey,
+            @RequestParam String branch,
+            @RequestParam String commit,
+            @RequestParam String projectCode,
+            @RequestParam(required = false) String viewId,
+            @RequestParam String rootPackageGuid,
+            @RequestParam(defaultValue = &quot;false&quot;) boolean requireCompleteCoverage,
+            HttpServletRequest request) throws IOException {
+<span class="fc" id="L147">        return withNativeDelivery(repositoryId, workspaceScopeKey, branch, commit, projectCode, viewId,</span>
+                rootPackageGuid, requireCompleteCoverage, request, (writer, delivery, basis, checked) -&gt; {
+<span class="fc bfc" id="L149" title="All 2 branches covered.">                    if (!writer.supportsDeliveryPreflight()) throw admbwExporterUnavailable();</span>
+<span class="fc" id="L150">                    writer.preflightAdmbw(delivery, rootPackageGuid, basis);</span>
+<span class="fc" id="L151">                    return nativeResponse(checked).contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L152">                            .body(new AdmbwPreflight(checked.commit(), checked.assessment().coverage().status()));</span>
+                });
+    }
+
+    @FunctionalInterface
+    private interface NativeDeliveryAction&lt;T&gt; {
+        ResponseEntity&lt;T&gt; apply(AdmbwQeaExport writer, AdmbwQeaExport.Delivery delivery,
+                                byte[] basis, AdmbwAssessment checked);
+    }
+
+    private &lt;T&gt; ResponseEntity&lt;T&gt; withNativeDelivery(String repositoryId, String workspaceScopeKey, String branch,
+            String commit, String projectCode, String viewId, String rootPackageGuid, boolean requireCompleteCoverage,
+            HttpServletRequest request,
+            NativeDeliveryAction&lt;T&gt; action) throws IOException {
+<span class="fc" id="L166">        var checked = assessAdmbw(repositoryId, workspaceScopeKey, branch, commit, projectCode, viewId);</span>
+<span class="fc" id="L167">        var report = checked.assessment();</span>
+<span class="fc" id="L168">        var views = List.of(report.capabilityToService(), report.requirementDerivation());</span>
+<span class="fc" id="L169">        var issues = views.stream().flatMap(view -&gt; view.issues().stream())</span>
+<span class="fc" id="L170">                .map(AdmbwFffmlvProfile.Issue::code).distinct().toList();</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (!issues.isEmpty()) throw new CommandProblem(&quot;ADMBW_CHANGES_REQUIRED&quot;, &quot;commit&quot;,</span>
+                &quot;Resolve the structural findings from the ADMBw assessment before creating a QEA copy&quot;, issues);
+
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">        if (report.architectureBriefProblem() != null)</span>
+<span class="nc" id="L175">            throw new CommandProblem(&quot;ADMBW_QEA_BRIEF_UNREADABLE&quot;, &quot;commit&quot;, &quot;Resolve the architecture brief before native delivery&quot;,</span>
+<span class="nc" id="L176">                    List.of(report.architectureBriefProblem()));</span>
+
+<span class="fc bfc" id="L178" title="All 6 branches covered.">        if ((requireCompleteCoverage || report.requireCompleteCoverage()) &amp;&amp; !report.coverage().allSourceObjectsRepresented())</span>
+<span class="fc" id="L179">            throw new CommandProblem(&quot;ADMBW_QEA_INCOMPLETE_COVERAGE&quot;, &quot;requireCompleteCoverage&quot;,</span>
+                    &quot;Whole-checkpoint delivery requires every source object to be represented in C1-S1 or R7&quot;,
+<span class="fc" id="L181">                    report.coverage().omissions().stream().map(omission -&gt; omission.ref() + &quot; · &quot; + omission.reason()).toList());</span>
+
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        if (!checked.qeaIssues().isEmpty()) throw new CommandProblem(&quot;ADMBW_QEA_PART_OWNER&quot;, &quot;commit&quot;,</span>
+                &quot;Bind each R7 ResourceRole to an existing owned EA Part before native delivery&quot;,
+<span class="fc" id="L185">                checked.qeaIssues().stream().map(AdmbwFffmlvProfile.Issue::object).toList());</span>
+
+<span class="fc" id="L187">        try (var lease = catalog.acquire(AdmbwQeaExport.KEY, IntegrationConnectorExtension.class)) {</span>
+<span class="pc bpc" id="L188" title="1 of 4 branches missed.">            if (!(lease.extension() instanceof AdmbwQeaExport writer) || !writer.supportsCoverageNotes())</span>
+<span class="fc" id="L189">                throw admbwExporterUnavailable();</span>
+<span class="fc" id="L190">            var nativeViews = views.stream().map(ArchitectureEditorExportController::nativeView).toList();</span>
+<span class="fc" id="L191">            String coverageNotes = report.coverage().notes();</span>
+<span class="pc bpc" id="L192" title="1 of 2 branches missed.">            if (!writer.supportsCatalogueOrigins()) {</span>
+                // Older writers can still preserve citations in their existing delivery Notes.
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                for (var nativeView : nativeViews) coverageNotes += nativeView.catalogueNotes();</span>
+            }
+<span class="pc bpc" id="L196" title="1 of 2 branches missed.">            if (!writer.supportsGlossary()) {</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                for (var nativeView : nativeViews) coverageNotes += nativeView.glossaryNotes();</span>
+            }
+<span class="fc" id="L199">            var delivery = new AdmbwQeaExport.Delivery(report.projectCode(), checked.commit(), nativeViews, coverageNotes);</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">            if (!writer.supportsAssessedRequirementTags() &amp;&amp; report.requirementDerivation().elements().stream()</span>
+<span class="fc bfc" id="L201" title="All 4 branches covered.">                    .anyMatch(element -&gt; !element.assessedTags().isEmpty())) throw admbwExporterUnavailable();</span>
+<span class="fc" id="L202">            byte[] bytes = readQeaBasis(request);</span>
+<span class="fc" id="L203">            var checkpoint = exports.readCheckpoint(readContext(repositoryId, workspaceScopeKey, branch), commit);</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">            if (AdmbwPreparation.requiresBasisInspection(checkpoint.dsl(), report)) {</span>
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">                if (!writer.supportsBasisInspection()) throw admbwExporterUnavailable();</span>
+<span class="fc" id="L206">                var basis = writer.inspectAdmbwBasis(bytes);</span>
+<span class="pc" id="L207">                AdmbwPreparation.validateDeliveryBasis(checkpoint.dsl(), report, rootPackageGuid,</span>
+<span class="fc" id="L208">                        new AdmbwPreparation.Basis(basis.sha256(), basis.projectGuid(), basis.references().stream()</span>
+<span class="pc" id="L209">                                .map(ref -&gt; new AdmbwPreparation.Reference(ref.guid(), ref.stereotype(), ref.name(), ref.notes(),</span>
+<span class="pc" id="L210">                                        ref.packagePath(), ref.rootGuid(), ref.ownerGuid())).toList()));</span>
+            }
+<span class="fc" id="L212">            return action.apply(writer, delivery, bytes, checked);</span>
+<span class="fc" id="L213">        } catch (ExtensionUnavailableException unavailable) {</span>
+<span class="fc" id="L214">            throw admbwExporterUnavailable();</span>
+        }
+    }
+
+    private static ResponseEntity.BodyBuilder nativeResponse(AdmbwAssessment checked) {
+<span class="fc" id="L219">        return ResponseEntity.ok()</span>
+<span class="fc" id="L220">                .cacheControl(CacheControl.noStore())</span>
+<span class="fc" id="L221">                .header(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;)</span>
+<span class="fc" id="L222">                .header(&quot;X-Taxonomy-Source&quot;, &quot;GIT_CHECKPOINT&quot;)</span>
+<span class="fc" id="L223">                .header(&quot;X-Taxonomy-Commit&quot;, checked.commit())</span>
+<span class="fc" id="L224">                .header(&quot;X-Taxonomy-Delivery-Coverage&quot;, checked.assessment().coverage().status());</span>
+    }
+
+    private AdmbwAssessment assessAdmbw(String repositoryId, String workspaceScopeKey, String branch,
+                                        String commit, String projectCode, String viewId) throws IOException {
+<span class="fc" id="L229">        var context = readContext(repositoryId, workspaceScopeKey, branch);</span>
+<span class="fc" id="L230">        var checkpoint = exports.readCheckpoint(context, commit);</span>
+<span class="fc" id="L231">        var assessment = new AdmbwFffmlvProfile().assess(checkpoint.dsl(), projectCode, viewId);</span>
+<span class="fc" id="L232">        return new AdmbwAssessment(repositoryId, workspaceScopeKey, branch, checkpoint.commit(), assessment, qeaIssues(assessment));</span>
+    }
+
+    static List&lt;AdmbwFffmlvProfile.Issue&gt; qeaIssues(AdmbwFffmlvProfile.Report assessment) {
+<span class="fc" id="L236">        return assessment.requirementDerivation().elements().stream()</span>
+<span class="pc bpc" id="L237" title="1 of 4 branches missed.">                .filter(e -&gt; e.stereotype().equals(&quot;ResourceRole&quot;) &amp;&amp; e.catalogueGuid() == null)</span>
+<span class="fc" id="L238">                .map(e -&gt; new AdmbwFffmlvProfile.Issue(&quot;ADMBW_QEA_PART_OWNER&quot;, e.ref(),</span>
+                        &quot;Bind this ResourceRole to an existing owned EA Part before native delivery.&quot;))
+<span class="fc" id="L240">                .toList();</span>
+    }
+
+    private static AdmbwQeaExport.View nativeView(AdmbwFffmlvProfile.View view) {
+<span class="fc" id="L244">        return new AdmbwQeaExport.View(view.viewpoint(), view.name(), view.packagePath(),</span>
+<span class="fc" id="L245">                view.elements().stream().map(e -&gt; new AdmbwQeaExport.Element(e.ref(), e.stereotype(), e.name(), e.notes(),</span>
+<span class="fc" id="L246">                        e.catalogueGuid(), e.requirementVersion(), e.requirementContentHash(), e.assessedTags(),</span>
+<span class="pc bpc" id="L247" title="1 of 2 branches missed.">                        e.catalogueReference(), e.catalogueOrigin() == null ? null : new AdmbwQeaExport.CatalogueOrigin(</span>
+<span class="pc" id="L248">                                e.catalogueOrigin().source(), e.catalogueOrigin().reference(), e.catalogueOrigin().edition()),</span>
+<span class="fc" id="L249">                        com.taxonomy.export.CatalogueGlossaryProperties.from(com.taxonomy.export.CatalogueTermJson.read(e.catalogueTermJson())))).toList(),</span>
+<span class="fc" id="L250">                view.connectors().stream().map(c -&gt; new AdmbwQeaExport.Connector(c.stereotype(), c.client(), c.supplier())).toList());</span>
+    }
+
+    private static byte[] readQeaBasis(HttpServletRequest request) {
+<span class="fc" id="L254">        int maxBytes = AdmbwQeaExport.MAX_BASIS_BYTES;</span>
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">        if (request.getContentLengthLong() &lt;= maxBytes) {</span>
+            try {
+<span class="fc" id="L257">                byte[] bytes = request.getInputStream().readNBytes(maxBytes + 1);</span>
+<span class="pc bpc" id="L258" title="2 of 4 branches missed.">                if (bytes.length &gt; 0 &amp;&amp; bytes.length &lt;= maxBytes) return bytes;</span>
+<span class="nc" id="L259">            } catch (IOException interrupted) {</span>
+<span class="nc" id="L260">                throw new CommandProblem(&quot;ADMBW_QEA_BASIS&quot;, &quot;basis&quot;, &quot;The QEA upload could not be read completely&quot;, List.of());</span>
+<span class="nc" id="L261">            }</span>
+        }
+<span class="nc" id="L263">        throw new CommandProblem(&quot;ADMBW_QEA_BASIS&quot;, &quot;basis&quot;, &quot;Supply a QEA file of up to 32 MiB&quot;, List.of());</span>
+    }
+
+    private static CommandProblem admbwExporterUnavailable() {
+<span class="fc" id="L267">        return new CommandProblem(&quot;ADMBW_QEA_UNAVAILABLE&quot;, &quot;basis&quot;, &quot;Install or update the Sparx plugin to enable native ADMBw export&quot;, List.of());</span>
+    }
+
+    @GetMapping(value = &quot;/api/architecture/editor.svg&quot;, produces = &quot;image/svg+xml&quot;)
+    @Operation(summary = &quot;Export an exact architecture revision as SVG&quot;,
+            description = &quot;Requires an exact commit or semantic revision plus repositoryId, workspaceScopeKey and branch matching the authenticated selected context. Exports the full stored scene, not the viewport. Returns a no-store SVG attachment with source, layout and ETag headers; does not change the editor.&quot;)
+    @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Operation completed&quot;)
+    public ResponseEntity&lt;String&gt; svg(
+            @Parameter(description = &quot;Repository identity; must match the authenticated selected context&quot;) @RequestParam String repositoryId,
+            @Parameter(description = &quot;Workspace overlay scope key for the selected authenticated workspace&quot;) @RequestParam String workspaceScopeKey,
+            @Parameter(description = &quot;Exact branch of the selected authenticated repository context&quot;) @RequestParam String branch,
+            @Parameter(description = &quot;Exact retained architecture Git commit; required when no semantic revision is supplied&quot;) @RequestParam(required = false) String commit,
+            @Parameter(description = &quot;Exact retained revision number or commit, as required by this endpoint&quot;) @RequestParam(required = false) Long revision,
+            @Parameter(description = &quot;Server layout: stable (default) or reduce-crossings&quot;) @RequestParam(required = false) String layout,
+            @Parameter(description = &quot;Optional retained workspace revision supplying optimized ordering&quot;) @RequestParam(required = false) Long layoutRevision,
+            @Parameter(description = &quot;Optional canonical architecture view identity&quot;) @RequestParam(required = false) String viewId) throws IOException {
+<span class="fc" id="L283">        var document = readExport(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId);</span>
+<span class="fc" id="L284">        return documentResponse(document)</span>
+<span class="fc" id="L285">                .header(&quot;X-Taxonomy-Layout-Source&quot;, document.layoutMode())</span>
+<span class="fc" id="L286">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;attachment; filename=architecture.svg&quot;)</span>
+<span class="fc" id="L287">                .body(svg.renderCanonical(document.scene(), provenance(document), document.evidence(), LocaleContextHolder.getLocale()));</span>
+    }
+
+    @GetMapping(value = &quot;/api/architecture/editor.pdf&quot;, produces = &quot;application/pdf&quot;)
+    @Operation(summary = &quot;Export an exact architecture revision as PDF&quot;,
+            description = &quot;Requires an exact commit or semantic revision and the authenticated repository/workspace/branch context. Renders the immutable scene with provenance as a PDF attachment; neither the current model nor editor selection is changed.&quot;)
+    @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Operation completed&quot;)
+    public ResponseEntity&lt;byte[]&gt; pdf(
+            @Parameter(description = &quot;Repository identity; must match the authenticated selected context&quot;) @RequestParam String repositoryId,
+            @Parameter(description = &quot;Workspace overlay scope key for the selected authenticated workspace&quot;) @RequestParam String workspaceScopeKey,
+            @Parameter(description = &quot;Exact branch of the selected authenticated repository context&quot;) @RequestParam String branch,
+            @Parameter(description = &quot;Exact retained architecture Git commit; required when no semantic revision is supplied&quot;) @RequestParam(required = false) String commit,
+            @Parameter(description = &quot;Exact retained revision number or commit, as required by this endpoint&quot;) @RequestParam(required = false) Long revision,
+            @Parameter(description = &quot;Server layout: stable (default) or reduce-crossings&quot;) @RequestParam(required = false) String layout,
+            @Parameter(description = &quot;Optional retained workspace revision supplying optimized ordering&quot;) @RequestParam(required = false) Long layoutRevision,
+            @Parameter(description = &quot;Optional canonical architecture view identity&quot;) @RequestParam(required = false) String viewId,
+            @Parameter(hidden = true) java.security.Principal principal) throws IOException {
+<span class="fc" id="L304">        var document = readExport(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId);</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        var account = principal == null ? null : principal.getName();</span>
+<span class="fc" id="L306">        return documentResponse(document)</span>
+<span class="fc" id="L307">                .header(&quot;X-Taxonomy-Layout-Source&quot;, document.layoutMode())</span>
+<span class="fc" id="L308">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;attachment; filename=architecture.pdf&quot;)</span>
+<span class="fc" id="L309">                .body(pdf.renderCanonical(document.scene(), provenance(document), document.evidence(), LocaleContextHolder.getLocale(),</span>
+<span class="pc bpc" id="L310" title="1 of 4 branches missed.">                        ArchitecturePdfRenderer.DocumentSource.working(account == null || account.isBlank() ? null : account.strip())));</span>
+    }
+
+    @GetMapping(value = &quot;/api/architecture/editor.vsdx&quot;, produces = &quot;application/vnd.ms-visio.drawing&quot;)
+    @Operation(summary = &quot;Export an exact architecture view as editable Visio shapes and connectors&quot;,
+            description = &quot;Uses the selected authenticated repository, workspace, branch and exact commit or revision. An optional viewId restricts the drawing to its saved members.&quot;)
+    @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Editable drawing of the retained scene&quot;,
+            content = @Content(mediaType = &quot;application/vnd.ms-visio.drawing&quot;, schema = @Schema(type = &quot;string&quot;, format = &quot;binary&quot;)))
+    public ResponseEntity&lt;byte[]&gt; vsdx(
+            @RequestParam String repositoryId, @RequestParam String workspaceScopeKey, @RequestParam String branch,
+            @RequestParam(required = false) String commit, @RequestParam(required = false) Long revision,
+            @RequestParam(required = false) String layout, @RequestParam(required = false) Long layoutRevision,
+            @RequestParam(required = false) String viewId) throws IOException {
+<span class="fc" id="L323">        var document = readExport(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId);</span>
+<span class="fc" id="L324">        var source = new CanonicalVisioScene.Source(document.repositoryId(), document.workspaceScopeKey(), document.branch(),</span>
+<span class="fc" id="L325">                document.commit(), document.source(), document.revision(), document.layoutMode(), layoutRevision);</span>
+<span class="fc" id="L326">        return documentResponse(document)</span>
+<span class="fc" id="L327">                .header(&quot;X-Taxonomy-Layout-Source&quot;, document.layoutMode())</span>
+<span class="fc" id="L328">                .header(HttpHeaders.CONTENT_DISPOSITION, &quot;attachment; filename=architecture.vsdx&quot;)</span>
+<span class="fc" id="L329">                .body(CanonicalVisioScene.render(visio, document.scene(), document.evidence(), source, LocaleContextHolder.getLocale()));</span>
+    }
+
+    private ExportDocument readExport(String repositoryId, String workspaceScopeKey, String branch, String commit,
+                                     Long revision, String layout, Long layoutRevision, String viewId) throws IOException {
+<span class="fc" id="L334">        var strategy = com.taxonomy.diagram.DiagramLayout.Strategy.fromId(layout);</span>
+<span class="fc" id="L335">        requireExactSelection(commit, revision);</span>
+<span class="fc" id="L336">        var context = readContext(repositoryId, workspaceScopeKey, branch);</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        return viewId == null ? exports.read(context, commit, revision, strategy, layoutRevision)</span>
+<span class="fc" id="L338">                : exports.read(context, commit, revision, strategy, layoutRevision, viewId);</span>
+    }
+
+    private static String provenance(ExportDocument document) {
+<span class="fc" id="L342">        boolean german = &quot;de&quot;.equals(LocaleContextHolder.getLocale().getLanguage());</span>
+<span class="fc bfc" id="L343" title="All 2 branches covered.">        String selected = &quot;GIT_CHECKPOINT&quot;.equals(document.source()) ? &quot;Checkpoint &quot; + document.commit()</span>
+<span class="pc bpc" id="L344" title="1 of 4 branches missed.">                : &quot;Revision &quot; + document.revision() + (document.commit() == null || document.commit().isBlank()</span>
+<span class="pc bpc" id="L345" title="1 of 2 branches missed.">                        ? (german ? &quot; (ohne Checkpoint)&quot; : &quot; (uncheckpointed)&quot;)</span>
+<span class="fc" id="L346">                        : &quot; / checkpoint &quot; + document.commit());</span>
+<span class="fc" id="L347">        return document.repositoryId() + &quot; / &quot; + document.workspaceScopeKey() + &quot; / &quot; + document.branch() + &quot;\n&quot; + selected;</span>
+    }
+
+    public ResponseEntity&lt;String&gt; svg(String repositoryId, String workspaceScopeKey, String branch,
+            String commit, Long revision, String layout, Long layoutRevision) throws IOException {
+<span class="fc" id="L352">        return svg(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, null);</span>
+    }
+
+    public ResponseEntity&lt;byte[]&gt; pdf(String repositoryId, String workspaceScopeKey, String branch,
+            String commit, Long revision, String layout, Long layoutRevision, String viewId) throws IOException {
+<span class="fc" id="L357">        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L358" title="All 4 branches missed.">        java.security.Principal principal = auth != null &amp;&amp; auth.isAuthenticated()</span>
+<span class="pc bpc" id="L359" title="1 of 2 branches missed.">                &amp;&amp; !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) ? auth : null;</span>
+<span class="fc" id="L360">        return pdf(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId, principal);</span>
+    }
+
+    public ResponseEntity&lt;byte[]&gt; pdf(String repositoryId, String workspaceScopeKey, String branch,
+            String commit, Long revision, String layout, Long layoutRevision) throws IOException {
+<span class="fc" id="L365">        return pdf(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, null);</span>
+    }
+
+    public ResponseEntity&lt;String&gt; svg(String repositoryId, String workspaceScopeKey, String branch,
+            String commit, Long revision) throws IOException {
+<span class="fc" id="L370">        return svg(repositoryId, workspaceScopeKey, branch, commit, revision, null, null);</span>
+    }
+
+    public ResponseEntity&lt;byte[]&gt; pdf(String repositoryId, String workspaceScopeKey, String branch,
+            String commit, Long revision) throws IOException {
+<span class="fc" id="L375">        return pdf(repositoryId, workspaceScopeKey, branch, commit, revision, null, null);</span>
+    }
+
+    private RepositoryContext readContext(
+            String repositoryId,
+            String workspaceScopeKey,
+            String branch) {
+<span class="fc" id="L382">        RepositoryContext context = resolver.resolveCurrentRepositoryContext();</span>
+<span class="fc" id="L383">        String selectedScope = WorkspaceOverlayScope.keyFor(context.workspaceId());</span>
+<span class="pc bpc" id="L384" title="1 of 2 branches missed.">        if (!context.repositoryId().equals(repositoryId)</span>
+<span class="fc bfc" id="L385" title="All 2 branches covered.">                || !selectedScope.equals(workspaceScopeKey)</span>
+<span class="fc bfc" id="L386" title="All 2 branches covered.">                || !context.branch().equals(branch)) {</span>
+<span class="fc" id="L387">            throw new CommandProblem(</span>
+                    &quot;NOT_FOUND&quot;,
+                    &quot;context&quot;,
+                    &quot;This exact context is not selected or accessible&quot;,
+<span class="fc" id="L391">                    List.of());</span>
+        }
+<span class="fc" id="L393">        return context;</span>
+    }
+
+    private static void requireExactSelection(String commit, Long revision) {
+<span class="fc bfc" id="L397" title="All 4 branches covered.">        if (commit == null &amp;&amp; revision == null) {</span>
+<span class="fc" id="L398">            throw new IllegalArgumentException(</span>
+                    &quot;An exact revision or version is required for export&quot;);
+        }
+<span class="fc" id="L401">    }</span>
+
+    private static ResponseEntity.BodyBuilder documentResponse(ExportDocument document) {
+<span class="fc bfc" id="L404" title="All 2 branches covered.">        if (&quot;GIT_CHECKPOINT&quot;.equals(document.source())) {</span>
+<span class="fc" id="L405">            return ResponseEntity.ok()</span>
+<span class="fc" id="L406">                    .header(HttpHeaders.CACHE_CONTROL, &quot;no-store&quot;)</span>
+<span class="fc" id="L407">                    .eTag(commitEtag(document.commit()))</span>
+<span class="fc" id="L408">                    .header(&quot;X-Taxonomy-Source&quot;, document.source());</span>
+        }
+<span class="fc" id="L410">        return ResponseEntity.ok()</span>
+<span class="fc" id="L411">                .header(HttpHeaders.CACHE_CONTROL, &quot;no-store&quot;)</span>
+<span class="fc" id="L412">                .header(HttpHeaders.ETAG, revisionEtag(document.revision()))</span>
+<span class="fc" id="L413">                .header(&quot;X-Taxonomy-Semantic-Revision&quot;, Long.toString(document.revision()))</span>
+<span class="fc" id="L414">                .header(&quot;X-Taxonomy-Source&quot;, document.source());</span>
+    }
+
+    private static String revisionEtag(long revision) {
+<span class="fc" id="L418">        return &quot;\&quot;workspace-revision-&quot; + revision + &quot;\&quot;&quot;;</span>
+    }
+
+    private static String commitEtag(String commitId) {
+<span class="fc" id="L422">        return '&quot;' + ObjectId.fromString(commitId).name() + '&quot;';</span>
+    }
+
+    @ExceptionHandler(CommandProblem.class)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; problem(CommandProblem error) {
+<span class="pc bpc" id="L427" title="2 of 5 branches missed.">        int status = switch (error.code()) {</span>
+<span class="fc" id="L428">            case &quot;NOT_FOUND&quot; -&gt; 404;</span>
+<span class="nc" id="L429">            case &quot;READ_ONLY&quot; -&gt; 403;</span>
+<span class="fc" id="L430">            case &quot;ADMBW_QEA_UNAVAILABLE&quot; -&gt; 503;</span>
+            case &quot;CONTEXT_CHANGED&quot;, &quot;UNDO_CONFLICT&quot;, &quot;ALREADY_INVERTED&quot;, &quot;COMMAND_ID_REUSED&quot;,
+<span class="nc" id="L432">                    &quot;DEPENDENCIES_EXIST&quot;, &quot;CHECKPOINT_PENDING&quot;, &quot;CHECKPOINT_CONFLICT&quot;, &quot;VERSION_CHANGED&quot; -&gt; 409;</span>
+<span class="fc" id="L433">            default -&gt; 422;</span>
+        };
+<span class="fc" id="L435">        return ResponseEntity.status(status).body(Map.of(</span>
+<span class="fc" id="L436">                &quot;code&quot;, error.code(),</span>
+<span class="fc" id="L437">                &quot;field&quot;, error.field(),</span>
+<span class="fc" id="L438">                &quot;detail&quot;, error.getMessage(),</span>
+<span class="fc" id="L439">                &quot;dependencies&quot;, error.dependencies()));</span>
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; invalid(IllegalArgumentException error) {
+<span class="fc" id="L444">        return ResponseEntity.badRequest().body(Map.of(</span>
+                &quot;code&quot;, &quot;INVALID_COMMAND&quot;,
+<span class="pc bpc" id="L446" title="1 of 2 branches missed.">                &quot;detail&quot;, error.getMessage() == null ? &quot;Invalid command&quot; : error.getMessage()));</span>
+    }
+
+    @ExceptionHandler(IOException.class)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; unavailable() {
+<span class="nc" id="L451">        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(</span>
+                &quot;code&quot;, &quot;GIT_UNAVAILABLE&quot;,
+                &quot;detail&quot;, &quot;Git storage is unavailable; refresh before retrying the same command identity&quot;));
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

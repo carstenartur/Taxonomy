@@ -1,0 +1,690 @@
+{
+  "schemaVersion": 1,
+  "shard": "spring-context-b",
+  "commit": "31943330e08075825b12e6bb28097fb4c17e418d",
+  "sourceTree": "08c8cb6365ddd67885c138e58202a67783b481d1",
+  "buildId": "50354966134.1.spring-context-b",
+  "reports": [
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ArchiMateDiagramTests.xml",
+      "className": "com.taxonomy.ArchiMateDiagramTests",
+      "sha256": "a435e3a35b90b4fef0532207da56e0a5e0e3023183d5ec3150d62b084eaf78b9",
+      "tests": 49,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ArchitectureAnalysisTests.xml",
+      "className": "com.taxonomy.ArchitectureAnalysisTests",
+      "sha256": "00dba82d19b0c159dd24961a9cba17bb8b42f1f68bdce56266b6f70ea0127f4a",
+      "tests": 37,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ArchitectureIntelligenceTests.xml",
+      "className": "com.taxonomy.ArchitectureIntelligenceTests",
+      "sha256": "93b69270331a03016ed9045b7f71d229c5231c2459ac3ae905e75116d8bda5cf",
+      "tests": 18,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ArchitectureReportTests.xml",
+      "className": "com.taxonomy.ArchitectureReportTests",
+      "sha256": "6a6e2aade42191818272bbf68ae2ed3a851901ef17a391785dbb599583c6863a",
+      "tests": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.PrimaryProposalFixtureTest.xml",
+      "className": "com.taxonomy.PrimaryProposalFixtureTest",
+      "sha256": "863f28242a2ae68e139699ed71e25d9c60b912aa589315a3b58a27237fee810d",
+      "tests": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ProductionHardeningTests.xml",
+      "className": "com.taxonomy.ProductionHardeningTests",
+      "sha256": "790280b962352c2fe0ad92c716eb19f12ab1a79e79d291e8eb1bc0ac10d3e9a3",
+      "tests": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ReadmeShowcaseTest.xml",
+      "className": "com.taxonomy.ReadmeShowcaseTest",
+      "sha256": "8cf49ea84e57f787949ffeb9f9de8feade7ea7335ae1a0f49312e16076534b4a",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.RelationQualityTests.xml",
+      "className": "com.taxonomy.RelationQualityTests",
+      "sha256": "97688c50e8f1a66ef0197521af09318efdb072c01bf0e173404ce0c372ba0e77",
+      "tests": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.RequirementCoverageTests.xml",
+      "className": "com.taxonomy.RequirementCoverageTests",
+      "sha256": "38335417f634346f77dd425ba0bb4fed81fc5d4a19564fac69be5b29fb72d536",
+      "tests": 13,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.SavedAnalysisServiceTest.xml",
+      "className": "com.taxonomy.SavedAnalysisServiceTest",
+      "sha256": "1d1f4129d0d9d82b6db70f7f1f8772bfa7517be9a16158c672ec331cf2d6a218",
+      "tests": 29,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.SavedGraphHttpFixtureTest.xml",
+      "className": "com.taxonomy.SavedGraphHttpFixtureTest",
+      "sha256": "43d171bc8c226873a1814dc3d68e14d8303f3aa479b8b1e0e60a90765630bfb9",
+      "tests": 10,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.SecurityImprovementTests.xml",
+      "className": "com.taxonomy.SecurityImprovementTests",
+      "sha256": "9f3569a842eabe41f0ae80143d361e63b236f988a5127645fc9949c5bd42937f",
+      "tests": 16,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.SecurityTests.xml",
+      "className": "com.taxonomy.SecurityTests",
+      "sha256": "a3380eb345d878db39be63a7e55ab7c81edd04c8c8a172cace8fdd0c282b5478",
+      "tests": 29,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.TaxonomyApplicationTests.xml",
+      "className": "com.taxonomy.TaxonomyApplicationTests",
+      "sha256": "a8a983fc79845892eda7af789e6e245c03649ccc084118d03d51e321b392a2da",
+      "tests": 38,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.TaxonomyCsvFallbackTests.xml",
+      "className": "com.taxonomy.TaxonomyCsvFallbackTests",
+      "sha256": "2552d5433e90d208d7b2d8c745dfcf2e2a211831423864c8fd0e82026feb485e",
+      "tests": 5,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.TaxonomyFingerprintProjectionTests.xml",
+      "className": "com.taxonomy.TaxonomyFingerprintProjectionTests",
+      "sha256": "fd04b077fb50dccf11c73ca7eb5b9fda272d0d6bef5ce0b39d6f2435ae39475f",
+      "tests": 9,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.WorkspaceRelationIsolationTests.xml",
+      "className": "com.taxonomy.WorkspaceRelationIsolationTests",
+      "sha256": "0f448c9eb20108aa1517505460381d505fe873f3c753d0cd0c7ec23ea0841828",
+      "tests": 5,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.analysis.controller.AnalysisResultJsonTest.xml",
+      "className": "com.taxonomy.analysis.controller.AnalysisResultJsonTest",
+      "sha256": "b4f7da7dc8d92c8c14c064c0dc9aaace8e381ac599698e58e41edeb5652c3bfc",
+      "tests": 6,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.analysis.session.AnalysisWorkingDraftMvcContractTest.xml",
+      "className": "com.taxonomy.analysis.session.AnalysisWorkingDraftMvcContractTest",
+      "sha256": "62e58799544ea1ecb4d1694a3e4d7151375012f60c2b6da6f1160dc2a018164b",
+      "tests": 14,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.composition.architecture.ArchitectureLifecycleServiceTest.xml",
+      "className": "com.taxonomy.composition.architecture.ArchitectureLifecycleServiceTest",
+      "sha256": "1599de91f5529bd0b3b4cd7704b50fe29edc09f089055cc22489afb996ceece8",
+      "tests": 12,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.composition.architecture.ArchitecturePortfolioReconciliationTest.xml",
+      "className": "com.taxonomy.composition.architecture.ArchitecturePortfolioReconciliationTest",
+      "sha256": "e47455277f3b6d136d60097b91aa99e17e83dfddfad3422581fe07cb5c096a72",
+      "tests": 6,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.composition.plugins.PluginAdministrationSecurityTest.xml",
+      "className": "com.taxonomy.composition.plugins.PluginAdministrationSecurityTest",
+      "sha256": "1afdc0997f8464bdf252746804bde986ff68be8d6cc9a31c11e254f3e14ea930",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.composition.report.CurrentDecisionReportSourceHttpTest.xml",
+      "className": "com.taxonomy.composition.report.CurrentDecisionReportSourceHttpTest",
+      "sha256": "8e3606e416de67a091597cbd52b3b94e715e9186de72d13ece67141481702ff4",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.dsl.DslApiControllerTest.xml",
+      "className": "com.taxonomy.dsl.DslApiControllerTest",
+      "sha256": "c1d29f1b359f186d3266344c527ea149014268557f5e98949a0dd24648f41b58",
+      "tests": 53,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.dsl.HypothesisServiceTest.xml",
+      "className": "com.taxonomy.dsl.HypothesisServiceTest",
+      "sha256": "9578a19f795b3cf465178683b329916d1e25e22feeae09329b19b8125778f3c8",
+      "tests": 16,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.interop.publication.IntegrationPublicationFlowTest.xml",
+      "className": "com.taxonomy.interop.publication.IntegrationPublicationFlowTest",
+      "sha256": "74fce83cfa55f1c37fc667ddc3c63e160e23add78857a3f142ea508cf8762bdf",
+      "tests": 9,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.AnalysisArtifactTenantIsolationTest.xml",
+      "className": "com.taxonomy.portfolio.AnalysisArtifactTenantIsolationTest",
+      "sha256": "5a100ea3876c00e2358fcaa3d9c838829d1c0c314041ebcdef2d56530a7987ef",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.PortfolioAnalysisRecoveryAggregateStateTest.xml",
+      "className": "com.taxonomy.portfolio.PortfolioAnalysisRecoveryAggregateStateTest",
+      "sha256": "30a9a99de492066b73d27bc5b03893960d7adca4d3a65bba0730b2bc8e7a0dea",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.PortfolioDecisionGitRoundtripTest.xml",
+      "className": "com.taxonomy.portfolio.PortfolioDecisionGitRoundtripTest",
+      "sha256": "b8858be2e1564b0936ac75c5d9cff9f05767c781b06932b552988fa1e85ac20a",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.PortfolioRepositoryBranchIsolationTest.xml",
+      "className": "com.taxonomy.portfolio.PortfolioRepositoryBranchIsolationTest",
+      "sha256": "00b991d2d1e79b56b2f62772aed448b5afe445bc2a403ab52240e526076f1e9d",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.PortfolioReviewedImportServiceTest.xml",
+      "className": "com.taxonomy.portfolio.PortfolioReviewedImportServiceTest",
+      "sha256": "60089bf585084cb709f56f53602f2fab550d921421778b98dadf0a88a0f207c2",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.ProjectRequirementListQueryCountTest.xml",
+      "className": "com.taxonomy.portfolio.ProjectRequirementListQueryCountTest",
+      "sha256": "186778b591e0847fd2d1eaa52392911134fa00569144743a6a2cd4ac7bb783c1",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.ProjectRequirementThousandScaleContractTest.xml",
+      "className": "com.taxonomy.portfolio.ProjectRequirementThousandScaleContractTest",
+      "sha256": "d27751ca1d65f6c297b516b926d637fc847195f23b55a70133e20aa8d21c0925",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.portfolio.ProjectRequirementVersionConcurrencyTest.xml",
+      "className": "com.taxonomy.portfolio.ProjectRequirementVersionConcurrencyTest",
+      "sha256": "efe4f0e466c6ed1ebef75ca4a9c382085b79d6ba05b57e89dfdfb529d46f1595",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.provenance.DocumentImportControllerLimitTest.xml",
+      "className": "com.taxonomy.provenance.DocumentImportControllerLimitTest",
+      "sha256": "248d993e4b7708da775bb10b4b13e2282e6e2cc3411d1a2e981758c6973171a4",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.provenance.DocumentProvenanceCommandServiceTest.xml",
+      "className": "com.taxonomy.provenance.DocumentProvenanceCommandServiceTest",
+      "sha256": "ea44158fa7d96adc1c1324b3f26f37925fabcdf55b3543657cccb06a4abe56ed",
+      "tests": 4,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.security.AdminAuthorizationRegressionTest.xml",
+      "className": "com.taxonomy.security.AdminAuthorizationRegressionTest",
+      "sha256": "22e602cf4df180f84cc5b6d2fff27919ea4bb67a2533631fece124644b4b957d",
+      "tests": 16,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.security.ApiWriteDenyByDefaultSecurityTest.xml",
+      "className": "com.taxonomy.security.ApiWriteDenyByDefaultSecurityTest",
+      "sha256": "ee328b0eae17b74ca7c97b1bc69df0c0669c7d131ee4f976721b6c0a3793485e",
+      "tests": 13,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.security.config.ActuatorWithoutAdminTokenSecurityTests.xml",
+      "className": "com.taxonomy.security.config.ActuatorWithoutAdminTokenSecurityTests",
+      "sha256": "7d1a05387c0c2b39dc4a1e89074718773b84071410e1f2b6f702815d2e5bb973",
+      "tests": 2,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.security.config.LoginRateLimitFilterSecurityChainTest.xml",
+      "className": "com.taxonomy.security.config.LoginRateLimitFilterSecurityChainTest",
+      "sha256": "79ca2ae39866a15e427b47f1084f6f3a42579327f953a7bcecae210427a87922",
+      "tests": 9,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.security.controller.AccountContextControllerTest.xml",
+      "className": "com.taxonomy.security.controller.AccountContextControllerTest",
+      "sha256": "acc5d9ca7f7ddffd8234cd1c056efc922f922a0bfdc5f1ae0078d6e7f3aeef41",
+      "tests": 7,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.shared.config.RateLimitFilterSecurityChainTest.xml",
+      "className": "com.taxonomy.shared.config.RateLimitFilterSecurityChainTest",
+      "sha256": "0fbc41bc3df0636f42550a09f5016579165a3a76cb1f7de0e19f5f139488afdb",
+      "tests": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.shared.config.SchemaContractMigrationTest.xml",
+      "className": "com.taxonomy.shared.config.SchemaContractMigrationTest",
+      "sha256": "770651f16421456a494d24ea086a9cfca233cacd4b97ac9db81cad6eff15e80e",
+      "tests": 3,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.shared.config.WebMvcConfigTest.xml",
+      "className": "com.taxonomy.shared.config.WebMvcConfigTest",
+      "sha256": "248fbe2dc5d950218dda3bafc1c0eb34832431b4777a2324c9400daec2c1adf6",
+      "tests": 6,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.shared.controller.AboutControllerTest.xml",
+      "className": "com.taxonomy.shared.controller.AboutControllerTest",
+      "sha256": "2bbcb9bb02296f7726c158410a4feb28e09e557a26c7463e1bd6cb0abe0b04b6",
+      "tests": 6,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.shared.controller.I18nApiControllerTest.xml",
+      "className": "com.taxonomy.shared.controller.I18nApiControllerTest",
+      "sha256": "0c29a59924ea27a9c288e05ba9cc1bbab30db678ae175b400b123793647fe168",
+      "tests": 5,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.shared.controller.SparxHelpControllerTest.xml",
+      "className": "com.taxonomy.shared.controller.SparxHelpControllerTest",
+      "sha256": "9d11ffe2cf94851f242fc87bfe934b50aa91ecc208868f878853190f3b5ee85f",
+      "tests": 1,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    },
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.workspace.controller.WorkspaceReadOnlyProvisioningTest.xml",
+      "className": "com.taxonomy.workspace.controller.WorkspaceReadOnlyProvisioningTest",
+      "sha256": "e2fae0bde834cd8bee5e431956d124a3453659f2bcbfc1f68db20b1ec94bbef1",
+      "tests": 31,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    }
+  ],
+  "coverage": {
+    "path": "coverage.exec",
+    "sha256": "e1fdf2feb63e393f3ef8b49ed4828a28333a2e959b812911932c7c34de15702c"
+  },
+  "timing": {
+    "durationSeconds": 1395.187,
+    "suites": [
+      {
+        "className": "com.taxonomy.PrimaryProposalFixtureTest",
+        "durationSeconds": 41.564
+      },
+      {
+        "className": "com.taxonomy.dsl.DslApiControllerTest",
+        "durationSeconds": 37.471
+      },
+      {
+        "className": "com.taxonomy.SecurityTests",
+        "durationSeconds": 35.576
+      },
+      {
+        "className": "com.taxonomy.TaxonomyApplicationTests",
+        "durationSeconds": 35.399
+      },
+      {
+        "className": "com.taxonomy.SavedGraphHttpFixtureTest",
+        "durationSeconds": 33.542
+      },
+      {
+        "className": "com.taxonomy.ArchitectureReportTests",
+        "durationSeconds": 32.154
+      },
+      {
+        "className": "com.taxonomy.interop.publication.IntegrationPublicationFlowTest",
+        "durationSeconds": 32.123
+      },
+      {
+        "className": "com.taxonomy.shared.config.RateLimitFilterSecurityChainTest",
+        "durationSeconds": 32.079
+      },
+      {
+        "className": "com.taxonomy.SavedAnalysisServiceTest",
+        "durationSeconds": 32.078
+      },
+      {
+        "className": "com.taxonomy.ProductionHardeningTests",
+        "durationSeconds": 32.034
+      },
+      {
+        "className": "com.taxonomy.RequirementCoverageTests",
+        "durationSeconds": 31.568
+      },
+      {
+        "className": "com.taxonomy.composition.architecture.ArchitectureLifecycleServiceTest",
+        "durationSeconds": 30.373
+      },
+      {
+        "className": "com.taxonomy.SecurityImprovementTests",
+        "durationSeconds": 29.793
+      },
+      {
+        "className": "com.taxonomy.TaxonomyFingerprintProjectionTests",
+        "durationSeconds": 29.385
+      },
+      {
+        "className": "com.taxonomy.composition.architecture.ArchitecturePortfolioReconciliationTest",
+        "durationSeconds": 29.365
+      },
+      {
+        "className": "com.taxonomy.shared.config.WebMvcConfigTest",
+        "durationSeconds": 29.123
+      },
+      {
+        "className": "com.taxonomy.workspace.controller.WorkspaceReadOnlyProvisioningTest",
+        "durationSeconds": 28.969
+      },
+      {
+        "className": "com.taxonomy.composition.report.CurrentDecisionReportSourceHttpTest",
+        "durationSeconds": 28.877
+      },
+      {
+        "className": "com.taxonomy.ArchitectureAnalysisTests",
+        "durationSeconds": 28.811
+      },
+      {
+        "className": "com.taxonomy.security.ApiWriteDenyByDefaultSecurityTest",
+        "durationSeconds": 28.801
+      },
+      {
+        "className": "com.taxonomy.ArchitectureIntelligenceTests",
+        "durationSeconds": 28.76
+      },
+      {
+        "className": "com.taxonomy.WorkspaceRelationIsolationTests",
+        "durationSeconds": 28.315
+      },
+      {
+        "className": "com.taxonomy.security.controller.AccountContextControllerTest",
+        "durationSeconds": 28.254
+      },
+      {
+        "className": "com.taxonomy.provenance.DocumentImportControllerLimitTest",
+        "durationSeconds": 28.181
+      },
+      {
+        "className": "com.taxonomy.ReadmeShowcaseTest",
+        "durationSeconds": 28.036
+      },
+      {
+        "className": "com.taxonomy.dsl.HypothesisServiceTest",
+        "durationSeconds": 27.947
+      },
+      {
+        "className": "com.taxonomy.analysis.session.AnalysisWorkingDraftMvcContractTest",
+        "durationSeconds": 27.942
+      },
+      {
+        "className": "com.taxonomy.analysis.controller.AnalysisResultJsonTest",
+        "durationSeconds": 27.715
+      },
+      {
+        "className": "com.taxonomy.security.AdminAuthorizationRegressionTest",
+        "durationSeconds": 27.682
+      },
+      {
+        "className": "com.taxonomy.security.config.LoginRateLimitFilterSecurityChainTest",
+        "durationSeconds": 27.513
+      },
+      {
+        "className": "com.taxonomy.ArchiMateDiagramTests",
+        "durationSeconds": 27.394
+      },
+      {
+        "className": "com.taxonomy.composition.plugins.PluginAdministrationSecurityTest",
+        "durationSeconds": 27.364
+      },
+      {
+        "className": "com.taxonomy.provenance.DocumentProvenanceCommandServiceTest",
+        "durationSeconds": 27.135
+      },
+      {
+        "className": "com.taxonomy.shared.controller.SparxHelpControllerTest",
+        "durationSeconds": 26.732
+      },
+      {
+        "className": "com.taxonomy.RelationQualityTests",
+        "durationSeconds": 26.682
+      },
+      {
+        "className": "com.taxonomy.portfolio.PortfolioRepositoryBranchIsolationTest",
+        "durationSeconds": 26.585
+      },
+      {
+        "className": "com.taxonomy.portfolio.ProjectRequirementListQueryCountTest",
+        "durationSeconds": 26.437
+      },
+      {
+        "className": "com.taxonomy.shared.config.SchemaContractMigrationTest",
+        "durationSeconds": 26.411
+      },
+      {
+        "className": "com.taxonomy.portfolio.PortfolioDecisionGitRoundtripTest",
+        "durationSeconds": 26.307
+      },
+      {
+        "className": "com.taxonomy.shared.controller.AboutControllerTest",
+        "durationSeconds": 26.3
+      },
+      {
+        "className": "com.taxonomy.portfolio.ProjectRequirementThousandScaleContractTest",
+        "durationSeconds": 26.282
+      },
+      {
+        "className": "com.taxonomy.portfolio.ProjectRequirementVersionConcurrencyTest",
+        "durationSeconds": 26.268
+      },
+      {
+        "className": "com.taxonomy.portfolio.AnalysisArtifactTenantIsolationTest",
+        "durationSeconds": 26.235
+      },
+      {
+        "className": "com.taxonomy.portfolio.PortfolioAnalysisRecoveryAggregateStateTest",
+        "durationSeconds": 26.207
+      },
+      {
+        "className": "com.taxonomy.shared.controller.I18nApiControllerTest",
+        "durationSeconds": 26.152
+      },
+      {
+        "className": "com.taxonomy.security.config.ActuatorWithoutAdminTokenSecurityTests",
+        "durationSeconds": 25.871
+      },
+      {
+        "className": "com.taxonomy.portfolio.PortfolioReviewedImportServiceTest",
+        "durationSeconds": 25.808
+      },
+      {
+        "className": "com.taxonomy.TaxonomyCsvFallbackTests",
+        "durationSeconds": 25.587
+      }
+    ]
+  }
+}

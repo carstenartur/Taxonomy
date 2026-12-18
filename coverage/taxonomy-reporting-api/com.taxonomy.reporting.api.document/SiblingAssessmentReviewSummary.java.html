@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SiblingAssessmentReviewSummary.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting-api</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.api.document</a> &gt; <span class="el_source">SiblingAssessmentReviewSummary.java</span></div><h1>SiblingAssessmentReviewSummary.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.api.document;
+
+import com.taxonomy.dto.SiblingAssessmentReview;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Reader-facing excerpt of the recorded groups, shared by mail and report evidence sections. */
+public final class SiblingAssessmentReviewSummary {
+    private static final int MAX_GROUPS = 3;
+    private static final int MAX_CODES = 8;
+
+    private SiblingAssessmentReviewSummary() {}
+
+    public static List&lt;String&gt; lines(List&lt;SiblingAssessmentReview&gt; reviews, boolean german) {
+<span class="pc bpc" id="L16" title="1 of 4 branches missed.">        if (reviews == null || reviews.isEmpty()) return List.of();</span>
+
+<span class="fc" id="L18">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">        lines.add(german</span>
+<span class="fc" id="L20">                ? &quot;Fachliche Abgrenzung offen. Innerhalb jeder aufgeführten Gruppe hat das Modell trotz unterschiedlicher &quot;</span>
+                        + &quot;Katalogdefinitionen dieselbe Begründung und dieselben Einzelbelege angegeben. Auch der Status „Belegt“ &quot;
+                        + &quot;unterscheidet diese Kandidaten nicht. Vergleichen Sie für jedes Element die Katalogdefinition mit der &quot;
+                        + &quot;Originalpassage und prüfen Sie seinen konkreten Beitrag.&quot;
+<span class="fc" id="L24">                : &quot;The candidates still need to be distinguished. Within each listed group, the model recorded identical reasons &quot;</span>
+                        + &quot;and passage evidence for elements with different catalogue definitions. Even a “Supported” claim does &quot;
+                        + &quot;not distinguish these candidates. Compare each element’s catalogue definition with the original passage &quot;
+                        + &quot;and verify its specific contribution.&quot;);
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        for (var group : reviews.stream().limit(MAX_GROUPS).toList()) {</span>
+<span class="fc" id="L29">            var codes = group.nodeCodes();</span>
+<span class="fc" id="L30">            int shown = Math.min(MAX_CODES, codes.size());</span>
+<span class="fc" id="L31">            String members = String.join(&quot;, &quot;, codes.subList(0, shown));</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">            if (shown &lt; codes.size()) {</span>
+<span class="fc" id="L33">                int remaining = codes.size() - shown;</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                members += german ? &quot; (weitere Elemente: &quot; + remaining + &quot;)&quot; : &quot; (additional elements: &quot; + remaining + &quot;)&quot;;</span>
+            }
+<span class="fc bfc" id="L36" title="All 2 branches covered.">            lines.add((german ? &quot;Unter &quot; : &quot;Under &quot;) + group.parentCode() + &quot; · &quot; + members);</span>
+<span class="fc" id="L37">        }</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        if (reviews.size() &gt; MAX_GROUPS) {</span>
+<span class="fc" id="L39">            int remaining = reviews.size() - MAX_GROUPS;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            lines.add(german ? &quot;Weitere Gruppen mit Prüfbedarf: &quot; + remaining</span>
+<span class="fc" id="L41">                    : &quot;Additional groups requiring review: &quot; + remaining);</span>
+        }
+<span class="fc" id="L43">        return List.copyOf(lines);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

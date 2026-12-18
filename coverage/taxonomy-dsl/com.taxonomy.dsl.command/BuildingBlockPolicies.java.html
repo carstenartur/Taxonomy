@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>BuildingBlockPolicies.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.command</a> &gt; <span class="el_source">BuildingBlockPolicies.java</span></div><h1>BuildingBlockPolicies.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.command;
+
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.PropertyAst;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
+import com.taxonomy.dsl.command.ArchitectureCommand.SetBuildingBlockPolicy;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
+import java.util.*;
+import static com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
+
+/** Organisation policies are versioned decisions over a source repository and block family. */
+final class BuildingBlockPolicies {
+    private BuildingBlockPolicies() {}
+    private static final String PREFIX = &quot;x-block-policy.&quot;;
+<span class="fc" id="L15">    private record Rule(String repository, String block, Policy mode) {}</span>
+
+    static String store(ArchitectureDslCommands commands, String source, SetBuildingBlockPolicy command) {
+<span class="fc" id="L18">        identifier(command.organizationId(), 128); routing(command.repositoryId()); identifier(command.blockId(), 80);</span>
+<span class="fc" id="L19">        var unit = ArchitectureSemanticPatch.index(source).get(&quot;organization:&quot; + command.organizationId());</span>
+<span class="pc bpc" id="L20" title="1 of 2 branches missed.">        if (unit == null) throw problem(&quot;UNKNOWN_ORGANIZATION&quot;, &quot;Select an existing organisation for the block policy&quot;);</span>
+<span class="fc" id="L21">        String key = key(command.repositoryId(), command.blockId());</span>
+<span class="fc" id="L22">        var values = new ArrayList&lt;PropertyAst&gt;();</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        unit.getProperties().stream().filter(property -&gt; !key.equals(property.key())).forEach(values::add);</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (command.mode() != null) values.add(new PropertyAst(key,</span>
+<span class="fc" id="L25">                command.repositoryId() + &quot;\t&quot; + command.blockId() + &quot;\t&quot; + command.mode().name(), null));</span>
+<span class="fc" id="L26">        var extensions = new TreeMap&lt;&gt;(unit.getExtensions());</span>
+<span class="fc" id="L27">        extensions.remove(key);</span>
+<span class="fc" id="L28">        values.stream().filter(property -&gt; property.key().startsWith(&quot;x-&quot;)).forEach(property -&gt; extensions.put(property.key(), property.value()));</span>
+<span class="fc" id="L29">        String next = ArchitectureSemanticPatch.replace(source, unit,</span>
+<span class="fc" id="L30">                new BlockAst(unit.getKind(), unit.getHeaderTokens(), values, unit.getChildren(), extensions, null));</span>
+<span class="fc" id="L31">        commands.validateReconciledSource(source, next);</span>
+<span class="fc" id="L32">        return next;</span>
+    }
+
+    static void validate(String source) {
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        for (var block : ArchitectureSemanticPatch.index(source).values()) {</span>
+<span class="fc" id="L37">            var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            for (var property : block.getProperties()) {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">                if (!property.key().startsWith(PREFIX)) continue;</span>
+<span class="pc bpc" id="L40" title="2 of 4 branches missed.">                if (!&quot;organization&quot;.equals(block.getKind()) || !seen.add(property.key()))</span>
+<span class="nc" id="L41">                    throw problem(&quot;INVALID_BUILDING_BLOCK_POLICY&quot;, &quot;A block policy requires one unambiguous organisation declaration&quot;);</span>
+<span class="fc" id="L42">                read(property);</span>
+<span class="fc" id="L43">            }</span>
+<span class="fc" id="L44">        }</span>
+<span class="fc" id="L45">    }</span>
+
+    static List&lt;PolicyDecision&gt; resolve(String source) {
+<span class="fc" id="L48">        validate(source);</span>
+<span class="fc" id="L49">        var commands = new ArchitectureDslCommands();</span>
+<span class="fc" id="L50">        var model = commands.model(source);</span>
+<span class="fc" id="L51">        var brief = ArchitectureBrief.read(model);</span>
+<span class="fc" id="L52">        String target = brief.fields().get(ArchitectureBrief.TARGET_ORGANIZATION);</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (target == null) return List.of();</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">        if (brief.problem() != null) throw problem(&quot;INVALID_BUILDING_BLOCK_POLICY&quot;, &quot;Resolve the architecture brief before using block policies&quot;);</span>
+<span class="fc" id="L55">        var units = ArchitectureSemanticPatch.index(source);</span>
+<span class="fc" id="L56">        var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L57">        var decisions = new TreeMap&lt;String, PolicyDecision&gt;();</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        for (String id = target; id != null; ) {</span>
+<span class="fc" id="L59">            var unit = units.get(&quot;organization:&quot; + id);</span>
+<span class="pc bpc" id="L60" title="1 of 4 branches missed.">            if (unit == null || !seen.add(id)) throw problem(&quot;INVALID_BUILDING_BLOCK_POLICY&quot;, &quot;Target organisation ancestry is invalid&quot;);</span>
+<span class="fc" id="L61">            properties(unit);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            for (var property : unit.getProperties()) {</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">                if (!property.key().startsWith(PREFIX)) continue;</span>
+<span class="fc" id="L64">                var rule = read(property);</span>
+<span class="fc" id="L65">                decisions.putIfAbsent(property.key(), new PolicyDecision(target, id, rule.repository(), rule.block(), rule.mode()));</span>
+<span class="fc" id="L66">            }</span>
+<span class="fc" id="L67">            id = unit.property(&quot;parentId&quot;);</span>
+            // Match ArchitectureOrganization: only the exact empty string denotes a root.
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (&quot;&quot;.equals(id)) id = null;</span>
+<span class="fc" id="L70">        }</span>
+<span class="fc" id="L71">        return decisions.values().stream().sorted(Comparator.comparing(PolicyDecision::repositoryId).thenComparing(PolicyDecision::blockId)).toList();</span>
+    }
+
+    private static Rule read(PropertyAst property) {
+<span class="fc" id="L75">        var values = property.value().split(&quot;\t&quot;, -1);</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        if (values.length != 3) throw problem(&quot;INVALID_BUILDING_BLOCK_POLICY&quot;, &quot;Incomplete block policy identity&quot;);</span>
+<span class="fc" id="L77">        routing(values[0]); identifier(values[1], 80);</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (!property.key().equals(key(values[0], values[1]))) throw problem(&quot;INVALID_BUILDING_BLOCK_POLICY&quot;, &quot;Policy key and source identity differ&quot;);</span>
+<span class="fc" id="L79">        try { return new Rule(values[0], values[1], Policy.valueOf(values[2])); }</span>
+<span class="nc" id="L80">        catch (IllegalArgumentException unknown) { throw problem(&quot;INVALID_BUILDING_BLOCK_POLICY&quot;, &quot;Unknown block policy mode&quot;); }</span>
+    }
+<span class="fc" id="L82">    private static String key(String repository, String block) { return PREFIX + hash(repository + &quot;\n&quot; + block).substring(0, 40); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

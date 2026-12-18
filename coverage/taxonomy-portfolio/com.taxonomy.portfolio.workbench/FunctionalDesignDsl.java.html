@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalDesignDsl.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.workbench</a> &gt; <span class="el_source">FunctionalDesignDsl.java</span></div><h1>FunctionalDesignDsl.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.workbench;
+
+import com.taxonomy.dsl.mapper.ModelToAstMapper;
+import com.taxonomy.dsl.model.ArchitectureElement;
+import com.taxonomy.dsl.model.ArchitectureRelation;
+import com.taxonomy.dsl.model.ArchitectureRequirement;
+import com.taxonomy.dsl.model.ArchitectureView;
+import com.taxonomy.dsl.model.CanonicalArchitectureModel;
+import com.taxonomy.dsl.serializer.TaxDslSerializer;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** An editable logical design. Transfer objects describe exchanged information, including a physical object's state. */
+final class FunctionalDesignDsl {
+    private FunctionalDesignDsl() { }
+
+    static String render(FunctionalDesign design, String original, String snapshot, String requirementKey, String title) {
+<span class="pc bpc" id="L23" title="1 of 4 branches missed.">        if (design == null || !design.matches(original))</span>
+<span class="fc" id="L24">            throw PortfolioException.conflict(&quot;This snapshot has no functional design for the selected requirement version&quot;);</span>
+<span class="fc" id="L25">        String prefix = &quot;FD-&quot; + design.sourceSha256().substring(0, 12) + &quot;-&quot;;</span>
+<span class="fc" id="L26">        var model = new CanonicalArchitectureModel();</span>
+<span class="fc" id="L27">        var originalRequirement = new ArchitectureRequirement(prefix + &quot;SOURCE&quot;, title, original);</span>
+<span class="fc" id="L28">        var provenance = originalRequirement.getExtensions();</span>
+<span class="fc" id="L29">        provenance.put(&quot;x-source-sha256&quot;, design.sourceSha256());</span>
+<span class="fc" id="L30">        provenance.put(&quot;x-snapshot&quot;, snapshot);</span>
+<span class="fc" id="L31">        provenance.put(&quot;x-requirement-key&quot;, requirementKey);</span>
+<span class="fc" id="L32">        provenance.put(&quot;x-design-status&quot;, design.status().name());</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (int i = 0; i &lt; design.gaps().size(); i++)</span>
+<span class="fc" id="L34">            provenance.put(&quot;x-open-question-&quot; + (i + 1), design.gaps().get(i));</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        for (int i = 0; i &lt; design.unassessedSources().size(); i++) {</span>
+<span class="fc" id="L36">            var span = design.unassessedSources().get(i);</span>
+<span class="fc" id="L37">            provenance.put(&quot;x-unassessed-span-&quot; + (i + 1), span.start() + &quot;:&quot; + span.end());</span>
+        }
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        for (int i = 0; i &lt; design.clarifications().size(); i++) {</span>
+<span class="fc" id="L40">            var clarification = design.clarifications().get(i);</span>
+<span class="fc" id="L41">            provenance.put(&quot;x-clarification-span-&quot; + (i + 1), clarification.source().start() + &quot;:&quot; + clarification.source().end());</span>
+<span class="fc" id="L42">            provenance.put(&quot;x-clarification-question-&quot; + (i + 1), clarification.question());</span>
+        }
+<span class="fc" id="L44">        model.getRequirements().add(originalRequirement);</span>
+<span class="fc" id="L45">        var view = new ArchitectureView(prefix + &quot;VIEW&quot;, title);</span>
+<span class="fc" id="L46">        view.setLayout(&quot;hierarchical&quot;);</span>
+<span class="fc" id="L47">        view.getExtensions().put(&quot;x-design-status&quot;, design.status().name());</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        for (var step : design.steps()) {</span>
+<span class="fc" id="L49">            String id = prefix + step.id();</span>
+<span class="fc" id="L50">            var fields = sourceFields(step.source());</span>
+<span class="fc" id="L51">            fields.put(&quot;x-step-id&quot;, step.id());</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (step.derivation() != null) fields.put(&quot;x-proposal-origin&quot;, step.derivation().key());</span>
+<span class="fc" id="L53">            fields.put(&quot;x-kind&quot;, step.kind().name());</span>
+<span class="fc" id="L54">            fields.put(&quot;x-actor&quot;, step.actor());</span>
+<span class="fc" id="L55">            fields.put(&quot;x-role&quot;, step.role());</span>
+<span class="fc" id="L56">            fields.put(&quot;x-object&quot;, step.object());</span>
+<span class="fc" id="L57">            fields.put(&quot;x-condition&quot;, step.condition());</span>
+<span class="fc" id="L58">            fields.put(&quot;x-input-state&quot;, step.inputState());</span>
+<span class="fc" id="L59">            fields.put(&quot;x-output-state&quot;, step.outputState());</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            if (step.kind() == RequirementDuty.Kind.FUNCTION) {</span>
+<span class="fc" id="L61">                var function = new ArchitectureElement(id, &quot;Process&quot;, step.action(), step.source().exactText(), null);</span>
+<span class="fc" id="L62">                function.setExtensions(fields);</span>
+<span class="fc" id="L63">                model.getElements().add(function);</span>
+<span class="fc" id="L64">                view.getIncludes().add(id);</span>
+<span class="fc" id="L65">            } else {</span>
+<span class="fc" id="L66">                var obligation = new ArchitectureRequirement(id, step.action(), step.source().exactText());</span>
+<span class="fc" id="L67">                obligation.setExtensions(fields);</span>
+<span class="fc" id="L68">                model.getRequirements().add(obligation);</span>
+            }
+<span class="fc" id="L70">        }</span>
+<span class="fc" id="L71">        int index = 0;</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (var transfer : design.transfers()) {</span>
+<span class="fc" id="L73">            String id = prefix + &quot;TRANSFER-&quot; + ++index;</span>
+<span class="fc" id="L74">            var information = new ArchitectureElement(id, &quot;InformationProduct&quot;,</span>
+<span class="fc" id="L75">                    transfer.object() + &quot; · &quot; + transfer.state(), transfer.source().exactText(), null);</span>
+<span class="fc" id="L76">            var fields = sourceFields(transfer.source());</span>
+<span class="fc" id="L77">            fields.put(&quot;x-object&quot;, transfer.object());</span>
+<span class="fc" id="L78">            fields.put(&quot;x-state&quot;, transfer.state());</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">            if (transfer.derivation() != null) fields.put(&quot;x-proposal-origin&quot;, transfer.derivation().key());</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">            if (transfer.reference() != null) fields.put(&quot;x-reference&quot;, transfer.reference());</span>
+<span class="fc" id="L81">            information.setExtensions(fields);</span>
+<span class="fc" id="L82">            model.getElements().add(information);</span>
+<span class="fc" id="L83">            view.getIncludes().add(id);</span>
+<span class="fc" id="L84">            model.getRelations().add(relation(prefix + transfer.fromStep(), &quot;PRODUCES&quot;, id, fields));</span>
+<span class="fc" id="L85">            model.getRelations().add(relation(prefix + transfer.toStep(), &quot;CONSUMES&quot;, id, fields));</span>
+<span class="fc" id="L86">        }</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (!view.getIncludes().isEmpty()) model.getViews().add(view);</span>
+<span class="fc" id="L88">        return new TaxDslSerializer().serialize(new ModelToAstMapper().toDocument(model, &quot;functional-design.&quot; + design.sourceSha256()));</span>
+    }
+
+    private static Map&lt;String,String&gt; sourceFields(SourceSpan span) {
+<span class="fc" id="L92">        var fields = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L93">        fields.put(&quot;x-source-start-utf16&quot;, Integer.toString(span.start()));</span>
+<span class="fc" id="L94">        fields.put(&quot;x-source-end-utf16-exclusive&quot;, Integer.toString(span.end()));</span>
+<span class="fc" id="L95">        fields.put(&quot;x-review-status&quot;, &quot;unreviewed&quot;);</span>
+<span class="fc" id="L96">        return fields;</span>
+    }
+
+    private static ArchitectureRelation relation(String source, String kind, String target, Map&lt;String,String&gt; sourceFields) {
+<span class="fc" id="L100">        var relation = new ArchitectureRelation(source, kind, target);</span>
+<span class="fc" id="L101">        relation.setStatus(&quot;proposed&quot;);</span>
+<span class="fc" id="L102">        relation.setProvenance(&quot;functional-design&quot;);</span>
+<span class="fc" id="L103">        relation.setExtensions(new LinkedHashMap&lt;&gt;(sourceFields));</span>
+<span class="fc" id="L104">        return relation;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,488 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SvgDiagramRenderer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">SvgDiagramRenderer.java</span></div><h1>SvgDiagramRenderer.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramCanonicalEvidence;
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import org.apache.commons.text.StringEscapeUtils;
+
+import java.awt.Font;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/** Produces a standalone SVG with compact shapes and a visible, complete evidence inventory. */
+public class SvgDiagramRenderer {
+    private final ExportThemeProvider themes;
+
+<span class="fc" id="L22">    public SvgDiagramRenderer() { this(ExportThemeProvider.defaults()); }</span>
+
+<span class="fc" id="L24">    public SvgDiagramRenderer(ExportThemeProvider themes) {</span>
+<span class="fc" id="L25">        this.themes = Objects.requireNonNull(themes, &quot;themes&quot;);</span>
+<span class="fc" id="L26">    }</span>
+    private static final int EVIDENCE_FONT_SIZE = 14;
+    private static final double EVIDENCE_COLUMN_WIDTH = 720;
+    private static final double EVIDENCE_TEXT_WIDTH = EVIDENCE_COLUMN_WIDTH - 28;
+    private static final double EVIDENCE_LINE_HEIGHT = 20;
+
+    public String render(DiagramScene scene) {
+<span class="fc" id="L33">        return render(scene, Map.of());</span>
+    }
+
+    public String render(DiagramScene scene, Map&lt;String, String&gt; nodeReasons) {
+<span class="fc" id="L37">        return render(scene, nodeReasons, Map.of());</span>
+    }
+
+    public String render(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                         Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons) {
+<span class="fc" id="L42">        return render(scene, nodeReasons, relationReasons, Locale.ENGLISH);</span>
+    }
+
+    public String render(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                         Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Locale locale) {
+<span class="fc" id="L47">        return render(scene, nodeReasons, relationReasons, locale, null, new DiagramExportContext(List.of(), List.of()));</span>
+    }
+
+    public String renderCanonical(DiagramScene scene, DiagramCanonicalEvidence evidence) {
+<span class="fc" id="L51">        return renderCanonical(scene, evidence, Locale.ENGLISH);</span>
+    }
+
+    public String renderCanonical(DiagramScene scene, DiagramCanonicalEvidence evidence, Locale locale) {
+<span class="fc" id="L55">        return renderCanonical(scene, null, evidence, locale);</span>
+    }
+
+    public String renderCanonical(DiagramScene scene, String provenance, DiagramCanonicalEvidence evidence, Locale locale) {
+<span class="fc" id="L59">        return render(scene, Map.of(), Map.of(), locale, evidence, DiagramExportContext.canonical(provenance, evidence, locale));</span>
+    }
+
+    public String render(DiagramScene scene, DiagramExportContext context, Map&lt;String, String&gt; nodeReasons,
+                         Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Locale locale) {
+<span class="fc" id="L64">        return render(scene, nodeReasons, relationReasons, locale, null, Objects.requireNonNull(context, &quot;export context&quot;));</span>
+    }
+
+    private String render(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                          Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons, Locale locale,
+                          DiagramCanonicalEvidence canonical, DiagramExportContext context) {
+<span class="fc" id="L70">        var language = DiagramLanguage.from(locale);</span>
+<span class="pc bpc" id="L71" title="2 of 8 branches missed.">        if (scene == null || scene.isEmpty() &amp;&amp; (context.workflow() == null || !scene.edges().isEmpty()))</span>
+<span class="fc" id="L72">            throw new IllegalArgumentException(&quot;Architecture scene must contain at least one node&quot;);</span>
+<span class="fc" id="L73">        ExportTheme theme = Objects.requireNonNull(themes.current(), &quot;export theme&quot;);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        var workflow = context.workflow() == null ? null : new SvgWorkflowSheet(context.workflow(), language, theme);</span>
+<span class="fc" id="L75">        var markers = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L76">        var detours = new LinkedHashMap&lt;DiagramSceneEdge, DiagramEdgeRouting.Detour&gt;();</span>
+<span class="fc" id="L77">        var routedColors = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L78">        var sortedEdges = scene.edges().stream().sorted(java.util.Comparator.comparing(DiagramSceneEdge::id,</span>
+<span class="fc" id="L79">                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))).toList();</span>
+<span class="fc" id="L80">        var routing = new DiagramEdgeRouting(new DiagramScene(scene.title(), scene.width(), scene.height(),</span>
+<span class="fc" id="L81">                scene.direction(), scene.nodes(), sortedEdges));</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (var edge : sortedEdges) {</span>
+<span class="fc" id="L83">            String color = theme.relationshipStroke(edge.relationType(), proposed(edge, canonical));</span>
+<span class="fc" id="L84">            markers.computeIfAbsent(color, ignored -&gt; &quot;arrow-&quot; + (markers.size() + 1));</span>
+<span class="fc" id="L85">            var detour = routing.detourForLine(edge);</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            if (detour != null) {</span>
+<span class="fc" id="L87">                detours.put(edge, detour);</span>
+<span class="fc" id="L88">                routedColors.add(color);</span>
+            }
+<span class="fc" id="L90">        }</span>
+<span class="fc" id="L91">        var nodeReferences = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L92">        scene.nodes().forEach(node -&gt; nodeReferences.putIfAbsent(node.id(), &quot;evidence-node-&quot; + (nodeReferences.size() + 1)));</span>
+<span class="fc" id="L93">        var edgeReferences = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L94">        scene.edges().forEach(edge -&gt; edgeReferences.putIfAbsent(edge.id(), &quot;evidence-edge-&quot; + (edgeReferences.size() + 1)));</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        var evidence = evidence(scene, nodeReasons == null ? Map.of() : nodeReasons,</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">                relationReasons == null ? Map.of() : relationReasons, nodeReferences, edgeReferences, language, canonical);</span>
+        // Grow the sheet in both dimensions instead of making a narrow strip or shrinking the type.
+<span class="fc" id="L98">        int columns = Math.max(1, (int) Math.ceil(Math.sqrt(</span>
+<span class="fc" id="L99">                evidence.size() * EVIDENCE_LINE_HEIGHT * Math.sqrt(2) / EVIDENCE_COLUMN_WIDTH)));</span>
+<span class="fc" id="L100">        int linesPerColumn = (evidence.size() + columns - 1) / columns;</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (evidence.isEmpty()) columns = 0;</span>
+<span class="fc" id="L102">        double width = Math.max(scene.width(), columns * EVIDENCE_COLUMN_WIDTH);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (workflow != null) width = Math.max(width, workflow.preferredWidth());</span>
+<span class="fc" id="L104">        var summary = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (scene.isEmpty()) summary.add(language.text(&quot;No catalogue elements were recorded for this snapshot.&quot;,</span>
+                &quot;Für diesen Stand wurden keine Katalogelemente aufgezeichnet.&quot;));
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        else for (String line : DiagramPresentation.inventorySummary(scene, language, canonical)) summary.addAll(</span>
+<span class="fc" id="L108">                DiagramTextWrapper.wrapMeasured(line, font(11, false), width - 28, Integer.MAX_VALUE, &quot;&quot;));</span>
+<span class="fc" id="L109">        String title = DiagramExportContext.title(scene.title(), locale);</span>
+<span class="fc" id="L110">        var titleLines = DiagramTextWrapper.wrapMeasured(title, font(18, true), width - 28, Integer.MAX_VALUE, &quot;&quot;);</span>
+<span class="fc" id="L111">        var headerLinesText = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        for (String line : context.header()) headerLinesText.addAll(</span>
+<span class="fc" id="L113">                DiagramTextWrapper.wrapMeasured(line, font(12, false), width - 28, Integer.MAX_VALUE, &quot;&quot;));</span>
+<span class="fc" id="L114">        double graphOffset = 24 + titleLines.size() * 24 + headerLinesText.size() * 18;</span>
+<span class="fc bfc" id="L115" title="All 4 branches covered.">        if (workflow != null &amp;&amp; !scene.isEmpty()) graphOffset += 26;</span>
+<span class="fc" id="L116">        var warningLines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        for (String warning : context.warnings()) warningLines.addAll(</span>
+<span class="fc" id="L118">                DiagramTextWrapper.wrapMeasured(warning, font(EVIDENCE_FONT_SIZE, false), width - 28, Integer.MAX_VALUE, &quot;&quot;));</span>
+<span class="fc" id="L119">        var captions = new SvgEdgeCaptions(scene, detours, font(11, false));</span>
+<span class="fc" id="L120">        var edgeLabels = new LinkedHashMap&lt;DiagramSceneEdge, List&lt;SvgEdgeCaptions.Label&gt;&gt;();</span>
+<span class="fc" id="L121">        var descriptions = new LinkedHashMap&lt;DiagramSceneEdge, String&gt;();</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        for (var edge : sortedEdges) {</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">            String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())</span>
+<span class="fc" id="L124">                    : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);</span>
+<span class="pc bpc" id="L125" title="2 of 4 branches missed.">            String kind = edge.relationType() == null || edge.relationType().isBlank()</span>
+<span class="pc bfc" id="L126" title="All 2 branches covered.">                    ? language.text(&quot;Relationship&quot;, &quot;Beziehung&quot;) : language.german()</span>
+<span class="fc" id="L127">                    ? DiagramPresentation.relationshipLabel(edge.relationType(), true) : edge.relationType();</span>
+<span class="fc" id="L128">            descriptions.put(edge, kind + &quot; · &quot; + status);</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">            if (!captions.needsKey()) edgeLabels.put(edge, captions.place(edge, detours.get(edge), kind, status));</span>
+<span class="fc" id="L130">        }</span>
+<span class="fc" id="L131">        double footer = graphOffset + Math.max(scene.height(), scene.nodes().stream().mapToDouble(n -&gt; n.y() + n.height() + 24).max().orElse(0));</span>
+<span class="fc" id="L132">        var markersByEdge = new LinkedHashMap&lt;DiagramSceneEdge, SvgEdgeCaptions.Marker&gt;();</span>
+<span class="fc" id="L133">        var keyLines = new ArrayList&lt;List&lt;String&gt;&gt;();</span>
+<span class="fc" id="L134">        int keyColumns = Math.max(1, (int) (width / 520));</span>
+<span class="fc" id="L135">        double keyColumnWidth = width / keyColumns;</span>
+<span class="fc" id="L136">        double keyTop = footer;</span>
+<span class="fc" id="L137">        var keyRows = new ArrayList&lt;Double&gt;();</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (captions.needsKey()) {</span>
+<span class="fc" id="L139">            var keyedCaptions = new SvgEdgeCaptions(scene, detours, font(11, false));</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            for (int i = 0; i &lt; sortedEdges.size(); i++) {</span>
+<span class="fc" id="L141">                var edge = sortedEdges.get(i);</span>
+<span class="fc" id="L142">                String number = Integer.toString(i + 1);</span>
+<span class="fc" id="L143">                var marker = keyedCaptions.marker(edge, detours.get(edge), number);</span>
+<span class="fc" id="L144">                markersByEdge.put(edge, marker);</span>
+<span class="fc" id="L145">                keyLines.add(DiagramTextWrapper.wrapMeasured(number + &quot;   &quot; + edge.sourceId() + &quot; → &quot;</span>
+<span class="fc" id="L146">                        + edge.targetId() + &quot; · &quot; + descriptions.get(edge), font(12, false),</span>
+                        keyColumnWidth - 28, Integer.MAX_VALUE, &quot;&quot;));
+            }
+<span class="fc" id="L149">            footer += 32;</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">            for (int i = 0; i &lt; keyLines.size(); i += keyColumns) {</span>
+<span class="fc" id="L151">                keyRows.add(footer);</span>
+<span class="fc" id="L152">                int maxLines = keyLines.subList(i, Math.min(i + keyColumns, keyLines.size())).stream()</span>
+<span class="fc" id="L153">                        .mapToInt(List::size).max().orElseThrow();</span>
+<span class="fc" id="L154">                footer += 16 * maxLines + 6;</span>
+            }
+        }
+<span class="fc" id="L157">        double warningTop = footer + summary.size() * 16 + 32;</span>
+<span class="fc" id="L158">        double evidenceTitleY = footer + summary.size() * 16 + 40</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                + (warningLines.isEmpty() ? 0 : 36 + warningLines.size() * EVIDENCE_LINE_HEIGHT);</span>
+<span class="fc" id="L160">        var columnHeaders = new ArrayList&lt;List&lt;String&gt;&gt;();</span>
+<span class="fc" id="L161">        int headerLines = 1;</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        for (int column = 0; column &lt; columns; column++) {</span>
+<span class="fc" id="L163">            int firstLine = column * linesPerColumn;</span>
+<span class="fc" id="L164">            int end = Math.min(evidence.size(), firstLine + linesPerColumn);</span>
+<span class="pc bpc" id="L165" title="1 of 4 branches missed.">            while (firstLine + 1 &lt; end &amp;&amp; evidence.get(firstLine).value().isEmpty()) firstLine++;</span>
+<span class="fc" id="L166">            var first = evidence.get(firstLine);</span>
+<span class="fc" id="L167">            var header = DiagramTextWrapper.wrapMeasured(language.text(&quot;Evidence &quot;, &quot;Evidenz &quot;) + (column + 1) + &quot;/&quot; + columns</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                            + &quot; | &quot; + (first.kind().equals(&quot;node&quot;) ? language.text(&quot;node&quot;, &quot;Knoten&quot;) : language.text(&quot;relationship&quot;, &quot;Beziehung&quot;))</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                            + &quot; &quot; + first.id() + (first.first() ? &quot;&quot; : language.text(&quot; (continued)&quot;, &quot; (Fortsetzung)&quot;)),</span>
+<span class="fc" id="L170">                    font(EVIDENCE_FONT_SIZE, true), EVIDENCE_TEXT_WIDTH, Integer.MAX_VALUE, language.text(&quot;Evidence&quot;, &quot;Evidenz&quot;));</span>
+<span class="fc" id="L171">            columnHeaders.add(header);</span>
+<span class="fc" id="L172">            headerLines = Math.max(headerLines, header.size());</span>
+        }
+<span class="fc" id="L174">        double evidenceTop = evidenceTitleY + 36 + headerLines * EVIDENCE_LINE_HEIGHT;</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        double height = scene.isEmpty() ? evidenceTitleY : evidenceTop + linesPerColumn * EVIDENCE_LINE_HEIGHT + 20;</span>
+<span class="fc" id="L176">        var workflowContent = new StringBuilder();</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        if (workflow != null) height = workflow.append(workflowContent, width, height);</span>
+<span class="fc" id="L178">        StringBuilder svg = new StringBuilder(16_384);</span>
+<span class="fc" id="L179">        svg.append(&quot;&lt;?xml version=\&quot;1.0\&quot; encoding=\&quot;UTF-8\&quot;?&gt;\n&quot;)</span>
+<span class="fc" id="L180">            .append(&quot;&lt;svg xmlns=\&quot;http://www.w3.org/2000/svg\&quot; xmlns:xlink=\&quot;http://www.w3.org/1999/xlink\&quot; role=\&quot;img\&quot; xml:lang=\&quot;&quot;).append(language.tag()).append(&quot;\&quot; viewBox=\&quot;0 0 &quot;)</span>
+<span class="fc" id="L181">            .append(number(width)).append(' ').append(number(height)).append(&quot;\&quot; width=\&quot;&quot;)</span>
+<span class="fc" id="L182">            .append(number(width)).append(&quot;\&quot; height=\&quot;&quot;).append(number(height)).append(&quot;\&quot;&gt;\n&quot;)</span>
+<span class="fc" id="L183">            .append(&quot;&lt;title&gt;&quot;).append(xml(title)).append(&quot;&lt;/title&gt;\n&quot;)</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">            .append(&quot;&lt;desc&gt;&quot;).append(scene.isEmpty()</span>
+<span class="fc" id="L185">                    ? language.text(&quot;Source-bound functional design without catalogue elements.&quot;,</span>
+                            &quot;Quellengebundener Fachentwurf ohne Katalogelemente.&quot;)
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                    : canonical != null</span>
+<span class="fc" id="L188">                    ? language.text(&quot;Canonical architecture diagram. Shapes link to the visible inventory of complete labels and saved model states.&quot;, &quot;Kanonisches Architekturdiagramm. Die Elemente verweisen auf das Inventar mit vollständigen Beschriftungen und gespeicherten Modellzuständen.&quot;)</span>
+<span class="fc" id="L189">                    : language.text(</span>
+                    &quot;Requirement-derived architecture diagram. Shapes link to the visible inventory of complete labels, scores and recorded explanations below. AI verification is not human approval.&quot;,
+<span class="fc" id="L191">                    &quot;Anforderungsbezogenes Architekturdiagramm. Die Elemente verweisen auf das Inventar mit vollständigen Bezeichnungen, Bewertungen und gespeicherten Begründungen. Eine KI-Prüfung ist keine menschliche Freigabe.&quot;)).append(&quot;&lt;/desc&gt;\n&quot;)</span>
+<span class="fc" id="L192">            .append(&quot;&lt;defs&gt;&quot;);</span>
+<span class="fc" id="L193">        markers.forEach((color, id) -&gt; {</span>
+<span class="fc" id="L194">            svg.append(&quot;&lt;marker id=\&quot;&quot;).append(id)</span>
+<span class="fc" id="L195">                    .append(&quot;\&quot; markerWidth=\&quot;10\&quot; markerHeight=\&quot;8\&quot; refX=\&quot;9\&quot; refY=\&quot;4\&quot; orient=\&quot;auto\&quot;&gt;&lt;path d=\&quot;M0,0 L10,4 L0,8 z\&quot; fill=\&quot;&quot;)</span>
+<span class="fc" id="L196">                    .append(color).append(&quot;\&quot;/&gt;&lt;/marker&gt;&quot;);</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">            if (routedColors.contains(color)) svg.append(&quot;&lt;marker id=\&quot;&quot;).append(id)</span>
+<span class="fc" id="L198">                    .append(&quot;-routed\&quot; markerUnits=\&quot;userSpaceOnUse\&quot; markerWidth=\&quot;8\&quot; markerHeight=\&quot;6\&quot; refX=\&quot;7\&quot; refY=\&quot;3\&quot; orient=\&quot;auto\&quot;&gt;&lt;path d=\&quot;M0,0 L8,3 L0,6 z\&quot; fill=\&quot;&quot;)</span>
+<span class="fc" id="L199">                    .append(color).append(&quot;\&quot;/&gt;&lt;/marker&gt;&quot;);</span>
+<span class="fc" id="L200">        });</span>
+<span class="fc" id="L201">        svg.append(&quot;&lt;/defs&gt;\n&lt;rect width=\&quot;100%\&quot; height=\&quot;100%\&quot; fill=\&quot;&quot;)</span>
+<span class="fc" id="L202">                .append(theme.canvasBackground()).append(&quot;\&quot;/&gt;\n&quot;);</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        for (int line = 0; line &lt; titleLines.size(); line++)</span>
+<span class="fc" id="L204">            text(svg, 14, 28 + line * 24, &quot;start&quot;, 18, true, theme.canvasText(&quot;#0f172a&quot;), titleLines.get(line));</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">        for (int line = 0; line &lt; headerLinesText.size(); line++)</span>
+<span class="fc" id="L206">            text(svg, 14, 28 + titleLines.size() * 24 + line * 18, &quot;start&quot;, 12, false,</span>
+<span class="fc" id="L207">                    theme.canvasText(&quot;#334155&quot;), headerLinesText.get(line));</span>
+<span class="fc bfc" id="L208" title="All 4 branches covered.">        if (workflow != null &amp;&amp; !scene.isEmpty()) {</span>
+<span class="fc" id="L209">            svg.append(&quot;&lt;a xlink:href=\&quot;#functional-design\&quot; text-decoration=\&quot;underline\&quot;&gt;&quot;);</span>
+<span class="fc" id="L210">            text(svg, 14, graphOffset - 14, &quot;start&quot;, 14, true, theme.canvasText(&quot;#175b91&quot;), workflow.linkTitle());</span>
+<span class="fc" id="L211">            svg.append(&quot;&lt;/a&gt;\n&quot;);</span>
+        }
+        // Keep all node/edge coordinates and routing unchanged inside one translated graph group.
+<span class="fc bfc" id="L214" title="All 2 branches covered.">        if (!scene.isEmpty()) svg.append(&quot;&lt;g class=\&quot;architecture-graph\&quot; transform=\&quot;translate(0,&quot;).append(number(graphOffset)).append(&quot;)\&quot;&gt;\n&quot;);</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        for (var edge : scene.edges()) {</span>
+<span class="fc" id="L216">            double strokeWidth = SvgEdgeCaptions.strokeWidth(edge);</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            var details = canonical == null ? DiagramPresentation.relationshipDetails(edge.metadata(), language.german())</span>
+<span class="fc" id="L218">                    : DiagramPresentation.canonicalRelationshipDetails(canonical, edge.id(), language);</span>
+<span class="fc" id="L219">            boolean proposed = proposed(edge, canonical);</span>
+<span class="fc" id="L220">            String stroke = theme.relationshipStroke(edge.relationType(), proposed);</span>
+<span class="fc" id="L221">            var detour = detours.get(edge);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            var canonicalRelation = canonical == null ? null : canonical.relationships().get(edge.id());</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">            String origin = canonical != null</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">                    ? canonicalRelation == null ? null : canonicalRelation.provenance()</span>
+<span class="fc bfc" id="L225" title="All 4 branches covered.">                    : edge.metadata() == null || edge.metadata().origin() == null ? null : edge.metadata().origin().name();</span>
+<span class="fc" id="L226">            svg.append(&quot;&lt;a xlink:href=\&quot;#&quot;).append(edgeReferences.get(edge.id())).append(&quot;\&quot;&gt;&lt;g class=\&quot;architecture-edge\&quot; data-edge-id=\&quot;&quot;).append(xml(edge.id()))</span>
+<span class="pc bpc" id="L227" title="1 of 4 branches missed.">                .append(&quot;\&quot; data-origin=\&quot;&quot;).append(xml(origin == null || origin.isBlank() ? &quot;unrecorded&quot; : origin))</span>
+<span class="fc" id="L228">                .append(&quot;\&quot;&gt;&lt;title&gt;&quot;).append(xml(edge.id() + &quot; | &quot; + edge.sourceId() + &quot; -&gt; &quot; + edge.targetId() + &quot; | &quot; + edge.relationType()</span>
+<span class="fc" id="L229">                        + &quot;\n&quot; + String.join(&quot;\n&quot;, details))).append(&quot;&lt;/title&gt;\n&quot;);</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            if (detour == null) {</span>
+<span class="fc" id="L231">                svg.append(&quot;&lt;line x1=\&quot;&quot;).append(number(edge.sourceX())).append(&quot;\&quot; y1=\&quot;&quot;).append(number(edge.sourceY()))</span>
+<span class="fc" id="L232">                        .append(&quot;\&quot; x2=\&quot;&quot;).append(number(edge.targetX())).append(&quot;\&quot; y2=\&quot;&quot;).append(number(edge.targetY()));</span>
+            } else {
+<span class="fc" id="L234">                svg.append(&quot;&lt;polyline fill=\&quot;none\&quot; points=\&quot;&quot;).append(detour.points().stream()</span>
+<span class="fc" id="L235">                        .map(point -&gt; number(point.x()) + &quot;,&quot; + number(point.y())).collect(Collectors.joining(&quot; &quot;)));</span>
+            }
+<span class="fc" id="L237">            svg.append(&quot;\&quot; stroke=\&quot;&quot;).append(stroke).append(&quot;\&quot; stroke-width=\&quot;&quot;)</span>
+<span class="fc" id="L238">                .append(number(strokeWidth)).append('&quot;');</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">            if (proposed) svg.append(&quot; stroke-dasharray=\&quot;6 4\&quot;&quot;);</span>
+<span class="fc" id="L240">            svg.append(&quot; marker-end=\&quot;url(#&quot;).append(markers.get(stroke))</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">                    .append(detour == null ? &quot;&quot; : &quot;-routed&quot;).append(&quot;)\&quot;/&gt;\n&quot;);</span>
+<span class="fc" id="L242">            svg.append(&quot;&lt;metadata&gt;&lt;relationship xmlns=\&quot;urn:taxonomy:diagram\&quot;&gt;&quot;);</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            metadataValue(svg, &quot;provenance&quot;, canonical == null ? edge.metadata() : canonical.relationships().get(edge.id()));</span>
+<span class="fc" id="L244">            svg.append(&quot;&lt;/relationship&gt;&lt;/metadata&gt;\n&quot;);</span>
+<span class="fc bfc" id="L245" title="All 4 branches covered.">            if (!captions.needsKey()) for (var label : edgeLabels.get(edge)) {</span>
+<span class="fc" id="L246">                text(svg, label.x(), label.baseline(), &quot;middle&quot;, 11, false, theme.canvasText(&quot;#394150&quot;), label.text());</span>
+<span class="fc" id="L247">            }</span>
+<span class="fc" id="L248">            svg.append(&quot;&lt;/g&gt;&lt;/a&gt;\n&quot;);</span>
+<span class="fc" id="L249">        }</span>
+        // Draw reference badges after all connectors, so another connector cannot strike their text.
+<span class="fc bfc" id="L251" title="All 2 branches covered.">        for (int i = 0; i &lt; keyLines.size(); i++) {</span>
+<span class="fc" id="L252">            var edge = sortedEdges.get(i);</span>
+<span class="fc" id="L253">            var marker = markersByEdge.get(edge);</span>
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">            if (marker != null) appendMarker(svg, marker, i + 1, edge, descriptions.get(edge), edgeReferences.get(edge.id()), theme);</span>
+        }
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        for (var node : scene.nodes()) {</span>
+<span class="fc" id="L257">            String nodeTitle = DiagramPresentation.nodeLabel(node, language.german());</span>
+<span class="fc" id="L258">            double nodeTextWidth = node.width() - 28;</span>
+<span class="fc" id="L259">            var assignment = node.responsibility();</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">            String ownerDetails = assignment == null ? &quot;&quot; : &quot;\n&quot; + String.join(&quot;\n&quot;, DiagramPresentation.responsibilityDetails(assignment, language));</span>
+<span class="fc" id="L261">            svg.append(&quot;&lt;a xlink:href=\&quot;#&quot;).append(nodeReferences.get(node.id())).append(&quot;\&quot;&gt;&lt;g class=\&quot;architecture-node\&quot; id=\&quot;shape-&quot;)</span>
+<span class="fc" id="L262">                .append(nodeReferences.get(node.id())).append(&quot;\&quot; data-node-id=\&quot;&quot;).append(xml(node.id()))</span>
+<span class="fc" id="L263">                .append(&quot;\&quot; transform=\&quot;translate(&quot;).append(number(node.x())).append(',').append(number(node.y())).append(&quot;)\&quot;&gt;&quot;)</span>
+<span class="fc" id="L264">                .append(&quot;&lt;title&gt;&quot;).append(xml(node.id() + &quot; | &quot; + nodeTitle + &quot; | &quot; + node.type()</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">                        + (canonical == null ? &quot; | &quot; + language.depth(node) : &quot;&quot;)</span>
+<span class="pc bpc" id="L266" title="1 of 2 branches missed.">                        + (node.container() ? &quot; | Container&quot; : &quot;&quot;)</span>
+<span class="fc" id="L267">                        + ownerDetails)).append(&quot;&lt;/title&gt;\n&quot;)</span>
+<span class="fc" id="L268">                .append(&quot;&lt;rect width=\&quot;&quot;).append(number(node.width())).append(&quot;\&quot; height=\&quot;&quot;).append(number(node.height()))</span>
+<span class="fc" id="L269">                .append(&quot;\&quot; rx=\&quot;10\&quot; fill=\&quot;&quot;).append(theme.nodeFill(node.type())).append(&quot;\&quot; stroke=\&quot;&quot;)</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                .append(theme.nodeBorder(node.type(), node.anchor())).append(&quot;\&quot; stroke-width=\&quot;&quot;).append(node.anchor() ? &quot;3&quot; : &quot;1.3&quot;).append(&quot;\&quot;/&gt;\n&quot;);</span>
+<span class="fc" id="L271">            text(svg, 14, 17, &quot;start&quot;, 10, true, theme.nodeText(node.type(), &quot;#334155&quot;), DiagramTextWrapper.wrapMeasured(node.id(), font(10, true), nodeTextWidth, 1, language.text(&quot;ID unrecorded&quot;, &quot;Kennung nicht aufgezeichnet&quot;)).getFirst());</span>
+<span class="fc bfc" id="L272" title="All 2 branches covered.">            int labelLines = assignment == null ? 2 : 1;</span>
+<span class="pc bpc" id="L273" title="1 of 4 branches missed.">            if (canonical != null &amp;&amp; node.height() &gt;= LayeredDiagramLayoutService.NODE_HEIGHT) labelLines++;</span>
+<span class="fc" id="L274">            var labels = DiagramTextWrapper.wrapMeasured(nodeTitle, font(13, false), nodeTextWidth, labelLines,</span>
+<span class="fc" id="L275">                    language.text(&quot;Unnamed architecture element&quot;, &quot;Unbenanntes Architekturelement&quot;));</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">            double labelTop = canonical == null ? 36 : 30;</span>
+<span class="fc bfc" id="L277" title="All 2 branches covered.">            double labelLeading = canonical == null ? 17 : 13;</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">            for (int i = 0; i &lt; labels.size(); i++) text(svg, 14, labelTop + i * labelLeading,</span>
+<span class="fc" id="L279">                    &quot;start&quot;, 13, false, theme.nodeText(node.type(), &quot;#0f172a&quot;), labels.get(i));</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">            if (assignment != null) {</span>
+<span class="fc" id="L281">                svg.append(&quot;&lt;circle cx=\&quot;18\&quot; cy=\&quot;52\&quot; r=\&quot;4\&quot; fill=\&quot;&quot;).append(assignment.color()).append(&quot;\&quot;/&gt;\n&quot;);</span>
+<span class="fc" id="L282">                text(svg, 26, 56, &quot;start&quot;, 11, false, theme.nodeText(node.type(), &quot;#0f172a&quot;),</span>
+<span class="fc" id="L283">                        DiagramTextWrapper.wrapMeasured(assignment.name(), font(11, false), nodeTextWidth - 12, 1, &quot;&quot;).getFirst());</span>
+            }
+<span class="pc bpc" id="L285" title="1 of 2 branches missed.">            String layer = node.type() == null ? language.text(&quot;Unclassified&quot;, &quot;Nicht klassifiziert&quot;)</span>
+<span class="fc" id="L286">                    : DiagramPresentation.labels(language.german()).layerLabel(node.type());</span>
+<span class="fc" id="L287">            text(svg, 14, 72, &quot;start&quot;, 10, false, theme.nodeText(node.type(), &quot;#475569&quot;), DiagramTextWrapper.wrapMeasured(</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">                    canonical == null ? layer + &quot; · &quot; + language.score(node) : layer, font(10, false), nodeTextWidth, 1, language.text(&quot;Unclassified&quot;, &quot;Nicht klassifiziert&quot;)).getFirst());</span>
+<span class="fc" id="L289">            svg.append(&quot;&lt;/g&gt;&lt;/a&gt;\n&quot;);</span>
+<span class="fc" id="L290">        }</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">        if (!scene.isEmpty()) svg.append(&quot;&lt;/g&gt;\n&quot;);</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        if (captions.needsKey()) {</span>
+<span class="fc" id="L293">            text(svg, 14, keyTop + 12, &quot;start&quot;, 14, true, theme.canvasText(&quot;#0f172a&quot;),</span>
+<span class="fc" id="L294">                    language.text(&quot;Directed relationships&quot;, &quot;Gerichtete Beziehungen&quot;));</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">            for (int i = 0; i &lt; keyLines.size(); i++) {</span>
+<span class="fc" id="L296">                var edge = sortedEdges.get(i);</span>
+<span class="fc" id="L297">                double x = 14 + (i % keyColumns) * keyColumnWidth;</span>
+<span class="fc" id="L298">                double y = keyRows.get(i / keyColumns);</span>
+<span class="fc" id="L299">                svg.append(&quot;&lt;a id=\&quot;key-&quot;).append(i + 1).append(&quot;\&quot; xlink:href=\&quot;#&quot;)</span>
+<span class="fc" id="L300">                        .append(edgeReferences.get(edge.id())).append(&quot;\&quot; data-edge-id=\&quot;&quot;).append(xml(edge.id())).append(&quot;\&quot;&gt;&quot;);</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">                for (String line : keyLines.get(i)) {</span>
+<span class="fc" id="L302">                    text(svg, x, y, &quot;start&quot;, 12, false, theme.canvasText(&quot;#175b91&quot;), line);</span>
+<span class="fc" id="L303">                    y += 16;</span>
+<span class="fc" id="L304">                }</span>
+<span class="fc" id="L305">                svg.append(&quot;&lt;/a&gt;\n&quot;);</span>
+            }
+        }
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        for (int i = 0; i &lt; summary.size(); i++) text(svg, 14, footer + 16 + i * 16, &quot;start&quot;, 11, false, theme.canvasText(&quot;#334155&quot;),</span>
+<span class="fc" id="L309">                summary.get(i));</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">        if (!warningLines.isEmpty()) {</span>
+<span class="fc" id="L311">            text(svg, 14, warningTop, &quot;start&quot;, 16, true, theme.canvasText(&quot;#0f172a&quot;),</span>
+<span class="fc" id="L312">                    language.text(&quot;Recorded warnings and open work&quot;, &quot;Gespeicherte Hinweise und offene Arbeit&quot;));</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">            for (int line = 0; line &lt; warningLines.size(); line++) text(svg, 14,</span>
+                    warningTop + 24 + line * EVIDENCE_LINE_HEIGHT, &quot;start&quot;, EVIDENCE_FONT_SIZE, false,
+<span class="fc" id="L315">                    theme.canvasText(&quot;#334155&quot;), warningLines.get(line));</span>
+        }
+<span class="fc bfc" id="L317" title="All 4 branches covered.">        if (!evidence.isEmpty()) text(svg, 14, evidenceTitleY, &quot;start&quot;, 16, true, theme.canvasText(&quot;#0f172a&quot;), canonical == null ? language.text(&quot;Scores and complete explanations&quot;, &quot;Bewertungen und vollständige Begründungen&quot;) : language.text(&quot;Canonical inventory&quot;, &quot;Kanonisches Inventar&quot;));</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        for (int column = 0; column &lt; columns; column++) {</span>
+<span class="fc" id="L319">            double x = 14 + column * EVIDENCE_COLUMN_WIDTH;</span>
+<span class="fc" id="L320">            var header = columnHeaders.get(column);</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">            for (int line = 0; line &lt; header.size(); line++) text(svg, x,</span>
+<span class="fc" id="L322">                    evidenceTitleY + 28 + line * EVIDENCE_LINE_HEIGHT, &quot;start&quot;, EVIDENCE_FONT_SIZE, true, theme.canvasText(&quot;#334155&quot;), header.get(line));</span>
+<span class="fc" id="L323">            int index = column * linesPerColumn;</span>
+<span class="fc" id="L324">            int end = Math.min(evidence.size(), index + linesPerColumn);</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">            while (index &lt; end) {</span>
+<span class="fc" id="L326">                var first = evidence.get(index);</span>
+<span class="fc" id="L327">                svg.append(&quot;&lt;g class=\&quot;architecture-evidence\&quot; data-evidence-kind=\&quot;&quot;).append(first.kind())</span>
+<span class="fc" id="L328">                        .append(&quot;\&quot; data-evidence-id=\&quot;&quot;).append(xml(first.id())).append('&quot;');</span>
+<span class="fc bfc" id="L329" title="All 2 branches covered.">                if (first.first()) svg.append(&quot; id=\&quot;&quot;).append(first.reference()).append('&quot;');</span>
+<span class="fc" id="L330">                svg.append(&quot;&gt;\n&quot;);</span>
+                do {
+<span class="fc" id="L332">                    var line = evidence.get(index);</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">                    if (line.target() != null) svg.append(&quot;&lt;a xlink:href=\&quot;#&quot;).append(line.target()).append(&quot;\&quot; text-decoration=\&quot;underline\&quot;&gt;&quot;);</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">                    if (!line.value().isEmpty()) text(svg, x, evidenceTop + (index % linesPerColumn) * EVIDENCE_LINE_HEIGHT,</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">                            &quot;start&quot;, EVIDENCE_FONT_SIZE, line.bold(), theme.canvasText(line.target() == null ? &quot;#0f172a&quot; : &quot;#175b91&quot;), line.value());</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">                    if (line.target() != null) svg.append(&quot;&lt;/a&gt;&quot;);</span>
+<span class="fc" id="L337">                    index++;</span>
+<span class="fc bfc" id="L338" title="All 4 branches covered.">                } while (index &lt; end &amp;&amp; evidence.get(index).reference().equals(first.reference()));</span>
+<span class="fc" id="L339">                svg.append(&quot;&lt;/g&gt;\n&quot;);</span>
+<span class="fc" id="L340">            }</span>
+        }
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        if (workflow != null) {</span>
+<span class="fc" id="L343">            svg.append(&quot;&lt;metadata&gt;&lt;workflow xmlns=\&quot;urn:taxonomy:diagram\&quot;&gt;&quot;);</span>
+<span class="fc" id="L344">            metadataValue(svg, &quot;original&quot;, context.workflow().original());</span>
+<span class="fc" id="L345">            metadataValue(svg, &quot;design&quot;, context.workflow().design());</span>
+<span class="fc" id="L346">            svg.append(&quot;&lt;/workflow&gt;&lt;/metadata&gt;\n&quot;).append(workflowContent);</span>
+        }
+<span class="fc" id="L348">        return svg.append(&quot;&lt;/svg&gt;\n&quot;).toString();</span>
+    }
+
+    private static void appendMarker(StringBuilder svg, SvgEdgeCaptions.Marker marker, int reference,
+                                     DiagramSceneEdge edge, String description, String evidenceRef, ExportTheme theme) {
+<span class="fc" id="L353">        String color = theme.canvasText(&quot;#394150&quot;);</span>
+<span class="fc" id="L354">        svg.append(&quot;&lt;a xlink:href=\&quot;#&quot;).append(evidenceRef).append(&quot;\&quot;&gt;&lt;g class=\&quot;edge-marker\&quot; data-edge-id=\&quot;&quot;)</span>
+<span class="fc" id="L355">                .append(xml(edge.id())).append(&quot;\&quot;&gt;&lt;title&gt;&quot;).append(xml(edge.sourceId() + &quot; → &quot; + edge.targetId()</span>
+<span class="fc" id="L356">                + &quot; · &quot; + description)).append(&quot;&lt;/title&gt;&quot;);</span>
+<span class="fc bfc" id="L357" title="All 4 branches covered.">        if (marker.x() != marker.anchor().x() || marker.y() != marker.anchor().y()) {</span>
+<span class="fc" id="L358">            svg.append(&quot;&lt;line x1=\&quot;&quot;).append(number(marker.anchor().x())).append(&quot;\&quot; y1=\&quot;&quot;).append(number(marker.anchor().y()))</span>
+<span class="fc" id="L359">                .append(&quot;\&quot; x2=\&quot;&quot;).append(number(marker.x())).append(&quot;\&quot; y2=\&quot;&quot;).append(number(marker.y()))</span>
+<span class="fc" id="L360">                .append(&quot;\&quot; stroke=\&quot;&quot;).append(color).append(&quot;\&quot; stroke-dasharray=\&quot;2 2\&quot;/&gt;&quot;);</span>
+        }
+<span class="fc" id="L362">        svg.append(&quot;&lt;rect x=\&quot;&quot;).append(number(marker.x() - marker.width() / 2))</span>
+<span class="fc" id="L363">                .append(&quot;\&quot; y=\&quot;&quot;).append(number(marker.y() - 8)).append(&quot;\&quot; width=\&quot;&quot;).append(number(marker.width()))</span>
+<span class="fc" id="L364">                .append(&quot;\&quot; height=\&quot;16\&quot; rx=\&quot;4\&quot; fill=\&quot;&quot;).append(theme.canvasBackground())</span>
+<span class="fc" id="L365">                .append(&quot;\&quot; stroke=\&quot;&quot;).append(color).append(&quot;\&quot;/&gt;&quot;);</span>
+<span class="fc" id="L366">        text(svg, marker.x(), marker.y() + 4, &quot;middle&quot;, 11, false, color, Integer.toString(reference));</span>
+<span class="fc" id="L367">        svg.append(&quot;&lt;/g&gt;&lt;/a&gt;\n&quot;);</span>
+<span class="fc" id="L368">    }</span>
+
+    private static boolean proposed(com.taxonomy.diagram.DiagramSceneEdge edge, DiagramCanonicalEvidence canonical) {
+<span class="fc bfc" id="L371" title="All 6 branches covered.">        return canonical == null ? edge.metadata() != null &amp;&amp; edge.metadata().proposed()</span>
+<span class="fc" id="L372">                : DiagramPresentation.canonicalRelationshipProposed(canonical, edge.id());</span>
+    }
+
+<span class="fc" id="L375">    private record EvidenceLine(String kind, String id, String reference, String value, boolean bold, boolean first, String target) { }</span>
+
+    private static List&lt;EvidenceLine&gt; evidence(DiagramScene scene, Map&lt;String, String&gt; nodeReasons,
+                                               Map&lt;String, Map&lt;String, String&gt;&gt; relationReasons,
+                                               Map&lt;String, String&gt; nodeReferences, Map&lt;String, String&gt; edgeReferences,
+                                               DiagramLanguage language, DiagramCanonicalEvidence canonical) {
+<span class="fc" id="L381">        var lines = new ArrayList&lt;EvidenceLine&gt;();</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">        var termIds = scene.nodes().stream().filter(node -&gt; node.catalogueTerm() != null)</span>
+<span class="fc" id="L383">                .map(node -&gt; node.id()).collect(Collectors.toSet());</span>
+<span class="fc" id="L384">        Map&lt;String, List&lt;DiagramSceneEdge&gt;&gt; uses = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L385" title="All 2 branches covered.">        for (var edge : scene.edges()) {</span>
+<span class="fc bfc" id="L386" title="All 2 branches covered.">            if (termIds.contains(edge.sourceId())) uses.computeIfAbsent(edge.sourceId(), id -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+<span class="fc bfc" id="L387" title="All 4 branches covered.">            if (!edge.sourceId().equals(edge.targetId()) &amp;&amp; termIds.contains(edge.targetId()))</span>
+<span class="fc" id="L388">                uses.computeIfAbsent(edge.targetId(), id -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+<span class="fc" id="L389">        }</span>
+<span class="fc" id="L390">        var seenNodes = new HashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L391" title="1 of 4 branches missed.">        for (var node : scene.nodes()) if (seenNodes.add(node.id())) {</span>
+<span class="fc" id="L392">            var parts = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L393" title="All 2 branches covered.">            String metrics = canonical == null ? &quot; | &quot; + language.score(node) + &quot; | &quot; + language.depth(node) : &quot;&quot;;</span>
+<span class="pc bpc" id="L394" title="1 of 2 branches missed.">            parts.add(language.text(&quot;Node &quot;, &quot;Knoten &quot;) + node.id() + metrics + (node.container() ? &quot; | Container&quot; : &quot;&quot;));</span>
+<span class="fc" id="L395">            parts.add(DiagramPresentation.nodeLabel(node, language.german()));</span>
+<span class="pc bpc" id="L396" title="1 of 2 branches missed.">            parts.add((node.type() == null ? language.text(&quot;Unclassified&quot;, &quot;Nicht klassifiziert&quot;) : node.type()) + language.text(&quot; | Parent: &quot;, &quot; | Übergeordnet: &quot;)</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">                    + (node.parentId() == null ? language.text(&quot;not included&quot;, &quot;nicht enthalten&quot;) : node.parentId()));</span>
+<span class="fc" id="L398">            parts.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));</span>
+<span class="fc" id="L399">            parts.addAll(CatalogueGlossaryProperties.lines(node.catalogueTerm(), language));</span>
+<span class="fc" id="L400">            parts.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));</span>
+<span class="fc" id="L401">            String reason = DiagramPresentation.nodeReason(nodeReasons.get(node.id()), node.fragmentProposal());</span>
+<span class="pc bpc" id="L402" title="1 of 4 branches missed.">            if (reason != null &amp;&amp; !reason.isBlank()) parts.add(language.text(&quot;Explanation: &quot;, &quot;Begründung: &quot;) + reason);</span>
+<span class="fc" id="L403">            String reference = nodeReferences.get(node.id());</span>
+<span class="fc" id="L404">            appendEvidence(lines, &quot;node&quot;, node.id(), reference, parts);</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">            if (node.catalogueTerm() != null) {</span>
+<span class="fc" id="L406">                appendNavigation(lines, &quot;node&quot;, node.id(), reference, &quot;shape-&quot; + reference,</span>
+<span class="fc" id="L407">                        language.text(&quot;Element in diagram: &quot;, &quot;Element im Diagramm: &quot;) + node.id());</span>
+<span class="fc bfc" id="L408" title="All 2 branches covered.">                for (var edge : uses.getOrDefault(node.id(), List.of())) {</span>
+<span class="fc" id="L409">                    appendNavigation(lines, &quot;node&quot;, node.id(), reference, edgeReferences.get(edge.id()),</span>
+<span class="fc" id="L410">                            language.text(&quot;Relationship &quot;, &quot;Beziehung &quot;) + edge.id() + &quot; · &quot;</span>
+<span class="fc" id="L411">                                    + edge.sourceId() + &quot; → &quot; + edge.targetId());</span>
+<span class="fc" id="L412">                }</span>
+            }
+<span class="fc" id="L414">            lines.add(new EvidenceLine(&quot;node&quot;, node.id(), reference, &quot;&quot;, false, false, null));</span>
+        }
+<span class="fc" id="L416">        var seenEdges = new HashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L417" title="1 of 4 branches missed.">        for (var edge : scene.edges()) if (seenEdges.add(edge.id())) {</span>
+<span class="fc" id="L418">            var parts = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L419">            parts.add(language.text(&quot;Relationship &quot;, &quot;Beziehung &quot;) + edge.id() + &quot; | &quot; + edge.sourceId() + &quot; -&gt; &quot; + edge.targetId());</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">            if (canonical == null) {</span>
+<span class="fc" id="L421">                parts.add(edge.relationType() + &quot; | &quot; + language.score(edge) + &quot; | &quot; + edge.relationCategory());</span>
+<span class="fc" id="L422">                parts.addAll(DiagramPresentation.relationshipDetails(edge.metadata(), language.german()));</span>
+<span class="fc" id="L423">                parts.addAll(DiagramPresentation.relationshipEvidenceDetails(relationReasons.get(edge.id()), language.german()));</span>
+            } else {
+<span class="fc" id="L425">                parts.add(edge.relationType());</span>
+<span class="fc" id="L426">                parts.addAll(DiagramPresentation.canonicalRelationshipDetails(canonical, edge.id(), language));</span>
+            }
+<span class="fc" id="L428">            String reference = edgeReferences.get(edge.id());</span>
+<span class="fc" id="L429">            appendEvidence(lines, &quot;relationship&quot;, edge.id(), reference, parts);</span>
+<span class="fc bfc" id="L430" title="All 2 branches covered.">            for (String end : java.util.stream.Stream.of(edge.sourceId(), edge.targetId()).distinct().toList()) {</span>
+<span class="fc bfc" id="L431" title="All 2 branches covered.">                if (termIds.contains(end)) appendNavigation(lines, &quot;relationship&quot;, edge.id(), reference,</span>
+<span class="fc" id="L432">                        nodeReferences.get(end), language.text(&quot;Glossary: &quot;, &quot;Glossar: &quot;) + end);</span>
+<span class="fc" id="L433">            }</span>
+<span class="fc" id="L434">            lines.add(new EvidenceLine(&quot;relationship&quot;, edge.id(), reference, &quot;&quot;, false, false, null));</span>
+        }
+<span class="fc" id="L436">        return lines;</span>
+    }
+
+    private static void appendEvidence(List&lt;EvidenceLine&gt; lines, String kind, String id, String reference, List&lt;String&gt; parts) {
+<span class="fc" id="L440">        boolean first = true;</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        for (int part = 0; part &lt; parts.size(); part++) {</span>
+<span class="fc bfc" id="L442" title="All 2 branches covered.">            boolean bold = part == 0;</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">            for (String line : DiagramTextWrapper.wrapMeasured(parts.get(part), font(EVIDENCE_FONT_SIZE, bold),</span>
+                    EVIDENCE_TEXT_WIDTH, Integer.MAX_VALUE, &quot;Unrecorded&quot;)) {
+<span class="fc" id="L445">                lines.add(new EvidenceLine(kind, id, reference, line, bold, first, null));</span>
+<span class="fc" id="L446">                first = false;</span>
+<span class="fc" id="L447">            }</span>
+        }
+<span class="fc" id="L449">    }</span>
+
+    private static void appendNavigation(List&lt;EvidenceLine&gt; lines, String kind, String id, String reference,
+                                         String target, String label) {
+<span class="fc bfc" id="L453" title="All 2 branches covered.">        for (String line : DiagramTextWrapper.wrapMeasured(label, font(EVIDENCE_FONT_SIZE, false),</span>
+                EVIDENCE_TEXT_WIDTH, Integer.MAX_VALUE, &quot;&quot;)) {
+<span class="fc" id="L455">            lines.add(new EvidenceLine(kind, id, reference, line, false, false, target));</span>
+<span class="fc" id="L456">        }</span>
+<span class="fc" id="L457">    }</span>
+
+<span class="fc bfc" id="L459" title="All 2 branches covered.">    static Font font(int size, boolean bold) { return new Font(&quot;Arial&quot;, bold ? Font.BOLD : Font.PLAIN, size); }</span>
+    static void text(StringBuilder svg, double x, double y, String anchor, int size, boolean bold, String color, String value) {
+<span class="fc" id="L461">        svg.append(&quot;&lt;text x=\&quot;&quot;).append(number(x)).append(&quot;\&quot; y=\&quot;&quot;).append(number(y)).append(&quot;\&quot; text-anchor=\&quot;&quot;).append(anchor)</span>
+<span class="fc" id="L462">            .append(&quot;\&quot; font-family=\&quot;Arial, sans-serif\&quot; font-size=\&quot;&quot;).append(size).append('&quot;');</span>
+<span class="fc bfc" id="L463" title="All 2 branches covered.">        if (bold) svg.append(&quot; font-weight=\&quot;bold\&quot;&quot;);</span>
+<span class="pc bpc" id="L464" title="1 of 2 branches missed.">        if (!value.isEmpty()) svg.append(&quot; textLength=\&quot;&quot;).append(number(DiagramTextWrapper.measure(value, font(size, bold))))</span>
+<span class="fc" id="L465">            .append(&quot;\&quot; lengthAdjust=\&quot;spacingAndGlyphs\&quot;&quot;);</span>
+<span class="fc" id="L466">        svg.append(&quot; fill=\&quot;&quot;).append(color).append(&quot;\&quot;&gt;&quot;).append(xml(value)).append(&quot;&lt;/text&gt;\n&quot;);</span>
+<span class="fc" id="L467">    }</span>
+    /** Record fields are separate XML elements, including explicit absence and nested scoped evidence. */
+    private static void metadataValue(StringBuilder xml, String name, Object value) {
+<span class="fc" id="L470">        xml.append('&lt;').append(name);</span>
+<span class="fc bfc" id="L471" title="All 2 branches covered.">        if (value == null) { xml.append(&quot; recorded=\&quot;false\&quot;/&gt;&quot;); return; }</span>
+<span class="fc" id="L472">        xml.append('&gt;');</span>
+<span class="fc bfc" id="L473" title="All 2 branches covered.">        if (value instanceof java.util.List&lt;?&gt; items) {</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">            for (Object item : items) metadataValue(xml, &quot;item&quot;, item);</span>
+<span class="fc bfc" id="L475" title="All 2 branches covered.">        } else if (value.getClass().isRecord()) {</span>
+<span class="fc bfc" id="L476" title="All 2 branches covered.">            for (var component : value.getClass().getRecordComponents()) {</span>
+<span class="fc" id="L477">                try { metadataValue(xml, component.getName(), component.getAccessor().invoke(value)); }</span>
+<span class="pc" id="L478">                catch (ReflectiveOperationException error) { throw new IllegalStateException(&quot;Cannot serialize recorded provenance&quot;, error); }</span>
+            }
+<span class="fc bfc" id="L480" title="All 2 branches covered.">        } else xml.append(xml(value instanceof Enum&lt;?&gt; e ? e.name() : value.toString()).replace(&quot;\r&quot;, &quot;&amp;#13;&quot;));</span>
+<span class="fc" id="L481">        xml.append(&quot;&lt;/&quot;).append(name).append('&gt;');</span>
+<span class="fc" id="L482">    }</span>
+    private static String xml(String value) {
+<span class="pc bpc" id="L484" title="1 of 2 branches missed.">        return value == null ? &quot;&quot; : StringEscapeUtils.escapeXml10(value);</span>
+    }
+<span class="fc" id="L486">    static String number(double value) { return String.format(Locale.ROOT, &quot;%.2f&quot;, value); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
