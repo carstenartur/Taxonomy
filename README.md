@@ -773,3 +773,9 @@ reference and required target services. The order includes unchanged prerequisit
 Check findings before retiring any assignment. Parallel services may reflect valid
 mandates. Reference IDs are supplied by the caller and checked for presence only.
 The comparison leaves workspaces unchanged.
+
+Open the capability comparison in the architecture workbench. Replace the
+illustrative current and target arrays with your own JSON. The stateless POST
+to /api/architecture/capability-comparison accepts up to 500 assignments in
+total and 100 prerequisites per assignment. Invalid dependencies reject the
+comparison. Reports are transient and do not change the loaded snapshot.

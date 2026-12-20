@@ -33,8 +33,21 @@ if [[ "$mode" == --only-download ]]; then
     prefer_hosted_apt_mirror
     prepare_package_cache "$packages_dir"
     sudo apt-get "${apt_options[@]}" update
-    sudo apt-get "${apt_options[@]}" install --download-only -y --no-install-recommends \
-        -o "Dir::Cache::archives=$packages_dir" "${packages[@]}"
+    download=(apt-get "${apt_options[@]}" install --download-only -y --no-install-recommends
+        -o "Dir::Cache::archives=$packages_dir" "${packages[@]}")
+    if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+        # A mirror may still send bytes but exhaust the 470s outer deadline.
+        # Preserve already verified archives and retry against the official origin.
+        sudo timeout --kill-after=5s 210s "${download[@]}" || {
+            status=$?
+            if [[ "$status" != 124 ]]; then exit "$status"; fi
+            mirrors="${TAXONOMY_APT_MIRROR_LIST:-/etc/apt/apt-mirrors.txt}"
+            sudo sed -i -E '/^https:\/\/archive\.ubuntu\.com\/ubuntu\/?[[:space:]]/s/priority:[0-9]+/priority:0/; /^https:\/\/mirrors\.kernel\.org\/ubuntu\/?[[:space:]]/s/priority:[0-9]+/priority:10/' "$mirrors"
+            sudo "${download[@]}"
+        }
+    else
+        sudo "${download[@]}"
+    fi
     write_package_checksums "$packages_dir"
 else
     install_cached_packages "$packages_dir" "${packages[@]}"
