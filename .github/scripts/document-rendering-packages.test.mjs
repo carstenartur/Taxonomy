@@ -47,7 +47,7 @@ async function fixture(t) {
     'apt-get': `
 echo "apt-get $*" >> "$COMMAND_LOG"
 cat "$TAXONOMY_APT_MIRROR_LIST" >> "$COMMAND_LOG"
-if [[ "$*" == *--download-only* && "\${SLOW_MIRROR:-false}" == true ]] && grep -q 'kernel.org.*priority:0' "$TAXONOMY_APT_MIRROR_LIST"; then exit 124; fi
+if [[ "$*" == *--download-only* && "\${SLOW_MIRROR:-false}" == true ]] && grep -Fxq $'https://mirrors.kernel.org/ubuntu/\\tpriority:0' "$TAXONOMY_APT_MIRROR_LIST"; then exit 124; fi
 if [[ "\${BROKEN_UNRELATED_REPOSITORY:-false}" == true && "$*" == *' update'* &&
       ( "$*" != *"Dir::Etc::sourcelist=$TAXONOMY_UBUNTU_SOURCES"* ||
         "$*" != *'Dir::Etc::sourceparts=-'* ) ]]; then
@@ -108,8 +108,8 @@ test('document cache preparation uses the protected mirror and retains the compl
   const f = await fixture(t);
   const result = await f.run('--only-download');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.commands, /https:\/\/mirrors\.kernel\.org\/ubuntu\/\tpriority:0/);
-  assert.match(result.commands, /https:\/\/archive\.ubuntu\.com\/ubuntu\/\tpriority:10/);
+  assert.ok(result.commands.split('\n').includes('https://mirrors.kernel.org/ubuntu/\tpriority:0'));
+  assert.ok(result.commands.split('\n').includes('https://archive.ubuntu.com/ubuntu/\tpriority:10'));
   assert.match(result.commands, /Acquire::Retries=4/);
   assert.match(result.commands, /Acquire::https::Timeout=30/);
   assert.match(result.commands, /--download-only.*libreoffice-writer poppler-utils/);
@@ -389,6 +389,6 @@ test('stalled package transfer falls back without skipping checksums', async t =
   const result = await f.run('--only-download', 'writer', {SLOW_MIRROR:'true'});
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.commands.match(/--download-only/g).length, 2);
-  assert.match(result.commands, /archive\.ubuntu\.com.*priority:0/);
+  assert.ok(result.commands.split('\n').includes('https://archive.ubuntu.com/ubuntu/\tpriority:0'));
   assert.match(await readFile(path.join(f.cache, 'SHA256SUMS'), 'utf8'), /writer\.deb/);
 });
