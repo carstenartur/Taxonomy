@@ -762,3 +762,14 @@ Citation metadata is provided in [CITATION.cff](CITATION.cff). Archived releases
 ## License
 
 Taxonomy Architecture Analyzer is licensed under the [MIT License](LICENSE). Third-party catalogues, models, imported documents, and external services may have their own terms; operators are responsible for verifying that their intended use is permitted.
+
+### Comparing service variants across organisations
+
+Call `CapabilityMigration.compare(current, target)` in taxonomy-architecture.
+[This example](taxonomy-architecture/src/test/java/com/taxonomy/architecture/service/CapabilityMigrationTest.java)
+consolidates two inboxes behind a shared login. Each assignment names the
+consuming organisation, capability, service, accountable provider, Deutschland-Architektur
+reference and required target services. The order includes unchanged prerequisites.
+Check findings before retiring any assignment. Parallel services may reflect valid
+mandates. Reference IDs are supplied by the caller and checked for presence only.
+The comparison leaves workspaces unchanged.
