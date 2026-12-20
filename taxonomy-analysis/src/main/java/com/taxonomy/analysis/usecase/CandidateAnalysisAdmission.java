@@ -88,7 +88,7 @@ public class CandidateAnalysisAdmission {
                                 .map(CatalogueAnalysisPreview.Node::code).filter(admittedCodes::contains)
                                 .filter(query.corroborated()::contains).distinct().toList())).toList(), selection.scopeNotes(admittedCodes), fragments);
         plan = reviewedSourceQuotes ? plan.withReviewedSourceQuotes(selection::sourceReviewCandidates)
-                : plan.withGroundedPairPriority();
+                : plan.withCoveragePriority();
         if (scope.publicAdministrationRevision() != null)
             plan = plan.withAdministrativeSources(scope.publicAdministrationRevision(),
                     administrativeCatalogue.search(scope.publicAdministrationRevision(), text, workspace));

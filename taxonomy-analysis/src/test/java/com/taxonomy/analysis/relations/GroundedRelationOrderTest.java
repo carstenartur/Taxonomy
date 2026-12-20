@@ -121,6 +121,44 @@ class GroundedRelationOrderTest {
                 .flatExtracting(Unfinished::targets).containsExactlyInAnyOrder("result", "inventory");
     }
 
+    @Test void limitedBudgetCoversIndependentSourcesBeforeLowPriorityTails() {
+        var old = plan();
+        var current = old.withCoveragePriority();
+        var json = JsonMapper.builder().build();
+        var restored = json.readValue(json.writeValueAsString(current), CandidateRetrievalPlan.class);
+        assertThat(restored).isEqualTo(current);
+        assertThat(restored.prioritizesSharedPassages()).isFalse();
+        assertThat(CandidateCohort.isReviewPolicy(CandidateCohort.reviewPolicy(restored))).isTrue();
+        assertThat(old.prioritizesCoverage()).isFalse();
+        var routes = new ArrayList<Intent>();
+        for (int i = 0; i < 16; i++) {
+            var source = contribution(node("BP", "process-" + i), INSPECT.quote());
+            routes.add(new Intent(source, "CONSUMES", Direction.OUTGOING, List.of(ORDER, EXTRA, RESULT)));
+        }
+        routes.add(REVERSE);
+        var previous = exercise(routes, old, 32);
+        var covered = exercise(routes, restored, 32);
+        assertThat(covered.calls()).isEqualTo(32);
+        assertThat(covered.edges()).hasSize(16);
+        assertThat(previous.edges().size()).isLessThan(covered.edges().size());
+        assertThat(covered.unfinished()).allMatch(work -> work.reason().equals("CALL_BUDGET"));
+        assertThat(covered.trace()).filteredOn(t -> t.phase() == Phase.VERIFY).hasSize(16);
+        var complete = exercise(routes, restored, 100);
+        assertThat(complete.unfinished()).isEmpty();
+        assertThat(complete.trace()).containsExactlyInAnyOrderElementsOf(exercise(routes, old, 100).trace());
+    }
+
+    private static Result exercise(List<Intent> routes, CandidateRetrievalPlan plan, int calls) {
+        var engine = new RelationSearchEngine(node -> List.of(), query -> {
+            String id = query.candidates().getFirst().id();
+            return List.of("order".equals(id) ? new Decision(id,
+                    query.phase() == Phase.NAVIGATE ? Outcome.MATCH : Outcome.VERIFIED,
+                    "Retrieve order", INSPECT.quote(), Necessity.REQUIRED, "", "", "Inspect against order", "")
+                    : new Decision(id, Outcome.REJECT, "", "", null, "", "", "No counterpart", ""));
+        }, () -> {}, new RelationSearchEngine.Observer() {}, false, 32_000, q -> 1, null, plan);
+        return engine.search(TEXT, routes, new Limits(calls, 5, 1, 128), true, true);
+    }
+
     private static CandidateRetrievalPlan plan() {
         var policy = CandidateRetrievalPlan.ADJACENT_TARGET_POLICY;
         var spans = CandidateRetrievalPlan.sourceSpans(TEXT, policy);

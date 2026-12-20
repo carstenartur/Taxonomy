@@ -65,7 +65,8 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
     public static boolean isReviewPolicy(String policy) {
         if (policy == null) return false;
         for (String route : java.util.List.of(CandidateRetrievalPlan.COMPLETE_PREPARED_ROUTES,
-                CandidateRetrievalPlan.GROUNDED_PAIRS, CandidateRetrievalPlan.SHARED_PASSAGE_PAIRS)) {
+                CandidateRetrievalPlan.GROUNDED_PAIRS, CandidateRetrievalPlan.SHARED_PASSAGE_PAIRS,
+                CandidateRetrievalPlan.COVERAGE_PAIRS)) {
             if (policy.endsWith("/" + route)) {
                 policy = policy.substring(0, policy.length() - route.length() - 1);
                 break;

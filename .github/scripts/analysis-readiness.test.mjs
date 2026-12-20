@@ -85,8 +85,8 @@ test('portfolio and live review accept each Java candidate policy with exactly t
     const dto = name => readFileSync(new URL('../../taxonomy-domain/src/main/java/com/taxonomy/dto/' + name + '.java', import.meta.url), 'utf8');
     const policies = Array.from(dto('CandidateCohort').matchAll(/String\s+\w+\s*=\s*"(candidate-review-[^"]+)"/g), match => match[1]);
     const suffixes = Array.from(dto('CandidateRetrievalPlan').matchAll(
-        /(?:COMPLETE_PREPARED_ROUTES|GROUNDED_PAIRS)\s*=\s*"([^"]+)"/g), match => '/' + match[1]);
-    assert.equal(suffixes.length, 2);
+        /(?:COMPLETE_PREPARED_ROUTES|GROUNDED_PAIRS|SHARED_PASSAGE_PAIRS|COVERAGE_PAIRS)\s*=\s*"([^"]+)"/g), match => '/' + match[1]);
+    assert.equal(suffixes.length, 4);
     assert.ok(policies.length > 0);
     for (const base of policies) {
         for (const policy of [base, ...suffixes.map(suffix => base + suffix)]) {
