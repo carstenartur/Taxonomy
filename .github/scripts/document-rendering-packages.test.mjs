@@ -47,6 +47,7 @@ async function fixture(t) {
     'apt-get': `
 echo "apt-get $*" >> "$COMMAND_LOG"
 cat "$TAXONOMY_APT_MIRROR_LIST" >> "$COMMAND_LOG"
+if [[ "$*" == *--download-only* && "\${SLOW_MIRROR:-false}" == true ]] && grep -q 'kernel.org.*priority:0' "$TAXONOMY_APT_MIRROR_LIST"; then exit 124; fi
 if [[ "\${BROKEN_UNRELATED_REPOSITORY:-false}" == true && "$*" == *' update'* &&
       ( "$*" != *"Dir::Etc::sourcelist=$TAXONOMY_UBUNTU_SOURCES"* ||
         "$*" != *'Dir::Etc::sourceparts=-'* ) ]]; then
@@ -381,4 +382,13 @@ test('the standalone installer defaults to runner temp and never silently caches
   const noLocation = await f.run('--only-download', 'writer', { TAXONOMY_DOCUMENT_PACKAGES_DIR: '', RUNNER_TEMP: '' });
   assert.notEqual(noLocation.status, 0);
   assert.equal(noLocation.commands, '');
+});
+
+test('stalled package transfer falls back without skipping checksums', async t => {
+  const f = await fixture(t);
+  const result = await f.run('--only-download', 'writer', {SLOW_MIRROR:'true'});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.commands.match(/--download-only/g).length, 2);
+  assert.match(result.commands, /archive\.ubuntu\.com.*priority:0/);
+  assert.match(await readFile(path.join(f.cache, 'SHA256SUMS'), 'utf8'), /writer\.deb/);
 });
