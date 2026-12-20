@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Full-text taxonomy search backed by Hibernate Search (Lucene backend).
@@ -39,6 +40,9 @@ public class SearchService {
 
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
+    // code, uuid and externalId are stored in columns of at most 255 characters.
+    private static final int MAX_IDENTIFIER_LENGTH = 255;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -56,19 +60,20 @@ public class SearchService {
         }
         try {
             SearchSession session = Search.session(entityManager);
-            String lower = queryString.toLowerCase(Locale.ROOT);
+            String query = queryString.strip();
 
             List<TaxonomyNode> hits = session.search(TaxonomyNode.class)
-                    .where(f -> f.bool()
-                            .should(f.match()
-                                    .fields("nameEn", "descriptionEn", "nameDe", "descriptionDe")
-                                    .matching(queryString))
-                            .should(f.wildcard()
-                                    .fields("code", "uuid", "externalId")
-                                    .matching(lower + "*"))
-                            .should(f.match()
-                                    .fields("code", "uuid", "externalId")
-                                    .matching(lower)))
+                    .where(f -> f.bool(clauses -> {
+                        clauses.should(f.match()
+                                .fields("nameEn", "descriptionEn", "nameDe", "descriptionDe")
+                                .matching(query));
+                        for (String key : identifierCandidates(query)) {
+                            clauses.should(f.wildcard().fields("code", "uuid", "externalId").matching(key + "*"));
+                            clauses.should(f.match().fields("uuid", "externalId").matching(key));
+                            // Prefer the node itself to mentions in the four full-text fields.
+                            clauses.should(f.match().field("code").matching(key).boost(4f));
+                        }
+                    }))
                     .sort(f -> f.score())
                     .fetchHits(maxResults);
 
@@ -77,6 +82,16 @@ public class SearchService {
             log.error("Full-text search failed (code=SEARCH_BACKEND_FAILED)");
             throw new SearchUnavailableException();
         }
+    }
+
+    private static List<String> identifierCandidates(String query) {
+        // A longer requirement cannot be an identifier prefix and can exceed Lucene's automaton limit.
+        if (query.length() > MAX_IDENTIFIER_LENGTH) {
+            return List.of();
+        }
+        // Keyword fields preserve case. Include canonical codes, UUIDs and literal mixed-case IDs.
+        return Stream.of(query, query.toUpperCase(Locale.ROOT), query.toLowerCase(Locale.ROOT))
+                .distinct().toList();
     }
 
     /** Convert a {@link TaxonomyNode} to a flat DTO (no children, no relations). */

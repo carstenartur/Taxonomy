@@ -7,16 +7,22 @@ import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.BiFunction;
 
 /** Bounded local retrieval leads; all source interpretation still sees the complete requirement. */
 final class PassageCandidateRanking {
     static final int MAX_PASSAGE_QUERIES = com.taxonomy.dto.CandidateRetrievalPlan.MAX_QUERIES;
-    record Query(SourceSpan span, Ranking ranking) { }
+    record Query(SourceSpan span, Ranking ranking, Set<String> corroborated) { }
     record Selection(Ranking ranking, Ranking whole, List<Query> queries, int totalPassages) { }
 
     private PassageCandidateRanking() { }
 
     static Selection capture(String text, Set<String> roots, int limitPerRoot, Function<String, Ranking> retrieve) {
+        return capture(text, roots, limitPerRoot, retrieve, (passage, codes) -> List.of());
+    }
+
+    static Selection capture(String text, Set<String> roots, int limitPerRoot, Function<String, Ranking> retrieve,
+                             BiFunction<String, List<String>, List<String>> corroborate) {
         Objects.requireNonNull(text);
         if (limitPerRoot < 1 || limitPerRoot > CandidateCohort.MAX_CANDIDATES)
             throw new IllegalArgumentException("Invalid candidate retrieval bound");
@@ -25,13 +31,16 @@ final class PassageCandidateRanking {
         cache.put(text, whole);
         var passages = CandidateRetrievalPlan.sourceSpans(text, CandidateRetrievalPlan.DUTY_POLICY);
         var queries = new ArrayList<Query>();
+        var cues = new HashMap<String, Set<String>>();
         int count = Math.min(MAX_PASSAGE_QUERIES, passages.size());
         for (int i = 0; i < count; i++) {
             // Evenly cover long inputs, including their first and last useful passages.
             int position = count <= 1 ? 0 : (int) ((long) i * (passages.size() - 1) / (count - 1));
             SourceSpan span = passages.get(position);
             Ranking ranking = cache.computeIfAbsent(span.exactText(), query -> Objects.requireNonNull(retrieve.apply(query)));
-            queries.add(new Query(span, ranking));
+            var matches = cues.computeIfAbsent(span.exactText(), passage -> Set.copyOf(corroborate.apply(passage,
+                    ranking.nodes().stream().filter(Node::architectureCandidate).map(Node::code).toList())));
+            queries.add(new Query(span, ranking, matches));
         }
 
         var allNodes = new LinkedHashMap<String, Node>();
@@ -47,6 +56,7 @@ final class PassageCandidateRanking {
             }
             // Repeated identical query strings keep all their source positions, but get one retrieval turn.
             var queues = new ArrayList<ArrayDeque<Node>>();
+            var supported = new ArrayList<ArrayDeque<Node>>();
             var seenQueries = new HashSet<String>();
             var distinctClauses = new HashSet<String>();
             var clauseLeaders = new LinkedHashMap<String, Integer>();
@@ -57,23 +67,18 @@ final class PassageCandidateRanking {
                 if (distinctClauses.add(query.span().exactText().strip()))
                     clauseLeaders.merge(ranked.getFirst().code(), 1, Integer::sum);
                 queues.add(new ArrayDeque<>(ranked));
+                var local = new ArrayDeque<Node>();
+                for (Node node : ranked) if (query.corroborated().contains(node.code())) local.add(node);
+                if (!local.isEmpty()) supported.add(local);
             }
+            // Reserve at most half the root for complete catalogue cues. A broad semantic hit
+            // in every passage must not crowd out a specific, lower ranked counterpart.
+            fill(rootSelection, spread(supported, limitPerRoot / 2), Math.min(limitPerRoot, rootSelection.size() + limitPerRoot / 2));
             for (var pending : queues)
                 while (!pending.isEmpty() && rootSelection.containsKey(pending.peek().code())) pending.remove();
             queues.removeIf(ArrayDeque::isEmpty);
             queues = spread(queues, limitPerRoot - rootSelection.size());
-            boolean progress = true;
-            while (rootSelection.size() < limitPerRoot && progress) {
-                progress = false;
-                for (var pending : queues) {
-                    while (!pending.isEmpty() && rootSelection.containsKey(pending.peek().code())) pending.remove();
-                    if (!pending.isEmpty() && rootSelection.size() < limitPerRoot) {
-                        Node node = pending.remove();
-                        rootSelection.put(node.code(), node);
-                        progress = true;
-                    }
-                }
-            }
+            fill(rootSelection, queues, limitPerRoot);
             for (Node node : leaders) {
                 if (rootSelection.size() == limitPerRoot) break;
                 rootSelection.putIfAbsent(node.code(), node);
@@ -102,6 +107,21 @@ final class PassageCandidateRanking {
                 .filter(association -> selected.containsKey(association.sourceCode()) && selected.containsKey(association.targetCode()))
                 .distinct().toList();
         return new Selection(new Ranking(whole.method(), List.copyOf(nodes), associations), whole, List.copyOf(queries), passages.size());
+    }
+
+    private static void fill(Map<String, Node> rootSelection, List<ArrayDeque<Node>> queues, int limitPerRoot) {
+        boolean progress = true;
+        while (rootSelection.size() < limitPerRoot && progress) {
+            progress = false;
+            for (var pending : queues) {
+                while (!pending.isEmpty() && rootSelection.containsKey(pending.peek().code())) pending.remove();
+                if (!pending.isEmpty() && rootSelection.size() < limitPerRoot) {
+                    Node node = pending.remove();
+                    rootSelection.put(node.code(), node);
+                    progress = true;
+                }
+            }
+        }
     }
 
     /** Keep the full-text leader, then give a first choice shared by distinct clauses an early turn. */

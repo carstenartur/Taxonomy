@@ -178,6 +178,18 @@ class PassageCandidateRankingTest {
         assertThat(candidates(result.ranking())).doesNotHaveDuplicates();
     }
 
+    @Test void narrowCuesSurviveTheCutWhileUncorroboratedAlternativesStayEligible() {
+        String text = "Receive stock. Inspect stock. Record damage. Return stock.";
+        Ranking whole = ranking("IP", "inventory", "transfer", "storage", "balance");
+        var result = PassageCandidateRanking.capture(text, Set.of("IP"), 4, query -> query.equals(text)
+                        ? whole : ranking("IP", query.strip(), "inventory", "transfer", "defect-record"),
+                (passage, codes) -> passage.contains("damage") ? List.of("defect-record") : List.of());
+        assertThat(candidates(result.ranking())).hasSize(4)
+                .contains("inventory", "defect-record", "Receive stock.", "Return stock.");
+        assertThat(result.queries().get(2).corroborated()).containsExactly("defect-record");
+        assertThat(result.queries().getFirst().corroborated()).isEmpty();
+    }
+
     private static List<String> candidates(Ranking value) {
         return value.nodes().stream().filter(Node::architectureCandidate).map(Node::code).toList();
     }

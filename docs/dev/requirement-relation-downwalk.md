@@ -208,6 +208,7 @@ Configuration:
 | --- | --- | --- |
 | `taxonomy.analysis.relations.hierarchical.batch-size` / `TAXONOMY_RELATION_BATCH_SIZE` | Automatic: custom `3`, other `10` | Maximum candidates per coherent group; an explicit value overrides either profile |
 | `taxonomy.analysis.relations.hierarchical.max-prompt-characters` / `TAXONOMY_RELATION_MAX_PROMPT_CHARACTERS` | Automatic: custom `16000`, other up to `120000` | Prompt and schema packing limit; the selected target's lower limit also applies; explicit values override either profile |
+| `taxonomy.analysis.relations.reviewed-source-quotes` / `TAXONOMY_RELATION_REVIEWED_SOURCE_QUOTES` | `false` | Check focused source excerpts against the frozen catalogue and fragment roles |
 | `custom.llm.context-window-tokens` / `CUSTOM_LLM_CONTEXT_WINDOW_TOKENS` | `0` | Operator-supplied actual context capacity; zero means unknown |
 | `custom.llm.max-output-tokens` / `CUSTOM_LLM_MAX_OUTPUT_TOKENS` | `4096` | Output allowance reserved when context capacity is known |
 | `custom.llm.structured-output-enabled` / `CUSTOM_LLM_STRUCTURED_OUTPUT_ENABLED` | `true` | Enable schema-constrained custom completions; disable for an endpoint without this capability |
@@ -218,6 +219,36 @@ tests do not constitute a quality benchmark of a particular Gemma/vLLM deploymen
 Full-lifecycle scenario fixtures explicitly choose a larger request profile for
 their simulated large-context model. The bounded real-catalogue continuation test
 still exercises groups of three and the 16,000 input allowance.
+
+### Optional review of source excerpts
+
+Set `TAXONOMY_RELATION_REVIEWED_SOURCE_QUOTES=true` before starting a new candidate analysis
+to try this mode with a small structured-output model. Leave it off when evaluating the
+recall of semantic paraphrases. A valid paraphrase can lack a lexical or fragment match.
+
+Admission freezes the review policy and the subset of each passage's retrieved IDs with
+a corresponding catalogue title, alias or usage cue. Workers reuse this decision after
+a restart. Changing the setting has no effect on work already admitted. The policy
+leaves custom instructions and historical policies intact. Review is local. A large
+batch can split into smaller requests within the existing call budget to preserve
+the offered excerpts for corroborated candidates.
+
+Each focused node can select up to two verbatim excerpts for inspection. The response
+schema and the parser bind those choices to the same node, also for batches and saved
+replies. A valid quote still requires an explicit model assessment and independent
+support in the same passage. A stated condition must be verbatim in that excerpt.
+For simple excerpts the grammar offers an empty condition or the original wording.
+Where a condition cue is present a shorter literal guard remains possible.
+A suggested fragment can provide support only for its bound candidate and a
+present role. An unsupported choice stays open for
+architecture review. Supported siblings survive. These findings do not verify edges.
+
+If the full schema would exceed the UTF-8 request budget, the request keeps its
+ordinary literal-quote contract without example strings. A shorter quote can still
+qualify inside a corroborated passage. The mapping check runs even if the request
+cannot carry an enumeration. A passage-ID correction
+remains available for an invalid unrestricted answer. The focused path keeps its own
+choices on retry.
 
 ## Evidence, views and persistence
 

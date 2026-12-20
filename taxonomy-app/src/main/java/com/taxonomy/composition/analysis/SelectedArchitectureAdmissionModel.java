@@ -1,5 +1,6 @@
 package com.taxonomy.composition.analysis;
 
+import com.taxonomy.dsl.model.RelationRationales;
 import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
 import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
 import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions.AppliedGeneration;
@@ -154,6 +155,7 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
                 .filter(block -> "element".equals(block.getKind()) && !block.getHeaderTokens().isEmpty())
                 .collect(Collectors.groupingBy(block -> block.getHeaderTokens().getFirst()));
         var relations = new ArrayList<ProjectRelation>();
+        var reasons = RelationRationales.from(parsed);
         for (var block : parsed.getBlocks()) {
             var ids = block.getHeaderTokens();
             if (!"relation".equals(block.getKind()) || ids.size() != 3
@@ -164,7 +166,8 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
             var target = projectEndpoint(elements.get(ids.getLast()), definition);
             if (source == null || target == null) continue;
             var edge = new Relationship(ids.getFirst(), ids.getLast(), ids.get(1),
-                    Objects.toString(block.property("provenance"), "TaxDSL"), block.property("status"), false);
+                    Objects.toString(block.property("provenance"), "TaxDSL"), block.property("status"), false,
+                    reasons.get(new RelationRationales.Edge(ids.getFirst(), ids.get(1), ids.getLast())));
             relations.add(new ProjectRelation(edge, source.root(), target.root(), source.uuid(), target.uuid()));
         }
         return List.copyOf(relations);

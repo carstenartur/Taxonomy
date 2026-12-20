@@ -23,7 +23,8 @@ import com.taxonomy.pipeline.PipelineConstants;
  * Implementation of {@link ArchitectureGraphQueryService}.
  *
  * <p>Traverses taxonomy relations using BFS with relevance decay per hop.
- * Only Git-present relations of policy types (SUPPORTS, REALIZES, USES) are traversed.
+ * Weighted impact uses only Git-present policy types (SUPPORTS, REALIZES, USES).
+ * Explicit structural queries use all present directed edges and do not assign relevance.
  */
 @Service
 public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQueryService {
@@ -103,7 +104,7 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
         }
 
         // BFS traversal from anchors
-        TraversalResult traversal = bfsTraversal(snapshot, anchorRelevances, clampedHops, Direction.BOTH);
+        TraversalResult traversal = bfsTraversal(selected, anchorRelevances, clampedHops, Direction.BOTH);
 
         // Convert to view elements
         view.setImpactedElements(toImpactElements(traversal, selected));
@@ -136,6 +137,30 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
         return findNeighborhood(context, commitId, nodeCode, maxHops, Direction.DOWNSTREAM);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public GraphStructureView findStructure(RepositoryContext context, String commitId, String nodeCode,
+                                            int maxHops, GraphStructureView.Direction direction) {
+        var selected = snapshots.read(context, commitId);
+        int limit = clampHops(maxHops);
+        var proof = evidence(selected.proof(), maxHops, limit, "git-present-structure-v1");
+        var adjacency = selected.proof().relations().stream().collect(Collectors.groupingBy(switch (direction) {
+            case DOWNSTREAM -> SnapshotRelation::sourceCode;
+            case UPSTREAM -> SnapshotRelation::targetCode;
+        }));
+        var result = GraphStructureTraversal.traverse(selected.nodes(), nodeCode, direction, proof, adjacency,
+                (edge, hop) -> new GraphStructureView.Edge(edge.id(), edge.sourceCode(), edge.targetCode(),
+                        edge.relationType().name(), hop, edgeEvidence(selected, edge)));
+        snapshots.verifyHead(selected);
+        return result;
+    }
+
+    private static GraphEdgeEvidence edgeEvidence(SelectedGraphSnapshot selected, SnapshotRelation edge) {
+        return new GraphEdgeEvidence(edge.authoritativeCommitId(), edge.causationId(), edge.provenance(),
+                edge.status(), edge.confidence(), selected.rationale(
+                        edge.sourceCode(), edge.relationType().name(), edge.targetCode()));
+    }
+
     private GraphNeighborhoodView findNeighborhood(RepositoryContext context, String commitId, String nodeCode, int maxHops, Direction direction) {
         GraphNeighborhoodView view = new GraphNeighborhoodView();
         view.setOriginNodeCode(nodeCode);
@@ -152,7 +177,7 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
         }
 
         Map<String, Double> startMap = Map.of(nodeCode, 1.0);
-        TraversalResult traversal = bfsTraversal(snapshot, startMap, clampedHops, direction);
+        TraversalResult traversal = bfsTraversal(selected, startMap, clampedHops, direction);
 
         // Remove the origin node from results
         List<ImpactElement> neighbors = toImpactElements(traversal, selected).stream()
@@ -199,7 +224,7 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
 
         // Failure propagates through both directions (anything connected is at risk)
         Map<String, Double> startMap = Map.of(nodeCode, 1.0);
-        TraversalResult traversal = bfsTraversal(snapshot, startMap, clampedHops, Direction.BOTH);
+        TraversalResult traversal = bfsTraversal(selected, startMap, clampedHops, Direction.BOTH);
 
         List<ImpactElement> allAffected = toImpactElements(traversal, selected).stream()
                 .filter(e -> !e.getNodeCode().equals(nodeCode))
@@ -255,7 +280,7 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
     /**
      * Generic BFS traversal with relevance propagation and direction control.
      */
-    private TraversalResult bfsTraversal(Snapshot snapshot, Map<String, Double> startRelevances,
+    private TraversalResult bfsTraversal(SelectedGraphSnapshot selected, Map<String, Double> startRelevances,
                                           int maxHops, Direction direction) {
         Map<String, Double> relevanceMap = new LinkedHashMap<>(startRelevances);
         Map<String, Integer> hopMap = new LinkedHashMap<>();
@@ -271,7 +296,7 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
         Map<String, Double> currentFrontier = new LinkedHashMap<>(startRelevances);
         Set<String> visitedRelationIds = new HashSet<>();
         Map<String, List<SnapshotRelation>> adjacency = new LinkedHashMap<>();
-        for (var edge : snapshot.relations()) {
+        for (var edge : selected.proof().relations()) {
             if (!TYPE_WEIGHTS.containsKey(edge.relationType().name())) continue;
             if (direction != Direction.UPSTREAM) adjacency.computeIfAbsent(edge.sourceCode(), ignored -> new ArrayList<>()).add(edge);
             if (direction != Direction.DOWNSTREAM) adjacency.computeIfAbsent(edge.targetCode(), ignored -> new ArrayList<>()).add(edge);
@@ -320,8 +345,7 @@ public class ArchitectureGraphQueryServiceImpl implements ArchitectureGraphQuery
                         ir.setRelationType(rel.relationType().name());
                         ir.setPropagatedRelevance(propagated);
                         ir.setHopDistance(hop);
-                        ir.setEvidence(new GraphEdgeEvidence(rel.authoritativeCommitId(), rel.causationId(),
-                                rel.provenance(), rel.status(), rel.confidence()));
+                        ir.setEvidence(edgeEvidence(selected, rel));
                         relationships.add(ir);
                     }
                 }

@@ -1,5 +1,6 @@
 package com.taxonomy.architecture.service;
 
+import com.taxonomy.dto.GraphStructureView.Direction;
 import com.taxonomy.model.RelationType;
 import com.taxonomy.relations.service.RelationProjectionReadService;
 import com.taxonomy.relations.service.RelationProjectionReadService.Snapshot;
@@ -30,6 +31,68 @@ class GraphSnapshotQueryTest {
         return new SnapshotRelation(id, from, to, RelationType.SUPPORTS, "accepted", .9,
                 "authored fixture", COMMIT, "decision-" + id);
     }
+    @Test void onlyTraversedEdgesGetTheirOwnSelectedReason() throws Exception {
+        var selected = context("main");
+        when(relations.readSnapshot(selected, COMMIT)).thenReturn(new Snapshot(selected, COMMIT,
+                List.of(edge(1, "A", "B"), edge(2, "B", "C"))));
+        when(read.dslAtCommit(COMMIT)).thenReturn(Optional.of("""
+                relation A SUPPORTS B {
+                  x-rationale: "A makes B feasible.";
+                }
+                relation C SUPPORTS B {
+                  x-rationale: "Reverse evidence belongs to C.";
+                }
+                """));
+        var result = service.findDownstream(selected, COMMIT, "A", 2);
+        var edges = result.getTraversedRelationships();
+        assertThat(edges).hasSize(2);
+        assertThat(edges.getFirst().getEvidence().rationale()).isEqualTo("A makes B feasible.");
+        assertThat(edges.getLast().getEvidence().rationale()).isNull();
+        verify(read).dslAtCommit(COMMIT);
+    }
+
+    @Test void structureIncludesAllProjectedTypesAndDoesNotChangeWeightedQueries() throws Exception {
+        var selected = context("main");
+        var edges = new ArrayList<SnapshotRelation>();
+        for (var type : RelationType.values()) {
+            edges.add(new SnapshotRelation((long) type.ordinal() + 1, "A", "B", type, "accepted", null,
+                    "model", COMMIT, "decision"));
+        }
+        when(relations.readSnapshot(selected, COMMIT)).thenReturn(new Snapshot(selected, COMMIT, edges));
+        var all = service.findStructure(selected, COMMIT, "B", 1, Direction.UPSTREAM);
+        assertThat(all.evidence().queryPolicy()).isEqualTo("git-present-structure-v1");
+        assertThat(all.evidence().relationTypeWeights()).isEmpty();
+        assertThat(all.neighbors()).extracting("nodeCode").containsExactly("A");
+        assertThat(all.traversedRelationships()).hasSize(RelationType.values().length)
+                .allSatisfy(row -> {
+                    assertThat(row.sourceCode()).isEqualTo("A");
+                    assertThat(row.targetCode()).isEqualTo("B");
+                    assertThat(row.evidence().commitId()).isEqualTo(COMMIT);
+                    assertThat(row.hopDistance()).isEqualTo(1);
+                });
+        assertThat(service.findStructure(selected, COMMIT, "B", 1, Direction.DOWNSTREAM).neighbors()).isEmpty();
+        assertThat(service.findUpstream(selected, COMMIT, "B", 1).getTraversedRelationships())
+                .extracting("relationType").containsExactlyInAnyOrder("SUPPORTS", "USES", "REALIZES");
+        assertThat(service.findFailureImpact(selected, COMMIT, "A", 1).getTraversedRelationships())
+                .extracting("relationType").containsExactlyInAnyOrder("SUPPORTS", "USES", "REALIZES");
+        verify(read, times(4)).verifyExpectedHead(COMMIT);
+    }
+
+    @Test void structurePreservesBackEdgesButExpandsEachNodeAtMostOnce() throws Exception {
+        var selected = context("main");
+        when(relations.readSnapshot(selected, COMMIT)).thenReturn(new Snapshot(selected, COMMIT, List.of(
+                edge(1, "A", "B"), edge(2, "B", "A"), edge(3, "B", "C"), edge(4, "A", "C"))));
+        var limited = service.findStructure(selected, COMMIT, "A", 0, Direction.DOWNSTREAM);
+        assertThat(limited.maxHops()).isOne();
+        assertThat(limited.totalRelationships()).isEqualTo(2);
+        var all = service.findStructure(selected, COMMIT, "A", 100, Direction.DOWNSTREAM);
+        assertThat(all.maxHops()).isEqualTo(5);
+        assertThat(all.totalRelationships()).isEqualTo(4);
+        assertThat(all.neighbors()).extracting("nodeCode").containsExactly("B", "C");
+        assertThat(all.neighbors()).extracting("hopDistance").containsOnly(1);
+        assertThat(all.traversedRelationships()).extracting("hopDistance").containsExactly(1, 1, 2, 2);
+    }
+
     @Test void branchesAndEvidenceRemainSeparate() throws Exception {
         var main = context("main"); var alternative = context("alternative");
         when(relations.readSnapshot(main, COMMIT)).thenReturn(new Snapshot(main, COMMIT, List.of(edge(1,"A","B"))));

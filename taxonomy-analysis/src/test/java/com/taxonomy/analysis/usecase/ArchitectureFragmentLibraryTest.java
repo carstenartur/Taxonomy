@@ -96,6 +96,20 @@ class ArchitectureFragmentLibraryTest {
         assertThat(preview(text.substring(text.indexOf("Die Sachbearbeitung")), true, ROOTS).functionalPreview()).isNull();
     }
 
+    @Test void reviewedQuotesAreOptInAndFrozenAtCandidateAdmission() {
+        var model = admit(false, true);
+        var normal = reviews.capture(RAUM, model, WORKSPACE, model.scope());
+        assertThat(normal.retrievalPlan().prioritizesGroundedPairs()).isTrue();
+        assertThat(normal.retrievalPlan().preparedRoutePolicy()).isEqualTo(CandidateRetrievalPlan.GROUNDED_PAIRS);
+        assertThat(normal.retrievalPlan().reviewsSourceQuotes()).isFalse();
+        org.springframework.test.util.ReflectionTestUtils.setField(reviews, "reviewedSourceQuotes", true);
+        var reviewed = reviews.capture(RAUM, model, WORKSPACE, model.scope());
+        assertThat(reviewed.retrievalPlan().reviewsSourceQuotes()).isTrue();
+        assertThat(reviewed.codes()).isEqualTo(normal.codes());
+        assertThat(reviewed.retrievalPlan().architectureFragments()).isEqualTo(normal.retrievalPlan().architectureFragments());
+        reviewed.requireSource(RAUM);
+    }
+
     @Test void newCandidatesAreSourceBoundScopedAndFrozenAtNormalEntryPoints() {
         var model = admit(false,true);
         var base = preview(RAUM,false,ROOTS);

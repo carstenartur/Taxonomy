@@ -701,6 +701,11 @@ export async function runRoleStateFlow({
   page.on('request', recordFailedStart);
   await page.route(url => url.pathname.endsWith('/api/analyze'),
     route => rejectedAnalysis.rejectStart(route), { times: 1 });
+  // A passive receipt read can still own the previous run after its result is
+  // visible. Wait for actual admission before exercising the single failed START.
+  await page.waitForFunction(() =>
+    window.TaxonomyAnalysisRecovery.startPlan(true, false, true).kind === 'NEW',
+    null, { timeout: 30_000 });
   await page.locator('#analyzeBtn').click();
   await page.waitForFunction(() => {
     const text = document.querySelector('#statusArea')?.textContent?.toLowerCase() || '';

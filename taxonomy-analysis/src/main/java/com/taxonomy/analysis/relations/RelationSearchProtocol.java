@@ -453,7 +453,7 @@ public final class RelationSearchProtocol {
             if (requestCharacters(prompt) > maxPromptCharacters) continue;
             var ids = List.of(node.id());
             return exchange(budgetPhase, ids, prompt,
-                    raw -> parseContributions(original, batch, ids, raw, offered, externalEnd).getFirst(), SourceAssessment::question);
+                    raw -> parseContributions(original, batch, ids, raw, prompt, offered, externalEnd).getFirst(), SourceAssessment::question);
         }
         return null;
     }
@@ -555,7 +555,7 @@ public final class RelationSearchProtocol {
         String prompt = currentSourcePrompt(original, nodes, Map.of());
         List<Node> offeredNodes = nodes;
         return exchange(Step.SOURCES, candidateIds, prompt,
-                raw -> parseContributions(original, offeredNodes, candidateIds, raw, peersIn(prompt)),
+                raw -> parseContributions(original, offeredNodes, candidateIds, raw, prompt, peersIn(prompt)),
                 answers -> answers.stream().filter(a -> !a.question().isBlank())
                         .map(a -> a.node().id() + ": " + a.question()).collect(java.util.stream.Collectors.joining("\n")));
     }
@@ -584,24 +584,51 @@ public final class RelationSearchProtocol {
     }
 
     private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
+        var packet = sourcePacket(original, nodes, errors, false);
+        // Do not widen a focused retry to the entire passage directory.
+        if (packet.focused()) return packet.prompt();
         // Change just the already budgeted retry. No peer inference until the source itself has evidence.
         if (templates.correctsByPassage() && nodes.size() == 1 && INVALID_QUOTE.equals(errors.get(nodes.getFirst().id()))) {
             var passages = correctionPassages(original);
             if (!passages.isEmpty()) {
                 var values = input(original, nodes, errors);
                 values.put("sourcePassages", passages);
-                var prompt = PASSAGE_CORRECTION + languageInstructions(templates) + ownershipInstructions(templates)
+                var correction = PASSAGE_CORRECTION + languageInstructions(templates) + ownershipInstructions(templates)
                         + "INPUT\n" + JSON.writeValueAsString(values);
-                if (requestCharacters(prompt) <= maxPromptCharacters) return prompt;
+                if (requestCharacters(correction) <= maxPromptCharacters) return correction;
             }
         }
+        return packet.prompt();
+    }
+
+    private SourceQuoteReview.Packet sourcePacket(String original, List<Node> nodes, Map<String, String> errors,
+                                                   boolean reserveFocus) {
         var operations = CandidateDutyReview.workflowFocus(original, nodes, dutyReview);
         var focus = operations.isEmpty() ? CandidateDutyReview.focus(original, nodes, dutyReview) : operations;
         boolean sharedContext = usesSharedContext();
-        String base = sourcePromptWithPeers(original, nodes, errors, sharedContext,
-                sharedContext ? CandidateDutyReview.focusBytes(focus) : 0);
-        String guided = CandidateDutyReview.prompt(base, focus, maxPromptCharacters);
-        return CandidateDutyReview.withReferences(guided, original, nodes, dutyReview, maxPromptCharacters);
+        boolean enabled = SourceQuoteReview.enabled(dutyReview, templates);
+        boolean reviewed = enabled && dutyReview.reviewsSourceQuotes();
+        int reserved = sharedContext ? CandidateDutyReview.focusBytes(focus) : 0;
+        if (reviewed && reserved > 0 && nodes.size() == 1 && !flowCandidates.isEmpty()) {
+            // The singleton schema adds the same evidence choices with or without a peer directory.
+            // Account for them before the normal bounded peer selection spends the remaining bytes.
+            String plain = sourcePrompt(original, nodes, errors, templates);
+            var guided = CandidateDutyReview.prompt(plain, focus, Integer.MAX_VALUE);
+            var packed = SourceQuoteReview.pack(guided, SOURCES_TASK, original, nodes, true, Integer.MAX_VALUE);
+            if (packed.focused()) reserved = requestCharacters(packed.prompt()) - requestCharacters(plain);
+        }
+        String base = sourcePromptWithPeers(original, nodes, errors, sharedContext, reserved);
+        int allowance = reserveFocus ? Integer.MAX_VALUE : maxPromptCharacters;
+        String guided = CandidateDutyReview.prompt(base, focus, allowance);
+        if (reviewed) {
+            var packet = SourceQuoteReview.pack(guided, SOURCES_TASK, original, nodes, true, allowance);
+            if (reserveFocus) return packet;
+            var annotated = CandidateDutyReview.withReferences(packet.prompt(), original, nodes, dutyReview, allowance);
+            return new SourceQuoteReview.Packet(annotated, packet.focused());
+        }
+        String prompt = CandidateDutyReview.withReferences(guided, original, nodes, dutyReview, maxPromptCharacters);
+        return enabled ? SourceQuoteReview.pack(prompt, SOURCES_TASK, original, nodes, false, allowance)
+                : new SourceQuoteReview.Packet(prompt, false);
     }
 
     /** Keep the ordinary quote contract for short, ambiguous, or oversized originals. Never preselect a passage. */
@@ -671,12 +698,19 @@ public final class RelationSearchProtocol {
         return withoutFocus == null ? sourcePrompt(original, nodes, errors, templates) : withoutFocus;
     }
 
-    /** Packing only asks whether these sources fit. Functional context is added at dispatch if there is room. */
+    /** Preserve a corroborated source's choices by splitting a large group before dispatch.
+     * Singletons still have the ordinary budget fallback. Never truncate the descriptions. */
     int minimumSourceRequestSize(String original, List<Node> nodes) {
+        if (nodes.size() > 1 && dutyReview != null && dutyReview.reviewsSourceQuotes()
+                && SourceQuoteReview.enabled(dutyReview, templates)
+                && nodes.stream().anyMatch(node -> CandidateDutyReview.leads(original, node, dutyReview).stream()
+                        .anyMatch(q -> SourceQuoteReview.corroborated(dutyReview, node.id(), q)))) {
+            return requestCharacters(sourcePacket(original, nodes, Map.of(), true).prompt());
+        }
         String prompt = sourcePrompt(original, nodes, Map.of(), templates);
         var ids = nodes.stream().map(Node::id).toList();
         boolean ownership = ownsQuestions(prompt, prompt.lastIndexOf("INPUT\n"));
-        var options = sourceOptions(original, ids, ownership, null, false, 1);
+        var options = sourceOptions(quoteSchema(original, true), SourceQuoteReview.Choices.NONE, ids, ownership, null, false, 1);
         // The prompt ends in JSON and the schema envelope begins with a newline.
         // Their UTF-8 lengths add exactly, and always bound the Unicode code-point count.
         return Math.addExact(prompt.getBytes(java.nio.charset.StandardCharsets.UTF_8).length,
@@ -736,10 +770,13 @@ public final class RelationSearchProtocol {
             if (ids.size() != 1 || passages.isEmpty() || !JSON.valueToTree(passages).equals(input.get("sourcePassages")))
                 throw new IllegalArgumentException("Invalid correction passage directory");
             var choices = sourceSelectionSchema(ids, "passageId", Map.of("type", "string", "enum", List.copyOf(passages.keySet())),
-                    ownership, null, false);
+                    SourceQuoteReview.Choices.NONE, ownership, null, false);
             return responseOptions("sources", "selections", 1, choices, ownership, maxOutputTokens);
         }
-        if (source) return sourceOptions(original, ids, ownership, input.get("flowPeers"), input.path("branchReview").asBoolean(false), maxOutputTokens);
+        if (source) {
+            return sourceOptions(quoteSchema(original, true), SourceQuoteReview.choices(input, original), ids,
+                    ownership, input.get("flowPeers"), input.path("branchReview").asBoolean(false), maxOutputTokens);
+        }
         var quote = quoteSchema(original, false);
         if (input.has(ConditionalRootNavigation.WRAPPER_INPUT)) {
             return ConditionalRootNavigation.completionOptions(input, maxOutputTokens,
@@ -766,9 +803,10 @@ public final class RelationSearchProtocol {
                 : stringSchema(original.length());
     }
 
-    private static com.taxonomy.analysis.service.LlmCompletionOptions sourceOptions(String original, List<String> ids,
+    private static com.taxonomy.analysis.service.LlmCompletionOptions sourceOptions(Map<String, Object> quote,
+            SourceQuoteReview.Choices choices, List<String> ids,
             boolean ownership, JsonNode peers, boolean branches, int maxOutputTokens) {
-        var selections = sourceSelectionSchema(ids, "requirementQuote", quoteSchema(original, true), ownership, peers, branches);
+        var selections = sourceSelectionSchema(ids, "requirementQuote", quote, choices, ownership, peers, branches);
         return responseOptions("sources", "selections", ids.size(), selections, ownership, maxOutputTokens);
     }
 
@@ -781,16 +819,27 @@ public final class RelationSearchProtocol {
     }
 
     private static Map<String, Object> sourceSelectionSchema(List<String> ids, String evidenceField, Map<String, Object> evidence,
-                                                           boolean ownership, JsonNode peers, boolean branches) {
-        var fields = new LinkedHashMap<String, Object>(Map.of("text", stringSchema(800), evidenceField, evidence, "condition", stringSchema(400)));
-        if (peers != null) fields.put("handoff", FunctionalHandoffProtocol.schema(peers, branches));
-        var part = objectSchema(fields);
-        var explicit = sourceFields(ids, "EXPLICIT");
-        explicit.put("contributions", Map.of("type", "array", "minItems", 1, "maxItems", 4, "items", part));
-        var reject = sourceFields(ids, "REJECT");
-        var unresolved = sourceFields(ids, "UNRESOLVED");
+            SourceQuoteReview.Choices choices, boolean ownership, JsonNode peers, boolean branches) {
+        var variants = new ArrayList<Map<String, Object>>();
+        var groups = new LinkedHashMap<List<String>, List<String>>();
+        for (String id : ids) groups.computeIfAbsent(choices.byNode().getOrDefault(id, List.of()), key -> new ArrayList<>()).add(id);
+        groups.forEach((excerpts, group) -> {
+            var allowed = excerpts.isEmpty() ? evidence : Map.of("type", "string", "enum", excerpts);
+            // Structured decoders may follow property order. Select evidence before generating prose.
+            var fields = new LinkedHashMap<String, Object>();
+            fields.put(evidenceField, allowed);
+            fields.put("text", stringSchema(800));
+            fields.put("condition", choices.reviewed()
+                    ? SourceQuoteReview.conditionSchema(excerpts, stringSchema(400)) : stringSchema(400));
+            if (peers != null) fields.put("handoff", FunctionalHandoffProtocol.schema(peers, branches));
+            var explicit = sourceFields(group, "EXPLICIT", choices.reviewed());
+            explicit.put("contributions", Map.of("type", "array", "minItems", 1, "maxItems", 4, "items", objectSchema(fields)));
+            if (ownership) explicit.put("questionOwner", ownerSchema(false));
+            variants.add(objectSchema(explicit));
+        });
+        var reject = sourceFields(ids, "REJECT", choices.reviewed());
+        var unresolved = sourceFields(ids, "UNRESOLVED", choices.reviewed());
         if (ownership) {
-            explicit.put("questionOwner", ownerSchema(false));
             reject.put("questionOwner", ownerSchema(false));
             unresolved.put("questionOwner", ownerSchema(true));
         }
@@ -798,7 +847,9 @@ public final class RelationSearchProtocol {
         var empty = Map.of("type", "array", "maxItems", 0, "items", Map.of("type", "string"));
         reject.put("contributions", empty);
         unresolved.put("contributions", empty);
-        return Map.of("anyOf", List.of(objectSchema(explicit), objectSchema(reject), objectSchema(unresolved)));
+        variants.add(objectSchema(reject));
+        variants.add(objectSchema(unresolved));
+        return Map.of("anyOf", variants);
     }
 
     private static Map<String, Object> targetDecisionSchema(JsonNode input, List<String> ids, Map<String, Object> quote,
@@ -917,11 +968,13 @@ public final class RelationSearchProtocol {
         return properties;
     }
 
-    private static Map<String, Object> sourceFields(List<String> ids, String outcome) {
+    private static Map<String, Object> sourceFields(List<String> ids, String outcome, boolean reviewFirst) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("nodeId", Map.of("type", "string", "enum", ids));
+        // In the reviewed grammar, let a constrained decoder explain the function before committing to a verdict.
+        if (reviewFirst) fields.put("rationale", stringSchema(800));
         fields.put("outcome", Map.of("type", "string", "enum", List.of(outcome)));
-        fields.put("rationale", stringSchema(800));
+        if (!reviewFirst) fields.put("rationale", stringSchema(800));
         fields.put("question", outcome.equals("UNRESOLVED") ? Map.of("type", "string", "minLength", 1, "maxLength", 800)
                 : Map.of("type", "string", "enum", List.of("")));
         return fields;
@@ -939,17 +992,18 @@ public final class RelationSearchProtocol {
     }
 
     private List<SourceAssessment> parseContributions(String original, List<Node> nodes,
-                                                      List<String> candidateIds, String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers) {
-        return parseContributions(original, nodes, candidateIds, raw, suppliedPeers, false);
+            List<String> candidateIds, String raw, String prompt, List<FunctionalHandoffProtocol.Peer> suppliedPeers) {
+        return parseContributions(original, nodes, candidateIds, raw, prompt, suppliedPeers, false);
     }
 
     private List<SourceAssessment> parseContributions(String original, List<Node> nodes, List<String> candidateIds,
-            String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers, boolean externalEnd) {
-        return parseContributions(original, nodes, candidateIds, raw, suppliedPeers, externalEnd, Map.of());
-    }
-
-    private List<SourceAssessment> parseContributions(String original, List<Node> nodes, List<String> candidateIds,
-            String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers, boolean externalEnd, Map<String, String> passages) {
+            String raw, String prompt, List<FunctionalHandoffProtocol.Peer> suppliedPeers, boolean externalEnd) {
+        var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        var choices = SourceQuoteReview.choices(input, original).byNode();
+        boolean reviewed = dutyReview != null && dutyReview.reviewsSourceQuotes()
+                && SourceQuoteReview.enabled(dutyReview, templates)
+                && !input.has("requiredBeforeBoundary") && !input.has("reachedBoundary");
+        var passages = prompt.startsWith(PASSAGE_CORRECTION) ? correctionPassages(original) : Map.<String, String>of();
         JsonNode response = read(raw);
         fields(response, "selections");
         JsonNode selections = array(response, "selections");
@@ -981,6 +1035,7 @@ public final class RelationSearchProtocol {
                     if (quote == null) invalid("Unknown source passage ID");
                 }
                 if (!original.contains(quote)) invalid(INVALID_QUOTE);
+                if (choices.containsKey(id) && !choices.get(id).contains(quote)) invalid("Contribution quote was not offered in this request");
                 String condition = text(part, "condition", true);
                 Handoff handoff = FunctionalHandoffProtocol.parse(part.get("handoff"), original, offered.get(id),
                         suppliedPeers, templates.usesBranchReview());
@@ -992,7 +1047,9 @@ public final class RelationSearchProtocol {
             }
             contributions.sort(Comparator.comparing(Contribution::text)
                     .thenComparing(Contribution::quote).thenComparing(Contribution::condition));
-            return new SourceAssessment(offered.get(id), contributions, rationale, question, owner, suppliedPeers.isEmpty() ? null : true);
+            var answer = new SourceAssessment(offered.get(id), contributions, rationale, question, owner, suppliedPeers.isEmpty() ? null : true);
+            return reviewed && !input.path("reviewFocus").path(id).has("sourceOperationsToReview")
+                    ? SourceQuoteReview.check(dutyReview, original, answer) : answer;
         });
     }
 
@@ -1303,8 +1360,7 @@ public final class RelationSearchProtocol {
         var result = recover(Step.SOURCES, nodes, "selections", "nodeId",
                 offered -> currentSourcePrompt(original, offered, Map.of()),
                 (node, error) -> currentSourcePrompt(original, List.of(node), Map.of(node.id(), error)),
-                (offered, raw, sent) -> parseContributions(original, offered, offered.stream().map(Node::id).toList(), raw,
-                        peersIn(sent), false, sent.startsWith(PASSAGE_CORRECTION) ? correctionPassages(original) : Map.of()),
+                (offered, raw, sent) -> parseContributions(original, offered, offered.stream().map(Node::id).toList(), raw, sent, peersIn(sent)),
                 SourceAssessment::question, accepted);
         return new SourceBatch(List.copyOf(result.accepted().values()), result.failures());
     }

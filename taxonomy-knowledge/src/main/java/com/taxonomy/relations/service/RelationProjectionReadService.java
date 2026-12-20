@@ -1,5 +1,6 @@
 package com.taxonomy.relations.service;
 
+import com.taxonomy.dsl.model.RelationRationales;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
 import com.taxonomy.catalog.service.TaxonomyRelationService;
@@ -115,10 +116,14 @@ public class RelationProjectionReadService {
             endpoints.add(row.getTargetCode());
         }
         var names = names(endpoints);
+        var reasons = selected.isEmpty() ? Map.<RelationRationales.Edge, String>of()
+                : readinessService.rationalesAt(context, proof.currentHeadCommit());
         var relations = selected.stream().map(row -> new NeighborRelation(
                 row.getSourceCode(), names.getOrDefault(row.getSourceCode(), row.getSourceCode()),
                 row.getTargetCode(), names.getOrDefault(row.getTargetCode(), row.getTargetCode()),
-                row.getRelationType(), row.getStatus(), row.getProvenance(), row.getCausationId())).toList();
+                row.getRelationType(), row.getStatus(), row.getProvenance(), row.getCausationId(),
+                reasons.get(new RelationRationales.Edge(row.getSourceCode(), row.getRelationType().name(),
+                        row.getTargetCode())))).toList();
         return new NeighborResult(WorkspaceDslReadPort.normalizeCommitId(proof.currentHeadCommit()), relations, page.truncated());
     }
 
@@ -130,7 +135,13 @@ public class RelationProjectionReadService {
     }
 
     public record NeighborRelation(String sourceCode, String sourceName, String targetCode, String targetName,
-                                   RelationType relationType, String status, String provenance, String causationId) { }
+                                   RelationType relationType, String status, String provenance, String causationId,
+                                   String rationale) {
+        public NeighborRelation(String sourceCode, String sourceName, String targetCode, String targetName,
+                                RelationType relationType, String status, String provenance, String causationId) {
+            this(sourceCode, sourceName, targetCode, targetName, relationType, status, provenance, causationId, null);
+        }
+    }
 
     public record Snapshot(RepositoryContext context, String commitId, List<SnapshotRelation> relations) {
         public Snapshot {

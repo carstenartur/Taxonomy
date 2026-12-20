@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.taxonomy.dto.ChangeImpactView;
 import com.taxonomy.dto.EnrichedChangeImpactView;
 import com.taxonomy.dto.GraphNeighborhoodView;
+import com.taxonomy.dto.GraphStructureView;
 import com.taxonomy.dto.RequirementImpactView;
 import com.taxonomy.architecture.service.ApqcHierarchyService;
 import com.taxonomy.architecture.service.ArchitectureGraphQueryService;
@@ -113,6 +114,16 @@ public class GraphQueryApiController {
         var source = selected(request);
         GraphNeighborhoodView view = graphQueryService.findDownstream(source.context(), source.commit(), code, maxHops);
         return source.response(view);
+    }
+
+    @Operation(summary = "Unweighted structural neighborhood",
+            description = "All present directed relation types. No relevance, impact propagation or inferred acceptance.")
+    @GetMapping("/node/{code}/structure")
+    public ResponseEntity<GraphStructureView> findStructure(@PathVariable String code,
+            @RequestParam GraphStructureView.Direction direction, @RequestParam(defaultValue = "2") int maxHops,
+            HttpServletRequest request) {
+        var source = selected(request);
+        return source.response(graphQueryService.findStructure(source.context(), source.commit(), code, maxHops, direction));
     }
 
     /**

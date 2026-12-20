@@ -27,6 +27,8 @@ final class CatalogueSearchContext {
             "(?iuU)\\b(?:may|might|could|would|perhaps|possibly|optional|uncertain|unknown"
             + "|könnte\\p{L}*|würde\\p{L}*|sollte\\p{L}*|vielleicht|möglicherweise|denkbar|eventuell|fraglich|unklar)\\b");
     private static final Pattern NEGATION = Pattern.compile("(?iuU)\\b(?:no|not|never|without|kein\\p{L}*|nicht|ohne|weder)\\b");
+    private static final Pattern REVIEW_EXCLUSION = Pattern.compile(
+            "(?iuU)\\b(?:cannot|forbidden|prohibited|excluded|unavailable|nie|niemals|unzulässig|verboten|ausgeschlossen|untersagt)\\b");
     private static final Pattern DEPENDENCY_CONDITION = Pattern.compile("(?iuU)\\b(?:without|ohne)\\b");
     private static final Pattern UNAVAILABLE = Pattern.compile(
             "(?iuU)\\b(?:unavailable|outage|offline|ausgefallen|ausfall|nicht\\s+(?:erreichbar|verfügbar))\\b");
@@ -50,7 +52,9 @@ final class CatalogueSearchContext {
     private static final Pack PACK = load();
 
     private record File(String source, Set<String> workbookSha256, List<Row> entries) {}
-    record Row(String code, String uuid, String title, Fields english, Fields german, List<String> exclusions) {}
+    record Row(String code, String uuid, String title, Fields english, Fields german, List<String> exclusions,
+               ReviewHints reviewHints) {}
+    record ReviewHints(List<String> english, List<String> german) {}
     private record Pack(String source, Set<String> digests, Map<String, Row> rows) {}
     private record Cue(String code, List<String> words, boolean exclusion, boolean unavailable, int gap) {
         int end(List<String> sentence, int start) {
@@ -70,6 +74,7 @@ final class CatalogueSearchContext {
     private record Matches(Set<String> positive, Set<String> negative, Set<String> outages) {}
 
     private final Map<String, List<Cue>> byFirstWord = new HashMap<>();
+    private final Map<String, List<Cue>> reviewByWord = new HashMap<>();
     private final Set<String> technicalCodes;
 
     CatalogueSearchContext(List<RootCatalogueSnapshot> snapshots) {
@@ -84,6 +89,15 @@ final class CatalogueSearchContext {
                 for (var fields : List.of(row.english(), row.german())) {
                     fields.aliases().forEach(phrase -> add(row.code(), phrase, false, 0));
                     fields.usage().forEach(phrase -> add(row.code(), phrase, false, MAX_SKIPPED_WORDS));
+                }
+                if (row.reviewHints() != null) {
+                    for (var language : List.of(row.reviewHints().english(), row.reviewHints().german())) {
+                        for (var phrase : language) {
+                            var tokens = words(phrase);
+                            reviewByWord.computeIfAbsent(tokens.getFirst(), unused -> new ArrayList<>())
+                                    .add(new Cue(row.code(), tokens, false, false, tokens.size() >= 3 ? MAX_SKIPPED_WORDS : 0));
+                        }
+                    }
                 }
                 row.exclusions().forEach(phrase -> add(row.code(), phrase, true, MAX_SKIPPED_WORDS));
             }
@@ -109,6 +123,25 @@ final class CatalogueSearchContext {
             throw new IllegalStateException("Invalid catalogue context phrase for " + code);
         var cue = new Cue(code, terms, exclusion, exclusion && UNAVAILABLE.matcher(phrase).find(), gap);
         byFirstWord.computeIfAbsent(terms.getFirst(), ignored -> new ArrayList<>()).add(cue);
+    }
+
+    /** Weaker hints only open a review. They never enter the alias, evidence or glossary index. */
+    List<String> reviewHints(String text) {
+        if (text == null || text.isBlank() || reviewByWord.isEmpty()) return List.of();
+        var hints = new java.util.LinkedHashSet<String>();
+        for (String clause : reviewClauses(text)) {
+            var tokens = words(clause);
+            for (int i = 0; i < tokens.size(); i++) {
+                for (var cue : reviewByWord.getOrDefault(tokens.get(i), List.of())) {
+                    if (cue.end(tokens, i) >= 0) hints.add(cue.code());
+                }
+            }
+        }
+        if (hints.isEmpty()) return List.of();
+        var evidence = match(text);
+        hints.removeAll(evidence.supported());
+        hints.removeAll(evidence.excluded());
+        return List.copyOf(hints);
     }
 
     Evidence match(String text) {
@@ -137,11 +170,11 @@ final class CatalogueSearchContext {
             supported.addAll(positive);
             excluded.addAll(matches.negative());
         }
+        excluded.removeAll(affirmed);
         if (noSystem && java.util.Collections.disjoint(supported, technicalCodes)
                 && java.util.Arrays.stream(clauses).noneMatch(clause -> !NO_SYSTEM.matcher(clause.strip()).matches()
                     && DIGITAL.matcher(clause).find()))
-            return new Evidence(Set.copyOf(supported), technicalCodes);
-        excluded.removeAll(affirmed);
+            excluded.addAll(technicalCodes);
         supported.removeAll(excluded);
         return new Evidence(Set.copyOf(supported), Set.copyOf(excluded));
     }
@@ -201,6 +234,15 @@ final class CatalogueSearchContext {
             result.addAll(positive);
         }
         return result;
+    }
+
+    /** A review needs a local affirmative clause. Never combine words across independent duties. */
+    static List<String> reviewClauses(String passage) {
+        return CLAUSE.splitAsStream(passage)
+                .filter(clause -> !REVIEW_EXCLUSION.matcher(clause).find() && !UNCERTAIN.matcher(clause).find())
+                // A trailing "without X" supplies no cue. A negated predicate after it still applies.
+                .filter(clause -> !NEGATION.matcher(DEPENDENCY_CONDITION.matcher(clause).replaceAll(" ")).find())
+                .map(CatalogueSearchContext::affirmativePart).filter(clause -> !clause.isBlank()).toList();
     }
 
     private static String affirmativePart(String clause) {
