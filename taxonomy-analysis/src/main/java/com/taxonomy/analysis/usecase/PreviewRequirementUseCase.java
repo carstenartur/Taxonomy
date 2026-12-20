@@ -58,7 +58,7 @@ public class PreviewRequirementUseCase {
         var fragments = request.architectureFragments() ? selection.catalogue().prepareFragments(text, binding) : null;
         var seeds = fragments != null ? fragments.augmentForFragments(
                 ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT) : ranking;
-        var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT, text)
+        var preview = selection.relationships().expandLive(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT, text)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());
         String edition = com.taxonomy.dto.CatalogueElementOrigin.revision(binding);
         preview = preview.withCatalogueTerms(node -> selection.catalogue().catalogueOrigin(node.code(), node.taxonomyRoot(), edition),
@@ -69,6 +69,7 @@ public class PreviewRequirementUseCase {
                     administrativeCatalogue.search(request.publicAdministrationRevision(), text, selection.workspace()));
         if (fragments == null) return preview;
         var codes = preview.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)
+                .filter(node -> !"RECORDED_RELATION".equals(node.retrievalProvenance()))
                 .map(CatalogueAnalysisPreview.Node::code).collect(java.util.stream.Collectors.toSet());
         preview = preview.withArchitectureFragments(fragments.architectureFragments(codes, preview.relationships()));
         if (RetainedCataloguePreview.permitsArchitectureFragments(binding))

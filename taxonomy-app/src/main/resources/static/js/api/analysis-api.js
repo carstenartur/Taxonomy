@@ -152,6 +152,10 @@ window.AnalysisApi = (function () {
         detectPatterns:function (payload, context) { return assess('/api/patterns/detect', payload, context); },
         requirementImpact:function (payload, context) { return assess('/api/graph/impact', payload, context); },
         enrichedFailureImpact:function (code, hops, context) { return neighborhood('enriched-failure-impact', code, hops, context); },
+        graphStructure:function (direction, code, hops, context) {
+            return read('/api/graph/node/' + encodeURIComponent(code) + '/structure', context,
+                {direction:direction, maxHops:hops});
+        },
         graphUpstream:function (code, hops, context) { return neighborhood('upstream', code, hops, context); },
         graphDownstream:function (code, hops, context) { return neighborhood('downstream', code, hops, context); },
         graphFailureImpact:function (code, hops, context) { return neighborhood('failure-impact', code, hops, context); },

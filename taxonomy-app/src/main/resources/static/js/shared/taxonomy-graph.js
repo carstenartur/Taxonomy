@@ -132,7 +132,9 @@
     function renderEvidence(evidence) {
         if (!evidence || !evidence.commitId) return '<div class="alert alert-warning small" role="status">'
             + escapeHtml(t('graph.evidence.unavailable')) + '</div>';
-        var bounds = evidence.effectiveMaxHops > 0 ? '<p class="mb-1">' + escapeHtml(t('graph.evidence.bounds',
+        var structural = evidence.queryPolicy === 'git-present-structure-v1';
+        var bounds = structural ? '<p class="mb-1">' + escapeHtml(t('graph.structure.bounds', evidence.effectiveMaxHops)) + '</p>'
+            : evidence.effectiveMaxHops > 0 ? '<p class="mb-1">' + escapeHtml(t('graph.evidence.bounds',
             evidence.effectiveMaxHops, evidence.requestedMaxHops, Math.round(evidence.minimumRelevance * 100), evidence.hopDecay)) + '</p>' : '';
         var weights = Object.entries(evidence.relationTypeWeights || {}).map(function (entry) {
             return escapeHtml(entry[0]) + ': ' + escapeHtml(entry[1]);
@@ -140,7 +142,7 @@
         var details = '<details><summary>' + escapeHtml(t('graph.evidence.details')) + '</summary><p class="mb-1">'
             + escapeHtml(t('graph.evidence.policy', evidence.queryPolicy, evidence.readAuthority)) + '</p><p class="mb-1">'
             + escapeHtml(t('graph.evidence.readiness', evidence.readinessState, evidence.snapshotRelationCount)) + '</p>'
-            + (evidence.effectiveMaxHops > 0 ? '<p class="mb-1">' + escapeHtml(t('graph.evidence.anchors',
+            + (!structural && evidence.effectiveMaxHops > 0 ? '<p class="mb-1">' + escapeHtml(t('graph.evidence.anchors',
                 evidence.anchorHighThreshold, evidence.anchorLowThreshold, evidence.minimumAnchors)) + '</p>' : '')
             + (weights ? '<p class="mb-1">' + escapeHtml(t('graph.evidence.weights')) + ': ' + weights + '</p>' : '') + '</details>';
         return '<section class="graph-evidence border rounded p-2 mb-2 small" aria-label="' + escapeHtml(t('graph.evidence.title')) + '">'
@@ -159,7 +161,8 @@
                 if (field === 'confidence' && typeof value === 'number') value = Math.round(value * 100) + '%';
                 return '<dt>' + escapeHtml(t('graph.evidence.' + field)) + '</dt><dd>'
                     + escapeHtml(value === null || value === undefined || value === '' ? t('graph.evidence.notRecorded') : value) + '</dd>';
-            }).join('') + '</dl></details>';
+            }).join('') + (evidence.rationale ? '<dt>' + escapeHtml(t('impactmap.reason'))
+                + '</dt><dd>' + escapeHtml(evidence.rationale) + '</dd>' : '') + '</dl></details>';
     }
 
     function relevanceBadge(relevance) {
@@ -375,11 +378,19 @@
     }
 
     function fetchUpstream(nodeCode, maxHops, callback, expectedContext) {
-        return fetchGraphData(function (context) { return AnalysisApi.graphUpstream(nodeCode, maxHops, context); },
+        var structural = document.getElementById('graphAllRelationTypes')?.checked;
+        return fetchGraphData(function (context) {
+            return structural ? AnalysisApi.graphStructure('UPSTREAM', nodeCode, maxHops, context)
+                : AnalysisApi.graphUpstream(nodeCode, maxHops, context);
+        },
             t('graph.label.upstream'), callback, expectedContext);
     }
     function fetchDownstream(nodeCode, maxHops, callback, expectedContext) {
-        return fetchGraphData(function (context) { return AnalysisApi.graphDownstream(nodeCode, maxHops, context); },
+        var structural = document.getElementById('graphAllRelationTypes')?.checked;
+        return fetchGraphData(function (context) {
+            return structural ? AnalysisApi.graphStructure('DOWNSTREAM', nodeCode, maxHops, context)
+                : AnalysisApi.graphDownstream(nodeCode, maxHops, context);
+        },
             t('graph.label.downstream'), callback, expectedContext);
     }
     function fetchFailureImpact(nodeCode, maxHops, callback, expectedContext) {
@@ -817,6 +828,9 @@
         var failBtn = document.getElementById('graphFailureBtn');
         var apqcCheckbox = document.getElementById('graphApqcFilter');
 
+        document.getElementById('graphAllRelationTypes')?.addEventListener('change', function () {
+            if (nodeQuery === 'upstream' || nodeQuery === 'downstream') clearResults();
+        });
         if (upBtn) upBtn.addEventListener('click', onUpstreamClick);
         if (downBtn) downBtn.addEventListener('click', onDownstreamClick);
         if (failBtn) failBtn.addEventListener('click', onFailureClick);

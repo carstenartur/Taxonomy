@@ -576,6 +576,17 @@
         padding-left: 0.65rem;
     }
 
+    /* Long translated evidence labels need a whole line on compact screens. */
+    .impact-map-details,
+    .impact-map-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        overflow-wrap: anywhere;
+    }
+
+    .impact-map-detail-grid dd + dt {
+        margin-top: 0.45rem;
+    }
+
     .impact-map-kpi {
         font-size: 0.68rem;
     }

@@ -8,6 +8,7 @@ import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.VectorSimilarityFunction;
+import org.apache.lucene.search.FieldExistsQuery;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.KnnFloatVectorQuery;
 import org.apache.lucene.store.ByteBuffersDirectory;
@@ -131,17 +132,23 @@ final class BranchGraphVectorIndex {
                 var searcher = new IndexSearcher(reader);
                 var fields = searcher.storedFields();
                 var nodes = new ArrayList<String>();
-                for (var hit : searcher.search(new KnnFloatVectorQuery(NODE, query, nodeLimit), nodeLimit).scoreDocs) {
+                for (var hit : searcher.search(ranked(NODE, query, archive.nodeCount()), nodeLimit).scoreDocs) {
                     nodes.add(fields.document(hit.doc).get("node"));
                 }
                 var relations = new ArrayList<RelationHit>();
-                for (var hit : searcher.search(new KnnFloatVectorQuery(RELATION, query, relationLimit), relationLimit).scoreDocs) {
+                for (var hit : searcher.search(ranked(RELATION, query, archive.relationCount()), relationLimit).scoreDocs) {
                     var document = fields.document(hit.doc);
                     relations.add(new RelationHit(document.get("root"), document.get("type")));
                 }
                 return new Hits(List.copyOf(nodes), List.copyOf(relations));
             }
         }
+    }
+
+    private static KnnFloatVectorQuery ranked(String field, float[] query, int count) {
+        // With at most k filtered documents Lucene scores the field exactly. Use the verified
+        // field count from this bounded archive, leaving the display limit to IndexSearcher.
+        return new KnnFloatVectorQuery(field, query, count, new FieldExistsQuery(field));
     }
 
     private static void restore(Directory directory, byte[] bytes) throws IOException {

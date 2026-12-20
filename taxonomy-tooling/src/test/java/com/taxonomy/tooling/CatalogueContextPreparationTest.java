@@ -54,6 +54,25 @@ class CatalogueContextPreparationTest {
         assertThat(output.toString(UTF_8)).contains("against both workbooks");
     }
 
+    @Test void reviewHintsAreOptionalBilingualAndDistinctFromAssertionsAndExclusions() throws Exception {
+        var entry = FlatJson.parseUtf8Object(DRAFT.getBytes(UTF_8));
+        entry.remove("quote");
+        entry.put("uuid", "00000000-0000-4000-8000-000000000001");
+        entry.put("title", "Messaging");
+        var pack = FlatJson.parseUtf8Object(Files.readAllBytes(temp.resolve(PACK)));
+        pack.put("entries", List.of(entry));
+        entry.put("reviewHints", Map.of("english", List.of("team discussion"), "german", List.of("Teambesprechung")));
+        Files.writeString(temp.resolve(PACK), FlatJson.pretty(pack), UTF_8);
+        assertThat(run("check", ".")).as("valid bilingual hint").isZero();
+        for (var hints : List.of(Map.of("english", List.of("team discussion")),
+                Map.of("english", List.of("Chat"), "german", List.of("Teambesprechung")),
+                Map.of("english", List.of("discussion"), "german", List.of("kein Chat")))) {
+            entry.put("reviewHints", hints);
+            Files.writeString(temp.resolve(PACK), FlatJson.pretty(pack), UTF_8);
+            assertThat(run("check", ".")).as(hints.toString()).isOne();
+        }
+    }
+
     @Test void stagesOnlyApprovedBytesWithAnIndependentReviewLedger() throws Exception {
         String original = Files.readString(temp.resolve(PACK));
         assertThat(run("plan", ".", "batch", "fixture", "UA-1,UA-2")).isZero();

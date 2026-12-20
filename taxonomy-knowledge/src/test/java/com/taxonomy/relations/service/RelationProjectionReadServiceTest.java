@@ -1,5 +1,6 @@
 package com.taxonomy.relations.service;
 
+import com.taxonomy.dsl.model.RelationRationales;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
 import com.taxonomy.catalog.service.TaxonomyRelationService;
@@ -65,6 +66,9 @@ class RelationProjectionReadServiceTest {
         when(readinessService.inspectNeighbors(context, Set.of("BP", "CP"), 257))
                 .thenReturn(new Readiness(ReadinessState.READY, head, head, List.of(
                         row, projection(2L, "CP", RelationType.REALIZES, "CR", "import", head))));
+        when(readinessService.rationalesAt(context, head)).thenReturn(java.util.Map.of(
+                new RelationRationales.Edge("BP", "SUPPORTS", "CP"), "Grounded in the selected commit.",
+                new RelationRationales.Edge("CR", "REALIZES", "CP"), "Wrong direction."));
         when(nodeRepository.findByCodeIn(Set.of("BP", "CP", "CR"))).thenReturn(List.of(
                 node("BP", "Process"), node("CP", "Capability")));
 
@@ -73,7 +77,7 @@ class RelationProjectionReadServiceTest {
         assertThat(result.truncated()).isFalse();
         assertThat(result.relations()).containsExactly(
                 new RelationProjectionReadService.NeighborRelation("BP", "Process", "CP", "Capability",
-                        RelationType.SUPPORTS, "accepted", "manual", "decision-17"),
+                        RelationType.SUPPORTS, "accepted", "manual", "decision-17", "Grounded in the selected commit."),
                 new RelationProjectionReadService.NeighborRelation("CP", "Capability", "CR", "CR",
                         RelationType.REALIZES, null, "import", "rebuild:" + head));
         verify(readinessService).inspectNeighbors(context, Set.of("BP", "CP"), 257);
