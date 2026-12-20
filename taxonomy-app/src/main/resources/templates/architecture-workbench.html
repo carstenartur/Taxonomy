@@ -290,6 +290,16 @@
     </aside>
 </div>
 </section>
+<details class="card p-3 my-3 d-print-none" id="capabilityComparison">
+    <summary th:text="#{capability.compare}">Compare capabilities</summary>
+    <p th:text="#{capability.help}"></p>
+    <form>
+        <label for="capabilityVariants" th:text="#{capability.data}"></label>
+        <textarea id="capabilityVariants" required="required" rows="9" class="form-control font-monospace"></textarea>
+        <button type="submit" class="btn btn-primary my-2" th:text="#{capability.run}">Compare</button>
+    </form>
+    <pre role="status" class="text-wrap" th:attr="data-error=#{capability.error},data-order=#{capability.order}"></pre>
+</details>
 </main>
 
 <script th:src="@{/js/taxonomy-i18n.js}"
@@ -312,5 +322,6 @@
 <script th:src="@{/js/api/portfolio-api.js}" src="/js/api/portfolio-api.js"></script>
 <script th:src="@{/js/architecture-workbench-export.js}"
         src="/js/architecture-workbench-export.js"></script>
+<script th:src="@{/js/capability-comparison.js}" src="/js/capability-comparison.js"></script>
 </body>
 </html>

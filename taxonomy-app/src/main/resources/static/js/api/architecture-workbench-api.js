@@ -78,6 +78,11 @@ window.ArchitectureWorkbenchApi = (function () {
         load: function (projectId, snapshotId, source, signal) {
             return window.TaxonomyApiClient.getJson(base(projectId, snapshotId, null, source), sourceOptions(signal, source));
         },
+        compareCapabilities: function (variants) {
+            const path = '/api/architecture/capability-comparison';
+            const url = window.TaxonomyI18n?.resolveUrl?.(path) || path;
+            return window.TaxonomyApiClient.sendJson(url, variants, 'POST', {retries: 0});
+        },
         recordExternalVerification: function (projectId, snapshotId, source, signal, evidence) {
             const options = Object.assign(sourceOptions(signal, source), {retries: 0});
             return window.TaxonomyApiClient.sendJson(base(projectId, snapshotId, '/external-verifications', source), evidence, 'POST', options);
