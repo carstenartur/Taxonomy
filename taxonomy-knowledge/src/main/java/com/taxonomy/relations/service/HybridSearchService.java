@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Stream;
 import com.taxonomy.catalog.service.SearchService;
 
 /**
@@ -71,6 +72,12 @@ public class HybridSearchService {
         List<TaxonomyNodeDto> fused = RankFusionUtil.fuse(semantic, fullText, maxResults);
         log.debug("Hybrid search completed: semantic={}, fullText={}, fused={}",
                 semantic.size(), fullText.size(), fused.size());
+        // A semantic tie or a result present in both lists must not evict a direct code lookup.
+        if (!fullText.isEmpty() && queryText.strip().equalsIgnoreCase(fullText.getFirst().getCode())) {
+            var exact = fullText.getFirst();
+            return Stream.concat(Stream.of(exact), fused.stream().filter(hit -> !exact.getCode().equals(hit.getCode())))
+                    .limit(maxResults).toList();
+        }
         return fused;
     }
 }

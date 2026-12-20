@@ -64,8 +64,9 @@ final class CatalogueContextPreparation {
         require(editions.size() == 2 && list(pack, "workbookSha256").size() == 2, "Expected two distinct workbook editions");
         for (Object value : list(pack, "entries")) {
             var entry = object(value);
-            require(entry.keySet().equals(Set.of("code", "uuid", "title", "english", "german", "exclusions")),
-                    "Invalid published entry");
+            var required = Set.of("code", "uuid", "title", "english", "german", "exclusions");
+            require(entry.keySet().containsAll(required) && entry.size() == required.size()
+                    + (entry.containsKey("reviewHints") ? 1 : 0), "Invalid published entry");
             String code = text(entry, "code");
             require(published.add(code), "Duplicate context code " + code);
             verifyIdentity(rows.get(code), entry);
@@ -304,6 +305,15 @@ final class CatalogueContextPreparation {
             positive.addAll(phrases(fields, "usage", draft ? 5 : 16));
             require(clean(text(fields, "distinction"), 320), "Invalid distinction");
         }
+        if (entry.containsKey("reviewHints")) {
+            var hints = object(entry.get("reviewHints"));
+            require(hints.keySet().equals(Set.of("english", "german")), "Expected bilingual review hints");
+            var alternatives = new HashSet<String>();
+            for (String language : List.of("english", "german"))
+                alternatives.addAll(phrases(hints, language, 16));
+            require(java.util.Collections.disjoint(positive, alternatives), "A review hint cannot also be direct evidence");
+            positive.addAll(alternatives);
+        }
         for (String negative : phrases(entry, "exclusions", draft ? 10 : 32))
             require(!positive.contains(negative), "Conflicting positive and excluded phrase");
     }
@@ -316,7 +326,7 @@ final class CatalogueContextPreparation {
             require(item instanceof String phrase && clean(phrase, 100), "Invalid " + key + " phrase");
             String words = WORD.matcher(((String) item).toLowerCase(Locale.ROOT)).results()
                     .map(MatchResult::group).collect(Collectors.joining(" "));
-            require(!words.isEmpty() && seen.add(words) && ("aliases".equals(key) || words.contains(" ")),
+            require(!words.isEmpty() && seen.add(words) && (!Set.of("exclusions", "usage").contains(key) || words.contains(" ")),
                     "Invalid or duplicate " + key + " phrase");
         }
         return seen;

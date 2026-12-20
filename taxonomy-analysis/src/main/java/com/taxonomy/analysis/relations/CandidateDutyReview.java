@@ -25,7 +25,10 @@ final class CandidateDutyReview {
         return plan.queries().stream()
                 .filter(q -> q.codes().contains(node.id()) && q.span().exactText().length() <= 256
                         && !q.span().exactText().equals(original))
-                .sorted(Comparator.comparingInt(q -> q.codes().indexOf(node.id())))
+                .sorted(Comparator.comparing((CandidateRetrievalPlan.Query q) ->
+                                plan.prioritizesGroundedPairs() ? !q.corroboratedCodes().contains(node.id())
+                                        : plan.reviewsSourceQuotes() && !SourceQuoteReview.corroborated(plan, node.id(), q))
+                        .thenComparingInt(q -> q.codes().indexOf(node.id())))
                 .limit(2).toList();
     }
 
@@ -81,6 +84,15 @@ final class CandidateDutyReview {
 
     /** Rank offered targets using the source wording quoted by this contribution. */
     static List<Node> targets(String original, String quote, List<Node> candidates, CandidateRetrievalPlan plan) {
+        return targets(original, quote, candidates, plan, targetCues(plan));
+    }
+
+    static java.util.Set<String> targetCues(CandidateRetrievalPlan plan) {
+        return plan != null && plan.prioritizesGroundedPairs() ? corroborated(plan.queries()) : java.util.Set.of();
+    }
+
+    static List<Node> targets(String original, String quote, List<Node> candidates, CandidateRetrievalPlan plan,
+                              java.util.Set<String> other) {
         int start = original.indexOf(quote);
         if (candidates.size() < 2 || start < 0 || original.indexOf(quote, start + 1) >= 0) return candidates;
         int end = start + quote.length();
@@ -106,9 +118,21 @@ final class CandidateDutyReview {
                 for (int i = 0; i < codes.size(); i++) ranks.merge(codes.get(i), i, Math::min);
             }
             // The stable sort preserves cohort order at equal ranks and retains every unranked candidate.
-            return candidates.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
+            Comparator<Node> order = Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE));
+            if (plan.prioritizesGroundedPairs()) {
+                var local = corroborated(matched);
+                order = Comparator.comparingInt((Node n) -> local.contains(n.id()) ? 0 : other.contains(n.id()) ? 1 : 2)
+                        .thenComparing(order);
+            }
+            return candidates.stream().sorted(order).toList();
         }
         return candidates;
+    }
+
+    private static java.util.Set<String> corroborated(List<CandidateRetrievalPlan.Query> queries) {
+        var result = new java.util.HashSet<String>();
+        for (var query : queries) result.addAll(query.corroboratedCodes());
+        return result;
     }
 
     private static boolean hasWording(String original, int start, int end) {

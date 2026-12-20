@@ -139,6 +139,7 @@ public final class RelationSearchEngine {
         private final long started = System.nanoTime();
         private final Deque<Seed> active = new ArrayDeque<>();
         private final List<Work> followups = new ArrayList<>();
+        private final Set<String> targetCues = CandidateDutyReview.targetCues(retrievalPlan);
         private final Set<Query> scheduled = new HashSet<>();
         private final Set<Edge> edges = new LinkedHashSet<>();
         private final Set<Contribution> checkedHandoffs = new HashSet<>();
@@ -335,7 +336,12 @@ public final class RelationSearchEngine {
                         return seed.queue.removeFirst();
                     }
                 }
-                if (nextSeed < seeds.size() && (!preferred.isEmpty() || active.isEmpty() || fairIntents && admitNext)) {
+                // Give a bounded first round its leading packets before a large root consumes
+                // the slice with tail batches. Verification and explicit handoffs still go first.
+                boolean firstRound = fairIntents && nextSeed < Math.min(seeds.size(), GroundedRelationOrder.FIRST_ROUND)
+                        && targetCues.contains(seeds.get(nextSeed).contribution().source().id())
+                        && seeds.get(nextSeed).roots().stream().anyMatch(node -> targetCues.contains(node.id()));
+                if (nextSeed < seeds.size() && (!preferred.isEmpty() || active.isEmpty() || fairIntents && admitNext || firstRound)) {
                     int index = preferred.isEmpty() ? nextSeed : preferred.removeFirst();
                     unstartedBranches.clear(index);
                     admitted.set(index);
@@ -447,7 +453,7 @@ public final class RelationSearchEngine {
                                     List<Node> candidates, Decision proposal) {
             validateCandidates(candidates);
             List<Node> ordered = retrievalPlan != null && retrievalPlan.ranksTargets()
-                    ? CandidateDutyReview.targets(original, contribution.quote(), candidates, retrievalPlan)
+                    ? CandidateDutyReview.targets(original, contribution.quote(), candidates, retrievalPlan, targetCues)
                     : candidates.stream().sorted(Comparator.comparing(Node::id)).toList();
             if (preparedFocus != null) {
                 var ids = candidates.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());

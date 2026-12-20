@@ -31,6 +31,33 @@ class CataloguePreviewIndexTest {
     }
 
     @Test
+    void sourceReviewUsesOnlyTheOfferedCataloguesOwnCompleteTitlesWithinOneAffirmativeClause() {
+        var index = index();
+        var offered = List.of("IP.form", "BP.office", "BP.review", "missing");
+        assertThat(index.sourceReviewCandidates("The front desk shall review permit forms.", offered))
+                .containsExactly("IP.form", "BP.review");
+        assertThat(index.sourceReviewCandidates("Die Behörde muss den Antrag prüfen.", offered))
+                .containsExactly("BP.review");
+        assertThat(index.sourceReviewCandidates("Review the permit.", List.of("IP.form"))).isEmpty();
+        for (String passage : List.of("We value public transparency.", "The permit is issued.",
+                "A review is required. The permit is valid.", "The clerk must not review the permit.",
+                "Die Behörde könnte den Antrag prüfen.", "Antrag prüfen?", " ")) {
+            assertThat(index.sourceReviewCandidates(passage, offered)).as(passage).isEmpty();
+        }
+    }
+
+    @Test
+    void sourceReviewDoesNotBorrowCuesFromAnotherCatalogueWithTheSameCode() {
+        var rows = List.of(node("CR", null, "CR", 0, "Services", "Dienste", null),
+                node("CR-1007", "CR", "CR", 1, "Room reservations", "Raumbuchungen", "Needs access control"));
+        var custom = new CataloguePreviewIndex(List.of(root("CR", rows)));
+        var offered = List.of("CR-1007");
+        assertThat(custom.sourceReviewCandidates("Room reservations are required.", offered)).containsExactly("CR-1007");
+        assertThat(custom.sourceReviewCandidates("Access control is required.", offered)).isEmpty();
+        assertThat(custom.sourceReviewCandidates("Zugriffskontrolle ist erforderlich.", offered)).isEmpty();
+    }
+
+    @Test
     void anUnseenGermanCompoundRequiresBothCompletePartsInTheSameCatalogueNode() {
         var nodes = List.of(node("UA", null, "UA", 0, "Catalogue", "Katalog", null),
                 node("UA.translation", "UA", "UA", 1, "Translator", "Text und Übersetzung", null),
@@ -40,6 +67,10 @@ class CataloguePreviewIndexTest {
                 node("UA.list", "UA", "UA", 1, "List", "Wortliste", null));
         var index = new CataloguePreviewIndex(List.of(root("UA", nodes)));
         var hit = index.query("Das Stadtarchiv benötigt eine Textübersetzung.", Set.of("UA"));
+        var offered = nodes.stream().map(RootCatalogueSnapshot.Node::code).toList();
+        assertThat(index.sourceReviewCandidates("Eine Textübersetzung ist erforderlich.", offered))
+                .containsExactly("UA.translation");
+        assertThat(index.sourceReviewCandidates("Das Archiv benötigt keinen Veranstaltungskalender.", offered)).isEmpty();
         assertThat(hit.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.translation");
         assertThat(index.query("Veranstaltungskalender", Set.of("UA")).matches())
                 .extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.calendar");
@@ -204,6 +235,62 @@ class CataloguePreviewIndexTest {
         assertThat(result.associations()).isEmpty();
         assertThatThrownBy(() -> index().hybrid("permit", Set.of("UNKNOWN"), Map.of(), 12, true))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void livePreviewResolvesOnlyWholeCatalogueCodesWithoutSemanticDriftOrScopeBypass() {
+        var index = new CataloguePreviewIndex(List.of(
+                root("UA", List.of(node("UA", null, "UA", 0, "Applications", "Anwendungen", null),
+                        node("UA-1605", "UA", "UA", 1, "Room reservations", "Raumbuchungen", null))),
+                root("IP", List.of(node("IP", null, "IP", 0, "Documents", "Dokumente", null),
+                        node("IP-7", "IP", "IP", 1, "Permit forms", "Antragsformulare", null)))));
+        var distractor = java.util.Optional.of(Map.of("IP-7", 98d));
+        for (String code : List.of("UA-1605", "  ua-1605 ", "Ua-1605")) {
+            var live = index.liveQuery(code);
+            var result = live.whole(Set.of(), 12, java.util.Optional.empty());
+            assertThat(result.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("UA-1605");
+            assertThat(result.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("UA");
+            assertThat(live.whole(Set.of(), 12, distractor)).isEqualTo(result);
+            assertThat(live.whole(Set.of("IP"), 12, distractor).matches()).isEmpty();
+        }
+        assertThat(index.liveQuery("UA").whole(Set.of(), 12, distractor).matches()).isEmpty();
+        for (String text : List.of("UA-160", "UA-1606", "No UA-1605.")) {
+            assertThat(index.liveQuery(text).whole(Set.of(), 12, java.util.Optional.empty()).matches()).isEmpty();
+        }
+        assertThat(index.liveQuery("Permit forms without UA-1605").whole(Set.of(), 12, java.util.Optional.empty()).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("IP-7");
+        assertThat(index.sourceReviewCandidates("UA-1605", List.of("UA-1605"))).isEmpty();
+    }
+
+    @Test
+    void emptyLongPreviewRecoversOnlyAnAffirmedRareTitleThatLeadsSemanticRetrieval() {
+        var items = new ArrayList<RootCatalogueSnapshot.Node>();
+        items.add(node("UA", null, "UA", 0, "Applications", "Anwendungen", null));
+        items.add(node("UA.clock", "UA", "UA", 1, "Time tracking", "Anwendungen für Arbeitszeiterfassung", null));
+        var scores = new java.util.HashMap<String, Double>();
+        scores.put("UA.clock", 58.0);
+        for (int i = 0; i < 80; i++) {
+            var code = "UA." + i;
+            items.add(node(code, "UA", "UA", 1, "Task " + i, "Vorgang " + i, null));
+            scores.put(code, i % 2 == 0 ? 20d : 40d);
+        }
+        var index = new CataloguePreviewIndex(List.of(root("UA", items)));
+        var roots = Set.of("UA");
+        String detail = " Beschäftigte aller Standorte erfassen Beginn, Ende und Pausen im Browser. "
+                + "Jede Änderung verlangt eine erneute Freigabe durch die zuständige Führungskraft.";
+        String original = "Wir benötigen eine unternehmensweite Arbeitszeiterfassung." + detail;
+        var live = index.liveQuery(original);
+        assertThat(live.whole(roots, 12, java.util.Optional.empty()).matches()).isEmpty();
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.clock");
+        for (String phrase : List.of("Keine Arbeitszeiterfassung.", "Arbeitszeiterfassung?", "Ein Browser genügt.")) {
+            assertThat(index.liveQuery(phrase + detail).whole(roots, 12, java.util.Optional.of(scores)).matches())
+                    .as(phrase).isEmpty();
+        }
+        scores.put("UA.1", 58.0);
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches()).isEmpty();
+        scores.put("UA.clock", 39.0);
+        assertThat(live.whole(roots, 12, java.util.Optional.of(scores)).matches()).isEmpty();
     }
 
     private static CataloguePreviewIndex index() {
