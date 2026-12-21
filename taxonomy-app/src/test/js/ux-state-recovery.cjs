@@ -4447,7 +4447,7 @@ for (const end of ['edit','branch','rejected','retainLocalEvidence','cancelled']
         const report={...liveCandidateReport(),sources:[],truncated:true};
         const update={status:'IN_PROGRESS',relationSearchReport:report};
         job.present('run-1',update);
-        assert.equal(graph.edges.length,2);
+        assert.equal(graph.edges.length,3);
         if (end==='edit') await f.type('New request');
         else if (end==='branch') {
             f.selected.source.branch='main';
