@@ -3821,8 +3821,31 @@ test('live review keeps the requirement, graph and advancing work visible togeth
         await page.locator('#businessText').fill('Den Bericht prüfen.');
         await page.locator('#analysisPreviewRefine').click();
         await page.locator('#analysisFocusOpen').click();
+        await page.evaluate(() => {
+            window.TaxonomySearchApi = {
+                search:async (q,mode) => ({ok:q==='Notbetrieb' && mode==='hybrid',
+                    json:async()=>[{code:'BP-1'},{code:'UA-9'}]}),
+                hybridRelationships:async()=>({edges:[{sourceCode:'BP-1',targetCode:'IP-2',relationType:'PRODUCES'}]})
+            };
+        });
+        await page.locator('#analysisFocusQuery').fill('Notbetrieb');
+        await page.locator('#analysisFocusQuery').press('Enter');
+        await expect(page.locator('#analysisFocusHits')).toContainText('UA-9');
+        await expect(page.locator('#analysisFocusHits')).toContainText('IP-2');
+        await expect(page.locator('#analysisPreviewGraph [data-node-id="BP-1"]').first()).toHaveClass(/focus-direct/);
+        await expect(page.locator('#analysisPreviewGraph [data-node-id="IP-2"]').first()).toHaveClass(/focus-indirect/);
+        await expect(page.locator('#analysisFocusFollow')).not.toBeChecked();
+        await page.locator('#analysisFocusFollow').check();
         for (const sequence of [1, 2]) {
             await page.evaluate(sequence => {
+                const part = {source:{id:'BP-1'},text:'Prüfen',quote:'Bericht'};
+                const targetId = 'UA-' + sequence;
+                activeJob.present('review',{status:'IN_PROGRESS',sequence,relationSearchReport:{
+                    policy:'candidate-review-v9/decision-polarity-v1',
+                    sources:[{node:{id:'BP-1'},rationale:'Prüfung',contributions:[part]}],
+                    result:{edges:[{type:'SUPPORTED_BY',direction:'OUTGOING',contribution:part,
+                        target:{id:targetId},evidence:{targetId,outcome:'VERIFIED',rationale:'Unterstützung'}}]}
+                }});
                 document.dispatchEvent(new CustomEvent('taxonomy:analysis-progress', {detail:{
                     operationId:'review', sequence, status:'RUNNING', phase:'RELATIONS',
                     relationProgress:{completedSearches:sequence,totalSearches:8,verifiedRelations:sequence,
@@ -3830,6 +3853,10 @@ test('live review keeps the requirement, graph and advancing work visible togeth
                 }}));
             }, sequence);
             await expect(page.locator('#analysisFocusStatus')).toContainText(sequence + '/8');
+            await expect(page.locator('#analysisPreviewGraph [data-node-id="UA-' + sequence + '"]').first()).toBeVisible();
+            await expect(page.locator('#analysisPreviewGraph [data-node-id="UA-9"]')).toHaveCount(0);
+            await expect(page.locator('#businessText')).toHaveValue('Den Bericht prüfen.');
+            assert.deepEqual(await page.evaluate(()=>[starts.length,cancellations,activeJob.current()]),[1,0,true]);
             await expect(page.locator('#analysisFocusSource')).toHaveText('Den Bericht prüfen.');
             assert.ok(await page.evaluate(() => ['#analysisFocusSource','#analysisFocusStatus',
                 '#analysisPreviewGraph svg'].every(selector => {

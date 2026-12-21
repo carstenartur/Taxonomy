@@ -173,11 +173,38 @@
     }
 
     const assessmentStates = new Set(['UNREVIEWED','QUESTIONED','SUPPORTED','REJECTED','ASSESSED']);
-    function withAssessments(model, assessments, findings, provisional = false) {
-        const candidates = new Set(model.includedElements.map(node => node.nodeCode));
+    // Expand only the displayed review. Never feed discoveries into the next request.
+    // Each report is authoritative, so withdrawn edges cannot leave orphaned cards.
+    function withAssessments(model, assessments, findings, provisional = false, expand = false) {
+        const elements = model.includedElements.filter(node => !node.reviewDiscovery);
+        const candidates = new Set(elements.map(node => node.nodeCode));
+        if (expand && Array.isArray(findings)) {
+            const adjacent = new Map(), endpoints = new Map();
+            for (const edge of findings) {
+                const a = edge?.contribution?.source, b = edge?.target;
+                if (edge?.evidence?.outcome !== 'VERIFIED' || edge.evidence.targetId !== b?.id ||
+                    !edge.type || !['INCOMING','OUTGOING'].includes(edge.direction) ||
+                    ![a?.id,b?.id].every(id => typeof id === 'string' && id.trim())) continue;
+                for (const [from,to] of [[a,b],[b,a]]) {
+                    if (!adjacent.has(from.id)) adjacent.set(from.id, new Set());
+                    adjacent.get(from.id).add(to.id);
+                    endpoints.set(to.id,to);
+                }
+            }
+            // Set iteration visits appended IDs as well, including multi-hop findings.
+            for (const id of candidates) for (const code of adjacent.get(id) || []) {
+                if (candidates.has(code)) continue;
+                candidates.add(code);
+                const endpoint = endpoints.get(code);
+                elements.push({nodeCode:code, title:endpoint.name || endpoint.title || code,
+                    taxonomySheet:endpoint.taxonomyRoot || code.split('-')[0],
+                    reviewDiscovery:true, localMatchScore:null, matchedTerms:[], fragmentSources:[],
+                    sourceOrder:elements.length});
+            }
+        }
         const includedRelationships = groupRelationships(model.relationships, model.preparedFocus?.hypotheses || [],
             candidates, findings, provisional);
-        return freeze({...model, includedRelationships, includedElements: model.includedElements.map(node => {
+        return freeze({...model, includedRelationships, includedElements: elements.map(node => {
             const assessment = Object.hasOwn(assessments, node.nodeCode) ? assessments[node.nodeCode] : null;
             return {...node, assessmentLabel: assessment?.label || null,
                 reviewProvisional: provisional && Boolean(assessment) && assessment.state !== 'UNREVIEWED',

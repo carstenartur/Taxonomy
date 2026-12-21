@@ -281,7 +281,7 @@
 
         function applyReview(assessments, report, provisional) {
             if (!previewModel || !selection.confirmed) return;
-            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments, report?.result?.edges, provisional);
+            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments, report?.result?.edges, provisional, true);
             const assessed = new Map(previewModel.includedElements.map(item => [item.nodeCode,item]));
             for (const node of selection.confirmed.nodes) {
                 for (const span of assessedLabels.get(node.code) || []) assessmentLabelText(node, span, assessed.get(node.code) || null);
@@ -552,7 +552,7 @@
         }
 
         function restoreReview(review) {
-            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, review.assessments, review.report.result?.edges);
+            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, review.assessments, review.report.result?.edges, false, true);
             renderProjection();
         }
 

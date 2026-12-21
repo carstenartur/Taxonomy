@@ -37,13 +37,138 @@
         const home = graph.parentNode, marker = document.createComment('live diagram');
         home.insertBefore(marker,graph);
         let operation, sequence = -1, message = '', current = '', closed = false;
+        const tools = make('div','analysisFocusTools',dialog);
+        const query = make('input','analysisFocusQuery',tools);
+        query.type = 'search';
+        query.className = 'form-control form-control-sm';
+        query.maxLength = 256;
+        const search = make('button','analysisFocusSearch',tools);
+        const clear = make('button','analysisFocusClear',tools);
+        search.className = clear.className = 'btn btn-sm btn-outline-primary';
+        const tracking = make('label','analysisFocusTracking',tools);
+        const follow = make('input','analysisFocusFollow',tracking);
+        follow.type = 'checkbox';
+        const caption = make('span','analysisFocusCaption',tracking);
+        const list = make('div','analysisFocusHits',dialog);
+        list.hidden = true;
+        const notice = make('div','analysisFocusNotice',list);
+        notice.setAttribute('role','status');
+        const rows = make('div','analysisFocusRows',list);
+        let pending, lastCentered, direct = new Set(), indirect = new Set();
+        function explore() {
+            follow.checked = false;
+            lastCentered = null;
+        }
+        for (const event of ['pointerdown','wheel','keydown'])
+            canvas.addEventListener(event, explore, {capture:true, passive:true});
+        follow.addEventListener('change', () => { lastCentered = null; highlight(); });
+        const context = () => JSON.stringify([window.TaxonomyArchitectureWorkflow?.getScope?.(),
+            window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.(),
+            window.TaxonomyAppChrome?.getContext?.()?.architecture]);
+        function clearSearch() {
+            pending?.abort();
+            pending = null;
+            direct.clear();
+            indirect.clear();
+            notice.textContent = '';
+            rows.replaceChildren();
+            list.hidden = true;
+            highlight();
+        }
+        function showMatches(hits, edges, suffix) {
+            direct = new Set(hits.map(hit => hit.code));
+            const model = window.TaxonomyPreviewModel.fromRankedHits(hits,edges,
+                window.TaxonomyState?.taxonomyData,{language:de() ? 'de' : 'en'});
+            const displayed = new Set(Array.from(graph.querySelectorAll('[data-node-id]'), el => el.dataset.nodeId));
+            rows.replaceChildren();
+            for (const item of model.includedElements) {
+                const code = item.nodeCode;
+                const primary = direct.has(code);
+                if (!primary) indirect.add(code);
+                const row = document.createElement('div');
+                row.className = primary ? 'focus-hit-direct' : 'focus-hit-indirect';
+                const title = [primary ? label('Direkt','Direct') : label('Indirekt','Indirect'), code,
+                    item.title !== code ? item.title : '', displayed.has(code) ? '' : label('Vorschlag','Suggestion')]
+                    .filter(Boolean).join(' · ');
+                if (displayed.has(code)) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'btn btn-link btn-sm text-start';
+                    button.textContent = title;
+                    button.addEventListener('click', () => {
+                        explore();
+                        graph.__taxonomyImpactMapDiagram?.select(code,null,{center:true,reveal:true});
+                    });
+                    row.append(button);
+                } else row.textContent = title;
+                for (const link of edges.filter(e => e.targetCode === code || e.sourceCode === code)) {
+                    const path = document.createElement('small');
+                    path.className = 'd-block';
+                    path.textContent = link.sourceCode + ' → ' + link.relationType + ' → ' + link.targetCode;
+                    row.append(path);
+                }
+                rows.append(row);
+            }
+            notice.textContent = [direct.size + label(' direkt',' direct'), indirect.size + label(' indirekt',' indirect'),suffix]
+                .filter(Boolean).join(' · ');
+            highlight();
+        }
+        async function find() {
+            explore();
+            clearSearch();
+            const value = query.value.trim();
+            if (!value) return;
+            const request = pending = new AbortController();
+            const scope = context();
+            const valid = () => pending === request && dialog.open && context() === scope;
+            list.hidden = false;
+            notice.textContent = label('Suche läuft …','Searching …');
+            const api = window.TaxonomySearchApi;
+            try {
+                const response = await api.search(value,'hybrid',5,{signal:request.signal});
+                if (!response.ok) throw new Error('search');
+                const hits = (await response.json()).filter(hit => hit?.code).slice(0,5);
+                if (!valid()) return;
+                if (!hits.length) { notice.textContent = label('Keine Treffer','No matches'); return; }
+                showMatches(hits,[],label('Prüfe Beziehungen …','Checking relationships …'));
+                let result;
+                try {
+                    result = await api.hybridRelationships([...direct],null,request.signal);
+                } catch {
+                    if (valid()) showMatches(hits,[],label('Beziehungen nicht verfügbar','Relationships unavailable'));
+                    return;
+                }
+                if (!valid()) return;
+                const edges = result.edges.filter(e => e.sourceCode && e.targetCode && e.relationType &&
+                    e.sourceCode !== e.targetCode && (direct.has(e.sourceCode) || direct.has(e.targetCode)));
+                showMatches(hits,edges,result.truncated ? label('Auszug','Partial results') : '');
+            } catch {
+                if (valid()) notice.textContent = label('Hybride Suche nicht verfügbar','Hybrid search unavailable');
+            }
+        }
+        query.addEventListener('input',clearSearch);
+        query.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); find(); }
+        });
+        search.addEventListener('click',find);
+        clear.addEventListener('click', () => { query.value = ''; clearSearch(); query.focus(); });
+        document.addEventListener('taxonomy:architecture-scope-changed',clearSearch);
         function restore() {
+            if (dialog.open || pending) { explore(); clearSearch(); query.value = ''; }
             if (graph.parentNode === canvas) marker.after(graph);
             if (dialog.open) dialog.close();
         }
         function highlight() {
+            let found = false;
             for (const node of graph.querySelectorAll('[data-node-id]')) {
                 node.classList.toggle('analysis-current-source', node.dataset.nodeId === current);
+                node.classList.toggle('focus-direct',direct.has(node.dataset.nodeId));
+                node.classList.toggle('focus-indirect',indirect.has(node.dataset.nodeId));
+                if (node.dataset.nodeId === current) found = true;
+            }
+            if (dialog.open && follow.checked && current && found && lastCentered !== current && graph.__taxonomyImpactMapDiagram) {
+                lastCentered = current;
+                graph.__taxonomyImpactMapDiagram.select(current,null,{center:true,reveal:true});
             }
         }
         function render() {
@@ -53,6 +178,11 @@
             open.textContent = label('Analyse im Fokus','Focus analysis');
             heading.textContent = label('Architektur und Anforderung','Architecture and requirement');
             close.textContent = label('Zurück','Back');
+            query.placeholder = label('Hybride Suche · bis zu 5 Treffer','Hybrid search · up to 5 hits');
+            query.setAttribute('aria-label',query.placeholder);
+            search.textContent = label('Suchen','Search');
+            clear.textContent = label('Leeren','Clear');
+            caption.textContent = label('Analyse folgen','Follow analysis');
             source.setAttribute('aria-label',label('Anforderung','Requirement'));
             progress.setAttribute('aria-label',label('Fortschritt der Phase','Phase progress'));
             const value = message || byId('analysisPreviewRefinement')?.textContent.trim()

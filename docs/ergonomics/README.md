@@ -39,3 +39,21 @@ Die letzten drei Zeilen sind Prüfkriterien für die weitere Überarbeitung. Die
 7. Inspect native viewport screenshots at start, mid-task and completion. Compare baseline and result, report commands, viewports, residual defects and whether data were simulated. Measure actual user success, effort and satisfaction separately from automated checks. Never infer usability or standards compliance from passing tests alone.
 
 Use [interaction heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), [status messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html), [reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) and [focus visibility](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) to explain concrete decisions. Consult ISO 9241 parts 11, 110, 112 and 210 for context of use, interaction, presentation and iteration when accessible. Record the project-specific task contract in its development guide and regression suite.
+
+## Analyse im Fokus · Praxistest
+
+1. Live-Vorschau aktivieren, Anforderung eingeben, Prüfung starten und in der Graphansicht **Analyse im Fokus** öffnen. Anforderung, Diagramm und Phasenfortschritt bleiben sichtbar. Ein neuer Prüfbericht kann über bestätigte Beziehungen erreichbare Knoten ergänzen. Entfällt der einzige bestätigte Pfad, verschwindet der zusätzliche Knoten wieder. Die gespeicherte Architektur bleibt unverändert.
+2. Während der Prüfung nach **Notbetrieb** suchen. Die hybride Suche zeigt bis zu fünf direkte Treffer und deren unmittelbare Nachbarn mit Beziehungsrichtung. Treffer im Diagramm anklicken, um sie zu zentrieren. Weitere Treffer bleiben Vorschläge. Kontrollieren, dass die Anforderung unverändert bleibt und der nächste Prüfbericht angezeigt wird.
+3. **Analyse folgen** einschalten. Die Ansicht zentriert die nächste sichtbare aktive Quelle. Manuelles Navigieren oder das Starten einer Suche beendet das Folgen. **Leeren** entfernt die Suchmarkierungen. Escape kehrt zur Vorschau zurück.
+
+## Focus analysis · Walkthrough
+
+1. Enable live preview, enter a requirement, start review and open **Focus analysis** in graph mode. Keep the requirement, diagram and phase progress in sight. A review snapshot can add nodes reachable through verified relations. A new node disappears when its last verified path is withdrawn. The saved architecture stays unchanged.
+2. Search for **emergency operations** during review. Hybrid search lists up to five direct hits and their immediate neighbours with link direction. Click an in-diagram result to centre it. Other results remain suggestions. Check that the requirement stays intact and the next review update arrives.
+3. Enable **Follow analysis** to centre the next visible active source. Manual navigation or starting a search stops following. **Clear** removes search markings. Escape returns to the preview.
+
+Browser regression with simulated review and search responses (requires the project browser test dependencies):
+
+```sh
+CHROMIUM_EXECUTABLE=/usr/bin/chromium node --test --test-name-pattern='live review keeps' .github/scripts/analysis-ux.browser.test.mjs
+```

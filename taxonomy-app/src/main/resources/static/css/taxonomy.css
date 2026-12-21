@@ -2168,8 +2168,8 @@ html:has(#analysisLiveWorkspace:focus-within, #analysisPreview:focus-within) { s
     border-radius:.75rem; background:var(--bs-body-bg, white); color:var(--bs-body-color, #182630);
     padding:clamp(.5rem, 1.4vw, 1.5rem); gap:.75rem;
     grid-template-columns:minmax(0, 1fr) minmax(0, 2.4fr) auto;
-    grid-template-rows:auto minmax(10rem, 1fr) auto auto;
-    grid-template-areas:"title title close" "source canvas canvas" "status status status" "meter meter meter";
+    grid-template-rows:auto auto minmax(5rem, 1fr) minmax(5rem,1fr) auto auto;
+    grid-template-areas:"title title close" "tools tools tools" "source canvas canvas" "hits canvas canvas" "status status status" "meter meter meter";
 }
 #analysisFocus::backdrop { background:rgb(8 25 43 / 55%); }
 #analysisFocusTitle { grid-area:title; align-self:center; font-size:1.125rem; }
@@ -2182,15 +2182,30 @@ html:has(#analysisLiveWorkspace:focus-within, #analysisPreview:focus-within) { s
 #analysisFocusCanvas #analysisPreviewGraph { height:100%; min-height:0; margin:0; }
 #analysisFocusStatus { grid-area:status; height:3lh; overflow:auto; overflow-wrap:anywhere; font-weight:600; }
 #analysisFocusMeter { grid-area:meter; width:100%; height:.6rem; }
+#analysisFocusTools { grid-area:tools; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+#analysisFocusQuery { flex:1 1 13rem; min-width:0; }
+#analysisFocusTracking { display:flex; align-items:center; gap:.4rem; min-height:2rem; cursor:pointer; }
+#analysisFocusHits { grid-area:hits; overflow:auto; overflow-wrap:anywhere; }
+#analysisFocusNotice { font-size:.875rem; font-weight:600; }
+#analysisFocusRows > div { padding:.35rem; margin-block:.3rem; }
+#analysisFocusRows button { white-space:normal; padding:0; }
+#analysisFocusRows .focus-hit-direct { border-inline-start:4px solid var(--bs-primary,#185d92); }
+#analysisFocusRows .focus-hit-indirect { border-inline-start:4px dashed var(--bs-warning,#bf7400); }
+#analysisFocus:has(#analysisFocusHits[hidden]) #analysisFocusSource { grid-row:3 / 5; }
+#analysisFocusCanvas .focus-direct rect:first-of-type { stroke:var(--bs-primary,#185d92); stroke-width:4; }
+#analysisFocusCanvas .focus-indirect rect:first-of-type { stroke:var(--bs-warning,#bf7400); stroke-width:4; stroke-dasharray:3 3; }
 #analysisPreviewGraph .analysis-current-source rect:first-of-type {
     stroke:var(--bs-primary, #185d92); stroke-width:4; stroke-dasharray:7 3;
 }
 @media (max-width: 48rem) {
     #analysisFocus[open] {
         grid-template-columns:minmax(0,1fr) auto;
-        grid-template-rows:auto clamp(4rem,16dvh,9rem) minmax(8rem,1fr) auto auto;
-        grid-template-areas:"title close" "source source" "canvas canvas" "status status" "meter meter";
+        grid-template-rows:auto auto clamp(4rem,14dvh,9rem) minmax(8rem,1fr) auto auto;
+        grid-template-areas:"title close" "tools tools" "source hits" "canvas canvas" "status status" "meter meter";
     }
+    #analysisFocus:has(#analysisFocusHits[hidden]) #analysisFocusSource { grid-row:3; grid-column:1 / -1; }
+    #analysisFocusHits { max-width:42vw; }
+    #analysisFocusQuery { flex-basis:100%; }
 }
 #analysisRequirementCard #businessText {
     scroll-margin-block-start: .5rem;
