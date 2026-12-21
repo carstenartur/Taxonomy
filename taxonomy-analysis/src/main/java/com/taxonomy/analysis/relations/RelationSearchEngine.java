@@ -140,6 +140,7 @@ public final class RelationSearchEngine {
         private final Deque<Seed> active = new ArrayDeque<>();
         private final List<Work> followups = new ArrayList<>();
         private final Set<String> targetCues = CandidateDutyReview.targetCues(retrievalPlan);
+        private final Set<String> contributors = new HashSet<>();
         private final Set<Query> scheduled = new HashSet<>();
         private final Set<Edge> edges = new LinkedHashSet<>();
         private final Set<Contribution> checkedHandoffs = new HashSet<>();
@@ -187,6 +188,8 @@ public final class RelationSearchEngine {
                     throw new IllegalArgumentException("A navigation-only source cannot assert a contribution");
                 }
             }
+            if (retrievalPlan != null && retrievalPlan.prioritizesCoverage())
+                for (var intent : intents) contributors.add(intent.contribution().source().id());
             seeds = new ArrayList<>(intents);
             for (int i = 0; i < intents.size(); i++) {
                 var intent = intents.get(i);
@@ -341,6 +344,9 @@ public final class RelationSearchEngine {
                 boolean firstRound = fairIntents && nextSeed < Math.min(seeds.size(), GroundedRelationOrder.FIRST_ROUND)
                         && targetCues.contains(seeds.get(nextSeed).contribution().source().id())
                         && seeds.get(nextSeed).roots().stream().anyMatch(node -> targetCues.contains(node.id()));
+                if (fairIntents && !contributors.isEmpty() && nextSeed < Math.min(seeds.size(), RelationCoverageOrder.LIMIT)
+                        && seeds.get(nextSeed).roots().stream().anyMatch(node -> contributors.contains(node.id())))
+                    firstRound = true;
                 if (nextSeed < seeds.size() && (!preferred.isEmpty() || active.isEmpty() || fairIntents && admitNext || firstRound)) {
                     int index = preferred.isEmpty() ? nextSeed : preferred.removeFirst();
                     unstartedBranches.clear(index);

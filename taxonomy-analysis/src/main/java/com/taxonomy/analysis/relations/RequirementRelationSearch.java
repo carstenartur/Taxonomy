@@ -825,6 +825,8 @@ public final class RequirementRelationSearch {
         } else baseline = focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
         if (directCandidates)
             baseline = GroundedRelationOrder.prioritize(original, baseline, focused, sources, options.dutyReview());
+        if (directCandidates && options.dutyReview() != null && options.dutyReview().prioritizesCoverage())
+            baseline = RelationCoverageOrder.prioritize(original, baseline, sources, options.dutyReview().scopeNotes().keySet());
         if (options.templates() == null || !Boolean.TRUE.equals(options.templates().functionalHandoffs())) return baseline;
         return FunctionalHandoffPlanner.prioritize(original, baseline, scoredNodes, directCandidates,
                 AnalysisCheckpointSession.previousRelations(), options.reviewsBranches(), options.protectsBranchReview()).stream()

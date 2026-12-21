@@ -18,7 +18,8 @@
         'candidate-review-v9/decision-polarity-v1'
     ]);
     const completeRoutes = ['/complete-prepared-routes-v1', '/complete-prepared-routes-grounded-pairs-v5',
-        '/complete-prepared-routes-shared-passage-v6'];
+        '/complete-prepared-routes-shared-passage-v6',
+        '/complete-prepared-routes-coverage-v7'];
     function isReviewPolicy(policy) {
         if (typeof policy !== 'string') return false;
         const suffix = completeRoutes.find(value => policy.endsWith(value));

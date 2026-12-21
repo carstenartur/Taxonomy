@@ -85,7 +85,7 @@ final class GroundedRelationOrder {
         return List.copyOf(result);
     }
 
-    static final int FIRST_ROUND = 8;
+    static final int FIRST_ROUND = RelationCoverageOrder.FIRST_ROUND;
 
     private static int passage(String original, String quote, CandidateRetrievalPlan plan) {
         int start = original.indexOf(quote);

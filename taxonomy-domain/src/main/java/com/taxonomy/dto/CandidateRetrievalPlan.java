@@ -54,6 +54,10 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
                 architectureFragments, publicAdministrationRevision, administrativeSources, GROUNDED_PAIRS, organizationBlocks);
     }
+    public CandidateRetrievalPlan withCoveragePriority() {
+        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
+                architectureFragments, publicAdministrationRevision, administrativeSources, COVERAGE_PAIRS, organizationBlocks);
+    }
     /** Also allow independently reviewed alternatives sharing a passage with a corroborated endpoint. */
     public CandidateRetrievalPlan withSharedPassagePriority() {
         return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
@@ -99,8 +103,10 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public static final String REVIEWED_SOURCE_QUOTES = "complete-prepared-routes-reviewed-source-quotes-v4";
     public static final String GROUNDED_PAIRS = "complete-prepared-routes-grounded-pairs-v5";
     public static final String SHARED_PASSAGE_PAIRS = "complete-prepared-routes-shared-passage-v6";
+    public static final String COVERAGE_PAIRS = "complete-prepared-routes-coverage-v7";
+    public boolean prioritizesCoverage() { return COVERAGE_PAIRS.equals(preparedRoutePolicy); }
     public boolean prioritizesSharedPassages() { return SHARED_PASSAGE_PAIRS.equals(preparedRoutePolicy); }
-    public boolean prioritizesGroundedPairs() { return GROUNDED_PAIRS.equals(preparedRoutePolicy) || prioritizesSharedPassages(); }
+    public boolean prioritizesGroundedPairs() { return GROUNDED_PAIRS.equals(preparedRoutePolicy) || prioritizesSharedPassages() || prioritizesCoverage(); }
     public boolean reviewsSourceQuotes() { return REVIEWED_SOURCE_QUOTES.equals(preparedRoutePolicy); }
     public boolean usesSourceQuoteChoices() { return SOURCE_QUOTE_CHOICES.equals(preparedRoutePolicy) || reviewsSourceQuotes(); }
     public boolean boundedTargetPackets() { return BOUNDED_TARGET_PACKETS.equals(preparedRoutePolicy) || usesSourceQuoteChoices() || prioritizesGroundedPairs(); }
@@ -135,7 +141,7 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     }
 
     public CandidateRetrievalPlan {
-        if (preparedRoutePolicy != null && (!Set.of(COMPLETE_PREPARED_ROUTES, BOUNDED_TARGET_PACKETS, SOURCE_QUOTE_CHOICES, REVIEWED_SOURCE_QUOTES, GROUNDED_PAIRS, SHARED_PASSAGE_PAIRS)
+        if (preparedRoutePolicy != null && (!Set.of(COMPLETE_PREPARED_ROUTES, BOUNDED_TARGET_PACKETS, SOURCE_QUOTE_CHOICES, REVIEWED_SOURCE_QUOTES, GROUNDED_PAIRS, SHARED_PASSAGE_PAIRS, COVERAGE_PAIRS)
                 .contains(preparedRoutePolicy) || !reviewsDuties(policy)))
             throw new IllegalArgumentException("Unknown prepared relation route policy");
         organizationBlocks = OrganizationBlockMatch.checked(organizationBlocks);
