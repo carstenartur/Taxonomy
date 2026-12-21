@@ -33,6 +33,10 @@
     });
 
     function start(id, onScores, onResult, expectedScope, observer) {
+        function focusState(message, start = false, finished = false) {
+            if (document.getElementById('analysisFocusStrip'))
+                document.dispatchEvent(new CustomEvent('taxonomy:analysis-focus-state', {detail:{id,message,start,finished}}));
+        }
         if (active) observer ? active.stop() : active.cancelAndStop();
         clearRecent();
         // A terminal status stops polling. The current panel can still receive the final
@@ -57,7 +61,11 @@
                     observer.terminal();
                 } else if (changed && onScores) onScores(snapshot);
             },
-            onUnavailable: (...args) => { if (acceptsResult()) view.unavailable(...args); },
+            onUnavailable: (...args) => {
+                if (!acceptsResult()) return;
+                focusState(text('Status nicht verfügbar','Status unavailable'));
+                view.unavailable(...args);
+            },
             onCancelling: view.cancelling,
             onResult: onResult ? function (result) {
                 if (acceptsResult()) onResult(result);
@@ -75,6 +83,7 @@
             });
         }
         function transportFailed() {
+            if (acceptsResult()) focusState(text('Verbindung verloren','Connection lost'));
             monitor.cancelAndStop();
             view.unavailable('CONNECTION_LOST', true);
         }
@@ -89,6 +98,9 @@
                 && typeof finalResult.nodeAssessments === 'object' && !Array.isArray(finalResult.nodeAssessments)
                 && finalResult.nodeAssessmentsTruncated !== true);
             view.finished(status, measuredDuration, finalAssessmentsComplete);
+            focusState(status === 'COMPLETED' ? text('Abgeschlossen','Completed')
+                : status === 'CANCELLED' ? text('Abgebrochen','Cancelled')
+                : status === 'FAILED' ? text('Fehlgeschlagen','Failed') : String(status),false,true);
             if (refreshDiagnostics === false) return;
             monitor.finalSnapshot().then(function (snapshot) {
                 if (!snapshot || !acceptsResult()) return;
@@ -99,6 +111,7 @@
             });
         }
         active = monitor;
+        focusState(text('Analyse gestartet','Analysis started'),true);
         return {...monitor, acceptsResult, detachRefinement, transportFailed, finish};
     }
     var recentLoaded = null, recentRead = null, recentEpoch = 0;

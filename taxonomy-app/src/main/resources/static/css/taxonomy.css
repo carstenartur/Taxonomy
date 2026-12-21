@@ -2156,6 +2156,66 @@
 html:has(#analysisLiveWorkspace:focus-within, #analysisPreview:focus-within) { scroll-behavior: auto; }
 .taxonomy-browser-body { scrollbar-gutter: stable; }
 #analysisLiveWorkspace { scroll-margin-block-start: .5rem; }
+#analysisFocusStrip:not([hidden]) {
+    display:flex; gap:.5rem; align-items:center; flex-wrap:wrap;
+    margin-bottom:.75rem; border-inline-start:.25rem solid var(--bs-primary, #185d92);
+    padding-inline-start:.65rem;
+}
+#analysisFocusSummary { flex:1 1 11rem; overflow-wrap:anywhere; max-height:4.5em; overflow:auto; }
+/* The focus action belongs to the existing writing header. Keeping it in that
+   row preserves the editor/diagram viewport contract at desktop and phone sizes. */
+.analysis-input-header #analysisFocusStrip {
+    display:flex !important; margin:0 0 0 auto; padding:0; border:0; flex:0 0 auto;
+}
+.analysis-input-header #analysisFocusStrip[hidden] {
+    visibility:hidden; pointer-events:none;
+}
+.analysis-input-header #analysisFocusSummary { display:none; }
+#analysisFocus[open] {
+    display:grid; width:96vw; height:94dvh; max-width:100%; max-height:100%;
+    box-sizing:border-box; border:1px solid var(--bs-border-color, #adb5bd);
+    border-radius:.75rem; background:var(--bs-body-bg, white); color:var(--bs-body-color, #182630);
+    padding:clamp(.5rem, 1.4vw, 1.5rem); gap:.75rem;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 2.4fr) auto;
+    grid-template-rows:auto auto minmax(5rem, 1fr) minmax(5rem,1fr) auto auto;
+    grid-template-areas:"title title close" "tools tools tools" "source canvas canvas" "hits canvas canvas" "status status status" "meter meter meter";
+}
+#analysisFocus::backdrop { background:rgb(8 25 43 / 55%); }
+#analysisFocusTitle { grid-area:title; align-self:center; font-size:1.125rem; }
+#analysisFocusClose { grid-area:close; }
+#analysisFocusSource {
+    grid-area:source; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere;
+    padding:.85rem; background:var(--bs-tertiary-bg, #eef3f6); border-radius:.5rem; line-height:1.55;
+}
+#analysisFocusCanvas { grid-area:canvas; overflow:auto; min-width:0; }
+#analysisFocusCanvas #analysisPreviewGraph { height:100%; min-height:0; margin:0; }
+#analysisFocusStatus { grid-area:status; height:3lh; overflow:auto; overflow-wrap:anywhere; font-weight:600; }
+#analysisFocusMeter { grid-area:meter; width:100%; height:.6rem; }
+#analysisFocusTools { grid-area:tools; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+#analysisFocusQuery { flex:1 1 13rem; min-width:0; }
+#analysisFocusTracking { display:flex; align-items:center; gap:.4rem; min-height:2rem; cursor:pointer; }
+#analysisFocusHits { grid-area:hits; overflow:auto; overflow-wrap:anywhere; }
+#analysisFocusNotice { font-size:.875rem; font-weight:600; }
+#analysisFocusRows > div { padding:.35rem; margin-block:.3rem; }
+#analysisFocusRows button { white-space:normal; padding:0; }
+#analysisFocusRows .focus-hit-direct { border-inline-start:4px solid var(--bs-primary,#185d92); }
+#analysisFocusRows .focus-hit-indirect { border-inline-start:4px dashed var(--bs-warning,#bf7400); }
+#analysisFocus:has(#analysisFocusHits[hidden]) #analysisFocusSource { grid-row:3 / 5; }
+#analysisFocusCanvas .focus-direct rect:first-of-type { stroke:var(--bs-primary,#185d92); stroke-width:4; }
+#analysisFocusCanvas .focus-indirect rect:first-of-type { stroke:var(--bs-warning,#bf7400); stroke-width:4; stroke-dasharray:3 3; }
+#analysisPreviewGraph .analysis-current-source rect:first-of-type {
+    stroke:var(--bs-primary, #185d92); stroke-width:4; stroke-dasharray:7 3;
+}
+@media (max-width: 48rem) {
+    #analysisFocus[open] {
+        grid-template-columns:minmax(0,1fr) auto;
+        grid-template-rows:auto auto clamp(4rem,14dvh,9rem) minmax(8rem,1fr) auto auto;
+        grid-template-areas:"title close" "tools tools" "source hits" "canvas canvas" "status status" "meter meter";
+    }
+    #analysisFocus:has(#analysisFocusHits[hidden]) #analysisFocusSource { grid-row:3; grid-column:1 / -1; }
+    #analysisFocusHits { max-width:42vw; }
+    #analysisFocusQuery { flex-basis:100%; }
+}
 #analysisRequirementCard #businessText {
     scroll-margin-block-start: .5rem;
     min-height: 4.5rem;
@@ -2211,6 +2271,11 @@ body.analysis-live-workspace:has(#analysisPreviewResults:not([hidden]), #analysi
 @media (min-width: 992px) {
     #analysisRequirementCard #businessText { height: clamp(7rem, 26dvh, 18rem); }
     #analysisPreviewGraph .impact-map-canvas { height: clamp(12rem, 53dvh, 38rem); }
+}
+/* A compact desktop still needs the primary analysis action in the initial
+   viewport while requirement, progress and the growing diagram stay visible. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    #analysisRequirementCard #businessText { height: clamp(7rem, 22dvh, 18rem); }
 }
 @media (max-width: 36rem) {
     .analysis-preview-controls .btn { padding-inline: .3rem; }

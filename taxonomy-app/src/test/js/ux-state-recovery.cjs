@@ -442,6 +442,14 @@ function dom() {
             append(...children) {children.forEach(child => this.appendChild(child));},
             replaceChildren(...children) {this.children = []; this.innerHTML = ''; this.textContent = ''; this.append(...children);},
             appendChild(child) {this.children.push(child); child.parentElement = this; return child;},
+            insertBefore(child, before) {
+                if (child.parentElement) child.parentElement.children =
+                    child.parentElement.children.filter(item => item !== child);
+                const index = this.children.indexOf(before);
+                this.children.splice(index < 0 ? this.children.length : index, 0, child);
+                child.parentElement = this;
+                return child;
+            },
             addEventListener(name, fn) {if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn);},
             fire(name, event = {}) {event.preventDefault ||= () => {event.defaultPrevented = true;}; event.target ||= this; event.currentTarget = this; return Promise.all((listeners.get(name) || []).map(fn => fn.call(this, event)));},
             click() {if (this.tagName === 'a') downloads.push(this); return this.fire('click');},
@@ -4392,7 +4400,8 @@ test('the visible draft receives scoped candidate reviews and directed findings 
     assert.equal(graph.nodes[1].assessmentState,'QUESTIONED');
     assert.match(f.textOf(disclosure),/Draft finding/);
     assert.match(f.textOf(f.el('Tree')),/reviewProvisional.*reviewSupported/);
-    assert.equal(graph.edges.length,2,'only verified, in-scope, known directions, matching target evidence');
+    assert.equal(graph.edges.length,3,'verified directed discoveries extend the provisional graph');
+    assert.equal(graph.nodes.find(node => node.nodeCode === 'BP-3')?.title,'BP-3');
     const [existing,incoming]=graph.edges;
     assert.equal(existing.id,original);
     assert.deepEqual(Array.from(existing.previewEvidence,item=>item.kind),['PREPARED','REVIEWED']);
@@ -4422,6 +4431,7 @@ test('the visible draft receives scoped candidate reviews and directed findings 
     assert.doesNotMatch(f.textOf(f.el('Tree')),/reviewProvisional/);
     assert.match(f.textOf(disclosure),/Final finding/);
     assert.equal(graph.edges.length,1);
+    assert.equal(graph.nodes.some(node => node.nodeCode === 'BP-3'),false);
     assert.equal(graph.edges[0].previewEvidence[1].provisional,false);
     assert.equal(graph.edges[0].id,original);
     assert.equal(f.el('Decision').hidden,false);
@@ -4437,7 +4447,7 @@ for (const end of ['edit','branch','rejected','retainLocalEvidence','cancelled']
         const report={...liveCandidateReport(),sources:[],truncated:true};
         const update={status:'IN_PROGRESS',relationSearchReport:report};
         job.present('run-1',update);
-        assert.equal(graph.edges.length,2);
+        assert.equal(graph.edges.length,3);
         if (end==='edit') await f.type('New request');
         else if (end==='branch') {
             f.selected.source.branch='main';
