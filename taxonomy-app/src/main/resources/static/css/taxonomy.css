@@ -2272,6 +2272,11 @@ body.analysis-live-workspace:has(#analysisPreviewResults:not([hidden]), #analysi
     #analysisRequirementCard #businessText { height: clamp(7rem, 26dvh, 18rem); }
     #analysisPreviewGraph .impact-map-canvas { height: clamp(12rem, 53dvh, 38rem); }
 }
+/* A compact desktop still needs the primary analysis action in the initial
+   viewport while requirement, progress and the growing diagram stay visible. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    #analysisRequirementCard #businessText { height: clamp(7rem, 22dvh, 18rem); }
+}
 @media (max-width: 36rem) {
     .analysis-preview-controls .btn { padding-inline: .3rem; }
 }
