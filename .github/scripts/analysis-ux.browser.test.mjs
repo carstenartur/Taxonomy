@@ -3814,6 +3814,37 @@ async function liveReviewPage() {
     return page;
 }
 
+test('live review keeps the requirement, graph and advancing work visible together', async () => {
+    const page = await liveReviewPage();
+    try {
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill('Den Bericht prüfen.');
+        await page.locator('#analysisPreviewRefine').click();
+        await page.locator('#analysisFocusOpen').click();
+        for (const sequence of [1, 2]) {
+            await page.evaluate(sequence => {
+                document.dispatchEvent(new CustomEvent('taxonomy:analysis-progress', {detail:{
+                    operationId:'review', sequence, status:'RUNNING', phase:'RELATIONS',
+                    relationProgress:{completedSearches:sequence,totalSearches:8,verifiedRelations:sequence,
+                        current:{sourceId:'BP-1',targetRoot:'UA'}}
+                }}));
+            }, sequence);
+            await expect(page.locator('#analysisFocusStatus')).toContainText(sequence + '/8');
+            await expect(page.locator('#analysisFocusSource')).toHaveText('Den Bericht prüfen.');
+            assert.ok(await page.evaluate(() => ['#analysisFocusSource','#analysisFocusStatus',
+                '#analysisPreviewGraph svg'].every(selector => {
+                const el = document.querySelector(selector);
+                const r = el.getBoundingClientRect();
+                return r.width > 80 && r.height > 10 && el.contains(document.elementFromPoint(
+                    r.left + r.width / 2, r.top + r.height / 2));
+            })));
+        }
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#analysisPreview #analysisPreviewGraph')).toBeVisible();
+        assert.equal(await page.evaluate(() => cancellations), 0);
+    } finally { await finish(page); }
+});
+
 test('pagehide leaves the ongoing live review attached, including across a back-forward cache return', async () => {
     const page = await liveReviewPage();
     try {
