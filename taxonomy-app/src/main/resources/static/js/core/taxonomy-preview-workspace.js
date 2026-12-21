@@ -16,7 +16,8 @@
         }
         const strip = make('div','analysisFocusStrip');
         strip.hidden = true;
-        input.after(strip);
+        const inputHeader = input.closest?.('#analysisRequirementCard')?.querySelector?.('.analysis-input-header');
+        (inputHeader || input.parentElement).append(strip);
         const summary = make('span','analysisFocusSummary',strip);
         const open = make('button','analysisFocusOpen',strip);
         open.className = 'btn btn-sm btn-outline-primary';
