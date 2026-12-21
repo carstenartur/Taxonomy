@@ -2164,8 +2164,11 @@ html:has(#analysisLiveWorkspace:focus-within, #analysisPreview:focus-within) { s
 #analysisFocusSummary { flex:1 1 11rem; overflow-wrap:anywhere; max-height:4.5em; overflow:auto; }
 /* The focus action belongs to the existing writing header. Keeping it in that
    row preserves the editor/diagram viewport contract at desktop and phone sizes. */
-.analysis-input-header #analysisFocusStrip:not([hidden]) {
-    margin:0 0 0 auto; padding:0; border:0; flex:0 0 auto;
+.analysis-input-header #analysisFocusStrip {
+    display:flex !important; margin:0 0 0 auto; padding:0; border:0; flex:0 0 auto;
+}
+.analysis-input-header #analysisFocusStrip[hidden] {
+    visibility:hidden; pointer-events:none;
 }
 .analysis-input-header #analysisFocusSummary { display:none; }
 #analysisFocus[open] {
