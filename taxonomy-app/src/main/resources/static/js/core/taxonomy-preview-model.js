@@ -177,6 +177,7 @@
     // Each report is authoritative, so withdrawn edges cannot leave orphaned cards.
     function withAssessments(model, assessments, findings, provisional = false, expand = false) {
         const elements = model.includedElements.filter(node => !node.reviewDiscovery);
+        const nodes = model.nodes.filter(node => !node.reviewDiscovery);
         const candidates = new Set(elements.map(node => node.nodeCode));
         if (expand && Array.isArray(findings)) {
             const adjacent = new Map(), endpoints = new Map();
@@ -196,15 +197,20 @@
                 if (candidates.has(code)) continue;
                 candidates.add(code);
                 const endpoint = endpoints.get(code);
-                elements.push({nodeCode:code, title:endpoint.name || endpoint.title || code,
-                    taxonomySheet:endpoint.taxonomyRoot || code.split('-')[0],
+                const title = endpoint.name || endpoint.title || code;
+                const taxonomyRoot = endpoint.taxonomyRoot || code.split('-')[0];
+                // Relationship evidence resolves labels from model.nodes. Keep the
+                // transient catalogue row aligned with the transient layout node.
+                nodes.push({code, nameEn:title, nameDe:title, taxonomyRoot,
+                    architectureCandidate:true, reviewDiscovery:true, sourceOrder:nodes.length});
+                elements.push({nodeCode:code, title, taxonomySheet:taxonomyRoot,
                     reviewDiscovery:true, localMatchScore:null, matchedTerms:[], fragmentSources:[],
                     sourceOrder:elements.length});
             }
         }
         const includedRelationships = groupRelationships(model.relationships, model.preparedFocus?.hypotheses || [],
             candidates, findings, provisional);
-        return freeze({...model, includedRelationships, includedElements: elements.map(node => {
+        return freeze({...model, nodes, includedRelationships, includedElements: elements.map(node => {
             const assessment = Object.hasOwn(assessments, node.nodeCode) ? assessments[node.nodeCode] : null;
             return {...node, assessmentLabel: assessment?.label || null,
                 reviewProvisional: provisional && Boolean(assessment) && assessment.state !== 'UNREVIEWED',

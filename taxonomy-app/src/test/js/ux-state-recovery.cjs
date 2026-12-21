@@ -4438,6 +4438,7 @@ for (const end of ['edit','branch','rejected','retainLocalEvidence','cancelled']
         const update={status:'IN_PROGRESS',relationSearchReport:report};
         job.present('run-1',update);
         assert.equal(graph.edges.length,2);
+        assert.equal(graph.nodes.find(node => node.nodeCode === 'BP-2')?.title,'BP-2');
         if (end==='edit') await f.type('New request');
         else if (end==='branch') {
             f.selected.source.branch='main';
