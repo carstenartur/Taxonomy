@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueResponsibilityWorkbook.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.exchange</a> &gt; <span class="el_source">CatalogueResponsibilityWorkbook.java</span></div><h1>CatalogueResponsibilityWorkbook.java</h1><pre class="source lang-java linenums">package com.taxonomy.exchange;
+
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.VerticalAlignment;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbookType;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.ResourceBundle;
+import java.util.zip.ZipInputStream;
+
+/** Two-column Excel exchange for direct catalogue responsibilities. Column indexes start at zero. */
+public final class CatalogueResponsibilityWorkbook {
+    private static final int MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_EXPANDED_BYTES = 24 * 1024 * 1024;
+    private static final int MAX_PARTS = 1024;
+    private static final int MAX_DATA_ROWS = 20000;
+    private static final int MAX_CELLS = 200000;
+    private static final int SAMPLE_SIZE = 12;
+    private static final int SAMPLE_TEXT_LENGTH = 180;
+
+    private CatalogueResponsibilityWorkbook() {}
+
+<span class="fc" id="L39">    public record Assignment(String taxonomyId, String organization) {}</span>
+<span class="fc" id="L40">    public record ExportStand(String branch, Long workspaceRevision, String gitCheckpoint) {}</span>
+<span class="fc" id="L41">    public record SelectedRow(int rowNumber, String taxonomyId, String organization) {}</span>
+<span class="fc" id="L42">    public record SampleRow(int rowNumber, List&lt;String&gt; cells) {}</span>
+<span class="fc" id="L43">    public record Sample(String sheetName, int columnCount, List&lt;SampleRow&gt; rows) {}</span>
+<span class="fc" id="L44">    private record Value(String text, boolean requiresLiteral) {}</span>
+<span class="fc" id="L45">    private record SourceRow(int number, Map&lt;Integer, Value&gt; values) {</span>
+        String selected(int column) {
+<span class="fc" id="L47">            Value value = values.get(column);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            if (value == null) return &quot;&quot;;</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            if (value.requiresLiteral()) {</span>
+<span class="fc" id="L50">                String address = CellReference.convertNumToColString(column) + number;</span>
+<span class="fc" id="L51">                throw new IllegalArgumentException(&quot;Cell &quot; + address + &quot; contains a formula or an Excel error. Paste its value before importing.&quot;);</span>
+            }
+<span class="fc" id="L53">            return value.text();</span>
+        }
+    }
+
+    public static byte[] write(List&lt;Assignment&gt; assignments) throws IOException {
+<span class="fc" id="L58">        return write(assignments, Locale.ENGLISH, null);</span>
+    }
+
+    public static byte[] write(List&lt;Assignment&gt; assignments, Locale locale, ExportStand stand) throws IOException {
+<span class="pc bpc" id="L62" title="1 of 4 branches missed.">        var language = locale != null &amp;&amp; &quot;de&quot;.equals(locale.getLanguage()) ? Locale.GERMAN : Locale.ROOT;</span>
+<span class="fc" id="L63">        var text = ResourceBundle.getBundle(&quot;exchange.responsibilities&quot;, language);</span>
+<span class="fc" id="L64">        try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {</span>
+            // POI creates the default formatting record but omits its built-in name.
+<span class="fc" id="L66">            var stylesheet = workbook.getStylesSource().getCTStylesheet();</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">            if (!stylesheet.isSetCellStyles()) {</span>
+<span class="fc" id="L68">                var names = stylesheet.addNewCellStyles();</span>
+<span class="fc" id="L69">                var normal = names.addNewCellStyle();</span>
+<span class="fc" id="L70">                normal.setName(&quot;Normal&quot;);</span>
+<span class="fc" id="L71">                normal.setBuiltinId(0);</span>
+<span class="fc" id="L72">                normal.setXfId(0);</span>
+<span class="fc" id="L73">                names.setCount(1);</span>
+            }
+<span class="fc" id="L75">            workbook.getProperties().getCoreProperties().setTitle(text.getString(&quot;title&quot;));</span>
+<span class="fc" id="L76">            var sheet = workbook.createSheet(text.getString(&quot;dataSheet&quot;));</span>
+<span class="fc" id="L77">            var header = sheet.createRow(0);</span>
+<span class="fc" id="L78">            header.createCell(0).setCellValue(text.getString(&quot;taxonomy&quot;));</span>
+<span class="fc" id="L79">            header.createCell(1).setCellValue(text.getString(&quot;organization&quot;));</span>
+<span class="fc" id="L80">            var font = workbook.createFont();</span>
+<span class="fc" id="L81">            font.setBold(true);</span>
+<span class="fc" id="L82">            font.setColor(IndexedColors.WHITE.getIndex());</span>
+<span class="fc" id="L83">            var style = workbook.createCellStyle();</span>
+<span class="fc" id="L84">            style.setFillForegroundColor(IndexedColors.DARK_TEAL.getIndex());</span>
+<span class="fc" id="L85">            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);</span>
+<span class="fc" id="L86">            style.setVerticalAlignment(VerticalAlignment.CENTER);</span>
+<span class="fc" id="L87">            header.setHeightInPoints(23);</span>
+<span class="fc" id="L88">            style.setFont(font);</span>
+<span class="fc" id="L89">            header.forEach(cell -&gt; cell.setCellStyle(style));</span>
+<span class="fc" id="L90">            int index = 1;</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">            for (Assignment assignment : assignments) {</span>
+<span class="fc" id="L92">                var row = sheet.createRow(index++);</span>
+<span class="fc" id="L93">                row.createCell(0).setCellValue(assignment.taxonomyId());</span>
+<span class="fc" id="L94">                row.createCell(1).setCellValue(assignment.organization());</span>
+<span class="fc" id="L95">            }</span>
+<span class="fc" id="L96">            sheet.createFreezePane(0, 1);</span>
+<span class="fc" id="L97">            sheet.setRepeatingRows(new CellRangeAddress(0, 0, -1, -1));</span>
+<span class="fc" id="L98">            fitPrintedColumns(sheet);</span>
+<span class="fc" id="L99">            sheet.setAutoFilter(new CellRangeAddress(0, index - 1, 0, 1));</span>
+<span class="fc" id="L100">            sheet.setColumnWidth(0, 24 * 256);</span>
+<span class="fc" id="L101">            sheet.setColumnWidth(1, 60 * 256);</span>
+<span class="fc" id="L102">            addNotes(workbook, text, style, assignments.size(), stand);</span>
+<span class="fc" id="L103">            workbook.write(output);</span>
+<span class="fc" id="L104">            return output.toByteArray();</span>
+        }
+    }
+
+    private static void addNotes(XSSFWorkbook workbook, ResourceBundle text, CellStyle heading, int count,
+                                 ExportStand stand) {
+<span class="fc" id="L110">        var notes = workbook.createSheet(text.getString(&quot;notesSheet&quot;));</span>
+<span class="fc" id="L111">        notes.setDisplayGridlines(false);</span>
+<span class="fc" id="L112">        fitPrintedColumns(notes);</span>
+<span class="fc" id="L113">        notes.setColumnWidth(0, 26 * 256);</span>
+<span class="fc" id="L114">        notes.setColumnWidth(1, 83 * 256);</span>
+<span class="fc" id="L115">        var title = notes.createRow(0);</span>
+<span class="fc" id="L116">        title.setHeightInPoints(28);</span>
+<span class="fc" id="L117">        title.createCell(0).setCellValue(text.getString(&quot;title&quot;));</span>
+<span class="fc" id="L118">        title.getCell(0).setCellStyle(heading);</span>
+<span class="fc" id="L119">        notes.addMergedRegion(new CellRangeAddress(0, 0, 0, 1));</span>
+
+<span class="fc" id="L121">        var bold = workbook.createFont();</span>
+<span class="fc" id="L122">        bold.setBold(true);</span>
+<span class="fc" id="L123">        var labelStyle = workbook.createCellStyle();</span>
+<span class="fc" id="L124">        labelStyle.setFont(bold);</span>
+<span class="fc" id="L125">        labelStyle.setVerticalAlignment(VerticalAlignment.CENTER);</span>
+<span class="fc" id="L126">        var valueStyle = workbook.createCellStyle();</span>
+<span class="fc" id="L127">        valueStyle.setWrapText(true);</span>
+<span class="fc" id="L128">        valueStyle.setVerticalAlignment(VerticalAlignment.CENTER);</span>
+
+<span class="fc" id="L130">        var rows = new ArrayList&lt;List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (stand != null) {</span>
+<span class="fc" id="L132">            rows.add(List.of(text.getString(&quot;branch&quot;), stand.branch()));</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (stand.workspaceRevision() != null) {</span>
+<span class="fc" id="L134">                rows.add(List.of(text.getString(&quot;revision&quot;), stand.workspaceRevision().toString()));</span>
+            }
+<span class="fc bfc" id="L136" title="All 2 branches covered.">            if (stand.gitCheckpoint() != null) {</span>
+<span class="fc" id="L137">                rows.add(List.of(text.getString(&quot;checkpoint&quot;), stand.gitCheckpoint()));</span>
+            }
+        }
+<span class="fc" id="L140">        rows.add(List.of(text.getString(&quot;count&quot;), Integer.toString(count)));</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        for (var key : List.of(&quot;scope&quot;, &quot;inheritance&quot;, &quot;import&quot;, &quot;blanks&quot;)) {</span>
+<span class="fc" id="L142">            rows.add(List.of(text.getString(key + &quot;.label&quot;), text.getString(key + &quot;.text&quot;)));</span>
+<span class="fc" id="L143">        }</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        for (var pair : rows) {</span>
+<span class="fc" id="L145">            var row = notes.createRow(notes.getLastRowNum() + 1);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">            row.setHeightInPoints(pair.get(1).length() &gt; 65 ? 44 : 24);</span>
+<span class="fc" id="L147">            var label = row.createCell(0);</span>
+<span class="fc" id="L148">            label.setCellValue(pair.get(0));</span>
+<span class="fc" id="L149">            label.setCellStyle(labelStyle);</span>
+<span class="fc" id="L150">            var value = row.createCell(1);</span>
+<span class="fc" id="L151">            value.setCellValue(pair.get(1));</span>
+<span class="fc" id="L152">            value.setCellStyle(valueStyle);</span>
+<span class="fc" id="L153">        }</span>
+<span class="fc" id="L154">    }</span>
+
+    private static void fitPrintedColumns(XSSFSheet sheet) {
+<span class="fc" id="L157">        sheet.setFitToPage(true);</span>
+<span class="fc" id="L158">        var print = sheet.getPrintSetup();</span>
+<span class="fc" id="L159">        print.setLandscape(true);</span>
+<span class="fc" id="L160">        print.setFitWidth((short) 1);</span>
+<span class="fc" id="L161">        print.setFitHeight((short) 0);</span>
+<span class="fc" id="L162">    }</span>
+
+    public static Sheet read(InputStream input) throws IOException {
+<span class="fc" id="L165">        byte[] upload = input.readNBytes(MAX_UPLOAD_BYTES + 1);</span>
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        if (upload.length &gt; MAX_UPLOAD_BYTES) throw new IllegalArgumentException(&quot;The Excel upload exceeds 8 MiB.&quot;);</span>
+<span class="fc" id="L167">        checkPackageSize(upload);</span>
+<span class="fc" id="L168">        try (var workbook = openWorkbook(upload)) {</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">            if (workbook.getWorkbookType() != XSSFWorkbookType.XLSX) throw new IllegalArgumentException(&quot;Choose a .xlsx workbook.&quot;);</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">            if (workbook.getNumberOfSheets() == 0) throw new IllegalArgumentException(&quot;The workbook has no worksheets.&quot;);</span>
+<span class="fc" id="L171">            var sheet = workbook.getSheetAt(0);</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">            if (sheet.getPhysicalNumberOfRows() &gt; MAX_DATA_ROWS + 1) {</span>
+<span class="nc" id="L173">                throw new IllegalArgumentException(&quot;The first worksheet exceeds &quot; + MAX_DATA_ROWS + &quot; data rows.&quot;);</span>
+            }
+<span class="fc" id="L175">            var rows = new ArrayList&lt;SourceRow&gt;();</span>
+<span class="fc" id="L176">            var formatter = new DataFormatter(Locale.ROOT);</span>
+<span class="fc" id="L177">            int width = 0;</span>
+<span class="fc" id="L178">            int cellCount = 0;</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">            for (var row : sheet) {</span>
+<span class="fc" id="L180">                cellCount += row.getPhysicalNumberOfCells();</span>
+<span class="pc bpc" id="L181" title="1 of 2 branches missed.">                if (cellCount &gt; MAX_CELLS) throw new IllegalArgumentException(&quot;The first worksheet exceeds &quot; + MAX_CELLS + &quot; cells.&quot;);</span>
+<span class="fc" id="L182">                var values = new HashMap&lt;Integer, Value&gt;();</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">                for (var cell : row) {</span>
+<span class="fc" id="L184">                    var type = cell.getCellType();</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">                    String text = type == CellType.FORMULA ? &quot;=&quot; + cell.getCellFormula() : formatter.formatCellValue(cell);</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">                    if (text.isBlank()) continue;</span>
+<span class="fc" id="L187">                    int column = cell.getColumnIndex();</span>
+<span class="fc bfc" id="L188" title="All 4 branches covered.">                    values.put(column, new Value(text, type == CellType.FORMULA || type == CellType.ERROR));</span>
+<span class="fc" id="L189">                    width = Math.max(width, column + 1);</span>
+<span class="fc" id="L190">                }</span>
+<span class="fc bfc" id="L191" title="All 2 branches covered.">                if (!values.isEmpty()) rows.add(new SourceRow(row.getRowNum() + 1, values));</span>
+<span class="fc" id="L192">            }</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">            if (rows.isEmpty()) throw new IllegalArgumentException(&quot;The first worksheet has no data.&quot;);</span>
+<span class="fc" id="L194">            return new Sheet(sheet.getSheetName(), width, rows);</span>
+        }
+    }
+
+    private static XSSFWorkbook openWorkbook(byte[] upload) {
+        try {
+<span class="fc" id="L200">            return new XSSFWorkbook(new ByteArrayInputStream(upload));</span>
+<span class="nc" id="L201">        } catch (IOException | RuntimeException exception) {</span>
+<span class="nc" id="L202">            throw new IllegalArgumentException(&quot;Choose a readable .xlsx workbook.&quot;, exception);</span>
+        }
+    }
+
+    /** POI opens the whole OOXML package. Bound the actual decompressed bytes before loading it. */
+    private static void checkPackageSize(byte[] upload) {
+<span class="fc" id="L208">        int count = 0;</span>
+<span class="fc" id="L209">        int bytes = 0;</span>
+<span class="fc" id="L210">        byte[] buffer = new byte[8192];</span>
+<span class="fc" id="L211">        try (var zip = new ZipInputStream(new ByteArrayInputStream(upload))) {</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            while (zip.getNextEntry() != null) {</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">                if (++count &gt; MAX_PARTS) throw new IllegalArgumentException(&quot;The Excel workbook has too many package parts.&quot;);</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">                for (int length; (length = zip.read(buffer)) != -1;) {</span>
+<span class="fc" id="L215">                    bytes += length;</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">                    if (bytes &gt; MAX_EXPANDED_BYTES) throw new IllegalArgumentException(&quot;The expanded Excel workbook exceeds 24 MiB.&quot;);</span>
+                }
+            }
+<span class="nc" id="L219">        } catch (IOException exception) {</span>
+<span class="nc" id="L220">            throw new IllegalArgumentException(&quot;Choose a readable .xlsx workbook.&quot;, exception);</span>
+<span class="fc" id="L221">        }</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        if (count == 0) throw new IllegalArgumentException(&quot;Choose a readable .xlsx workbook.&quot;);</span>
+<span class="fc" id="L223">    }</span>
+
+    public static final class Sheet {
+        private final String name;
+        private final int width;
+        private final List&lt;SourceRow&gt; rows;
+
+<span class="fc" id="L230">        private Sheet(String name, int width, List&lt;SourceRow&gt; rows) {</span>
+<span class="fc" id="L231">            this.name = name;</span>
+<span class="fc" id="L232">            this.width = width;</span>
+<span class="fc" id="L233">            this.rows = rows;</span>
+<span class="fc" id="L234">        }</span>
+
+        public Sample sample() {
+<span class="fc" id="L237">            var result = new ArrayList&lt;SampleRow&gt;();</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">            for (var row : rows.subList(0, Math.min(rows.size(), SAMPLE_SIZE))) {</span>
+<span class="fc" id="L239">                var cells = new ArrayList&lt;String&gt;(width);</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">                for (int column = 0; column &lt; width; column++) {</span>
+<span class="fc" id="L241">                    Value value = row.values().get(column);</span>
+<span class="fc bfc" id="L242" title="All 2 branches covered.">                    String text = value == null ? &quot;&quot; : value.text();</span>
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">                    cells.add(text.length() &gt; SAMPLE_TEXT_LENGTH ? text.substring(0, SAMPLE_TEXT_LENGTH) + &quot;…&quot; : text);</span>
+                }
+<span class="fc" id="L245">                result.add(new SampleRow(row.number(), List.copyOf(cells)));</span>
+<span class="fc" id="L246">            }</span>
+<span class="fc" id="L247">            return new Sample(name, width, List.copyOf(result));</span>
+        }
+
+        public List&lt;SelectedRow&gt; select(int taxonomyColumn, int organizationColumn, boolean header) {
+<span class="pc bpc" id="L251" title="2 of 10 branches missed.">            if (taxonomyColumn == organizationColumn || taxonomyColumn &lt; 0 || organizationColumn &lt; 0</span>
+                    || taxonomyColumn &gt;= width || organizationColumn &gt;= width) {
+<span class="fc" id="L253">                throw new IllegalArgumentException(&quot;Choose two different columns within the first worksheet.&quot;);</span>
+            }
+<span class="fc" id="L255">            var selected = new ArrayList&lt;SelectedRow&gt;();</span>
+<span class="fc bfc" id="L256" title="All 4 branches covered.">            for (var row : rows.subList(header ? 1 : 0, rows.size())) {</span>
+<span class="fc" id="L257">                String id = row.selected(taxonomyColumn);</span>
+<span class="fc" id="L258">                String organization = row.selected(organizationColumn);</span>
+<span class="pc bpc" id="L259" title="1 of 4 branches missed.">                if (!id.isBlank() || !organization.isBlank()) selected.add(new SelectedRow(row.number(), id, organization));</span>
+<span class="fc" id="L260">            }</span>
+<span class="fc" id="L261">            return List.copyOf(selected);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReformulationControlReader.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.reformulation</a> &gt; <span class="el_source">ReformulationControlReader.java</span></div><h1>ReformulationControlReader.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.reformulation;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.portfolio.service.PortfolioJsonCodec;
+import com.taxonomy.portfolio.service.PortfolioScope;
+import com.taxonomy.portfolio.service.ProjectPortfolioService;
+import com.taxonomy.reformulation.ModelValueReview;
+import com.taxonomy.reformulation.ReformulationBaseline;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import jakarta.persistence.EntityManager;
+import org.hibernate.FlushMode;
+import org.hibernate.Session;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.deser.jdk.StringDeserializer;
+
+import java.sql.SQLException;
+import java.util.Map;
+import java.util.Objects;
+
+/** Validates control authority without hydrating the proposal's immutable evidence archive. */
+@Component
+class ReformulationControlReader {
+<span class="fc" id="L30">    record Identity(String id, String scopeKey) {}</span>
+<span class="fc" id="L31">    private record Header(Long sourceVersionId, String snapshotId, long currentRevision) {}</span>
+
+    private final ProjectPortfolioService projects;
+    private final ReformulationAncestryRepository baselines;
+    private final ReformulationRevisionRepository revisions;
+    private final PortfolioJsonCodec json;
+    private final EntityManager entities;
+
+    ReformulationControlReader(ProjectPortfolioService projects, ReformulationAncestryRepository baselines,
+<span class="fc" id="L40">            ReformulationRevisionRepository revisions, PortfolioJsonCodec json, EntityManager entities) {</span>
+<span class="fc" id="L41">        this.projects = projects; this.baselines = baselines; this.revisions = revisions;</span>
+<span class="fc" id="L42">        this.json = json; this.entities = entities;</span>
+<span class="fc" id="L43">    }</span>
+
+    /** Caller owns the transaction and continues with run and execution-lease locks in that order. */
+    Identity lock(Long projectId, Long requirementId, String id, String actor, WorkspaceContext context) {
+<span class="fc" id="L47">        String scope = PortfolioScope.key(actor, context);</span>
+<span class="fc" id="L48">        Header header = lockHeader(projectId, requirementId, id, scope);</span>
+        // Retain the current project/requirement check after acquiring the proposal lock.
+<span class="fc" id="L50">        projects.requireRequirement(projectId, requirementId, actor, context);</span>
+<span class="fc" id="L51">        var row = baselines.read(id, scope, requirementId, header.sourceVersionId(), reader -&gt; {</span>
+<span class="fc" id="L52">            try { return json.read(reader, BaselineIdentity.class); }</span>
+<span class="fc" id="L53">            catch (PortfolioException invalid) { throw invalidBaseline(); }</span>
+<span class="pc" id="L54">        }).orElseThrow(() -&gt; PortfolioException.notFound(&quot;Reformulation proposal not found&quot;));</span>
+<span class="fc" id="L55">        var baseline = row.baseline();</span>
+<span class="fc" id="L56">        var expected = new ReformulationBaseline.Scope(PortfolioScope.repositoryId(context), PortfolioScope.workspaceId(context),</span>
+<span class="fc" id="L57">                PortfolioScope.branch(context), projectId, requirementId);</span>
+<span class="fc bfc" id="L58" title="All 4 branches covered.">        if (baseline == null || !expected.equals(baseline.scope())</span>
+<span class="pc bpc" id="L59" title="2 of 4 branches missed.">                || !Objects.equals(row.projectId(), projectId) || !Objects.equals(row.requirementId(), requirementId)</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                || !Objects.equals(header.sourceVersionId(), row.sourceVersionId())</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">                || !Objects.equals(header.snapshotId(), row.snapshotId())</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                || !Objects.equals(header.sourceVersionId(), baseline.sourceVersionId())</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">                || !Objects.equals(header.snapshotId(), baseline.snapshotId())) throw invalidBaseline();</span>
+
+        // get() previously checked this revision as well. Keep those semantic checks,
+        // but use the original already validated above instead of decoding the baseline again.
+<span class="fc" id="L67">        var revision = json.read(revisions.findPayloadByProposalIdAndNumberAndScopeKey(id, header.currentRevision(), scope)</span>
+<span class="pc" id="L68">                .orElseThrow(() -&gt; PortfolioException.notFound(&quot;Proposal revision not found&quot;)), ReformulationDtos.Revision.class);</span>
+<span class="fc" id="L69">        ModelValueReview.update(revision.validation(), baseline.originalText(), revision.text(),</span>
+<span class="fc" id="L70">                revision.statements(), revision.questions(), revision.answers());</span>
+<span class="fc" id="L71">        return new Identity(id, scope);</span>
+    }
+
+    private Header lockHeader(Long projectId, Long requirementId, String id, String scope) {
+<span class="fc" id="L75">        Session session = session();</span>
+<span class="fc" id="L76">        return session.doReturningWork(connection -&gt; {</span>
+<span class="fc" id="L77">            String sql = lockingSql(connection.getMetaData().getDatabaseProductName(),</span>
+                    &quot;source_version_id, snapshot_id, current_revision&quot;, &quot;reformulation_proposal&quot;,
+                    &quot;id = ? and project_id = ? and requirement_id = ? and scope_key = ?&quot;);
+<span class="fc" id="L80">            try (var statement = connection.prepareStatement(sql)) {</span>
+<span class="fc" id="L81">                statement.setString(1, id); statement.setObject(2, projectId);</span>
+<span class="fc" id="L82">                statement.setObject(3, requirementId); statement.setString(4, scope);</span>
+<span class="fc" id="L83">                try (var row = statement.executeQuery()) {</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                    if (!row.next()) throw PortfolioException.notFound(&quot;Reformulation proposal not found&quot;);</span>
+<span class="fc" id="L85">                    return new Header(row.getObject(1, Long.class), row.getString(2), row.getLong(3));</span>
+                }
+            }
+        });
+    }
+
+    /** A composite lazy Run→Proposal association can still hydrate its large baseline. */
+    ReformulationDtos.Run lockRun(Identity proposal, String runId) {
+<span class="fc" id="L93">        return session().doReturningWork(connection -&gt; {</span>
+<span class="fc" id="L94">            String sql = lockingSql(connection.getMetaData().getDatabaseProductName(),</span>
+                    &quot;run_payload&quot;, &quot;reformulation_run&quot;, &quot;id = ? and proposal_id = ? and scope_key = ?&quot;);
+<span class="fc" id="L96">            try (var statement = connection.prepareStatement(sql)) {</span>
+<span class="fc" id="L97">                statement.setString(1, runId); statement.setString(2, proposal.id()); statement.setString(3, proposal.scopeKey());</span>
+<span class="fc" id="L98">                try (var row = statement.executeQuery()) {</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                    if (!row.next()) throw PortfolioException.notFound(&quot;Synthesis run not found&quot;);</span>
+<span class="fc" id="L100">                    return json.read(row.getString(1), ReformulationDtos.Run.class);</span>
+                }
+            }
+        });
+    }
+
+    private Session session() {
+<span class="fc" id="L107">        Session session = entities.unwrap(Session.class);</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if (!session.isJoinedToTransaction()) throw new IllegalStateException(&quot;Reformulation control requires an active transaction&quot;);</span>
+        // JDBC does not auto-flush pending aggregate writes in a joined transaction.
+<span class="pc bpc" id="L110" title="2 of 4 branches missed.">        if (session.getHibernateFlushMode() != FlushMode.MANUAL &amp;&amp; session.isDirty()) session.flush();</span>
+<span class="fc" id="L111">        return session;</span>
+    }
+
+    private static String lockingSql(String product, String columns, String table, String predicate) throws SQLException {
+<span class="pc bpc" id="L115" title="2 of 3 branches missed.">        String lockedTable = switch (product) {</span>
+<span class="fc" id="L116">            case &quot;PostgreSQL&quot;, &quot;Oracle&quot;, &quot;HSQL Database Engine&quot; -&gt; table;</span>
+<span class="nc" id="L117">            case &quot;Microsoft SQL Server&quot; -&gt; table + &quot; with (updlock, rowlock)&quot;;</span>
+<span class="nc" id="L118">            default -&gt; throw new SQLException(&quot;Unsupported reformulation control lock database: &quot; + product);</span>
+        };
+<span class="fc" id="L120">        return &quot;select &quot; + columns + &quot; from &quot; + lockedTable + &quot; where &quot; + predicate</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">                + (product.equals(&quot;Microsoft SQL Server&quot;) ? &quot;&quot; : &quot; for update&quot;);</span>
+    }
+
+    private static PortfolioException invalidBaseline() {
+<span class="fc" id="L125">        return PortfolioException.conflict(&quot;Stored reformulation baseline does not match proposal identity&quot;);</span>
+    }
+
+    /** Constructor validation remains identical; irrelevant context strings need not be retained. */
+<span class="fc" id="L129">    private record BaselineIdentity(ReformulationBaseline.Scope scope, long sourceVersionId,</span>
+                                    String snapshotId, String originalText) {
+        @JsonCreator
+        static BaselineIdentity from(@JsonProperty(&quot;scope&quot;) ReformulationBaseline.Scope scope,
+                @JsonProperty(&quot;sourceVersionId&quot;) long sourceVersionId, @JsonProperty(&quot;originalText&quot;) String originalText,
+                @JsonProperty(&quot;originalTextHash&quot;) String originalTextHash, @JsonProperty(&quot;snapshotId&quot;) String snapshotId,
+                @JsonProperty(&quot;snapshotPayload&quot;) String snapshotPayload,
+                @JsonProperty(&quot;frozenContext&quot;) @JsonDeserialize(contentUsing = ContextText.class) Map&lt;String, String&gt; context,
+                @JsonProperty(&quot;language&quot;) String language, @JsonProperty(&quot;algorithmVersion&quot;) String algorithmVersion) {
+<span class="fc" id="L138">            new ReformulationBaseline(scope, sourceVersionId, originalText, originalTextHash,</span>
+                    snapshotId, snapshotPayload, context, language, algorithmVersion);
+<span class="fc" id="L140">            return new BaselineIdentity(scope, sourceVersionId, snapshotId, originalText);</span>
+        }
+    }
+
+    private static final class ContextText extends ValueDeserializer&lt;String&gt; {
+        @Override public String deserialize(JsonParser parser, DeserializationContext context) {
+            // Jackson skips lazy string contents when advancing. Nulls, malformed
+            // values and ordinary scalar coercions retain the normal map contract.
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">            if (parser.hasToken(JsonToken.VALUE_STRING)) return &quot;&quot;;</span>
+<span class="nc" id="L149">            return StringDeserializer.instance.deserialize(parser, context);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

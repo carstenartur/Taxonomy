@@ -1,0 +1,596 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="2.434" tests="14" errors="0" skipped="0" failures="0" flakes="0">
+  <properties>
+    <property name="java.specification.version" value="25"/>
+    <property name="sun.jnu.encoding" value="UTF-8"/>
+    <property name="java.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/taxonomy-domain-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/taxonomy-dsl-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/taxonomy-sparx-mapping-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/taxonomy-export-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/jena/jena-arq/6.3.0/jena-arq-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-core/6.3.0/jena-core-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-base/6.3.0/jena-base-6.3.0.jar:/home/runner/.m2/repository/org/apache/commons/commons-csv/1.14.1/commons-csv-1.14.1.jar:/home/runner/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar:/home/runner/.m2/repository/com/github/andrewoma/dexx/collection/0.7/collection-0.7.jar:/home/runner/.m2/repository/org/apache/jena/jena-iri3986/6.3.0/jena-iri3986-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-langtag/6.3.0/jena-langtag-6.3.0.jar:/home/runner/.m2/repository/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar:/home/runner/.m2/repository/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar:/home/runner/.m2/repository/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.jar:/home/runner/.m2/repository/org/slf4j/jcl-over-slf4j/2.0.20/jcl-over-slf4j-2.0.20.jar:/home/runner/.m2/repository/com/apicatalog/titanium-json-ld/1.7.0/titanium-json-ld-1.7.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-jcs/1.1.1/titanium-jcs-1.1.1.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-api/1.0.0/titanium-rdf-api-1.0.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-n-quads/1.0.2/titanium-rdf-n-quads-1.0.2.jar:/home/runner/.m2/repository/org/glassfish/jakarta.json/2.0.1/jakarta.json-2.0.1.jar:/home/runner/.m2/repository/com/google/protobuf/protobuf-java/4.36.2/protobuf-java-4.36.2.jar:/home/runner/.m2/repository/org/apache/thrift/libthrift/0.25.0/libthrift-0.25.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/taxonomy-extension-api-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/commons/commons-text/1.15.0/commons-text-1.15.0.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox/3.0.8/pdfbox-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox-io/3.0.8/pdfbox-io-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/fontbox/3.0.8/fontbox-3.0.8.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar:/home/runner/.m2/repository/com/thoughtworks/xstream/xstream/1.4.21/xstream-1.4.21.jar:/home/runner/.m2/repository/io/github/x-stream/mxparser/1.2.2/mxparser-1.2.2.jar:/home/runner/.m2/repository/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar:/home/runner/.m2/repository/org/apache/poi/poi/6.0.1/poi-6.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/home/runner/.m2/repository/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3.jar:/home/runner/.m2/repository/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/.m2/repository/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar:/home/runner/.m2/repository/com/github/virtuald/curvesapi/1.08/curvesapi-1.08.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml-full/6.0.1/poi-ooxml-full-6.0.1.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.23.0/jackson-databind-2.23.0.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.23.0/jackson-core-2.23.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-web/4.2.0/spring-boot-starter-web-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jackson/4.2.0/spring-boot-starter-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat/4.2.0/spring-boot-starter-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat-runtime/4.2.0/spring-boot-starter-tomcat-runtime-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-web-server/4.2.0/spring-boot-web-server-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-websocket/11.0.27/tomcat-embed-websocket-11.0.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-tomcat/4.2.0/spring-boot-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-http-converter/4.2.0/spring-boot-http-converter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-webmvc/4.2.0/spring-boot-webmvc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-servlet/4.2.0/spring-boot-servlet-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-data-jpa/4.2.0/spring-boot-starter-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jdbc/4.2.0/spring-boot-starter-jdbc-4.2.0.jar:/home/runner/.m2/repository/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-jpa/4.2.0/spring-boot-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-commons/4.2.0/spring-boot-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-persistence/4.2.0/spring-boot-persistence-4.2.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jpa/4.2.0/spring-boot-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aspects/7.1.0/spring-aspects-7.1.0.jar:/home/runner/.m2/repository/org/aspectj/aspectjweaver/1.9.27/aspectjweaver-1.9.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-sql/4.2.0/spring-boot-sql-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-transaction/4.2.0/spring-boot-transaction-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-jdbc/7.1.0/spring-jdbc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-flyway/4.2.0/spring-boot-starter-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-flyway/4.2.0/spring-boot-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-security/4.2.0/spring-boot-starter-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-security/4.2.0/spring-boot-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-config/7.2.0/spring-security-config-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-orm/8.4.2.Final/hibernate-search-mapper-orm-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-engine/8.4.2.Final/hibernate-search-engine-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-pojo-base/8.4.2.Final/hibernate-search-mapper-pojo-base-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-util-common/8.4.2.Final/hibernate-search-util-common-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/orm/hibernate-core/7.4.15.Final/hibernate-core-7.4.15.Final.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-runtime/4.0.9/jaxb-runtime-4.0.9.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-core/4.0.9/jaxb-core-4.0.9.jar:/home/runner/.m2/repository/org/eclipse/angus/angus-activation/2.0.3/angus-activation-2.0.3.jar:/home/runner/.m2/repository/org/glassfish/jaxb/txw2/4.0.9/txw2-4.0.9.jar:/home/runner/.m2/repository/com/sun/istack/istack-commons-runtime/4.1.2/istack-commons-runtime-4.1.2.jar:/home/runner/.m2/repository/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar:/home/runner/.m2/repository/org/antlr/antlr4-runtime/4.13.2/antlr4-runtime-4.13.2.jar:/home/runner/.m2/repository/org/hibernate/models/hibernate-models/1.1.1/hibernate-models-1.1.1.jar:/home/runner/.m2/repository/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar:/home/runner/.m2/repository/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar:/home/runner/.m2/repository/io/smallrye/jandex/3.3.2/jandex-3.3.2.jar:/home/runner/.m2/repository/org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit/7.8.1.202611041320-r/org.eclipse.jgit-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/com/googlecode/javaewah/JavaEWAH/1.2.3/JavaEWAH-1.2.3.jar:/home/runner/.m2/repository/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit.gpg.bc/7.8.1.202611041320-r/org.eclipse.jgit.gpg.bc-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/org/bouncycastle/bcpg-jdk18on/1.85/bcpg-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcprov-jdk18on/1.85.2/bcprov-jdk18on-1.85.2.jar:/home/runner/.m2/repository/org/bouncycastle/bcutil-jdk18on/1.85/bcutil-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcpkix-jdk18on/1.85/bcpkix-jdk18on-1.85.jar:/home/runner/.m2/repository/io/github/carstenartur/jgit-storage-hibernate-core/0.12.2/jgit-storage-hibernate-core-0.12.2.jar:/home/runner/.m2/repository/org/springdoc/springdoc-openapi-starter-common/3.2.1/springdoc-openapi-starter-common-3.2.1.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-validation/4.2.0/spring-boot-validation-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-el/11.0.27/tomcat-embed-el-11.0.27.jar:/home/runner/.m2/repository/org/hibernate/validator/hibernate-validator/9.1.6.Final/hibernate-validator-9.1.6.Final.jar:/home/runner/.m2/repository/com/fasterxml/classmate/1.8.0/classmate-1.8.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-core/3.0.0/swagger-core-3.0.0.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-databind/3.1.7/jackson-databind-3.1.7.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-annotations/3.0.0/swagger-annotations-3.0.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-models/3.0.0/swagger-models-3.0.0.jar:/home/runner/.m2/repository/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar:/home/runner/.m2/repository/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.7/jackson-dataformat-yaml-3.1.7.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-core/3.1.7/jackson-core-3.1.7.jar:/home/runner/.m2/repository/org/snakeyaml/snakeyaml-engine/3.0.1/snakeyaml-engine-3.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-lang3/3.21.0/commons-lang3-3.21.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jackson/4.2.0/spring-boot-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-test/7.2.0/spring-security-test-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-core/7.2.0/spring-security-core-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-crypto/7.2.0/spring-security-crypto-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-web/7.2.0/spring-security-web-7.2.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-database-hsqldb/12.11.0/flyway-database-hsqldb-12.11.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.jar:/home/runner/.m2/repository/org/hsqldb/hsqldb/2.7.3/hsqldb-2.7.3.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-backend-lucene/8.4.2.Final/hibernate-search-backend-lucene-8.4.2.Final.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-core/9.12.3/lucene-core-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-analysis-common/9.12.3/lucene-analysis-common-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queryparser/9.12.3/lucene-queryparser-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queries/9.12.3/lucene-queries-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-sandbox/9.12.3/lucene-sandbox-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-facet/9.12.3/lucene-facet-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-join/9.12.3/lucene-join-9.12.3.jar:/home/runner/.m2/repository/com/carrotsearch/hppc/0.10.0/hppc-0.10.0.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-highlighter/9.12.3/lucene-highlighter-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-memory/9.12.3/lucene-memory-9.12.3.jar"/>
+    <property name="java.vm.vendor" value="Eclipse Adoptium"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="java.vendor.url" value="https://adoptium.net/"/>
+    <property name="user.timezone" value="Etc/UTC"/>
+    <property name="os.name" value="Linux"/>
+    <property name="java.vm.specification.version" value="25"/>
+    <property name="keycloak.container.image" value="quay.io/keycloak/keycloak:26.7.0"/>
+    <property name="taxonomy.test.browser.offline" value="maven:false"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="sun.boot.library.path" value="/usr/lib/jvm/temurin-25-jdk-amd64/lib"/>
+    <property name="runKeycloakTests" value="true"/>
+    <property name="sun.java.command" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/surefire/surefirebooter-20261223191036867_54.jar /home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/surefire 2026-12-23T19-06-44_819-jvmRun1 surefire-20261223191036867_52tmp surefire_9-20261223191036867_53tmp"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="surefire.test.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/taxonomy-domain-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/taxonomy-dsl-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/taxonomy-sparx-mapping-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/taxonomy-export-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/jena/jena-arq/6.3.0/jena-arq-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-core/6.3.0/jena-core-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-base/6.3.0/jena-base-6.3.0.jar:/home/runner/.m2/repository/org/apache/commons/commons-csv/1.14.1/commons-csv-1.14.1.jar:/home/runner/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar:/home/runner/.m2/repository/com/github/andrewoma/dexx/collection/0.7/collection-0.7.jar:/home/runner/.m2/repository/org/apache/jena/jena-iri3986/6.3.0/jena-iri3986-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-langtag/6.3.0/jena-langtag-6.3.0.jar:/home/runner/.m2/repository/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar:/home/runner/.m2/repository/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar:/home/runner/.m2/repository/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.jar:/home/runner/.m2/repository/org/slf4j/jcl-over-slf4j/2.0.20/jcl-over-slf4j-2.0.20.jar:/home/runner/.m2/repository/com/apicatalog/titanium-json-ld/1.7.0/titanium-json-ld-1.7.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-jcs/1.1.1/titanium-jcs-1.1.1.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-api/1.0.0/titanium-rdf-api-1.0.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-n-quads/1.0.2/titanium-rdf-n-quads-1.0.2.jar:/home/runner/.m2/repository/org/glassfish/jakarta.json/2.0.1/jakarta.json-2.0.1.jar:/home/runner/.m2/repository/com/google/protobuf/protobuf-java/4.36.2/protobuf-java-4.36.2.jar:/home/runner/.m2/repository/org/apache/thrift/libthrift/0.25.0/libthrift-0.25.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/taxonomy-extension-api-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/commons/commons-text/1.15.0/commons-text-1.15.0.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox/3.0.8/pdfbox-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox-io/3.0.8/pdfbox-io-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/fontbox/3.0.8/fontbox-3.0.8.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar:/home/runner/.m2/repository/com/thoughtworks/xstream/xstream/1.4.21/xstream-1.4.21.jar:/home/runner/.m2/repository/io/github/x-stream/mxparser/1.2.2/mxparser-1.2.2.jar:/home/runner/.m2/repository/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar:/home/runner/.m2/repository/org/apache/poi/poi/6.0.1/poi-6.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/home/runner/.m2/repository/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3.jar:/home/runner/.m2/repository/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/.m2/repository/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar:/home/runner/.m2/repository/com/github/virtuald/curvesapi/1.08/curvesapi-1.08.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml-full/6.0.1/poi-ooxml-full-6.0.1.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.23.0/jackson-databind-2.23.0.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.23.0/jackson-core-2.23.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-web/4.2.0/spring-boot-starter-web-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jackson/4.2.0/spring-boot-starter-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat/4.2.0/spring-boot-starter-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat-runtime/4.2.0/spring-boot-starter-tomcat-runtime-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-web-server/4.2.0/spring-boot-web-server-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-websocket/11.0.27/tomcat-embed-websocket-11.0.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-tomcat/4.2.0/spring-boot-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-http-converter/4.2.0/spring-boot-http-converter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-webmvc/4.2.0/spring-boot-webmvc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-servlet/4.2.0/spring-boot-servlet-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-data-jpa/4.2.0/spring-boot-starter-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jdbc/4.2.0/spring-boot-starter-jdbc-4.2.0.jar:/home/runner/.m2/repository/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-jpa/4.2.0/spring-boot-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-commons/4.2.0/spring-boot-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-persistence/4.2.0/spring-boot-persistence-4.2.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jpa/4.2.0/spring-boot-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aspects/7.1.0/spring-aspects-7.1.0.jar:/home/runner/.m2/repository/org/aspectj/aspectjweaver/1.9.27/aspectjweaver-1.9.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-sql/4.2.0/spring-boot-sql-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-transaction/4.2.0/spring-boot-transaction-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-jdbc/7.1.0/spring-jdbc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-flyway/4.2.0/spring-boot-starter-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-flyway/4.2.0/spring-boot-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-security/4.2.0/spring-boot-starter-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-security/4.2.0/spring-boot-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-config/7.2.0/spring-security-config-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-orm/8.4.2.Final/hibernate-search-mapper-orm-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-engine/8.4.2.Final/hibernate-search-engine-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-pojo-base/8.4.2.Final/hibernate-search-mapper-pojo-base-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-util-common/8.4.2.Final/hibernate-search-util-common-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/orm/hibernate-core/7.4.15.Final/hibernate-core-7.4.15.Final.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-runtime/4.0.9/jaxb-runtime-4.0.9.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-core/4.0.9/jaxb-core-4.0.9.jar:/home/runner/.m2/repository/org/eclipse/angus/angus-activation/2.0.3/angus-activation-2.0.3.jar:/home/runner/.m2/repository/org/glassfish/jaxb/txw2/4.0.9/txw2-4.0.9.jar:/home/runner/.m2/repository/com/sun/istack/istack-commons-runtime/4.1.2/istack-commons-runtime-4.1.2.jar:/home/runner/.m2/repository/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar:/home/runner/.m2/repository/org/antlr/antlr4-runtime/4.13.2/antlr4-runtime-4.13.2.jar:/home/runner/.m2/repository/org/hibernate/models/hibernate-models/1.1.1/hibernate-models-1.1.1.jar:/home/runner/.m2/repository/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar:/home/runner/.m2/repository/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar:/home/runner/.m2/repository/io/smallrye/jandex/3.3.2/jandex-3.3.2.jar:/home/runner/.m2/repository/org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit/7.8.1.202611041320-r/org.eclipse.jgit-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/com/googlecode/javaewah/JavaEWAH/1.2.3/JavaEWAH-1.2.3.jar:/home/runner/.m2/repository/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit.gpg.bc/7.8.1.202611041320-r/org.eclipse.jgit.gpg.bc-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/org/bouncycastle/bcpg-jdk18on/1.85/bcpg-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcprov-jdk18on/1.85.2/bcprov-jdk18on-1.85.2.jar:/home/runner/.m2/repository/org/bouncycastle/bcutil-jdk18on/1.85/bcutil-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcpkix-jdk18on/1.85/bcpkix-jdk18on-1.85.jar:/home/runner/.m2/repository/io/github/carstenartur/jgit-storage-hibernate-core/0.12.2/jgit-storage-hibernate-core-0.12.2.jar:/home/runner/.m2/repository/org/springdoc/springdoc-openapi-starter-common/3.2.1/springdoc-openapi-starter-common-3.2.1.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-validation/4.2.0/spring-boot-validation-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-el/11.0.27/tomcat-embed-el-11.0.27.jar:/home/runner/.m2/repository/org/hibernate/validator/hibernate-validator/9.1.6.Final/hibernate-validator-9.1.6.Final.jar:/home/runner/.m2/repository/com/fasterxml/classmate/1.8.0/classmate-1.8.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-core/3.0.0/swagger-core-3.0.0.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-databind/3.1.7/jackson-databind-3.1.7.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-annotations/3.0.0/swagger-annotations-3.0.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-models/3.0.0/swagger-models-3.0.0.jar:/home/runner/.m2/repository/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar:/home/runner/.m2/repository/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.7/jackson-dataformat-yaml-3.1.7.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-core/3.1.7/jackson-core-3.1.7.jar:/home/runner/.m2/repository/org/snakeyaml/snakeyaml-engine/3.0.1/snakeyaml-engine-3.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-lang3/3.21.0/commons-lang3-3.21.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jackson/4.2.0/spring-boot-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-test/7.2.0/spring-security-test-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-core/7.2.0/spring-security-core-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-crypto/7.2.0/spring-security-crypto-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-web/7.2.0/spring-security-web-7.2.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-database-hsqldb/12.11.0/flyway-database-hsqldb-12.11.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.jar:/home/runner/.m2/repository/org/hsqldb/hsqldb/2.7.3/hsqldb-2.7.3.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-backend-lucene/8.4.2.Final/hibernate-search-backend-lucene-8.4.2.Final.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-core/9.12.3/lucene-core-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-analysis-common/9.12.3/lucene-analysis-common-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queryparser/9.12.3/lucene-queryparser-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queries/9.12.3/lucene-queries-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-sandbox/9.12.3/lucene-sandbox-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-facet/9.12.3/lucene-facet-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-join/9.12.3/lucene-join-9.12.3.jar:/home/runner/.m2/repository/com/carrotsearch/hppc/0.10.0/hppc-0.10.0.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-highlighter/9.12.3/lucene-highlighter-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-memory/9.12.3/lucene-memory-9.12.3.jar"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="/home/runner"/>
+    <property name="user.language" value="en"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2026-11-17"/>
+    <property name="java.home" value="/usr/lib/jvm/temurin-25-jdk-amd64"/>
+    <property name="file.separator" value="/"/>
+    <property name="basedir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace"/>
+    <property name="java.vm.compressedOopsMode" value="Zero based"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="taxonomy.test.browser.cache" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/selenium"/>
+    <property name="surefire.real.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/surefire/surefirebooter-20261223191036867_54.jar"/>
+    <property name="taxonomy.ui.skip" value="true"/>
+    <property name="polyglot.engine.WarnInterpreterOnly" value="false"/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="java.runtime.version" value="25.0.5.1+2-LTS"/>
+    <property name="user.name" value="runner"/>
+    <property name="stdout.encoding" value="UTF-8"/>
+    <property name="path.separator" value=":"/>
+    <property name="os.version" value="7.0.0-1024-azure"/>
+    <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="taxonomy.test.browser.version" value="149.0.7827.55"/>
+    <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
+    <property name="java.vendor.version" value="Temurin-25.0.5.1+2"/>
+    <property name="localRepository" value="/home/runner/.m2/repository"/>
+    <property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/>
+    <property name="java.io.tmpdir" value="/tmp"/>
+    <property name="java.version" value="25.0.5.1"/>
+    <property name="taxonomy.node.executable" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/frontend/node/node"/>
+    <property name="user.dir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace"/>
+    <property name="os.arch" value="amd64"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="native.encoding" value="UTF-8"/>
+    <property name="java.library.path" value="/usr/java/packages/lib:/usr/lib64:/lib64:/lib:/usr/lib"/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="UTF-8"/>
+    <property name="java.vendor" value="Eclipse Adoptium"/>
+    <property name="java.vm.version" value="25.0.5.1+2-LTS"/>
+    <property name="stdin.encoding" value="UTF-8"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
+    <property name="java.class.version" value="69.0"/>
+    <property name="runOnnxTests" value="true"/>
+  </properties>
+  <testcase name="anInterruptedObjectImportCanResumeWithoutDuplicateRefAudit" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.361">
+    <system-out><![CDATA[19:13:12.828 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:12.830 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-ae8d4702-dcf5-417e-850b-e179859337cd (HSQL Database Engine 2.7)
+19:13:12.835 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:12.835 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:12.837 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:12.840 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:12.842 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:12.844 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:12.846 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:12.848 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:12.851 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:12.855 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:12.860 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:12.862 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:12.862 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:12.863 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:12.866 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:12.867 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:12.869 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:12.871 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.002s)
+19:13:12.897 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-ae8d4702-dcf5-417e-850b-e179859337cd]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:12.910 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:12.930 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="nativePayloadRestoresOriginalObjectsRefsAliasesAndEventEvidenceToVersionedSql(GitRepresentation)[1]" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.26">
+    <system-out><![CDATA[19:13:13.199 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:13.200 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-f2ebead9-e1fc-4095-84e4-75fcd075dd82 (HSQL Database Engine 2.7)
+19:13:13.205 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:13.205 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.003s)
+19:13:13.207 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:13.211 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:13.215 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:13.220 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:13.223 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:13.228 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:13.231 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:13.235 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:13.242 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:13.244 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.245 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.245 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.250 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:13.251 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.255 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:13.257 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.005s)
+19:13:13.291 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-f2ebead9-e1fc-4095-84e4-75fcd075dd82]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:13.312 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:13.342 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="nativePayloadRestoresOriginalObjectsRefsAliasesAndEventEvidenceToVersionedSql(GitRepresentation)[2]" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.146">
+    <system-out><![CDATA[19:13:13.432 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:13.433 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-c1c9b6a6-1f4c-441c-9b91-7e30705670fd (HSQL Database Engine 2.7)
+19:13:13.436 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:13.436 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.001s)
+19:13:13.437 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:13.439 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:13.440 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:13.443 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:13.444 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:13.446 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:13.448 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:13.450 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:13.453 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:13.454 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.454 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.454 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.456 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:13.456 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.458 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:13.459 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:13.476 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-c1c9b6a6-1f4c-441c-9b91-7e30705670fd]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:13.485 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:13.498 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="nativePayloadRestoresOriginalObjectsRefsAliasesAndEventEvidenceToVersionedSql(GitRepresentation)[3]" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.158">
+    <system-out><![CDATA[19:13:13.579 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:13.580 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-5af15273-1f6b-42a9-9e62-397c7f968b68 (HSQL Database Engine 2.7)
+19:13:13.584 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:13.585 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:13.586 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:13.588 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:13.591 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:13.594 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:13.596 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:13.598 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:13.600 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:13.603 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:13.606 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:13.607 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.607 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.607 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.609 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:13.610 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.611 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:13.613 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:13.630 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-5af15273-1f6b-42a9-9e62-397c7f968b68]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:13.638 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:13.652 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="unresolvableAliasDepthIsRejectedBeforeImportWrites" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.119">
+    <system-out><![CDATA[19:13:13.735 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:13.736 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-1136b597-2130-4645-9a6d-d903f65bf801 (HSQL Database Engine 2.7)
+19:13:13.739 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:13.740 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:13.741 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:13.743 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:13.745 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:13.747 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:13.749 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:13.751 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:13.753 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:13.755 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:13.758 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:13.759 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.759 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.760 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.762 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:13.762 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.764 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:13.766 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:13.780 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-1136b597-2130-4645-9a6d-d903f65bf801]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:13.789 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:13.802 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="aTargetWithUnapprovedRefsIsRejectedBeforeSourceObjectsAreWritten" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.186">
+    <system-out><![CDATA[19:13:13.869 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:13.870 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-fa96b2cb-8228-4c5c-a865-8bccf60afe2f (HSQL Database Engine 2.7)
+19:13:13.874 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:13.875 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:13.875 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:13.878 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:13.880 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:13.882 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:13.885 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:13.888 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:13.891 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:13.894 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:13.897 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:13.898 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.898 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.899 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.900 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:13.901 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:13.903 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:13.904 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:13.921 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-fa96b2cb-8228-4c5c-a865-8bccf60afe2f]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:13.935 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:13.948 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:13:13.961 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:13:13.965 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'foreign': 9a0e1753780a15553158872a00d9f76841a25f56 (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="rawPrivatePinInIncomingMetadataIsRejectedBeforeAnyObjectWrites" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.158">
+    <system-out><![CDATA[19:13:14.029 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised DslGitRepository (FileRepository)
+19:13:14.060 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:14.061 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-9c61b7b9-a446-420a-a29a-43f256001a2d (HSQL Database Engine 2.7)
+19:13:14.065 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:14.065 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:14.066 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:14.069 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:14.071 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:14.074 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:14.076 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:14.079 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:14.082 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:14.085 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:14.090 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:14.091 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.092 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.092 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.095 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:14.096 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.098 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:14.099 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.002s)
+19:13:14.114 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-9c61b7b9-a446-420a-a29a-43f256001a2d]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:14.123 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:14.138 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="originalSourceCanBeProvenBeforeAnyTargetIsAllocatedAndRetainsTheFinalDigest" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.167">
+    <system-out><![CDATA[19:13:14.227 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:14.228 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-3b20b6dc-72d5-4b38-b634-dac754bd060f (HSQL Database Engine 2.7)
+19:13:14.231 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:14.232 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:14.233 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:14.235 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:14.237 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:14.240 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:14.243 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:14.246 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:14.248 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:14.251 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:14.257 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:14.258 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.259 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.259 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.262 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:14.263 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.265 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:14.266 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.002s)
+19:13:14.281 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-3b20b6dc-72d5-4b38-b634-dac754bd060f]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:14.289 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:14.303 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="captureRechecksPersistedRefsAcrossIndependentHandlesEvenWithoutNewReflogs" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.094">
+    <system-out><![CDATA[19:13:14.340 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:14.341 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-69f12969-7abb-430d-8df2-cdded216c1cc (HSQL Database Engine 2.7)
+19:13:14.343 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:14.343 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.001s)
+19:13:14.344 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:14.345 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:14.347 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:14.349 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:14.351 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:14.352 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:14.354 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:14.356 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:14.358 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:14.359 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.359 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.360 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.361 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:14.362 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.364 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:14.365 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:14.380 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-69f12969-7abb-430d-8df2-cdded216c1cc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:14.388 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:14.402 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:13:14.416 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:13:14.420 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'main': 500861974354ef2362c20b760b38f2b91f0e5db3 (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="incompleteObjectEvidenceAndCyclicAliasesFailBeforeAnyRefPublication" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.117">
+    <system-out><![CDATA[19:13:14.456 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:14.457 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-57d33769-51fc-4471-89cf-c49590fe8254 (HSQL Database Engine 2.7)
+19:13:14.461 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:14.461 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:14.462 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:14.464 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:14.465 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:14.467 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:14.468 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:14.470 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:14.472 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:14.474 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:14.477 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:14.478 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.478 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.478 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.480 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:14.480 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.482 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:14.483 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:14.498 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-57d33769-51fc-4471-89cf-c49590fe8254]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:14.506 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:14.520 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="completedOwnerReadbackProvesObjectsAndRefsWithoutRecreatingMissingState" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.158">
+    <system-out><![CDATA[19:13:14.590 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:14.591 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-2936db4e-55c3-441a-9fe6-66b7f6c1bfde (HSQL Database Engine 2.7)
+19:13:14.594 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:14.595 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.001s)
+19:13:14.595 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:14.597 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:14.598 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:14.600 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:14.602 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:14.604 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:14.606 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:14.607 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:14.610 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:14.611 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.611 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.611 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.613 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:14.614 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.617 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:14.618 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.002s)
+19:13:14.633 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-2936db4e-55c3-441a-9fe6-66b7f6c1bfde]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:14.641 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:14.655 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="preparedRevisionIsRetainedWithoutRestoringPublicationAuthority(GitRepresentation)[1]" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.168">
+    <system-out><![CDATA[19:13:14.719 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised DslGitRepository (FileRepository)
+19:13:14.751 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:14.752 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-62bd1553-24bc-4307-8d38-53e66f4d9c2c (HSQL Database Engine 2.7)
+19:13:14.754 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:14.754 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.001s)
+19:13:14.755 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:14.756 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:14.758 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:14.759 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:14.761 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:14.763 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:14.765 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:14.766 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:14.769 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:14.770 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.770 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.771 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.773 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:14.773 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.776 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:14.777 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:14.794 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-62bd1553-24bc-4307-8d38-53e66f4d9c2c]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:14.805 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:14.825 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:13:14.867 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised DslGitRepository (HibernateRepository)
+]]></system-out>
+  </testcase>
+  <testcase name="preparedRevisionIsRetainedWithoutRestoringPublicationAuthority(GitRepresentation)[2]" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.16">
+    <system-out><![CDATA[19:13:14.890 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised DslGitRepository (FileRepository)
+19:13:14.912 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:14.913 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-d64cb580-a348-455d-972d-6f4206d53cc4 (HSQL Database Engine 2.7)
+19:13:14.916 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:14.916 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.002s)
+19:13:14.917 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:14.919 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:14.920 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:14.922 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:14.924 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:14.925 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:14.927 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:14.929 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:14.933 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:14.934 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.935 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.935 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.937 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:14.938 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:14.940 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:14.941 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.002s)
+19:13:14.958 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-d64cb580-a348-455d-972d-6f4206d53cc4]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:14.968 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:14.982 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:13:15.025 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised DslGitRepository (HibernateRepository)
+]]></system-out>
+  </testcase>
+  <testcase name="preparedRevisionIsRetainedWithoutRestoringPublicationAuthority(GitRepresentation)[3]" classname="com.taxonomy.workspace.backup.GitHistoryRestoreTest" time="0.17">
+    <system-out><![CDATA[19:13:15.050 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised DslGitRepository (FileRepository)
+19:13:15.075 [main] INFO com.taxonomy.workspace.storage.JgitStorageSchemaMigrationConfig -- Installing JGit Core schema into empty HSQLDB database
+19:13:15.075 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:hsqldb:mem:git-restore-8e9d3ae6-82ce-48d6-a23e-5a5843bfd335 (HSQL Database Engine 2.7)
+19:13:15.078 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "PUBLIC"."jgit_storage_hibernate_core_schema_history" does not exist yet
+19:13:15.078 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.001s)
+19:13:15.079 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "PUBLIC"."jgit_storage_hibernate_core_schema_history" ...
+19:13:15.081 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "PUBLIC": << Empty Schema >>
+19:13:15.082 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.4 - create core schema"
+19:13:15.084 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.5 - establish versioned core schema"
+19:13:15.085 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14 - add repository lock"
+19:13:15.087 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.1 - add chunked pack storage"
+19:13:15.088 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.14.2 - add pack write leases"
+19:13:15.091 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.17 - optimize reverse reflog reads"
+19:13:15.095 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.1.18 - persist pack description metadata"
+19:13:15.095 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:15.096 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:15.096 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:15.098 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.1 - add reflog reference key"
+19:13:15.098 [main] WARN org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub -- DB: no data (SQL State: 02000 - Error Code: -1100)
+19:13:15.100 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "PUBLIC" to version "0.9.2 - add reflog delivery id"
+19:13:15.101 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 9 migrations to schema "PUBLIC", now at version v0.9.2 (execution time 00:00.001s)
+19:13:15.125 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-restore-8e9d3ae6-82ce-48d6-a23e-5a5843bfd335]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+19:13:15.138 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:13:15.156 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:13:15.199 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised DslGitRepository (HibernateRepository)
+]]></system-out>
+  </testcase>
+</testsuite>

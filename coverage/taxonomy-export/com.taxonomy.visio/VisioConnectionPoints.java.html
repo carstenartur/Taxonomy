@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>VisioConnectionPoints.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.visio</a> &gt; <span class="el_source">VisioConnectionPoints.java</span></div><h1>VisioConnectionPoints.java</h1><pre class="source lang-java linenums">package com.taxonomy.visio;
+
+import java.awt.geom.Line2D;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.NavigableMap;
+import java.util.TreeMap;
+
+/** Native side ports and their cached page coordinates. Port rows are zero-based in XML. */
+public final class VisioConnectionPoints {
+    private VisioConnectionPoints() { }
+
+<span class="fc" id="L13">    public enum Side {</span>
+<span class="fc" id="L14">        LEFT(1, 0, .5), RIGHT(2, 1, .5), BOTTOM(3, .5, 0), TOP(4, .5, 1);</span>
+        private final int number;
+        private final double xFraction;
+        private final double yFraction;
+<span class="fc" id="L18">        Side(int number, double xFraction, double yFraction) {</span>
+<span class="fc" id="L19">            this.number = number; this.xFraction = xFraction; this.yFraction = yFraction;</span>
+<span class="fc" id="L20">        }</span>
+<span class="fc" id="L21">        public int number() { return number; }</span>
+<span class="fc" id="L22">        public double xFraction() { return xFraction; }</span>
+<span class="fc" id="L23">        public double yFraction() { return yFraction; }</span>
+<span class="fc bfc" id="L24" title="All 4 branches covered.">        public Side opposite() { return switch (this) { case LEFT -&gt; RIGHT; case RIGHT -&gt; LEFT; case BOTTOM -&gt; TOP; case TOP -&gt; BOTTOM; }; }</span>
+    }
+
+<span class="fc" id="L27">    public record Point(Side side, double x, double y) {</span>
+        public String formula(String shapeId) {
+<span class="fc" id="L29">            return &quot;PAR(PNT(Sheet.&quot; + shapeId + &quot;!Connections.X&quot; + side.number()</span>
+<span class="fc" id="L30">                    + &quot;,Sheet.&quot; + shapeId + &quot;!Connections.Y&quot; + side.number() + &quot;))&quot;;</span>
+        }
+    }
+
+<span class="fc" id="L34">    public record Endpoints(Point source, Point target) {</span>
+<span class="fc" id="L35">        public double length() { return Math.hypot(target.x() - source.x(), target.y() - source.y()); }</span>
+    }
+
+    /** Native orthogonal lanes expressed relative to the glued endpoints. */
+<span class="fc" id="L39">    public record Route(Endpoints endpoints, Double gutterFraction, Double lowerClearance, Double sideClearance) {</span>
+<span class="fc" id="L40">        public Route(Endpoints endpoints, Double gutterFraction) { this(endpoints, gutterFraction, null, null); }</span>
+        public Route(Endpoints endpoints, Double gutterFraction, Double lowerClearance) {
+<span class="fc" id="L42">            this(endpoints, gutterFraction, lowerClearance, null);</span>
+<span class="fc" id="L43">        }</span>
+        public double sideLaneX() {
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">            double x = sideClearance &gt; 0 ? Math.max(endpoints.source().x(), endpoints.target().x())</span>
+<span class="pc" id="L46">                    : Math.min(endpoints.source().x(), endpoints.target().x());</span>
+<span class="fc" id="L47">            return x + sideClearance;</span>
+        }
+        public double lowerLaneY() {
+<span class="fc" id="L50">            return Math.min(endpoints.source().y(), endpoints.target().y()) - lowerClearance;</span>
+        }
+    }
+
+    /** Bounds shared by every shape in a layout column, including wider siblings. */
+    public static final class Columns {
+<span class="fc" id="L56">        private final NavigableMap&lt;Double, Column&gt; columns = new TreeMap&lt;&gt;();</span>
+
+        private final boolean sparse;
+
+<span class="fc" id="L60">        public Columns(List&lt;VisioShape&gt; shapes) {</span>
+<span class="fc" id="L61">            int nodes = 0;</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            for (var shape : shapes) {</span>
+<span class="fc bfc" id="L63" title="All 4 branches covered.">                if (!VisioNativeShape.isPresentationOnly(shape) &amp;&amp; !VisioNativeShape.isContainer(shape)) {</span>
+<span class="fc" id="L64">                    columns.computeIfAbsent(shape.getX(), ignored -&gt; new Column(shape.getX())).add(shape);</span>
+<span class="fc" id="L65">                    nodes++;</span>
+                }
+<span class="fc" id="L67">            }</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            sparse = nodes &lt;= 12;</span>
+<span class="fc" id="L69">        }</span>
+
+        public Route route(VisioConnect link, VisioShape source, VisioShape target) {
+<span class="fc" id="L72">            var direct = new Route(between(source, target), null);</span>
+<span class="fc" id="L73">            double left = Math.min(source.getX(), target.getX());</span>
+<span class="fc" id="L74">            double right = Math.max(source.getX(), target.getX());</span>
+<span class="fc" id="L75">            var leftColumn = columns.get(left);</span>
+<span class="pc bpc" id="L76" title="2 of 6 branches missed.">            if (left == right &amp;&amp; source != target &amp;&amp; leftColumn != null</span>
+<span class="pc bpc" id="L77" title="2 of 4 branches missed.">                    &amp;&amp; !VisioNativeShape.isContainer(source) &amp;&amp; !VisioNativeShape.isContainer(target)</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                    &amp;&amp; leftColumn.obstructs(direct.endpoints(), source, target)) {</span>
+                // Use the gutter alongside the full column, including siblings wider than the endpoints.
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">                for (var side : List.of(Side.RIGHT, Side.LEFT)) {</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                    boolean rightward = side == Side.RIGHT;</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                    double boundary = left + (rightward ? leftColumn.halfWidth : -leftColumn.halfWidth);</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">                    var neighbor = rightward ? columns.higherEntry(left) : columns.lowerEntry(left);</span>
+<span class="fc" id="L84">                    double clearance = .4;</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                    if (neighbor != null) {</span>
+<span class="fc" id="L86">                        double gap = Math.abs(neighbor.getKey() - left) - leftColumn.halfWidth - neighbor.getValue().halfWidth;</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">                        if (gap &lt;= 0) continue;</span>
+<span class="fc" id="L88">                        clearance = Math.min(clearance, gap / 2);</span>
+                    }
+<span class="fc" id="L90">                    var ends = new Endpoints(point(source, side), point(target, side));</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                    double lane = boundary + (rightward ? clearance : -clearance);</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">                    double port = rightward ? Math.max(ends.source().x(), ends.target().x())</span>
+<span class="pc" id="L93">                            : Math.min(ends.source().x(), ends.target().x());</span>
+<span class="fc" id="L94">                    return new Route(ends, null, null, lane - port);</span>
+                }
+            }
+<span class="pc bpc" id="L97" title="1 of 8 branches missed.">            if (sparse &amp;&amp; left &lt; right &amp;&amp; source.getY() == target.getY() &amp;&amp; leftColumn != null</span>
+<span class="pc bpc" id="L98" title="3 of 6 branches missed.">                    &amp;&amp; columns.containsKey(right) &amp;&amp; !VisioNativeShape.isContainer(source) &amp;&amp; !VisioNativeShape.isContainer(target)) {</span>
+<span class="fc" id="L99">                var span = columns.subMap(left, true, right, true).values();</span>
+<span class="pc bpc" id="L100" title="2 of 6 branches missed.">                if (span.size() &gt; 2 &amp;&amp; span.stream().allMatch(column -&gt; column.rows.firstKey() &gt;= source.getY())</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">                        &amp;&amp; span.stream().anyMatch(column -&gt; column.obstructs(direct.endpoints(), source, target))) {</span>
+<span class="fc" id="L102">                    var ends = new Endpoints(point(source, Side.BOTTOM), point(target, Side.BOTTOM));</span>
+<span class="fc" id="L103">                    double lane = span.stream().mapToDouble(column -&gt; column.rows.firstKey() - column.halfHeight)</span>
+<span class="fc" id="L104">                            .min().orElseThrow() - .4;</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">                    if (lane &gt;= .35)</span>
+<span class="fc" id="L106">                        return new Route(ends, null, Math.min(ends.source().y(), ends.target().y()) - lane);</span>
+                }
+            }
+<span class="pc bpc" id="L109" title="1 of 4 branches missed.">            if (leftColumn == null || !Double.valueOf(right).equals(columns.higherKey(left))</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">                    || source.getY() == target.getY() || VisioNativeShape.isContainer(source)</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">                    || VisioNativeShape.isContainer(target)) return direct;</span>
+
+<span class="fc" id="L113">            var rightColumn = columns.get(right);</span>
+<span class="fc" id="L114">            double start = left + leftColumn.halfWidth;</span>
+<span class="fc" id="L115">            double end = right - rightColumn.halfWidth;</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            if (start &gt;= end) return direct;</span>
+<span class="fc" id="L117">            boolean hierarchy = VisioProperty.text(&quot;DECISION_HIERARCHY&quot;).equals(link.getProperties().get(&quot;taxonomy.type&quot;));</span>
+<span class="fc bfc" id="L118" title="All 4 branches covered.">            if (!hierarchy &amp;&amp; !leftColumn.obstructs(direct.endpoints(), source, target)</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">                    &amp;&amp; !rightColumn.obstructs(direct.endpoints(), source, target)) return direct;</span>
+
+<span class="fc bfc" id="L121" title="All 2 branches covered.">            Side side = source.getX() == left ? Side.RIGHT : Side.LEFT;</span>
+<span class="fc" id="L122">            var endpoints = new Endpoints(point(source, side), point(target, side.opposite()));</span>
+<span class="fc" id="L123">            double fraction = ((start + end) / 2 - endpoints.source().x())</span>
+<span class="fc" id="L124">                    / (endpoints.target().x() - endpoints.source().x());</span>
+<span class="fc" id="L125">            return new Route(endpoints, fraction);</span>
+        }
+
+        private static final class Column {
+<span class="fc" id="L129">            private final NavigableMap&lt;Double, List&lt;VisioShape&gt;&gt; rows = new TreeMap&lt;&gt;();</span>
+            private final double x;
+            private double halfWidth;
+            private double halfHeight;
+
+<span class="fc" id="L134">            Column(double x) { this.x = x; }</span>
+
+            void add(VisioShape shape) {
+<span class="fc" id="L137">                halfWidth = Math.max(halfWidth, shape.getWidth() / 2);</span>
+<span class="fc" id="L138">                halfHeight = Math.max(halfHeight, shape.getHeight() / 2);</span>
+<span class="fc" id="L139">                rows.computeIfAbsent(shape.getY(), ignored -&gt; new ArrayList&lt;&gt;()).add(shape);</span>
+<span class="fc" id="L140">            }</span>
+
+            boolean obstructs(Endpoints edge, VisioShape source, VisioShape target) {
+<span class="fc" id="L143">                var begin = edge.source();</span>
+<span class="fc" id="L144">                var end = edge.target();</span>
+                // Search only rows traversed while the direct line is inside this column.
+<span class="fc" id="L146">                double dx = end.x() - begin.x();</span>
+<span class="fc" id="L147">                double a = (x - halfWidth - begin.x()) / dx;</span>
+<span class="fc" id="L148">                double b = (x + halfWidth - begin.x()) / dx;</span>
+<span class="fc" id="L149">                double first = Math.max(0, Math.min(a, b));</span>
+<span class="fc" id="L150">                double last = Math.min(1, Math.max(a, b));</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">                if (first &gt;= last) return false;</span>
+<span class="fc" id="L152">                double dy = end.y() - begin.y();</span>
+<span class="fc" id="L153">                double firstY = begin.y() + first * dy;</span>
+<span class="fc" id="L154">                double lastY = begin.y() + last * dy;</span>
+<span class="fc" id="L155">                double bottom = Math.min(firstY, lastY) - halfHeight;</span>
+<span class="fc" id="L156">                double top = Math.max(firstY, lastY) + halfHeight;</span>
+<span class="fc" id="L157">                var line = new Line2D.Double(begin.x(), begin.y(), end.x(), end.y());</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                for (var row : rows.subMap(bottom, true, top, true).values()) {</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                    for (var shape : row) {</span>
+<span class="pc bpc" id="L160" title="1 of 6 branches missed.">                        if (shape != source &amp;&amp; shape != target &amp;&amp; line.intersects(</span>
+<span class="fc" id="L161">                                shape.getX() - shape.getWidth() / 2, shape.getY() - shape.getHeight() / 2,</span>
+<span class="fc" id="L162">                                shape.getWidth(), shape.getHeight())) return true;</span>
+<span class="fc" id="L163">                    }</span>
+<span class="fc" id="L164">                }</span>
+<span class="fc" id="L165">                return false;</span>
+            }
+        }
+    }
+
+    public static Endpoints between(VisioShape source, VisioShape target) {
+<span class="fc" id="L171">        double dx = target.getX() - source.getX(), dy = target.getY() - source.getY();</span>
+        // Glue on the separated axis when the two bodies overlap on the other.
+        // Otherwise the final segment can enter the opaque target before its native arrowhead.
+<span class="fc" id="L174">        double gapX = Math.abs(dx) - (source.getWidth() + target.getWidth()) / 2;</span>
+<span class="fc" id="L175">        double gapY = Math.abs(dy) - (source.getHeight() + target.getHeight()) / 2;</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        boolean horizontal = Math.abs(dx) &gt;= Math.abs(dy);</span>
+<span class="pc bpc" id="L177" title="1 of 4 branches missed.">        if (gapX &lt; 0 &amp;&amp; gapY &gt; 0) horizontal = false;</span>
+<span class="pc bpc" id="L178" title="1 of 4 branches missed.">        if (gapY &lt; 0 &amp;&amp; gapX &gt; 0) horizontal = true;</span>
+<span class="fc bfc" id="L179" title="All 6 branches covered.">        Side start = horizontal ? (dx &gt;= 0 ? Side.RIGHT : Side.LEFT) : (dy &gt;= 0 ? Side.TOP : Side.BOTTOM);</span>
+<span class="fc" id="L180">        Endpoints endpoints = new Endpoints(point(source, start), point(target, start.opposite()));</span>
+<span class="pc bpc" id="L181" title="5 of 6 branches missed.">        if (endpoints.length() == 0 &amp;&amp; (dx != 0 || dy != 0)) {</span>
+            // Touching shapes still need a visible, editable connector. Use the
+            // adjacent sides instead of emitting a collapsed zero-length shape.
+<span class="nc bnc" id="L184" title="All 4 branches missed.">            start = start == Side.LEFT || start == Side.RIGHT ? Side.TOP : Side.RIGHT;</span>
+<span class="nc" id="L185">            endpoints = new Endpoints(point(source, start), point(target, start));</span>
+        }
+<span class="fc" id="L187">        return endpoints;</span>
+    }
+
+    private static Point point(VisioShape shape, Side side) {
+<span class="fc" id="L191">        return new Point(side, shape.getX() + (side.xFraction() - .5) * shape.getWidth(),</span>
+<span class="fc" id="L192">                shape.getY() + (side.yFraction() - .5) * shape.getHeight());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

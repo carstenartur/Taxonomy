@@ -1,0 +1,496 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="1.918" tests="21" errors="0" skipped="0" failures="0" flakes="0">
+  <properties>
+    <property name="java.specification.version" value="25"/>
+    <property name="sun.jnu.encoding" value="UTF-8"/>
+    <property name="java.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/taxonomy-domain-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/taxonomy-dsl-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/taxonomy-sparx-mapping-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/taxonomy-export-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/jena/jena-arq/6.3.0/jena-arq-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-core/6.3.0/jena-core-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-base/6.3.0/jena-base-6.3.0.jar:/home/runner/.m2/repository/org/apache/commons/commons-csv/1.14.1/commons-csv-1.14.1.jar:/home/runner/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar:/home/runner/.m2/repository/com/github/andrewoma/dexx/collection/0.7/collection-0.7.jar:/home/runner/.m2/repository/org/apache/jena/jena-iri3986/6.3.0/jena-iri3986-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-langtag/6.3.0/jena-langtag-6.3.0.jar:/home/runner/.m2/repository/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar:/home/runner/.m2/repository/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar:/home/runner/.m2/repository/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.jar:/home/runner/.m2/repository/org/slf4j/jcl-over-slf4j/2.0.20/jcl-over-slf4j-2.0.20.jar:/home/runner/.m2/repository/com/apicatalog/titanium-json-ld/1.7.0/titanium-json-ld-1.7.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-jcs/1.1.1/titanium-jcs-1.1.1.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-api/1.0.0/titanium-rdf-api-1.0.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-n-quads/1.0.2/titanium-rdf-n-quads-1.0.2.jar:/home/runner/.m2/repository/org/glassfish/jakarta.json/2.0.1/jakarta.json-2.0.1.jar:/home/runner/.m2/repository/com/google/protobuf/protobuf-java/4.36.2/protobuf-java-4.36.2.jar:/home/runner/.m2/repository/org/apache/thrift/libthrift/0.25.0/libthrift-0.25.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/taxonomy-extension-api-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/commons/commons-text/1.15.0/commons-text-1.15.0.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox/3.0.8/pdfbox-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox-io/3.0.8/pdfbox-io-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/fontbox/3.0.8/fontbox-3.0.8.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar:/home/runner/.m2/repository/com/thoughtworks/xstream/xstream/1.4.21/xstream-1.4.21.jar:/home/runner/.m2/repository/io/github/x-stream/mxparser/1.2.2/mxparser-1.2.2.jar:/home/runner/.m2/repository/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar:/home/runner/.m2/repository/org/apache/poi/poi/6.0.1/poi-6.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/home/runner/.m2/repository/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3.jar:/home/runner/.m2/repository/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/.m2/repository/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar:/home/runner/.m2/repository/com/github/virtuald/curvesapi/1.08/curvesapi-1.08.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml-full/6.0.1/poi-ooxml-full-6.0.1.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.23.0/jackson-databind-2.23.0.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.23.0/jackson-core-2.23.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-web/4.2.0/spring-boot-starter-web-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jackson/4.2.0/spring-boot-starter-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat/4.2.0/spring-boot-starter-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat-runtime/4.2.0/spring-boot-starter-tomcat-runtime-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-web-server/4.2.0/spring-boot-web-server-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-websocket/11.0.27/tomcat-embed-websocket-11.0.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-tomcat/4.2.0/spring-boot-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-http-converter/4.2.0/spring-boot-http-converter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-webmvc/4.2.0/spring-boot-webmvc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-servlet/4.2.0/spring-boot-servlet-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-data-jpa/4.2.0/spring-boot-starter-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jdbc/4.2.0/spring-boot-starter-jdbc-4.2.0.jar:/home/runner/.m2/repository/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-jpa/4.2.0/spring-boot-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-commons/4.2.0/spring-boot-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-persistence/4.2.0/spring-boot-persistence-4.2.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jpa/4.2.0/spring-boot-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aspects/7.1.0/spring-aspects-7.1.0.jar:/home/runner/.m2/repository/org/aspectj/aspectjweaver/1.9.27/aspectjweaver-1.9.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-sql/4.2.0/spring-boot-sql-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-transaction/4.2.0/spring-boot-transaction-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-jdbc/7.1.0/spring-jdbc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-flyway/4.2.0/spring-boot-starter-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-flyway/4.2.0/spring-boot-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-security/4.2.0/spring-boot-starter-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-security/4.2.0/spring-boot-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-config/7.2.0/spring-security-config-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-orm/8.4.2.Final/hibernate-search-mapper-orm-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-engine/8.4.2.Final/hibernate-search-engine-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-pojo-base/8.4.2.Final/hibernate-search-mapper-pojo-base-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-util-common/8.4.2.Final/hibernate-search-util-common-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/orm/hibernate-core/7.4.15.Final/hibernate-core-7.4.15.Final.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-runtime/4.0.9/jaxb-runtime-4.0.9.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-core/4.0.9/jaxb-core-4.0.9.jar:/home/runner/.m2/repository/org/eclipse/angus/angus-activation/2.0.3/angus-activation-2.0.3.jar:/home/runner/.m2/repository/org/glassfish/jaxb/txw2/4.0.9/txw2-4.0.9.jar:/home/runner/.m2/repository/com/sun/istack/istack-commons-runtime/4.1.2/istack-commons-runtime-4.1.2.jar:/home/runner/.m2/repository/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar:/home/runner/.m2/repository/org/antlr/antlr4-runtime/4.13.2/antlr4-runtime-4.13.2.jar:/home/runner/.m2/repository/org/hibernate/models/hibernate-models/1.1.1/hibernate-models-1.1.1.jar:/home/runner/.m2/repository/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar:/home/runner/.m2/repository/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar:/home/runner/.m2/repository/io/smallrye/jandex/3.3.2/jandex-3.3.2.jar:/home/runner/.m2/repository/org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit/7.8.1.202611041320-r/org.eclipse.jgit-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/com/googlecode/javaewah/JavaEWAH/1.2.3/JavaEWAH-1.2.3.jar:/home/runner/.m2/repository/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit.gpg.bc/7.8.1.202611041320-r/org.eclipse.jgit.gpg.bc-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/org/bouncycastle/bcpg-jdk18on/1.85/bcpg-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcprov-jdk18on/1.85.2/bcprov-jdk18on-1.85.2.jar:/home/runner/.m2/repository/org/bouncycastle/bcutil-jdk18on/1.85/bcutil-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcpkix-jdk18on/1.85/bcpkix-jdk18on-1.85.jar:/home/runner/.m2/repository/io/github/carstenartur/jgit-storage-hibernate-core/0.12.2/jgit-storage-hibernate-core-0.12.2.jar:/home/runner/.m2/repository/org/springdoc/springdoc-openapi-starter-common/3.2.1/springdoc-openapi-starter-common-3.2.1.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-validation/4.2.0/spring-boot-validation-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-el/11.0.27/tomcat-embed-el-11.0.27.jar:/home/runner/.m2/repository/org/hibernate/validator/hibernate-validator/9.1.6.Final/hibernate-validator-9.1.6.Final.jar:/home/runner/.m2/repository/com/fasterxml/classmate/1.8.0/classmate-1.8.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-core/3.0.0/swagger-core-3.0.0.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-databind/3.1.7/jackson-databind-3.1.7.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-annotations/3.0.0/swagger-annotations-3.0.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-models/3.0.0/swagger-models-3.0.0.jar:/home/runner/.m2/repository/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar:/home/runner/.m2/repository/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.7/jackson-dataformat-yaml-3.1.7.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-core/3.1.7/jackson-core-3.1.7.jar:/home/runner/.m2/repository/org/snakeyaml/snakeyaml-engine/3.0.1/snakeyaml-engine-3.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-lang3/3.21.0/commons-lang3-3.21.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jackson/4.2.0/spring-boot-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-test/7.2.0/spring-security-test-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-core/7.2.0/spring-security-core-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-crypto/7.2.0/spring-security-crypto-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-web/7.2.0/spring-security-web-7.2.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-database-hsqldb/12.11.0/flyway-database-hsqldb-12.11.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.jar:/home/runner/.m2/repository/org/hsqldb/hsqldb/2.7.3/hsqldb-2.7.3.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-backend-lucene/8.4.2.Final/hibernate-search-backend-lucene-8.4.2.Final.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-core/9.12.3/lucene-core-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-analysis-common/9.12.3/lucene-analysis-common-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queryparser/9.12.3/lucene-queryparser-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queries/9.12.3/lucene-queries-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-sandbox/9.12.3/lucene-sandbox-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-facet/9.12.3/lucene-facet-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-join/9.12.3/lucene-join-9.12.3.jar:/home/runner/.m2/repository/com/carrotsearch/hppc/0.10.0/hppc-0.10.0.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-highlighter/9.12.3/lucene-highlighter-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-memory/9.12.3/lucene-memory-9.12.3.jar"/>
+    <property name="java.vm.vendor" value="Eclipse Adoptium"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="java.vendor.url" value="https://adoptium.net/"/>
+    <property name="user.timezone" value="Etc/UTC"/>
+    <property name="os.name" value="Linux"/>
+    <property name="java.vm.specification.version" value="25"/>
+    <property name="keycloak.container.image" value="quay.io/keycloak/keycloak:26.7.0"/>
+    <property name="taxonomy.test.browser.offline" value="maven:false"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="sun.boot.library.path" value="/usr/lib/jvm/temurin-25-jdk-amd64/lib"/>
+    <property name="runKeycloakTests" value="true"/>
+    <property name="sun.java.command" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/surefire/surefirebooter-20261223191036867_54.jar /home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/surefire 2026-12-23T19-06-44_819-jvmRun1 surefire-20261223191036867_52tmp surefire_9-20261223191036867_53tmp"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="surefire.test.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/test-classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/classes:/home/runner/work/Taxonomy/Taxonomy/taxonomy-domain/target/taxonomy-domain-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-dsl/target/taxonomy-dsl-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-sparx-mapping/target/taxonomy-sparx-mapping-1.5.4-SNAPSHOT.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-export/target/taxonomy-export-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/jena/jena-arq/6.3.0/jena-arq-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-core/6.3.0/jena-core-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-base/6.3.0/jena-base-6.3.0.jar:/home/runner/.m2/repository/org/apache/commons/commons-csv/1.14.1/commons-csv-1.14.1.jar:/home/runner/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/caffeine-3.3.1.jar:/home/runner/.m2/repository/com/github/andrewoma/dexx/collection/0.7/collection-0.7.jar:/home/runner/.m2/repository/org/apache/jena/jena-iri3986/6.3.0/jena-iri3986-6.3.0.jar:/home/runner/.m2/repository/org/apache/jena/jena-langtag/6.3.0/jena-langtag-6.3.0.jar:/home/runner/.m2/repository/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar:/home/runner/.m2/repository/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar:/home/runner/.m2/repository/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.jar:/home/runner/.m2/repository/org/slf4j/jcl-over-slf4j/2.0.20/jcl-over-slf4j-2.0.20.jar:/home/runner/.m2/repository/com/apicatalog/titanium-json-ld/1.7.0/titanium-json-ld-1.7.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-jcs/1.1.1/titanium-jcs-1.1.1.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-api/1.0.0/titanium-rdf-api-1.0.0.jar:/home/runner/.m2/repository/com/apicatalog/titanium-rdf-n-quads/1.0.2/titanium-rdf-n-quads-1.0.2.jar:/home/runner/.m2/repository/org/glassfish/jakarta.json/2.0.1/jakarta.json-2.0.1.jar:/home/runner/.m2/repository/com/google/protobuf/protobuf-java/4.36.2/protobuf-java-4.36.2.jar:/home/runner/.m2/repository/org/apache/thrift/libthrift/0.25.0/libthrift-0.25.0.jar:/home/runner/work/Taxonomy/Taxonomy/taxonomy-extension-api/target/taxonomy-extension-api-1.5.4-SNAPSHOT.jar:/home/runner/.m2/repository/org/apache/commons/commons-text/1.15.0/commons-text-1.15.0.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox/3.0.8/pdfbox-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/pdfbox-io/3.0.8/pdfbox-io-3.0.8.jar:/home/runner/.m2/repository/org/apache/pdfbox/fontbox/3.0.8/fontbox-3.0.8.jar:/home/runner/.m2/repository/commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar:/home/runner/.m2/repository/com/thoughtworks/xstream/xstream/1.4.21/xstream-1.4.21.jar:/home/runner/.m2/repository/io/github/x-stream/mxparser/1.2.2/mxparser-1.2.2.jar:/home/runner/.m2/repository/xmlpull/xmlpull/1.1.3.1/xmlpull-1.1.3.1.jar:/home/runner/.m2/repository/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml/6.0.1/poi-ooxml-6.0.1.jar:/home/runner/.m2/repository/org/apache/poi/poi/6.0.1/poi-6.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/home/runner/.m2/repository/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3.jar:/home/runner/.m2/repository/org/apache/xmlbeans/xmlbeans/5.4.1/xmlbeans-5.4.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/.m2/repository/commons-io/commons-io/2.22.0/commons-io-2.22.0.jar:/home/runner/.m2/repository/com/github/virtuald/curvesapi/1.08/curvesapi-1.08.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar:/home/runner/.m2/repository/org/apache/poi/poi-ooxml-full/6.0.1/poi-ooxml-full-6.0.1.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.23.0/jackson-databind-2.23.0.jar:/home/runner/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.23.0/jackson-core-2.23.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-web/4.2.0/spring-boot-starter-web-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jackson/4.2.0/spring-boot-starter-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat/4.2.0/spring-boot-starter-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-tomcat-runtime/4.2.0/spring-boot-starter-tomcat-runtime-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-web-server/4.2.0/spring-boot-web-server-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-websocket/11.0.27/tomcat-embed-websocket-11.0.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-tomcat/4.2.0/spring-boot-tomcat-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-http-converter/4.2.0/spring-boot-http-converter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot/4.2.0/spring-boot-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-web/7.1.0/spring-web-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-webmvc/4.2.0/spring-boot-webmvc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-servlet/4.2.0/spring-boot-servlet-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-webmvc/7.1.0/spring-webmvc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-data-jpa/4.2.0/spring-boot-starter-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter/4.2.0/spring-boot-starter-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-logging/4.2.0/spring-boot-starter-logging-4.2.0.jar:/home/runner/.m2/repository/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6.jar:/home/runner/.m2/repository/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6.jar:/home/runner/.m2/repository/org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar:/home/runner/.m2/repository/org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar:/home/runner/.m2/repository/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-jdbc/4.2.0/spring-boot-starter-jdbc-4.2.0.jar:/home/runner/.m2/repository/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-jpa/4.2.0/spring-boot-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-data-commons/4.2.0/spring-boot-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-persistence/4.2.0/spring-boot-persistence-4.2.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-commons/4.2.0/spring-data-commons-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-hibernate/4.2.0/spring-boot-hibernate-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jpa/4.2.0/spring-boot-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-orm/7.1.0/spring-orm-7.1.0.jar:/home/runner/.m2/repository/org/springframework/data/spring-data-jpa/4.2.0/spring-data-jpa-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-tx/7.1.0/spring-tx-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-aspects/7.1.0/spring-aspects-7.1.0.jar:/home/runner/.m2/repository/org/aspectj/aspectjweaver/1.9.27/aspectjweaver-1.9.27.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jdbc/4.2.0/spring-boot-jdbc-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-sql/4.2.0/spring-boot-sql-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-transaction/4.2.0/spring-boot-transaction-4.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-jdbc/7.1.0/spring-jdbc-7.1.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-flyway/4.2.0/spring-boot-starter-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-flyway/4.2.0/spring-boot-flyway-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-security/4.2.0/spring-boot-starter-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-security/4.2.0/spring-boot-security-4.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-config/7.2.0/spring-security-config-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-aop/7.1.0/spring-aop-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-beans/7.1.0/spring-beans-7.1.0.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-orm/8.4.2.Final/hibernate-search-mapper-orm-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-engine/8.4.2.Final/hibernate-search-engine-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-mapper-pojo-base/8.4.2.Final/hibernate-search-mapper-pojo-base-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-util-common/8.4.2.Final/hibernate-search-util-common-8.4.2.Final.jar:/home/runner/.m2/repository/org/hibernate/orm/hibernate-core/7.4.15.Final/hibernate-core-7.4.15.Final.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-runtime/4.0.9/jaxb-runtime-4.0.9.jar:/home/runner/.m2/repository/org/glassfish/jaxb/jaxb-core/4.0.9/jaxb-core-4.0.9.jar:/home/runner/.m2/repository/org/eclipse/angus/angus-activation/2.0.3/angus-activation-2.0.3.jar:/home/runner/.m2/repository/org/glassfish/jaxb/txw2/4.0.9/txw2-4.0.9.jar:/home/runner/.m2/repository/com/sun/istack/istack-commons-runtime/4.1.2/istack-commons-runtime-4.1.2.jar:/home/runner/.m2/repository/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar:/home/runner/.m2/repository/org/antlr/antlr4-runtime/4.13.2/antlr4-runtime-4.13.2.jar:/home/runner/.m2/repository/org/hibernate/models/hibernate-models/1.1.1/hibernate-models-1.1.1.jar:/home/runner/.m2/repository/jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar:/home/runner/.m2/repository/jakarta/transaction/jakarta.transaction-api/2.0.1/jakarta.transaction-api-2.0.1.jar:/home/runner/.m2/repository/io/smallrye/jandex/3.3.2/jandex-3.3.2.jar:/home/runner/.m2/repository/org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final.jar:/home/runner/.m2/repository/jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar:/home/runner/.m2/repository/jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit/7.8.1.202611041320-r/org.eclipse.jgit-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/com/googlecode/javaewah/JavaEWAH/1.2.3/JavaEWAH-1.2.3.jar:/home/runner/.m2/repository/commons-codec/commons-codec/1.22.1/commons-codec-1.22.1.jar:/home/runner/.m2/repository/org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar:/home/runner/.m2/repository/org/eclipse/jgit/org.eclipse.jgit.gpg.bc/7.8.1.202611041320-r/org.eclipse.jgit.gpg.bc-7.8.1.202611041320-r.jar:/home/runner/.m2/repository/org/bouncycastle/bcpg-jdk18on/1.85/bcpg-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcprov-jdk18on/1.85.2/bcprov-jdk18on-1.85.2.jar:/home/runner/.m2/repository/org/bouncycastle/bcutil-jdk18on/1.85/bcutil-jdk18on-1.85.jar:/home/runner/.m2/repository/org/bouncycastle/bcpkix-jdk18on/1.85/bcpkix-jdk18on-1.85.jar:/home/runner/.m2/repository/io/github/carstenartur/jgit-storage-hibernate-core/0.12.2/jgit-storage-hibernate-core-0.12.2.jar:/home/runner/.m2/repository/org/springdoc/springdoc-openapi-starter-common/3.2.1/springdoc-openapi-starter-common-3.2.1.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-autoconfigure/4.2.0/spring-boot-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-validation/4.2.0/spring-boot-validation-4.2.0.jar:/home/runner/.m2/repository/org/apache/tomcat/embed/tomcat-embed-el/11.0.27/tomcat-embed-el-11.0.27.jar:/home/runner/.m2/repository/org/hibernate/validator/hibernate-validator/9.1.6.Final/hibernate-validator-9.1.6.Final.jar:/home/runner/.m2/repository/com/fasterxml/classmate/1.8.0/classmate-1.8.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-core/3.0.0/swagger-core-3.0.0.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-databind/3.1.7/jackson-databind-3.1.7.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-annotations/3.0.0/swagger-annotations-3.0.0.jar:/home/runner/.m2/repository/io/swagger/core/v3/swagger-models/3.0.0/swagger-models-3.0.0.jar:/home/runner/.m2/repository/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar:/home/runner/.m2/repository/tools/jackson/dataformat/jackson-dataformat-yaml/3.1.7/jackson-dataformat-yaml-3.1.7.jar:/home/runner/.m2/repository/tools/jackson/core/jackson-core/3.1.7/jackson-core-3.1.7.jar:/home/runner/.m2/repository/org/snakeyaml/snakeyaml-engine/3.0.1/snakeyaml-engine-3.0.1.jar:/home/runner/.m2/repository/org/apache/commons/commons-lang3/3.21.0/commons-lang3-3.21.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-jackson/4.2.0/spring-boot-jackson-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-starter-test/4.2.0/spring-boot-starter-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test/4.2.0/spring-boot-test-4.2.0.jar:/home/runner/.m2/repository/org/springframework/boot/spring-boot-test-autoconfigure/4.2.0/spring-boot-test-autoconfigure-4.2.0.jar:/home/runner/.m2/repository/com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar:/home/runner/.m2/repository/net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar:/home/runner/.m2/repository/net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar:/home/runner/.m2/repository/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar:/home/runner/.m2/repository/org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar:/home/runner/.m2/repository/org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar:/home/runner/.m2/repository/org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar:/home/runner/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar:/home/runner/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar:/home/runner/.m2/repository/org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar:/home/runner/.m2/repository/org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar:/home/runner/.m2/repository/org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar:/home/runner/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar:/home/runner/.m2/repository/org/objenesis/objenesis/3.3/objenesis-3.3.jar:/home/runner/.m2/repository/org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar:/home/runner/.m2/repository/org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar:/home/runner/.m2/repository/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar:/home/runner/.m2/repository/org/springframework/spring-core/7.1.0/spring-core-7.1.0.jar:/home/runner/.m2/repository/org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar:/home/runner/.m2/repository/org/springframework/spring-test/7.1.0/spring-test-7.1.0.jar:/home/runner/.m2/repository/org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-test/7.2.0/spring-security-test-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-core/7.2.0/spring-security-core-7.2.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-crypto/7.2.0/spring-security-crypto-7.2.0.jar:/home/runner/.m2/repository/org/springframework/spring-context/7.1.0/spring-context-7.1.0.jar:/home/runner/.m2/repository/org/springframework/spring-expression/7.1.0/spring-expression-7.1.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-observation/1.18.0/micrometer-observation-1.18.0.jar:/home/runner/.m2/repository/io/micrometer/micrometer-commons/1.18.0/micrometer-commons-1.18.0.jar:/home/runner/.m2/repository/org/springframework/security/spring-security-web/7.2.0/spring-security-web-7.2.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-database-hsqldb/12.11.0/flyway-database-hsqldb-12.11.0.jar:/home/runner/.m2/repository/org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.jar:/home/runner/.m2/repository/org/hsqldb/hsqldb/2.7.3/hsqldb-2.7.3.jar:/home/runner/.m2/repository/org/hibernate/search/hibernate-search-backend-lucene/8.4.2.Final/hibernate-search-backend-lucene-8.4.2.Final.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-core/9.12.3/lucene-core-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-analysis-common/9.12.3/lucene-analysis-common-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queryparser/9.12.3/lucene-queryparser-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-queries/9.12.3/lucene-queries-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-sandbox/9.12.3/lucene-sandbox-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-facet/9.12.3/lucene-facet-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-join/9.12.3/lucene-join-9.12.3.jar:/home/runner/.m2/repository/com/carrotsearch/hppc/0.10.0/hppc-0.10.0.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-highlighter/9.12.3/lucene-highlighter-9.12.3.jar:/home/runner/.m2/repository/org/apache/lucene/lucene-memory/9.12.3/lucene-memory-9.12.3.jar"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="/home/runner"/>
+    <property name="user.language" value="en"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2026-11-17"/>
+    <property name="java.home" value="/usr/lib/jvm/temurin-25-jdk-amd64"/>
+    <property name="file.separator" value="/"/>
+    <property name="basedir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace"/>
+    <property name="java.vm.compressedOopsMode" value="Zero based"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="taxonomy.test.browser.cache" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/selenium"/>
+    <property name="surefire.real.class.path" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace/target/surefire/surefirebooter-20261223191036867_54.jar"/>
+    <property name="taxonomy.ui.skip" value="true"/>
+    <property name="polyglot.engine.WarnInterpreterOnly" value="false"/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="java.runtime.version" value="25.0.5.1+2-LTS"/>
+    <property name="user.name" value="runner"/>
+    <property name="stdout.encoding" value="UTF-8"/>
+    <property name="path.separator" value=":"/>
+    <property name="os.version" value="7.0.0-1024-azure"/>
+    <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="taxonomy.test.browser.version" value="149.0.7827.55"/>
+    <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
+    <property name="java.vendor.version" value="Temurin-25.0.5.1+2"/>
+    <property name="localRepository" value="/home/runner/.m2/repository"/>
+    <property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/>
+    <property name="java.io.tmpdir" value="/tmp"/>
+    <property name="java.version" value="25.0.5.1"/>
+    <property name="taxonomy.node.executable" value="/home/runner/work/Taxonomy/Taxonomy/target/test-runtime/frontend/node/node"/>
+    <property name="user.dir" value="/home/runner/work/Taxonomy/Taxonomy/taxonomy-workspace"/>
+    <property name="os.arch" value="amd64"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="native.encoding" value="UTF-8"/>
+    <property name="java.library.path" value="/usr/java/packages/lib:/usr/lib64:/lib64:/lib:/usr/lib"/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="UTF-8"/>
+    <property name="java.vendor" value="Eclipse Adoptium"/>
+    <property name="java.vm.version" value="25.0.5.1+2-LTS"/>
+    <property name="stdin.encoding" value="UTF-8"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
+    <property name="java.class.version" value="69.0"/>
+    <property name="runOnnxTests" value="true"/>
+  </properties>
+  <testcase name="historyProfileCannotBeMistakenForACompleteStandCapture" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.088">
+    <system-out><![CDATA[19:12:54.112 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.116 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-d4a8dfc5-3241-4038-b7d8-415820d1680a;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.134 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.164 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.181 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.185 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': baad0bc9be689abe5957e7ff41627c3fdef39a8f (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="closingTheSessionDuringACachedBlobCopyStopsFurtherPayload" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.092">
+    <system-out><![CDATA[19:12:54.200 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.204 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-71cea00f-2f44-4786-af1e-8ad443c87753;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.221 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.248 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.272 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.278 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': b688c913feabd47722a2ade88c5ec2390cf9a268 (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="authorizedHistoryReadsRetainedDatabaseReflogsWithoutProvisioningOrCrossingRepositories" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.114">
+    <system-out><![CDATA[19:12:54.292 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.295 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-b41a6b69-28ab-4ac6-b1a1-9d84aaf6fd98;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.311 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.329 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.346 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.351 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 3273891de8a5711ebdb23915d78420ddc0e8d649 (ref update: NEW)
+19:12:54.352 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.356 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 6826847f57d4e3b48498f719abf4aba1d7979cd7 (ref update: FAST_FORWARD)
+19:12:54.358 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.361 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': aa9e7f0587e512a8b4a0febc523af100c96b59d3 (ref update: NEW)
+19:12:54.362 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.365 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'removed': 4a1a923ee164b25cdcaeafea2cc4fa275439737e (ref update: NEW)
+19:12:54.367 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Deleted branch 'removed' (ref update: FORCED)
+]]></system-out>
+  </testcase>
+  <testcase name="unsupportedExternalDependenciesHaveASpecificSourceFreeFailure" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.071">
+    <system-out><![CDATA[19:12:54.406 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.412 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-17154c8f-8124-485f-9212-cdf75731f5ec;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.428 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.446 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.463 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.467 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': d3c192809a39294b82ae897def93e80a809d1e1e (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="closedSessionCannotContinueReadingAndDoesNotCloseTheSharedDatabase" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.072">
+    <system-out><![CDATA[19:12:54.478 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.482 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-acd6b597-5294-4670-9f45-87d4c4080f38;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.499 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.518 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.535 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.539 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': baad0bc9be689abe5957e7ff41627c3fdef39a8f (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="capturedTreeCannotReadPastTheOwningSessionLifetime" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.067">
+    <system-out><![CDATA[19:12:54.551 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.555 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-4b5a7185-be8d-4b24-abc1-c2c3f552dbd0;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.570 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.588 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.603 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.607 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': baad0bc9be689abe5957e7ff41627c3fdef39a8f (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="aCurrentScopeCannotInvokeHistoryAndAHistoryHandleExpiresWithItsOwningSession" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.078">
+    <system-out><![CDATA[19:12:54.618 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.622 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-fa24b7d4-296f-4c2b-9660-efccf643f287;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.640 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.658 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.675 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.679 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': baad0bc9be689abe5957e7ff41627c3fdef39a8f (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="caseInsensitiveCatalogueCannotRouteAnotherExactRepositoryIdentity(boolean)[1]" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.168">
+    <system-out><![CDATA[19:12:54.698 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.746 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-314d55e0-797d-4bf8-8804-2b8ac1154b1c;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.764 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.783 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.833 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.845 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': e71750a76b253f59f909a3ae51514fc1019c442a (ref update: NEW)
+19:12:54.849 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.853 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 6e993cadcb3cae7b9512c918d822abd52362416a (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="caseInsensitiveCatalogueCannotRouteAnotherExactRepositoryIdentity(boolean)[2]" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.108">
+    <system-out><![CDATA[19:12:54.873 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.880 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-c92aa909-0a9a-4cac-a9d9-ff475cd2ebb9;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:54.903 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:54.932 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:54.954 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.958 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': e71750a76b253f59f909a3ae51514fc1019c442a (ref update: NEW)
+19:12:54.961 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:54.965 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 6e993cadcb3cae7b9512c918d822abd52362416a (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="unbornCurrentBranchIsExplicitlyEmptyEvenWhenAnotherBranchHasFiles" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.11">
+    <system-out><![CDATA[19:12:54.979 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:54.987 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-a6e7b45c-5833-4c97-8810-916074f3797d;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.016 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.044 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.068 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.073 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': a6ffaf88b907605b78b273f7f55925d0b3f9e6d9 (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="centralScopeNeverAuthorizesItsPrivateWorkspace" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.075">
+    <system-out><![CDATA[19:12:55.085 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.089 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-f04231b9-b8e2-4f9e-bb28-e44b511957c5;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.105 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.128 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.146 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.151 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 810f0808ba7b3e8406c3ba2158c11227220309b8 (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="selectedVersionReadsExactlyItsAuthorizedCommitAndDoesNotExposeLiveBranch" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.084">
+    <system-out><![CDATA[19:12:55.161 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.165 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-a702ba45-e636-4afe-b9cb-0c711502154c;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.182 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.205 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.222 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.227 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 0b6cf6f785f98d2447f439e7b9c001a7147d22de (ref update: NEW)
+19:12:55.228 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.233 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 987015f767e2b0f09d64e77de6b498dfd0e109ed (ref update: FAST_FORWARD)
+]]></system-out>
+  </testcase>
+  <testcase name="cancellationBeforeOpeningLeavesNoStorageChangesAndPreservesInterruption" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.075">
+    <system-out><![CDATA[19:12:55.245 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.249 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-fe094eba-c567-4542-a555-e25554b07aa2;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.265 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.290 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="catalogueRowsDoNotCreateMissingCentralOrWorkspaceStorage" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.071">
+    <system-out><![CDATA[19:12:55.324 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.330 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-27994172-b88e-4118-b910-5d85657deaaf;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.348 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.367 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="missingSelectedCommitDoesNotFallBackToCurrent" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.152">
+    <system-out><![CDATA[19:12:55.393 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.400 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-51ad3322-3c9d-4a7a-aa88-518d460a2d49;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.428 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.458 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.484 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.529 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': afc253d31d5a920da71135c3e20dcac0e0a7439e (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="missingWorkspaceCannotBeSeededFromThePrimaryRepository" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.098">
+    <system-out><![CDATA[19:12:55.545 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.551 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-3b79d752-4cd4-40a8-9350-837a72d993de;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.569 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.603 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.626 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.631 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 8793b27fcd4eb5ca0f60f41d55215ea46d7466ce (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="anUnbornResultCannotSucceedAfterItsCheckpointClosesTheSession" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.068">
+    <system-out><![CDATA[19:12:55.643 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.647 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-738672ee-e1d7-4a0f-ab4c-2e5703b58421;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.663 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.680 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.695 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.699 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': 4e6c8d312e96357854b706770769a1502f5710d7 (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="routesTwoCentralRepositoriesAndAPrivateWorkspaceWithoutFallbackOrWrites" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.116">
+    <system-out><![CDATA[19:12:55.714 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.721 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-268e3d9c-a696-4d1d-8097-331ca4c35756;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.747 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.774 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.795 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.798 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': a2d6379f988c4bb93eb2c02c31ac63f3a2a89550 (ref update: NEW)
+19:12:55.800 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.804 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': b007db4c051df2aa1dbf512a766b849b5bfbd069 (ref update: NEW)
+19:12:55.805 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.808 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': a285b14d3c606ded57d7093b9357dfb5c7368c4f (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="workspaceCannotBeOpenedUnderAnotherRepositoryIdentity" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.066">
+    <system-out><![CDATA[19:12:55.828 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.833 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-21ce27b8-2b48-432d-a1dc-235048941b66;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.848 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.865 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+19:12:55.881 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Initialised database-backed DslGitRepository (HibernateRepository)
+19:12:55.885 [main] INFO com.taxonomy.workspace.storage.DslGitRepository -- Committed DSL to branch 'draft': cffcf504b05fa88063964d057399fc6326ad7949 (ref update: NEW)
+]]></system-out>
+  </testcase>
+  <testcase name="routingCleanupPreservesCancellationForCurrentAndSelectedVersions(boolean)[1]" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.071">
+    <system-out><![CDATA[19:12:55.896 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.900 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-3dda075e-dd35-48ec-b9e4-e6b899ba54e8;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.917 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:55.937 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+  <testcase name="routingCleanupPreservesCancellationForCurrentAndSelectedVersions(boolean)[2]" classname="com.taxonomy.workspace.backup.ExistingGitBackupRepositoriesTest" time="0.062">
+    <system-out><![CDATA[19:12:55.968 [main] WARN org.hibernate.orm.connections.pooling -- HHH10001002: Using built-in connection pool (not intended for production use)
+19:12:55.972 [main] INFO org.hibernate.orm.connections.pooling -- HHH10001005: Database info:
+	Database JDBC URL [jdbc:hsqldb:mem:git-capture-7df01a03-7d7c-483f-8150-c04f80e96157;hsqldb.tx=mvcc]
+	Database driver: HSQL Database Engine Driver
+	Database dialect: HSQLDialect
+	Database version: 2.7.3
+	Default catalog/schema: PUBLIC/PUBLIC
+	Autocommit mode: false
+	Isolation level: READ_COMMITTED
+	JDBC fetch size: none
+	Pool: DriverManagerConnectionProvider
+	Minimum pool size: 1
+	Maximum pool size: 8
+19:12:55.989 [main] INFO org.hibernate.search.version.orm -- HSEARCH000034: Hibernate Search version 8.4.2.Final
+19:12:56.008 [main] INFO org.hibernate.orm.core -- HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+]]></system-out>
+  </testcase>
+</testsuite>

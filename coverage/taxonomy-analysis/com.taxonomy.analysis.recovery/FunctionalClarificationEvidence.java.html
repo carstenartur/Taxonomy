@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalClarificationEvidence.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.recovery</a> &gt; <span class="el_source">FunctionalClarificationEvidence.java</span></div><h1>FunctionalClarificationEvidence.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.recovery;
+
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.List;
+import java.util.Locale;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Verifies a retained local functional question against its exact source packet and accepted typed answer. */
+final class FunctionalClarificationEvidence {
+<span class="fc" id="L16">    private static final JsonMapper JSON = JsonMapper.builder()</span>
+<span class="fc" id="L17">            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)</span>
+<span class="fc" id="L18">            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();</span>
+
+    private FunctionalClarificationEvidence() { }
+
+    static boolean matches(String key, String inputHash, String provider, String prompt, LlmCallDetail answer,
+            FunctionalDesign design, String original, AnalysisLanguage language) {
+<span class="pc bpc" id="L24" title="4 of 8 branches missed.">        if (design == null || !design.matches(original) || design.clarifications().isEmpty()</span>
+<span class="pc bpc" id="L25" title="2 of 4 branches missed.">                || prompt == null || !prompt.startsWith(&quot;functional_design_v1: &quot;) || answer == null</span>
+<span class="pc bpc" id="L26" title="2 of 4 branches missed.">                || answer.getRawResponse() == null || answer.getError() == null</span>
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">                || !answer.getError().startsWith(&quot;FUNCTIONAL_DESIGN_UNRESOLVED:&quot;)</span>
+<span class="pc bpc" id="L28" title="2 of 4 branches missed.">                || answer.getScores() != null &amp;&amp; !answer.getScores().isEmpty()</span>
+<span class="pc bpc" id="L29" title="2 of 4 branches missed.">                || answer.getReasons() != null &amp;&amp; !answer.getReasons().isEmpty()</span>
+<span class="pc bpc" id="L30" title="2 of 4 branches missed.">                || !answer.getNodeAssessments().isEmpty() || !answer.getSiblingAssessmentReviews().isEmpty()</span>
+<span class="pc bpc" id="L31" title="2 of 4 branches missed.">                || !answer.getRootAssessments().isEmpty() || !answer.getAssessedProductScores().isEmpty()</span>
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">                || answer.getDiscrepancy() != null) return false;</span>
+<span class="fc" id="L33">        var offered = packet(new AnalysisCheckpointSession.Question(key, inputHash, provider, List.of(), prompt), original, language);</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        if (offered.isEmpty()) return false;</span>
+        try {
+<span class="fc" id="L36">            var reply = JSON.readTree(answer.getRawResponse());</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">            var locale = language == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH;</span>
+<span class="pc bpc" id="L38" title="2 of 4 branches missed.">            if (!reply.isObject() || !reply.path(&quot;steps&quot;).isArray()</span>
+<span class="pc bpc" id="L39" title="2 of 4 branches missed.">                    || !reply.path(&quot;transfers&quot;).isArray() || !reply.path(&quot;gaps&quot;).isArray()) return false;</span>
+<span class="fc" id="L40">            var passages = FunctionalDesign.passages(original, locale);</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            for (var gap : reply.path(&quot;gaps&quot;)) {</span>
+<span class="pc bpc" id="L42" title="2 of 4 branches missed.">                if (!gap.path(&quot;passage&quot;).isIntegralNumber() || !gap.path(&quot;question&quot;).isString()) continue;</span>
+<span class="fc" id="L43">                int number = gap.path(&quot;passage&quot;).asInt();</span>
+<span class="fc" id="L44">                String question = gap.path(&quot;question&quot;).asString().strip();</span>
+<span class="pc bpc" id="L45" title="2 of 6 branches missed.">                if (number &gt; 0 &amp;&amp; number &lt;= passages.size() &amp;&amp; offered.contains(passages.get(number - 1))</span>
+<span class="pc bpc" id="L46" title="2 of 4 branches missed.">                        &amp;&amp; !question.isEmpty() &amp;&amp; question.length() &lt;= 800</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">                        &amp;&amp; design.clarifications().contains(new FunctionalDesign.Clarification(passages.get(number - 1), question))) return true;</span>
+<span class="fc" id="L48">            }</span>
+<span class="fc" id="L49">            return false;</span>
+<span class="nc" id="L50">        } catch (RuntimeException malformed) {</span>
+<span class="nc" id="L51">            return false;</span>
+        }
+    }
+
+    /** READY is durable retry authority; validate its complete bounded packet before planning it again. */
+    static List&lt;SourceSpan&gt; packet(AnalysisCheckpointSession.Question question, String original,
+            AnalysisLanguage language) {
+<span class="fc" id="L58">        String prompt = question.prompt();</span>
+<span class="pc bpc" id="L59" title="3 of 6 branches missed.">        if (original == null || prompt == null || !prompt.startsWith(&quot;functional_design_v1: &quot;)</span>
+<span class="pc bpc" id="L60" title="3 of 6 branches missed.">                || !question.nodes().isEmpty() || question.key() == null || !question.key().matches(&quot;F[a-f0-9]{63}&quot;)) return List.of();</span>
+<span class="fc" id="L61">        var expected = AnalysisCheckpointSession.evidenceQuestion(&quot;FUNCTIONAL_DESIGN&quot;, question.provider(), List.of(), prompt);</span>
+<span class="pc bpc" id="L62" title="2 of 4 branches missed.">        if (!expected.key().equals(question.key()) || !expected.inputHash().equals(question.inputHash())) return List.of();</span>
+<span class="fc" id="L63">        int boundary = prompt.indexOf(&quot;\nINPUT\n&quot;);</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        if (boundary &lt; 0) return List.of();</span>
+        try {
+<span class="fc" id="L66">            var input = JSON.readTree(prompt.substring(boundary + 7));</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">            var locale = language == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH;</span>
+<span class="pc bpc" id="L68" title="2 of 4 branches missed.">            if (!input.isObject() || !input.path(&quot;sourceSha256&quot;).isString()</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">                    || !StableIdentityHash.sha256(original).equals(input.path(&quot;sourceSha256&quot;).asString())</span>
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">                    || !input.path(&quot;language&quot;).isString() || !locale.getLanguage().equals(input.path(&quot;language&quot;).asString())</span>
+<span class="pc bpc" id="L71" title="3 of 6 branches missed.">                    || !input.path(&quot;passages&quot;).isObject() || input.path(&quot;passages&quot;).isEmpty() || input.path(&quot;passages&quot;).size() &gt; 6) return List.of();</span>
+<span class="fc" id="L72">            var passages = FunctionalDesign.passages(original, locale);</span>
+<span class="fc" id="L73">            var offered = new java.util.TreeMap&lt;Integer, SourceSpan&gt;();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (var entry : input.path(&quot;passages&quot;).properties()) {</span>
+<span class="pc bpc" id="L75" title="2 of 4 branches missed.">                if (!entry.getKey().matches(&quot;[1-9][0-9]{0,4}&quot;) || !entry.getValue().isString()) return List.of();</span>
+<span class="fc" id="L76">                int number = Integer.parseInt(entry.getKey());</span>
+<span class="pc bpc" id="L77" title="2 of 4 branches missed.">                if (number &gt; passages.size() || !passages.get(number - 1).exactText().equals(entry.getValue().asString())) return List.of();</span>
+<span class="fc" id="L78">                offered.put(number, passages.get(number - 1));</span>
+<span class="fc" id="L79">            }</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">            return offered.lastKey() - offered.firstKey() + 1 == offered.size() ? List.copyOf(offered.values()) : List.of();</span>
+<span class="nc" id="L81">        } catch (RuntimeException malformed) { return List.of(); }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

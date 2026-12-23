@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "shard": "scenario",
+  "commit": "3dea2a9b30e76cdde7dc72cb99fd29ea3515c0e9",
+  "sourceTree": "5ba03ab048fb8a9c53fc924d393c57c65d0282c3",
+  "buildId": "51414232082.1.scenario",
+  "reports": [
+    {
+      "path": "tests/surefire-reports/TEST-com.taxonomy.ScenarioArchitectureAcceptanceTest.xml",
+      "className": "com.taxonomy.ScenarioArchitectureAcceptanceTest",
+      "sha256": "fe763f83629438717f462376caf81a34ddd957ee6a9a2eede8bde46ed976d2d1",
+      "tests": 2,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "failureElements": []
+    }
+  ],
+  "coverage": {
+    "path": "coverage.exec",
+    "sha256": "a696fca5821c24a7d916fafdcd51097a63165069218e28623be479387452aa69"
+  },
+  "timing": {
+    "durationSeconds": 1922.158,
+    "suites": [
+      {
+        "className": "com.taxonomy.ScenarioArchitectureAcceptanceTest",
+        "durationSeconds": 1922.158
+      }
+    ]
+  }
+}

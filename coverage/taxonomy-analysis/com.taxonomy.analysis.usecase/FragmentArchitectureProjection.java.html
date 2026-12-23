@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FragmentArchitectureProjection.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">FragmentArchitectureProjection.java</span></div><h1>FragmentArchitectureProjection.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.*;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Role;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
+import java.util.*;
+
+/** Project local options only. Never infer a connector from co-occurrence or a requirement score. */
+final class FragmentArchitectureProjection {
+    private FragmentArchitectureProjection() { }
+
+<span class="fc" id="L13">    private record Option(ArchitectureFragmentMatch fragment, Role role, TaxonomyNodeDto node) {</span>
+<span class="fc" id="L14">        String code() { return node.getCode(); }</span>
+<span class="fc" id="L15">        String root() { return node.getTaxonomyRoot(); }</span>
+        FragmentProposal lineage(Option target, Hypothesis hypothesis) {
+<span class="fc" id="L17">            return new FragmentProposal(fragment.id(), fragment.version(), role.id(), role.evidence(),</span>
+<span class="fc bfc" id="L18" title="All 4 branches covered.">                    target == null ? null : target.role.id(), target == null ? null : target.role.evidence(), hypothesis);</span>
+        }
+    }
+
+<span class="fc" id="L22">    private record Arc(String source, String type, String target) { }</span>
+
+    // AnalyzeRequirementCommand checks the original text, exact spans, revision and admitted cohort.
+    // CandidateCohort also rejects any prepared relationship vetoed by this project.
+    static void append(AnalyzeRequirementCommand command, Map&lt;String, TaxonomyNodeDto&gt; index,
+                       Set&lt;String&gt; navigation, Map&lt;String, String&gt; uuids, List&lt;RequirementElementView&gt; elements,
+                       List&lt;RequirementRelationshipView&gt; relationships, Set&lt;String&gt; notes) {
+<span class="fc" id="L29">        var cohort = command.candidateCohort();</span>
+<span class="fc" id="L30">        var scope = command.analysisScope();</span>
+<span class="fc" id="L31">        var model = command.modelBinding();</span>
+<span class="pc bpc" id="L32" title="2 of 6 branches missed.">        if (!command.includeArchitectureView() || cohort == null || cohort.retrievalPlan() == null</span>
+<span class="fc bfc" id="L33" title="All 4 branches covered.">                || !scope.includesRelations() || !CandidateAnalysisAdmission.usesFragments(scope, model)</span>
+<span class="pc bpc" id="L34" title="2 of 4 branches missed.">                || !scope.equals(model.scope()) || model.state() != AnalysisModelBinding.State.RESOLVED</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                &amp;&amp; model.state() != AnalysisModelBinding.State.BRIEF_UNASSIGNED) return;</span>
+
+<span class="fc" id="L37">        int initialNodes = elements.size(), initialEdges = relationships.size();</span>
+<span class="fc" id="L38">        var present = new HashMap&lt;String, RequirementElementView&gt;();</span>
+<span class="fc" id="L39">        elements.forEach(e -&gt; present.put(e.getNodeCode(), e));</span>
+<span class="fc" id="L40">        var existing = new HashSet&lt;Arc&gt;();</span>
+<span class="fc" id="L41">        relationships.forEach(e -&gt; existing.add(new Arc(e.getSourceCode(), e.getRelationType(), e.getTargetCode())));</span>
+<span class="fc" id="L42">        var options = new LinkedHashMap&lt;String, Option&gt;();</span>
+<span class="fc" id="L43">        var chosen = new LinkedHashMap&lt;String, Option&gt;();</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        int capacity = command.maxArchitectureNodes() &gt; 0</span>
+<span class="fc" id="L45">                ? Math.max(0, command.maxArchitectureNodes() - initialNodes) : Integer.MAX_VALUE;</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        boolean de = command.analysisLanguage() == AnalysisLanguage.GERMAN;</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        for (var fragment : cohort.retrievalPlan().architectureFragments()) {</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            if (!fragment.supportsTechnicalProposals()</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">                    || fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED</span>
+<span class="pc bpc" id="L50" title="1 of 4 branches missed.">                    || fragment.roles().stream().anyMatch(r -&gt; r.required()</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">                            &amp;&amp; r.finding() != ArchitectureFragmentMatch.Finding.PRESENT)) continue;</span>
+<span class="fc" id="L52">            var local = new LinkedHashMap&lt;String, Option&gt;();</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            for (var pin : fragment.candidates()) {</span>
+<span class="fc" id="L54">                var node = index.get(pin.code());</span>
+<span class="pc bpc" id="L55" title="1 of 6 branches missed.">                if (node == null || navigation.contains(pin.code()) || !&quot;approved&quot;.equals(pin.catalogueState())</span>
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">                        || !pin.uuid().equalsIgnoreCase(uuids.get(pin.code())) || node.getTaxonomyRoot() == null</span>
+<span class="pc bpc" id="L57" title="1 of 4 branches missed.">                        || !scope.selects(node.getTaxonomyRoot()) || !model.rootCodes().contains(node.getTaxonomyRoot())) continue;</span>
+<span class="fc" id="L58">                var retained = present.get(pin.code());</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">                if (retained != null &amp;&amp; (!node.getTaxonomyRoot().equals(retained.getTaxonomySheet())</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                        || retained.claimedCatalogueUuid() != null</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">                        &amp;&amp; !pin.uuid().equalsIgnoreCase(retained.claimedCatalogueUuid()))) continue;</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                fragment.roles().stream().filter(r -&gt; r.id().equals(pin.role())</span>
+<span class="pc bpc" id="L63" title="2 of 4 branches missed.">                        &amp;&amp; r.finding() == ArchitectureFragmentMatch.Finding.PRESENT &amp;&amp; r.evidence() != null)</span>
+<span class="fc" id="L64">                        .findFirst().ifPresent(r -&gt; local.putIfAbsent(pin.code(), new Option(fragment, r, node)));</span>
+<span class="fc" id="L65">            }</span>
+<span class="fc" id="L66">            local.forEach((code, option) -&gt; {</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                if (!present.containsKey(code)) options.putIfAbsent(code, option);</span>
+<span class="fc" id="L68">            });</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (cohort.preparedFocus() == null) continue;</span>
+            // Spend the remaining node budget on complete pairs first. Both roles must belong
+            // to this same suggested fragment, even when other fragments share a node.
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            for (var h : cohort.preparedFocus().hypotheses()) {</span>
+<span class="fc" id="L73">                var source = local.get(h.sourceCode());</span>
+<span class="fc" id="L74">                var target = local.get(h.targetCode());</span>
+<span class="fc" id="L75">                var arc = new Arc(h.sourceCode(), h.relationType(), h.targetCode());</span>
+<span class="fc bfc" id="L76" title="All 6 branches covered.">                if (source == null || target == null || existing.contains(arc)</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                        || !permitted(h, source, target, model, uuids)) continue;</span>
+<span class="fc" id="L78">                List&lt;Option&gt; additions = List.of(source, target).stream()</span>
+<span class="pc bpc" id="L79" title="1 of 4 branches missed.">                        .filter(o -&gt; !present.containsKey(o.code()) &amp;&amp; !chosen.containsKey(o.code())).toList();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                if (additions.size() &gt; capacity - chosen.size()) continue;</span>
+<span class="fc" id="L81">                additions.forEach(o -&gt; chosen.put(o.code(), o));</span>
+<span class="fc" id="L82">                relationships.add(dependency(source, target, h, de));</span>
+<span class="fc" id="L83">                existing.add(arc);</span>
+<span class="fc" id="L84">            }</span>
+<span class="fc" id="L85">        }</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        for (var option : options.values()) {</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (chosen.size() == capacity) break;</span>
+<span class="fc" id="L88">            chosen.putIfAbsent(option.code(), option);</span>
+<span class="fc" id="L89">        }</span>
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">        if (chosen.size() &lt; options.size()) notes.add(de ? &quot;NODE_LIMIT: Weitere Bausteine stehen in der Vorschau.&quot;</span>
+<span class="fc" id="L91">                : &quot;NODE_LIMIT: Further options are available in the preview.&quot;);</span>
+<span class="fc" id="L92">        chosen.values().forEach(o -&gt; elements.add(element(o, de)));</span>
+<span class="pc bpc" id="L93" title="1 of 4 branches missed.">        if (initialNodes != elements.size() || initialEdges != relationships.size()) {</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            notes.add(de ? &quot;FRAGMENT_PROPOSALS: Bausteine und Abhängigkeiten sind unbestätigt. Voraussetzungen prüfen.&quot;</span>
+<span class="fc" id="L95">                    : &quot;FRAGMENT_PROPOSALS: Proposed components and dependencies are unconfirmed. Verify prerequisites.&quot;);</span>
+        }
+<span class="fc" id="L97">    }</span>
+
+    private static boolean permitted(Hypothesis h, Option source, Option target, AnalysisModelBinding model,
+                                     Map&lt;String, String&gt; uuids) {
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        return PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE.equals(h.modelFingerprint())</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                &amp;&amp; uuids.get(source.code()).equalsIgnoreCase(h.sourceUuid())</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">                &amp;&amp; uuids.get(target.code()).equalsIgnoreCase(h.targetUuid())</span>
+<span class="pc bpc" id="L104" title="4 of 8 branches missed.">                &amp;&amp; h.id() != null &amp;&amp; !h.id().isBlank() &amp;&amp; h.rationale() != null &amp;&amp; !h.rationale().isBlank()</span>
+<span class="pc bpc" id="L105" title="3 of 6 branches missed.">                &amp;&amp; !h.evidence().isEmpty() &amp;&amp; h.relationType() != null &amp;&amp; !source.code().equals(target.code())</span>
+                // usesFragments already excludes ADMBw. Apply the frozen C3 selection and
+                // exclusions directly, including on a cluster completion thread without a profile.
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                &amp;&amp; !model.excludedRelationTypes().contains(h.relationType())</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                &amp;&amp; CatalogueDefinition.standard().allows(source.root(), h.relationType(), target.root());</span>
+    }
+
+    private static RequirementElementView element(Option o, boolean de) {
+<span class="fc" id="L113">        var element = new RequirementElementView();</span>
+<span class="fc" id="L114">        element.setNodeCode(o.code());</span>
+<span class="pc bpc" id="L115" title="2 of 4 branches missed.">        element.setTitle(o.node.getNameEn() == null || o.node.getNameEn().isBlank() ? o.code() : o.node.getNameEn());</span>
+<span class="fc" id="L116">        element.setTaxonomySheet(o.root());</span>
+<span class="fc" id="L117">        element.setOrigin(NodeOrigin.FRAGMENT_PROPOSAL);</span>
+<span class="fc" id="L118">        element.setFragmentProposal(o.lineage(null, null));</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        element.setPresenceReason(de ? &quot;Unbewerteter Bausteinvorschlag zur Prüfung&quot; : &quot;Unscored component option for review&quot;);</span>
+<span class="fc" id="L120">        element.setIncludedBecause(RequirementElementView.boundedReason(element.getPresenceReason()</span>
+<span class="fc" id="L121">                + &quot; · &quot; + o.fragment.id() + &quot; / &quot; + o.role.id() + &quot; · “&quot; + o.role.evidence().exactText().strip() + &quot;”&quot;));</span>
+<span class="fc" id="L122">        return element;</span>
+    }
+
+    private static RequirementRelationshipView dependency(Option source, Option target, Hypothesis h, boolean de) {
+<span class="fc" id="L126">        var edge = new RequirementRelationshipView();</span>
+<span class="fc" id="L127">        edge.setSourceCode(source.code());</span>
+<span class="fc" id="L128">        edge.setTargetCode(target.code());</span>
+<span class="fc" id="L129">        edge.setRelationType(h.relationType());</span>
+<span class="fc" id="L130">        edge.setOrigin(RelationOrigin.FRAGMENT_PROPOSAL);</span>
+<span class="fc" id="L131">        edge.setFragmentProposal(source.lineage(target, h));</span>
+<span class="pc bpc" id="L132" title="1 of 4 branches missed.">        boolean translated = !de &amp;&amp; h.english() != null;</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        String rationale = translated ? h.english().rationale() : h.rationale();</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        var conditions = translated ? h.english().conditions() : h.conditions();</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        String review = de ? &quot;Vorgeschlagene Abhängigkeit prüfen&quot; : &quot;Review proposed dependency&quot;;</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">        if (!conditions.isEmpty()) review += &quot; · &quot; + String.join(&quot; · &quot;, conditions);</span>
+<span class="fc" id="L137">        edge.setPresenceReason(RequirementElementView.boundedReason(review));</span>
+<span class="fc" id="L138">        edge.setDerivationReason(RequirementElementView.boundedReason(rationale));</span>
+<span class="fc" id="L139">        edge.setIncludedBecause(RequirementElementView.boundedReason(review + &quot; · &quot; + rationale));</span>
+<span class="fc" id="L140">        return edge;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

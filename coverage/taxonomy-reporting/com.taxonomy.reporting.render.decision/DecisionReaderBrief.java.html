@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DecisionReaderBrief.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.decision</a> &gt; <span class="el_source">DecisionReaderBrief.java</span></div><h1>DecisionReaderBrief.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.decision;
+
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RelationOrigin;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
+import com.taxonomy.export.DiagramPresentation;
+import com.taxonomy.export.FunctionalDesignSections;
+import com.taxonomy.export.GeneratedDiagnosticText;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.reporting.render.document.RequirementEvidenceSection;
+import com.taxonomy.reporting.api.decision.DecisionReportOptions.Section;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.List;
+
+/** Shared reading order for the decision brief. Detailed profiles retain the complete evidence inventories. */
+final class DecisionReaderBrief {
+<span class="fc" id="L24">    record ParagraphGroup(String title, List&lt;String&gt; lines, List&lt;FunctionalDesignSections.Section&gt; subsections) {</span>
+<span class="fc" id="L25">        ParagraphGroup(String title, List&lt;String&gt; lines) { this(title, lines, List.of()); }</span>
+    }
+
+<span class="fc" id="L28">    private static final java.util.regex.Pattern SOURCE_QUESTION = java.util.regex.Pattern.compile(</span>
+            &quot;^(?:(?:Hinweis aus der Kandidatenprüfung|Candidate review warning): )?SOURCE_UNRESOLVED [A-Za-z0-9_-]+: (.+)$&quot;,
+            java.util.regex.Pattern.DOTALL);
+    private DecisionReaderBrief() {}
+
+<span class="fc" id="L33">    static String anchor(int index) { return &quot;brief_section_&quot; + (index + 1); }</span>
+
+    static Map&lt;String, String&gt; navigation(List&lt;ParagraphGroup&gt; groups) {
+<span class="fc" id="L36">        var entries = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        for (int i = 0; i &lt; groups.size(); i++) entries.put(anchor(i), groups.get(i).title());</span>
+<span class="fc" id="L38">        return entries;</span>
+    }
+
+    static List&lt;ParagraphGroup&gt; sections(DecisionRationaleReport report, DecisionReportLabels labels) {
+<span class="fc" id="L42">        boolean de = labels.german();</span>
+<span class="fc" id="L43">        var result = new ArrayList&lt;ParagraphGroup&gt;();</span>
+<span class="fc" id="L44">        var status = new LinkedHashSet&lt;&gt;(DecisionReportPresentation.scopeNotice(report));</span>
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">        if (report.executiveSummary() != null &amp;&amp; report.executiveSummary().conciseConclusion() != null)</span>
+<span class="fc" id="L46">            status.add(report.executiveSummary().conciseConclusion());</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        status.add(de ? &quot;Katalogwerte beschreiben die fachliche Relevanz eines Elements. Die Nachweise für die Erfüllung der Anforderung stehen gesondert.&quot;</span>
+<span class="fc" id="L48">                : &quot;Catalogue scores describe an element’s relevance. Evidence of requirement fulfilment is recorded separately.&quot;);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        var architecture = report.scope().options().includes(Section.ARCHITECTURE) ? report.architecture() : null;</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        var design = architecture == null ? null : architecture.functionalDesign();</span>
+<span class="fc" id="L51">        result.add(new ParagraphGroup(labels.executiveSummary(), List.copyOf(status),</span>
+<span class="pc bpc" id="L52" title="1 of 4 branches missed.">                design != null &amp;&amp; design.matches(report.requirement()) ? workflow(design, de) : List.of()));</span>
+
+<span class="fc" id="L54">        var register = report.requirementEvidence();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (register != null) {</span>
+<span class="fc" id="L56">            var duties = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L57">            var candidates = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            for (var duty : register.duties()) {</span>
+<span class="fc" id="L59">                String source = &quot;[&quot; + duty.span().start() + &quot;, &quot; + duty.span().end() + &quot;) “&quot; + duty.span().exactText() + &quot;”&quot;;</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                if (duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE) {</span>
+<span class="fc" id="L61">                    candidates.add(source);</span>
+<span class="fc" id="L62">                    continue;</span>
+                }
+<span class="pc bpc" id="L64" title="3 of 4 branches missed.">                String state = switch (duty.state()) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                    case OPEN -&gt; de ? &quot;Offen&quot; : &quot;Open&quot;;</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">                    case CONDITIONAL -&gt; de ? &quot;Bedingt&quot; : &quot;Conditional&quot;;</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">                    case CONFLICT -&gt; de ? &quot;Widersprüchlich&quot; : &quot;Conflicting&quot;;</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">                    case DESIGN_SUPPORTED -&gt; de ? &quot;Im Entwurf belegt&quot; : &quot;Supported in design&quot;;</span>
+                };
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                var fields = new ArrayList&lt;&gt;(List.of(state, de ? &quot;Modellinterpretation&quot; : &quot;Model interpretation&quot;, source));</span>
+<span class="pc bpc" id="L71" title="1 of 4 branches missed.">                if (!duty.actor().isEmpty()) fields.add((de ? &quot;Akteur: &quot; : &quot;Actor: &quot;) + duty.actor());</span>
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">                if (!duty.object().isEmpty()) fields.add((de ? &quot;Fachliches Objekt: &quot; : &quot;Business object: &quot;) + duty.object());</span>
+<span class="pc bpc" id="L73" title="1 of 4 branches missed.">                if (!duty.condition().isEmpty()) fields.add((de ? &quot;Bedingung: &quot; : &quot;Condition: &quot;) + duty.condition());</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                if (!duty.requiredEvidence().isEmpty())</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                    fields.add((de ? &quot;Vorgeschlagener Nachweis: &quot; : &quot;Proposed verification: &quot;) + duty.requiredEvidence());</span>
+<span class="fc" id="L76">                duties.add(String.join(&quot; · &quot;, fields));</span>
+<span class="fc" id="L77">            }</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            addGroup(result, de ? &quot;Anforderungen und Prüfkriterien&quot; : &quot;Duties and acceptance criteria&quot;, duties, de);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            addGroup(result, de ? &quot;Ungeprüfte Quellstellen&quot; : &quot;Unreviewed source passages&quot;, candidates, de);</span>
+        }
+
+<span class="fc" id="L82">        var contributions = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L83">        var questions = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L84">        var diagnostics = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L85">        var typedByCode = new LinkedHashMap&lt;String, List&lt;GeneratedDiagnosticText.ContributionText&gt;&gt;();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        for (var row : report.scope().decisionTree().rows()) {</span>
+<span class="fc" id="L87">            var finding = row.finding();</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            if (finding == null) continue;</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            if (!finding.contributions().isEmpty()) {</span>
+<span class="fc" id="L90">                typedByCode.put(row.code(), finding.contributions().stream().map(c -&gt;</span>
+<span class="fc" id="L91">                        new GeneratedDiagnosticText.ContributionText(c.text(), c.quote(), c.condition())).toList());</span>
+            }
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            for (var contribution : finding.contributions()) {</span>
+<span class="fc" id="L94">                String condition = contribution.condition();</span>
+<span class="fc" id="L95">                contributions.add(row.code() + &quot; · &quot; + row.title() + &quot; · &quot; + contribution.text()</span>
+<span class="pc bpc" id="L96" title="2 of 6 branches missed.">                        + (condition == null || condition.isBlank() ? &quot;&quot; : (de ? &quot; · Bedingung: &quot; : &quot; · Condition: &quot;) + condition)</span>
+<span class="fc" id="L97">                        + GeneratedDiagnosticText.sourceReference(report.requirement(), contribution.quote(), de));</span>
+<span class="fc" id="L98">            }</span>
+<span class="fc" id="L99">            addQuestion(questions, finding.question());</span>
+<span class="pc" id="L100">            finding.openRelationships().forEach(open -&gt; addQuestion(questions, open.question()));</span>
+<span class="fc" id="L101">        }</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (register != null) register.witnesses().forEach(witness -&gt; addQuestion(questions, witness.question()));</span>
+<span class="fc" id="L103">        report.nodeAssessments().forEach((code, claims) -&gt; {</span>
+            // The report service already selects these claims. Historical reports may lack a tree index.
+<span class="fc bfc" id="L105" title="All 2 branches covered.">            for (var claim : claims) {</span>
+<span class="fc" id="L106">                addQuestion(questions, claim.question());</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                if (claim.evidenceStatus() != EvidenceStatus.SUPPORTED) continue;</span>
+<span class="fc" id="L108">                contributions.add(code + &quot; · &quot; + RequirementEvidenceSection.label(claim.contributionType(), de)</span>
+<span class="fc" id="L109">                        + &quot; · &quot; + RequirementEvidenceSection.label(claim.necessity(), de)</span>
+<span class="fc" id="L110">                        + &quot; · &quot; + claim.rationale()</span>
+<span class="pc bpc" id="L111" title="1 of 4 branches missed.">                        + (claim.condition().isBlank() ? &quot;&quot; : (de ? &quot; · Bedingung: &quot; : &quot; · Condition: &quot;) + claim.condition())</span>
+<span class="fc" id="L112">                        + GeneratedDiagnosticText.sourceReference(report.requirement(), claim.requirementQuote(), de));</span>
+<span class="fc" id="L113">            }</span>
+<span class="fc" id="L114">        });</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        addGroup(result, de ? &quot;Vorgeschlagene Katalogbeiträge&quot; : &quot;Proposed catalogue contributions&quot;, contributions, de);</span>
+
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (architecture != null) {</span>
+<span class="fc" id="L118">            var elements = new LinkedHashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">            architecture.elements().stream().filter(element -&gt; !element.container())</span>
+<span class="fc" id="L120">                    .forEach(element -&gt; {</span>
+<span class="fc" id="L121">                        String line = element.id() + &quot; · &quot; + element.title();</span>
+<span class="fc" id="L122">                        String reason = architecture.nodeReasons().get(element.id());</span>
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">                        if (reason != null &amp;&amp; !reason.isBlank())</span>
+<span class="fc" id="L124">                            line += &quot; · &quot; + GeneratedDiagnosticText.nodeReason(reason, report.requirement(),</span>
+<span class="fc" id="L125">                                    typedByCode.getOrDefault(element.id(), List.of()), de);</span>
+<span class="fc" id="L126">                        var origin = element.catalogueOrigin();</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                        if (origin != null)</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">                            line += &quot; · &quot; + (de ? &quot;Katalogquelle: &quot; : &quot;Catalogue source: &quot;)</span>
+<span class="fc" id="L129">                                    + java.util.stream.Stream.of(origin.source(), origin.reference(), origin.edition())</span>
+<span class="fc" id="L130">                                            .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(&quot; · &quot;));</span>
+<span class="fc" id="L131">                        elements.add(line);</span>
+<span class="fc" id="L132">                    });</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            addGroup(result, de ? &quot;Elemente des Architekturentwurfs&quot; : &quot;Elements in the architecture design&quot;, elements, de);</span>
+<span class="fc" id="L134">            architecture.unresolvedGaps().forEach(gap -&gt; {</span>
+<span class="fc" id="L135">                String technical = GeneratedDiagnosticText.technicalReviewNote(gap, de);</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">                if (technical != null) diagnostics.add(technical);</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">                else if (gap.contains(&quot;?&quot;)) addQuestion(questions, GeneratedDiagnosticText.display(gap, de));</span>
+<span class="fc" id="L138">                else diagnostics.add(GeneratedDiagnosticText.display(gap, de));</span>
+<span class="fc" id="L139">            });</span>
+<span class="fc" id="L140">            var proposals = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">            if (architecture.diagram() != null) {</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">                for (var edge : architecture.diagram().edges()) {</span>
+<span class="fc bfc" id="L143" title="All 4 branches covered.">                    if (edge.metadata() != null &amp;&amp; edge.metadata().origin() == RelationOrigin.FRAGMENT_PROPOSAL) {</span>
+<span class="fc" id="L144">                        proposals.put(edge.id(), &quot; · &quot; + DiagramPresentation.briefRelationshipStatus(edge.metadata(), de));</span>
+                    }
+<span class="fc" id="L146">                }</span>
+            }
+<span class="fc" id="L148">            var relations = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L149">            architecture.relations().forEach(relation -&gt; relations.add(relation.sourceId() + &quot; → &quot;</span>
+<span class="fc" id="L150">                    + relation.type() + &quot; → &quot; + relation.targetId() + proposals.getOrDefault(relation.id(), &quot;&quot;)));</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">            addGroup(result, de ? &quot;Gerichtete Beziehungen&quot; : &quot;Directed relationships&quot;, relations, de);</span>
+        }
+<span class="fc" id="L153">        var modelFailures = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L154">        questions.removeIf(question -&gt; {</span>
+<span class="fc" id="L155">            String technical = GeneratedDiagnosticText.technicalReviewNote(question, de);</span>
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">            if (technical == null) return false;</span>
+<span class="nc" id="L157">            modelFailures.add(technical);</span>
+<span class="nc" id="L158">            return true;</span>
+        });
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        addGroup(result, de ? &quot;Offene Fragen&quot; : &quot;Open questions&quot;, questions, de);</span>
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">        if (report.scope().options().showResponsibilities()) {</span>
+<span class="nc" id="L162">            var assignments = new LinkedHashSet&lt;String&gt;();</span>
+<span class="nc" id="L163">            report.scope().decisionTree().responsibilitiesByCode().forEach((code, assignment) -&gt;</span>
+<span class="nc" id="L164">                    assignments.add(code + &quot; · &quot; + assignment.name() + &quot; (&quot; + assignment.unitId() + &quot;)&quot;));</span>
+<span class="nc bnc" id="L165" title="All 2 branches missed.">            if (assignments.isEmpty()) assignments.add(labels.noResponsibilities());</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            addGroup(result, de ? &quot;Zuständigkeiten&quot; : &quot;Responsibilities&quot;, assignments, de);</span>
+        }
+<span class="fc" id="L168">        var warnings = new LinkedHashSet&lt;&gt;(modelFailures);</span>
+<span class="fc" id="L169">        warnings.addAll(report.warnings());</span>
+<span class="fc" id="L170">        warnings.addAll(diagnostics);</span>
+<span class="fc" id="L171">        var review = report.scope().decisionTree().candidateReview();</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">        if (review != null) {</span>
+            // Diagnostics may repeat the same model question in several technical search batches.
+            // Keep the readable question here and retain the original protocol in the full report.
+<span class="nc" id="L175">            warnings.removeAll(review.diagnostics(de));</span>
+<span class="nc bnc" id="L176" title="All 4 branches missed.">            if (!review.diagnostics(de).isEmpty()) warnings.add(de</span>
+<span class="nc" id="L177">                    ? &quot;Die Kandidatenprüfung enthält offene Prüfaufträge. Die Suchdiagnostik steht im vollständigen Bericht.&quot;</span>
+<span class="nc" id="L178">                    : &quot;The candidate review has outstanding checks. The full report includes its search diagnostics.&quot;);</span>
+        }
+<span class="fc bfc" id="L180" title="All 2 branches covered.">        addGroup(result, de ? &quot;Prüfhinweise&quot; : &quot;Review notes&quot;, warnings, de);</span>
+<span class="fc" id="L181">        var provenance = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L182">        var meta = report.metadata();</span>
+<span class="fc" id="L183">        provenance.add(labels.generatedAt() + &quot;: &quot; + meta.generatedAt() + &quot; · &quot; + labels.generatedBy() + &quot;: &quot; + meta.generatedBy());</span>
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        if (meta.analysisSnapshotId() != null) provenance.add(labels.analysisSnapshot() + &quot;: &quot; + meta.analysisSnapshotId());</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        if (architecture != null) provenance.add(labels.graphDigest() + &quot;: &quot; + architecture.evidence().graphSha256());</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        if (meta.requirementVersionNumber() != null) provenance.add(labels.requirementVersion() + &quot;: &quot; + meta.requirementVersionNumber());</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">        if (meta.analysisModel() != null) provenance.add(labels.analysisModel() + &quot;: &quot; + labels.modelName(meta.analysisModel()));</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">        if (meta.taxonomyBuildCommit() != null) provenance.add(labels.buildCommit() + &quot;: &quot; + meta.taxonomyBuildCommit());</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        provenance.add(de ? &quot;Das Exportprofil „Vollständig“ enthält die detaillierten Entscheidungen und Nachweise. JSON enthält die maschinenlesbaren Daten der Auswahl.&quot;</span>
+<span class="fc" id="L190">                : &quot;The Full export profile contains the detailed decisions and evidence. JSON contains the machine-readable data for the selection.&quot;);</span>
+<span class="fc" id="L191">        result.add(new ParagraphGroup(labels.reportProvenance(), provenance));</span>
+<span class="fc" id="L192">        return List.copyOf(result);</span>
+    }
+
+    /** One saved transfer per source passage keeps a multi-step chain from crowding out other workflows. */
+    private static List&lt;FunctionalDesignSections.Section&gt; workflow(FunctionalDesign design, boolean de) {
+<span class="fc" id="L197">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">        String status = design.status() == FunctionalDesign.Status.PARTIAL</span>
+<span class="pc bpc" id="L199" title="2 of 4 branches missed.">                ? (de ? &quot;Teilentwurf&quot; : &quot;Partial design&quot;) : (de ? &quot;Entwurf zur Prüfung&quot; : &quot;Proposed design&quot;);</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">        lines.add(status + (de ? &quot; · Fachschritte: &quot; : &quot; · Functional steps: &quot;) + design.steps().size()</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">                + (de ? &quot; · Fachliche Übergaben: &quot; : &quot; · Functional handoffs: &quot;) + design.transfers().size()</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">                + (de ? &quot; · Offene Punkte: &quot; : &quot; · Outstanding issues: &quot;) + (design.gaps().size() + design.unassessedSources().size()));</span>
+<span class="fc" id="L203">        var roles = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L204" title="All 4 branches covered.">        for (var step : design.steps()) roles.put(step.id(), step.role().isBlank() ? step.actor() : step.role());</span>
+<span class="fc" id="L205">        var examples = new LinkedHashMap&lt;SourceSpan, FunctionalDesign.Transfer&gt;();</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        for (var transfer : design.transfers()) examples.putIfAbsent(transfer.source(), transfer);</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        for (var transfer : examples.values().stream().limit(5).toList()) {</span>
+<span class="fc" id="L208">            String from = roles.get(transfer.fromStep()), to = roles.get(transfer.toStep());</span>
+<span class="fc" id="L209">            lines.add(transfer.fromStep() + &quot; → &quot; + transfer.toStep()</span>
+<span class="pc bpc" id="L210" title="3 of 6 branches missed.">                    + (from.isBlank() || to.isBlank() ? &quot;&quot; : &quot; · &quot; + from + (from.equals(to) ? &quot;&quot; : &quot; → &quot; + to))</span>
+<span class="fc" id="L211">                    + &quot; · &quot; + transfer.state()</span>
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">                    + (de ? &quot; · Quelle [&quot; : &quot; · Source [&quot;) + transfer.source().start() + &quot;, &quot; + transfer.source().end() + &quot;)&quot;);</span>
+<span class="fc" id="L213">        }</span>
+<span class="fc" id="L214">        int remaining = design.transfers().size() - Math.min(5, examples.size());</span>
+<span class="pc bpc" id="L215" title="3 of 4 branches missed.">        if (remaining &gt; 0) lines.add((de ? &quot;Weitere Übergaben im Vollbericht: &quot; : &quot;Further handoffs in the full report: &quot;) + remaining);</span>
+<span class="fc" id="L216">        var issues = new ArrayList&lt;&gt;(design.gaps());</span>
+<span class="pc bpc" id="L217" title="1 of 4 branches missed.">        for (var source : design.unassessedSources()) issues.add((de ? &quot;Ungeprüfte Quellstelle&quot; : &quot;Unassessed source&quot;)</span>
+<span class="fc" id="L218">                + &quot; [&quot; + source.start() + &quot;, &quot; + source.end() + &quot;)&quot;);</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        var workflow = new FunctionalDesignSections.Section(de ? &quot;Fachlicher Ablauf&quot; : &quot;Functional workflow&quot;, lines);</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">        if (issues.isEmpty()) return List.of(workflow);</span>
+<span class="fc" id="L221">        var selected = new ArrayList&lt;&gt;(issues.stream().limit(5).toList());</span>
+<span class="pc bpc" id="L222" title="3 of 4 branches missed.">        if (issues.size() &gt; 5) selected.add((de ? &quot;Weitere offene Punkte im Vollbericht: &quot; : &quot;Further issues in the full report: &quot;) + (issues.size() - 5));</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">        return List.of(workflow, new FunctionalDesignSections.Section(de ? &quot;Offene Punkte im Fachentwurf&quot; : &quot;Open design questions&quot;, selected));</span>
+    }
+
+    private static void addQuestion(LinkedHashSet&lt;String&gt; questions, String question) {
+<span class="fc bfc" id="L227" title="All 4 branches covered.">        if (question == null || question.isBlank()) return;</span>
+        // The same pending question may occur as a finding and as two generated search diagnostics.
+<span class="fc" id="L229">        var generated = SOURCE_QUESTION.matcher(question.strip());</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">        questions.add(generated.matches() ? generated.group(1).strip() : question.strip());</span>
+<span class="fc" id="L231">    }</span>
+
+    private static void addGroup(List&lt;ParagraphGroup&gt; groups, String title, Collection&lt;String&gt; values, boolean de) {
+<span class="fc bfc" id="L234" title="All 2 branches covered.">        if (values.isEmpty()) return;</span>
+<span class="fc" id="L235">        var lines = new ArrayList&lt;&gt;(values.stream().limit(5).toList());</span>
+<span class="pc bpc" id="L236" title="1 of 4 branches missed.">        if (values.size() &gt; lines.size()) lines.add((de ? &quot;%d weitere im vollständigen Bericht.&quot; : &quot;%d more in the full report.&quot;).formatted(values.size() - lines.size()));</span>
+<span class="fc" id="L237">        groups.add(new ParagraphGroup(title, lines));</span>
+<span class="fc" id="L238">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

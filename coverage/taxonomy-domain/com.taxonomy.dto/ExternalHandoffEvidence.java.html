@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ExternalHandoffEvidence.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">ExternalHandoffEvidence.java</span></div><h1>ExternalHandoffEvidence.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.dto.RelationSearchModel.Contribution;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RelationSearchModel.Edge;
+import com.taxonomy.dto.RelationSearchModel.Handoff;
+import com.taxonomy.dto.RelationSearchModel.SourceAssessment;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/** A proposed delivery to a quoted external recipient, separate from any catalogue edge or runtime receipt. */
+public record ExternalHandoffEvidence(Contribution predecessor, Contribution proposal,
+                                      @JsonInclude(JsonInclude.Include.NON_NULL) Review review) {
+<span class="fc" id="L19">    public enum State { OPEN, REJECTED, VERIFIED_DESIGN }</span>
+
+    public record Review(State decision, String recipientQuote, String rationale, String reviewedProposalId) {
+<span class="fc" id="L22">        public Review {</span>
+<span class="fc" id="L23">            Objects.requireNonNull(decision);</span>
+<span class="fc" id="L24">            Objects.requireNonNull(recipientQuote);</span>
+<span class="fc" id="L25">            Objects.requireNonNull(reviewedProposalId);</span>
+<span class="pc bpc" id="L26" title="2 of 6 branches missed.">            if (rationale == null || rationale.isBlank()</span>
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">                    || decision == State.VERIFIED_DESIGN &amp;&amp; recipientQuote.isBlank())</span>
+<span class="nc" id="L28">                throw new IllegalArgumentException(&quot;A delivery design review must explain its decision and identify its recipient&quot;);</span>
+<span class="fc" id="L29">        }</span>
+    }
+
+<span class="fc" id="L32">    public record View(State state, String sourceId, String predecessorSourceId, String predecessorTargetId,</span>
+                       String goalQuote, String actorQuote, String objectQuote, String inputState, String outputState,
+                       String condition, String requirementQuote, String recipientQuote, String rationale) { }
+
+<span class="fc" id="L36">    public ExternalHandoffEvidence {</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">        if (!continues(predecessor, proposal)) throw new IllegalArgumentException(&quot;Unrelated external handoff&quot;);</span>
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        if (review != null &amp;&amp; !review.reviewedProposalId().equals(proposalId(predecessor, proposal)))</span>
+<span class="fc" id="L39">            throw new IllegalArgumentException(&quot;Review belongs to a different external delivery design&quot;);</span>
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">        if (review != null &amp;&amp; !review.recipientQuote().isEmpty()</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">                &amp;&amp; !quotedRecipient(proposal.handoff().goalQuote(), review.recipientQuote()))</span>
+<span class="fc" id="L42">            throw new IllegalArgumentException(&quot;The external recipient must be quoted in the requested outcome&quot;);</span>
+<span class="fc" id="L43">    }</span>
+
+    public ExternalHandoffEvidence reviewed(State decision, String recipientQuote, String rationale) {
+<span class="fc" id="L46">        return new ExternalHandoffEvidence(predecessor, proposal,</span>
+<span class="fc" id="L47">                new Review(decision, recipientQuote, rationale, proposalId(predecessor, proposal)));</span>
+    }
+
+    /** Bind the independent result to the two original proposals, both catalogue contexts and their exact guards. */
+    private static String proposalId(Contribution predecessor, Contribution proposal) {
+<span class="fc" id="L52">        var canonical = new StringBuilder(&quot;external-end-design-v1&quot;);</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        for (var part : List.of(predecessor, proposal)) {</span>
+<span class="fc" id="L54">            var node = part.source();</span>
+<span class="fc" id="L55">            var h = part.handoff();</span>
+<span class="fc" id="L56">            var branch = h.branch();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">            for (Object field : new Object[]{node.id(), node.root(), node.name(), node.description(), node.container(),</span>
+<span class="fc" id="L58">                    node.assessedSourceDescription(), part.text(), part.quote(), part.condition(), part.gapPredecessorKey(),</span>
+<span class="fc" id="L59">                    h.goalQuote(), h.actorQuote(), h.objectQuote(), h.inputState(), h.outputState(), h.peerId(), h.type(),</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                    h.direction(), h.transfer(), h.position(), branch == null ? null : branch.propositionQuote(),</span>
+<span class="fc bfc" id="L61" title="All 4 branches covered.">                    branch == null ? null : branch.holds(), branch == null ? null : branch.conditionQuote()}) {</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                if (field == null) canonical.append(&quot;-1:&quot;);</span>
+                else {
+<span class="fc" id="L64">                    String value = field.toString();</span>
+<span class="fc" id="L65">                    canonical.append(value.length()).append(':').append(value);</span>
+                }
+            }
+<span class="fc" id="L68">        }</span>
+<span class="fc" id="L69">        return com.taxonomy.identity.StableIdentityHash.sha256(canonical.toString());</span>
+    }
+
+    private static boolean quotedRecipient(String goal, String quote) {
+<span class="fc" id="L73">        int start = goal.indexOf(quote);</span>
+<span class="pc bpc" id="L74" title="2 of 6 branches missed.">        if (start &lt; 0 || quote.isBlank() || goal.indexOf(quote, start + 1) &gt;= 0) return false;</span>
+<span class="fc" id="L75">        int end = start + quote.length();</span>
+<span class="pc bpc" id="L76" title="4 of 6 branches missed.">        return (start == 0 || !Character.isLetterOrDigit(goal.codePointBefore(start)) || !Character.isLetterOrDigit(quote.codePointAt(0)))</span>
+<span class="pc bpc" id="L77" title="2 of 4 branches missed.">                &amp;&amp; (end == goal.length() || !Character.isLetterOrDigit(goal.codePointAt(end))</span>
+<span class="pc bnc" id="L78" title="All 2 branches missed.">                        || !Character.isLetterOrDigit(quote.codePointBefore(quote.length())));</span>
+    }
+
+    public static boolean continues(Contribution predecessor, Contribution proposal) {
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        var before = predecessor == null ? null : predecessor.handoff();</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        var end = proposal == null ? null : proposal.handoff();</span>
+<span class="pc bpc" id="L84" title="4 of 8 branches missed.">        if (before == null || end == null || predecessor.source().container() || proposal.source().container()</span>
+<span class="pc bpc" id="L85" title="2 of 4 branches missed.">                || before.peerId().isEmpty() || before.position() == Handoff.Position.END</span>
+<span class="pc bpc" id="L86" title="1 of 4 branches missed.">                || !end.peerId().isEmpty() || end.position() != Handoff.Position.END) return false;</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        String reached = before.transfer() == Direction.OUTGOING ? before.peerId() : predecessor.source().id();</span>
+<span class="pc bpc" id="L88" title="1 of 4 branches missed.">        return reached.equals(proposal.source().id()) &amp;&amp; before.outputState().equals(end.inputState())</span>
+<span class="pc bpc" id="L89" title="1 of 4 branches missed.">                &amp;&amp; before.goalQuote().equals(end.goalQuote()) &amp;&amp; before.actorQuote().equals(end.actorQuote())</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                &amp;&amp; before.objectQuote().equals(end.objectQuote())</span>
+<span class="fc bfc" id="L91" title="All 4 branches covered.">                &amp;&amp; predecessor.condition().equals(proposal.condition()) &amp;&amp; Objects.equals(before.branch(), end.branch());</span>
+    }
+
+    public boolean groundedIn(String original) {
+<span class="fc" id="L95">        var handoff = proposal.handoff();</span>
+<span class="pc bpc" id="L96" title="2 of 4 branches missed.">        return predecessor.handoff().groundedIn(original) &amp;&amp; handoff.groundedIn(original)</span>
+<span class="pc bpc" id="L97" title="2 of 4 branches missed.">                &amp;&amp; original.contains(predecessor.quote()) &amp;&amp; original.contains(proposal.quote())</span>
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">                &amp;&amp; (proposal.condition().isEmpty() || original.contains(proposal.condition()));</span>
+    }
+
+    static List&lt;View&gt; project(List&lt;SourceAssessment&gt; sources, List&lt;Edge&gt; edges, Set&lt;String&gt; included) {
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (sources.stream().allMatch(s -&gt; s.externalHandoffs().isEmpty())) return List.of();</span>
+<span class="fc" id="L103">        var checked = new HashMap&lt;Contribution, List&lt;Edge&gt;&gt;();</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        for (Edge edge : edges) {</span>
+<span class="fc bfc" id="L105" title="All 6 branches covered.">            if (&quot;ASSIGNED_TO&quot;.equals(edge.type()) || !(edge.unconditionalHandoff() || edge.requiredConditionalHandoff())) continue;</span>
+<span class="fc" id="L106">            checked.computeIfAbsent(edge.contribution(), unused -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+<span class="fc" id="L107">        }</span>
+<span class="fc" id="L108">        var result = new ArrayList&lt;View&gt;();</span>
+<span class="fc" id="L109">        var seen = new HashSet&lt;ExternalHandoffEvidence&gt;();</span>
+<span class="fc bfc" id="L110" title="All 4 branches covered.">        for (var source : sources) for (var entry : source.externalHandoffs()) {</span>
+<span class="pc bpc" id="L111" title="2 of 4 branches missed.">            if (!source.node().equals(entry.proposal().source()) || !seen.add(entry)) continue;</span>
+<span class="fc" id="L112">            var before = entry.predecessor();</span>
+<span class="fc" id="L113">            var proposal = entry.proposal();</span>
+<span class="fc" id="L114">            var h = proposal.handoff();</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">            var from = before.handoff().direction() == Direction.OUTGOING ? before.source().id() : before.handoff().peerId();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            var to = before.handoff().direction() == Direction.OUTGOING ? before.handoff().peerId() : before.source().id();</span>
+<span class="pc bpc" id="L117" title="2 of 8 branches missed.">            if (included != null &amp;&amp; !(included.contains(from) &amp;&amp; included.contains(to) &amp;&amp; included.contains(source.node().id()))) continue;</span>
+<span class="fc" id="L118">            Review review = entry.review();</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">            State state = review == null ? State.OPEN : review.decision();</span>
+<span class="fc bfc" id="L120" title="All 4 branches covered.">            if (state == State.VERIFIED_DESIGN &amp;&amp; checked.getOrDefault(before, List.of()).stream().noneMatch(edge -&gt;</span>
+<span class="pc bpc" id="L121" title="2 of 4 branches missed.">                    (before.handoff().transfer() == Direction.OUTGOING ? edge.target() : before.source()).equals(proposal.source())</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">                            &amp;&amp; (edge.evidence().condition().isEmpty() || edge.evidence().condition().equals(proposal.condition()))</span>
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">                            &amp;&amp; (proposal.condition().isEmpty() || h.branch() != null))) state = State.OPEN;</span>
+<span class="fc" id="L124">            result.add(new View(state, source.node().id(), from, to, h.goalQuote(), h.actorQuote(), h.objectQuote(),</span>
+<span class="fc" id="L125">                    h.inputState(), h.outputState(), proposal.condition(), proposal.quote(),</span>
+<span class="fc bfc" id="L126" title="All 4 branches covered.">                    review == null ? &quot;&quot; : review.recipientQuote(), review == null ? &quot;&quot; : review.rationale()));</span>
+<span class="fc" id="L127">        }</span>
+<span class="fc" id="L128">        return List.copyOf(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

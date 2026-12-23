@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReformulationReportLabels.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export.reformulation</a> &gt; <span class="el_source">ReformulationReportLabels.java</span></div><h1>ReformulationReportLabels.java</h1><pre class="source lang-java linenums">package com.taxonomy.export.reformulation;
+
+import com.taxonomy.export.GeneratedDiagnosticText;
+import com.taxonomy.reformulation.DecisionAnswer;
+import com.taxonomy.reformulation.DecisionQuestion;
+import com.taxonomy.reformulation.Statement;
+import com.taxonomy.reformulation.ValidationReport;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Reader-facing labels for frozen evidence. Authored statements and unrecognized findings stay verbatim. */
+public final class ReformulationReportLabels {
+    private ReformulationReportLabels() {}
+
+    /** Show the saved human answer beside its question; superseded decisions remain in the audit history. */
+    public static Map&lt;String, List&lt;String&gt;&gt; humanAnswers(List&lt;DecisionAnswer&gt; active, boolean de) {
+<span class="fc" id="L20">        var byQuestion = new LinkedHashMap&lt;String, List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        for (var answer : active) {</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">            if (answer.state() != DecisionQuestion.State.ANSWERED) continue;</span>
+<span class="fc" id="L23">            var values = new ArrayList&lt;&gt;(answer.values());</span>
+<span class="pc bpc" id="L24" title="3 of 6 branches missed.">            if (answer.otherText() != null &amp;&amp; !answer.otherText().isBlank() &amp;&amp; !values.contains(answer.otherText())) {</span>
+<span class="nc" id="L25">                values.add(answer.otherText());</span>
+            }
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">            if (!values.isEmpty()) {</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">                String label = de ? &quot;Antwort von &quot; : &quot;Answer from &quot;;</span>
+<span class="fc" id="L29">                byQuestion.computeIfAbsent(answer.questionId(), ignored -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L30">                        .add(label + answer.author() + &quot;: &quot; + String.join(&quot; · &quot;, values));</span>
+            }
+<span class="fc" id="L32">        }</span>
+<span class="fc" id="L33">        return byQuestion;</span>
+    }
+
+    public static String questionState(DecisionQuestion.State state, boolean de) {
+<span class="pc bpc" id="L37" title="2 of 6 branches missed.">        return switch (state) {</span>
+<span class="nc bnc" id="L38" title="All 2 branches missed.">            case null -&gt; de ? &quot;nicht dokumentiert&quot; : &quot;not recorded&quot;;</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            case OPEN -&gt; de ? &quot;offen&quot; : &quot;open&quot;;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            case ANSWERED -&gt; de ? &quot;beantwortet&quot; : &quot;answered&quot;;</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">            case DEFERRED -&gt; de ? &quot;zurückgestellt&quot; : &quot;deferred&quot;;</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">            case NOT_APPLICABLE -&gt; de ? &quot;nicht zutreffend&quot; : &quot;not applicable&quot;;</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            case CONFLICT -&gt; de ? &quot;widersprüchliche Antworten&quot; : &quot;conflicting answers&quot;;</span>
+        };
+    }
+
+    public static String statementTitle(Statement statement, int number, boolean de) {
+<span class="pc bpc" id="L48" title="1 of 6 branches missed.">        String provenance = switch (statement.provenance()) {</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            case ORIGINAL -&gt; de ? &quot;Originalanforderung&quot; : &quot;Original requirement&quot;;</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">            case ADOPTED_SOURCE -&gt; de ? &quot;Übernommene Quelle&quot; : &quot;Adopted source&quot;;</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">            case CATALOGUE_INSPIRATION -&gt; de ? &quot;Anregung aus dem Katalog&quot; : &quot;Catalogue suggestion&quot;;</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">            case ARCHITECTURE_HYPOTHESIS -&gt; de ? &quot;Architekturhypothese&quot; : &quot;Architecture hypothesis&quot;;</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            case MODEL_ADDITION -&gt; de ? &quot;Vorschlag des Modells&quot; : &quot;Model suggestion&quot;;</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">            case HUMAN_DECISION -&gt; de ? &quot;Menschliche Entscheidung&quot; : &quot;Human decision&quot;;</span>
+        };
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        return (de ? &quot;Aussage &quot; : &quot;Statement &quot;) + number + &quot; – &quot; + provenance;</span>
+    }
+
+    public static List&lt;String&gt; statementDetails(Statement statement, boolean de) {
+<span class="fc" id="L60">        var details = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L61">        String review = statement.reviewState();</span>
+<span class="pc bpc" id="L62" title="4 of 6 branches missed.">        if (review == null || review.isBlank()) review = de ? &quot;nicht dokumentiert&quot; : &quot;not recorded&quot;;</span>
+<span class="fc bfc" id="L63" title="All 4 branches covered.">        else if (&quot;UNREVIEWED&quot;.equals(review)) review = de ? &quot;noch nicht geprüft&quot; : &quot;not yet reviewed&quot;;</span>
+<span class="pc bpc" id="L64" title="1 of 4 branches missed.">        else if (&quot;REJECTED&quot;.equals(review)) review = de ? &quot;abgelehnt&quot; : &quot;rejected&quot;;</span>
+<span class="fc bfc" id="L65" title="All 3 branches covered.">        var origin = switch (statement.editingOrigin()) {</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            case HUMAN -&gt; de ? &quot;menschlich bearbeitet&quot; : &quot;human edit&quot;;</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            case MODEL -&gt; de ? &quot;vom Modell bearbeitet&quot; : &quot;model edit&quot;;</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            case SOURCE -&gt; de ? &quot;aus der Quelle&quot; : &quot;from the source&quot;;</span>
+        };
+<span class="fc bfc" id="L70" title="All 4 branches covered.">        details.add((de ? &quot;Prüfstatus: &quot; : &quot;Review: &quot;) + review + (de ? &quot; · Bearbeitung: &quot; : &quot; · Editing origin: &quot;) + origin);</span>
+<span class="pc bpc" id="L71" title="1 of 4 branches missed.">        if (statement.conditionalValidity() != null &amp;&amp; !statement.conditionalValidity().isBlank())</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            details.add((de ? &quot;Bedingung: &quot; : &quot;Condition: &quot;) + statement.conditionalValidity());</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (!statement.architectureLinks().isEmpty())</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            details.add((de ? &quot;Architekturbezüge: &quot; : &quot;Architecture references: &quot;) + String.join(&quot;, &quot;, statement.architectureLinks()));</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (!statement.questionDependencies().isEmpty())</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            details.add((de ? &quot;Abhängige Fragen: &quot; : &quot;Question dependencies: &quot;) + String.join(&quot;, &quot;, statement.questionDependencies()));</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        details.add((de ? &quot;Aussagen-ID: &quot; : &quot;Statement ID: &quot;) + statement.id());</span>
+<span class="fc" id="L78">        return details;</span>
+    }
+
+    public static String finding(ValidationReport.Finding finding, boolean de) {
+<span class="fc" id="L82">        String message = finding.message();</span>
+<span class="pc bpc" id="L83" title="1 of 4 branches missed.">        if (&quot;NOT_SYNTHESIZED&quot;.equals(finding.code()) &amp;&amp; &quot;Source coverage has not been evaluated&quot;.equals(message)) {</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">            message = de ? &quot;Es wurde noch nicht geprüft, welche Aussagen der Originalanforderung im Vorschlag enthalten sind.&quot;</span>
+<span class="pc" id="L85">                    : &quot;The proposal has not yet been checked against the statements in the original requirement.&quot;;</span>
+<span class="pc bpc" id="L86" title="2 of 4 branches missed.">        } else if (message == null || message.isBlank()) {</span>
+            // Keep unidentified issues visible even if the saved record contains only its diagnostic identifiers.
+<span class="nc" id="L88">            message = finding.kind() + &quot; / &quot; + finding.code();</span>
+        }
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        String references = finding.statementIds().isEmpty() ? &quot;&quot;</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">                : (de ? &quot; · Aussagen: &quot; : &quot; · Statements: &quot;) + String.join(&quot;, &quot;, finding.statementIds());</span>
+<span class="fc" id="L92">        return message + references;</span>
+    }
+
+    /** Keep original messages intact unless they match a diagnostic generated by the application. */
+    public static String diagnostic(String value, boolean de) {
+<span class="fc" id="L97">        String german = GeneratedDiagnosticText.display(value, true);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (value.equals(german)) return value;</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">        String display = de ? german : value;</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (value.startsWith(&quot;RELATION_SEARCH_PARTIAL: &quot;))</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            return (de ? &quot;Beziehungssuche unvollständig: &quot; : &quot;Relationship search incomplete: &quot;)</span>
+<span class="fc" id="L102">                    + display.substring(display.indexOf(&quot;: &quot;) + 2);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (value.startsWith(&quot;ROOT_SOURCE_UNRESOLVED &quot;))</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">            return (de ? &quot;Offener Beitrag im Taxonomiebereich &quot; : &quot;Unresolved contribution in taxonomy area &quot;)</span>
+<span class="fc" id="L105">                    + display.substring(&quot;ROOT_SOURCE_UNRESOLVED &quot;.length());</span>
+<span class="fc" id="L106">        return display;</span>
+    }
+
+    public static String metadataLine(boolean de, String key, String value) {
+<span class="fc bfc" id="L110" title="All 4 branches covered.">        if (&quot;Status&quot;.equals(key) &amp;&amp; &quot;PARTIAL&quot;.equals(value))</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">            value = de ? &quot;Analyse unvollständig&quot; : &quot;Analysis incomplete&quot;;</span>
+<span class="pc bpc" id="L112" title="1 of 4 branches missed.">        if (value != null &amp;&amp; switch (key) {</span>
+<span class="fc" id="L113">            case &quot;Includes provisional relations&quot;, &quot;Projection stale&quot;, &quot;Index stale&quot;, &quot;Warnings acknowledged&quot; -&gt; true;</span>
+<span class="fc" id="L114">            default -&gt; false;</span>
+        }) {
+<span class="pc bpc" id="L116" title="1 of 4 branches missed.">            value = switch (value) {</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                case &quot;true&quot; -&gt; de ? &quot;ja&quot; : &quot;yes&quot;;</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                case &quot;false&quot; -&gt; de ? &quot;nein&quot; : &quot;no&quot;;</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">                case &quot;Unknown&quot; -&gt; de ? &quot;unbekannt&quot; : &quot;unknown&quot;;</span>
+<span class="nc" id="L120">                default -&gt; value;</span>
+            };
+        }
+<span class="fc" id="L123">        return metadata(de, key) + &quot;: &quot; + value;</span>
+    }
+
+    public static String metadata(boolean de, String key) {
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (!de) return key;</span>
+<span class="pc bpc" id="L128" title="1 of 32 branches missed.">        return switch (key) {</span>
+<span class="fc" id="L129">            case &quot;Proposal&quot; -&gt; &quot;Angebot&quot;;</span>
+<span class="fc" id="L130">            case &quot;Project / Requirement&quot; -&gt; &quot;Projekt / Anforderung&quot;;</span>
+<span class="fc" id="L131">            case &quot;Source version&quot; -&gt; &quot;Quellversion&quot;;</span>
+<span class="fc" id="L132">            case &quot;Source SHA-256&quot; -&gt; &quot;Quell-SHA-256&quot;;</span>
+<span class="fc" id="L133">            case &quot;Analysis snapshot&quot; -&gt; &quot;Analyse-Snapshot&quot;;</span>
+<span class="fc" id="L134">            case &quot;Proposal revision&quot; -&gt; &quot;Angebotsrevision&quot;;</span>
+<span class="fc" id="L135">            case &quot;Saved by&quot; -&gt; &quot;Gespeichert von&quot;;</span>
+<span class="fc" id="L136">            case &quot;Saved at&quot; -&gt; &quot;Gespeichert am&quot;;</span>
+<span class="fc" id="L137">            case &quot;Revision rationale&quot; -&gt; &quot;Begründung der Revision&quot;;</span>
+<span class="fc" id="L138">            case &quot;Adoption command&quot; -&gt; &quot;Übernahmebefehl&quot;;</span>
+<span class="fc" id="L139">            case &quot;Adopted by&quot; -&gt; &quot;Übernommen von&quot;;</span>
+<span class="fc" id="L140">            case &quot;Adopted at&quot; -&gt; &quot;Übernommen am&quot;;</span>
+<span class="fc" id="L141">            case &quot;Adoption rationale&quot; -&gt; &quot;Begründung der Übernahme&quot;;</span>
+<span class="fc" id="L142">            case &quot;Target version&quot; -&gt; &quot;Zielversion&quot;;</span>
+<span class="fc" id="L143">            case &quot;Target version ID&quot; -&gt; &quot;ID der Zielversion&quot;;</span>
+<span class="fc" id="L144">            case &quot;Warnings acknowledged&quot; -&gt; &quot;Warnungen bestätigt&quot;;</span>
+<span class="fc" id="L145">            case &quot;Unresolved question IDs&quot; -&gt; &quot;IDs offener Fragen&quot;;</span>
+<span class="fc" id="L146">            case &quot;Preview SHA-256&quot; -&gt; &quot;Vorschau-SHA-256&quot;;</span>
+<span class="fc" id="L147">            case &quot;Inherited decision context&quot; -&gt; &quot;Übernommener Entscheidungskontext&quot;;</span>
+<span class="fc" id="L148">            case &quot;Snapshot&quot; -&gt; &quot;Snapshot&quot;;</span>
+<span class="fc" id="L149">            case &quot;Repository&quot; -&gt; &quot;Repository&quot;;</span>
+<span class="fc" id="L150">            case &quot;Workspace&quot; -&gt; &quot;Arbeitsbereich&quot;;</span>
+<span class="fc" id="L151">            case &quot;Offer workspace branch&quot; -&gt; &quot;Angebotszweig&quot;;</span>
+<span class="fc" id="L152">            case &quot;Snapshot branch&quot; -&gt; &quot;Snapshot-Zweig&quot;;</span>
+<span class="fc" id="L153">            case &quot;Analysis based-on branch&quot; -&gt; &quot;Analyse-Ausgangszweig&quot;;</span>
+<span class="fc" id="L154">            case &quot;Analysis based-on commit&quot; -&gt; &quot;Analyse-Ausgangs-Commit&quot;;</span>
+<span class="fc" id="L155">            case &quot;Includes provisional relations&quot; -&gt; &quot;Vorläufige Beziehungen enthalten&quot;;</span>
+<span class="fc" id="L156">            case &quot;Projection stale&quot; -&gt; &quot;Projektion veraltet&quot;;</span>
+<span class="fc" id="L157">            case &quot;Index stale&quot; -&gt; &quot;Index veraltet&quot;;</span>
+<span class="fc" id="L158">            case &quot;Provider / model&quot; -&gt; &quot;Anbieter / Modell&quot;;</span>
+<span class="fc" id="L159">            case &quot;Status&quot; -&gt; &quot;Status&quot;;</span>
+<span class="nc" id="L160">            default -&gt; key;</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

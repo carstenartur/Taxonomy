@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalReviewHtml.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">FunctionalReviewHtml.java</span></div><h1>FunctionalReviewHtml.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Script-free entry point for recipients who cannot open the native exchange file. */
+final class FunctionalReviewHtml {
+    private static final String STYLE = &quot;&quot;&quot;
+            *{box-sizing:border-box}html{font:100%/1.5 system-ui,sans-serif;color:#142d40;background:#f2f6f7}
+            body{margin:0 auto;max-width:64rem;padding:clamp(.85rem,3vw,2.4rem);overflow-wrap:anywhere}
+            header{background:#12354a;color:white;padding:1.55rem;border-radius:.65rem}
+            h1,h2,h3{line-height:1.25;text-wrap:pretty;break-after:avoid}
+            h1{font-size:clamp(1.45rem,3vw,2rem);margin:.35rem 0 1rem}
+            h2{margin:1.8rem 0 .75rem;font-size:1.3rem}h3{margin:0;font-size:1.05rem}
+            p{margin:.4rem 0}article,aside{background:white;border:1px solid #cad7df;border-radius:.45rem;
+            margin:.6rem 0;padding:1rem;break-inside:avoid}
+            article{border-inline-start:4px solid #087770}aside,.open{background:#fff7e2;border-color:#be8128}
+            a{color:#005d72;text-underline-offset:.18em}header a{color:#a6f1e7}
+            nav{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin-top:1rem;font-weight:600}
+            .quote{white-space:pre-wrap}small{font-size:.875rem}:target{outline:3px solid #bf7620;outline-offset:2px}
+            [id]{scroll-margin-top:1rem}footer{margin-top:1.5rem;font-size:.875rem}
+            @media print{@page{size:A4;margin:16mm}html{font-size:10pt;background:white}body{padding:0}
+            header,header a{background:white;color:#142d40}header{padding:0}nav{display:none}
+            article,aside{padding:.75rem}a{color:inherit}p{orphans:3;widows:3}}
+            &quot;&quot;&quot;;
+    private final boolean de;
+<span class="fc" id="L32">    private final StringBuilder html = new StringBuilder();</span>
+<span class="fc" id="L33">    private final Map&lt;SourceSpan, String&gt; sources = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L35">    FunctionalReviewHtml(boolean de) { this.de = de; }</span>
+
+    String render(FunctionalExchange.Target target, FunctionalDesign design, String original,
+            RequirementEvidenceRegister register, String key, String title, String snapshot, boolean replay) {
+<span class="fc" id="L39">        var sections = FunctionalDesignSections.details(design, original, register, de);</span>
+<span class="fc" id="L40">        sources.putAll(sections.sourceIds());</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        String nativeFile = target == FunctionalExchange.Target.VISIO ? &quot;diagram.vsdx&quot; : &quot;model.archimate.xml&quot;;</span>
+<span class="pc bpc" id="L42" title="2 of 4 branches missed.">        String heading = key == null || key.isBlank() ? escape(title)</span>
+<span class="pc bpc" id="L43" title="2 of 6 branches missed.">                : title == null || title.isBlank() || key.equalsIgnoreCase(title.strip()) ? escape(key)</span>
+<span class="fc" id="L44">                : escape(key) + &quot; · &quot; + escape(title);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        html.append(&quot;&lt;!doctype html&gt;&lt;html lang=\&quot;&quot;).append(de ? &quot;de&quot; : &quot;en&quot;).append(&quot;\&quot;&gt;&lt;meta charset=utf-8&gt;&quot;)</span>
+<span class="fc" id="L46">                .append(&quot;&lt;meta name=viewport content=\&quot;width=device-width,initial-scale=1\&quot;&gt;&quot;)</span>
+<span class="fc" id="L47">                .append(&quot;&lt;meta http-equiv=Content-Security-Policy content=\&quot;default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\&quot;&gt;&quot;)</span>
+<span class="fc" id="L48">                .append(&quot;&lt;title&gt;&quot;).append(heading).append(&quot;&lt;/title&gt;&lt;style&gt;&quot;).append(STYLE).append(&quot;&lt;/style&gt;&lt;body&gt;&quot;)</span>
+<span class="fc" id="L49">                .append(&quot;&lt;header id=top&gt;&lt;strong&gt;Taxonomy · &quot;).append(escape(sections.summary().title()))</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                .append(replay ? &quot; · DEMO&quot; : &quot;&quot;).append(&quot;&lt;/strong&gt;&lt;h1&gt;&quot;).append(heading).append(&quot;&lt;/h1&gt;&quot;);</span>
+<span class="fc" id="L51">        sections.summary().lines().forEach(this::paragraph);</span>
+<span class="fc" id="L52">        html.append(&quot;&lt;nav&gt;&quot;).append(link(nativeFile, nativeFile)).append(link(&quot;functional-design.taxdsl&quot;, &quot;TaxDSL&quot;))</span>
+<span class="fc" id="L53">                .append(link(&quot;manifest.json&quot;, t(&quot;Prüfsummen und Verluste&quot;, &quot;Checksums and losses&quot;))).append(&quot;&lt;/nav&gt;&lt;/header&gt;&quot;)</span>
+<span class="fc" id="L54">                .append(&quot;&lt;nav&gt;&quot;).append(link(&quot;#steps&quot;, design.steps().size() + t(&quot; Schritte&quot;, &quot; steps&quot;)))</span>
+<span class="fc" id="L55">                .append(link(&quot;#handoffs&quot;, design.transfers().size() + t(&quot; Übergaben&quot;, &quot; handoffs&quot;)));</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        if (sections.questions() != null) html.append(link(&quot;#open&quot;, t(&quot;Offene Punkte&quot;, &quot;Open issues&quot;)));</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (sections.criteria() != null) html.append(link(&quot;#criteria&quot;, t(&quot;Prüfkriterien&quot;, &quot;Criteria&quot;)));</span>
+<span class="fc" id="L58">        html.append(link(&quot;#sources&quot;, t(&quot;Belegstellen&quot;, &quot;Sources&quot;))).append(link(&quot;#original&quot;, t(&quot;Originaltext&quot;, &quot;Original text&quot;)))</span>
+<span class="fc" id="L59">                .append(&quot;&lt;/nav&gt;&lt;main&gt;&quot;);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (sections.questions() != null) {</span>
+<span class="fc" id="L61">            html.append(&quot;&lt;h2 id=open&gt;&quot;).append(escape(sections.questions().title())).append(&quot;&lt;/h2&gt;&lt;aside&gt;&quot;);</span>
+<span class="fc" id="L62">            design.gaps().forEach(this::paragraph);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">            for (var span : design.unassessedSources())</span>
+<span class="fc" id="L64">                html.append(&quot;&lt;p&gt;&quot;).append(t(&quot;Noch nicht geprüft · &quot;, &quot;Unassessed · &quot;)).append(cite(span)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc" id="L65">            html.append(&quot;&lt;/aside&gt;&quot;);</span>
+        }
+<span class="fc" id="L67">        html.append(&quot;&lt;h2 id=handoffs&gt;&quot;).append(escape(sections.handoffs().title())).append(&quot;&lt;/h2&gt;&quot;);</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (design.transfers().isEmpty()) sections.handoffs().lines().forEach(this::paragraph);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        for (var transfer : design.transfers()) {</span>
+<span class="fc" id="L70">            html.append(&quot;&lt;article&gt;&lt;h3&gt;&quot;).append(stepLink(transfer.fromStep())).append(&quot; → &quot;).append(stepLink(transfer.toStep()))</span>
+<span class="fc" id="L71">                    .append(&quot; · &quot;).append(escape(transfer.object())).append(&quot;&lt;/h3&gt;&quot;);</span>
+<span class="fc" id="L72">            paragraph(transfer.state());</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">            if (transfer.derivation() != null) paragraph(FunctionalDesignSections.origin(transfer.derivation(), de));</span>
+<span class="pc bpc" id="L74" title="2 of 4 branches missed.">            if (transfer.reference() != null &amp;&amp; !transfer.reference().isBlank()) paragraph(transfer.reference());</span>
+<span class="fc" id="L75">            html.append(cite(transfer.source())).append(&quot;&lt;/article&gt;&quot;);</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        html.append(&quot;&lt;h2 id=steps&gt;&quot;).append(t(&quot;Schritte und Vorgaben&quot;, &quot;Steps and requirements&quot;)).append(&quot;&lt;/h2&gt;&quot;);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        for (int i = 0; i &lt; design.steps().size(); i++) {</span>
+<span class="fc" id="L79">            var step = design.steps().get(i);</span>
+<span class="fc" id="L80">            var section = sections.steps().get(i);</span>
+<span class="fc" id="L81">            html.append(&quot;&lt;article id=\&quot;&quot;).append(step.id()).append(&quot;\&quot;&quot;);</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (step.kind() == RequirementDuty.Kind.PROHIBITION) html.append(&quot; class=open&quot;);</span>
+<span class="fc" id="L83">            html.append(&quot;&gt;&lt;h3&gt;&quot;).append(escape(section.title())).append(&quot;&lt;/h3&gt;&quot;);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            for (String line : section.lines()) {</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                if (!line.equals(t(&quot;Quelle &quot;, &quot;Source &quot;) + sources.get(step.source()))) paragraph(line);</span>
+<span class="fc" id="L86">            }</span>
+<span class="fc" id="L87">            html.append(cite(step.source())).append(&quot;&lt;/article&gt;&quot;);</span>
+        }
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (sections.criteria() != null) {</span>
+<span class="fc" id="L90">            html.append(&quot;&lt;h2 id=criteria&gt;&quot;).append(escape(sections.criteria().title())).append(&quot;&lt;/h2&gt;&quot;);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">            for (var duty : register.duties()) {</span>
+<span class="fc" id="L92">                html.append(&quot;&lt;article&gt;&quot;).append(escape(FunctionalDesignSections.dutySummary(duty, de)))</span>
+<span class="fc" id="L93">                        .append(&quot; · &quot;).append(cite(duty.span())).append(&quot;&lt;/article&gt;&quot;);</span>
+<span class="fc" id="L94">            }</span>
+        }
+<span class="fc" id="L96">        html.append(&quot;&lt;h2 id=sources&gt;&quot;).append(t(&quot;Belegstellen im Originaltext&quot;, &quot;Passages in the original text&quot;)).append(&quot;&lt;/h2&gt;&quot;);</span>
+<span class="fc" id="L97">        paragraph(t(&quot;Positionen in UTF-16 ab 0, Ende jeweils ausschließlich.&quot;, &quot;Zero-based UTF-16 positions with exclusive end offsets.&quot;));</span>
+<span class="fc" id="L98">        sources.forEach((span, id) -&gt; html.append(&quot;&lt;article id=&quot;).append(id).append(&quot;&gt;&lt;strong&gt;&quot;).append(id)</span>
+<span class="fc" id="L99">                .append(&quot; [&quot;).append(span.start()).append(&quot;, &quot;).append(span.end()).append(&quot;)&lt;/strong&gt;&lt;p class=quote&gt;&quot;)</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                .append(original.equals(span.exactText()) ? link(&quot;#original&quot;, t(&quot;Gesamter Originaltext&quot;, &quot;Full original text&quot;))</span>
+<span class="fc" id="L101">                        : escape(span.exactText())).append(&quot;&lt;/p&gt;&lt;/article&gt;&quot;));</span>
+<span class="fc" id="L102">        html.append(&quot;&lt;h2 id=original&gt;&quot;).append(t(&quot;Ausgangsanforderung&quot;, &quot;Source requirement&quot;)).append(&quot;&lt;/h2&gt;&lt;p class=quote&gt;&quot;)</span>
+<span class="fc" id="L103">                .append(escape(original)).append(&quot;&lt;/p&gt;&lt;/main&gt;&lt;footer&gt;Snapshot · &quot;).append(escape(snapshot))</span>
+<span class="fc" id="L104">                .append(&quot;&lt;br&gt;SHA-256 · &quot;).append(design.sourceSha256()).append(&quot;&lt;p&gt;&quot;)</span>
+<span class="fc" id="L105">                .append(link(&quot;#top&quot;, t(&quot;Zum Anfang&quot;, &quot;Back to top&quot;))).append(&quot;&lt;/p&gt;&lt;/footer&gt;&lt;/body&gt;&lt;/html&gt;&quot;);</span>
+<span class="fc" id="L106">        return html.toString();</span>
+    }
+
+    private String cite(SourceSpan span) {
+<span class="fc" id="L110">        String id = java.util.Objects.requireNonNull(sources.get(span));</span>
+<span class="fc" id="L111">        return link(&quot;#&quot; + id, t(&quot;Quelle &quot;, &quot;Source &quot;) + id);</span>
+    }
+
+<span class="fc bfc" id="L114" title="All 2 branches covered.">    private String t(String german, String english) { return de ? german : english; }</span>
+<span class="fc" id="L115">    private void paragraph(String text) { html.append(&quot;&lt;p&gt;&quot;).append(escape(text)).append(&quot;&lt;/p&gt;&quot;); }</span>
+<span class="fc" id="L116">    private static String stepLink(String id) { return link(&quot;#&quot; + id, id); }</span>
+    private static String link(String href, String text) {
+<span class="fc" id="L118">        return &quot;&lt;a href=\&quot;&quot; + href + &quot;\&quot;&gt;&quot; + escape(text) + &quot;&lt;/a&gt;&quot;;</span>
+    }
+    private static String escape(String text) {
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        return text == null ? &quot;&quot; : text.replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;).replace(&quot;&lt;&quot;, &quot;&amp;lt;&quot;).replace(&quot;&gt;&quot;, &quot;&amp;gt;&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

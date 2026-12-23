@@ -1,0 +1,9 @@
+{
+  "commit": "3dea2a9b30e76cdde7dc72cb99fd29ea3515c0e9",
+  "sourceTree": "5ba03ab048fb8a9c53fc924d393c57c65d0282c3",
+  "buildId": "51414232082.1",
+  "reports": {
+    "TEST-com.taxonomy.build.ExternalPluginPackagedIT.xml": "4355c33375b58d51a2875987d7ffa79068c8aa9e0632209e6c43a5b15530a49f",
+    "TEST-com.taxonomy.build.OptionalFeaturePackagedIT.xml": "edc4c465066cf40f0daf1f27e4c726e5155557232f39a3192f994883082a5cf0"
+  }
+}

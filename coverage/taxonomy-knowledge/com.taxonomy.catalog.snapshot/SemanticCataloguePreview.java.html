@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SemanticCataloguePreview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">SemanticCataloguePreview.java</span></div><h1>SemanticCataloguePreview.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.service.LocalEmbeddingService;
+import jakarta.annotation.PreDestroy;
+import org.apache.lucene.util.VectorUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/** Reuses local document vectors from immutable catalogue inputs across interactive edits. */
+@Service
+public class SemanticCataloguePreview {
+<span class="fc" id="L23">    private static final Logger log = LoggerFactory.getLogger(SemanticCataloguePreview.class);</span>
+<span class="fc" id="L24">    static final Object LEXICAL_ONLY = new Object();</span>
+    private static final int MAX_REVISIONS = 2;
+    private static final int MAX_QUERIES_PER_REVISION = 16;
+    private static final int MAX_CACHED_QUERY_CHARACTERS = 32_768;
+<span class="fc" id="L28">    private static final long RETRY_DELAY = Duration.ofMinutes(1).toNanos();</span>
+    private final LocalEmbeddingService model;
+<span class="fc" id="L30">    @Value(&quot;${embedding.preview.cache-directory:}&quot;)</span>
+    private String cacheDirectory = &quot;&quot;;
+    // Identity of the lexical index binds a generation to exactly the same immutable catalogue rows.
+<span class="fc" id="L33">    private final Map&lt;CataloguePreviewIndex, Generation&gt; ready = new LinkedHashMap&lt;&gt;(4, 0.75f, true);</span>
+    private Thread preparing;
+    private CataloguePreviewIndex failed;
+    private long failedAt;
+    private boolean closed;
+
+<span class="fc" id="L39">    private record QueryKey(CatalogueSourceIdentity source, String text) {}</span>
+
+<span class="fc" id="L41">    private record Generation(String modelKey, Map&lt;String, float[]&gt; vectors, Map&lt;QueryKey, float[]&gt; queries, Object rankingIdentity) {</span>
+        Generation(String modelKey, Map&lt;String, float[]&gt; vectors) {
+<span class="fc" id="L43">            this(modelKey, vectors, new LinkedHashMap&lt;&gt;(MAX_QUERIES_PER_REVISION, 0.75f, true), new Object());</span>
+<span class="fc" id="L44">        }</span>
+
+<span class="fc" id="L46">        synchronized float[] cached(QueryKey key) { return queries.get(key); }</span>
+
+        synchronized void remember(QueryKey key, float[] vector) {
+<span class="pc bpc" id="L49" title="3 of 4 branches missed.">            if (queries.size() &gt;= MAX_QUERIES_PER_REVISION &amp;&amp; !queries.containsKey(key))</span>
+<span class="nc" id="L50">                queries.remove(queries.keySet().iterator().next());</span>
+<span class="fc" id="L51">            queries.put(key, vector.clone());</span>
+<span class="fc" id="L52">        }</span>
+    }
+
+<span class="fc" id="L55">    public SemanticCataloguePreview(LocalEmbeddingService model) {</span>
+<span class="fc" id="L56">        this.model = model;</span>
+<span class="fc" id="L57">    }</span>
+
+    /** Start document inference before a requirement exists, without delaying the caller. */
+    public void prepare(CataloguePreviewIndex index, List&lt;RootCatalogueSnapshot&gt; snapshots) {
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (model.isAvailable()) generation(index, snapshots);</span>
+<span class="fc" id="L62">    }</span>
+
+    public Optional&lt;CataloguePreviewIndex.Result&gt; query(CataloguePreviewIndex index,
+            List&lt;RootCatalogueSnapshot&gt; snapshot, String text, Set&lt;String&gt; roots) {
+<span class="fc" id="L66">        return scores(index, snapshot, text).map(scores -&gt; index.project(scores, roots, text));</span>
+    }
+
+    /** A ranking may cross edits only while its scoring channel has this exact identity.
+     * A pending or failed generation gets no identity; the ordinary search still attempts preparation. */
+    synchronized Object rankingIdentity(CataloguePreviewIndex index) {
+<span class="pc bpc" id="L72" title="2 of 4 branches missed.">        if (closed || Thread.currentThread().isInterrupted()) return null;</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (!model.isAvailable()) return LEXICAL_ONLY;</span>
+<span class="fc" id="L74">        var generation = ready.get(index);</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        if (generation == null) return null;</span>
+        try {
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            return generation.modelKey().equals(model.embeddingIndexKey()) ? generation.rankingIdentity() : null;</span>
+<span class="nc" id="L78">        } catch (InterruptedException interrupted) {</span>
+<span class="nc" id="L79">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L80">            return null;</span>
+<span class="nc" id="L81">        } catch (Exception unavailable) {</span>
+<span class="nc" id="L82">            return null;</span>
+        }
+    }
+
+    /** Complete scores are needed for hybrid fusion before either channel is truncated. */
+    public Optional&lt;Map&lt;String, Double&gt;&gt; scores(CataloguePreviewIndex index,
+            List&lt;RootCatalogueSnapshot&gt; snapshot, String text) {
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (!model.isAvailable()) return Optional.empty();</span>
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">        if (text == null || text.isBlank()) return Optional.empty();</span>
+<span class="fc" id="L91">        Generation generation = generation(index, snapshot);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (generation == null) return Optional.empty();</span>
+        try {
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            if (!generation.modelKey().equals(model.embeddingIndexKey())) {</span>
+<span class="fc" id="L95">                synchronized (this) {</span>
+<span class="fc" id="L96">                    ready.remove(index, generation);</span>
+<span class="fc" id="L97">                }</span>
+<span class="fc" id="L98">                return Optional.empty();</span>
+            }
+<span class="fc" id="L100">            var key = new QueryKey(snapshot.getFirst().source(), text);</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            boolean cacheable = text.length() &lt;= MAX_CACHED_QUERY_CHARACTERS;</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">            float[] query = cacheable ? generation.cached(key) : null;</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            if (query == null) query = model.embedQuery(text);</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">            if (!PreviewVectorStore.valid(query) || !generation.modelKey().equals(model.embeddingIndexKey()))</span>
+<span class="fc" id="L105">                return Optional.empty();</span>
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">            if (cacheable) generation.remember(key, query);</span>
+<span class="fc" id="L107">            float[] queryVector = query;</span>
+<span class="fc" id="L108">            var scores = new HashMap&lt;String, Double&gt;();</span>
+<span class="fc" id="L109">            generation.vectors().forEach((code, vector) -&gt; {</span>
+<span class="fc" id="L110">                double similarity = VectorUtil.cosine(queryVector, vector);</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                if (similarity &gt; 0) scores.put(code, Math.min(100.0, 100.0 * similarity));</span>
+<span class="fc" id="L112">            });</span>
+<span class="fc" id="L113">            return Optional.of(Map.copyOf(scores));</span>
+<span class="nc" id="L114">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L115">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L116">            return Optional.empty();</span>
+<span class="fc" id="L117">        } catch (Exception e) {</span>
+<span class="fc" id="L118">            log.warn(&quot;Semantic catalogue preview query unavailable ({})&quot;, e.getClass().getSimpleName());</span>
+<span class="fc" id="L119">            return Optional.empty();</span>
+        }
+    }
+
+    private synchronized Generation generation(CataloguePreviewIndex index, List&lt;RootCatalogueSnapshot&gt; snapshot) {
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">        if (closed) return null;</span>
+<span class="fc" id="L125">        Generation existing = ready.get(index);</span>
+<span class="fc bfc" id="L126" title="All 6 branches covered.">        if (existing == null &amp;&amp; preparing == null</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">                &amp;&amp; (failed != index || System.nanoTime() - failedAt &gt;= RETRY_DELAY)) {</span>
+            // No unbounded queue on a burst of edits or branch switches. A later request can admit another revision.
+<span class="fc" id="L129">            preparing = Thread.ofVirtual().name(&quot;catalogue-preview-vectors&quot;).unstarted(() -&gt; build(index, snapshot));</span>
+<span class="fc" id="L130">            preparing.start();</span>
+        }
+<span class="fc" id="L132">        return existing;</span>
+    }
+
+    private void build(CataloguePreviewIndex index, List&lt;RootCatalogueSnapshot&gt; snapshots) {
+        try {
+<span class="fc" id="L137">            String key = model.embeddingIndexKey();</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">            var store = new PreviewVectorStore(cacheDirectory.isBlank() ? null : Path.of(cacheDirectory));</span>
+<span class="fc" id="L139">            var manifest = PreviewVectorStore.manifest(snapshots, key);</span>
+<span class="fc" id="L140">            Map&lt;String, float[]&gt; vectors = store.read(manifest).orElse(null);</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">            if (vectors == null) {</span>
+<span class="fc" id="L142">                vectors = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">                for (var entry : manifest.documents().entrySet()) {</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">                    if (Thread.currentThread().isInterrupted()) return;</span>
+<span class="fc" id="L145">                    float[] vector = model.embedDocument(entry.getValue());</span>
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">                    if (!PreviewVectorStore.valid(vector))</span>
+<span class="nc" id="L147">                        throw new IllegalStateException(&quot;Invalid catalogue document vector&quot;);</span>
+<span class="fc" id="L148">                    vectors.put(entry.getKey(), vector);</span>
+<span class="fc" id="L149">                }</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">                if (!key.equals(model.embeddingIndexKey())) return;</span>
+<span class="fc" id="L151">                store.write(manifest, vectors);</span>
+            }
+<span class="fc" id="L153">            synchronized (this) {</span>
+<span class="pc bpc" id="L154" title="2 of 4 branches missed.">                if (!closed &amp;&amp; key.equals(model.embeddingIndexKey())) {</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">                    if (ready.size() &gt;= MAX_REVISIONS) ready.remove(ready.keySet().iterator().next());</span>
+<span class="fc" id="L156">                    ready.put(index, new Generation(key, Map.copyOf(vectors)));</span>
+<span class="fc" id="L157">                    failed = null;</span>
+                }
+<span class="fc" id="L159">            }</span>
+<span class="nc" id="L160">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L161">            Thread.currentThread().interrupt();</span>
+<span class="fc" id="L162">        } catch (Exception e) {</span>
+<span class="fc" id="L163">            synchronized (this) {</span>
+<span class="fc" id="L164">                failed = index;</span>
+<span class="fc" id="L165">                failedAt = System.nanoTime();</span>
+<span class="fc" id="L166">            }</span>
+<span class="fc" id="L167">            log.warn(&quot;Semantic catalogue preview preparation unavailable ({})&quot;, e.getClass().getSimpleName());</span>
+        } finally {
+<span class="fc" id="L169">            synchronized (this) {</span>
+<span class="fc" id="L170">                preparing = null;</span>
+<span class="fc" id="L171">            }</span>
+        }
+<span class="fc" id="L173">    }</span>
+
+    @PreDestroy
+    synchronized void stop() {
+<span class="fc" id="L177">        closed = true;</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">        if (preparing != null) preparing.interrupt();</span>
+<span class="fc" id="L179">        ready.clear();</span>
+<span class="fc" id="L180">        failed = null;</span>
+<span class="fc" id="L181">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

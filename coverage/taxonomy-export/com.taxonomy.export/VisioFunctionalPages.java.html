@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>VisioFunctionalPages.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">VisioFunctionalPages.java</span></div><h1>VisioFunctionalPages.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import com.taxonomy.visio.VisioDocument;
+import com.taxonomy.visio.VisioExportMetadata;
+import com.taxonomy.visio.VisioLoss;
+import com.taxonomy.visio.VisioPage;
+import com.taxonomy.visio.VisioProperty;
+import com.taxonomy.visio.VisioShape;
+import com.taxonomy.visio.VisioTextBox;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Editable working notes for a saved functional design. A handoff links the two recorded
+ * steps, never two catalogue elements. All sheets share the mandatory evidence budget.
+ */
+final class VisioFunctionalPages {
+    private static final double WIDTH = 7.5;
+    private static final double TOP = 10.65;
+    private static final int MAX_LINES = 49;
+    private final VisioDocument document;
+    private final boolean de;
+    private final int available;
+<span class="fc" id="L30">    private final List&lt;VisioPage&gt; sheets = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L31">    private final Map&lt;String, String&gt; stepLinks = new HashMap&lt;&gt;();</span>
+    private String chapter;
+    private VisioPage page;
+    private double top;
+
+<span class="fc" id="L36">    private VisioFunctionalPages(VisioDocument document) {</span>
+<span class="fc" id="L37">        this.document = document;</span>
+<span class="fc" id="L38">        de = document.isGerman();</span>
+<span class="fc" id="L39">        available = VisioPackageValidator.MAX_EVIDENCE_PAGES</span>
+<span class="fc" id="L40">                - (int) document.getPages().stream().filter(VisioPage::isEvidencePage).count();</span>
+<span class="fc" id="L41">    }</span>
+
+    static void describe(VisioDocument document, FunctionalDesign design, boolean emptyCatalogue) {
+<span class="fc" id="L44">        boolean german = document.isGerman();</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        String summary = (german ? &quot;Fachentwurf · Schritte: &quot; : &quot;Functional design · Steps: &quot;) + design.steps().size()</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                + (german ? &quot; · Übergaben: &quot; : &quot; · Handoffs: &quot;) + design.transfers().size()</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">                + (german ? &quot; · Offene Punkte: &quot; : &quot; · Open items: &quot;) + (design.gaps().size() + design.unassessedSources().size());</span>
+<span class="fc bfc" id="L48" title="All 4 branches covered.">        if (emptyCatalogue) summary += german ? &quot;\nKeine Katalogelemente im gespeicherten Entwurf.&quot;</span>
+<span class="fc" id="L49">                : &quot;\nNo catalogue elements in the saved design.&quot;;</span>
+<span class="fc" id="L50">        var properties = document.getProperties();</span>
+<span class="fc" id="L51">        properties.put(&quot;taxonomy.functionalStatus&quot;, VisioProperty.text(design.status()));</span>
+<span class="fc" id="L52">        properties.put(&quot;taxonomy.functionalSourceSha256&quot;, VisioProperty.text(design.sourceSha256()));</span>
+<span class="fc" id="L53">        properties.put(&quot;taxonomy.functionalSummary&quot;, VisioProperty.text(summary));</span>
+<span class="fc" id="L54">    }</span>
+
+    static void append(VisioDocument document, VisioExportMetadata metadata) {
+<span class="fc" id="L57">        new VisioFunctionalPages(document).render(metadata.functionalDesign(), metadata.duties());</span>
+<span class="fc" id="L58">    }</span>
+
+    private void render(FunctionalDesign design, List&lt;RequirementDuty&gt; duties) {
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        chapter = de ? &quot;Fachentwurf&quot; : &quot;Functional design&quot;;</span>
+<span class="fc" id="L62">        var summary = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L63">        summary.add(document.getProperties().get(&quot;taxonomy.functionalSummary&quot;).value());</span>
+<span class="fc" id="L64">        var key = document.getProperties().get(&quot;taxonomy.requirementKey&quot;);</span>
+<span class="fc" id="L65">        var snapshot = document.getProperties().get(&quot;taxonomy.snapshotId&quot;);</span>
+<span class="fc bfc" id="L66" title="All 4 branches covered.">        if (snapshot != null) summary.add((key == null ? &quot;&quot; : key.value() + &quot; · &quot;) + &quot;Snapshot &quot; + snapshot.value());</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        summary.add(design.status() == FunctionalDesign.Status.PARTIAL</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                ? (de ? &quot;Teilentwurf mit offenen Fragen.&quot; : &quot;Partial design with open questions.&quot;)</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                : (de ? &quot;Vorschlag zur Prüfung.&quot; : &quot;Proposal for review.&quot;));</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        summary.add(de ? &quot;Übergaben zeigen nur ausdrücklich erfasste Abläufe. Der Entwurf belegt keine Abnahme.&quot;</span>
+<span class="fc" id="L71">                : &quot;Only recorded handoffs are shown. The design is not evidence of acceptance.&quot;);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        summary.add(de ? &quot;Quellen beziehen sich auf den Originaltext der Anforderung. Die Bereiche [Start, Ende) zählen UTF-16-Einheiten ab 0.&quot;</span>
+<span class="fc" id="L73">                : &quot;Sources refer to the original requirement. Ranges [start, end) use zero-based UTF-16 offsets.&quot;);</span>
+<span class="fc" id="L74">        card(&quot;SUMMARY&quot;, summary, null, Map.of());</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        for (var step : design.steps()) step(step);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (!design.transfers().isEmpty()) {</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            start(de ? &quot;Übergaben&quot; : &quot;Handoffs&quot;);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            for (var transfer : design.transfers()) transfer(transfer);</span>
+        }
+<span class="pc bpc" id="L80" title="1 of 4 branches missed.">        if (!design.gaps().isEmpty() || !design.unassessedSources().isEmpty()) {</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            start(de ? &quot;Offene Punkte&quot; : &quot;Open items&quot;);</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            for (var gap : design.gaps())</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">                card(&quot;GAP&quot;, List.of((de ? &quot;Offen · &quot; : &quot;Open · &quot;) + gap), null, Map.of(&quot;question&quot;, gap));</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            for (var span : design.unassessedSources())</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                card(&quot;UNASSESSED&quot;, List.of((de ? &quot;Noch nicht bewertet · &quot; : &quot;Not assessed · &quot;) + span.exactText()), span, Map.of());</span>
+        }
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (!duties.isEmpty()) {</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            start(de ? &quot;Prüfkriterien&quot; : &quot;Criteria&quot;);</span>
+<span class="fc" id="L89">            int index = 0;</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            for (var duty : duties) criterion(++index, duty);</span>
+        }
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (var sheet : sheets) {</span>
+<span class="fc" id="L93">            var title = sheet.getLegend();</span>
+<span class="fc" id="L94">            sheet.setLegend(new VisioTextBox(title.text() + &quot; / &quot; + sheets.size(),</span>
+<span class="fc" id="L95">                    title.x(), title.y(), title.width(), title.height()));</span>
+<span class="fc" id="L96">        }</span>
+<span class="fc" id="L97">        var target = VisioProperty.text(sheets.getFirst().getName());</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        for (var original : document.getPages()) {</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">            for (var shape : original.getShapes()) {</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                if (shape.getProperties().containsKey(&quot;taxonomy.contextBlock&quot;)</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">                        || shape.getProperties().containsKey(&quot;taxonomy.requirementContent&quot;))</span>
+<span class="fc" id="L102">                    shape.getProperties().put(&quot;taxonomy.functionalTarget&quot;, target);</span>
+<span class="fc" id="L103">            }</span>
+<span class="fc" id="L104">        }</span>
+        // The builder places all drawings before evidence sheets, preserving sheet IDs and links.
+<span class="fc" id="L106">        int insertion = 0;</span>
+<span class="pc bpc" id="L107" title="1 of 4 branches missed.">        while (insertion &lt; document.getPages().size() &amp;&amp; !document.getPages().get(insertion).isEvidencePage()) insertion++;</span>
+<span class="fc" id="L108">        document.getPages().addAll(insertion, sheets);</span>
+<span class="fc" id="L109">        var properties = document.getProperties();</span>
+<span class="fc" id="L110">        properties.put(&quot;taxonomy.functionalPages&quot;, VisioProperty.number(sheets.size()));</span>
+<span class="fc" id="L111">        int evidencePages = Integer.parseInt(properties.getOrDefault(&quot;taxonomy.evidencePages&quot;, VisioProperty.number(0)).value());</span>
+<span class="fc" id="L112">        properties.put(&quot;taxonomy.evidencePages&quot;, VisioProperty.number(evidencePages + sheets.size()));</span>
+<span class="fc" id="L113">        document.getLosses().add(new VisioLoss(&quot;document&quot;, &quot;&quot;, &quot;functionalDesign&quot;, &quot;MAPPED&quot;,</span>
+                &quot;Editable functional cards, original source ranges and step links are a proposal for review. &quot;
+                + &quot;They add no catalogue elements, relationships or operational acceptance evidence.&quot;));
+<span class="fc" id="L116">    }</span>
+
+    private void step(FunctionalDesign.Step step) {
+<span class="fc" id="L119">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L120">        lines.add(step.id() + &quot; · &quot; + kind(step.kind()) + &quot; · &quot; + step.action());</span>
+<span class="fc" id="L121">        var participants = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L122" title="All 4 branches covered.">        if (step.actor().isBlank()) participants.add(de ? &quot;Akteur offen&quot; : &quot;Actor unspecified&quot;);</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        else add(participants, de ? &quot;Akteur&quot; : &quot;Actor&quot;, step.actor());</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        add(participants, de ? &quot;Rolle&quot; : &quot;Role&quot;, step.role());</span>
+<span class="fc" id="L125">        lines.add(String.join(&quot; · &quot;, participants));</span>
+<span class="pc bpc" id="L126" title="1 of 4 branches missed.">        if (step.object().isBlank() &amp;&amp; step.kind() == RequirementDuty.Kind.FUNCTION)</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">            lines.add(de ? &quot;Gegenstand offen&quot; : &quot;Object unspecified&quot;);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        else add(lines, de ? &quot;Gegenstand&quot; : &quot;Object&quot;, step.object());</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        add(lines, de ? &quot;Bedingung&quot; : &quot;Condition&quot;, step.condition());</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        add(lines, de ? &quot;Eingang&quot; : &quot;Input&quot;, step.inputState());</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        add(lines, de ? &quot;Ergebnis&quot; : &quot;Output&quot;, step.outputState());</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        add(lines, de ? &quot;Herkunft&quot; : &quot;Origin&quot;, FunctionalDesignSections.origin(step.derivation(), de));</span>
+<span class="fc" id="L133">        stepLinks.put(step.id(), card(&quot;STEP&quot;, lines, step.source(), Map.of(</span>
+<span class="fc" id="L134">                &quot;stepId&quot;, step.id(), &quot;dutyKind&quot;, step.kind().name(), &quot;actor&quot;, step.actor(),</span>
+<span class="fc" id="L135">                &quot;role&quot;, step.role(), &quot;action&quot;, step.action(), &quot;object&quot;, step.object(),</span>
+<span class="fc" id="L136">                &quot;inputState&quot;, step.inputState(), &quot;outputState&quot;, step.outputState(), &quot;condition&quot;, step.condition())));</span>
+<span class="fc" id="L137">    }</span>
+
+    private void transfer(FunctionalDesign.Transfer transfer) {
+<span class="fc" id="L140">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L141">        lines.add(transfer.fromStep() + &quot; → &quot; + transfer.toStep() + &quot; · &quot; + transfer.object());</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        add(lines, de ? &quot;Zustand&quot; : &quot;State&quot;, transfer.state());</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        add(lines, de ? &quot;Referenz&quot; : &quot;Reference&quot;, transfer.reference());</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        add(lines, de ? &quot;Herkunft&quot; : &quot;Origin&quot;, FunctionalDesignSections.origin(transfer.derivation(), de));</span>
+<span class="fc" id="L145">        card(&quot;TRANSFER&quot;, lines, transfer.source(), Map.of(</span>
+<span class="fc" id="L146">                &quot;operationalFrom&quot;, transfer.fromStep(), &quot;operationalTo&quot;, transfer.toStep(),</span>
+<span class="fc" id="L147">                &quot;functionalFrom&quot;, stepLinks.get(transfer.fromStep()), &quot;functionalTo&quot;, stepLinks.get(transfer.toStep()),</span>
+<span class="fc" id="L148">                &quot;object&quot;, transfer.object(), &quot;transferState&quot;, transfer.state(),</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">                &quot;transferReference&quot;, transfer.reference() == null ? &quot;&quot; : transfer.reference()));</span>
+<span class="fc" id="L150">    }</span>
+
+    private void criterion(int index, RequirementDuty duty) {
+<span class="pc bpc" id="L153" title="3 of 4 branches missed.">        String state = switch (duty.state()) {</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            case OPEN -&gt; de ? &quot;Offen&quot; : &quot;Open&quot;;</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">            case CONDITIONAL -&gt; de ? &quot;Bedingt&quot; : &quot;Conditional&quot;;</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">            case CONFLICT -&gt; de ? &quot;Widersprüchlich&quot; : &quot;Conflicting&quot;;</span>
+<span class="nc bnc" id="L157" title="All 2 branches missed.">            case DESIGN_SUPPORTED -&gt; de ? &quot;Im Entwurf belegt&quot; : &quot;Supported in design&quot;;</span>
+        };
+<span class="fc" id="L159">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        String description = duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">                ? (de ? &quot;Ungeprüfte Quellstelle&quot; : &quot;Unreviewed source candidate&quot;) : kind(duty.kind());</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        lines.add((de ? &quot;P&quot; : &quot;C&quot;) + index + &quot; · &quot; + description + &quot; · &quot; + state);</span>
+<span class="fc" id="L163">        lines.add(duty.span().exactText());</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        add(lines, de ? &quot;Bedingung&quot; : &quot;Condition&quot;, duty.condition());</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        add(lines, de ? &quot;Erforderlicher Nachweis&quot; : &quot;Evidence required&quot;, duty.requiredEvidence());</span>
+<span class="fc" id="L166">        card(&quot;CRITERION&quot;, lines, duty.span(), Map.of(&quot;criterionId&quot;, duty.id(), &quot;dutyKind&quot;, duty.kind().name(),</span>
+<span class="fc" id="L167">                &quot;origin&quot;, duty.origin().name(), &quot;status&quot;, duty.state().name(), &quot;actor&quot;, duty.actor(),</span>
+<span class="fc" id="L168">                &quot;object&quot;, duty.object(), &quot;condition&quot;, duty.condition(), &quot;requiredEvidence&quot;, duty.requiredEvidence()));</span>
+<span class="fc" id="L169">    }</span>
+
+    private String kind(RequirementDuty.Kind kind) {
+<span class="pc bpc" id="L172" title="1 of 4 branches missed.">        return switch (kind) {</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            case FUNCTION -&gt; de ? &quot;Funktion&quot; : &quot;Function&quot;;</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">            case PROHIBITION -&gt; de ? &quot;Verbot&quot; : &quot;Prohibition&quot;;</span>
+<span class="pc bpc" id="L175" title="1 of 2 branches missed.">            case CONSTRAINT -&gt; de ? &quot;Rahmenbedingung&quot; : &quot;Constraint&quot;;</span>
+<span class="nc bnc" id="L176" title="All 2 branches missed.">            case QUALITY -&gt; de ? &quot;Qualitätsanforderung&quot; : &quot;Quality requirement&quot;;</span>
+        };
+    }
+
+    private static void add(List&lt;String&gt; fields, String label, String value) {
+<span class="pc bpc" id="L181" title="1 of 4 branches missed.">        if (value != null &amp;&amp; !value.isBlank()) fields.add(label + &quot;: &quot; + value);</span>
+<span class="fc" id="L182">    }</span>
+
+    private void start(String name) {
+<span class="fc" id="L185">        chapter = name;</span>
+<span class="fc" id="L186">        page = null;</span>
+<span class="fc" id="L187">    }</span>
+
+    private void newSheet() {
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        if (sheets.size() &gt;= available)</span>
+<span class="fc" id="L191">            throw new IllegalArgumentException(&quot;Complete Visio functional design exceeds the evidence page budget&quot;);</span>
+<span class="fc" id="L192">        int number = sheets.size() + 1;</span>
+<span class="fc" id="L193">        String name = chapter + &quot; &quot; + number;</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        while (used(name)) name += &quot;·&quot;;</span>
+<span class="fc" id="L195">        page = new VisioPage(Integer.toString(document.getPages().size() + sheets.size()), name);</span>
+<span class="fc" id="L196">        page.setEvidencePage(true);</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        String prefix = VisioProperty.bool(true).equals(document.getProperties().get(&quot;taxonomy.recordedReplay&quot;)) ? &quot;DEMO · &quot; : &quot;&quot;;</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        page.setLegend(new VisioTextBox(prefix + chapter + (de ? &quot;  ·  Zur Prüfung  ·  &quot; : &quot;  ·  For review  ·  &quot;)</span>
+                + number, 4.15, 11.05, WIDTH, .4));
+<span class="fc" id="L200">        sheets.add(page);</span>
+<span class="fc" id="L201">        top = TOP;</span>
+<span class="fc" id="L202">    }</span>
+
+    private boolean used(String name) {
+<span class="fc" id="L205">        return document.getPages().stream().anyMatch(existing -&gt; existing.getName().equalsIgnoreCase(name));</span>
+    }
+
+    /** Keep a card on one sheet if possible. Page continuations never duplicate a semantic step or transfer. */
+    private String card(String type, List&lt;String&gt; fields, SourceSpan source, Map&lt;String, String&gt; data) {
+<span class="fc" id="L210">        var lines = VisioContextPages.wrap(fields, WIDTH);</span>
+<span class="fc bfc" id="L211" title="All 4 branches covered.">        if (source != null) lines.add((de ? &quot;Quelle [&quot; : &quot;Source [&quot;) + source.start() + &quot;, &quot; + source.end() + &quot;)&quot;);</span>
+<span class="fc" id="L212">        String first = null;</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        for (int offset = 0; offset &lt; lines.size();) {</span>
+<span class="fc" id="L214">            var part = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L215" title="1 of 4 branches missed.">            if (first != null) part.add(de ? &quot;Fortsetzung&quot; : &quot;Continued&quot;);</span>
+<span class="fc" id="L216">            int end = Math.min(lines.size(), offset + MAX_LINES - part.size());</span>
+<span class="fc" id="L217">            part.addAll(lines.subList(offset, end));</span>
+<span class="fc bfc" id="L218" title="All 4 branches covered.">            if (page == null || top - VisioContextPages.height(part) &lt; .4) newSheet();</span>
+<span class="fc" id="L219">            String id = Integer.toString(page.getShapes().size() + 1);</span>
+<span class="fc" id="L220">            VisioShape shape = VisioContextPages.text(id, part, .4, top, WIDTH);</span>
+<span class="fc" id="L221">            var values = shape.getProperties();</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            values.put(&quot;taxonomy.functionalCard&quot;, VisioProperty.text(first == null ? type : &quot;CONTINUATION&quot;));</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">            if (first == null) {</span>
+<span class="fc" id="L224">                first = &quot;TaxonomyPage.&quot; + page.getId() + &quot;/Sheet.&quot; + id;</span>
+<span class="fc" id="L225">                data.forEach((name, value) -&gt; {</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">                    if (!value.isBlank()) values.put(&quot;taxonomy.&quot; + name, VisioProperty.text(value));</span>
+<span class="fc" id="L227">                });</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">                if (source != null) {</span>
+<span class="fc" id="L229">                    values.put(&quot;taxonomy.sourceStart&quot;, VisioProperty.number(source.start()));</span>
+<span class="fc" id="L230">                    values.put(&quot;taxonomy.sourceEnd&quot;, VisioProperty.number(source.end()));</span>
+<span class="fc" id="L231">                    values.put(&quot;taxonomy.quote&quot;, VisioProperty.text(source.exactText()));</span>
+                }
+            }
+<span class="fc" id="L234">            var original = document.getProperties().get(&quot;taxonomy.requirementStartPage&quot;);</span>
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">            if (original != null) values.put(&quot;taxonomy.evidencePage&quot;, original);</span>
+<span class="fc" id="L236">            page.getShapes().add(shape);</span>
+<span class="fc" id="L237">            top -= shape.getHeight() + .12;</span>
+<span class="fc" id="L238">            offset = end;</span>
+<span class="fc" id="L239">        }</span>
+<span class="fc" id="L240">        return first;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CandidateDutyReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">CandidateDutyReview.java</span></div><h1>CandidateDutyReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Bounded, source-local questions within the existing independent candidate review exchange. */
+final class CandidateDutyReview {
+<span class="fc" id="L15">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+    private static final String GUIDANCE = &quot;&quot;&quot;
+            For each node, check the indicated source wording in its full context. Keep the actor, condition and negation.
+            A search hit or catalogue note supplies no obligation. Distinguish a required function from an optional tool.
+            If the source cannot settle this, use the appropriate unresolved or unsupported outcome.
+            &quot;&quot;&quot;;
+
+    private CandidateDutyReview() {}
+
+    static List&lt;CandidateRetrievalPlan.Query&gt; leads(String original, Node node, CandidateRetrievalPlan plan) {
+<span class="fc" id="L25">        return plan.queries().stream()</span>
+<span class="pc bpc" id="L26" title="1 of 4 branches missed.">                .filter(q -&gt; q.codes().contains(node.id()) &amp;&amp; q.span().exactText().length() &lt;= 256</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">                        &amp;&amp; !q.span().exactText().equals(original))</span>
+<span class="fc" id="L28">                .sorted(Comparator.comparing((CandidateRetrievalPlan.Query q) -&gt;</span>
+<span class="fc bfc" id="L29" title="All 4 branches covered.">                                plan.prioritizesGroundedPairs() ? !q.corroboratedCodes().contains(node.id())</span>
+<span class="fc bfc" id="L30" title="All 4 branches covered.">                                        : plan.reviewsSourceQuotes() &amp;&amp; !SourceQuoteReview.corroborated(plan, node.id(), q))</span>
+<span class="fc" id="L31">                        .thenComparingInt(q -&gt; q.codes().indexOf(node.id())))</span>
+<span class="fc" id="L32">                .limit(2).toList();</span>
+    }
+
+    /** Rank admitted possible counterparts by their best place in the same passage's search results. */
+    static List&lt;Node&gt; peers(String original, List&lt;Node&gt; sources, List&lt;Node&gt; eligible, CandidateRetrievalPlan plan) {
+<span class="fc" id="L37">        var ranks = new java.util.HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        for (var node : sources) for (var query : leads(original, node, plan)) {</span>
+<span class="fc" id="L39">            var codes = query.codes();</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            for (int i = 0; i &lt; codes.size(); i++) ranks.merge(codes.get(i), i, Math::min);</span>
+<span class="fc" id="L41">        }</span>
+        // A bounded directory must still offer the admitted counterpart of a role being reviewed.
+        // These IDs are only a priority inside the caller's existing legal routes.
+<span class="fc" id="L44">        var boundPeers = new java.util.HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (plan.prioritizesWorkflowReview()) {</span>
+<span class="fc" id="L46">            var sourceCodes = sources.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            for (var fragment : plan.architectureFragments()) {</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED) continue;</span>
+<span class="fc" id="L49">                var owned = fragment.candidates().stream().filter(binding -&gt; sourceCodes.contains(binding.code()))</span>
+<span class="fc" id="L50">                        .map(ArchitectureFragmentMatch.Binding::role).toList();</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">                if (fragment.roles().stream().anyMatch(role -&gt; reviewsOperation(original, owned, role)))</span>
+<span class="fc" id="L52">                    fragment.candidates().forEach(binding -&gt; boundPeers.add(binding.code()));</span>
+<span class="fc" id="L53">            }</span>
+        }
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        return eligible.stream().sorted(Comparator.comparing((Node node) -&gt; !boundPeers.contains(node.id()))</span>
+<span class="fc" id="L56">                .thenComparingInt(node -&gt; ranks.getOrDefault(node.id(), Integer.MAX_VALUE))).toList();</span>
+    }
+
+    /** Preserve the source operations owned by this candidate when its full retrieval context does not fit. */
+    static Map&lt;String, Object&gt; workflowFocus(String original, List&lt;Node&gt; nodes, CandidateRetrievalPlan plan) {
+<span class="fc bfc" id="L61" title="All 4 branches covered.">        if (plan == null || !plan.prioritizesWorkflowReview()) return Map.of();</span>
+<span class="fc" id="L62">        var focus = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (Node node : nodes) {</span>
+<span class="fc" id="L64">            var operations = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            for (var fragment : plan.architectureFragments()) {</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">                if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED) continue;</span>
+<span class="fc" id="L67">                var boundRoles = fragment.candidates().stream().filter(binding -&gt; binding.code().equals(node.id()))</span>
+<span class="fc" id="L68">                        .map(ArchitectureFragmentMatch.Binding::role).toList();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                for (var role : fragment.roles()) {</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                    if (reviewsOperation(original, boundRoles, role)) {</span>
+<span class="fc" id="L71">                        operations.put(fragment.id() + &quot;/&quot; + role.id(), role.evidence().exactText());</span>
+                    }
+<span class="fc" id="L73">                }</span>
+<span class="fc" id="L74">            }</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            if (!operations.isEmpty()) focus.put(node.id(), Map.of(&quot;sourceOperationsToReview&quot;, operations));</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        return focus;</span>
+    }
+
+    private static boolean reviewsOperation(String original, List&lt;String&gt; boundRoles, ArchitectureFragmentMatch.Role role) {
+<span class="pc bpc" id="L81" title="1 of 4 branches missed.">        return role.reviewRole() != null &amp;&amp; role.finding() == ArchitectureFragmentMatch.Finding.PRESENT</span>
+<span class="pc bpc" id="L82" title="1 of 6 branches missed.">                &amp;&amp; (boundRoles.contains(role.reviewRole()) || boundRoles.contains(role.id())) &amp;&amp; role.evidence().matches(original);</span>
+    }
+
+    /** Rank offered targets using the source wording quoted by this contribution. */
+    static List&lt;Node&gt; targets(String original, String quote, List&lt;Node&gt; candidates, CandidateRetrievalPlan plan) {
+<span class="fc" id="L87">        return targets(original, quote, candidates, plan, targetCues(plan));</span>
+    }
+
+    static java.util.Set&lt;String&gt; targetCues(CandidateRetrievalPlan plan) {
+<span class="fc bfc" id="L91" title="All 4 branches covered.">        return plan != null &amp;&amp; plan.prioritizesGroundedPairs() ? corroborated(plan.queries()) : java.util.Set.of();</span>
+    }
+
+    static List&lt;Node&gt; targets(String original, String quote, List&lt;Node&gt; candidates, CandidateRetrievalPlan plan,
+                              java.util.Set&lt;String&gt; other) {
+<span class="fc" id="L96">        int start = original.indexOf(quote);</span>
+<span class="fc bfc" id="L97" title="All 6 branches covered.">        if (candidates.size() &lt; 2 || start &lt; 0 || original.indexOf(quote, start + 1) &gt;= 0) return candidates;</span>
+<span class="fc" id="L98">        int end = start + quote.length();</span>
+<span class="fc" id="L99">        var queries = plan.queries();</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">        for (int index = 0; index &lt; queries.size(); index++) {</span>
+<span class="fc" id="L101">            var query = queries.get(index);</span>
+<span class="fc" id="L102">            var span = query.span();</span>
+<span class="pc bpc" id="L103" title="1 of 4 branches missed.">            if (start &lt; span.start() || start &gt;= span.end()) continue;</span>
+<span class="fc" id="L104">            var matched = List.of(query);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">            if (end &gt; span.end()) {</span>
+                // A sampled plan may omit the intervening duty. Require two actual, adjacent passages.
+<span class="pc bpc" id="L107" title="1 of 6 branches missed.">                if (!plan.ranksAdjacentPassages() || plan.totalPassages() != queries.size() || index + 1 &gt;= queries.size())</span>
+<span class="fc" id="L108">                    return candidates;</span>
+<span class="fc" id="L109">                var next = queries.get(index + 1);</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">                if (end &lt;= next.span().start() || end &gt; next.span().end()</span>
+<span class="pc bpc" id="L111" title="1 of 4 branches missed.">                        || !hasWording(original, start, span.end()) || !hasWording(original, next.span().start(), end))</span>
+<span class="fc" id="L112">                    return candidates;</span>
+<span class="fc" id="L113">                matched = List.of(query, next);</span>
+            }
+<span class="fc" id="L115">            var ranks = new java.util.HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            for (var passage : matched) {</span>
+<span class="fc" id="L117">                var codes = passage.codes();</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                for (int i = 0; i &lt; codes.size(); i++) ranks.merge(codes.get(i), i, Math::min);</span>
+<span class="fc" id="L119">            }</span>
+            // The stable sort preserves cohort order at equal ranks and retains every unranked candidate.
+<span class="fc" id="L121">            Comparator&lt;Node&gt; order = Comparator.comparingInt(n -&gt; ranks.getOrDefault(n.id(), Integer.MAX_VALUE));</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">            if (plan.prioritizesGroundedPairs()) {</span>
+<span class="fc" id="L123">                var local = corroborated(matched);</span>
+<span class="fc bfc" id="L124" title="All 4 branches covered.">                order = Comparator.comparingInt((Node n) -&gt; local.contains(n.id()) ? 0 : other.contains(n.id()) ? 1 : 2)</span>
+<span class="fc" id="L125">                        .thenComparing(order);</span>
+            }
+<span class="fc" id="L127">            return candidates.stream().sorted(order).toList();</span>
+        }
+<span class="nc" id="L129">        return candidates;</span>
+    }
+
+    private static java.util.Set&lt;String&gt; corroborated(List&lt;CandidateRetrievalPlan.Query&gt; queries) {
+<span class="fc" id="L133">        var result = new java.util.HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        for (var query : queries) result.addAll(query.corroboratedCodes());</span>
+<span class="fc" id="L135">        return result;</span>
+    }
+
+    private static boolean hasWording(String original, int start, int end) {
+<span class="fc" id="L139">        return original.substring(start, end).codePoints().anyMatch(Character::isLetterOrDigit);</span>
+    }
+
+    static Map&lt;String, Object&gt; focus(String original, List&lt;Node&gt; nodes, CandidateRetrievalPlan plan) {
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (plan == null) return Map.of();</span>
+<span class="fc" id="L144">        var focus = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        for (Node node : nodes) {</span>
+<span class="fc" id="L146">            var wording = leads(original, node, plan).stream().map(q -&gt; q.span().exactText()).distinct().toList();</span>
+<span class="fc" id="L147">            var detail = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">            if (!wording.isEmpty()) detail.put(&quot;inspectWording&quot;, wording);</span>
+<span class="fc" id="L149">            var note = plan.scopeNotes().get(node.id());</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">            if (note != null) detail.put(&quot;catalogueScope&quot;, note);</span>
+<span class="fc" id="L151">            var patterns = new LinkedHashMap&lt;String,Object&gt;();</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            for (var fragment : plan.architectureFragments()) {</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">                if (fragment.status() != com.taxonomy.dto.ArchitectureFragmentMatch.Status.SUGGESTED</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">                        || fragment.candidates().stream().noneMatch(c -&gt; c.code().equals(node.id()))) continue;</span>
+<span class="fc" id="L155">                var wordingByRole = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc" id="L156">                var offeredRoles = fragment.candidates().stream().filter(b -&gt; b.code().equals(node.id()))</span>
+<span class="fc" id="L157">                        .map(ArchitectureFragmentMatch.Binding::role).toList();</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                for (var role : fragment.roles()) {</span>
+<span class="pc bpc" id="L159" title="1 of 6 branches missed.">                    if ((role.reviewRole() == null || offeredRoles.contains(role.id()) || offeredRoles.contains(role.reviewRole()))</span>
+<span class="pc bpc" id="L160" title="1 of 4 branches missed.">                            &amp;&amp; role.evidence() != null &amp;&amp; role.evidence().matches(original))</span>
+<span class="fc" id="L161">                        wordingByRole.put(role.id(), role.evidence().exactText());</span>
+<span class="fc" id="L162">                }</span>
+<span class="fc" id="L163">                patterns.put(fragment.id(), wordingByRole);</span>
+<span class="fc" id="L164">            }</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            if (!patterns.isEmpty()) detail.put(&quot;unverifiedFragmentRolesToCheckAgainstOriginal&quot;, patterns);</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">            if (!detail.isEmpty()) focus.put(node.id(), detail);</span>
+<span class="fc" id="L167">        }</span>
+<span class="fc" id="L168">        return focus;</span>
+    }
+
+    private static final String REFERENCE_INSTRUCTIONS = &quot;&quot;&quot;
+            The publication notes below are unverified design hypotheses. Check applicability against the original
+            requirement and the admitted candidate. A publication or review question cannot supply a project quote,
+            mandatory function, connector, or direction. Leave a decision open if the project text cannot settle it.
+            &quot;&quot;&quot;;
+<span class="fc" id="L176">    private record ReferenceLead(String fragment, String candidate, String role, String publication, String edition,</span>
+                                 String locator, String statement) {}
+
+    /** Add at most two role-local publication statements and one question using only spare wire capacity. */
+    static String withReferences(String base, String original, List&lt;Node&gt; nodes, CandidateRetrievalPlan plan, int budget) {
+<span class="fc bfc" id="L181" title="All 4 branches covered.">        if (plan == null || plan.architectureFragments().isEmpty()) return base;</span>
+<span class="fc" id="L182">        var offered = nodes.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());</span>
+<span class="fc" id="L183">        var leads = new java.util.ArrayList&lt;ReferenceLead&gt;(2);</span>
+<span class="fc" id="L184">        String openQuestion = null;</span>
+<span class="fc" id="L185">        String result = base;</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        for (var fragment : plan.architectureFragments()) {</span>
+<span class="fc bfc" id="L187" title="All 4 branches covered.">            if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED || fragment.references().isEmpty()) continue;</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">            for (var reference : fragment.references()) {</span>
+<span class="fc bfc" id="L189" title="All 4 branches covered.">                var candidate = fragment.candidates().stream().filter(b -&gt; offered.contains(b.code()) &amp;&amp; b.role().equals(reference.role()))</span>
+<span class="fc" id="L190">                        .findFirst();</span>
+<span class="fc bfc" id="L191" title="All 6 branches covered.">                if (candidate.isEmpty() || fragment.roles().stream().noneMatch(role -&gt; role.id().equals(reference.role())</span>
+<span class="pc bpc" id="L192" title="1 of 4 branches missed.">                        &amp;&amp; role.finding() == ArchitectureFragmentMatch.Finding.PRESENT &amp;&amp; role.evidence().matches(original))) continue;</span>
+<span class="fc" id="L193">                var lead = new ReferenceLead(fragment.id(), candidate.get().code(), reference.role(), reference.title(),</span>
+<span class="fc" id="L194">                        reference.edition(), reference.locator(), reference.statementEn());</span>
+<span class="fc" id="L195">                leads.add(lead);</span>
+<span class="pc bpc" id="L196" title="1 of 2 branches missed.">                String question = openQuestion == null ? fragment.questions().getFirst().en() : openQuestion;</span>
+<span class="fc" id="L197">                String proposed = addReferences(base, leads, question);</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">                if (RelationSearchProtocol.requestCharacters(proposed) &gt; budget) {</span>
+<span class="fc" id="L199">                    leads.removeLast();</span>
+<span class="fc" id="L200">                    continue;</span>
+                }
+<span class="fc" id="L202">                result = proposed;</span>
+<span class="fc" id="L203">                openQuestion = question;</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">                if (leads.size() == 2) return result;</span>
+<span class="fc" id="L205">            }</span>
+<span class="fc" id="L206">        }</span>
+<span class="fc" id="L207">        return result;</span>
+    }
+
+    private static String addReferences(String base, List&lt;ReferenceLead&gt; leads, String question) {
+<span class="fc" id="L211">        int marker = base.lastIndexOf(&quot;INPUT\n&quot;);</span>
+<span class="fc" id="L212">        var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(base.substring(marker + 6));</span>
+<span class="fc" id="L213">        input.set(&quot;publicationHypotheses&quot;, JSON.valueToTree(leads));</span>
+<span class="fc" id="L214">        input.put(&quot;publicationReviewQuestion&quot;, question);</span>
+<span class="fc" id="L215">        return base.substring(0, marker) + REFERENCE_INSTRUCTIONS + &quot;INPUT\n&quot; + JSON.writeValueAsString(input);</span>
+    }
+
+    private static String guidance(Map&lt;String, Object&gt; focus) {
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        if (focus.values().stream().anyMatch(value -&gt; value instanceof Map&lt;?, ?&gt; fields</span>
+<span class="pc bpc" id="L220" title="1 of 4 branches missed.">                &amp;&amp; fields.containsKey(&quot;sourceOperationsToReview&quot;))) {</span>
+<span class="fc" id="L221">            return &quot;Review each named source operation independently. For a supported handoff, preserve the unique source &quot;</span>
+                    + &quot;clause, responsible actor, same object and condition. Distinguish the prerequisite state from the &quot;
+                    + &quot;result it permits. Trace a guarded return to its actual recipient. If no offered route accounts &quot;
+                    + &quot;for a step, keep it open. The role and its name are search hints only.\n&quot;;
+        }
+<span class="fc" id="L226">        return GUIDANCE;</span>
+    }
+
+    static int focusBytes(Map&lt;String, Object&gt; focus) {
+<span class="fc bfc" id="L230" title="All 2 branches covered.">        return focus.isEmpty() ? 0 : (guidance(focus) + &quot;,\&quot;reviewFocus\&quot;:&quot; + JSON.writeValueAsString(focus))</span>
+<span class="fc" id="L231">                .getBytes(StandardCharsets.UTF_8).length;</span>
+    }
+
+    static String prompt(String base, Map&lt;String, Object&gt; focus, int budget) {
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (focus.isEmpty()) return base;</span>
+<span class="fc" id="L236">        int marker = base.lastIndexOf(&quot;INPUT\n&quot;);</span>
+<span class="fc" id="L237">        var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(base.substring(marker + 6));</span>
+<span class="fc" id="L238">        input.set(&quot;reviewFocus&quot;, JSON.valueToTree(focus));</span>
+<span class="fc" id="L239">        var guided = base.substring(0, marker) + guidance(focus) + &quot;INPUT\n&quot; + JSON.writeValueAsString(input);</span>
+        // Keep already admitted source batches, peers and verification work under the same wire limit.
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        return RelationSearchProtocol.requestCharacters(guided) &lt;= budget ? guided : base;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

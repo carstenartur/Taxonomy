@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GraphStructureView.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">GraphStructureView.java</span></div><h1>GraphStructureView.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.List;
+
+/** Directed neighborhood of the selected projection, deliberately without relevance or propagated scores. */
+public record GraphStructureView(GraphQueryEvidence evidence, String originNodeCode, Direction direction,
+                                 int maxHops, List&lt;Node&gt; neighbors, List&lt;Edge&gt; traversedRelationships) {
+<span class="fc" id="L8">    public enum Direction { UPSTREAM, DOWNSTREAM }</span>
+
+<span class="fc" id="L10">    public GraphStructureView {</span>
+<span class="fc" id="L11">        neighbors = List.copyOf(neighbors);</span>
+<span class="fc" id="L12">        traversedRelationships = List.copyOf(traversedRelationships);</span>
+<span class="fc" id="L13">    }</span>
+
+    @com.fasterxml.jackson.annotation.JsonProperty(&quot;totalNeighbors&quot;)
+<span class="fc" id="L16">    public int totalNeighbors() { return neighbors.size(); }</span>
+
+    @com.fasterxml.jackson.annotation.JsonProperty(&quot;totalRelationships&quot;)
+<span class="fc" id="L19">    public int totalRelationships() { return traversedRelationships.size(); }</span>
+
+<span class="fc" id="L21">    public record Node(String nodeCode, String title, String taxonomySheet, int hopDistance,</span>
+                       GraphNodeEvidence nodeEvidence) { }
+
+<span class="fc" id="L24">    public record Edge(Long relationId, String sourceCode, String targetCode, String relationType,</span>
+                       int hopDistance, GraphEdgeEvidence evidence) { }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

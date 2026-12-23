@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>BundledCatalogueRelations.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.relations</a> &gt; <span class="el_source">BundledCatalogueRelations.java</span></div><h1>BundledCatalogueRelations.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.relations;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Snapshot;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
+import com.taxonomy.catalog.relations.CatalogueRelationCandidates.Pair;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Decision;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.validation.RelationMetamodel;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.dto.PreparedRelationGraph.English;
+import com.taxonomy.dto.PreparedRelationGraph.Evidence;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
+import com.taxonomy.dto.PreparedRelationGraph.Publication;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+/** Binds the shipped, editorially selected C3 hypotheses to the caller's retained source revision. */
+final class BundledCatalogueRelations {
+<span class="fc" id="L29">    private static final Logger LOG = LoggerFactory.getLogger(BundledCatalogueRelations.class);</span>
+    private static final String RESOURCE = &quot;/data/prepared-catalogue-relations-v1.json&quot;;
+<span class="fc" id="L31">    private static final CatalogueDefinition STANDARD = CatalogueDefinition.standard();</span>
+<span class="fc" id="L32">    private static final String DEFINITION = RelationCatalogue.hash(RelationMetamodel.VERSION, STANDARD.spec(), STANDARD.relationDomains());</span>
+<span class="fc" id="L33">    private static final BundledCatalogueRelations PACK = load();</span>
+
+<span class="fc" id="L35">    private record Edition(int schemaVersion, String id, Set&lt;String&gt; workbookSha256, String overlaySha256,</span>
+                           String relationsSha256, String metamodelVersion, String definitionFingerprint, List&lt;Entry&gt; entries,
+                           List&lt;PublicationSource&gt; publications) { }
+<span class="fc" id="L38">    private record Entry(String sourceCode, String sourceUuid, String targetCode, String targetUuid,</span>
+                         String relationType, List&lt;Evidence&gt; evidence, List&lt;String&gt; conditions, String rationale, English english,
+                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;Passage&gt; publicationEvidence) { }
+    private record PublicationSource(String id, String title, String edition, String url, String sha256) {
+<span class="fc" id="L42">        private PublicationSource { Publication.validateSource(id, title, edition, url, sha256); }</span>
+    }
+<span class="fc" id="L44">    private record Passage(String publicationId, String locator) { }</span>
+
+    private final Edition edition;
+    private final String preparationId;
+    private final String policy;
+    private final Set&lt;String&gt; endpoints;
+    private final Map&lt;Passage, Publication&gt; publications;
+    private volatile Binding last;
+
+<span class="fc" id="L53">    private BundledCatalogueRelations(Edition edition) {</span>
+<span class="fc" id="L54">        this.edition = edition;</span>
+<span class="pc bpc" id="L55" title="2 of 4 branches missed.">        if (edition.schemaVersion() != 1 || !&quot;c3-starter-v1&quot;.equals(edition.id())</span>
+<span class="pc bpc" id="L56" title="2 of 4 branches missed.">                || !RelationMetamodel.VERSION.equals(edition.metamodelVersion()) || !DEFINITION.equals(edition.definitionFingerprint())</span>
+<span class="pc bpc" id="L57" title="3 of 6 branches missed.">                || edition.workbookSha256().isEmpty() || edition.workbookSha256().stream().anyMatch(hash -&gt; !digest(hash))</span>
+<span class="pc bpc" id="L58" title="2 of 4 branches missed.">                || !digest(edition.overlaySha256()) || !digest(edition.relationsSha256())</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">                || edition.entries().isEmpty()) {</span>
+<span class="nc" id="L60">            throw new IllegalArgumentException(&quot;Unsupported bundled relationship edition or source manifest&quot;);</span>
+        }
+<span class="fc" id="L62">        var sourceById = new HashMap&lt;String, PublicationSource&gt;();</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        if (edition.publications() != null) {</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            for (var source : edition.publications()) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                if (sourceById.putIfAbsent(source.id(), source) != null) {</span>
+<span class="fc" id="L66">                    throw new IllegalArgumentException(&quot;Duplicate catalogue publication &quot; + source.id());</span>
+                }
+<span class="fc" id="L68">            }</span>
+        }
+<span class="fc" id="L70">        var citations = new HashMap&lt;Passage, Publication&gt;();</span>
+<span class="fc" id="L71">        var directedPairs = new HashSet&lt;List&lt;String&gt;&gt;();</span>
+<span class="fc" id="L72">        var codes = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (var entry : edition.entries()) {</span>
+<span class="pc bpc" id="L74" title="2 of 4 branches missed.">            if (!directedPairs.add(List.of(entry.sourceCode(), entry.targetCode())) || entry.sourceCode().equals(entry.targetCode())</span>
+<span class="pc bpc" id="L75" title="2 of 4 branches missed.">                    || &quot;RELATED_TO&quot;.equals(entry.relationType()) || !STANDARD.allows(root(entry.sourceCode()), entry.relationType(), root(entry.targetCode()))</span>
+<span class="pc bpc" id="L76" title="1 of 4 branches missed.">                    || !validText(entry.rationale(), entry.conditions()) || entry.english() == null</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                    || !validText(entry.english().rationale(), entry.english().conditions())</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">                    || entry.english().conditions().size() != entry.conditions().size()</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                    || !UUID.fromString(entry.sourceUuid()).toString().equals(entry.sourceUuid())</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">                    || !UUID.fromString(entry.targetUuid()).toString().equals(entry.targetUuid())) {</span>
+<span class="fc" id="L81">                throw new IllegalArgumentException(&quot;Invalid directed pair in bundled catalogue relationships&quot;);</span>
+            }
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            if (entry.publicationEvidence() != null) {</span>
+<span class="fc" id="L84">                var passages = entry.publicationEvidence();</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                if (new HashSet&lt;&gt;(passages).size() != passages.size()) {</span>
+<span class="nc" id="L86">                    throw new IllegalArgumentException(&quot;Invalid publication citations for &quot; + entry.sourceCode());</span>
+                }
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                for (var passage : passages) {</span>
+<span class="fc" id="L89">                    var publication = sourceById.get(passage.publicationId());</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                    if (publication == null) {</span>
+<span class="fc" id="L91">                        throw new IllegalArgumentException(&quot;Missing catalogue publication &quot; + passage.publicationId());</span>
+                    }
+<span class="fc" id="L93">                    citations.computeIfAbsent(passage, p -&gt; new Publication(publication.id(), publication.title(),</span>
+<span class="fc" id="L94">                            publication.edition(), publication.url(), publication.sha256(), p.locator()));</span>
+<span class="fc" id="L95">                }</span>
+            }
+<span class="fc" id="L97">            codes.add(entry.sourceCode());</span>
+<span class="fc" id="L98">            codes.add(entry.targetCode());</span>
+<span class="fc" id="L99">        }</span>
+<span class="fc" id="L100">        endpoints = Set.copyOf(codes);</span>
+<span class="fc" id="L101">        publications = Map.copyOf(citations);</span>
+        // Semantic content, including the rationale and conditions, identifies the published preparation.
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        policy = sourceById.isEmpty() ? RelationCatalogue.hash(edition.id(), edition.entries(), DEFINITION)</span>
+<span class="fc" id="L104">                : RelationCatalogue.hash(edition.id(), edition.entries(), DEFINITION, new TreeMap&lt;&gt;(sourceById));</span>
+<span class="fc" id="L105">        preparationId = UUID.nameUUIDFromBytes(policy.getBytes(StandardCharsets.UTF_8)).toString();</span>
+<span class="fc" id="L106">    }</span>
+
+    private static boolean validText(String rationale, List&lt;String&gt; conditions) {
+<span class="pc bpc" id="L109" title="2 of 6 branches missed.">        return validText(rationale, 4000) &amp;&amp; conditions != null &amp;&amp; conditions.size() &lt;= 16</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                &amp;&amp; conditions.stream().allMatch(condition -&gt; validText(condition, 1024));</span>
+    }
+
+<span class="pc bpc" id="L113" title="1 of 6 branches missed.">    private static boolean validText(String value, int limit) { return value != null &amp;&amp; !value.isBlank() &amp;&amp; value.length() &lt;= limit; }</span>
+
+<span class="pc bpc" id="L115" title="2 of 4 branches missed.">    private static boolean digest(String value) { return value != null &amp;&amp; value.matches(&quot;[a-f0-9]{64}&quot;); }</span>
+
+    private static String root(String code) {
+<span class="fc" id="L118">        String root = STANDARD.rootFromId(code);</span>
+<span class="pc bpc" id="L119" title="3 of 6 branches missed.">        if (root == null || root.equals(code) || !STANDARD.rootCodes().contains(root))</span>
+<span class="nc" id="L120">            throw new IllegalArgumentException(&quot;Invalid C3 endpoint &quot; + code);</span>
+<span class="fc" id="L121">        return root;</span>
+    }
+
+    private static BundledCatalogueRelations load() {
+<span class="fc" id="L125">        try (var input = BundledCatalogueRelations.class.getResourceAsStream(RESOURCE)) {</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">            if (input == null) throw new IOException(&quot;Resource is missing&quot;);</span>
+<span class="fc" id="L127">            return parse(input);</span>
+<span class="nc" id="L128">        } catch (IOException | RuntimeException failure) {</span>
+<span class="nc" id="L129">            LOG.warn(&quot;Bundled catalogue relationships are unavailable ({})&quot;, RESOURCE, failure);</span>
+<span class="nc" id="L130">            return null;</span>
+        }
+    }
+
+    static BundledCatalogueRelations parse(InputStream input) {
+<span class="fc" id="L135">        return new BundledCatalogueRelations(new ObjectMapper().readValue(input, Edition.class));</span>
+    }
+
+<span class="pc bpc" id="L138" title="1 of 4 branches missed.">    static boolean owns(String id) { return PACK != null &amp;&amp; PACK.preparationId.equals(id); }</span>
+
+    static Optional&lt;PreparedRelationGraph&gt; read(List&lt;RootCatalogueSnapshot&gt; roots) {
+<span class="fc" id="L141">        return read(roots, null, null);</span>
+    }
+
+    static Optional&lt;PreparedRelationGraph&gt; read(List&lt;RootCatalogueSnapshot&gt; roots, Set&lt;String&gt; incident, String id) {
+<span class="pc bpc" id="L145" title="2 of 8 branches missed.">        if (PACK == null || roots.isEmpty() || incident != null &amp;&amp; incident.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L146">        var generation = roots.getFirst().catalogueProvenance();</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        if (!PACK.supports(generation)) return Optional.empty();</span>
+<span class="fc" id="L148">        var selectedRoots = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        for (var root : roots) {</span>
+<span class="pc bpc" id="L150" title="2 of 4 branches missed.">            if (!selectedRoots.add(root.rootCode()) || !generation.equals(root.catalogueProvenance())</span>
+<span class="pc bpc" id="L151" title="1 of 4 branches missed.">                    || root.catalogueDefinition() != null &amp;&amp; !STANDARD.spec().equals(root.catalogueDefinition())) return Optional.empty();</span>
+<span class="fc" id="L152">        }</span>
+<span class="fc" id="L153">        var previous = PACK.last;</span>
+<span class="fc bfc" id="L154" title="All 4 branches covered.">        if (previous != null &amp;&amp; previous.matches(generation, roots)) return previous.selection().flatMap(index -&gt; index.select(incident, id));</span>
+
+<span class="fc" id="L156">        var selected = new HashMap&lt;String, WeakReference&lt;List&lt;Node&gt;&gt;&gt;();</span>
+<span class="fc" id="L157">        var nodes = new HashMap&lt;String, Node&gt;();</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        for (var snapshot : roots) {</span>
+<span class="fc" id="L159">            selected.put(snapshot.rootCode(), new WeakReference&lt;&gt;(snapshot.nodes()));</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">            for (var node : snapshot.nodes()) {</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">                if (PACK.endpoints.contains(node.code())) nodes.put(node.code(), node);</span>
+<span class="fc" id="L162">            }</span>
+<span class="fc" id="L163">        }</span>
+<span class="fc" id="L164">        var selection = PACK.bind(generation.id(), selectedRoots, nodes).map(IndexedGraph::new);</span>
+<span class="fc" id="L165">        PACK.last = new Binding(generation, Map.copyOf(selected), selection);</span>
+<span class="fc" id="L166">        return selection.flatMap(index -&gt; index.select(incident, id));</span>
+    }
+
+    private boolean supports(Snapshot generation) {
+<span class="fc" id="L170">        var overlay = generation.overlay();</span>
+<span class="pc bpc" id="L171" title="1 of 4 branches missed.">        return generation.workbook().use() == Use.APPLIED &amp;&amp; edition.workbookSha256().contains(generation.workbook().sha256())</span>
+<span class="pc bpc" id="L172" title="1 of 4 branches missed.">                &amp;&amp; overlay.use() == Use.APPLIED &amp;&amp; edition.overlaySha256().equals(overlay.sha256())</span>
+<span class="pc bpc" id="L173" title="1 of 4 branches missed.">                &amp;&amp; generation.relations().use() == Use.APPLIED &amp;&amp; edition.relationsSha256().equals(generation.relations().sha256());</span>
+    }
+
+    private Optional&lt;PreparedRelationGraph&gt; bind(String revision, Set&lt;String&gt; roots, Map&lt;String, Node&gt; nodes) {
+<span class="fc" id="L177">        var hypotheses = new ArrayList&lt;Hypothesis&gt;();</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        for (var entry : edition.entries()) {</span>
+<span class="fc" id="L179">            var sourceRoot = root(entry.sourceCode());</span>
+<span class="fc" id="L180">            var targetRoot = root(entry.targetCode());</span>
+<span class="fc bfc" id="L181" title="All 4 branches covered.">            if (!roots.contains(sourceRoot) || !roots.contains(targetRoot)) continue;</span>
+<span class="fc" id="L182">            var source = nodes.get(entry.sourceCode());</span>
+<span class="fc" id="L183">            var target = nodes.get(entry.targetCode());</span>
+<span class="pc bpc" id="L184" title="3 of 8 branches missed.">            if (source == null || !sourceRoot.equals(source.taxonomyRoot()) || !entry.sourceUuid().equals(source.uuid())</span>
+<span class="pc bpc" id="L185" title="2 of 4 branches missed.">                    || target == null || !targetRoot.equals(target.taxonomyRoot()) || !entry.targetUuid().equals(target.uuid())) {</span>
+<span class="fc" id="L186">                return Optional.empty();</span>
+            }
+<span class="fc" id="L188">            var pair = new Pair(source.code(), target.code(), List.of(entry.relationType()), policy);</span>
+            try {
+<span class="fc" id="L190">                CatalogueRelationValidator.validate(pair, nodes, new Decision(source.code(), target.code(), &quot;SUPPORTED&quot;,</span>
+<span class="fc" id="L191">                        entry.relationType(), entry.evidence(), entry.conditions(), entry.rationale()));</span>
+<span class="fc" id="L192">            } catch (IllegalArgumentException | NullPointerException failure) {</span>
+<span class="fc" id="L193">                LOG.warn(&quot;Bundled relationship {} to {} has no valid retained evidence&quot;, source.code(), target.code(), failure);</span>
+<span class="fc" id="L194">                return Optional.empty();</span>
+<span class="fc" id="L195">            }</span>
+<span class="fc" id="L196">            String id = RelationCatalogue.hash(policy, source.code(), target.code(), entry.relationType());</span>
+<span class="fc" id="L197">            hypotheses.add(new Hypothesis(id, source.code(), source.uuid(), target.code(), target.uuid(), entry.relationType(),</span>
+<span class="fc" id="L198">                    entry.evidence(), entry.conditions(), entry.rationale(), preparationId, revision,</span>
+<span class="fc" id="L199">                    PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE, policy, entry.english(),</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">                    entry.publicationEvidence() == null ? List.of() : entry.publicationEvidence().stream().map(publications::get).toList()));</span>
+<span class="fc" id="L201">        }</span>
+<span class="pc bpc" id="L202" title="1 of 2 branches missed.">        if (hypotheses.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L203">        return Optional.of(new PreparedRelationGraph(preparationId, revision, DEFINITION, PreparedRelationGraph.BUNDLED_EDITORIAL_SOURCE,</span>
+                policy, false, hypotheses));
+    }
+
+    /** Both lookup paths retain the published order. A warm preview only visits incident edges. */
+    static final class IndexedGraph {
+        private final PreparedRelationGraph graph;
+<span class="fc" id="L210">        private final Map&lt;String, List&lt;Integer&gt;&gt; incidentEdges = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L211">        private final Map&lt;String, Hypothesis&gt; byId = new HashMap&lt;&gt;();</span>
+
+<span class="fc" id="L213">        IndexedGraph(PreparedRelationGraph graph) {</span>
+<span class="fc" id="L214">            this.graph = graph;</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            for (int i = 0; i &lt; graph.hypotheses().size(); i++) {</span>
+<span class="fc" id="L216">                var edge = graph.hypotheses().get(i);</span>
+<span class="fc" id="L217">                incidentEdges.computeIfAbsent(edge.sourceCode(), unused -&gt; new ArrayList&lt;&gt;()).add(i);</span>
+<span class="fc" id="L218">                incidentEdges.computeIfAbsent(edge.targetCode(), unused -&gt; new ArrayList&lt;&gt;()).add(i);</span>
+<span class="fc" id="L219">                byId.put(edge.id(), edge);</span>
+            }
+<span class="fc" id="L221">        }</span>
+
+        Optional&lt;PreparedRelationGraph&gt; select(Set&lt;String&gt; incident, String id) {
+<span class="fc bfc" id="L224" title="All 4 branches covered.">            if (incident == null &amp;&amp; id == null) return Optional.of(graph);</span>
+            List&lt;Hypothesis&gt; edges;
+<span class="fc bfc" id="L226" title="All 2 branches covered.">            if (id != null) {</span>
+<span class="fc" id="L227">                var edge = byId.get(id);</span>
+<span class="fc bfc" id="L228" title="All 6 branches covered.">                if (edge == null || incident != null &amp;&amp; !(incident.contains(edge.sourceCode())</span>
+<span class="pc bpc" id="L229" title="1 of 2 branches missed.">                        || incident.contains(edge.targetCode()))) return Optional.empty();</span>
+<span class="fc" id="L230">                edges = List.of(edge);</span>
+<span class="fc" id="L231">            } else {</span>
+<span class="fc" id="L232">                var positions = new TreeSet&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">                for (var code : incident) positions.addAll(incidentEdges.getOrDefault(code, List.of()));</span>
+<span class="fc bfc" id="L234" title="All 2 branches covered.">                if (positions.isEmpty()) return Optional.empty();</span>
+<span class="fc" id="L235">                edges = positions.stream().map(graph.hypotheses()::get).toList();</span>
+            }
+<span class="fc" id="L237">            return Optional.of(new PreparedRelationGraph(graph.preparationId(), graph.catalogueRevision(),</span>
+<span class="fc" id="L238">                    graph.definitionFingerprint(), graph.modelFingerprint(), graph.policyFingerprint(), graph.complete(), edges));</span>
+        }
+    }
+
+    /** Snapshot capture reuses immutable node lists. Cache one selection without retaining its catalogue or workspace. */
+<span class="fc" id="L243">    private record Binding(Snapshot generation, Map&lt;String, WeakReference&lt;List&lt;Node&gt;&gt;&gt; nodes, Optional&lt;IndexedGraph&gt; selection) {</span>
+        boolean matches(Snapshot other, List&lt;RootCatalogueSnapshot&gt; roots) {
+<span class="fc bfc" id="L245" title="All 4 branches covered.">            if (!generation.equals(other) || roots.size() != nodes.size()) return false;</span>
+<span class="fc bfc" id="L246" title="All 2 branches covered.">            for (var root : roots) {</span>
+<span class="fc" id="L247">                var reference = nodes.get(root.rootCode());</span>
+<span class="pc bpc" id="L248" title="1 of 4 branches missed.">                if (reference == null || !reference.refersTo(root.nodes())) return false;</span>
+<span class="fc" id="L249">            }</span>
+<span class="fc" id="L250">            return true;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

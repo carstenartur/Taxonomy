@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PublicReferenceModelCatalogue.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.administration</a> &gt; <span class="el_source">PublicReferenceModelCatalogue.java</span></div><h1>PublicReferenceModelCatalogue.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.administration;
+
+import com.taxonomy.dto.AdministrativeSourceMatch.ModelEdge;
+import com.taxonomy.dto.AdministrativeSourceMatch.ModelNode;
+import com.taxonomy.dto.AdministrativeSourceMatch.ModelView;
+import tools.jackson.databind.ObjectMapper;
+
+import javax.xml.XMLConstants;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import static javax.xml.stream.XMLStreamConstants.END_ELEMENT;
+import static javax.xml.stream.XMLStreamConstants.START_ELEMENT;
+
+/** Selected published ArchiMate views. Their relationships describe the external model only. */
+public final class PublicReferenceModelCatalogue {
+    public static final int EIRA_BYTES = 4_983_651;
+    private static final String NAMESPACE = &quot;http://www.opengroup.org/xsd/archimate/3.0/&quot;;
+    private static final String BASE = &quot;/catalogue/administration/models/&quot;;
+<span class="fc" id="L35">    private static final ObjectMapper MAPPER = new ObjectMapper();</span>
+<span class="fc" id="L36">    private static final List&lt;Original&gt; ORIGINALS = List.of(load(&quot;originals.json&quot;, Original[].class));</span>
+<span class="fc" id="L37">    private static final List&lt;ModelView&gt; BUNDLED = bundled();</span>
+
+    private PublicReferenceModelCatalogue() {}
+
+<span class="fc" id="L41">    record Selection(String id, List&lt;String&gt; terms, List&lt;String&gt; relationships) {}</span>
+<span class="fc" id="L42">    record Original(String scheme, String version, String publisher, String jurisdiction, String sourceUri,</span>
+                            String sha256, int size, String modelId, List&lt;Selection&gt; selections) {}
+<span class="fc" id="L44">    private record Diagram(String name, Set&lt;String&gt; relationships) {}</span>
+
+    public static List&lt;ModelView&gt; views() {
+<span class="fc" id="L47">        return BUNDLED;</span>
+    }
+
+    /** Called only for a user-supplied EIRA file in the private workspace import. */
+    public static List&lt;ModelView&gt; readEira(byte[] xml) {
+<span class="nc" id="L52">        return project(&quot;EIRA&quot;, xml);</span>
+    }
+
+    private static List&lt;ModelView&gt; bundled() {
+<span class="fc" id="L56">        List&lt;ModelView&gt; views = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        for (String file : List.of(&quot;fitko-views.json&quot;, &quot;gemma-views.json&quot;))</span>
+<span class="fc" id="L58">            views.addAll(List.of(load(file, ModelView[].class)));</span>
+<span class="fc" id="L59">        return List.copyOf(views);</span>
+    }
+
+    private static &lt;T&gt; T load(String name, Class&lt;T&gt; type) {
+<span class="fc" id="L63">        try (InputStream stream = PublicReferenceModelCatalogue.class.getResourceAsStream(BASE + name)) {</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">            if (stream == null) throw new IOException(&quot;Missing catalogue resource &quot; + name);</span>
+<span class="fc" id="L65">            return MAPPER.readValue(stream, type);</span>
+<span class="nc" id="L66">        } catch (IOException e) {</span>
+<span class="nc" id="L67">            throw new IllegalStateException(&quot;Cannot load published model metadata&quot;, e);</span>
+        }
+    }
+
+    /** Also used by the offline maintainer check for the two bundled models. */
+    static List&lt;ModelView&gt; project(String scheme, byte[] xml) {
+<span class="fc" id="L73">        Original original = ORIGINALS.stream().filter(item -&gt; item.scheme().equals(scheme)).findFirst().orElseThrow();</span>
+<span class="nc" id="L74">        return project(original, xml);</span>
+    }
+
+    static List&lt;ModelView&gt; project(Original original, byte[] xml) {
+<span class="pc bpc" id="L78" title="1 of 6 branches missed.">        if (xml == null || xml.length != original.size() || !hash(xml).equals(original.sha256()))</span>
+<span class="fc" id="L79">            throw new IllegalArgumentException(&quot;Expected the pinned &quot; + original.scheme() + &quot; ArchiMate exchange XML, version &quot; + original.version());</span>
+<span class="fc" id="L80">        XMLInputFactory factory = XMLInputFactory.newDefaultFactory();</span>
+<span class="fc" id="L81">        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);</span>
+<span class="fc" id="L82">        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);</span>
+        try {
+<span class="fc" id="L84">            XMLStreamReader reader = factory.createXMLStreamReader(new ByteArrayInputStream(xml));</span>
+            try {
+<span class="fc" id="L86">                return select(original, reader);</span>
+            } finally {
+<span class="fc" id="L88">                reader.close();</span>
+            }
+<span class="nc" id="L90">        } catch (XMLStreamException e) {</span>
+<span class="nc" id="L91">            throw new IllegalArgumentException(&quot;Invalid ArchiMate source for &quot; + original.scheme(), e);</span>
+        }
+    }
+
+    private static List&lt;ModelView&gt; select(Original original, XMLStreamReader reader) throws XMLStreamException {
+<span class="fc" id="L96">        Map&lt;String, ModelNode&gt; nodes = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L97">        Map&lt;String, ModelEdge&gt; edges = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L98">        Map&lt;String, Diagram&gt; diagrams = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L99">        Set&lt;String&gt; wantedEdges = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L100">        Set&lt;String&gt; wantedViews = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        for (Selection view : original.selections()) {</span>
+<span class="fc" id="L102">            wantedViews.add(view.id());</span>
+<span class="fc" id="L103">            wantedEdges.addAll(view.relationships());</span>
+<span class="fc" id="L104">        }</span>
+<span class="fc" id="L105">        reader.nextTag();</span>
+<span class="pc bpc" id="L106" title="2 of 4 branches missed.">        if (!NAMESPACE.equals(reader.getNamespaceURI()) || !&quot;model&quot;.equals(reader.getLocalName())</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">                || !original.modelId().equals(reader.getAttributeValue(null, &quot;identifier&quot;)))</span>
+<span class="nc" id="L108">            throw new IllegalArgumentException(&quot;Unexpected original model identity&quot;);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        while (reader.hasNext()) {</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">            if (reader.next() != START_ELEMENT || !NAMESPACE.equals(reader.getNamespaceURI())) continue;</span>
+<span class="fc" id="L111">            String id = reader.getAttributeValue(null, &quot;identifier&quot;);</span>
+<span class="fc" id="L112">            String type = reader.getAttributeValue(XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, &quot;type&quot;);</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">            switch (reader.getLocalName()) {</span>
+<span class="fc" id="L114">                case &quot;element&quot; -&gt; nodes.put(id, new ModelNode(id, type, readName(reader, null)));</span>
+                case &quot;relationship&quot; -&gt; {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">                    if (wantedEdges.contains(id)) {</span>
+<span class="fc" id="L117">                        var attributes = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                        for (String key : List.of(&quot;accessType&quot;, &quot;isDirected&quot;)) {</span>
+<span class="fc" id="L119">                            String value = reader.getAttributeValue(null, key);</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">                            if (value != null) attributes.put(key, value);</span>
+<span class="fc" id="L121">                        }</span>
+<span class="fc" id="L122">                        String source = reader.getAttributeValue(null, &quot;source&quot;);</span>
+<span class="fc" id="L123">                        String target = reader.getAttributeValue(null, &quot;target&quot;);</span>
+<span class="fc" id="L124">                        String name = readName(reader, null);</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">                        if (!name.isEmpty()) attributes.put(&quot;name&quot;, name);</span>
+<span class="fc" id="L126">                        edges.put(id, new ModelEdge(id, type, source, target, Map.copyOf(attributes)));</span>
+<span class="fc" id="L127">                    }</span>
+                }
+                case &quot;view&quot; -&gt; {
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">                    if (wantedViews.contains(id)) {</span>
+<span class="fc" id="L131">                        Set&lt;String&gt; connections = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L132">                        String name = readName(reader, connections);</span>
+<span class="fc" id="L133">                        diagrams.put(id, new Diagram(name, connections));</span>
+<span class="fc" id="L134">                    }</span>
+                }
+                default -&gt; { /* Other exchange structures only describe layout or metadata. */ }
+            }
+<span class="fc" id="L138">        }</span>
+<span class="fc" id="L139">        List&lt;ModelView&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        for (Selection selection : original.selections()) {</span>
+<span class="fc" id="L141">            Diagram diagram = diagrams.get(selection.id());</span>
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">            if (diagram == null || !diagram.relationships().containsAll(selection.relationships()))</span>
+<span class="fc" id="L143">                throw new IllegalArgumentException(&quot;Relationship absent from original view &quot; + selection.id());</span>
+<span class="fc" id="L144">            List&lt;ModelEdge&gt; selected = selection.relationships().stream().map(edges::get).toList();</span>
+<span class="fc" id="L145">            var endpoints = new TreeMap&lt;String, ModelNode&gt;();</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">            for (ModelEdge edge : selected) {</span>
+<span class="pc bpc" id="L147" title="3 of 6 branches missed.">                if (edge == null || !nodes.containsKey(edge.source()) || !nodes.containsKey(edge.target()))</span>
+<span class="nc" id="L148">                    throw new IllegalArgumentException(&quot;Could not resolve original relation endpoints in &quot; + selection.id());</span>
+<span class="fc" id="L149">                endpoints.put(edge.source(), nodes.get(edge.source()));</span>
+<span class="fc" id="L150">                endpoints.put(edge.target(), nodes.get(edge.target()));</span>
+<span class="fc" id="L151">            }</span>
+<span class="fc" id="L152">            result.add(new ModelView(original.scheme(), selection.id(), diagram.name(), original.version(),</span>
+<span class="fc" id="L153">                    original.publisher(), original.jurisdiction(), original.sourceUri(), original.sha256(),</span>
+<span class="fc" id="L154">                    selection.terms(), List.copyOf(endpoints.values()), selected));</span>
+<span class="fc" id="L155">        }</span>
+<span class="fc" id="L156">        return List.copyOf(result);</span>
+    }
+
+    /** Only a direct name belongs to the current element. A diagram may contain nested placements. */
+    private static String readName(XMLStreamReader reader, Set&lt;String&gt; connections) throws XMLStreamException {
+<span class="fc" id="L161">        String name = &quot;&quot;;</span>
+<span class="fc" id="L162">        int depth = 1;</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        while (depth != 0) {</span>
+<span class="fc" id="L164">            int event = reader.next();</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            if (event == START_ELEMENT) {</span>
+<span class="fc" id="L166">                depth++;</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">                if (!NAMESPACE.equals(reader.getNamespaceURI())) continue;</span>
+<span class="pc bpc" id="L168" title="2 of 6 branches missed.">                if (depth == 2 &amp;&amp; &quot;name&quot;.equals(reader.getLocalName()) &amp;&amp; name.isEmpty()) {</span>
+<span class="fc" id="L169">                    name = reader.getElementText();</span>
+<span class="fc" id="L170">                    depth--;</span>
+<span class="pc bpc" id="L171" title="1 of 4 branches missed.">                } else if (connections != null &amp;&amp; &quot;connection&quot;.equals(reader.getLocalName())) {</span>
+<span class="fc" id="L172">                    String relationship = reader.getAttributeValue(null, &quot;relationshipRef&quot;);</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">                    if (relationship != null) connections.add(relationship);</span>
+<span class="fc" id="L174">                }</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            } else if (event == END_ELEMENT) {</span>
+<span class="fc" id="L176">                depth--;</span>
+            }
+<span class="fc" id="L178">        }</span>
+<span class="fc" id="L179">        return name;</span>
+    }
+
+    private static String hash(byte[] xml) {
+        try {
+<span class="fc" id="L184">            return HexFormat.of().formatHex(MessageDigest.getInstance(&quot;SHA-256&quot;).digest(xml));</span>
+<span class="nc" id="L185">        } catch (NoSuchAlgorithmException impossible) {</span>
+<span class="nc" id="L186">            throw new IllegalStateException(impossible);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

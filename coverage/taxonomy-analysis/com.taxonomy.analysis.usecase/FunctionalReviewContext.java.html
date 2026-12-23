@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalReviewContext.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">FunctionalReviewContext.java</span></div><h1>FunctionalReviewContext.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.dto.*;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Finding;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Status;
+import com.taxonomy.dto.FunctionalDesign.Step;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.*;
+
+/** Only admitted, source-local review hints. No second catalogue search or live architecture access. */
+<span class="fc" id="L11">record FunctionalReviewContext(List&lt;ArchitectureFragmentMatch&gt; fragments, List&lt;OrganizationBlockMatch&gt; blocks,</span>
+        List&lt;PreparedRelationGraph.Hypothesis&gt; hypotheses, List&lt;CandidateRetrievalPlan.Query&gt; queries) {
+<span class="fc" id="L13">    static final FunctionalReviewContext EMPTY = new FunctionalReviewContext(List.of(), List.of(), List.of(), List.of());</span>
+
+    static FunctionalReviewContext from(AnalyzeRequirementCommand command) {
+<span class="fc" id="L16">        var cohort = command.candidateCohort();</span>
+<span class="pc bpc" id="L17" title="1 of 4 branches missed.">        if (cohort == null || cohort.retrievalPlan() == null) return EMPTY;</span>
+<span class="nc" id="L18">        var plan = cohort.retrievalPlan();</span>
+<span class="nc" id="L19">        boolean include = CandidateAnalysisAdmission.usesFragments(command.analysisScope(), command.modelBinding());</span>
+<span class="nc" id="L20">        boolean relations = command.analysisScope().includesRelations();</span>
+<span class="nc bnc" id="L21" title="All 2 branches missed.">        return new FunctionalReviewContext(include ? plan.architectureFragments() : List.of(),</span>
+<span class="nc bnc" id="L22" title="All 4 branches missed.">                include &amp;&amp; relations ? plan.organizationBlocks() : List.of(),</span>
+<span class="nc bnc" id="L23" title="All 4 branches missed.">                !relations || cohort.preparedFocus() == null ? List.of() : cohort.preparedFocus().hypotheses(), plan.queries());</span>
+    }
+
+    /** Source-local by UTF-16 offsets, even when candidate and design segmentation differ. */
+    Map&lt;String, Object&gt; packet(List&lt;SourceSpan&gt; spans, int start, int end, Locale locale,
+            List&lt;Step&gt; seeds) {
+<span class="fc" id="L29">        int left = spans.get(start).start(), right = spans.get(end - 1).end();</span>
+<span class="pc bpc" id="L30" title="3 of 6 branches missed.">        java.util.function.Predicate&lt;SourceSpan&gt; here = span -&gt; span != null &amp;&amp; span.end() &gt; left &amp;&amp; span.start() &lt; right;</span>
+<span class="fc" id="L31">        var hints = new LinkedHashMap&lt;String,Object&gt;();</span>
+<span class="fc" id="L32">        var codes = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L33">        var matches = new ArrayList&lt;Object&gt;();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        for (var fragment : fragments) {</span>
+<span class="pc bpc" id="L35" title="2 of 4 branches missed.">            if (fragment.status() != Status.SUGGESTED || fragment.candidates().isEmpty()) continue;</span>
+<span class="pc bpc" id="L36" title="2 of 4 branches missed.">            var roles = fragment.roles().stream().filter(r -&gt; r.finding() == Finding.PRESENT &amp;&amp; here.test(r.evidence()))</span>
+<span class="fc" id="L37">                    .map(ArchitectureFragmentMatch.Role::id).toList();</span>
+<span class="pc bpc" id="L38" title="5 of 6 branches missed.">            if (roles.isEmpty() &amp;&amp; seeds.stream().noneMatch(s -&gt; here.test(s.source())</span>
+<span class="nc bnc" id="L39" title="All 2 branches missed.">                    &amp;&amp; fragment.id().equals(s.derivation().fragment()))) continue;</span>
+<span class="fc" id="L40">            var bindings = fragment.candidates().stream().map(c -&gt; List.of(c.role(), c.code())).toList();</span>
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">            var clauses = fragment.roles().stream().filter(r -&gt; r.reviewRole() != null &amp;&amp; here.test(r.evidence()))</span>
+<span class="fc" id="L42">                    .map(r -&gt; Map.of(&quot;role&quot;, r.id(), &quot;reviewRole&quot;, r.reviewRole(), &quot;source&quot;, r.evidence())).toList();</span>
+<span class="fc" id="L43">            fragment.candidates().forEach(c -&gt; codes.add(c.code()));</span>
+<span class="fc" id="L44">            matches.add(Map.of(&quot;family&quot;, fragment.id(), &quot;sourceRoles&quot;, roles, &quot;candidates&quot;, bindings,</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                    &quot;sourceClauses&quot;, clauses, &quot;localOption&quot;, fragment.localImplementation() != null));</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">            if (matches.size() == 4) break;</span>
+<span class="fc" id="L47">        }</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (!matches.isEmpty()) hints.put(&quot;fragments&quot;, matches);</span>
+        // Keep local names, organizational identifiers, policies' free text and versions off the wire.
+<span class="fc" id="L50">        var local = blocks.stream().filter(b -&gt; here.test(b.evidence())).map(block -&gt; {</span>
+<span class="fc" id="L51">            block.elements().forEach(e -&gt; codes.add(e.code()));</span>
+<span class="fc" id="L52">            return Map.of(&quot;policy&quot;, block.policy(), &quot;elements&quot;, block.elements().stream().map(e -&gt; e.code()).toList(),</span>
+<span class="fc" id="L53">                    &quot;edges&quot;, block.relations().stream().map(e -&gt; List.of(e.sourceCode(), e.type(), e.targetCode())).toList());</span>
+<span class="fc" id="L54">        }).toList();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (!local.isEmpty()) hints.put(&quot;localOptions&quot;, local);</span>
+<span class="pc bpc" id="L56" title="3 of 4 branches missed.">        for (var query : queries) if (here.test(query.span())) codes.addAll(query.codes());</span>
+<span class="fc" id="L57">        var relations = new ArrayList&lt;Object&gt;();</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        for (var edge : hypotheses) {</span>
+<span class="pc bpc" id="L59" title="2 of 4 branches missed.">            if (!codes.contains(edge.sourceCode()) || !codes.contains(edge.targetCode())) continue;</span>
+<span class="pc bpc" id="L60" title="1 of 4 branches missed.">            var conditions = &quot;en&quot;.equals(locale.getLanguage()) &amp;&amp; edge.english() != null</span>
+<span class="fc" id="L61">                    ? edge.english().conditions() : edge.conditions();</span>
+            // Never clip conditions or choose a partial set of prerequisites.
+<span class="pc bpc" id="L63" title="2 of 4 branches missed.">            if (conditions.isEmpty() || conditions.stream().mapToInt(String::length).sum() &gt; 400) continue;</span>
+<span class="fc" id="L64">            relations.add(Map.of(&quot;edge&quot;, List.of(edge.sourceCode(), edge.relationType(), edge.targetCode()),</span>
+                    &quot;requires&quot;, conditions));
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">            if (relations.size() == 4) break;</span>
+<span class="fc" id="L67">        }</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (!relations.isEmpty()) hints.put(&quot;unverifiedDependencies&quot;, relations);</span>
+<span class="fc" id="L69">        return hints;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

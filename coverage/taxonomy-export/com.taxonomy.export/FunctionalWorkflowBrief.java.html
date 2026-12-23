@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalWorkflowBrief.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">FunctionalWorkflowBrief.java</span></div><h1>FunctionalWorkflowBrief.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.FunctionalDesign.Step;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/** Recipient outline for larger designs. Only saved transfers connect steps; shared source positions only group citations. */
+final class FunctionalWorkflowBrief {
+    private FunctionalWorkflowBrief() {}
+
+    static List&lt;FunctionalDesignSections.Section&gt; sections(FunctionalDesign design, RequirementEvidenceRegister evidence, boolean de) {
+<span class="fc" id="L21">        var sections = new ArrayList&lt;FunctionalDesignSections.Section&gt;();</span>
+<span class="fc" id="L22">        var byId = new LinkedHashMap&lt;String, Step&gt;();</span>
+<span class="fc" id="L23">        var bySource = new LinkedHashMap&lt;SourceSpan, List&lt;Step&gt;&gt;();</span>
+<span class="fc" id="L24">        var references = new LinkedHashMap&lt;SourceSpan, String&gt;();</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        for (var step : design.steps()) {</span>
+<span class="fc" id="L26">            byId.put(step.id(), step);</span>
+<span class="fc" id="L27">            bySource.computeIfAbsent(step.source(), unused -&gt; new ArrayList&lt;&gt;()).add(step);</span>
+<span class="fc" id="L28">            cite(step.source(), references);</span>
+<span class="fc" id="L29">        }</span>
+<span class="fc" id="L30">        var transfers = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L31">        var linked = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        for (var transfer : design.transfers()) {</span>
+<span class="fc" id="L33">            Step from = byId.get(transfer.fromStep()), to = byId.get(transfer.toStep());</span>
+<span class="fc" id="L34">            linked.add(from.id()); linked.add(to.id());</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">            var conditions = java.util.stream.Stream.of(from.condition(), to.condition()).filter(v -&gt; !v.isBlank())</span>
+<span class="fc" id="L36">                    .distinct().collect(Collectors.joining(&quot; / &quot;));</span>
+<span class="fc" id="L37">            transfers.add(endpoint(from, de) + &quot; → &quot; + endpoint(to, de)</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">                    + &quot; · &quot; + (de ? &quot;Gegenstand: &quot; : &quot;Object: &quot;) + transfer.object()</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">                    + &quot; · &quot; + (de ? &quot;Zustand: &quot; : &quot;State: &quot;) + transfer.state()</span>
+<span class="pc bpc" id="L40" title="3 of 4 branches missed.">                    + (!conditions.isEmpty() ? &quot; · &quot; + (de ? &quot;Voraussetzung: &quot; : &quot;Condition: &quot;) + conditions : &quot;&quot;)</span>
+<span class="fc" id="L41">                    + attribution(transfer.derivation(), de) + &quot; · &quot; + cite(transfer.source(), references));</span>
+<span class="fc" id="L42">        }</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        String handoffs = transfers.size() == 1</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">                ? (de ? &quot;gerichtete fachliche Übergabe&quot; : &quot;directed functional handoff&quot;)</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                : (de ? &quot;gerichtete fachliche Übergaben&quot; : &quot;directed functional handoffs&quot;);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        String status = design.status() == FunctionalDesign.Status.PARTIAL</span>
+<span class="pc bpc" id="L47" title="2 of 4 branches missed.">                ? (de ? &quot;Teilentwurf&quot; : &quot;Partial design&quot;) : (de ? &quot;Entwurf zur Prüfung&quot; : &quot;Proposed design&quot;);</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        sections.add(new FunctionalDesignSections.Section(de ? &quot;Fachlicher Ablauf&quot; : &quot;Functional workflow&quot;, List.of(</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">                status + &quot; · &quot; + design.steps().size() + (de ? &quot; Schritte · &quot; : &quot; steps · &quot;) + transfers.size() + &quot; &quot; + handoffs + &quot;. &quot;</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">                        + (de ? &quot;Der Entwurf beschreibt vorgesehenes Verhalten. Betriebsnachweise sind gesondert zu prüfen.&quot;</span>
+<span class="pc" id="L51">                              : &quot;The design describes intended behaviour. Operational evidence requires separate verification.&quot;))));</span>
+<span class="pc bpc" id="L52" title="1 of 4 branches missed.">        if (transfers.isEmpty()) transfers.add(de ? &quot;Keine gerichtete fachliche Übergabe zwischen Schritten aufgezeichnet.&quot;</span>
+<span class="nc" id="L53">                : &quot;No directed functional handoff between steps was recorded.&quot;);</span>
+
+<span class="fc" id="L55">        var gaps = new ArrayList&lt;&gt;(design.gaps());</span>
+<span class="pc bpc" id="L56" title="3 of 4 branches missed.">        for (var span : design.unassessedSources()) gaps.add((de ? &quot;Quellstelle noch offen: &quot; : &quot;Passage awaiting assessment: &quot;) + cite(span, references));</span>
+<span class="pc bpc" id="L57" title="1 of 4 branches missed.">        if (gaps.isEmpty()) gaps.add(de ? &quot;Der Fachentwurf enthält keine gesondert erfasste offene Frage.&quot;</span>
+<span class="nc" id="L58">                : &quot;The functional design records no separate open question.&quot;);</span>
+<span class="fc" id="L59">        gaps = new ArrayList&lt;&gt;(first(gaps, 5, de));</span>
+<span class="pc bpc" id="L60" title="1 of 4 branches missed.">        if (evidence != null &amp;&amp; !evidence.duties().isEmpty()) {</span>
+<span class="fc" id="L61">            var groups = evidence.duties().stream().collect(Collectors.groupingBy(RequirementDuty::state, LinkedHashMap::new, Collectors.counting()));</span>
+<span class="fc" id="L62">            var tally = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L63" title="3 of 4 branches missed.">            groups.forEach((state, count) -&gt; tally.add(switch (state) {</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">                case OPEN -&gt; de ? &quot;offen&quot; : &quot;open&quot;;</span>
+<span class="nc bnc" id="L65" title="All 2 branches missed.">                case CONDITIONAL -&gt; de ? &quot;bedingt&quot; : &quot;conditional&quot;;</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">                case DESIGN_SUPPORTED -&gt; de ? &quot;im Entwurf belegt&quot; : &quot;supported in design&quot;;</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">                case CONFLICT -&gt; de ? &quot;widersprüchlich&quot; : &quot;conflicting&quot;;</span>
+            } + &quot;: &quot; + count));
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">            gaps.add((de ? &quot;Prüfkriterien · &quot; : &quot;Acceptance criteria · &quot;) + String.join(&quot; · &quot;, tally));</span>
+        }
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        sections.add(new FunctionalDesignSections.Section(de ? &quot;Offene Entscheidungen und Belegstand&quot; : &quot;Open decisions and evidence&quot;, gaps));</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        sections.add(new FunctionalDesignSections.Section(de ? &quot;Fachliche Übergaben&quot; : &quot;Functional handoffs&quot;, first(transfers, 5, de)));</span>
+
+<span class="fc" id="L74">        var controls = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L75">        var actions = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L76">        bySource.forEach((span, steps) -&gt; {</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">            var prohibited = steps.stream().filter(s -&gt; s.kind() == RequirementDuty.Kind.PROHIBITION).toList();</span>
+<span class="fc bfc" id="L78" title="All 4 branches covered.">            var active = steps.stream().filter(s -&gt; s.kind() == RequirementDuty.Kind.FUNCTION &amp;&amp; !s.actor().isBlank()</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">                    &amp;&amp; !linked.contains(s.id())).toList();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            if (!prohibited.isEmpty()) {</span>
+<span class="pc bpc" id="L81" title="3 of 6 branches missed.">                String original = prohibited.stream().anyMatch(s -&gt; !s.actor().isBlank()) &amp;&amp; span.exactText().length() &lt;= 300</span>
+<span class="pc" id="L82">                        ? &quot; · “&quot; + span.exactText().strip() + &quot;”&quot; : &quot;&quot;;</span>
+<span class="fc" id="L83">                controls.add(actions(prohibited, de) + &quot; · &quot; + cite(span, references) + original);</span>
+            }
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            if (!active.isEmpty()) actions.add(actions(active, de) + &quot; · &quot; + cite(span, references));</span>
+<span class="fc" id="L86">        });</span>
+<span class="pc bpc" id="L87" title="1 of 4 branches missed.">        if (!actions.isEmpty()) sections.add(new FunctionalDesignSections.Section(de</span>
+<span class="pc" id="L88">                ? &quot;Akteursaktionen ohne aufgezeichnete Übergabe&quot; : &quot;Actor actions without a recorded handoff&quot;, first(actions, 6, de)));</span>
+<span class="pc bpc" id="L89" title="1 of 4 branches missed.">        if (!controls.isEmpty()) sections.add(new FunctionalDesignSections.Section(de ? &quot;Verbote und Gegenfälle&quot; : &quot;Prohibitions and negative cases&quot;, first(controls, 6, de)));</span>
+
+<span class="fc" id="L91">        var index = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        index.add(de ? &quot;Schritt-IDs führen zu den Einzelbelegen im Vollbericht. Q und [Beginn, Ende) verweisen auf den Originaltext der Anforderung.&quot;</span>
+<span class="nc" id="L93">                : &quot;Step IDs locate individual evidence in the full report. Q and [start, end) identify the source in the original requirement.&quot;);</span>
+<span class="fc" id="L94">        bySource.forEach((span, steps) -&gt; index.add(cite(span, references) + &quot; · &quot; + steps.stream()</span>
+<span class="fc" id="L95">                .map(s -&gt; s.id() + &quot; &quot; + s.action()).collect(Collectors.joining(&quot; / &quot;))));</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">        sections.add(new FunctionalDesignSections.Section(de ? &quot;Verzeichnis aller Schritte&quot; : &quot;Index of all steps&quot;, index));</span>
+<span class="fc" id="L97">        return List.copyOf(sections);</span>
+    }
+
+    private static List&lt;String&gt; first(List&lt;String&gt; lines, int limit, boolean de) {
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (lines.size() &lt;= limit) return lines;</span>
+<span class="nc" id="L102">        var selected = new ArrayList&lt;&gt;(lines.subList(0, limit));</span>
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        selected.add((de ? &quot;Weitere Einträge im Vollbericht: &quot; : &quot;Additional entries in the full report: &quot;) + (lines.size() - limit));</span>
+<span class="nc" id="L104">        return selected;</span>
+    }
+
+    private static String actions(List&lt;Step&gt; steps, boolean de) {
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        return steps.stream().map(s -&gt; endpoint(s, de) + (!s.object().isBlank() ? &quot; · &quot; + s.object() : &quot;&quot;))</span>
+<span class="fc" id="L109">                .collect(Collectors.joining(&quot; / &quot;));</span>
+    }
+
+    private static String attribution(FunctionalDesign.Derivation derivation, boolean de) {
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        return derivation == null ? &quot;&quot; : &quot; · &quot; + FunctionalDesignSections.origin(derivation, de);</span>
+    }
+
+    private static String endpoint(Step step, boolean de) {
+<span class="fc" id="L117">        var identity = new ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (!step.actor().isBlank()) identity.add(step.actor());</span>
+<span class="pc bpc" id="L119" title="1 of 4 branches missed.">        if (!step.role().isBlank() &amp;&amp; !step.role().equals(step.actor())) identity.add(step.role());</span>
+<span class="pc bpc" id="L120" title="3 of 4 branches missed.">        if (identity.isEmpty()) identity.add(de ? &quot;Akteur offen&quot; : &quot;Actor unspecified&quot;);</span>
+<span class="fc" id="L121">        return step.id() + &quot; &quot; + String.join(&quot; · &quot;, identity) + &quot; · &quot; + step.action() + attribution(step.derivation(), de);</span>
+    }
+
+    private static String cite(SourceSpan span, Map&lt;SourceSpan, String&gt; references) {
+<span class="fc" id="L125">        return references.computeIfAbsent(span, unused -&gt; &quot;Q&quot; + (references.size() + 1)) + &quot; [&quot; + span.start() + &quot;, &quot; + span.end() + &quot;)&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

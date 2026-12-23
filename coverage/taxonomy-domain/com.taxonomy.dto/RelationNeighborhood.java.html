@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationNeighborhood.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RelationNeighborhood.java</span></div><h1>RelationNeighborhood.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Shared bounds for one-hop reads from an indexed model or a verified Git projection. */
+public record RelationNeighborhood&lt;T&gt;(List&lt;T&gt; relations, boolean truncated) {
+    private static final int MAX_SEEDS = 5;
+    private static final int MAX_RESULTS = 256;
+    /** One extra record distinguishes an exact page from a truncated result. */
+    public static final int READ_LIMIT = MAX_RESULTS + 1;
+
+<span class="fc" id="L15">    public RelationNeighborhood {</span>
+<span class="fc bfc" id="L16" title="All 2 branches covered.">        truncated |= relations.size() &gt; MAX_RESULTS;</span>
+<span class="fc" id="L17">        relations = List.copyOf(relations.subList(0, Math.min(MAX_RESULTS, relations.size())));</span>
+<span class="fc" id="L18">    }</span>
+
+    public static Set&lt;String&gt; seeds(List&lt;String&gt; codes) {
+<span class="pc bpc" id="L21" title="1 of 6 branches missed.">        if (codes == null || codes.isEmpty() || codes.size() &gt; MAX_SEEDS) {</span>
+<span class="fc" id="L22">            throw new IllegalArgumentException(&quot;Expected one to &quot; + MAX_SEEDS + &quot; node codes&quot;);</span>
+        }
+<span class="fc" id="L24">        var result = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        for (String code : codes) {</span>
+<span class="pc bpc" id="L26" title="1 of 4 branches missed.">            if (code == null || code.isBlank()) throw new IllegalArgumentException(&quot;code must not be blank&quot;);</span>
+<span class="fc" id="L27">            result.add(code.strip());</span>
+<span class="fc" id="L28">        }</span>
+<span class="fc" id="L29">        return Collections.unmodifiableSet(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

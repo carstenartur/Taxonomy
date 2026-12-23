@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>OrganizationBlockSuggestions.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.composition.analysis</a> &gt; <span class="el_source">OrganizationBlockSuggestions.java</span></div><h1>OrganizationBlockSuggestions.java</h1><pre class="source lang-java linenums">package com.taxonomy.composition.analysis;
+
+import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort.OrganizationBlocks;
+import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.Policy;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.PolicyDecision;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.Published;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueDefinitionResolver;
+import com.taxonomy.dsl.model.CatalogueDefinitionResolver.Node;
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.dsl.model.CanonicalArchitectureModel;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.CandidateCohort.RejectedRelation;
+import com.taxonomy.dto.OrganizationBlockMatch;
+import com.taxonomy.dto.OrganizationBlockMatch.Element;
+import com.taxonomy.dto.OrganizationBlockMatch.Relation;
+import com.taxonomy.dto.OrganizationBlockMatch.Member;
+import com.taxonomy.dto.OrganizationBlockMatch.InstancePlan;
+import com.taxonomy.dto.OrganizationBlockMatch.InstanceRelation;
+import com.taxonomy.dto.RequirementDutyHints;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/** Resolve only publications already readable in the exact selected model. No repository discovery or installation. */
+public final class OrganizationBlockSuggestions {
+    private OrganizationBlockSuggestions() { }
+
+<span class="fc" id="L43">    private static final Pattern WORD = Pattern.compile(&quot;[\\p{L}\\p{N}]{4,}&quot;);</span>
+<span class="fc" id="L44">    private static final Set&lt;String&gt; COMMON = Set.of(&quot;eine&quot;, &quot;einen&quot;, &quot;eines&quot;, &quot;einer&quot;, &quot;durch&quot;, &quot;oder&quot;, &quot;über&quot;,</span>
+            &quot;muss&quot;, &quot;müssen&quot;, &quot;soll&quot;, &quot;sollen&quot;, &quot;kann&quot;, &quot;können&quot;, &quot;wird&quot;, &quot;werden&quot;, &quot;shall&quot;, &quot;must&quot;, &quot;should&quot;,
+            &quot;from&quot;, &quot;with&quot;, &quot;that&quot;, &quot;this&quot;, &quot;their&quot;, &quot;service&quot;, &quot;dienst&quot;, &quot;system&quot;, &quot;services&quot;, &quot;anwendung&quot;);
+<span class="fc" id="L47">    private static final Pattern EXCLUDED = Pattern.compile(</span>
+            &quot;(?iu)\\b(?:ausgeschlossen|entfällt|entfallen|unzulässig|unavailable|excluded|disabled|out of scope)\\b&quot;);
+
+    public static OrganizationBlocks from(String dsl, AnalysisModelBinding binding, CatalogueDefinition definition,
+                                   CatalogueDefinitionResolver catalogue) {
+<span class="fc" id="L52">        return from(dsl, binding, definition, catalogue, null);</span>
+    }
+
+    /** Revalidation of a retained selection must not rerank it against other suggestions. */
+    public static boolean retains(String dsl, AnalysisModelBinding binding, CatalogueDefinition definition,
+                                  CatalogueDefinitionResolver catalogue, String text, OrganizationBlockMatch expected) {
+<span class="fc" id="L58">        var codes = expected.elements().stream().map(Element::code).collect(Collectors.toSet());</span>
+<span class="fc" id="L59">        return from(dsl, binding, definition, catalogue, expected.digest()).match(text, codes, Set.of()).contains(expected);</span>
+    }
+
+    private static OrganizationBlocks from(String dsl, AnalysisModelBinding binding, CatalogueDefinition definition,
+                                            CatalogueDefinitionResolver catalogue, String selectedDigest) {
+<span class="pc bpc" id="L64" title="1 of 4 branches missed.">        if (!binding.scope().architectureFragments() || !binding.scope().includesRelations()</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                || !RetainedCataloguePreview.permitsArchitectureFragments(binding)</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">                || !binding.briefFields().containsKey(ArchitectureBrief.TARGET_ORGANIZATION)</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                || !dsl.contains(&quot;x-building-block-kind&quot;)) return OrganizationBlocks.NONE;</span>
+        // The resolver applies the nearest ancestor override, including an explicit exclusion.
+<span class="fc" id="L69">        var rules = ArchitectureBuildingBlocks.policies(dsl).stream()</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">                .filter(p -&gt; binding.repositoryId().equals(p.repositoryId()) &amp;&amp; p.mode() != Policy.EXCLUDE)</span>
+<span class="fc" id="L71">                .collect(Collectors.toMap(PolicyDecision::blockId, p -&gt; p));</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (rules.isEmpty()) return OrganizationBlocks.NONE;</span>
+<span class="fc" id="L73">        var publications = ArchitectureBuildingBlocks.publications(dsl).stream()</span>
+<span class="pc bpc" id="L74" title="2 of 6 branches missed.">                .filter(p -&gt; rules.containsKey(p.blockId()) &amp;&amp; (selectedDigest == null || selectedDigest.equals(p.digest()))).toList();</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        if (publications.isEmpty()) return OrganizationBlocks.NONE;</span>
+<span class="fc" id="L76">        var sourceModel = new ArchitectureDslCommands().model(dsl);</span>
+
+<span class="fc" id="L78">        return (text, admitted, rejected) -&gt; {</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">            if (admitted.isEmpty()) return List.of();</span>
+<span class="fc" id="L80">            var phrases = RequirementDutyHints.analyze(text).fragments().stream()</span>
+<span class="pc bpc" id="L81" title="1 of 4 branches missed.">                    .filter(hint -&gt; hint.negationCues().isEmpty() &amp;&amp; hint.text().length() &lt;= OrganizationBlockMatch.MAX_EVIDENCE</span>
+<span class="pc bpc" id="L82" title="2 of 4 branches missed.">                            &amp;&amp; !hint.text().endsWith(&quot;?&quot;) &amp;&amp; !EXCLUDED.matcher(hint.text()).find())</span>
+<span class="fc" id="L83">                    .map(hint -&gt; new Phrase(hint.span(), words(hint.text()))).toList();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            if (phrases.isEmpty()) return List.of();</span>
+<span class="fc" id="L85">            var index = new CatalogueIndex(catalogue.analysisNodes(binding.analysisCatalogueRevision()));</span>
+<span class="fc" id="L86">            var ranked = new ArrayList&lt;Scored&gt;();</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            for (var publication : publications) {</span>
+<span class="fc" id="L88">                var policy = rules.get(publication.blockId());</span>
+<span class="fc" id="L89">                var suggestion = suggest(publication, policy, binding, index, definition, admitted, rejected, phrases, sourceModel);</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                if (suggestion != null) ranked.add(suggestion);</span>
+<span class="fc" id="L91">            }</span>
+<span class="pc bnc" id="L92" title="All 2 branches missed.">            return ranked.stream().sorted(Comparator.comparing((Scored s) -&gt; !s.match().policy().equals(Policy.REQUIRE.name()))</span>
+<span class="fc" id="L93">                            .thenComparing(Comparator.comparingInt(Scored::score).reversed())</span>
+<span class="pc" id="L94">                            .thenComparing(s -&gt; s.match().blockId()).thenComparing(s -&gt; s.match().version()))</span>
+<span class="fc" id="L95">                    .limit(OrganizationBlockMatch.MAX_BLOCKS).map(Scored::match).toList();</span>
+        };
+    }
+
+<span class="fc" id="L99">    private record Phrase(SourceSpan evidence, Set&lt;String&gt; terms) { }</span>
+<span class="fc" id="L100">    private record Scored(OrganizationBlockMatch match, int score) { }</span>
+
+    private static Set&lt;String&gt; words(String text) {
+<span class="fc" id="L103">        return WORD.matcher(text.toLowerCase(Locale.ROOT)).results().map(m -&gt; m.group())</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">                .filter(word -&gt; !COMMON.contains(word)).collect(Collectors.toCollection(HashSet::new));</span>
+    }
+
+    private static Scored suggest(Published publication, PolicyDecision policy, AnalysisModelBinding binding,
+                                  CatalogueIndex index, CatalogueDefinition definition, Set&lt;String&gt; admitted,
+                                  Set&lt;RejectedRelation&gt; rejected, List&lt;Phrase&gt; phrases, CanonicalArchitectureModel sourceModel) {
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">        if (publication.title().length() &gt; OrganizationBlockMatch.MAX_TITLE) return null;</span>
+<span class="fc" id="L111">        var graph = new ArchitectureDslCommands().model(publication.graphDsl());</span>
+<span class="pc bpc" id="L112" title="1 of 2 branches missed.">        if (graph.getElements().size() &gt; OrganizationBlockMatch.MAX_ELEMENTS</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">                || graph.getRelations().size() &gt; OrganizationBlockMatch.MAX_RELATIONS) return null;</span>
+
+<span class="fc" id="L115">        var titles = words(publication.title());</span>
+<span class="fc" id="L116">        var mapped = new HashMap&lt;String, Node&gt;();</span>
+<span class="fc" id="L117">        var elements = new LinkedHashMap&lt;String, Element&gt;();</span>
+<span class="fc" id="L118">        var members = new ArrayList&lt;Member&gt;();</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        for (var member : graph.getElements()) {</span>
+<span class="fc" id="L120">            var node = index.resolve(member.getId(), member.getExtensions().get(CatalogueReference.UUID_PROPERTY));</span>
+            // Never project a truncated graph or a UUID that conflicts with a native code.
+<span class="fc bfc" id="L122" title="All 4 branches covered.">            if (node == null || !admitted.contains(node.code())</span>
+<span class="pc bpc" id="L123" title="2 of 4 branches missed.">                    || !node.root().equals(definition.rootFor(member.getType())) || !binding.rootCodes().contains(node.root())</span>
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">                    || !binding.scope().selects(node.root()) || member.getTitle().length() &gt; OrganizationBlockMatch.MAX_TITLE)</span>
+<span class="fc" id="L125">                return null;</span>
+<span class="fc" id="L126">            mapped.put(member.getId(), node);</span>
+<span class="fc" id="L127">            boolean exposed = publication.interfaceElementIds().contains(member.getId());</span>
+<span class="fc" id="L128">            members.add(new Member(member.getId(), node.code(), node.uuid(), member.getType(), member.getTitle(), exposed));</span>
+<span class="fc" id="L129">            elements.merge(node.code(), new Element(node.code(), member.getType(), member.getTitle(), exposed),</span>
+<span class="fc" id="L130">                    (prior, next) -&gt; new Element(node.code(), member.getType(),</span>
+<span class="pc bpc" id="L131" title="3 of 6 branches missed.">                            node.nameEn() == null || node.nameEn().isBlank() || node.nameEn().length() &gt; OrganizationBlockMatch.MAX_TITLE</span>
+<span class="pc bpc" id="L132" title="2 of 4 branches missed.">                                    ? node.code() : node.nameEn(), prior.interfaceElement() || next.interfaceElement()));</span>
+<span class="fc" id="L133">            titles.addAll(words(member.getTitle()));</span>
+<span class="fc" id="L134">        }</span>
+
+<span class="fc" id="L136">        var edges = new ArrayList&lt;Relation&gt;();</span>
+<span class="fc" id="L137">        var instanceEdges = new ArrayList&lt;InstanceRelation&gt;();</span>
+<span class="fc" id="L138">        var multiplicity = members.stream().collect(Collectors.groupingBy(Member::code, Collectors.counting()));</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        for (var edge : graph.getRelations()) {</span>
+<span class="fc" id="L140">            var source = mapped.get(edge.getSourceId());</span>
+<span class="fc" id="L141">            var target = mapped.get(edge.getTargetId());</span>
+<span class="fc" id="L142">            var type = edge.getRelationType();</span>
+<span class="pc bpc" id="L143" title="2 of 4 branches missed.">            if (binding.excludedRelationTypes().contains(type) || !definition.allows(source.root(), type, target.root()))</span>
+<span class="nc" id="L144">                return null;</span>
+<span class="fc" id="L145">            instanceEdges.add(new InstanceRelation(edge.getSourceId(), type, edge.getTargetId(), &quot;proposed&quot;));</span>
+            // Catalogue relevance has no authority to choose one of several members with the same capability.
+<span class="pc bpc" id="L147" title="1 of 4 branches missed.">            if (multiplicity.get(source.code()) == 1 &amp;&amp; multiplicity.get(target.code()) == 1) {</span>
+<span class="fc" id="L148">                var relation = new Relation(source.code(), type, target.code());</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">                if (relation.rejectedBy(rejected)) return null;</span>
+<span class="fc" id="L150">                edges.add(relation);</span>
+            }
+<span class="fc" id="L152">        }</span>
+
+<span class="fc" id="L154">        var sourceMembers = sourceModel.getElements().stream().collect(Collectors.groupingBy(e -&gt; e.getId()));</span>
+<span class="fc" id="L155">        var sourceEdges = sourceModel.getRelations().stream().collect(Collectors.groupingBy(e -&gt;</span>
+<span class="fc" id="L156">                e.getSourceId() + &quot; &quot; + e.getRelationType() + &quot; &quot; + e.getTargetId()));</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        for (var rows : sourceEdges.values()) {</span>
+<span class="fc" id="L158">            var edge = rows.getFirst();</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">            if (!mapped.containsKey(edge.getSourceId()) || !mapped.containsKey(edge.getTargetId())) continue;</span>
+<span class="pc bpc" id="L160" title="1 of 2 branches missed.">            if (rows.size() != 1) return null;</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">            if (!&quot;rejected&quot;.equals(edge.getStatus())) continue;</span>
+            // Only a decision on the very same original members may constrain their installed counterparts.
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            for (String id : List.of(edge.getSourceId(), edge.getTargetId())) {</span>
+<span class="fc" id="L164">                var declared = sourceMembers.get(id);</span>
+<span class="pc bpc" id="L165" title="2 of 4 branches missed.">                if (declared == null || declared.size() != 1) return null;</span>
+<span class="fc" id="L166">                var member = members.stream().filter(m -&gt; m.id().equals(id)).findFirst().orElseThrow();</span>
+<span class="fc" id="L167">                var actual = declared.getFirst();</span>
+<span class="pc bpc" id="L168" title="2 of 4 branches missed.">                if (!member.type().equals(actual.getType()) || !member.catalogueUuid().equals(</span>
+<span class="pc" id="L169">                        com.taxonomy.dto.CatalogueSourceUuids.normalize(actual.getExtensions().get(CatalogueReference.UUID_PROPERTY)))) return null;</span>
+<span class="fc" id="L170">            }</span>
+<span class="fc" id="L171">            var constraint = new InstanceRelation(edge.getSourceId(), edge.getRelationType(), edge.getTargetId(), &quot;rejected&quot;);</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">            if (instanceEdges.stream().anyMatch(e -&gt; e.key().equals(constraint.key()))</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">                    || binding.excludedRelationTypes().contains(constraint.type())</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">                    || !definition.allows(mapped.get(edge.getSourceId()).root(), constraint.type(), mapped.get(edge.getTargetId()).root())) return null;</span>
+<span class="fc" id="L175">            instanceEdges.add(constraint);</span>
+<span class="fc" id="L176">        }</span>
+<span class="pc bpc" id="L177" title="1 of 2 branches missed.">        if (instanceEdges.size() &gt; OrganizationBlockMatch.MAX_RELATIONS) return null;</span>
+        // Legacy uncommitted sources can remain catalogue advice, but may never lose repeated component identities.
+<span class="pc bpc" id="L179" title="3 of 4 branches missed.">        if (binding.commit() == null &amp;&amp; members.size() != elements.size()) return null;</span>
+<span class="pc bpc" id="L180" title="1 of 2 branches missed.">        var plan = binding.commit() == null ? null : new InstancePlan(binding.workspaceScopeKey(), binding.branch(),</span>
+<span class="fc" id="L181">                binding.commit(), binding.semanticRevision(), members,</span>
+<span class="fc" id="L182">                instanceEdges.stream().sorted(Comparator.comparing(InstanceRelation::key)).toList());</span>
+
+        // Require independent wording in one positive passage, including a title term.
+<span class="fc" id="L185">        var terms = words(publication.description());</span>
+<span class="fc" id="L186">        terms.addAll(titles);</span>
+<span class="fc" id="L187">        int score = 1;</span>
+<span class="fc" id="L188">        SourceSpan evidence = null;</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        for (var phrase : phrases) {</span>
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">            if (phrase.terms().stream().noneMatch(titles::contains)) continue;</span>
+<span class="fc" id="L191">            int common = (int) phrase.terms().stream().filter(terms::contains).count();</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            if (common &gt; score) {</span>
+<span class="fc" id="L193">                score = common;</span>
+<span class="fc" id="L194">                evidence = phrase.evidence();</span>
+            }
+<span class="fc" id="L196">        }</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        if (evidence == null) return null;</span>
+<span class="fc" id="L198">        return new Scored(new OrganizationBlockMatch(publication.blockId(), publication.version(), publication.title(),</span>
+<span class="fc" id="L199">                publication.digest(), binding.repositoryId(), binding.modelSha256(), policy.targetOrganizationId(),</span>
+<span class="fc" id="L200">                policy.ruleOrganizationId(), policy.mode().name(), evidence, List.copyOf(elements.values()), edges, plan), score);</span>
+    }
+
+    /** Local or imported element identifiers may differ from catalogue codes. A unique source UUID is mandatory. */
+    private static final class CatalogueIndex {
+<span class="fc" id="L205">        private final Map&lt;String, Node&gt; byUuid = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L206">        private final Set&lt;String&gt; codes = new HashSet&lt;&gt;();</span>
+
+<span class="fc" id="L208">        CatalogueIndex(List&lt;Node&gt; nodes) {</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            for (Node node : nodes) {</span>
+<span class="fc" id="L210">                codes.add(node.code());</span>
+<span class="fc" id="L211">                var reference = CatalogueReference.from(node.uuid(), null, null);</span>
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">                if (reference == null) continue;</span>
+<span class="fc" id="L213">                String uuid = reference.uuid();</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">                byUuid.put(uuid, byUuid.containsKey(uuid) ? null : node);</span>
+<span class="fc" id="L215">            }</span>
+<span class="fc" id="L216">        }</span>
+
+        Node resolve(String id, String uuid) {
+<span class="fc" id="L219">            var reference = CatalogueReference.from(uuid, null, null);</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">            if (reference == null) return null;</span>
+<span class="fc" id="L221">            var node = byUuid.get(reference.uuid());</span>
+<span class="pc bpc" id="L222" title="3 of 6 branches missed.">            return node != null &amp;&amp; (!codes.contains(id) || id.equals(node.code())) ? node : null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

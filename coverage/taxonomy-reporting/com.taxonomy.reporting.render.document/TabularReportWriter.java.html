@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>TabularReportWriter.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">TabularReportWriter.java</span></div><h1>TabularReportWriter.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** Serializes literal evidence as filterable sheets and recoverable, formula-safe UTF-8 CSV. */
+public final class TabularReportWriter {
+    private TabularReportWriter() {}
+
+<span class="fc" id="L18">    public record Table(String name, List&lt;String&gt; columns, Consumer&lt;Consumer&lt;List&lt;String&gt;&gt;&gt; rows) {}</span>
+
+    public static byte[] csv(Table table) {
+<span class="fc" id="L21">        var columns = table.columns();</span>
+<span class="fc" id="L22">        var contents = new StringBuilder();</span>
+<span class="fc" id="L23">        contents.append(String.join(&quot;,&quot;, columns)).append(&quot;,csv_escaped_columns\r\n&quot;);</span>
+<span class="fc" id="L24">        table.rows().accept(cells -&gt; {</span>
+<span class="fc" id="L25">            var escaped = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">            for (int i = 0; i &lt; cells.size(); i++) {</span>
+<span class="fc" id="L27">                String value = cells.get(i);</span>
+                // Preserve exact recoverability: this column lists cells with one protective quote prefixed.
+<span class="fc bfc" id="L29" title="All 2 branches covered.">                if (needsProtection(value)) {</span>
+<span class="fc" id="L30">                    value = &quot;'&quot; + value;</span>
+<span class="fc" id="L31">                    escaped.add(columns.get(i));</span>
+                }
+<span class="fc" id="L33">                contents.append('&quot;').append(value.replace(&quot;\&quot;&quot;, &quot;\&quot;\&quot;&quot;)).append(&quot;\&quot;,&quot;);</span>
+            }
+<span class="fc" id="L35">            contents.append(String.join(&quot; &quot;, escaped)).append(&quot;\r\n&quot;);</span>
+<span class="fc" id="L36">        });</span>
+<span class="fc" id="L37">        return contents.toString().getBytes(StandardCharsets.UTF_8);</span>
+    }
+
+    private static boolean needsProtection(String value) {
+        // Some readers trim non-breaking spaces or a BOM and normalize full-width operators.
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        for (int i = 0; i &lt; value.length(); i++) {</span>
+<span class="fc" id="L43">            char c = value.charAt(i);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            if (&quot;=+-@\t\r\n＝＋－＠&quot;.indexOf(c) &gt;= 0) return true;</span>
+<span class="fc bfc" id="L45" title="All 6 branches covered.">            if (!(Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\ufeff')) return false;</span>
+        }
+<span class="fc" id="L47">        return false;</span>
+    }
+
+    public static byte[] workbook(List&lt;Table&gt; tables) throws IOException {
+<span class="fc" id="L51">        return workbook(tables, java.util.Set.of());</span>
+    }
+
+    public static byte[] workbook(List&lt;Table&gt; tables, java.util.Set&lt;String&gt; glossaryNodes) throws IOException {
+<span class="fc" id="L55">        return workbook(tables, glossaryNodes, null);</span>
+    }
+
+    static byte[] workbook(List&lt;Table&gt; tables, java.util.Set&lt;String&gt; glossaryNodes,
+                           ArchitectureReviewSheet review) throws IOException {
+<span class="fc" id="L60">        try (var wb = new SXSSFWorkbook(100); var out = new ByteArrayOutputStream()) {</span>
+            // POI supplies the formatting record but omits the standard style name.
+<span class="fc" id="L62">            var stylesheet = wb.getXSSFWorkbook().getStylesSource().getCTStylesheet();</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">            if (!stylesheet.isSetCellStyles()) {</span>
+<span class="fc" id="L64">                var names = stylesheet.addNewCellStyles();</span>
+<span class="fc" id="L65">                var normal = names.addNewCellStyle();</span>
+<span class="fc" id="L66">                normal.setName(&quot;Normal&quot;);</span>
+<span class="fc" id="L67">                normal.setBuiltinId(0);</span>
+<span class="fc" id="L68">                normal.setXfId(0);</span>
+<span class="fc" id="L69">                names.setCount(1);</span>
+            }
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            if (review != null) review.reserveFirstSheet(wb);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            var navigation = glossaryNodes.isEmpty() ? null : new GlossaryCellLinks(wb, glossaryNodes);</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            for (Table table : tables) writeSheet(wb, table, navigation, review);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            if (navigation != null) navigation.finish();</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            if (review != null) review.render(wb);</span>
+<span class="fc" id="L76">            wb.write(out);</span>
+<span class="fc" id="L77">            return out.toByteArray();</span>
+        }
+    }
+
+    private static int columnWidth(String name) {
+<span class="fc bfc" id="L82" title="All 5 branches covered.">        return switch (name) {</span>
+            case &quot;reason&quot;, &quot;source_quote&quot;, &quot;required_evidence&quot;, &quot;catalogue_description_en&quot;, &quot;catalogue_description_de&quot;,
+<span class="fc" id="L84">                 &quot;publication_statement&quot;, &quot;publication_url&quot; -&gt; 72;</span>
+            case &quot;condition&quot;, &quot;input_state&quot;, &quot;output_state&quot;, &quot;action&quot;, &quot;object&quot;, &quot;state&quot;, &quot;reference&quot;,
+<span class="fc" id="L86">                 &quot;catalogue_reference&quot;, &quot;catalogue_source&quot;, &quot;element_title&quot;, &quot;catalogue_name_de&quot;, &quot;catalogue_name_en&quot; -&gt; 44;</span>
+<span class="fc" id="L87">            case &quot;actor&quot;, &quot;role&quot;, &quot;row_kind&quot;, &quot;related_label&quot;, &quot;source_sha256&quot;, &quot;taxonomy_fingerprint&quot; -&gt; 34;</span>
+<span class="fc" id="L88">            case &quot;part&quot;, &quot;logical_row&quot; -&gt; 15;</span>
+<span class="fc" id="L89">            default -&gt; Math.max(22, name.length() + 4);</span>
+        };
+    }
+
+    static void printLayout(Sheet sheet, short paper) {
+<span class="fc" id="L94">        sheet.setFitToPage(true);</span>
+<span class="fc" id="L95">        var setup = sheet.getPrintSetup();</span>
+<span class="fc" id="L96">        setup.setPaperSize(paper);</span>
+<span class="fc" id="L97">        setup.setLandscape(true);</span>
+<span class="fc" id="L98">        setup.setFitWidth((short) 1);</span>
+<span class="fc" id="L99">        setup.setFitHeight((short) 0);</span>
+<span class="fc" id="L100">        sheet.setRepeatingRows(CellRangeAddress.valueOf(&quot;1:1&quot;));</span>
+<span class="fc" id="L101">        sheet.getFooter().setLeft(&quot;Taxonomy  |  &amp;A&quot;);</span>
+<span class="fc" id="L102">        sheet.getFooter().setRight(&quot;&amp;P / &amp;N&quot;);</span>
+<span class="fc" id="L103">    }</span>
+
+    private static void writeSheet(SXSSFWorkbook wb, Table table, GlossaryCellLinks navigation,
+                                   ArchitectureReviewSheet review) {
+<span class="fc" id="L107">        var columns = table.columns();</span>
+<span class="fc" id="L108">        Sheet sheet = wb.createSheet(table.name());</span>
+<span class="fc" id="L109">        var header = sheet.createRow(0);</span>
+<span class="fc" id="L110">        header.setHeightInPoints(26);</span>
+<span class="fc" id="L111">        var style = wb.createCellStyle(); style.setFillForegroundColor(IndexedColors.DARK_TEAL.getIndex());</span>
+<span class="fc" id="L112">        style.setFillPattern(FillPatternType.SOLID_FOREGROUND);</span>
+<span class="fc" id="L113">        style.setVerticalAlignment(VerticalAlignment.CENTER);</span>
+<span class="fc" id="L114">        var font = wb.createFont(); font.setBold(true); font.setColor(IndexedColors.WHITE.getIndex()); style.setFont(font);</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        for (int i = 0; i &lt; columns.size() + 2; i++) {</span>
+<span class="fc bfc" id="L116" title="All 4 branches covered.">            String name = i &lt; columns.size() ? columns.get(i) : i == columns.size() ? &quot;logical_row&quot; : &quot;part&quot;;</span>
+<span class="fc" id="L117">            var cell = header.createCell(i); cell.setCellValue(name); cell.setCellStyle(style);</span>
+<span class="fc" id="L118">            sheet.setColumnWidth(i, 256 * columnWidth(name));</span>
+        }
+<span class="pc bpc" id="L120" title="1 of 4 branches missed.">        sheet.createFreezePane(columns.size() &gt; 1 &amp;&amp; &quot;id&quot;.equals(columns.get(1)) ? 2 : 1, 1);</span>
+<span class="fc" id="L121">        printLayout(sheet, PrintSetup.A3_PAPERSIZE);</span>
+<span class="fc" id="L122">        var body = wb.createCellStyle();</span>
+<span class="fc" id="L123">        body.setWrapText(true);</span>
+<span class="fc" id="L124">        body.setVerticalAlignment(VerticalAlignment.TOP);</span>
+<span class="fc" id="L125">        java.util.Map&lt;String,Integer&gt; fields = new java.util.HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        for (int i = 0; i &lt; columns.size(); i++) fields.put(columns.get(i), i);</span>
+<span class="fc" id="L127">        int[] logical = {0}, physical = {0};</span>
+<span class="fc" id="L128">        table.rows().accept(cells -&gt; {</span>
+<span class="fc" id="L129">            logical[0]++;</span>
+            // Long fields continue on subsequent physical rows with the same logical_row; every cell stays literal text.
+<span class="fc" id="L131">            int[] offsets = new int[cells.size()];</span>
+            boolean more;
+<span class="fc" id="L133">            int part = 0;</span>
+            do {
+<span class="fc" id="L135">                more = false;</span>
+<span class="fc" id="L136">                var row = sheet.createRow(++physical[0]);</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">                for (int c = 0; c &lt; cells.size(); c++) {</span>
+<span class="fc" id="L138">                    String value = cells.get(c); int start = offsets[c], end = Math.min(value.length(), start + 32767);</span>
+<span class="pc bpc" id="L139" title="1 of 4 branches missed.">                    if (end &lt; value.length() &amp;&amp; Character.isHighSurrogate(value.charAt(end - 1))) end--;</span>
+<span class="fc" id="L140">                    var cell = row.createCell(c);</span>
+<span class="fc" id="L141">                    cell.setCellValue(value.substring(start, end));</span>
+<span class="fc" id="L142">                    cell.setCellStyle(body);</span>
+<span class="fc" id="L143">                    offsets[c] = end;</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">                    more |= end &lt; value.length();</span>
+                }
+<span class="fc bfc" id="L146" title="All 4 branches covered.">                if (part == 0 &amp;&amp; navigation != null) navigation.record(row, fields, cells);</span>
+<span class="fc bfc" id="L147" title="All 4 branches covered.">                if (part == 0 &amp;&amp; review != null) review.record(row, fields, cells);</span>
+<span class="fc" id="L148">                row.createCell(cells.size()).setCellValue(logical[0]); row.createCell(cells.size() + 1).setCellValue(++part);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">            } while (more);</span>
+<span class="fc" id="L150">        });</span>
+<span class="fc" id="L151">        sheet.setAutoFilter(new CellRangeAddress(0, physical[0], 0, columns.size() + 1));</span>
+<span class="fc" id="L152">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

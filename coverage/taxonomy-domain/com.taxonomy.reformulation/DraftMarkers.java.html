@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DraftMarkers.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reformulation</a> &gt; <span class="el_source">DraftMarkers.java</span></div><h1>DraftMarkers.java</h1><pre class="source lang-java linenums">package com.taxonomy.reformulation;
+
+/** Human-readable markers in editable text. Evidence and API records retain the original enum values. */
+public final class DraftMarkers {
+    private DraftMarkers() {}
+
+    public static String state(DecisionQuestion.State state, boolean german) {
+<span class="fc bfc" id="L8" title="All 2 branches covered.">        if (!german) return state.name();</span>
+<span class="fc bfc" id="L9" title="All 5 branches covered.">        return switch (state) {</span>
+<span class="fc" id="L10">            case OPEN -&gt; &quot;Offen&quot;;</span>
+<span class="fc" id="L11">            case ANSWERED -&gt; &quot;Beantwortet&quot;;</span>
+<span class="fc" id="L12">            case DEFERRED -&gt; &quot;Zurückgestellt&quot;;</span>
+<span class="fc" id="L13">            case NOT_APPLICABLE -&gt; &quot;Nicht zutreffend&quot;;</span>
+<span class="fc" id="L14">            case CONFLICT -&gt; &quot;Konflikt&quot;;</span>
+        };
+    }
+
+    /** Do not re-import attributed decisions as author questions after adopting a draft. */
+    public static boolean startsDecision(String text) {
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        if (!text.startsWith(&quot;[&quot;)) return false;</span>
+<span class="fc" id="L21">        int end = text.indexOf(']');</span>
+<span class="pc bpc" id="L22" title="3 of 6 branches missed.">        if (end &lt; 0 || end + 1 &gt;= text.length() || !Character.isWhitespace(text.charAt(end + 1))) return false;</span>
+<span class="fc" id="L23">        String label = text.substring(1, end);</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">        for (var value : DecisionQuestion.State.values())</span>
+<span class="fc bfc" id="L25" title="All 4 branches covered.">            if (label.equals(value.name()) || label.equals(state(value, true))) return true;</span>
+<span class="nc" id="L26">        return false;</span>
+    }
+
+    public static String provenance(Statement.Provenance provenance, boolean german) {
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        if (!german) return provenance.name();</span>
+<span class="pc bpc" id="L31" title="3 of 6 branches missed.">        return switch (provenance) {</span>
+<span class="fc" id="L32">            case ORIGINAL -&gt; &quot;Originalanforderung&quot;;</span>
+<span class="nc" id="L33">            case ADOPTED_SOURCE -&gt; &quot;Übernommene Quelle&quot;;</span>
+<span class="nc" id="L34">            case CATALOGUE_INSPIRATION -&gt; &quot;Anregung aus dem Katalog&quot;;</span>
+<span class="fc" id="L35">            case ARCHITECTURE_HYPOTHESIS -&gt; &quot;Architekturhypothese&quot;;</span>
+<span class="fc" id="L36">            case MODEL_ADDITION -&gt; &quot;Vorschlag des Modells&quot;;</span>
+<span class="nc" id="L37">            case HUMAN_DECISION -&gt; &quot;Menschliche Entscheidung&quot;;</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

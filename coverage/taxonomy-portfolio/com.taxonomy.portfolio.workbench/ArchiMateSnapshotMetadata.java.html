@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchiMateSnapshotMetadata.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.workbench</a> &gt; <span class="el_source">ArchiMateSnapshotMetadata.java</span></div><h1>ArchiMateSnapshotMetadata.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.workbench;
+
+import com.taxonomy.archimate.ArchiMateExportMetadata;
+import com.taxonomy.archimate.ArchiMateLoss;
+import com.taxonomy.archimate.ArchiMateProperty;
+import com.taxonomy.archimate.ArchiMateView;
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.dto.CatalogueTerm;
+import com.taxonomy.export.ArchiMateFunctionalViews;
+import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
+import com.taxonomy.portfolio.service.SnapshotExportLabel;
+import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+/** Allowlisted immutable requirement, scoped contributions and review data for an inspectable handoff. */
+final class ArchiMateSnapshotMetadata {
+    private ArchiMateSnapshotMetadata() { }
+
+    static ArchiMateExportMetadata from(Projection projection, DiagramModel graph, String graphSha256) {
+<span class="fc" id="L27">        return from(projection, graph, graphSha256, null);</span>
+    }
+
+    static ArchiMateExportMetadata from(Projection projection, DiagramModel graph, String graphSha256, Locale requestedLanguage) {
+<span class="fc" id="L31">        Map&lt;String, ArchiMateProperty&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L32">        List&lt;ArchiMateLoss&gt; losses = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L33">        var design = projection.functionalDesign();</span>
+<span class="fc bfc" id="L34" title="All 4 branches covered.">        boolean bound = design != null &amp;&amp; design.matches(projection.requirementText());</span>
+        // Keep legacy catalogue-only exchanges independent of the exporting JVM's locale.
+<span class="fc bfc" id="L36" title="All 6 branches covered.">        boolean legacy = requestedLanguage == null &amp;&amp; !bound &amp;&amp; projection.assessmentSource() == null</span>
+<span class="pc bpc" id="L37" title="1 of 4 branches missed.">                &amp;&amp; (projection.exportProvenance() == null || projection.exportProvenance().analysisLanguage() == null);</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        var language = legacy ? Locale.ENGLISH : ArchitectureWorkbenchService.diagramLocale(projection, requestedLanguage);</span>
+<span class="fc" id="L39">        boolean de = &quot;de&quot;.equals(language.getLanguage());</span>
+<span class="fc bfc" id="L40" title="All 6 branches covered.">        if (de || bound) put(properties, &quot;displayLanguage&quot;, de ? &quot;de&quot; : &quot;en&quot;);</span>
+<span class="fc" id="L41">        var summary = projection.assessmentSummary(language, graph);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (!summary.isEmpty()) {</span>
+<span class="fc" id="L43">            put(properties, &quot;analysisSummary&quot;, String.join(&quot;\n&quot;, summary));</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            put(properties, &quot;analysisSummaryLanguage&quot;, &quot;de&quot;.equals(language.getLanguage()) ? &quot;de&quot; : &quot;en&quot;);</span>
+        }
+<span class="fc" id="L46">        String id = projection.snapshotId();</span>
+<span class="fc" id="L47">        put(properties, &quot;snapshotId&quot;, id);</span>
+<span class="fc" id="L48">        put(properties, &quot;snapshotStatus&quot;, projection.snapshotStatus());</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (projection.exportLabel() == SnapshotExportLabel.DEMO) {</span>
+<span class="fc" id="L50">            put(properties, &quot;analysisProvider&quot;, projection.provider());</span>
+        }
+<span class="fc" id="L52">        put(properties, &quot;snapshotCreatedAt&quot;, projection.snapshotCreatedAt());</span>
+<span class="fc" id="L53">        put(properties, &quot;projectId&quot;, projection.projectId());</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (bound) {</span>
+<span class="fc" id="L55">            put(properties, &quot;projectKey&quot;, projection.projectKey());</span>
+<span class="fc" id="L56">            put(properties, &quot;projectTitle&quot;, projection.projectTitle());</span>
+<span class="fc" id="L57">            put(properties, &quot;requirementKey&quot;, projection.requirementKey());</span>
+<span class="fc" id="L58">            put(properties, &quot;requirementTitle&quot;, projection.requirementTitle());</span>
+        }
+<span class="fc" id="L60">        put(properties, &quot;requirementId&quot;, projection.requirementId());</span>
+<span class="fc" id="L61">        put(properties, &quot;workspaceId&quot;, projection.workspaceId());</span>
+<span class="fc" id="L62">        put(properties, &quot;branch&quot;, projection.branchName());</span>
+<span class="fc" id="L63">        put(properties, &quot;authoritativeCommit&quot;, projection.commitSha());</span>
+<span class="fc" id="L64">        put(properties, &quot;canonicalGraphSha256&quot;, graphSha256);</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        if (projection.requirementText() != null) {</span>
+<span class="fc" id="L66">            put(properties, &quot;requirementText&quot;, projection.requirementText());</span>
+<span class="fc" id="L67">            put(properties, &quot;requirementSha256&quot;, sha256(projection.requirementText()));</span>
+        } else {
+<span class="nc" id="L69">            losses.add(new ArchiMateLoss(&quot;model&quot;, id, &quot;requirementText&quot;, &quot;OMITTED&quot;,</span>
+                    &quot;The original requirement is not retained in this frozen projection; no current text was substituted.&quot;));
+        }
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (projection.exportProvenance() != null) {</span>
+<span class="fc" id="L73">            put(properties, &quot;requirementVersionId&quot;, projection.exportProvenance().requirementVersionId());</span>
+<span class="fc" id="L74">            put(properties, &quot;taxonomyFingerprint&quot;, projection.exportProvenance().taxonomyFingerprint());</span>
+<span class="fc" id="L75">            put(properties, &quot;repositoryId&quot;, projection.exportProvenance().repositoryId());</span>
+        }
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        for (String field : List.of(&quot;requirementVersionId&quot;, &quot;taxonomyFingerprint&quot;, &quot;repositoryId&quot;, &quot;selectionProfileFingerprint&quot;)) {</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (!properties.containsKey(&quot;taxonomy.&quot; + field)) {</span>
+<span class="fc" id="L79">                losses.add(new ArchiMateLoss(&quot;model&quot;, id, field, &quot;OMITTED&quot;,</span>
+                        &quot;Not retained in the authorized persisted snapshot projection; no current-state value was substituted.&quot;));
+            }
+<span class="fc" id="L82">        }</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        for (String field : List.of(&quot;providerPayload&quot;, &quot;prompt&quot;, &quot;sourceEvidence&quot;, &quot;warnings&quot;)) {</span>
+<span class="fc" id="L84">            losses.add(new ArchiMateLoss(&quot;model&quot;, id, field, &quot;OMITTED&quot;,</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                    field.equals(&quot;sourceEvidence&quot;)</span>
+<span class="fc" id="L86">                            ? &quot;Raw model-level provider/source evidence is omitted; recorded scoped relationship evidence is retained where present.&quot;</span>
+<span class="fc" id="L87">                            : &quot;Outside the authorized model exchange subset; use the canonical evidence report when separately authorized.&quot;));</span>
+<span class="fc" id="L88">        }</span>
+<span class="fc" id="L89">        Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; elements = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L90">        var implementations = projection.localImplementations(graph);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (var node : graph.nodes()) {</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">            if (node.container()) continue;</span>
+<span class="fc" id="L93">            Map&lt;String, ArchiMateProperty&gt; values = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            if (de) {</span>
+<span class="fc" id="L95">                String title = CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), true);</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">                if (projection.assessmentSource() != null)</span>
+<span class="fc" id="L97">                    title = projection.assessmentSource().germanTitles().getOrDefault(node.id(), title);</span>
+<span class="pc bpc" id="L98" title="2 of 6 branches missed.">                if (title != null &amp;&amp; !title.isBlank() &amp;&amp; !title.equals(node.label())) put(values, &quot;displayLabelDe&quot;, title);</span>
+            }
+<span class="fc" id="L100">            put(values, &quot;preferredFragmentImplementations&quot;, SnapshotFragmentImplementations.property(implementations.get(node.id())));</span>
+<span class="fc" id="L101">            var metadata = projection.elements().get(node.id());</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            if (metadata != null) {</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">                if (node.relevanceRecorded()) {</span>
+<span class="fc" id="L104">                    values.put(&quot;taxonomy.directScore&quot;, ArchiMateProperty.number(metadata.directScore()));</span>
+<span class="fc" id="L105">                    values.put(&quot;taxonomy.confidence&quot;, ArchiMateProperty.number(metadata.confidence()));</span>
+                }
+<span class="fc" id="L107">                put(values, &quot;taxonomyRoot&quot;, metadata.taxonomyRoot());</span>
+<span class="fc" id="L108">                put(values, &quot;mappingOrigin&quot;, metadata.mappingOrigin());</span>
+<span class="fc" id="L109">                put(values, &quot;hierarchyPath&quot;, metadata.hierarchyPath());</span>
+<span class="fc" id="L110">                put(values, &quot;reviewStatus&quot;, metadata.reviewStatus());</span>
+<span class="fc" id="L111">                put(values, &quot;actionStatus&quot;, metadata.actionStatus());</span>
+<span class="fc" id="L112">                put(values, &quot;actionEvidence&quot;, metadata.actionEvidence());</span>
+<span class="fc" id="L113">                put(values, &quot;decisionBy&quot;, metadata.decisionBy());</span>
+<span class="fc" id="L114">                put(values, &quot;decisionAt&quot;, metadata.decisionAt());</span>
+<span class="fc" id="L115">                put(values, &quot;decisionRationale&quot;, metadata.decisionComment());</span>
+<span class="fc" id="L116">                put(values, &quot;presenceReason&quot;, metadata.presenceReason());</span>
+            } else {
+<span class="fc" id="L118">                losses.add(new ArchiMateLoss(&quot;element&quot;, node.id(), &quot;reviewMetadata&quot;, &quot;OMITTED&quot;,</span>
+                        &quot;No persisted mapping metadata is available for this selected element.&quot;));
+            }
+<span class="fc" id="L121">            elements.put(node.id(), values);</span>
+<span class="fc" id="L122">        }</span>
+<span class="fc" id="L123">        Map&lt;String, Map&lt;String, ArchiMateProperty&gt;&gt; relations = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        for (var edge : graph.edges()) {</span>
+<span class="fc" id="L125">            var metadata = projection.relations().get(edge.sourceId() + &quot;|&quot; + edge.targetId() + &quot;|&quot; + edge.relationType());</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">            if (metadata == null) continue;</span>
+<span class="fc" id="L127">            Map&lt;String, ArchiMateProperty&gt; values = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">            if (edge.relevanceRecorded()) values.put(&quot;taxonomy.confidence&quot;, ArchiMateProperty.number(metadata.confidence()));</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">            else if (edge.metadata().confidence() != null) values.put(&quot;taxonomy.confidence&quot;, ArchiMateProperty.number(edge.metadata().confidence()));</span>
+<span class="fc" id="L130">            put(values, &quot;relationOrigin&quot;, metadata.relationOrigin());</span>
+<span class="fc" id="L131">            put(values, &quot;reviewStatus&quot;, metadata.reviewStatus());</span>
+<span class="fc" id="L132">            put(values, &quot;decisionBy&quot;, metadata.decisionBy());</span>
+<span class="fc" id="L133">            put(values, &quot;decisionAt&quot;, metadata.decisionAt());</span>
+<span class="fc" id="L134">            put(values, &quot;decisionRationale&quot;, metadata.decisionComment());</span>
+<span class="fc" id="L135">            relations.put(edge.id(), values);</span>
+<span class="fc bfc" id="L136" title="All 4 branches covered.">            if (edge.metadata() == null || edge.metadata().presenceReason() == null) {</span>
+<span class="fc" id="L137">                losses.add(new ArchiMateLoss(&quot;relationship&quot;, edge.id(), &quot;presenceReason&quot;, &quot;OMITTED&quot;,</span>
+                        &quot;No recorded neutral relationship presence reason is exported; reviewed human rationale is retained.&quot;));
+            }
+<span class="fc" id="L140">        }</span>
+<span class="fc" id="L141">        List&lt;ArchiMateView&gt; review = List.of();</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (bound) {</span>
+<span class="fc" id="L143">            var assessment = projection.assessmentSource();</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">            var register = DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(),</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">                    projection.requirementText(), graph.nodes().stream().filter(n -&gt; !n.container())</span>
+<span class="fc" id="L146">                            .map(DiagramNode::id).collect(Collectors.toSet()));</span>
+<span class="fc" id="L147">            review = ArchiMateFunctionalViews.from(design, projection.requirementText(), register, de);</span>
+<span class="fc" id="L148">            put(properties, &quot;reviewViewProfile&quot;, &quot;taxonomy-functional-notes-v1&quot;);</span>
+<span class="fc" id="L149">            put(properties, &quot;functionalDesignSourceSha256&quot;, design.sourceSha256());</span>
+<span class="fc" id="L150">            put(properties, &quot;functionalDesignStatus&quot;, design.status());</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        } else if (design != null) {</span>
+<span class="fc" id="L152">            losses.add(new ArchiMateLoss(&quot;model&quot;, id, &quot;functionalDesign&quot;, &quot;OMITTED&quot;,</span>
+                    &quot;The saved design does not match the authorized requirement revision.&quot;));
+        }
+<span class="fc" id="L155">        return new ArchiMateExportMetadata(&quot;snapshot-&quot; + id, properties, elements, relations, losses, review);</span>
+    }
+
+    private static void put(Map&lt;String, ArchiMateProperty&gt; properties, String name, Object value) {
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (value != null) properties.put(&quot;taxonomy.&quot; + name, ArchiMateProperty.text(value.toString()));</span>
+<span class="fc" id="L160">    }</span>
+
+    private static String sha256(String value) {
+        try {
+<span class="fc" id="L164">            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance(&quot;SHA-256&quot;)</span>
+<span class="fc" id="L165">                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));</span>
+<span class="nc" id="L166">        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

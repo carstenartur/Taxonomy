@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitecturePreset.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.preset</a> &gt; <span class="el_source">ArchitecturePreset.java</span></div><h1>ArchitecturePreset.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.preset;
+
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.AnalysisMode;
+import com.taxonomy.dto.AnalysisScope;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/** Organisation defaults for the standard catalogue. All graph IDs are stable across versions. */
+record ArchitecturePreset(String id, String version, String objective, Map&lt;String, String&gt; lexicon,
+                          Map&lt;String, String&gt; promptRules, Map&lt;String, String&gt; reviewRules,
+                          Map&lt;String, Block&gt; blocks, Analysis analysis) {
+<span class="fc" id="L19">    ArchitecturePreset {</span>
+<span class="fc" id="L20">        identifier(id);</span>
+<span class="fc" id="L21">        identifier(version);</span>
+<span class="fc" id="L22">        requireText(objective);</span>
+<span class="fc" id="L23">        lexicon = terms(lexicon);</span>
+<span class="fc" id="L24">        promptRules = terms(promptRules);</span>
+<span class="fc" id="L25">        reviewRules = terms(reviewRules);</span>
+<span class="fc" id="L26">        blocks = entries(blocks);</span>
+<span class="fc" id="L27">        Objects.requireNonNull(analysis);</span>
+<span class="fc" id="L28">        int elements = blocks.values().stream().mapToInt(b -&gt; b.elements.size()).sum();</span>
+<span class="fc" id="L29">        int relations = blocks.values().stream().mapToInt(b -&gt; b.relations.size()).sum();</span>
+<span class="fc bfc" id="L30" title="All 8 branches covered.">        if (blocks.isEmpty() || blocks.size() &gt; 16 || elements &gt; 128 || relations &gt; 256)</span>
+<span class="fc" id="L31">            throw new IllegalArgumentException(&quot;Expected 1–16 building blocks, up to 128 elements and 256 relations&quot;);</span>
+<span class="fc" id="L32">    }</span>
+
+    record Block(String title, String description, Map&lt;String, Element&gt; elements, Map&lt;String, Relation&gt; relations) {
+<span class="fc" id="L35">        Block {</span>
+<span class="fc" id="L36">            requireText(title);</span>
+<span class="fc" id="L37">            requireText(description);</span>
+<span class="fc" id="L38">            elements = entries(elements);</span>
+<span class="fc" id="L39">            relations = entries(relations);</span>
+<span class="fc" id="L40">        }</span>
+    }
+
+    record Element(String type, String title, String description) {
+<span class="fc" id="L44">        Element {</span>
+<span class="fc" id="L45">            identifier(type);</span>
+<span class="fc" id="L46">            requireText(title);</span>
+<span class="fc" id="L47">            requireText(description);</span>
+<span class="fc" id="L48">        }</span>
+    }
+
+    record Relation(String source, String type, String target, String rationale) {
+<span class="fc" id="L52">        Relation {</span>
+<span class="fc" id="L53">            identifier(source);</span>
+<span class="fc" id="L54">            identifier(type);</span>
+<span class="fc" id="L55">            identifier(target);</span>
+<span class="fc" id="L56">            requireText(rationale);</span>
+<span class="fc" id="L57">        }</span>
+    }
+
+    record Analysis(String provider, String modelId, String modelRevision, String language,
+                    Set&lt;String&gt; taxonomyRoots, boolean architectureFragments) {
+<span class="fc" id="L62">        Analysis {</span>
+<span class="fc" id="L63">            identifier(provider);</span>
+<span class="fc bfc" id="L64" title="All 4 branches covered.">            if (modelId == null || !modelId.matches(&quot;[A-Za-z0-9][A-Za-z0-9._/-]{0,127}&quot;))</span>
+<span class="fc" id="L65">                throw new IllegalArgumentException(&quot;Expected a model ID for review&quot;);</span>
+<span class="fc" id="L66">            identifier(modelRevision);</span>
+<span class="fc" id="L67">            AnalysisLanguage.fromValue(Objects.requireNonNull(language));</span>
+<span class="fc" id="L68">            taxonomyRoots = Collections.unmodifiableSet(new TreeSet&lt;&gt;(taxonomyRoots));</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (taxonomyRoots.isEmpty()) throw new IllegalArgumentException(&quot;Select at least one taxonomy root&quot;);</span>
+<span class="fc" id="L70">            new AnalysisScope(taxonomyRoots, AnalysisMode.FULL).validateRoots(CatalogueDefinition.standard().rootCodes());</span>
+<span class="fc" id="L71">        }</span>
+
+        /** Keep the requirement separate from model instructions, glossary terms and review guidance. */
+        Map&lt;String, Object&gt; request(String businessText) {
+            // Explicit candidateReview needs a live catalogue preview revision. The server admits
+            // architecture fragments against its actual model and catalogue when available.
+<span class="fc" id="L77">            return Map.of(&quot;businessText&quot;, businessText, &quot;provider&quot;, provider, &quot;analysisLanguage&quot;, language,</span>
+<span class="fc" id="L78">                    &quot;includeArchitectureView&quot;, true,</span>
+                    &quot;analysisScope&quot;, new AnalysisScope(taxonomyRoots, AnalysisMode.FULL, architectureFragments));
+        }
+    }
+
+    static void identifier(String value) {
+<span class="fc bfc" id="L84" title="All 4 branches covered.">        if (value == null || !value.matches(&quot;[A-Za-z0-9][A-Za-z0-9_.-]{0,63}&quot;))</span>
+<span class="fc" id="L85">            throw new IllegalArgumentException(&quot;Invalid preset identifier&quot;);</span>
+<span class="fc" id="L86">    }</span>
+
+    private static &lt;T&gt; Map&lt;String, T&gt; entries(Map&lt;String, T&gt; entries) {
+<span class="fc" id="L89">        entries.keySet().forEach(ArchitecturePreset::identifier);</span>
+<span class="fc" id="L90">        return Collections.unmodifiableMap(new TreeMap&lt;&gt;(Map.copyOf(entries)));</span>
+    }
+
+    private static Map&lt;String, String&gt; terms(Map&lt;String, String&gt; entries) {
+<span class="fc" id="L94">        entries.values().forEach(ArchitecturePreset::requireText);</span>
+<span class="fc" id="L95">        return entries(entries);</span>
+    }
+
+    private static void requireText(String value) {
+<span class="fc bfc" id="L99" title="All 6 branches covered.">        if (value == null || value.isBlank() || value.length() &gt; 2048)</span>
+<span class="fc" id="L100">            throw new IllegalArgumentException(&quot;Preset text must have 1–2048 characters&quot;);</span>
+<span class="fc" id="L101">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

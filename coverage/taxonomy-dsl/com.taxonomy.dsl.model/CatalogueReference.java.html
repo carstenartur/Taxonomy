@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueReference.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.model</a> &gt; <span class="el_source">CatalogueReference.java</span></div><h1>CatalogueReference.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.model;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/** Read-only reference to a source catalogue entry; native tool GUIDs have their own namespace. */
+<span class="fc" id="L8">public record CatalogueReference(String uuid, String titleEn, String titleDe, String source, String reference, String edition, String termJson) {</span>
+    public static final String TERM = &quot;x-catalogue-term&quot;;
+    public CatalogueReference(String uuid, String titleEn, String titleDe, String source, String reference, String edition) {
+<span class="fc" id="L11">        this(uuid, titleEn, titleDe, source, reference, edition, null);</span>
+<span class="fc" id="L12">    }</span>
+    public static CatalogueReference withTerm(CatalogueReference reference, String json) {
+<span class="fc bfc" id="L14" title="All 2 branches covered.">        if (json == null) return reference;</span>
+<span class="pc bpc" id="L15" title="1 of 2 branches missed.">        return reference == null ? new CatalogueReference(null, null, null, null, null, null, json)</span>
+<span class="fc" id="L16">                : new CatalogueReference(reference.uuid, reference.titleEn, reference.titleDe,</span>
+                        reference.source, reference.reference, reference.edition, json);
+    }
+    public CatalogueReference(String uuid, String titleEn, String titleDe) {
+<span class="nc" id="L20">        this(uuid, titleEn, titleDe, null, null, null);</span>
+<span class="nc" id="L21">    }</span>
+<span class="fc" id="L22">    private static final Pattern COMPACT_UUID = Pattern.compile(</span>
+            &quot;([0-9A-Fa-f]{8})([0-9A-Fa-f]{4})([0-9A-Fa-f]{4})([0-9A-Fa-f]{4})([0-9A-Fa-f]{12})&quot;);
+    public static final String UUID_PROPERTY = &quot;x-catalogue-uuid&quot;;
+    public static final String TITLE_EN = &quot;x-catalogue-title-en&quot;;
+    public static final String TITLE_DE = &quot;x-catalogue-title-de&quot;;
+
+    public static final String SOURCE = &quot;x-catalogue-source&quot;;
+    public static final String REFERENCE = &quot;x-catalogue-reference&quot;;
+    public static final String EDITION = &quot;x-catalogue-edition&quot;;
+
+    public static CatalogueReference from(String rawUuid, String titleEn, String titleDe) {
+<span class="fc" id="L33">        return from(rawUuid, titleEn, titleDe, null, null, null);</span>
+    }
+
+    public static CatalogueReference from(String rawUuid, String titleEn, String titleDe,
+                                          String source, String reference, String edition) {
+<span class="fc" id="L38">        String uuid = null;</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        if (rawUuid != null) {</span>
+<span class="fc" id="L40">            String text = rawUuid.strip();</span>
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">            if (text.startsWith(&quot;{&quot;) &amp;&amp; text.endsWith(&quot;}&quot;)) text = text.substring(1, text.length() - 1);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">            if (text.length() == 32) text = COMPACT_UUID.matcher(text).replaceFirst(&quot;$1-$2-$3-$4-$5&quot;);</span>
+            try {
+<span class="fc" id="L44">                String normalized = UUID.fromString(text).toString();</span>
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">                if (normalized.equalsIgnoreCase(text) &amp;&amp; !normalized.equals(&quot;00000000-0000-0000-0000-000000000000&quot;))</span>
+<span class="fc" id="L46">                    uuid = normalized;</span>
+<span class="nc" id="L47">            } catch (IllegalArgumentException ignored) {</span>
+                // Legacy imports may have a non-UUID external key.
+<span class="fc" id="L49">            }</span>
+        }
+<span class="pc bpc" id="L51" title="2 of 8 branches missed.">        boolean cited = source != null &amp;&amp; !source.isBlank() || reference != null &amp;&amp; !reference.isBlank();</span>
+<span class="pc bpc" id="L52" title="4 of 8 branches missed.">        if (uuid == null &amp;&amp; (titleDe == null || titleDe.isBlank()) &amp;&amp; !cited) return null;</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        return new CatalogueReference(uuid, titleEn, titleDe, source, reference, cited ? edition : null);</span>
+    }
+
+    public void writeTo(Map&lt;String, String&gt; properties) {
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">        if (uuid != null) properties.put(UUID_PROPERTY, uuid);</span>
+<span class="fc" id="L58">        writeOriginTo(properties);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (termJson != null) properties.put(TERM, termJson);</span>
+<span class="pc bpc" id="L60" title="4 of 8 branches missed.">        if (titleDe != null &amp;&amp; !titleDe.isBlank() &amp;&amp; titleEn != null &amp;&amp; !titleEn.isBlank()) {</span>
+<span class="fc" id="L61">            properties.put(TITLE_EN, titleEn);</span>
+<span class="fc" id="L62">            properties.put(TITLE_DE, titleDe);</span>
+        }
+<span class="fc" id="L64">    }</span>
+
+    public void writeOriginTo(Map&lt;String, String&gt; properties) {
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        if (source != null &amp;&amp; !source.isBlank()) properties.put(SOURCE, source);</span>
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">        if (reference != null &amp;&amp; !reference.isBlank()) properties.put(REFERENCE, reference);</span>
+<span class="pc bpc" id="L69" title="1 of 4 branches missed.">        if (edition != null &amp;&amp; !edition.isBlank()) properties.put(EDITION, edition);</span>
+<span class="fc" id="L70">    }</span>
+
+    public static String displayTitle(ArchitectureElement element, String language) {
+<span class="fc" id="L73">        var properties = element.getExtensions();</span>
+<span class="pc bpc" id="L74" title="2 of 6 branches missed.">        if (&quot;de&quot;.equals(language) &amp;&amp; element.getTitle() != null &amp;&amp; element.getTitle().equals(properties.get(TITLE_EN)))</span>
+<span class="fc" id="L75">            return properties.getOrDefault(TITLE_DE, element.getTitle());</span>
+<span class="fc" id="L76">        return element.getTitle();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

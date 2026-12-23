@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>BoundedReconciliation.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">BoundedReconciliation.java</span></div><h1>BoundedReconciliation.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.analysis.service.PromptBudgetExceededException;
+import com.taxonomy.reformulation.ReconciliationBudgetFailure;
+import com.taxonomy.reformulation.ReconciliationBudgetFailure.ItemKind;
+import com.taxonomy.reformulation.ReconciliationBudgetFailure.Reason;
+import com.taxonomy.reformulation.DecisionAnswer;
+import com.taxonomy.reformulation.DecisionQuestion;
+import com.taxonomy.reformulation.ReconciliationInput;
+import com.taxonomy.reformulation.ReformulationBaseline;
+import com.taxonomy.reformulation.Section;
+import com.taxonomy.reformulation.Statement;
+import com.taxonomy.reformulation.ValidationReport;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+
+/** Exact round evidence stays frozen while provider-sized views are reviewed independently. */
+final class BoundedReconciliation {
+    private static final String ENCODING = &quot;bounded-reconciliation-v1&quot;;
+    private static final int MAX_DETAIL_VIEWS = 16;
+
+<span class="fc" id="L30">    enum Scope { OVERVIEW, DETAIL, ARCHIVE }</span>
+<span class="fc" id="L31">    record View(String encoding, Scope scope, ReconciliationInput input,</span>
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            List&lt;String&gt; attachmentIds) {
+<span class="fc" id="L34">        View(String encoding, Scope scope, ReconciliationInput input) { this(encoding, scope, input, null); }</span>
+<span class="fc" id="L35">        View(Scope scope, ReconciliationInput input) { this(ENCODING, scope, input); }</span>
+    }
+<span class="fc" id="L37">    record Plan(List&lt;View&gt; views, boolean hasOverview) {</span>
+        ValidationReport.Finding coverageFinding() {
+<span class="fc" id="L39">            return new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW, &quot;BOUNDED_RECONCILIATION&quot;,</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">                    hasOverview</span>
+<span class="fc" id="L41">                            ? &quot;The joint review compared the requirement and current proposals. Taxonomy, discovery and archival evidence were reviewed in separate views, so interactions between those views still need review.&quot;</span>
+<span class="fc" id="L42">                            : &quot;The joint review exceeded the provider budget. Each view was reviewed separately, so comparisons across views still need review.&quot;,</span>
+<span class="fc" id="L43">                    List.of(), List.of());</span>
+        }
+    }
+
+<span class="fc" id="L47">    private record Item(ItemKind kind, String id) {}</span>
+
+    private final ObjectMapper json;
+
+<span class="fc" id="L51">    BoundedReconciliation(ObjectMapper json) { this.json = json; }</span>
+
+    Plan plan(ReconciliationInput input, Consumer&lt;View&gt; budget) {
+<span class="fc" id="L54">        var overview = new View(Scope.OVERVIEW, input);</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        boolean hasOverview = rejection(budget, overview) == null;</span>
+        try {
+<span class="fc" id="L57">            return pack(input, budget, overview, hasOverview, false);</span>
+<span class="fc" id="L58">        } catch (ReconciliationBudgetException rejected) {</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            if (rejected.detail().reason() != Reason.DEPENDENCY_CLOSURE</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                    || rejected.detail().itemKind() != ItemKind.QUESTION) throw rejected;</span>
+<span class="fc" id="L61">            var separated = pack(input, budget, overview, hasOverview, true);</span>
+<span class="fc" id="L62">            verifyCoverage(input, separated);</span>
+<span class="fc" id="L63">            return separated;</span>
+        }
+    }
+
+    private Plan pack(ReconciliationInput input, Consumer&lt;View&gt; budget, View overview, boolean hasOverview, boolean scopedAttachments) {
+<span class="fc" id="L68">        var views = new LinkedHashSet&lt;View&gt;();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (hasOverview) views.add(overview);</span>
+
+<span class="fc" id="L71">        var selected = new LinkedHashSet&lt;Item&gt;();</span>
+<span class="fc" id="L72">        View accepted = null;</span>
+<span class="fc" id="L73">        int ordinal = 0;</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        for (var item : items(input)) {</span>
+<span class="fc" id="L75">            ordinal++;</span>
+<span class="fc" id="L76">            selected.add(item);</span>
+<span class="fc" id="L77">            var next = view(input, selected, scopedAttachments);</span>
+<span class="fc" id="L78">            var rejected = rejection(budget, next);</span>
+<span class="fc bfc" id="L79" title="All 4 branches covered.">            if (rejected != null &amp;&amp; accepted != null) {</span>
+<span class="fc" id="L80">                addDetail(views, accepted, hasOverview);</span>
+<span class="fc" id="L81">                selected.clear();</span>
+<span class="fc" id="L82">                selected.add(item);</span>
+<span class="fc" id="L83">                next = view(input, selected, scopedAttachments);</span>
+<span class="fc" id="L84">                rejected = rejection(budget, next);</span>
+            }
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            if (rejected != null) {</span>
+<span class="fc" id="L87">                checkMinimum(input, budget, scopedAttachments);</span>
+<span class="fc" id="L88">                throw tooLarge(Reason.DEPENDENCY_CLOSURE, Scope.DETAIL, item.kind(), ordinal, rejected);</span>
+            }
+<span class="fc" id="L90">            accepted = next;</span>
+<span class="fc" id="L91">        }</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (accepted == null) accepted = checkMinimum(input, budget, scopedAttachments);</span>
+<span class="fc" id="L93">        addDetail(views, accepted, hasOverview);</span>
+<span class="fc" id="L94">        appendArchiveViews(input, budget, views, hasOverview);</span>
+<span class="fc" id="L95">        return new Plan(List.copyOf(views), hasOverview);</span>
+    }
+
+    private View checkMinimum(ReconciliationInput input, Consumer&lt;View&gt; budget, boolean scopedAttachments) {
+<span class="fc" id="L99">        var minimum = view(input, Set.of(), scopedAttachments);</span>
+<span class="fc" id="L100">        var rejected = rejection(budget, minimum);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (rejected != null) throw tooLarge(Reason.MINIMUM_ENVELOPE, Scope.DETAIL, ItemKind.NONE, 0, rejected);</span>
+<span class="fc" id="L102">        return minimum;</span>
+    }
+
+    private static PromptBudgetExceededException rejection(Consumer&lt;View&gt; budget, View view) {
+        try {
+<span class="fc" id="L107">            budget.accept(view);</span>
+<span class="fc" id="L108">            return null;</span>
+<span class="fc" id="L109">        } catch (PromptBudgetExceededException rejected) {</span>
+<span class="fc" id="L110">            return rejected;</span>
+        }
+    }
+
+    private void appendArchiveViews(ReconciliationInput input, Consumer&lt;View&gt; budget, Set&lt;View&gt; views, boolean hasOverview) {
+<span class="fc" id="L115">        String frozen = input.baseline().frozenContext().get(&quot;inheritedDecisionContext&quot;);</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (frozen == null) return;</span>
+<span class="fc" id="L117">        var entries = json.readTree(frozen);</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (!entries.isArray()) throw new IllegalArgumentException(&quot;Malformed inherited decision context&quot;);</span>
+<span class="fc" id="L119">        var selected = json.createArrayNode();</span>
+<span class="fc" id="L120">        View accepted = null;</span>
+<span class="fc" id="L121">        int entryIndex = 0;</span>
+<span class="fc" id="L122">        int firstEntryIndex = 0;</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (var entry : entries) {</span>
+<span class="fc" id="L124">            selected.add(entry);</span>
+<span class="fc" id="L125">            var next = archiveView(input, selected, firstEntryIndex);</span>
+<span class="fc" id="L126">            var rejected = rejection(budget, next);</span>
+<span class="fc bfc" id="L127" title="All 4 branches covered.">            if (rejected != null &amp;&amp; accepted != null) {</span>
+<span class="fc" id="L128">                addDetail(views, accepted, hasOverview);</span>
+<span class="fc" id="L129">                selected = json.createArrayNode().add(entry);</span>
+<span class="fc" id="L130">                firstEntryIndex = entryIndex;</span>
+<span class="fc" id="L131">                next = archiveView(input, selected, firstEntryIndex);</span>
+<span class="fc" id="L132">                rejected = rejection(budget, next);</span>
+            }
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            if (rejected != null) throw tooLarge(Reason.ARCHIVE_ENTRY, Scope.ARCHIVE, ItemKind.ARCHIVE_ENTRY, entryIndex + 1, rejected);</span>
+<span class="fc" id="L135">            accepted = next;</span>
+<span class="fc" id="L136">            entryIndex++;</span>
+<span class="fc" id="L137">        }</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        if (accepted != null) addDetail(views, accepted, hasOverview);</span>
+<span class="fc" id="L139">    }</span>
+
+    private View archiveView(ReconciliationInput input, JsonNode entries, int firstEntryIndex) {
+<span class="fc" id="L142">        var baseline = input.baseline();</span>
+<span class="fc" id="L143">        var context = new TreeMap&lt;&gt;(baseline.frozenContext());</span>
+<span class="fc" id="L144">        context.put(&quot;inheritedDecisionContext&quot;, json.writeValueAsString(entries));</span>
+<span class="fc" id="L145">        var archive = new ReformulationBaseline(baseline.scope(), baseline.sourceVersionId(), baseline.originalText(),</span>
+<span class="fc" id="L146">                baseline.originalTextHash(), baseline.snapshotId(), baseline.snapshotPayload(), context,</span>
+<span class="fc" id="L147">                baseline.language(), baseline.algorithmVersion());</span>
+        // Repeated entries at different original positions are separate evidence in the plan.
+<span class="fc" id="L149">        return new View(ENCODING + &quot;-archive-&quot; + firstEntryIndex, Scope.ARCHIVE,</span>
+<span class="fc" id="L150">                new ReconciliationInput(archive, input.round(), List.of(), List.of(), List.of(), List.of(), Map.of(), Map.of(), List.of()));</span>
+    }
+
+    private static void addDetail(Set&lt;View&gt; views, View detail, boolean hasOverview) {
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">        if (!views.add(detail)) return;</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        int count = views.size() - (hasOverview ? 1 : 0);</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (count &gt; MAX_DETAIL_VIEWS)</span>
+<span class="fc" id="L157">            throw new ReconciliationBudgetException(new ReconciliationBudgetFailure(Reason.VIEW_LIMIT,</span>
+<span class="fc" id="L158">                    failureScope(detail.scope()), ItemKind.NONE, 0, null, count, MAX_DETAIL_VIEWS));</span>
+<span class="fc" id="L159">    }</span>
+
+    private static Set&lt;Item&gt; items(ReconciliationInput input) {
+<span class="fc" id="L162">        var items = new LinkedHashSet&lt;Item&gt;();</span>
+<span class="fc" id="L163">        var knownStatements = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L164">        input.statements().forEach(s -&gt; knownStatements.add(s.id()));</span>
+<span class="fc" id="L165">        var aliases = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L166">        input.questions().forEach(q -&gt; aliases.addAll(q.referenceIds()));</span>
+        // Section order is already frozen. Place its evidence next to its first use, then
+        // include any records without a section and all directed boundaries.
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        for (var section : input.sections()) {</span>
+<span class="fc" id="L170">            items.add(new Item(ItemKind.SECTION, section.id()));</span>
+<span class="fc" id="L171">            section.statementIds().stream().filter(knownStatements::contains).forEach(id -&gt; items.add(new Item(ItemKind.STATEMENT, id)));</span>
+<span class="fc" id="L172">            section.questionIds().stream().filter(aliases::contains).forEach(id -&gt; items.add(new Item(ItemKind.QUESTION, id)));</span>
+<span class="fc" id="L173">        }</span>
+<span class="fc" id="L174">        input.statements().forEach(s -&gt; items.add(new Item(ItemKind.STATEMENT, s.id())));</span>
+<span class="fc" id="L175">        input.questions().forEach(q -&gt; items.add(new Item(ItemKind.QUESTION, q.id())));</span>
+<span class="fc" id="L176">        input.boundaryEdges().keySet().stream().sorted().forEach(id -&gt; items.add(new Item(ItemKind.EDGE, id)));</span>
+<span class="pc bpc" id="L177" title="1 of 2 branches missed.">        input.answers().stream().filter(a -&gt; !aliases.contains(a.questionId()))</span>
+<span class="pc" id="L178">                .forEach(a -&gt; items.add(new Item(ItemKind.ANSWER, a.id())));</span>
+<span class="fc" id="L179">        return items;</span>
+    }
+
+    private View view(ReconciliationInput input, Set&lt;Item&gt; items, boolean scopedAttachments) {
+<span class="fc" id="L183">        var questionIds = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L184">        var statementIds = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L185">        var sectionIds = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L186">        var edgeIds = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L187">        var questions = input.questions().stream().filter(q -&gt; q.referenceIds().stream()</span>
+<span class="fc" id="L188">                .anyMatch(id -&gt; items.contains(new Item(ItemKind.QUESTION, id)))).toList();</span>
+<span class="fc" id="L189">        questions.forEach(q -&gt; {</span>
+<span class="fc" id="L190">            questionIds.addAll(q.referenceIds());</span>
+<span class="fc" id="L191">            statementIds.addAll(q.affectedStatementIds());</span>
+<span class="fc" id="L192">            q.discoveries().forEach(d -&gt; edgeIds.addAll(d.edgeIds()));</span>
+<span class="fc" id="L193">        });</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (scopedAttachments) input.sections().stream().filter(s -&gt; items.contains(new Item(ItemKind.SECTION, s.id())))</span>
+<span class="fc" id="L195">                .forEach(s -&gt; statementIds.addAll(s.statementIds()));</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        var statements = input.statements().stream().filter(s -&gt; statementIds.contains(s.id())</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                || items.contains(new Item(ItemKind.STATEMENT, s.id()))).toList();</span>
+<span class="fc" id="L198">        statements.forEach(s -&gt; edgeIds.addAll(s.architectureLinks()));</span>
+<span class="fc" id="L199">        statementIds.clear();</span>
+<span class="fc" id="L200">        statements.forEach(s -&gt; statementIds.add(s.id()));</span>
+<span class="fc" id="L201">        var edges = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc" id="L202">        input.boundaryEdges().forEach((id, evidence) -&gt; {</span>
+<span class="pc bpc" id="L203" title="1 of 4 branches missed.">            if (edgeIds.contains(id) || items.contains(new Item(ItemKind.EDGE, id))) {</span>
+<span class="fc" id="L204">                edges.put(id, evidence);</span>
+<span class="fc" id="L205">                var edge = json.readTree(evidence);</span>
+<span class="fc" id="L206">                sectionIds.add(edge.path(&quot;sourceCode&quot;).asText());</span>
+<span class="fc" id="L207">                sectionIds.add(edge.path(&quot;targetCode&quot;).asText());</span>
+            }
+<span class="fc" id="L209">        });</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        List&lt;Section&gt; sections = input.sections().stream().filter(s -&gt; sectionIds.contains(s.id())</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">                || items.contains(new Item(ItemKind.SECTION, s.id()))</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">                || s.questionIds().stream().anyMatch(questionIds::contains)).toList();</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        List&lt;DecisionAnswer&gt; answers = input.answers().stream().filter(a -&gt; questionIds.contains(a.questionId())</span>
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">                || items.contains(new Item(ItemKind.ANSWER, a.id()))).toList();</span>
+<span class="fc" id="L215">        var shared = new TreeMap&lt;String, List&lt;String&gt;&gt;();</span>
+<span class="fc" id="L216">        input.sharedInformation().forEach((id, members) -&gt; {</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            if (members.stream().anyMatch(statementIds::contains)) shared.put(id, members);</span>
+<span class="fc" id="L218">        });</span>
+<span class="fc" id="L219">        var detail = new ReconciliationInput(input.baseline(), input.round(), sections, statements, questions, answers,</span>
+<span class="fc" id="L220">                edges, shared, input.globalConstraintIds());</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        if (!scopedAttachments) return new View(Scope.DETAIL, detail);</span>
+        // Keep every section carrying an alias in the decision review. Fetch its catalogue attachments
+        // when that section is explicitly selected, or sooner if independently referenced by evidence.
+<span class="fc" id="L224">        var attachments = ReconcilePromptBuilder.evidenceCodes(detail, json);</span>
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        items.stream().filter(i -&gt; i.kind() == ItemKind.SECTION).forEach(i -&gt; attachments.add(i.id()));</span>
+<span class="fc" id="L226">        return new View(&quot;bounded-reconciliation-v2-scoped-attachments&quot;, Scope.DETAIL, detail, List.copyOf(attachments));</span>
+    }
+
+    private void verifyCoverage(ReconciliationInput source, Plan plan) {
+<span class="fc" id="L230">        var sections = new LinkedHashSet&lt;Section&gt;();</span>
+<span class="fc" id="L231">        var statements = new LinkedHashSet&lt;Statement&gt;();</span>
+<span class="fc" id="L232">        var questions = new LinkedHashSet&lt;DecisionQuestion&gt;();</span>
+<span class="fc" id="L233">        var answers = new LinkedHashSet&lt;DecisionAnswer&gt;();</span>
+<span class="fc" id="L234">        var edges = new TreeMap&lt;String,String&gt;();</span>
+<span class="fc" id="L235">        var shared = new TreeMap&lt;String,List&lt;String&gt;&gt;();</span>
+<span class="fc" id="L236">        var attachments = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L237">        var archive = json.createArrayNode();</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        for (var view : plan.views()) {</span>
+<span class="fc" id="L239">            var part = view.input();</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">            if (view.scope() == Scope.ARCHIVE)</span>
+<span class="fc" id="L241">                json.readTree(part.baseline().frozenContext().get(&quot;inheritedDecisionContext&quot;)).forEach(archive::add);</span>
+<span class="fc bfc" id="L242" title="All 2 branches covered.">            if (view.scope() != Scope.DETAIL) continue;</span>
+<span class="pc bpc" id="L243" title="2 of 4 branches missed.">            if (part.baseline() != source.baseline() || !part.globalConstraintIds().equals(source.globalConstraintIds()))</span>
+<span class="nc" id="L244">                throw new IllegalStateException(&quot;Incomplete bounded reconciliation constraints&quot;);</span>
+<span class="fc" id="L245">            sections.addAll(part.sections());</span>
+<span class="fc" id="L246">            statements.addAll(part.statements());</span>
+<span class="fc" id="L247">            questions.addAll(part.questions());</span>
+<span class="fc" id="L248">            answers.addAll(part.answers());</span>
+<span class="fc" id="L249">            edges.putAll(part.boundaryEdges());</span>
+<span class="fc" id="L250">            shared.putAll(part.sharedInformation());</span>
+<span class="fc" id="L251">            attachments.addAll(view.attachmentIds());</span>
+<span class="fc" id="L252">        }</span>
+<span class="fc" id="L253">        var expectedCodes = ReconcilePromptBuilder.evidenceCodes(source, json);</span>
+<span class="fc" id="L254">        source.sections().forEach(section -&gt; expectedCodes.add(section.id()));</span>
+<span class="fc" id="L255">        String history = source.baseline().frozenContext().get(&quot;inheritedDecisionContext&quot;);</span>
+<span class="pc bpc" id="L256" title="2 of 4 branches missed.">        if (!sections.containsAll(source.sections()) || !statements.containsAll(source.statements())</span>
+<span class="pc bpc" id="L257" title="2 of 4 branches missed.">                || !questions.containsAll(source.questions()) || !answers.containsAll(source.answers())</span>
+<span class="pc bpc" id="L258" title="2 of 4 branches missed.">                || !edges.equals(source.boundaryEdges()) || !shared.equals(source.sharedInformation())</span>
+<span class="pc bpc" id="L259" title="3 of 6 branches missed.">                || !attachments.equals(expectedCodes) || history != null &amp;&amp; !archive.equals(json.readTree(history)))</span>
+<span class="nc" id="L260">            throw new IllegalStateException(&quot;Incomplete bounded reconciliation evidence&quot;);</span>
+<span class="fc" id="L261">    }</span>
+
+    private static ReconciliationBudgetFailure.Scope failureScope(Scope scope) {
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        return scope == Scope.ARCHIVE ? ReconciliationBudgetFailure.Scope.ARCHIVE : ReconciliationBudgetFailure.Scope.DETAIL;</span>
+    }
+
+    private static ReconciliationBudgetException tooLarge(Reason reason, Scope scope, ItemKind itemKind, int ordinal,
+            PromptBudgetExceededException rejection) {
+<span class="fc" id="L269">        var envelope = new ReconciliationBudgetFailure.Envelope(rejection.getInputCharacters(), rejection.getMaxInputCharacters(),</span>
+<span class="fc" id="L270">                rejection.getInputBytes(), rejection.getMaxInputBytes(), rejection.getEstimatedInputTokens(),</span>
+<span class="fc" id="L271">                rejection.getEstimatedMaxInputTokens());</span>
+<span class="fc" id="L272">        return new ReconciliationBudgetException(new ReconciliationBudgetFailure(reason, failureScope(scope), itemKind, ordinal, envelope, 0, 0));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

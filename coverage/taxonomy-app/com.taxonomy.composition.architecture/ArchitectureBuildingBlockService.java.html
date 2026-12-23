@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureBuildingBlockService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.composition.architecture</a> &gt; <span class="el_source">ArchitectureBuildingBlockService.java</span></div><h1>ArchitectureBuildingBlockService.java</h1><pre class="source lang-java linenums">package com.taxonomy.composition.architecture;
+
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks;
+import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
+import com.taxonomy.dsl.command.ArchitectureCommand;
+import com.taxonomy.dsl.command.ArchitectureCommand.*;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.editor.ArchitectureCommandPort.*;
+import com.taxonomy.editor.ArchitectureEditorService;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.workspace.model.*;
+import com.taxonomy.workspace.repository.UserWorkspaceRepository;
+import com.taxonomy.workspace.service.*;
+import org.springframework.stereotype.Service;
+import java.io.IOException;
+import java.util.*;
+
+/** Publishes and reuses exact architecture graphs through the existing semantic editor. */
+@Service
+public class ArchitectureBuildingBlockService {
+    private final ArchitectureEditorService editor;
+    private final UserWorkspaceRepository workspaces;
+    private final SystemRepositoryService repositories;
+    private final RepositoryMembershipService membership;
+<span class="fc" id="L27">    private WorkspaceActorAccess actorAccess = WorkspaceActorAccess.unavailable();</span>
+
+    public ArchitectureBuildingBlockService(ArchitectureEditorService editor, UserWorkspaceRepository workspaces,
+<span class="fc" id="L30">            SystemRepositoryService repositories, RepositoryMembershipService membership) {</span>
+<span class="fc" id="L31">        this.editor = editor; this.workspaces = workspaces; this.repositories = repositories; this.membership = membership;</span>
+<span class="fc" id="L32">    }</span>
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+<span class="fc" id="L35">    public void setActorAccess(WorkspaceActorAccess actorAccess) { this.actorAccess = Objects.requireNonNull(actorAccess); }</span>
+
+<span class="fc" id="L37">    public record SourceRepository(String repositoryId, String displayName, String defaultBranch) {}</span>
+<span class="fc" id="L38">    public record Element(String id, String type, String title, String catalogueUuid) {}</span>
+<span class="fc" id="L39">    public record Block(String blockId, String version, String title, String description, String digest,</span>
+                        List&lt;Element&gt; elements, List&lt;RelationKey&gt; relations, Set&lt;String&gt; interfaceElementIds, Policy mode) {}
+<span class="fc" id="L41">    public record Catalogue(String repositoryId, String branch, String commit, List&lt;Block&gt; blocks) {}</span>
+<span class="fc" id="L42">    public record Inventory(List&lt;Installation&gt; installations, List&lt;PolicyDecision&gt; policies, List&lt;Requirement&gt; obligations) {}</span>
+    public record PublicationRequest(Context context, Metadata metadata, Definition definition, String previewFingerprint) {
+<span class="fc" id="L44">        public PublicationRequest { required(context, metadata, definition); }</span>
+    }
+    public record InstallationRequest(Context context, Metadata metadata, SourcePin source, String instanceId,
+                                      Map&lt;String,String&gt; interfaceBindings, String previewFingerprint) {
+<span class="fc" id="L48">        public InstallationRequest {</span>
+<span class="fc" id="L49">            required(context, metadata, source, instanceId, interfaceBindings);</span>
+<span class="fc" id="L50">            ArchitectureBuildingBlocks.instanceViewId(instanceId);</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">            if (interfaceBindings.size() &gt; 256) throw new IllegalArgumentException(&quot;At most 256 interface bindings are allowed&quot;);</span>
+<span class="fc" id="L52">            interfaceBindings = Map.copyOf(interfaceBindings);</span>
+<span class="fc" id="L53">        }</span>
+    }
+    public record PolicyRequest(Context context, Metadata metadata, String organizationId, String sourceRepositoryId,
+                                String blockId, Policy mode, String previewFingerprint) {
+<span class="fc" id="L57">        public PolicyRequest { required(context, metadata, organizationId, sourceRepositoryId, blockId); }</span>
+    }
+<span class="fc" id="L59">    public record PreviewResult(SourcePin source, String instanceId, String viewId, String fingerprint,</span>
+                                List&lt;String&gt; conflicts, Preview preview) {}
+<span class="fc" id="L61">    public record Applied(Accepted accepted, String viewId) {}</span>
+<span class="fc" id="L62">    private record Prepared(Command command, String viewId, SourcePin source, String instanceId, String fingerprint) {}</span>
+
+    public List&lt;SourceRepository&gt; sources(RepositoryContext target) {
+<span class="fc" id="L65">        readableTarget(target);</span>
+<span class="fc" id="L66">        return repositories.listActiveRepositories().stream()</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                .filter(repository -&gt; repository.getLifecycleState() == RepositoryLifecycleState.ACTIVE</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                        &amp;&amp; membership.canRead(repository, target.username()))</span>
+<span class="fc" id="L69">                .sorted(Comparator.comparing(SystemRepository::getRepositoryId))</span>
+<span class="fc" id="L70">                .map(repository -&gt; new SourceRepository(repository.getRepositoryId(), repository.getDisplayName(),</span>
+<span class="fc" id="L71">                        repository.getDefaultBranch())).toList();</span>
+    }
+
+    public Catalogue catalogue(RepositoryContext target, String repositoryId, String branch, String commit) throws IOException {
+<span class="fc" id="L75">        readableTarget(target);</span>
+<span class="fc" id="L76">        readableRepository(repositoryId, target.username());</span>
+<span class="fc" id="L77">        route(branch);</span>
+<span class="fc" id="L78">        var source = editor.readSource(RepositoryContext.centralRead(repositoryId, branch, target.username()), commit, null);</span>
+<span class="fc" id="L79">        Map&lt;String,Policy&gt; modes = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L80">        ArchitectureBuildingBlocks.policies(editor.readSource(target, null, null).dsl()).stream()</span>
+<span class="fc" id="L81">                .filter(policy -&gt; repositoryId.equals(policy.repositoryId())).forEach(policy -&gt; modes.put(policy.blockId(), policy.mode()));</span>
+<span class="fc" id="L82">        return new Catalogue(repositoryId, branch, source.context().commit(),</span>
+<span class="fc" id="L83">                ArchitectureBuildingBlocks.publications(source.dsl()).stream().map(publication -&gt; block(publication, modes.get(publication.blockId())))</span>
+<span class="fc" id="L84">                        .sorted(Comparator.comparingInt((Block block) -&gt; priority(block.mode()))</span>
+<span class="fc" id="L85">                                .thenComparing(Block::blockId).thenComparing(Block::version)).toList());</span>
+    }
+
+    public Inventory inventory(RepositoryContext target, String commit, Long revision) throws IOException {
+<span class="fc" id="L89">        readableTarget(target);</span>
+<span class="fc" id="L90">        String dsl = editor.readSource(target, commit, revision).dsl();</span>
+<span class="fc" id="L91">        return new Inventory(ArchitectureBuildingBlocks.installations(dsl), ArchitectureBuildingBlocks.policies(dsl),</span>
+<span class="fc" id="L92">                ArchitectureBuildingBlocks.obligations(dsl));</span>
+    }
+
+    public PreviewResult previewPublication(RepositoryContext target, PublicationRequest request) throws IOException {
+<span class="fc" id="L96">        return preview(target, publication(target, request));</span>
+    }
+    public Applied publish(RepositoryContext target, PublicationRequest request) throws IOException {
+<span class="fc" id="L99">        return apply(target, publication(target, request), request.previewFingerprint());</span>
+    }
+    public PreviewResult previewInstallation(RepositoryContext target, InstallationRequest request) throws IOException {
+<span class="fc" id="L102">        return preview(target, installation(target, request));</span>
+    }
+    public Applied install(RepositoryContext target, InstallationRequest request) throws IOException {
+<span class="fc" id="L105">        return apply(target, installation(target, request), request.previewFingerprint());</span>
+    }
+    public PreviewResult previewPolicy(RepositoryContext target, PolicyRequest request) throws IOException {
+<span class="fc" id="L108">        return preview(target, policy(target, request));</span>
+    }
+    public Applied setPolicy(RepositoryContext target, PolicyRequest request) throws IOException {
+<span class="fc" id="L111">        return apply(target, policy(target, request), request.previewFingerprint());</span>
+    }
+
+    private Prepared publication(RepositoryContext target, PublicationRequest request) throws IOException {
+<span class="fc" id="L115">        String baseline = baseline(target, request.context());</span>
+<span class="fc" id="L116">        var definition = request.definition();</span>
+<span class="fc" id="L117">        return prepared(request.context(), request.metadata(), baseline, new PublishBuildingBlock(definition),</span>
+<span class="fc" id="L118">                ArchitectureBuildingBlocks.definitionViewId(definition.blockId(), definition.version()), null, null);</span>
+    }
+
+    private Prepared installation(RepositoryContext target, InstallationRequest request) throws IOException {
+<span class="fc" id="L122">        String baseline = baseline(target, request.context());</span>
+<span class="fc" id="L123">        var pin = request.source();</span>
+        // Resolve the exact, still-authorized central version on every preview and acceptance.
+        // The browser supplies a pin and bindings, never authoritative source graph bytes.
+<span class="fc" id="L126">        readableRepository(pin.repositoryId(), target.username());</span>
+<span class="fc" id="L127">        var source = editor.readSource(RepositoryContext.centralRead(pin.repositoryId(), pin.branch(), target.username()),</span>
+<span class="fc" id="L128">                pin.commit(), null);</span>
+<span class="fc" id="L129">        var publication = ArchitectureBuildingBlocks.publication(source.dsl(), pin.blockId(), pin.version());</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (!publication.digest().equals(pin.digest())) throw problem(&quot;SOURCE_CHANGED&quot;, &quot;The selected source digest does not match its publication&quot;);</span>
+<span class="fc" id="L131">        SourcePin previous = ArchitectureBuildingBlocks.installations(baseline).stream()</span>
+<span class="fc" id="L132">                .filter(instance -&gt; instance.instanceId().equals(request.instanceId())).map(Installation::source).findFirst().orElse(null);</span>
+<span class="fc" id="L133">        var command = new AdoptBuildingBlock(request.instanceId(), pin, publication, request.interfaceBindings(), previous);</span>
+<span class="fc" id="L134">        return prepared(request.context(), request.metadata(), baseline, command,</span>
+<span class="fc" id="L135">                ArchitectureBuildingBlocks.instanceViewId(request.instanceId()), pin, request.instanceId());</span>
+    }
+
+    private Prepared policy(RepositoryContext target, PolicyRequest request) throws IOException {
+<span class="fc" id="L139">        String baseline = baseline(target, request.context());</span>
+        // Removing a local rule must remain possible if its former source is no longer readable.
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (request.mode() != null) readableRepository(request.sourceRepositoryId(), target.username());</span>
+<span class="fc" id="L142">        return prepared(request.context(), request.metadata(), baseline,</span>
+<span class="fc" id="L143">                new SetBuildingBlockPolicy(request.organizationId(), request.sourceRepositoryId(), request.blockId(), request.mode()),</span>
+                null, null, null);
+    }
+
+    private String baseline(RepositoryContext target, Context context) throws IOException {
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        if (!Context.of(target, context.commit(), context.revision()).equals(context))</span>
+<span class="fc" id="L149">            throw problem(&quot;CONTEXT_CHANGED&quot;, &quot;The selected target context changed&quot;);</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">        if (target.scope() != RepositoryScope.WORKSPACE) throw problem(&quot;READ_ONLY&quot;, &quot;Select an editable working copy&quot;);</span>
+<span class="fc" id="L151">        readableTarget(target);</span>
+        // The original revision makes the command reconstructible for an exact retry after acceptance.
+        // The journal still rejects a different command against a stale revision.
+<span class="fc" id="L154">        return editor.readSource(target, null, context.revision()).dsl();</span>
+    }
+
+    private PreviewResult preview(RepositoryContext target, Prepared prepared) throws IOException {
+        try {
+<span class="fc" id="L159">            return new PreviewResult(prepared.source(), prepared.instanceId(), prepared.viewId(), prepared.fingerprint(),</span>
+<span class="fc" id="L160">                    List.of(), editor.preview(target, prepared.command()));</span>
+<span class="fc" id="L161">        } catch (CommandProblem conflict) {</span>
+<span class="fc" id="L162">            if (!Set.of(&quot;BLOCK_LOCAL_CONFLICT&quot;, &quot;BLOCK_IDENTITY_CONFLICT&quot;, &quot;BLOCK_PREVIOUS_VERSION&quot;,</span>
+                    &quot;BLOCK_INTERFACE_TYPE&quot;, &quot;BLOCK_INTERFACE_IDENTITY&quot;, &quot;BLOCK_INTERFACE_BINDINGS&quot;,
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">                    &quot;BUILDING_BLOCK_EXCLUDED&quot;, &quot;IMMUTABLE_BLOCK_VERSION&quot;).contains(conflict.code())) throw conflict;</span>
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            String detail = conflict.getMessage() + (conflict.dependencies().isEmpty() ? &quot;&quot;</span>
+<span class="fc" id="L166">                    : &quot;: &quot; + String.join(&quot;, &quot;, conflict.dependencies()));</span>
+<span class="fc" id="L167">            return new PreviewResult(prepared.source(), prepared.instanceId(), prepared.viewId(), prepared.fingerprint(),</span>
+<span class="fc" id="L168">                    List.of(detail), null);</span>
+        }
+    }
+
+    private Applied apply(RepositoryContext target, Prepared prepared, String fingerprint) throws IOException {
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        if (!prepared.fingerprint().equals(fingerprint)) throw problem(&quot;PREVIEW_CHANGED&quot;, &quot;Preview this exact source, binding and target revision again&quot;);</span>
+<span class="fc" id="L174">        return new Applied(editor.execute(target, prepared.command()), prepared.viewId());</span>
+    }
+
+    private static Prepared prepared(Context context, Metadata metadata, String baseline, ArchitectureCommand operation,
+                                     String viewId, SourcePin source, String instanceId) {
+<span class="fc" id="L179">        var fields = new ArrayList&lt;String&gt;(Arrays.asList(&quot;building-block-preview-v1&quot;,</span>
+<span class="fc" id="L180">                context.repositoryId(), context.workspaceScopeKey(), context.branch(), context.commit(), Long.toString(context.revision()),</span>
+<span class="fc" id="L181">                context.actor(), context.writeMode(), metadata.commandId(), metadata.correlationId(), metadata.causationId(),</span>
+<span class="fc" id="L182">                metadata.rationale(), StableIdentityHash.sha256(baseline)));</span>
+<span class="pc bpc" id="L183" title="1 of 4 branches missed.">        switch (operation) {</span>
+<span class="fc" id="L184">            case PublishBuildingBlock publish -&gt; {</span>
+<span class="fc" id="L185">                var definition = publish.definition();</span>
+<span class="fc" id="L186">                fields.addAll(List.of(&quot;publication&quot;, definition.blockId(), definition.version(), definition.title(), definition.description()));</span>
+<span class="fc" id="L187">                members(fields, definition.elementIds());</span>
+<span class="fc" id="L188">                members(fields, definition.relations().stream().map(RelationKey::id).toList());</span>
+<span class="fc" id="L189">                members(fields, definition.interfaceElementIds());</span>
+<span class="fc" id="L190">            }</span>
+<span class="fc" id="L191">            case AdoptBuildingBlock adopt -&gt; {</span>
+<span class="fc" id="L192">                fields.addAll(List.of(&quot;installation&quot;, adopt.instanceId(), adopt.publication().digest()));</span>
+<span class="fc" id="L193">                sourceFields(fields, adopt.source());</span>
+<span class="fc" id="L194">                sourceFields(fields, adopt.previousSource());</span>
+<span class="fc" id="L195">                fields.add(Integer.toString(adopt.interfaceBindings().size()));</span>
+<span class="fc" id="L196">                new TreeMap&lt;&gt;(adopt.interfaceBindings()).forEach((key, value) -&gt; { fields.add(key); fields.add(value); });</span>
+<span class="fc" id="L197">            }</span>
+<span class="fc" id="L198">            case SetBuildingBlockPolicy policy -&gt; fields.addAll(List.of(&quot;policy&quot;, policy.organizationId(), policy.repositoryId(),</span>
+<span class="fc" id="L199">                    policy.blockId(), Objects.toString(policy.mode(), &quot;&quot;)));</span>
+<span class="nc" id="L200">            default -&gt; throw new IllegalArgumentException(&quot;Unsupported building block intent&quot;);</span>
+        }
+<span class="fc" id="L202">        return new Prepared(new Command(context, metadata, new SemanticCommand(operation)), viewId, source, instanceId,</span>
+<span class="fc" id="L203">                ArchitectureBuildingBlocks.fingerprint(fields));</span>
+    }
+
+    private void readableTarget(RepositoryContext target) {
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        if (target.scope() != RepositoryScope.WORKSPACE) {</span>
+<span class="fc" id="L208">            readableRepository(target.repositoryId(), target.username());</span>
+<span class="fc" id="L209">            return;</span>
+        }
+<span class="fc" id="L211">        var workspace = workspaces.findByWorkspaceId(target.workspaceId())</span>
+<span class="fc" id="L212">                .orElseThrow(() -&gt; problem(&quot;NOT_FOUND&quot;, &quot;Workspace is not accessible&quot;));</span>
+<span class="pc bpc" id="L213" title="3 of 6 branches missed.">        if (workspace.isShared() || workspace.isArchived() || !target.repositoryId().equals(workspace.getSourceRepositoryId())</span>
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">                || target.collaborative() != workspace.isCollaborative()</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">                || !target.branch().equals(workspace.getCurrentBranch())</span>
+<span class="pc bpc" id="L216" title="3 of 4 branches missed.">                || (!actorAccess.owns(target.username(), workspace) &amp;&amp; !(workspace.isCollaborative()</span>
+<span class="nc bnc" id="L217" title="All 2 branches missed.">                &amp;&amp; membership.canCollaborate(repositories.getRepository(target.repositoryId()), target.username()))))</span>
+<span class="nc" id="L218">            throw problem(&quot;NOT_FOUND&quot;, &quot;Workspace is not accessible&quot;);</span>
+<span class="pc bpc" id="L219" title="1 of 2 branches missed.">        if (workspace.isCollaborative()) actorAccess.requireActive(target.username());</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">        if (workspace.getProvisioningStatus() != WorkspaceProvisioningStatus.READY)</span>
+<span class="nc" id="L221">            throw problem(&quot;READ_ONLY&quot;, &quot;Workspace is not ready&quot;);</span>
+<span class="fc" id="L222">    }</span>
+
+    private SystemRepository readableRepository(String repositoryId, String actor) {
+<span class="fc" id="L225">        route(repositoryId);</span>
+        SystemRepository repository;
+<span class="fc" id="L227">        try { repository = repositories.getRepository(repositoryId); }</span>
+<span class="pc" id="L228">        catch (IllegalArgumentException unavailable) { throw problem(&quot;NOT_FOUND&quot;, &quot;Repository is not accessible&quot;); }</span>
+<span class="pc bpc" id="L229" title="1 of 4 branches missed.">        if (repository == null || repository.getLifecycleState() != RepositoryLifecycleState.ACTIVE</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">                || !membership.canRead(repository, actor)) throw problem(&quot;NOT_FOUND&quot;, &quot;Repository is not accessible&quot;);</span>
+<span class="fc" id="L231">        return repository;</span>
+    }
+
+    private static void members(List&lt;String&gt; fields, Collection&lt;String&gt; members) {
+<span class="fc" id="L235">        fields.add(Integer.toString(members.size()));</span>
+<span class="fc" id="L236">        fields.addAll(members.stream().sorted().toList());</span>
+<span class="fc" id="L237">    }</span>
+    private static void sourceFields(List&lt;String&gt; fields, SourcePin source) {
+<span class="fc bfc" id="L239" title="All 2 branches covered.">        fields.add(Boolean.toString(source != null));</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">        if (source != null) fields.addAll(List.of(source.repositoryId(), source.branch(), source.commit(), source.blockId(), source.version(), source.digest()));</span>
+<span class="fc" id="L241">    }</span>
+    private static int priority(Policy mode) {
+<span class="pc bpc" id="L243" title="2 of 4 branches missed.">        return switch (mode) { case REQUIRE -&gt; 0; case PREFER -&gt; 1; case null -&gt; 2; case EXCLUDE -&gt; 3; };</span>
+    }
+    private static Block block(Published publication, Policy mode) {
+<span class="fc" id="L246">        var model = new ArchitectureDslCommands().model(publication.graphDsl());</span>
+<span class="fc" id="L247">        return new Block(publication.blockId(), publication.version(), publication.title(), publication.description(), publication.digest(),</span>
+<span class="fc" id="L248">                model.getElements().stream().map(element -&gt; new Element(element.getId(), element.getType(), element.getTitle(),</span>
+<span class="fc" id="L249">                                element.getExtensions().get(CatalogueReference.UUID_PROPERTY)))</span>
+<span class="fc" id="L250">                        .sorted(Comparator.comparing(Element::id)).toList(),</span>
+<span class="fc" id="L251">                model.getRelations().stream().map(relation -&gt; new RelationKey(relation.getSourceId(), relation.getRelationType(), relation.getTargetId()))</span>
+<span class="fc" id="L252">                        .sorted(Comparator.comparing(RelationKey::id)).toList(), publication.interfaceElementIds(), mode);</span>
+    }
+
+    private static void route(String value) {
+<span class="pc bpc" id="L256" title="4 of 8 branches missed.">        if (value == null || value.isBlank() || value.length() &gt; 255 || value.chars().anyMatch(Character::isISOControl))</span>
+<span class="nc" id="L257">            throw new IllegalArgumentException(&quot;An explicit bounded repository and branch are required&quot;);</span>
+<span class="fc" id="L258">    }</span>
+    private static void required(Object... values) {
+<span class="pc bpc" id="L260" title="1 of 4 branches missed.">        for (Object value : values) if (value == null) throw new IllegalArgumentException(&quot;Explicit context, metadata and building block intent are required&quot;);</span>
+<span class="fc" id="L261">    }</span>
+    private static CommandProblem problem(String code, String message) {
+<span class="fc" id="L263">        return new CommandProblem(code, &quot;buildingBlock&quot;, message, List.of());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

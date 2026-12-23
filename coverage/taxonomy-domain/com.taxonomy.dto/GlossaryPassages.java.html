@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>GlossaryPassages.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">GlossaryPassages.java</span></div><h1>GlossaryPassages.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.identity.StableIdentityHash;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+
+/** Exact, zero-based locations of node evidence in this particular version of the original text. */
+public final class GlossaryPassages {
+    private GlossaryPassages() {}
+
+    public static Map&lt;String, List&lt;Integer&gt;&gt; forText(RequirementEvidenceRegister register, String original) {
+<span class="pc bpc" id="L14" title="1 of 6 branches missed.">        if (register == null || original == null || !StableIdentityHash.sha256(original).equals(register.sourceSha256()))</span>
+<span class="fc" id="L15">            return Map.of();</span>
+<span class="fc" id="L16">        var byCode = new HashMap&lt;String, TreeSet&lt;Integer&gt;&gt;();</span>
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        for (var witness : register.witnesses()) {</span>
+<span class="fc" id="L18">            var location = witness.location();</span>
+<span class="pc bpc" id="L19" title="1 of 4 branches missed.">            if (location.attribution() != RequirementEvidenceRegister.Attribution.EXACT || location.passage() == null)</span>
+<span class="nc" id="L20">                continue;</span>
+<span class="fc" id="L21">            int index = location.passage();</span>
+<span class="fc" id="L22">            var span = register.passages().get(index).span();</span>
+<span class="fc" id="L23">            var start = location.start();</span>
+<span class="fc" id="L24">            var end = location.end();</span>
+<span class="pc bpc" id="L25" title="5 of 10 branches missed.">            if (start == null || end == null || start &lt; span.start() || end &gt; span.end() || start &gt;= end</span>
+<span class="pc bpc" id="L26" title="2 of 4 branches missed.">                    || span.end() &gt; original.length() || !original.startsWith(span.exactText(), span.start())</span>
+<span class="pc bpc" id="L27" title="2 of 4 branches missed.">                    || end - start != witness.quote().length() || !original.startsWith(witness.quote(), start)) continue;</span>
+<span class="fc" id="L28">            byCode.computeIfAbsent(witness.nodeCode(), ignored -&gt; new TreeSet&lt;&gt;()).add(index);</span>
+<span class="fc" id="L29">        }</span>
+<span class="fc" id="L30">        var result = new HashMap&lt;String, List&lt;Integer&gt;&gt;();</span>
+<span class="fc" id="L31">        byCode.forEach((code, indices) -&gt; result.put(code, List.copyOf(indices)));</span>
+<span class="fc" id="L32">        return Map.copyOf(result);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

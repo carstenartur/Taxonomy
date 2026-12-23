@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DecisionReportPresentation.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.decision</a> &gt; <span class="el_source">DecisionReportPresentation.java</span></div><h1>DecisionReportPresentation.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.decision;
+
+import com.taxonomy.export.FunctionalDesignSections;
+import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.reporting.api.decision.DecisionReportOptions;
+import com.taxonomy.reporting.api.document.DecisionTreeOverview;
+import com.taxonomy.reporting.render.document.AnalysisModelEvidence;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Small mandatory source notice, independent of optional presentation sections. */
+public final class DecisionReportPresentation {
+    private DecisionReportPresentation() {}
+
+    public static String nodeReason(String value, DecisionReportLabels labels) {
+<span class="fc" id="L17">        return com.taxonomy.export.GeneratedDiagnosticText.nodeReason(value, labels.german());</span>
+    }
+
+    /** Only explicitly typed fallback text is translated; original reasons remain byte-for-byte text. */
+    public static String reason(String value, DecisionRationaleReport.ReasonSource source, DecisionReportLabels labels) {
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        return source == DecisionRationaleReport.ReasonSource.DETERMINISTIC_TRACE</span>
+<span class="fc" id="L23">                ? com.taxonomy.export.GeneratedDiagnosticText.deterministicReason(value, labels.german()) : value;</span>
+    }
+
+    /** One representative outcome per root, using the complete tree rather than the top-20 ranking. */
+    public static List&lt;String&gt; compactReasons(DecisionRationaleReport report) {
+<span class="fc" id="L28">        var labels = new DecisionReportLabels(report.languageTag());</span>
+<span class="fc" id="L29">        var groups = new ArrayList&lt;List&lt;com.taxonomy.reporting.api.document.DecisionTreeOverview.DecisionTreeRow&gt;&gt;();</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        for (var row : report.scope().decisionTree().rows()) {</span>
+<span class="pc bpc" id="L31" title="1 of 4 branches missed.">            if (row.depth() == 0 || groups.isEmpty()) groups.add(new ArrayList&lt;&gt;());</span>
+<span class="fc" id="L32">            groups.getLast().add(row);</span>
+<span class="fc" id="L33">        }</span>
+<span class="fc" id="L34">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        for (var group : groups) {</span>
+<span class="fc" id="L36">            var root = group.getFirst();</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">            if (report.scope().decisionTree().candidateReview() != null) {</span>
+<span class="nc" id="L38">                lines.add(root.code() + &quot; · &quot; + root.title());</span>
+<span class="nc bnc" id="L39" title="All 4 branches missed.">                group.stream().filter(row -&gt; row.finding() != null &amp;&amp; !row.finding().contributions().isEmpty())</span>
+<span class="nc" id="L40">                        .findFirst().ifPresent(row -&gt; lines.add(row.code() + &quot; · &quot; + row.finding().evidenceText(labels.german())));</span>
+<span class="nc" id="L41">                continue;</span>
+            }
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            var outcome = group.stream().filter(row -&gt; row.disposition() == DecisionRationaleReport.Disposition.LEAF_CANDIDATE)</span>
+<span class="pc bnc" id="L44" title="All 2 branches missed.">                    .sorted(java.util.Comparator.comparingDouble((com.taxonomy.reporting.api.document.DecisionTreeOverview.DecisionTreeRow row) -&gt; row.score() == null ? -1 : row.score()).reversed()</span>
+<span class="pc" id="L45">                            .thenComparing(row -&gt; row.code())).findFirst().orElse(root);</span>
+            // Legacy callers may only carry ranked-leaf evidence. Prefer its saved reason when available.
+<span class="fc" id="L47">            var legacyLeaf = report.leadingLeaves().stream().filter(leaf -&gt; root.code().equals(leaf.taxonomyRoot())).findFirst().orElse(null);</span>
+<span class="fc" id="L48">            String code = outcome.code(), title = outcome.title(), reason = report.scope().recordedReasons().get(code);</span>
+<span class="fc bfc" id="L49" title="All 4 branches covered.">            if (reason == null &amp;&amp; legacyLeaf != null) { code = legacyLeaf.code(); title = legacyLeaf.title(); reason = legacyLeaf.reason(); }</span>
+<span class="fc" id="L50">            lines.add(root.code() + &quot; · &quot; + code + &quot; · &quot; + title);</span>
+<span class="fc" id="L51">            String rootReason = report.scope().recordedReasons().get(root.code());</span>
+<span class="pc bpc" id="L52" title="1 of 6 branches missed.">            if (!root.code().equals(code) &amp;&amp; rootReason != null &amp;&amp; !rootReason.equals(reason))</span>
+<span class="nc" id="L53">                lines.add(labels.aiReason() + &quot; (&quot; + root.code() + &quot;): &quot; + rootReason);</span>
+<span class="fc bfc" id="L54" title="All 4 branches covered.">            String provenance = legacyLeaf != null &amp;&amp; report.scope().recordedReasons().get(code) == null</span>
+<span class="pc bpc" id="L55" title="3 of 5 branches missed.">                    ? switch (legacyLeaf.reasonSource()) {</span>
+<span class="fc" id="L56">                        case AI_SCORING -&gt; labels.aiReason();</span>
+<span class="fc" id="L57">                        case DETERMINISTIC_TRACE -&gt; labels.deterministicReason();</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">                        case REQUIREMENT_ASSESSMENT -&gt; labels.german() ? &quot;Anforderungsbeurteilung&quot; : &quot;Requirement assessment&quot;;</span>
+<span class="nc" id="L59">                        case CANDIDATE_REVIEW -&gt; labels.candidateReview();</span>
+<span class="nc" id="L60">                        case MISSING -&gt; labels.missingReason();</span>
+<span class="fc" id="L61">                    } : labels.aiReason();</span>
+<span class="fc bfc" id="L62" title="All 4 branches covered.">            if (legacyLeaf != null &amp;&amp; report.scope().recordedReasons().get(code) == null)</span>
+<span class="fc" id="L63">                reason = reason(reason, legacyLeaf.reasonSource(), labels);</span>
+<span class="pc bpc" id="L64" title="1 of 4 branches missed.">            lines.add(reason == null || reason.isBlank() ? labels.missingReason() : provenance + &quot;: &quot; + reason);</span>
+<span class="fc" id="L65">        }</span>
+<span class="fc" id="L66">        return List.copyOf(lines);</span>
+    }
+
+    public static List&lt;String&gt; sourceNotice(DecisionRationaleReport report) {
+<span class="fc" id="L70">        var lines = new ArrayList&lt;&gt;(scopeNotice(report));</span>
+<span class="fc" id="L71">        lines.addAll(sourceDetails(report));</span>
+<span class="fc" id="L72">        return List.copyOf(lines);</span>
+    }
+
+    static List&lt;String&gt; scopeNotice(DecisionRationaleReport report) {
+<span class="fc" id="L76">        var labels = DecisionReportLabels.forReport(report);</span>
+<span class="fc" id="L77">        boolean de = labels.german();</span>
+<span class="fc" id="L78">        var scope = report.scope();</span>
+<span class="fc" id="L79">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">        String status = switch (report.status()) {</span>
+<span class="fc" id="L81">            case FINAL -&gt; labels.finalStatus(); case FINAL_WITH_WARNINGS -&gt; labels.finalWarnings();</span>
+<span class="fc" id="L82">            case DRAFT_INCOMPLETE -&gt; labels.draft(); case NO_RESULT -&gt; labels.noResult();</span>
+        };
+<span class="fc" id="L84">        lines.add(&quot;Status: &quot; + status);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (scope.decisionTree().candidateReview() != null)</span>
+<span class="nc" id="L86">            lines.add(scope.decisionTree().candidateReview().summary(de));</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        lines.add((de ? &quot;Berichtsauswahl: &quot; : &quot;Report selection: &quot;) + String.join(&quot;, &quot;, scope.reportRoots()));</span>
+<span class="fc bfc" id="L88" title="All 4 branches covered.">        lines.add((de ? &quot;Analyseumfang: &quot; : &quot;Analysis scope: &quot;) + (scope.analysisScope() == null</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                ? (de ? &quot;historisch nicht aufgezeichnet&quot; : &quot;not recorded in this source&quot;)</span>
+<span class="fc" id="L90">                : AnalysisModelEvidence.describeScope(scope.analysisScope(), labels)));</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (scope.analysisReasonLength() != null) {</span>
+<span class="pc bpc" id="L92" title="1 of 3 branches missed.">            String length = switch (scope.analysisReasonLength()) {</span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">                case SHORT -&gt; de ? &quot;Kurz&quot; : &quot;Short&quot;;</span>
+<span class="fc" id="L94">                case STANDARD -&gt; &quot;Standard&quot;;</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">                case DETAILED -&gt; de ? &quot;Ausführlich&quot; : &quot;Detailed&quot;;</span>
+            };
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            lines.add((de ? &quot;Vorgabe für Begründungen: &quot; : &quot;Requested explanation length: &quot;) + length);</span>
+        }
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (scope.options().includes(DecisionReportOptions.Section.ARCHITECTURE)) {</span>
+<span class="fc" id="L100">            var architecture = report.architecture();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">            if (architecture == null) {</span>
+<span class="fc bfc" id="L102" title="All 4 branches covered.">                lines.add(report.scope().options().usesBriefLayout() &amp;&amp; report.metadata().hierarchyFromImmutableSnapshot()</span>
+<span class="fc" id="L103">                        ? labels.noSnapshotArchitecture()</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">                        : de ? &quot;Keine gespeicherte Architektur für diese Berichtsauswahl.&quot; : &quot;No saved architecture for this report selection.&quot;);</span>
+            } else {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">                long elements = architecture.elements().stream().filter(row -&gt; !row.container())</span>
+<span class="fc" id="L107">                        .map(row -&gt; row.id()).distinct().count();</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                lines.add(de ? &quot;Architektur der Berichtsauswahl · Elemente: &quot; + elements</span>
+<span class="fc" id="L109">                        + &quot; · Beziehungen: &quot; + architecture.relations().size()</span>
+                        : &quot;Architecture in this report selection · Elements: &quot; + elements
+<span class="fc" id="L111">                        + &quot; · Relationships: &quot; + architecture.relations().size());</span>
+            }
+        }
+<span class="fc" id="L114">        return List.copyOf(lines);</span>
+    }
+
+    /** Full architecture detail, without duplicating the decision report's own evidence register. */
+    static List&lt;FunctionalDesignSections.Section&gt; functionalDetails(DecisionRationaleReport report, boolean german) {
+<span class="fc" id="L119">        var architecture = report.architecture();</span>
+<span class="pc bpc" id="L120" title="2 of 4 branches missed.">        if (architecture == null || !report.scope().options().includes(DecisionReportOptions.Section.ARCHITECTURE)</span>
+<span class="pc bpc" id="L121" title="1 of 4 branches missed.">                || architecture.functionalDesign() == null || !architecture.functionalDesign().matches(report.requirement()))</span>
+<span class="fc" id="L122">            return List.of();</span>
+<span class="fc" id="L123">        return FunctionalDesignSections.from(architecture.functionalDesign(), report.requirement(), null, german);</span>
+    }
+
+    static List&lt;String&gt; sourceDetails(DecisionRationaleReport report) {
+<span class="fc" id="L127">        var labels = DecisionReportLabels.forReport(report);</span>
+<span class="fc" id="L128">        var scope = report.scope();</span>
+<span class="fc" id="L129">        boolean de = labels.german();</span>
+<span class="fc" id="L130">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L131">        lines.add(&quot;Snapshot: &quot; + report.metadata().analysisSnapshotId() + &quot; · &quot;</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">                + (de ? &quot;Anforderungsversion: &quot; : &quot;Requirement version: &quot;) + report.metadata().requirementVersionNumber());</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        lines.add((de ? &quot;Quellfingerabdruck: &quot; : &quot;Source fingerprint: &quot;) + report.metadata().analysisSnapshotFingerprintSha256());</span>
+<span class="fc" id="L134">        lines.addAll(com.taxonomy.reporting.render.document.ReportInventory.tree(scope.decisionTree(), de));</span>
+<span class="fc bfc" id="L135" title="All 4 branches covered.">        if (scope.options().includes(DecisionReportOptions.Section.ARCHITECTURE) &amp;&amp; report.architecture() != null)</span>
+<span class="fc" id="L136">            lines.addAll(com.taxonomy.reporting.render.document.ReportInventory.diagram(report.architecture().diagram(), de));</span>
+<span class="fc" id="L137">        report.warnings().stream().map(value -&gt; com.taxonomy.export.GeneratedDiagnosticText.display(value, de)).forEach(lines::add);</span>
+<span class="fc" id="L138">        AnalysisModelEvidence.rows(scope.modelBinding(), scope.analysisScope(), labels)</span>
+<span class="fc" id="L139">                .forEach(row -&gt; lines.add(row.get(0) + &quot;: &quot; + row.get(1)));</span>
+<span class="fc" id="L140">        return List.copyOf(lines);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

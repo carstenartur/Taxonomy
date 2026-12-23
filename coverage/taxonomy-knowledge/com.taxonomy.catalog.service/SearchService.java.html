@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SearchService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.service</a> &gt; <span class="el_source">SearchService.java</span></div><h1>SearchService.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.service;
+
+import com.taxonomy.dto.TaxonomyNodeDto;
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.snapshot.CatalogueRuntimePolicy;
+import com.taxonomy.error.SearchUnavailableException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.hibernate.search.mapper.orm.Search;
+import org.hibernate.search.mapper.orm.session.SearchSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Full-text taxonomy search backed by Hibernate Search (Lucene backend).
+ *
+ * &lt;p&gt;Replaces the previous raw-Lucene {@code ByteBuffersDirectory} + {@code IndexWriter}
+ * approach. Hibernate Search auto-indexes {@link TaxonomyNode} entities on JPA persist
+ * and commit, so no manual {@code buildIndex()} call is required.
+ *
+ * &lt;h2&gt;Query strategy&lt;/h2&gt;
+ * &lt;ul&gt;
+ *   &lt;li&gt;Full-text match across {@code nameEn}, {@code descriptionEn}, {@code nameDe},
+ *       {@code descriptionDe} using the configured English/German analyzers.&lt;/li&gt;
+ *   &lt;li&gt;Keyword prefix match on {@code code}, {@code uuid}, {@code externalId} for
+ *       case-insensitive exact/prefix lookups (e.g. &quot;BP&quot;, &quot;BP.001&quot;).&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+@Service
+<span class="fc" id="L39">public class SearchService {</span>
+
+<span class="fc" id="L41">    private static final Logger log = LoggerFactory.getLogger(SearchService.class);</span>
+
+    // code, uuid and externalId are stored in columns of at most 255 characters.
+    private static final int MAX_IDENTIFIER_LENGTH = 255;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+<span class="fc" id="L49">    @Autowired</span>
+<span class="fc" id="L50">    private CatalogueRuntimePolicy catalogueRuntimePolicy = CatalogueRuntimePolicy.fullCatalogue();</span>
+
+    /**
+     * Search the taxonomy index and return up to {@code maxResults} flat (no children) DTOs.
+     */
+    @Transactional(readOnly = true)
+    public List&lt;TaxonomyNodeDto&gt; search(String queryString, int maxResults) {
+<span class="fc" id="L57">        catalogueRuntimePolicy.requireGlobalIndexAllowed();</span>
+<span class="fc bfc" id="L58" title="All 6 branches covered.">        if (maxResults &lt;= 0 || queryString == null || queryString.isBlank()) {</span>
+<span class="fc" id="L59">            return Collections.emptyList();</span>
+        }
+        try {
+<span class="fc" id="L62">            SearchSession session = Search.session(entityManager);</span>
+<span class="fc" id="L63">            String query = queryString.strip();</span>
+
+<span class="fc" id="L65">            List&lt;TaxonomyNode&gt; hits = session.search(TaxonomyNode.class)</span>
+<span class="fc" id="L66">                    .where(f -&gt; f.bool(clauses -&gt; {</span>
+<span class="fc" id="L67">                        clauses.should(f.match()</span>
+<span class="fc" id="L68">                                .fields(&quot;nameEn&quot;, &quot;descriptionEn&quot;, &quot;nameDe&quot;, &quot;descriptionDe&quot;)</span>
+<span class="fc" id="L69">                                .matching(query));</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                        for (String key : identifierCandidates(query)) {</span>
+<span class="fc" id="L71">                            clauses.should(f.wildcard().fields(&quot;code&quot;, &quot;uuid&quot;, &quot;externalId&quot;).matching(key + &quot;*&quot;));</span>
+<span class="fc" id="L72">                            clauses.should(f.match().fields(&quot;uuid&quot;, &quot;externalId&quot;).matching(key));</span>
+                            // Prefer the node itself to mentions in the four full-text fields.
+<span class="fc" id="L74">                            clauses.should(f.match().field(&quot;code&quot;).matching(key).boost(4f));</span>
+<span class="fc" id="L75">                        }</span>
+<span class="fc" id="L76">                    }))</span>
+<span class="fc" id="L77">                    .sort(f -&gt; f.score())</span>
+<span class="fc" id="L78">                    .fetchHits(maxResults);</span>
+
+<span class="fc" id="L80">            return hits.stream().map(this::toFlatDto).collect(Collectors.toList());</span>
+<span class="fc" id="L81">        } catch (Exception e) {</span>
+<span class="fc" id="L82">            log.error(&quot;Full-text search failed (code=SEARCH_BACKEND_FAILED)&quot;);</span>
+<span class="fc" id="L83">            throw new SearchUnavailableException();</span>
+        }
+    }
+
+    private static List&lt;String&gt; identifierCandidates(String query) {
+        // A longer requirement cannot be an identifier prefix and can exceed Lucene's automaton limit.
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (query.length() &gt; MAX_IDENTIFIER_LENGTH) {</span>
+<span class="fc" id="L90">            return List.of();</span>
+        }
+        // Keyword fields preserve case. Include canonical codes, UUIDs and literal mixed-case IDs.
+<span class="fc" id="L93">        return Stream.of(query, query.toUpperCase(Locale.ROOT), query.toLowerCase(Locale.ROOT))</span>
+<span class="fc" id="L94">                .distinct().toList();</span>
+    }
+
+    /** Convert a {@link TaxonomyNode} to a flat DTO (no children, no relations). */
+    private TaxonomyNodeDto toFlatDto(TaxonomyNode node) {
+<span class="fc" id="L99">        TaxonomyNodeDto dto = new TaxonomyNodeDto();</span>
+<span class="fc" id="L100">        dto.setId(node.getId());</span>
+<span class="fc" id="L101">        dto.setCode(node.getCode());</span>
+<span class="fc" id="L102">        dto.setUuid(node.getUuid());</span>
+<span class="fc" id="L103">        dto.setNameEn(node.getNameEn());</span>
+<span class="fc" id="L104">        dto.setNameDe(node.getNameDe());</span>
+<span class="fc" id="L105">        dto.setDescriptionEn(node.getDescriptionEn());</span>
+<span class="fc" id="L106">        dto.setDescriptionDe(node.getDescriptionDe());</span>
+<span class="fc" id="L107">        dto.setParentCode(node.getParentCode());</span>
+<span class="fc" id="L108">        dto.setTaxonomyRoot(node.getTaxonomyRoot());</span>
+<span class="fc" id="L109">        dto.setLevel(node.getLevel());</span>
+<span class="fc" id="L110">        dto.setDataset(node.getDataset());</span>
+<span class="fc" id="L111">        dto.setExternalId(node.getExternalId());</span>
+<span class="fc" id="L112">        dto.setSource(node.getSource());</span>
+<span class="fc" id="L113">        dto.setReference(node.getReference());</span>
+<span class="fc" id="L114">        dto.setSortOrder(node.getSortOrder());</span>
+<span class="fc" id="L115">        dto.setState(node.getState());</span>
+<span class="fc" id="L116">        return dto;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

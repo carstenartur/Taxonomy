@@ -1,0 +1,630 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CataloguePreviewIndex.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">CataloguePreviewIndex.java</span></div><h1>CataloguePreviewIndex.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
+import com.taxonomy.dto.TaxonomyNodeDto;
+import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.LowerCaseFilter;
+import org.apache.lucene.analysis.StopFilter;
+import org.apache.lucene.analysis.de.GermanAnalyzer;
+import org.apache.lucene.analysis.en.EnglishAnalyzer;
+import org.apache.lucene.analysis.en.EnglishPossessiveFilter;
+import org.apache.lucene.analysis.en.KStemFilter;
+import org.apache.lucene.analysis.standard.StandardTokenizer;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
+import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
+/** Read-only, requirement-independent index of one captured catalogue revision. */
+public final class CataloguePreviewIndex {
+<span class="fc" id="L34">    public record Match(String code, String root, String parentCode, String nameEn, String nameDe, double score,</span>
+                        String analysisRole, boolean architectureCandidate, Integer sourceOrder) {}
+    /** Undirected vocabulary overlap between two directly matched nodes, with catalogue title terms as evidence. */
+<span class="fc" id="L37">    public record Association(String sourceCode, String targetCode, List&lt;String&gt; sharedTerms) {}</span>
+<span class="fc" id="L38">    public record Result(List&lt;Match&gt; matches, List&lt;Match&gt; ancestors, List&lt;Association&gt; associations) {}</span>
+
+    private static final int MATCHES_PER_ROOT = 12;
+    private static final int MAX_CANDIDATES_PER_ROOT = 256;
+    private static final int FUSION_RANK_CONSTANT = 60;
+    private static final double LIVE_MIN_WORD_COVERAGE = 30.0;
+    // Raw positive cosine × 100. Only lexical corroboration may use the lower threshold.
+    private static final double SEMANTIC_CORROBORATION = 25.0;
+    private static final double SEMANTIC_ONLY_FLOOR = 40.0;
+    private static final double SEMANTIC_PEAK_FRACTION = 0.85;
+    private static final double SEMANTIC_DEVIATIONS = 4.0;
+    private static final int MAX_ASSOCIATIONS = 24;
+<span class="fc" id="L50">    private static final Comparator&lt;Match&gt; RANK = Comparator.comparingDouble(Match::score).reversed()</span>
+<span class="fc" id="L51">            .thenComparing(Match::code);</span>
+    private final Set&lt;String&gt; roots;
+<span class="fc" id="L53">    private final Map&lt;String, RootCatalogueSnapshot.Node&gt; nodes = new HashMap&lt;&gt;();</span>
+    private final Set&lt;String&gt; navigationOnly;
+    private final CatalogueSearchContext context;
+<span class="fc" id="L56">    private final Map&lt;String, String&gt; scopeNotes = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L57">    private final LanguageIndex english = new LanguageIndex();</span>
+<span class="fc" id="L58">    private final LanguageIndex german = new LanguageIndex();</span>
+
+<span class="fc" id="L60">    private final Map&lt;String, com.taxonomy.dto.CatalogueTerm&gt; glossary = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L61">    com.taxonomy.dto.CatalogueTerm term(String code) { return glossary.get(code); }</span>
+
+    RootCatalogueSnapshot.Node node(String code) {
+<span class="fc" id="L64">        return nodes.get(code);</span>
+    }
+
+    Map&lt;String, String&gt; scopeNotes(Set&lt;String&gt; admittedCodes) {
+<span class="fc" id="L68">        var selected = new TreeMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        for (String code : admittedCodes) {</span>
+<span class="fc" id="L70">            String note = scopeNotes.get(code);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            if (note != null) selected.put(code, note);</span>
+<span class="fc" id="L72">        }</span>
+<span class="fc" id="L73">        return Map.copyOf(selected);</span>
+    }
+
+    boolean architectureCandidate(String code) {
+<span class="pc bpc" id="L77" title="1 of 4 branches missed.">        return nodes.containsKey(code) &amp;&amp; !navigationOnly.contains(code);</span>
+    }
+
+    /**
+     * Keep the offered order. A complete title, alias or usage cue in the cited clause can
+     * corroborate a proposed contribution. Retrieval rank and descriptive prose cannot.
+     */
+    public List&lt;String&gt; sourceReviewCandidates(String passage, List&lt;String&gt; codes) {
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (codes.isEmpty()) return List.of();</span>
+<span class="fc" id="L86">        var supported = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L87">        String wording = com.taxonomy.dto.DeferredDesignChoice.catalogueWording(passage);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        for (String clause : CatalogueSearchContext.reviewClauses(wording)) {</span>
+<span class="fc" id="L89">            var terms = queryTerms(clause);</span>
+<span class="fc" id="L90">            var local = new HashSet&lt;&gt;(terms.context().supported());</span>
+<span class="fc" id="L91">            english.corroborate(terms.english(), false, local);</span>
+<span class="fc" id="L92">            german.corroborate(terms.german(), true, local);</span>
+<span class="fc" id="L93">            local.removeAll(terms.context().excluded());</span>
+<span class="fc" id="L94">            supported.addAll(local);</span>
+<span class="fc" id="L95">        }</span>
+<span class="fc" id="L96">        return codes.stream().filter(supported::contains).filter(this::architectureCandidate).toList();</span>
+    }
+
+    /** Retain the direct leader and any corroborated candidates ahead of review-only leads. */
+    Ranking forReview(Ranking ranking, String text, Set&lt;String&gt; roots, int limit) {
+<span class="fc" id="L101">        String wording = com.taxonomy.dto.DeferredDesignChoice.catalogueWording(text);</span>
+<span class="fc" id="L102">        var hints = context.reviewHints(wording).stream().filter(this::architectureCandidate)</span>
+<span class="pc bpc" id="L103" title="1 of 4 branches missed.">                .filter(code -&gt; roots.isEmpty() || roots.contains(nodes.get(code).taxonomyRoot())).toList();</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (hints.isEmpty()) return ranking;</span>
+<span class="fc" id="L105">        var direct = ranking.nodes().stream().filter(Node::architectureCandidate)</span>
+<span class="fc" id="L106">                .map(Node::code).toList();</span>
+<span class="fc" id="L107">        return CatalogueCandidateExpansion.withReviewHints(ranking, nodes, limit, hints,</span>
+<span class="fc" id="L108">                Set.copyOf(sourceReviewCandidates(wording, direct)));</span>
+    }
+
+    public CataloguePreviewIndex(List&lt;RootCatalogueSnapshot&gt; snapshots) {
+<span class="fc" id="L112">        this(snapshots, true);</span>
+<span class="fc" id="L113">    }</span>
+
+    /** Paired measurement can disable only the extra retrieval fields on exactly the same source. */
+<span class="fc" id="L116">    public CataloguePreviewIndex(List&lt;RootCatalogueSnapshot&gt; snapshots, boolean useSearchVocabulary) {</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">        if (snapshots.isEmpty()) throw new IllegalArgumentException(&quot;Catalogue snapshots are required&quot;);</span>
+<span class="fc" id="L118">        roots = snapshots.stream().map(RootCatalogueSnapshot::rootCode).collect(Collectors.toUnmodifiableSet());</span>
+<span class="fc" id="L119">        new FrozenCatalogueView(snapshots.getFirst().source(), roots, snapshots);</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        context = new CatalogueSearchContext(useSearchVocabulary ? snapshots : List.of());</span>
+<span class="fc" id="L121">        try (var en = new PreviewEnglishAnalyzer(); var de = new GermanAnalyzer()) {</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">            for (var snapshot : snapshots) {</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                for (var node : snapshot.nodes()) {</span>
+<span class="fc" id="L124">                    nodes.put(node.code(), node);</span>
+<span class="fc" id="L125">                    boolean hasEnglish = english.add(node.code(), node.nameEn(), node.descriptionEn(), en);</span>
+<span class="fc" id="L126">                    boolean hasGerman = german.add(node.code(), node.nameDe(), node.descriptionDe(), de);</span>
+<span class="fc" id="L127">                    var glossaryTerm = com.taxonomy.dto.CatalogueTerm.described(node.nameEn(), node.nameDe(), node.descriptionEn(), node.descriptionDe());</span>
+<span class="fc bfc" id="L128" title="All 4 branches covered.">                    if (node.level() &gt; 0 &amp;&amp; glossaryTerm != null) glossary.put(node.code(), glossaryTerm);</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">                    if (!useSearchVocabulary) continue;</span>
+<span class="fc" id="L130">                    var contextual = CatalogueSearchContext.lookup(snapshot, node);</span>
+<span class="fc" id="L131">                    var base = CatalogueSearchVocabulary.base(snapshot, node.code(), node.uuid(), node.nameEn(), node.taxonomyRoot());</span>
+<span class="fc" id="L132">                    CatalogueSearchVocabulary.combined(base, contextual).ifPresent(entry -&gt; {</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">                        if (node.level() &gt; 0) glossary.put(node.code(), new com.taxonomy.dto.CatalogueTerm(node.nameEn(), node.nameDe(),</span>
+<span class="fc" id="L134">                                node.descriptionEn(), node.descriptionDe(), entry.english().aliases(), entry.german().aliases()));</span>
+<span class="fc" id="L135">                        scopeNotes.put(node.code(), entry.english().distinction());</span>
+<span class="fc" id="L136">                    });</span>
+<span class="fc" id="L137">                    base.ifPresent(entry -&gt; {</span>
+<span class="fc" id="L138">                        english.addHints(node.code(), entry.english(), entry.references(), true, hasEnglish, en, false);</span>
+<span class="fc" id="L139">                        german.addHints(node.code(), entry.german(), entry.references(), false, hasGerman, de, false);</span>
+<span class="fc" id="L140">                    });</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                    if (contextual != null) {</span>
+<span class="pc bpc" id="L142" title="3 of 4 branches missed.">                        english.addHints(node.code(), contextual.english(), List.of(), true, hasEnglish || base.isPresent(), en, true);</span>
+<span class="pc bpc" id="L143" title="3 of 4 branches missed.">                        german.addHints(node.code(), contextual.german(), List.of(), false, hasGerman || base.isPresent(), de, true);</span>
+                    }
+<span class="fc" id="L145">                }</span>
+<span class="fc" id="L146">            }</span>
+        }
+<span class="fc" id="L148">        navigationOnly = navigationOnly(nodes);</span>
+<span class="fc" id="L149">        english.indexTopics(nodes);</span>
+<span class="fc" id="L150">        german.indexTopics(nodes);</span>
+<span class="fc" id="L151">    }</span>
+
+    /**
+     * Scores express weighted query-term coverage, not model probabilities. A term in a description
+     * contributes 65% of its title weight. A complete alias, usage cue or external reference cue
+     * contributes 90%, 78% or 74%. Each query term awards at most its strongest field weight per
+     * official host, including when several reference siblings hit. Rarer terms carry more weight, including unmatched terms
+     * in the denominator. The better independently evaluated language wins. Path-only nodes have zero weight.
+     * An explicit contextual phrase has priority over incidental overlaps without inflating its coverage.
+     */
+    public Result query(String text, Set&lt;String&gt; selectedRoots) {
+<span class="fc" id="L162">        return query(text, selectedRoots, MATCHES_PER_ROOT, false);</span>
+    }
+
+    public Result query(String text, Set&lt;String&gt; selectedRoots, int limitPerRoot, boolean substantiveOnly) {
+<span class="fc" id="L166">        var terms = queryTerms(text);</span>
+<span class="fc" id="L167">        return project(lexicalScores(terms), selectedRoots, terms, limitPerRoot, substantiveOnly);</span>
+    }
+
+    /**
+     * Fuse full rankings before truncation: a deep exact term remains eligible even when the
+     * embedding prefers another topic. Reciprocal rank scores are local retrieval signals,
+     * never requirement assessments. Each root receives its own independent candidate budget.
+     */
+    public Result hybrid(String text, Set&lt;String&gt; selectedRoots, Map&lt;String, Double&gt; semanticScores,
+                         int limitPerRoot, boolean substantiveOnly) {
+<span class="fc" id="L177">        var terms = queryTerms(text);</span>
+<span class="fc" id="L178">        return hybrid(lexicalScores(terms), semanticScores, selectedRoots, terms, limitPerRoot, substantiveOnly);</span>
+    }
+
+    private Result hybrid(Map&lt;String, Double&gt; lexical, Map&lt;String, Double&gt; semanticScores, Set&lt;String&gt; selectedRoots,
+                          QueryTerms terms, int limitPerRoot, boolean substantiveOnly) {
+<span class="fc" id="L183">        var fused = new HashMap&lt;String, Double&gt;();</span>
+<span class="fc" id="L184">        addRanks(grouped(lexical, selectedRoots, substantiveOnly, terms.context().excluded()), fused);</span>
+<span class="fc" id="L185">        var semantic = grouped(semanticScores, selectedRoots, substantiveOnly, terms.context().excluded());</span>
+<span class="fc" id="L186">        filterSemantic(semantic, fused.keySet());</span>
+<span class="fc" id="L187">        addRanks(semantic, fused);</span>
+<span class="fc" id="L188">        return project(fused, selectedRoots, terms, limitPerRoot, substantiveOnly);</span>
+    }
+
+    /** Pin lexical evidence to the complete requirement. Passage turns can reorder these rows,
+     * but a short sentence containing one incidental word cannot introduce a new diagram card. */
+    final class LiveQuery {
+        private final String wording;
+        private final QueryTerms terms;
+<span class="fc" id="L196">        private final Map&lt;String, Double&gt; qualifying = new HashMap&lt;&gt;();</span>
+        private final boolean exactCode;
+
+<span class="fc" id="L199">        private LiveQuery(String text) {</span>
+<span class="fc" id="L200">            wording = text;</span>
+<span class="fc" id="L201">            terms = queryTerms(text);</span>
+            // A standalone identifier selects one retained node. A code inside prose is not evidence.
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">            String key = text == null ? &quot;&quot; : text.strip();</span>
+<span class="fc" id="L204">            var exact = nodes.get(key);</span>
+<span class="fc bfc" id="L205" title="All 4 branches covered.">            if (exact == null &amp;&amp; !key.contains(&quot; &quot;)) exact = nodes.get(key.toUpperCase(Locale.ROOT));</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">            exactCode = exact != null;</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">            if (exactCode) {</span>
+<span class="fc" id="L208">                qualifying.put(exact.code(), 100d);</span>
+<span class="fc" id="L209">                return;</span>
+            }
+<span class="fc" id="L211">            english.score(terms.english(), qualifying, false, true, terms.context().supported());</span>
+<span class="fc" id="L212">            german.score(terms.german(), qualifying, true, true, terms.context().supported());</span>
+<span class="fc" id="L213">            qualifying.keySet().removeAll(terms.context().excluded());</span>
+<span class="fc" id="L214">        }</span>
+
+<span class="fc" id="L216">        boolean exactCode() { return exactCode; }</span>
+
+        Result whole(Set&lt;String&gt; roots, int limit, java.util.Optional&lt;Map&lt;String, Double&gt;&gt; semantic) {
+<span class="fc bfc" id="L219" title="All 4 branches covered.">            if (exactCode || semantic.isEmpty()) return project(qualifying, roots, terms, limit, true);</span>
+<span class="fc" id="L220">            Result result = hybrid(qualifying, semantic.get(), roots, terms, limit, true);</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">            if (!result.matches().isEmpty()) return result;</span>
+
+            // A long requirement can dilute a clear title cue below global word coverage.
+            // Admit only an unambiguous semantic leader corroborated within one affirmative
+            // clause. Keep the original one-channel score and the ordinary passage filter.
+<span class="fc" id="L226">            var leaders = grouped(semantic.get(), roots, true, terms.context().excluded()).values().stream()</span>
+<span class="fc" id="L227">                    .flatMap(List::stream).sorted(RANK).limit(2).toList();</span>
+<span class="pc bpc" id="L228" title="1 of 4 branches missed.">            if (leaders.isEmpty() || leaders.getFirst().score() &lt; SEMANTIC_ONLY_FLOOR</span>
+<span class="pc bpc" id="L229" title="1 of 4 branches missed.">                    || leaders.size() &gt; 1 &amp;&amp; leaders.getFirst().score() == leaders.getLast().score()) return result;</span>
+<span class="fc" id="L230">            Match leader = leaders.getFirst();</span>
+<span class="fc" id="L231">            var clauses = CatalogueSearchContext.reviewClauses(wording);</span>
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">            if (clauses.size() &lt; 2) return result;</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">            for (String clause : clauses) {</span>
+<span class="fc" id="L234">                var local = queryTerms(clause);</span>
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">                if (local.context().excluded().contains(leader.code())) continue;</span>
+<span class="pc bpc" id="L236" title="1 of 4 branches missed.">                if (!english.rareTitle(local.english(), leader.code()) &amp;&amp; !german.rareTitle(local.german(), leader.code()))</span>
+<span class="fc" id="L237">                    continue;</span>
+<span class="pc bpc" id="L238" title="1 of 2 branches missed.">                if (lexicalScores(local).getOrDefault(leader.code(), 0d) &lt; LIVE_MIN_WORD_COVERAGE) continue;</span>
+<span class="fc" id="L239">                var scores = new HashMap&lt;String, Double&gt;();</span>
+<span class="fc" id="L240">                addRanks(Map.of(leader.root(), new ArrayList&lt;&gt;(List.of(leader))), scores);</span>
+<span class="fc" id="L241">                return project(scores, roots, terms, limit, true);</span>
+            }
+<span class="fc" id="L243">            return result;</span>
+        }
+
+        Result passage(String text, Set&lt;String&gt; roots, int limit) {
+<span class="fc" id="L247">            var passageTerms = queryTerms(text);</span>
+<span class="fc" id="L248">            var scores = lexicalScores(passageTerms);</span>
+<span class="fc" id="L249">            scores.keySet().retainAll(qualifying.keySet());</span>
+<span class="fc" id="L250">            return project(scores, roots, passageTerms, limit, true);</span>
+        }
+    }
+
+    LiveQuery liveQuery(String text) {
+<span class="fc" id="L255">        return new LiveQuery(text);</span>
+    }
+
+    private Map&lt;String, Double&gt; lexicalScores(QueryTerms terms) {
+<span class="fc" id="L259">        var scores = new HashMap&lt;String, Double&gt;();</span>
+<span class="fc" id="L260">        english.score(terms.english(), scores, false, false, terms.context().supported());</span>
+<span class="fc" id="L261">        german.score(terms.german(), scores, true, false, terms.context().supported());</span>
+<span class="fc" id="L262">        return scores;</span>
+    }
+
+    /**
+     * Reciprocal rank alone awards the best of a weak field 50 points, even at near-zero cosine.
+     * A semantic-only proposal must be both close to the leading match and exceptional in the
+     * positive similarities of this admitted scope. Never estimate a separate baseline per root:
+     * unrelated roots would then each contribute their own winner. Small samples cannot support
+     * a four-deviation test, so keep the absolute and relative floors for those.
+     */
+    private static void filterSemantic(Map&lt;String, List&lt;Match&gt;&gt; semantic, Set&lt;String&gt; corroborated) {
+<span class="fc" id="L273">        double mean = 0;</span>
+<span class="fc" id="L274">        double squares = 0;</span>
+<span class="fc" id="L275">        double peak = 0;</span>
+<span class="fc" id="L276">        int count = 0;</span>
+<span class="fc bfc" id="L277" title="All 4 branches covered.">        for (var group : semantic.values()) for (var match : group) {</span>
+<span class="fc" id="L278">            double value = match.score();</span>
+<span class="fc" id="L279">            peak = Math.max(peak, value);</span>
+<span class="fc" id="L280">            double delta = value - mean;</span>
+<span class="fc" id="L281">            mean += delta / ++count;</span>
+<span class="fc" id="L282">            squares += delta * (value - mean);</span>
+<span class="fc" id="L283">        }</span>
+<span class="fc" id="L284">        double floor = Math.max(SEMANTIC_ONLY_FLOOR, SEMANTIC_PEAK_FRACTION * peak);</span>
+<span class="fc bfc" id="L285" title="All 2 branches covered.">        double exceptional = count &lt; 32 ? 0 : mean + SEMANTIC_DEVIATIONS * Math.sqrt(squares / count);</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        for (var group : semantic.values()) {</span>
+<span class="fc bfc" id="L287" title="All 4 branches covered.">            group.removeIf(hit -&gt; corroborated.contains(hit.code()) ? hit.score() &lt; SEMANTIC_CORROBORATION</span>
+<span class="fc bfc" id="L288" title="All 4 branches covered.">                    : hit.score() &lt; floor || hit.score() &lt;= exceptional);</span>
+<span class="fc" id="L289">        }</span>
+<span class="fc" id="L290">    }</span>
+
+    private static void addRanks(Map&lt;String, List&lt;Match&gt;&gt; groups, Map&lt;String, Double&gt; fused) {
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        for (var group : groups.values()) {</span>
+<span class="fc" id="L294">            group.sort(RANK);</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">            for (int i = 0; i &lt; group.size(); i++) {</span>
+                // A rank-one result in both channels is 100; a single channel contributes at most 50.
+<span class="fc" id="L297">                double rankScore = 50.0 * (FUSION_RANK_CONSTANT + 1) / (FUSION_RANK_CONSTANT + i + 1);</span>
+<span class="fc" id="L298">                fused.merge(group.get(i).code(), rankScore, Double::sum);</span>
+            }
+<span class="fc" id="L300">        }</span>
+<span class="fc" id="L301">    }</span>
+
+    Result project(Map&lt;String, Double&gt; scores, Set&lt;String&gt; selectedRoots, String text) {
+<span class="fc" id="L304">        var terms = queryTerms(text);</span>
+<span class="fc" id="L305">        var semantic = grouped(scores, selectedRoots, false, terms.context().excluded());</span>
+<span class="fc" id="L306">        filterSemantic(semantic, Set.of());</span>
+<span class="fc" id="L307">        return project(semantic, terms, MATCHES_PER_ROOT);</span>
+    }
+
+    private Map&lt;String, List&lt;Match&gt;&gt; grouped(Map&lt;String, Double&gt; scores, Set&lt;String&gt; selectedRoots, boolean substantiveOnly,
+                                             Set&lt;String&gt; excluded) {
+<span class="fc bfc" id="L312" title="All 2 branches covered.">        if (!roots.containsAll(selectedRoots)) throw new IllegalArgumentException(&quot;Unknown preview taxonomy root&quot;);</span>
+<span class="fc" id="L313">        Map&lt;String, List&lt;Match&gt;&gt; byRoot = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L314">        scores.forEach((code, score) -&gt; {</span>
+<span class="fc" id="L315">            var node = nodes.get(code);</span>
+<span class="pc bpc" id="L316" title="2 of 12 branches missed.">            if (node != null &amp;&amp; score != null &amp;&amp; Double.isFinite(score) &amp;&amp; score &gt; 0 &amp;&amp; !excluded.contains(code)</span>
+<span class="fc bfc" id="L317" title="All 2 branches covered.">                    &amp;&amp; (!substantiveOnly || !navigationOnly.contains(code))</span>
+<span class="fc bfc" id="L318" title="All 4 branches covered.">                    &amp;&amp; (selectedRoots.isEmpty() || selectedRoots.contains(node.taxonomyRoot()))) {</span>
+<span class="fc" id="L319">                byRoot.computeIfAbsent(node.taxonomyRoot(), ignored -&gt; new ArrayList&lt;&gt;()).add(match(node, score));</span>
+            }
+<span class="fc" id="L321">        });</span>
+<span class="fc" id="L322">        return byRoot;</span>
+    }
+
+    private Result project(Map&lt;String, Double&gt; scores, Set&lt;String&gt; selectedRoots, QueryTerms terms,
+                           int limitPerRoot, boolean substantiveOnly) {
+<span class="fc bfc" id="L327" title="All 4 branches covered.">        if (limitPerRoot &lt; 1 || limitPerRoot &gt; MAX_CANDIDATES_PER_ROOT)</span>
+<span class="fc" id="L328">            throw new IllegalArgumentException(&quot;Candidate limit must be between 1 and &quot; + MAX_CANDIDATES_PER_ROOT);</span>
+<span class="fc" id="L329">        return project(grouped(scores, selectedRoots, substantiveOnly, terms.context().excluded()), terms, limitPerRoot);</span>
+    }
+
+    private Result project(Map&lt;String, List&lt;Match&gt;&gt; byRoot, QueryTerms terms, int limitPerRoot) {
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        var rank = terms.context().supported().isEmpty() ? RANK : Comparator.comparing(</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">                (Match match) -&gt; !terms.context().supported().contains(match.code())).thenComparing(RANK);</span>
+<span class="fc" id="L335">        var matches = byRoot.values().stream().flatMap(group -&gt; group.stream().sorted(rank).limit(limitPerRoot))</span>
+<span class="fc" id="L336">                .sorted(rank).toList();</span>
+<span class="fc" id="L337">        var matched = matches.stream().map(Match::code).collect(Collectors.toSet());</span>
+<span class="fc" id="L338">        Set&lt;String&gt; ancestors = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">        for (var hit : matches) {</span>
+<span class="fc" id="L340">            String parent = hit.parentCode();</span>
+<span class="fc bfc" id="L341" title="All 4 branches covered.">            while (parent != null &amp;&amp; ancestors.add(parent)) parent = nodes.get(parent).parentCode();</span>
+<span class="fc" id="L342">        }</span>
+<span class="fc" id="L343">        ancestors.removeAll(matched);</span>
+<span class="fc" id="L344">        var path = ancestors.stream().map(nodes::get).sorted(Comparator.comparingInt(RootCatalogueSnapshot.Node::level)</span>
+<span class="fc" id="L345">                .thenComparing(RootCatalogueSnapshot.Node::code)).map(node -&gt; match(node, 0)).toList();</span>
+<span class="fc" id="L346">        return new Result(matches, path, associations(matches, matched, terms));</span>
+    }
+
+    private List&lt;Association&gt; associations(List&lt;Match&gt; hits, Set&lt;String&gt; matched, QueryTerms terms) {
+<span class="fc" id="L350">        Map&lt;Pair, Set&lt;String&gt;&gt; pairs = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">        for (var hit : hits) {</span>
+<span class="fc" id="L352">            english.collect(hit, matched, terms.english(), nodes, pairs);</span>
+<span class="fc" id="L353">            german.collect(hit, matched, terms.german(), nodes, pairs);</span>
+<span class="fc" id="L354">        }</span>
+        // Prefer more shared terms, then the weaker endpoint's own requirement fit, then stable IDs.
+<span class="fc" id="L356">        Map&lt;String, Double&gt; score = hits.stream().collect(Collectors.toMap(Match::code, Match::score));</span>
+<span class="fc" id="L357">        return pairs.entrySet().stream()</span>
+<span class="fc" id="L358">                .map(entry -&gt; new Association(entry.getKey().first(), entry.getKey().second(), List.copyOf(entry.getValue())))</span>
+<span class="fc" id="L359">                .sorted(Comparator.&lt;Association&gt;comparingInt(pair -&gt; pair.sharedTerms().size()).reversed()</span>
+<span class="fc" id="L360">                        .thenComparing(Comparator.comparingDouble((Association pair) -&gt;</span>
+<span class="fc" id="L361">                                Math.min(score.get(pair.sourceCode()), score.get(pair.targetCode()))).reversed())</span>
+<span class="fc" id="L362">                        .thenComparing(Association::sourceCode).thenComparing(Association::targetCode))</span>
+<span class="fc" id="L363">                .limit(MAX_ASSOCIATIONS).toList();</span>
+    }
+
+<span class="fc" id="L366">    private record Pair(String first, String second) {}</span>
+<span class="fc" id="L367">    private record Topic(String stem, Map&lt;String, String&gt; titleForms) {}</span>
+    /** Dictionary-based English stemming preserves distinctions such as &quot;emergency&quot; versus &quot;emergent&quot;. */
+    private static final class PreviewEnglishAnalyzer extends Analyzer {
+        @Override
+        protected TokenStreamComponents createComponents(String field) {
+<span class="fc" id="L372">            var source = new StandardTokenizer();</span>
+<span class="fc" id="L373">            var words = new LowerCaseFilter(new EnglishPossessiveFilter(source));</span>
+<span class="fc" id="L374">            return new TokenStreamComponents(source, new KStemFilter(new StopFilter(words, EnglishAnalyzer.getDefaultStopSet())));</span>
+        }
+    }
+
+<span class="fc" id="L378">    private record QueryTerms(Set&lt;String&gt; english, Set&lt;String&gt; german, CatalogueSearchContext.Evidence context) {}</span>
+
+    private QueryTerms queryTerms(String text) {
+<span class="fc" id="L381">        try (var en = new PreviewEnglishAnalyzer(); var de = new GermanAnalyzer()) {</span>
+<span class="fc" id="L382">            return new QueryTerms(LanguageIndex.terms(en, text).keySet(), LanguageIndex.terms(de, text).keySet(),</span>
+<span class="fc" id="L383">                    context.match(text));</span>
+        }
+    }
+
+    // Assess wrapper identity once on the entire admitted hierarchy, before per-root top-k filtering.
+    static Set&lt;String&gt; navigationOnly(Map&lt;String, RootCatalogueSnapshot.Node&gt; recorded) {
+<span class="fc" id="L389">        var tree = new HashMap&lt;String, TaxonomyNodeDto&gt;();</span>
+<span class="fc bfc" id="L390" title="All 2 branches covered.">        for (var node : recorded.values()) {</span>
+<span class="fc" id="L391">            var dto = new TaxonomyNodeDto();</span>
+<span class="fc" id="L392">            dto.setCode(node.code());</span>
+<span class="fc" id="L393">            dto.setParentCode(node.parentCode());</span>
+<span class="fc" id="L394">            dto.setTaxonomyRoot(node.taxonomyRoot());</span>
+<span class="fc" id="L395">            dto.setLevel(node.level());</span>
+<span class="fc" id="L396">            dto.setAnalysisRole(node.analysisRole());</span>
+<span class="fc" id="L397">            tree.put(node.code(), dto);</span>
+<span class="fc" id="L398">        }</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        for (var node : tree.values()) {</span>
+<span class="fc" id="L400">            var parent = tree.get(node.getParentCode());</span>
+<span class="fc bfc" id="L401" title="All 2 branches covered.">            if (parent != null) parent.getChildren().add(node);</span>
+<span class="fc" id="L402">        }</span>
+<span class="fc" id="L403">        return tree.values().stream().filter(node -&gt; node.architectureNavigationOnly(tree.get(node.getParentCode())))</span>
+<span class="fc" id="L404">                .map(TaxonomyNodeDto::getCode).collect(Collectors.toUnmodifiableSet());</span>
+    }
+
+    private Match match(RootCatalogueSnapshot.Node node, double score) {
+<span class="fc" id="L408">        return new Match(node.code(), node.taxonomyRoot(), node.parentCode(), node.nameEn(), node.nameDe(), score,</span>
+<span class="fc bfc" id="L409" title="All 2 branches covered.">                node.analysisRole(), !navigationOnly.contains(node.code()), node.sortOrder());</span>
+    }
+
+<span class="fc" id="L412">    private static final class LanguageIndex {</span>
+<span class="fc" id="L413">        private enum CueKind {</span>
+<span class="fc" id="L414">            ALIAS(0.90), USAGE(0.78), REFERENCE(0.74);</span>
+
+            final double weight;
+<span class="fc" id="L417">            CueKind(double weight) { this.weight = weight; }</span>
+        }
+
+<span class="fc" id="L420">        private record Cue(String target, Set&lt;String&gt; terms, CueKind kind, boolean contextual) {}</span>
+<span class="fc" id="L421">        private final Map&lt;String, List&lt;Cue&gt;&gt; cuesByTerm = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L422">        private final Map&lt;String, Set&lt;String&gt;&gt; additionalDocuments = new HashMap&lt;&gt;();</span>
+
+<span class="fc" id="L424">        private final Map&lt;String, Map&lt;String, Boolean&gt;&gt; postings = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L425">        private final Map&lt;String, Map&lt;String, String&gt;&gt; titleForms = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L426">        private final Map&lt;String, List&lt;Topic&gt;&gt; topics = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L427">        private final Map&lt;String, Integer&gt; titleSizes = new HashMap&lt;&gt;();</span>
+        private int documents;
+
+        boolean add(String code, String name, String description, Analyzer analyzer) {
+<span class="fc" id="L431">            var title = terms(analyzer, name);</span>
+<span class="fc" id="L432">            var body = terms(analyzer, description);</span>
+<span class="pc bpc" id="L433" title="1 of 4 branches missed.">            if (title.isEmpty() &amp;&amp; body.isEmpty()) return false;</span>
+<span class="fc" id="L434">            documents++;</span>
+<span class="pc bpc" id="L435" title="1 of 2 branches missed.">            if (!title.isEmpty()) titleSizes.put(code, title.size());</span>
+<span class="fc bfc" id="L436" title="All 2 branches covered.">            for (String term : body.keySet()) postings.computeIfAbsent(term, key -&gt; new HashMap&lt;&gt;()).put(code, false);</span>
+<span class="fc" id="L437">            title.forEach((term, form) -&gt; {</span>
+<span class="fc" id="L438">                postings.computeIfAbsent(term, key -&gt; new HashMap&lt;&gt;()).put(code, true);</span>
+<span class="fc" id="L439">                titleForms.computeIfAbsent(term, ignored -&gt; new HashMap&lt;&gt;()).put(code, form);</span>
+<span class="fc" id="L440">            });</span>
+<span class="fc" id="L441">            return true;</span>
+        }
+
+        void addHints(String code, CatalogueSearchVocabulary.Fields fields, List&lt;CatalogueSearchVocabulary.Reference&gt; references,
+                      boolean isEnglish, boolean hasDocument, Analyzer analyzer, boolean contextual) {
+<span class="fc bfc" id="L446" title="All 2 branches covered.">            if (!hasDocument) documents++;</span>
+<span class="fc bfc" id="L447" title="All 2 branches covered.">            for (String alias : fields.aliases()) addCue(code, alias, CueKind.ALIAS, analyzer, contextual);</span>
+<span class="fc bfc" id="L448" title="All 2 branches covered.">            for (String example : fields.usage()) addCue(code, example, CueKind.USAGE, analyzer, contextual);</span>
+<span class="fc bfc" id="L449" title="All 2 branches covered.">            for (var ref : references) {</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">                var phrases = isEnglish ? ref.english() : ref.german();</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">                for (String phrase : phrases) addCue(code, phrase, CueKind.REFERENCE, analyzer, contextual);</span>
+<span class="fc" id="L452">            }</span>
+<span class="fc" id="L453">        }</span>
+
+        private void addCue(String code, String phrase, CueKind kind, Analyzer analyzer, boolean contextual) {
+<span class="fc" id="L456">            var tokens = Set.copyOf(terms(analyzer, phrase).keySet());</span>
+<span class="pc bpc" id="L457" title="1 of 2 branches missed.">            if (tokens.isEmpty()) return;</span>
+<span class="fc" id="L458">            var cue = new Cue(code, tokens, kind, contextual);</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">            for (String token : tokens) {</span>
+<span class="fc" id="L460">                cuesByTerm.computeIfAbsent(token, ignored -&gt; new ArrayList&lt;&gt;()).add(cue);</span>
+<span class="fc bfc" id="L461" title="All 2 branches covered.">                if (!postings.getOrDefault(token, Map.of()).containsKey(code))</span>
+<span class="fc" id="L462">                    additionalDocuments.computeIfAbsent(token, ignored -&gt; new HashSet&lt;&gt;()).add(code);</span>
+<span class="fc" id="L463">            }</span>
+<span class="fc" id="L464">        }</span>
+
+        /** Store cross-root topic groups once; common headings would produce uninformative dense networks. */
+        void indexTopics(Map&lt;String, RootCatalogueSnapshot.Node&gt; nodes) {
+            // Never expand a title shared by more than 24 nodes; use a stricter relative cap for small catalogues.
+<span class="fc" id="L469">            int maxMembers = Math.min(24, Math.max(2, documents / 10));</span>
+<span class="fc" id="L470">            titleForms.forEach((stem, forms) -&gt; {</span>
+<span class="fc bfc" id="L471" title="All 4 branches covered.">                if (forms.size() &lt; 2 || forms.size() &gt; maxMembers) return;</span>
+<span class="fc bfc" id="L472" title="All 2 branches covered.">                if (forms.keySet().stream().map(code -&gt; nodes.get(code).taxonomyRoot()).distinct().limit(2).count() &lt; 2) return;</span>
+<span class="fc" id="L473">                var topic = new Topic(stem, Map.copyOf(forms));</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">                for (String code : forms.keySet()) topics.computeIfAbsent(code, ignored -&gt; new ArrayList&lt;&gt;()).add(topic);</span>
+<span class="fc" id="L475">            });</span>
+<span class="fc" id="L476">            titleForms.clear();</span>
+<span class="fc" id="L477">        }</span>
+
+        /** A previously unseen German compound is a weak hit only when both stems occur on one catalogue node. */
+        private Set&lt;String&gt; compoundDocuments(String term, boolean completeTitle) {
+<span class="pc bpc" id="L481" title="2 of 6 branches missed.">            if (term.length() &lt; 8 || term.length() &gt; 48 || !term.chars().allMatch(Character::isLetter))</span>
+<span class="fc" id="L482">                return Set.of();</span>
+<span class="fc" id="L483">            var matches = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">            for (int cut = 4; cut &lt;= term.length() - 4; cut++) {</span>
+<span class="fc" id="L485">                var left = postings.get(term.substring(0, cut));</span>
+<span class="fc bfc" id="L486" title="All 2 branches covered.">                if (left == null) continue;</span>
+<span class="fc" id="L487">                intersectDocuments(left, postings.get(term.substring(cut)), matches, completeTitle);</span>
+<span class="fc bfc" id="L488" title="All 4 branches covered.">                if (term.charAt(cut) == 's' &amp;&amp; term.length() - cut &gt; 4)</span>
+<span class="fc" id="L489">                    intersectDocuments(left, postings.get(term.substring(cut + 1)), matches, completeTitle);</span>
+            }
+<span class="fc" id="L491">            return matches;</span>
+        }
+
+        private void intersectDocuments(Map&lt;String, Boolean&gt; left, Map&lt;String, Boolean&gt; right, Set&lt;String&gt; matches,
+                                        boolean completeTitle) {
+<span class="fc bfc" id="L496" title="All 2 branches covered.">            if (right == null) return;</span>
+<span class="fc bfc" id="L497" title="All 2 branches covered.">            var smaller = left.size() &lt;= right.size() ? left : right;</span>
+<span class="fc bfc" id="L498" title="All 2 branches covered.">            var other = smaller == left ? right : left;</span>
+<span class="fc bfc" id="L499" title="All 2 branches covered.">            for (var code : smaller.keySet()) {</span>
+<span class="fc bfc" id="L500" title="All 2 branches covered.">                if (!other.containsKey(code)) continue;</span>
+<span class="pc bpc" id="L501" title="2 of 10 branches missed.">                if (!completeTitle || left != right &amp;&amp; left.get(code) &amp;&amp; right.get(code) &amp;&amp; titleSizes.get(code) == 2)</span>
+<span class="fc" id="L502">                    matches.add(code);</span>
+<span class="fc" id="L503">            }</span>
+<span class="fc" id="L504">        }</span>
+
+        private boolean uncommon(int frequency) {
+<span class="fc bfc" id="L507" title="All 2 branches covered.">            return frequency &lt;= Math.max(1, documents / 200);</span>
+        }
+
+        private boolean rareTitle(Set&lt;String&gt; terms, String code) {
+<span class="fc bfc" id="L511" title="All 2 branches covered.">            for (String term : terms) {</span>
+<span class="fc" id="L512">                var entries = postings.getOrDefault(term, Map.of());</span>
+<span class="fc bfc" id="L513" title="All 2 branches covered.">                if (Boolean.TRUE.equals(entries.get(code))</span>
+<span class="pc bpc" id="L514" title="1 of 2 branches missed.">                        &amp;&amp; uncommon(entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size())) return true;</span>
+<span class="fc" id="L515">            }</span>
+<span class="fc" id="L516">            return false;</span>
+        }
+
+        /** The contextual phrases already underwent ordered matching and exclusion checks. */
+        void corroborate(Set&lt;String&gt; terms, boolean germanCompounds, Set&lt;String&gt; supported) {
+<span class="fc" id="L521">            var hits = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L522" title="All 2 branches covered.">            for (String term : terms) {</span>
+<span class="fc" id="L523">                var entries = postings.getOrDefault(term, Map.of());</span>
+<span class="fc bfc" id="L524" title="All 6 branches covered.">                if (germanCompounds &amp;&amp; entries.isEmpty() &amp;&amp; !cuesByTerm.containsKey(term))</span>
+<span class="fc" id="L525">                    supported.addAll(compoundDocuments(term, true));</span>
+<span class="fc" id="L526">                boolean rare = uncommon(entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size());</span>
+<span class="fc" id="L527">                entries.forEach((code, title) -&gt; {</span>
+<span class="fc bfc" id="L528" title="All 6 branches covered.">                    if (title &amp;&amp; (rare || titleSizes.get(code) &gt; 1)</span>
+<span class="fc bfc" id="L529" title="All 2 branches covered.">                            &amp;&amp; hits.merge(code, 1, Integer::sum).equals(titleSizes.get(code))) supported.add(code);</span>
+<span class="fc" id="L530">                });</span>
+<span class="fc bfc" id="L531" title="All 2 branches covered.">                for (var cue : cuesByTerm.getOrDefault(term, List.of())) {</span>
+<span class="fc bfc" id="L532" title="All 6 branches covered.">                    if (!cue.contextual() &amp;&amp; cue.kind() != CueKind.REFERENCE &amp;&amp; terms.containsAll(cue.terms())</span>
+<span class="pc bpc" id="L533" title="2 of 6 branches missed.">                            &amp;&amp; (cue.terms().size() &gt;= 2 || rare &amp;&amp; cue.kind() == CueKind.ALIAS)) supported.add(cue.target());</span>
+<span class="fc" id="L534">                }</span>
+<span class="fc" id="L535">            }</span>
+<span class="fc" id="L536">        }</span>
+
+        void score(Set&lt;String&gt; terms, Map&lt;String, Double&gt; scores, boolean germanCompounds, boolean live,
+                   Set&lt;String&gt; contextualHits) {
+<span class="fc bfc" id="L540" title="All 2 branches covered.">            if (documents == 0) return;</span>
+<span class="fc" id="L541">            Map&lt;String, Double&gt; numerator = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L542">            var titleHits = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc" id="L543">            var supported = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L544">            double denominator = 0;</span>
+<span class="fc bfc" id="L545" title="All 2 branches covered.">            for (String term : terms) {</span>
+<span class="fc" id="L546">                var entries = postings.getOrDefault(term, Map.of());</span>
+<span class="fc bfc" id="L547" title="All 6 branches covered.">                var compounds = germanCompounds &amp;&amp; entries.isEmpty() &amp;&amp; !cuesByTerm.containsKey(term)</span>
+<span class="fc" id="L548">                        ? compoundDocuments(term, false) : Set.&lt;String&gt;of();</span>
+<span class="fc" id="L549">                int frequency = entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size() + compounds.size();</span>
+<span class="fc" id="L550">                double weight = 1 + Math.log((documents + 1.0) / (frequency + 1.0));</span>
+<span class="fc" id="L551">                denominator += weight;</span>
+<span class="fc bfc" id="L552" title="All 2 branches covered.">                entries.forEach((code, title) -&gt; numerator.merge(code, title ? weight : 0.65 * weight, Double::sum));</span>
+<span class="fc bfc" id="L553" title="All 2 branches covered.">                if (live) entries.forEach((code, title) -&gt; {</span>
+<span class="fc bfc" id="L554" title="All 2 branches covered.">                    if (title) titleHits.merge(code, 1, Integer::sum);</span>
+<span class="fc" id="L555">                });</span>
+                // Both component terms together weigh less than a literal description hit (0.65).
+<span class="fc bfc" id="L557" title="All 2 branches covered.">                for (String code : compounds) numerator.merge(code, 0.55 * weight, Double::sum);</span>
+<span class="fc" id="L558">                var cues = cuesByTerm.get(term);</span>
+<span class="fc bfc" id="L559" title="All 2 branches covered.">                if (cues == null) continue;</span>
+<span class="fc" id="L560">                var strongest = new HashMap&lt;String, Double&gt;();</span>
+<span class="fc bfc" id="L561" title="All 2 branches covered.">                for (var cue : cues) {</span>
+<span class="fc bfc" id="L562" title="All 4 branches covered.">                    if (cue.contextual() &amp;&amp; !contextualHits.contains(cue.target())) continue;</span>
+<span class="fc bfc" id="L563" title="All 2 branches covered.">                    if (terms.containsAll(cue.terms())) {</span>
+<span class="fc" id="L564">                        strongest.merge(cue.target(), cue.kind().weight, Math::max);</span>
+                        // A complete phrase or an uncommon explicit alias remains meaningful in
+                        // a long requirement. Ordinary description words do not get this exemption.
+<span class="pc bpc" id="L567" title="1 of 6 branches missed.">                        if (live &amp;&amp; (cue.terms().size() &gt;= 2 || cue.kind() == CueKind.ALIAS</span>
+<span class="fc bfc" id="L568" title="All 2 branches covered.">                                &amp;&amp; uncommon(frequency))) supported.add(cue.target());</span>
+                    }
+<span class="fc" id="L570">                }</span>
+<span class="fc" id="L571">                strongest.forEach((code, strength) -&gt; {</span>
+                    // Replace the contribution already awarded for this host/term; aliases and siblings never stack.
+<span class="fc" id="L573">                    Boolean title = entries.get(code);</span>
+<span class="fc bfc" id="L574" title="All 4 branches covered.">                    double previous = title == null ? 0 : title ? 1 : 0.65;</span>
+<span class="fc bfc" id="L575" title="All 2 branches covered.">                    if (strength &gt; previous) numerator.merge(code, (strength - previous) * weight, Double::sum);</span>
+<span class="fc" id="L576">                });</span>
+<span class="fc" id="L577">            }</span>
+<span class="fc" id="L578">            double total = denominator;</span>
+<span class="fc" id="L579">            numerator.forEach((code, value) -&gt; {</span>
+<span class="fc" id="L580">                double coverage = Math.min(100, 100 * value / total);</span>
+<span class="fc" id="L581">                int titleMatches = titleHits.getOrDefault(code, 0);</span>
+                // A compact direct search, a complete title or curated phrase, and a substantive
+                // share of the requirement are independent ways to ground a lexical preview card.
+<span class="fc bfc" id="L584" title="All 10 branches covered.">                if (!live || terms.size() == 1 || supported.contains(code) || contextualHits.contains(code)</span>
+<span class="fc bfc" id="L585" title="All 4 branches covered.">                        || titleMatches &gt; 0 &amp;&amp; titleMatches == titleSizes.getOrDefault(code, 0)</span>
+                        || coverage &gt;= LIVE_MIN_WORD_COVERAGE) {
+<span class="fc" id="L587">                    scores.merge(code, coverage, Math::max);</span>
+                }
+<span class="fc" id="L589">            });</span>
+<span class="fc" id="L590">        }</span>
+
+        void collect(Match hit, Set&lt;String&gt; matched, Set&lt;String&gt; queryTerms, Map&lt;String, RootCatalogueSnapshot.Node&gt; nodes,
+                     Map&lt;Pair, Set&lt;String&gt;&gt; pairs) {
+<span class="fc bfc" id="L594" title="All 2 branches covered.">            for (var topic : topics.getOrDefault(hit.code(), List.of())) {</span>
+                // Two on-topic endpoints can share a different, incidental subject. Require text evidence for the link itself.
+<span class="fc bfc" id="L596" title="All 2 branches covered.">                if (!queryTerms.contains(topic.stem())) continue;</span>
+<span class="fc bfc" id="L597" title="All 2 branches covered.">                for (String peer : topic.titleForms().keySet()) {</span>
+<span class="fc bfc" id="L598" title="All 4 branches covered.">                    if (hit.code().compareTo(peer) &gt;= 0 || !matched.contains(peer)</span>
+<span class="fc bfc" id="L599" title="All 2 branches covered.">                            || hit.root().equals(nodes.get(peer).taxonomyRoot())) continue;</span>
+<span class="fc" id="L600">                    String evidence = shorterForm(topic.titleForms().get(hit.code()), topic.titleForms().get(peer));</span>
+<span class="fc" id="L601">                    pairs.computeIfAbsent(new Pair(hit.code(), peer), ignored -&gt; new TreeSet&lt;&gt;()).add(evidence);</span>
+<span class="fc" id="L602">                }</span>
+<span class="fc" id="L603">            }</span>
+<span class="fc" id="L604">        }</span>
+
+        private static String shorterForm(String a, String b) {
+<span class="fc bfc" id="L607" title="All 4 branches covered.">            if (a.length() != b.length()) return a.length() &lt; b.length() ? a : b;</span>
+<span class="pc bpc" id="L608" title="1 of 2 branches missed.">            return a.compareTo(b) &lt; 0 ? a : b;</span>
+        }
+
+        private static Map&lt;String, String&gt; terms(Analyzer analyzer, String text) {
+<span class="fc bfc" id="L612" title="All 4 branches covered.">            if (text == null || text.isBlank()) return Map.of();</span>
+<span class="fc" id="L613">            Map&lt;String, String&gt; terms = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L614">            try (var stream = analyzer.tokenStream(&quot;text&quot;, text)) {</span>
+<span class="fc" id="L615">                var term = stream.addAttribute(CharTermAttribute.class);</span>
+<span class="fc" id="L616">                var offsets = stream.addAttribute(OffsetAttribute.class);</span>
+<span class="fc" id="L617">                stream.reset();</span>
+<span class="fc bfc" id="L618" title="All 2 branches covered.">                while (stream.incrementToken()) {</span>
+<span class="fc" id="L619">                    var form = text.substring(offsets.startOffset(), offsets.endOffset()).toLowerCase(Locale.ROOT);</span>
+<span class="fc" id="L620">                    terms.putIfAbsent(term.toString(), form);</span>
+<span class="fc" id="L621">                }</span>
+<span class="fc" id="L622">                stream.end();</span>
+<span class="nc" id="L623">            } catch (IOException error) {</span>
+<span class="nc" id="L624">                throw new UncheckedIOException(error);</span>
+<span class="fc" id="L625">            }</span>
+<span class="fc" id="L626">            return terms;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

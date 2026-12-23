@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FragmentProposalScope.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">FragmentProposalScope.java</span></div><h1>FragmentProposalScope.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.RelationOrigin;
+
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/** Validate against the original selection, independently of the current catalogue or workspace. */
+public final class FragmentProposalScope {
+    private FragmentProposalScope() {}
+
+    public static void validate(AnalysisResult analysis, Supplier&lt;String&gt; originalText) {
+<span class="pc bpc" id="L17" title="1 of 2 branches missed.">        var view = analysis == null ? null : analysis.getArchitectureView();</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        if (view == null) return;</span>
+<span class="fc" id="L19">        var scope = AnalysisScope.orDefault(analysis.getAnalysisScope());</span>
+<span class="fc" id="L20">        var selected = new HashSet&lt;String&gt;();</span>
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">        if (view.getIncludedElements() != null) {</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">            for (var element : view.getIncludedElements()) {</span>
+<span class="fc" id="L23">                var code = element.getNodeCode();</span>
+<span class="fc" id="L24">                var root = element.getTaxonomySheet();</span>
+<span class="pc bpc" id="L25" title="3 of 10 branches missed.">                boolean admitted = code != null &amp;&amp; !code.isBlank() &amp;&amp; root != null &amp;&amp; !root.isBlank() &amp;&amp; scope.selects(root);</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">                if (element.getOrigin() == NodeOrigin.FRAGMENT_PROPOSAL) {</span>
+<span class="fc bfc" id="L27" title="All 6 branches covered.">                    if (!scope.architectureFragments() || !scope.includesRelations() || !admitted) {</span>
+<span class="fc" id="L28">                        throw PortfolioException.validation(&quot;Fragment proposal is outside the recorded taxonomy selection&quot;);</span>
+                    }
+<span class="fc" id="L30">                    var proposal = element.getFragmentProposal();</span>
+<span class="fc" id="L31">                    String text = originalText.get();</span>
+<span class="pc bpc" id="L32" title="3 of 6 branches missed.">                    if (text == null || proposal == null || proposal.hypothesis() != null</span>
+<span class="pc bpc" id="L33" title="2 of 4 branches missed.">                            || !proposal.evidence().matches(text) || element.getScoreDetail() != null) {</span>
+<span class="nc" id="L34">                        throw PortfolioException.validation(&quot;Fragment role does not match the recorded requirement&quot;);</span>
+                    }
+                }
+<span class="fc bfc" id="L37" title="All 2 branches covered.">                if (admitted) selected.add(code);</span>
+<span class="fc" id="L38">            }</span>
+        }
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (view.getIncludedRelationships() == null) return;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        for (var relation : view.getIncludedRelationships()) {</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">            if (relation.getOrigin() != RelationOrigin.FRAGMENT_PROPOSAL) continue;</span>
+<span class="pc bpc" id="L43" title="2 of 4 branches missed.">            if (!scope.architectureFragments() || !scope.includesRelations()</span>
+<span class="pc bpc" id="L44" title="1 of 4 branches missed.">                    || !selected.contains(relation.getSourceCode()) || !selected.contains(relation.getTargetCode())) {</span>
+<span class="fc" id="L45">                throw PortfolioException.validation(&quot;Fragment relationship is outside the recorded analysis scope&quot;);</span>
+            }
+<span class="fc" id="L47">            var proposal = relation.getFragmentProposal();</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">            var hypothesis = proposal == null ? null : proposal.hypothesis();</span>
+<span class="fc" id="L49">            String text = originalText.get();</span>
+<span class="pc bpc" id="L50" title="3 of 8 branches missed.">            if (text == null || hypothesis == null || !proposal.evidence().matches(text) || !proposal.targetEvidence().matches(text)</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">                    || !Objects.equals(hypothesis.sourceCode(), relation.getSourceCode())</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">                    || !Objects.equals(hypothesis.targetCode(), relation.getTargetCode())</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">                    || !Objects.equals(hypothesis.relationType(), relation.getRelationType())</span>
+<span class="pc bpc" id="L54" title="2 of 4 branches missed.">                    || relation.getRelationId() != null || !relation.getRequirementEvidence().isEmpty()</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">                    || relation.getRecordedConfidence() != null) {</span>
+<span class="fc" id="L56">                throw PortfolioException.validation(&quot;Fragment dependency does not match the recorded requirement and hypothesis&quot;);</span>
+            }
+<span class="fc" id="L58">        }</span>
+<span class="fc" id="L59">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

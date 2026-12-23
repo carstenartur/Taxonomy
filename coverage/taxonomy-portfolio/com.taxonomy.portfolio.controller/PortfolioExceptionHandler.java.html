@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioExceptionHandler.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.controller</a> &gt; <span class="el_source">PortfolioExceptionHandler.java</span></div><h1>PortfolioExceptionHandler.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.controller;
+
+import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.portfolio.workbench.MissingSnapshotArchitecture;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.net.URI;
+import java.util.Objects;
+
+/**
+ * RFC 9457 responses for the project portfolio API.
+ * Explicit precedence keeps these typed responses ahead of the application's
+ * catch-all handler, independently of classpath and module discovery order.
+ * The established request-path instance is populated explicitly because
+ * Spring Framework 7.1 no longer supplies it automatically.
+ */
+@RestControllerAdvice(basePackages = &quot;com.taxonomy.portfolio&quot;)
+@Order(0)
+<span class="fc" id="L27">public class PortfolioExceptionHandler {</span>
+
+    @ExceptionHandler(PortfolioException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handlePortfolioException(
+            PortfolioException exception, HttpServletRequest request) {
+<span class="fc bfc" id="L32" title="All 6 branches covered.">        HttpStatus status = switch (exception.getKind()) {</span>
+<span class="fc" id="L33">            case NOT_FOUND -&gt; HttpStatus.NOT_FOUND;</span>
+<span class="fc" id="L34">            case CONFLICT -&gt; HttpStatus.CONFLICT;</span>
+<span class="fc" id="L35">            case VALIDATION -&gt; HttpStatus.BAD_REQUEST;</span>
+<span class="fc" id="L36">            case PAYLOAD_TOO_LARGE -&gt; HttpStatus.PAYLOAD_TOO_LARGE;</span>
+<span class="fc" id="L37">            case ANALYSIS_FAILED -&gt; HttpStatus.UNPROCESSABLE_ENTITY;</span>
+<span class="fc" id="L38">            case UNAVAILABLE -&gt; HttpStatus.SERVICE_UNAVAILABLE;</span>
+        };
+<span class="fc" id="L40">        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());</span>
+<span class="fc bfc" id="L41" title="All 6 branches covered.">        problem.setTitle(switch (exception.getKind()) {</span>
+<span class="fc" id="L42">            case NOT_FOUND -&gt; &quot;Portfolio resource not found&quot;;</span>
+<span class="fc" id="L43">            case CONFLICT -&gt; &quot;Portfolio state conflict&quot;;</span>
+<span class="fc" id="L44">            case VALIDATION -&gt; &quot;Invalid portfolio request&quot;;</span>
+<span class="fc" id="L45">            case PAYLOAD_TOO_LARGE -&gt; &quot;AI prompt budget exceeded&quot;;</span>
+<span class="fc" id="L46">            case ANALYSIS_FAILED -&gt; &quot;Portfolio analysis payload failure&quot;;</span>
+<span class="fc" id="L47">            case UNAVAILABLE -&gt; &quot;Portfolio analysis capacity unavailable&quot;;</span>
+        });
+<span class="fc" id="L49">        problem.setType(URI.create(&quot;urn:taxonomy:portfolio:&quot;</span>
+<span class="fc" id="L50">                + exception.getKind().name().toLowerCase()));</span>
+<span class="fc" id="L51">        problem.setInstance(URI.create(request.getRequestURI()));</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (exception.getCode() != null) {</span>
+<span class="fc" id="L53">            problem.setProperty(&quot;code&quot;, exception.getCode());</span>
+        }
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (exception instanceof MissingSnapshotArchitecture empty) {</span>
+<span class="fc" id="L56">            var snapshot = empty.snapshot();</span>
+<span class="fc" id="L57">            problem.setProperty(&quot;projectId&quot;, snapshot.projectId());</span>
+<span class="fc" id="L58">            problem.setProperty(&quot;requirementId&quot;, snapshot.requirementId());</span>
+<span class="fc" id="L59">            problem.setProperty(&quot;snapshotId&quot;, snapshot.id());</span>
+<span class="fc" id="L60">            problem.setProperty(&quot;snapshotStatus&quot;, snapshot.status());</span>
+<span class="pc bpc" id="L61" title="2 of 6 branches missed.">            if (empty.repositoryId() != null &amp;&amp; snapshot.branchName() != null &amp;&amp; snapshot.requirementVersionId() != null) {</span>
+<span class="fc" id="L62">                problem.setProperty(&quot;repositoryId&quot;, empty.repositoryId());</span>
+<span class="fc" id="L63">                problem.setProperty(&quot;workspaceId&quot;, Objects.toString(snapshot.workspaceId(), &quot;&quot;));</span>
+<span class="fc" id="L64">                problem.setProperty(&quot;branch&quot;, snapshot.branchName());</span>
+<span class="fc" id="L65">                problem.setProperty(&quot;requirementVersionId&quot;, snapshot.requirementVersionId());</span>
+            }
+        }
+<span class="fc" id="L68">        return ResponseEntity.status(status).body(problem);</span>
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleMalformedRequest(
+            HttpMessageNotReadableException exception, HttpServletRequest request) {
+<span class="fc" id="L74">        ProblemDetail problem = ProblemDetail.forStatusAndDetail(</span>
+                HttpStatus.BAD_REQUEST,
+                &quot;The portfolio request body is malformed or contains an unsupported value.&quot;);
+<span class="fc" id="L77">        problem.setTitle(&quot;Invalid portfolio request body&quot;);</span>
+<span class="fc" id="L78">        problem.setType(URI.create(&quot;urn:taxonomy:portfolio:malformed-request&quot;));</span>
+<span class="fc" id="L79">        problem.setInstance(URI.create(request.getRequestURI()));</span>
+<span class="fc" id="L80">        return ResponseEntity.badRequest().body(problem);</span>
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity&lt;ProblemDetail&gt; handleConstraintViolation(
+            DataIntegrityViolationException exception, HttpServletRequest request) {
+<span class="fc" id="L86">        ProblemDetail problem = ProblemDetail.forStatusAndDetail(</span>
+                HttpStatus.CONFLICT,
+                &quot;The requested portfolio change violates a uniqueness or reference constraint.&quot;);
+<span class="fc" id="L89">        problem.setTitle(&quot;Portfolio constraint conflict&quot;);</span>
+<span class="fc" id="L90">        problem.setType(URI.create(&quot;urn:taxonomy:portfolio:constraint-conflict&quot;));</span>
+<span class="fc" id="L91">        problem.setInstance(URI.create(request.getRequestURI()));</span>
+<span class="fc" id="L92">        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

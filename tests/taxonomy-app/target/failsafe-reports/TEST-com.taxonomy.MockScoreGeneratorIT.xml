@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-failsafe-plugin/xsd/failsafe-test-report.xsd" version="3.0.2" name="com.taxonomy.MockScoreGeneratorIT" time="0.021" tests="3" errors="0" skipped="3" failures="0" flakes="0">
+  <properties/>
+  <testcase name="generateSecureVoiceComms" classname="com.taxonomy.MockScoreGeneratorIT" time="0.0">
+    <skipped message="System property [generateMockScores] does not exist"/>
+  </testcase>
+  <testcase name="generateLogisticsSupplyChain" classname="com.taxonomy.MockScoreGeneratorIT" time="0.0">
+    <skipped message="System property [generateMockScores] does not exist"/>
+  </testcase>
+  <testcase name="generateCyberDefenceMonitoring" classname="com.taxonomy.MockScoreGeneratorIT" time="0.0">
+    <skipped message="System property [generateMockScores] does not exist"/>
+  </testcase>
+</testsuite>

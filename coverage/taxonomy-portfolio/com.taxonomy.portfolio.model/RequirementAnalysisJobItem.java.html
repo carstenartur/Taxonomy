@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementAnalysisJobItem.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.model</a> &gt; <span class="el_source">RequirementAnalysisJobItem.java</span></div><h1>RequirementAnalysisJobItem.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.model;
+
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinColumns;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
+
+import java.time.Instant;
+import java.util.Objects;
+
+/** Status and retry boundary for one exact-tenant requirement inside an analysis job. */
+@Entity
+@Table(name = &quot;req_analysis_item&quot;, indexes = {
+        @Index(name = &quot;idx_item_job&quot;, columnList = &quot;scope_key,project_id,job_id&quot;),
+        @Index(name = &quot;idx_item_req&quot;, columnList = &quot;scope_key,project_id,requirement_id&quot;),
+        @Index(name = &quot;idx_item_scope&quot;, columnList = &quot;scope_key&quot;)
+}, uniqueConstraints = {
+        @UniqueConstraint(name = &quot;uq_item_job_req&quot;,
+                columnNames = {&quot;scope_key&quot;, &quot;job_id&quot;, &quot;requirement_id&quot;}),
+        @UniqueConstraint(name = &quot;uq_item_id_scope&quot;, columnNames = {&quot;id&quot;, &quot;scope_key&quot;})
+})
+public class RequirementAnalysisJobItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;scope_key&quot;, nullable = false,
+            length = PortfolioTenantIdentity.MAX_SCOPE_KEY_LENGTH)
+    private String scopeKey;
+
+    @Column(name = &quot;project_id&quot;, nullable = false)
+    private Long projectId;
+
+    @Column(name = &quot;job_id&quot;, nullable = false)
+    private String jobId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumns({
+            @JoinColumn(name = &quot;job_id&quot;, referencedColumnName = &quot;id&quot;,
+                    nullable = false, insertable = false, updatable = false),
+            @JoinColumn(name = &quot;project_id&quot;, referencedColumnName = &quot;project_id&quot;,
+                    nullable = false, insertable = false, updatable = false),
+            @JoinColumn(name = &quot;scope_key&quot;, referencedColumnName = &quot;scope_key&quot;,
+                    nullable = false, insertable = false, updatable = false)
+    })
+    private RequirementAnalysisJob job;
+
+    @Column(name = &quot;requirement_id&quot;, nullable = false)
+    private Long requirementId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumns({
+            @JoinColumn(name = &quot;requirement_id&quot;, referencedColumnName = &quot;id&quot;,
+                    nullable = false, insertable = false, updatable = false),
+            @JoinColumn(name = &quot;project_id&quot;, referencedColumnName = &quot;project_id&quot;,
+                    nullable = false, insertable = false, updatable = false),
+            @JoinColumn(name = &quot;scope_key&quot;, referencedColumnName = &quot;scope_key&quot;,
+                    nullable = false, insertable = false, updatable = false)
+    })
+    private ProjectRequirement requirement;
+
+    @Column(name = &quot;requirement_version_id&quot;, nullable = false)
+    private Long requirementVersionId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumns({
+            @JoinColumn(name = &quot;requirement_version_id&quot;, referencedColumnName = &quot;id&quot;,
+                    nullable = false, insertable = false, updatable = false),
+            @JoinColumn(name = &quot;requirement_id&quot;, referencedColumnName = &quot;requirement_id&quot;,
+                    nullable = false, insertable = false, updatable = false),
+            @JoinColumn(name = &quot;scope_key&quot;, referencedColumnName = &quot;scope_key&quot;,
+                    nullable = false, insertable = false, updatable = false)
+    })
+    private ProjectRequirementVersion requirementVersion;
+
+<span class="fc" id="L91">    @Enumerated(EnumType.STRING)</span>
+    @Column(nullable = false, length = 32)
+    private AnalysisStatus status = AnalysisStatus.PENDING;
+
+    @Column(name = &quot;snapshot_id&quot;, length = 36)
+    private String snapshotId;
+
+    /**
+     * Read-only full work-identity association. A result can only point to a
+     * snapshot produced for this same job, project, requirement, version and tenant.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumns({
+            @JoinColumn(name = &quot;snapshot_id&quot;, referencedColumnName = &quot;id&quot;,
+                    insertable = false, updatable = false),
+            @JoinColumn(name = &quot;job_id&quot;, referencedColumnName = &quot;job_id&quot;,
+                    insertable = false, updatable = false),
+            @JoinColumn(name = &quot;requirement_id&quot;, referencedColumnName = &quot;requirement_id&quot;,
+                    insertable = false, updatable = false),
+            @JoinColumn(name = &quot;requirement_version_id&quot;,
+                    referencedColumnName = &quot;requirement_version_id&quot;,
+                    insertable = false, updatable = false),
+            @JoinColumn(name = &quot;project_id&quot;, referencedColumnName = &quot;project_id&quot;,
+                    insertable = false, updatable = false),
+            @JoinColumn(name = &quot;scope_key&quot;, referencedColumnName = &quot;scope_key&quot;,
+                    insertable = false, updatable = false)
+    })
+    private SnapshotReference snapshot;
+
+<span class="fc" id="L120">    @Column(nullable = false)</span>
+    private int attempt = 1;
+
+    @Column(name = &quot;started_at&quot;)
+    private Instant startedAt;
+
+    @Column(name = &quot;completed_at&quot;)
+    private Instant completedAt;
+
+    @Column(name = &quot;error_message&quot;, length = 2000)
+    private String errorMessage;
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
+    @Column(name = &quot;candidate_cohort_json&quot;, updatable = false)
+    private String candidateCohortJson;
+
+<span class="fc" id="L136">    public String getCandidateCohortJson() { return candidateCohortJson; }</span>
+
+    public void recordCandidateCohort(String json) {
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">        if (candidateCohortJson != null) throw new IllegalStateException(&quot;Candidate admission is immutable&quot;);</span>
+<span class="fc" id="L140">        candidateCohortJson = java.util.Objects.requireNonNull(json);</span>
+<span class="fc" id="L141">    }</span>
+
+    @Version
+    @Column(name = &quot;row_version&quot;, nullable = false)
+    private long rowVersion;
+
+<span class="fc" id="L147">    protected RequirementAnalysisJobItem() {</span>
+<span class="fc" id="L148">    }</span>
+
+    public RequirementAnalysisJobItem(RequirementAnalysisJob job,
+                                      ProjectRequirement requirement,
+<span class="fc" id="L152">                                      ProjectRequirementVersion requirementVersion) {</span>
+<span class="fc" id="L153">        this.job = job;</span>
+<span class="fc" id="L154">        this.requirement = requirement;</span>
+<span class="fc" id="L155">        this.requirementVersion = requirementVersion;</span>
+<span class="fc" id="L156">        synchronizeTenantAuthority(false);</span>
+<span class="fc" id="L157">    }</span>
+
+    public void markRunning(Instant now) {
+<span class="fc" id="L160">        this.status = AnalysisStatus.RUNNING;</span>
+<span class="fc" id="L161">        this.startedAt = now;</span>
+<span class="fc" id="L162">        this.completedAt = null;</span>
+<span class="fc" id="L163">        this.errorMessage = null;</span>
+<span class="fc" id="L164">    }</span>
+
+    public void complete(AnalysisStatus status, String snapshotId, Instant now) {
+<span class="fc" id="L167">        complete(status, snapshotId, now, null);</span>
+<span class="fc" id="L168">    }</span>
+
+    /** Complete with a bounded diagnostic summary; full evidence remains in the snapshot. */
+    public void complete(AnalysisStatus status, String snapshotId, Instant now, String diagnostic) {
+<span class="fc bfc" id="L172" title="All 4 branches covered.">        if (status != AnalysisStatus.SUCCESS &amp;&amp; status != AnalysisStatus.PARTIAL) {</span>
+<span class="fc" id="L173">            throw new IllegalArgumentException(&quot;Completed item status must be SUCCESS or PARTIAL&quot;);</span>
+        }
+<span class="fc" id="L175">        this.status = status;</span>
+<span class="fc" id="L176">        this.snapshotId = snapshotId;</span>
+<span class="fc" id="L177">        this.snapshot = null;</span>
+<span class="fc" id="L178">        this.completedAt = now;</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        this.errorMessage = status == AnalysisStatus.PARTIAL ? diagnostic : null;</span>
+<span class="fc" id="L180">    }</span>
+
+    public void fail(String errorMessage, Instant now) {
+<span class="fc" id="L183">        this.status = AnalysisStatus.FAILED;</span>
+<span class="fc" id="L184">        this.errorMessage = errorMessage;</span>
+<span class="fc" id="L185">        this.completedAt = now;</span>
+<span class="fc" id="L186">    }</span>
+
+    public void prepareRetry(ProjectRequirementVersion currentVersion) {
+<span class="fc" id="L189">        this.requirementVersion = currentVersion;</span>
+<span class="fc" id="L190">        synchronizeTenantAuthority(true);</span>
+<span class="fc" id="L191">        this.status = AnalysisStatus.PENDING;</span>
+<span class="fc" id="L192">        this.snapshotId = null;</span>
+<span class="fc" id="L193">        this.snapshot = null;</span>
+<span class="fc" id="L194">        this.errorMessage = null;</span>
+<span class="fc" id="L195">        this.startedAt = null;</span>
+<span class="fc" id="L196">        this.completedAt = null;</span>
+<span class="fc" id="L197">        this.attempt++;</span>
+<span class="fc" id="L198">    }</span>
+
+    /**
+     * Retains the exact snapshot/version as the persisted instruction for one
+     * additional budget cycle. Failed retries deliberately use prepareRetry instead.
+     */
+    public void prepareBudgetContinuation() {
+<span class="pc bpc" id="L205" title="2 of 4 branches missed.">        if (status != AnalysisStatus.PARTIAL || snapshotId == null) {</span>
+<span class="nc" id="L206">            throw new IllegalStateException(&quot;Only an immutable partial snapshot can be continued&quot;);</span>
+        }
+<span class="fc" id="L208">        this.status = AnalysisStatus.PENDING;</span>
+<span class="fc" id="L209">        this.errorMessage = null;</span>
+<span class="fc" id="L210">        this.startedAt = null;</span>
+<span class="fc" id="L211">        this.completedAt = null;</span>
+<span class="fc" id="L212">        this.attempt++;</span>
+<span class="fc" id="L213">    }</span>
+
+    @PrePersist
+    @PreUpdate
+    private void synchronizeTenantAuthority() {
+<span class="fc" id="L218">        synchronizeTenantAuthority(true);</span>
+<span class="fc" id="L219">    }</span>
+
+    private void synchronizeTenantAuthority(boolean requirePersistentParents) {
+<span class="fc bfc" id="L222" title="All 6 branches covered.">        if (job == null || requirement == null || requirementVersion == null) {</span>
+<span class="fc" id="L223">            throw new IllegalArgumentException(</span>
+                    &quot;Analysis item must reference job, requirement and immutable version&quot;);
+        }
+<span class="fc" id="L226">        String jobScope = exactScope(job.getScopeKey(), &quot;Analysis item job&quot;);</span>
+<span class="fc" id="L227">        String requirementScope = exactScope(</span>
+<span class="fc" id="L228">                requirement.getScopeKey(), &quot;Analysis item requirement&quot;);</span>
+<span class="fc" id="L229">        String versionScope = exactScope(</span>
+<span class="fc" id="L230">                requirementVersion.getScopeKey(), &quot;Analysis item requirement version&quot;);</span>
+<span class="fc bfc" id="L231" title="All 4 branches covered.">        if (!jobScope.equals(requirementScope) || !jobScope.equals(versionScope)) {</span>
+<span class="fc" id="L232">            throw new IllegalArgumentException(</span>
+                    &quot;Analysis item parents do not belong to the same tenant scope&quot;);
+        }
+<span class="pc bpc" id="L235" title="1 of 4 branches missed.">        if (scopeKey != null &amp;&amp; !scopeKey.isBlank()</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">                &amp;&amp; !jobScope.equals(scopeKey.strip())) {</span>
+<span class="fc" id="L237">            throw new IllegalArgumentException(</span>
+                    &quot;Analysis item tenant scope does not match its parents&quot;);
+        }
+<span class="fc" id="L240">        scopeKey = jobScope;</span>
+
+<span class="fc" id="L242">        Long jobProjectId = job.getProjectId();</span>
+<span class="fc" id="L243">        Long requirementProjectId = requirement.getProjectId();</span>
+<span class="fc" id="L244">        Long persistentRequirementId = requirement.getId();</span>
+<span class="fc" id="L245">        Long versionRequirementId = requirementVersion.getRequirementId();</span>
+<span class="pc bpc" id="L246" title="4 of 8 branches missed.">        if (jobProjectId == null || requirementProjectId == null</span>
+                || persistentRequirementId == null || versionRequirementId == null
+<span class="pc bpc" id="L248" title="1 of 4 branches missed.">                || job.getId() == null || requirementVersion.getId() == null) {</span>
+<span class="fc bfc" id="L249" title="All 2 branches covered.">            if (requirePersistentParents) {</span>
+<span class="fc" id="L250">                throw new IllegalArgumentException(</span>
+                        &quot;Analysis item parents must be persisted before the item&quot;);
+            }
+<span class="fc" id="L253">            return;</span>
+        }
+<span class="fc bfc" id="L255" title="All 2 branches covered.">        if (!Objects.equals(jobProjectId, requirementProjectId)) {</span>
+<span class="fc" id="L256">            throw new IllegalArgumentException(</span>
+                    &quot;Analysis item job and requirement belong to different projects&quot;);
+        }
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        if (!Objects.equals(persistentRequirementId, versionRequirementId)) {</span>
+<span class="fc" id="L260">            throw new IllegalArgumentException(</span>
+                    &quot;Analysis item version belongs to another requirement&quot;);
+        }
+<span class="fc bfc" id="L263" title="All 4 branches covered.">        if (projectId != null &amp;&amp; !Objects.equals(projectId, jobProjectId)) {</span>
+<span class="fc" id="L264">            throw new IllegalArgumentException(</span>
+                    &quot;Analysis item project ID does not match its parents&quot;);
+        }
+<span class="fc" id="L267">        projectId = jobProjectId;</span>
+<span class="fc" id="L268">        jobId = job.getId();</span>
+<span class="fc" id="L269">        requirementId = persistentRequirementId;</span>
+<span class="fc" id="L270">        requirementVersionId = requirementVersion.getId();</span>
+<span class="fc" id="L271">    }</span>
+
+    private static String exactScope(String scope, String parent) {
+<span class="fc bfc" id="L274" title="All 4 branches covered.">        if (scope == null || scope.isBlank()) {</span>
+<span class="fc" id="L275">            throw new IllegalArgumentException(parent + &quot; must expose an exact tenant scope&quot;);</span>
+        }
+<span class="fc" id="L277">        return scope.strip();</span>
+    }
+
+<span class="fc" id="L280">    public Long getId() { return id; }</span>
+<span class="fc" id="L281">    public String getScopeKey() { return scopeKey; }</span>
+<span class="fc" id="L282">    public Long getProjectId() { return projectId; }</span>
+<span class="fc" id="L283">    public String getJobId() { return jobId; }</span>
+<span class="fc" id="L284">    public RequirementAnalysisJob getJob() { return job; }</span>
+<span class="fc" id="L285">    public Long getRequirementId() { return requirementId; }</span>
+<span class="fc" id="L286">    public ProjectRequirement getRequirement() { return requirement; }</span>
+<span class="fc" id="L287">    public Long getRequirementVersionId() { return requirementVersionId; }</span>
+<span class="fc" id="L288">    public ProjectRequirementVersion getRequirementVersion() { return requirementVersion; }</span>
+<span class="fc" id="L289">    public AnalysisStatus getStatus() { return status; }</span>
+<span class="fc" id="L290">    public String getSnapshotId() { return snapshotId; }</span>
+<span class="fc" id="L291">    public SnapshotReference getSnapshot() { return snapshot; }</span>
+<span class="fc" id="L292">    public int getAttempt() { return attempt; }</span>
+<span class="fc" id="L293">    public Instant getStartedAt() { return startedAt; }</span>
+<span class="fc" id="L294">    public Instant getCompletedAt() { return completedAt; }</span>
+<span class="fc" id="L295">    public String getErrorMessage() { return errorMessage; }</span>
+<span class="fc" id="L296">    public long getRowVersion() { return rowVersion; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

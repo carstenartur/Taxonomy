@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FrozenClusterRelationComputation.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.cluster</a> &gt; <span class="el_source">FrozenClusterRelationComputation.java</span></div><h1>FrozenClusterRelationComputation.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.cluster;
+
+import com.taxonomy.analysis.dag.*;
+import com.taxonomy.analysis.relations.*;
+import com.taxonomy.analysis.service.*;
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.catalog.snapshot.*;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+import static com.taxonomy.dto.RelationSearchModel.Node;
+
+/** Production relation computation against persisted exact-source snapshots, never the current catalogue. */
+public final class FrozenClusterRelationComputation implements ClusterRelationComputation {
+    private final ClusterRelationService.Store store;
+    private final CatalogueSnapshotService snapshots;
+    private final TaxonomyService taxonomy;
+    private final RequirementRelationSearchService relations;
+    private final LlmProviderConfig providers;
+    private final ObjectMapper mapper;
+    private final Supplier&lt;AnalysisMemoryGuard&gt; guards;
+
+    public FrozenClusterRelationComputation(ClusterRelationService.Store store, CatalogueSnapshotService snapshots,
+            TaxonomyService taxonomy, RequirementRelationSearchService relations, LlmProviderConfig providers,
+<span class="fc" id="L32">            ObjectMapper mapper, Supplier&lt;AnalysisMemoryGuard&gt; guards) {</span>
+<span class="fc" id="L33">        this.store = Objects.requireNonNull(store); this.snapshots = Objects.requireNonNull(snapshots);</span>
+<span class="fc" id="L34">        this.taxonomy = Objects.requireNonNull(taxonomy); this.relations = Objects.requireNonNull(relations);</span>
+<span class="fc" id="L35">        this.providers = Objects.requireNonNull(providers); this.mapper = Objects.requireNonNull(mapper);</span>
+<span class="fc" id="L36">        this.guards = Objects.requireNonNull(guards);</span>
+<span class="fc" id="L37">    }</span>
+
+    @Override public Result compute(ClusterAnalysisStore.Input input, RelationAnalysisTask task, BooleanSupplier cancelled) {
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (TransactionSynchronizationManager.isActualTransactionActive())</span>
+<span class="nc" id="L41">            throw new IllegalStateException(&quot;Relation provider computation cannot run inside a database transaction&quot;);</span>
+<span class="fc" id="L42">        Objects.requireNonNull(input); Objects.requireNonNull(task); Objects.requireNonNull(cancelled);</span>
+<span class="fc" id="L43">        var context = input.context();</span>
+<span class="pc bpc" id="L44" title="2 of 4 branches missed.">        if (!input.executable() || !context.equals(ClusterAnalysisStore.context(task.envelope()))</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">                || !context.requirement().matches(input.command().businessText()))</span>
+<span class="fc" id="L46">            throw new IllegalArgumentException(&quot;Relation input does not match its immutable task authority&quot;);</span>
+<span class="fc" id="L47">        var identity = DurableClusterAnalysisExecution.source(context);</span>
+<span class="fc" id="L48">        var cohort = input.command().candidateCohort();</span>
+<span class="fc" id="L49">        var ordinal = task.taskId().relationWorkOrdinal();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        var work = ordinal.isPresent() ? mapper.readValue(Objects.requireNonNull(input.taskInput()), RelationSearchDistribution.Work.class) : null;</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        var plan = work == null ? null : Objects.requireNonNull(store.relationPlan(context), &quot;persisted relation preparation&quot;);</span>
+<span class="pc bpc" id="L52" title="1 of 6 branches missed.">        if (work != null &amp;&amp; (work.ordinal() &gt;= plan.items().size() || work.ordinal() != ordinal.getAsInt()</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">                || !task.targetRoots().equals(List.of(work.targetRoot()))</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                || !work.preparationId().equals(context.operationId() + &quot;:relations&quot;)</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">                || !work.preparationId().equals(plan.preparationId())))</span>
+<span class="fc" id="L56">            throw new IllegalArgumentException(&quot;Relation work does not match its persisted grant identity&quot;);</span>
+<span class="fc" id="L57">        Set&lt;String&gt; required = task.targetRoots().stream().map(TaxonomyShardRoot::code).collect(Collectors.toUnmodifiableSet());</span>
+<span class="pc bpc" id="L58" title="3 of 8 branches missed.">        if (cohort != null &amp;&amp; (required.stream().anyMatch(root -&gt; !input.command().analysisScope().selects(root))</span>
+<span class="nc bnc" id="L59" title="All 2 branches missed.">                || work != null &amp;&amp; !input.command().analysisScope().includesRelations()))</span>
+<span class="nc" id="L60">            throw new IllegalArgumentException(&quot;Candidate worker contains an unselected target root&quot;);</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (work != null) RelationSearchDistribution.validateCandidatePlan(plan, cohort, input.command().analysisScope());</span>
+<span class="fc" id="L62">        var diagnostics = store.diagnostics(task, input.deliveryAttempt());</span>
+        // A target grant uses its persisted preparation, even after the editor changes.
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        var templates = plan == null ? preparationTemplates(input.command()) : plan.options().templates();</span>
+<span class="fc" id="L65">        try (var provider = providers.withRequestProvider(input.command().provider(), input.command().providerBinding());</span>
+<span class="fc" id="L66">             var reasons = AnalysisReasonContext.open(input.command().analysisReasonLength());</span>
+<span class="fc" id="L67">             var language = com.taxonomy.analysis.service.AnalysisLanguageContext.open(input.command().analysisLanguage());</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">             var checkpoint = input.command().continuationBinding() == null ? null : store.checkpointSession(input, task,</span>
+<span class="fc" id="L69">                     relations.scoringPolicyFingerprint(input.command().provider()),</span>
+<span class="fc" id="L70">                     com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(relations.recoveryPolicyFingerprint(templates)));</span>
+<span class="fc" id="L71">             var control = AnalysisRunControl.worker(diagnostics, cancelled, Objects.requireNonNull(guards.get()));</span>
+<span class="fc" id="L72">             var transport = LlmTransportMeter.openJournal(diagnostics)) {</span>
+<span class="fc" id="L73">            AnalysisRunControl.checkpoint();</span>
+<span class="fc" id="L74">            List&lt;RootCatalogueSnapshot&gt; roots = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            for (TaxonomyShardRoot root : task.targetRoots()) {</span>
+<span class="fc" id="L76">                AnalysisRunControl.checkpoint();</span>
+<span class="fc" id="L77">                roots.add(mapper.readValue(store.shard(context, root), RootCatalogueSnapshot.class));</span>
+<span class="fc" id="L78">            }</span>
+<span class="fc" id="L79">            try (var profile = com.taxonomy.relations.service.AdmittedRelationRules.open(input.command().modelBinding());</span>
+<span class="fc" id="L80">                 var frozen = snapshots.bind(identity, required, roots)) {</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">                String grantedPeer = work == null ? null : plan.items().get(work.ordinal()).directPeer();</span>
+<span class="pc bpc" id="L82" title="1 of 4 branches missed.">                var catalogue = catalogue(work == null || cohort != null, grantedPeer);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">                if (work != null) {</span>
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">                    if (cohort == null &amp;&amp; !relations.isEnabled()) throw new IllegalStateException(&quot;Hierarchical relation search is disabled&quot;);</span>
+<span class="fc" id="L85">                    return new Evaluation(relations.evaluate(input.command().businessText(), plan, work, catalogue));</span>
+                }
+<span class="fc" id="L87">                var sources = Objects.requireNonNull(store.rootResults(context), &quot;persisted source results&quot;);</span>
+<span class="fc bfc" id="L88" title="All 4 branches covered.">                if (cohort == null &amp;&amp; !relations.isEnabled()) {</span>
+                    // Use the local score-only algorithm with a lookup that can only resolve admitted bytes.
+<span class="fc" id="L90">                    var generator = new AnalysisRelationGenerator(new RelationCompatibilityMatrix(), code -&gt; {</span>
+<span class="fc" id="L91">                        AnalysisRunControl.checkpoint(); requireFrozen();</span>
+<span class="fc" id="L92">                        return Optional.ofNullable(taxonomy.getNodeByCode(code));</span>
+                    });
+<span class="fc" id="L94">                    var hypotheses = generator.generate(sources.getScores());</span>
+<span class="fc" id="L95">                    AnalysisRunControl.checkpoint();</span>
+<span class="fc" id="L96">                    return new ScoreOnly(hypotheses);</span>
+                }
+<span class="fc" id="L98">                var sourceResultIds = task.prerequisiteTasks().stream().map(AnalysisTaskId::value).toList();</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                var prepared = cohort == null</span>
+<span class="fc" id="L100">                        ? relations.prepare(context.operationId() + &quot;:relations&quot;, input.command().businessText(),</span>
+<span class="fc" id="L101">                                sources.getScores(), sourceResultIds, catalogue, true, templates)</span>
+<span class="fc" id="L102">                        : relations.prepareCandidates(context.operationId() + &quot;:relations&quot;, input.command().businessText(),</span>
+<span class="fc" id="L103">                                cohort, required, sourceResultIds, catalogue, input.command().analysisScope().includesRelations(), templates);</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">                if (!&quot;SUCCESS&quot;.equals(sources.getStatus()) || !sources.getWarnings().isEmpty()) {</span>
+<span class="fc" id="L105">                    var warnings = new ArrayList&lt;&gt;(prepared.warnings());</span>
+<span class="fc" id="L106">                    warnings.add(&quot;SOURCE_RESULTS_PARTIAL: one or more source shards remain unassessed; no negative finding.&quot;);</span>
+<span class="fc" id="L107">                    var inline = prepared.inlineReport();</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                    if (inline != null) inline = new com.taxonomy.dto.RelationSearchReport(inline.schemaVersion(),</span>
+<span class="fc" id="L109">                            inline.originalSha256(), inline.policy(), inline.sources(), inline.result(), inline.totalCalls(),</span>
+<span class="fc" id="L110">                            inline.maxCalls(), inline.durationMillis(), warnings, inline.stopReason(), inline.progress(),</span>
+<span class="fc" id="L111">                            inline.tasks(), inline.budget());</span>
+<span class="fc" id="L112">                    prepared = new RelationSearchDistribution.Plan(prepared.schemaVersion(), prepared.preparationId(),</span>
+<span class="fc" id="L113">                            prepared.originalSha256(), prepared.sourceResultIds(), prepared.options(), prepared.sourceNodes(),</span>
+<span class="fc" id="L114">                            prepared.targetRoots(), prepared.sources(), prepared.items(), prepared.sourceCalls(),</span>
+<span class="fc" id="L115">                            prepared.durationMillis(), warnings, prepared.stopReason(), prepared.included(), inline, prepared.catalogueDefinition());</span>
+                }
+<span class="fc" id="L117">                return new Preparation(prepared);</span>
+<span class="pc bpc" id="L118" title="4 of 8 branches missed.">            }</span>
+<span class="pc bpc" id="L119" title="12 of 24 branches missed.">        }</span>
+    }
+
+    private RelationSearchProtocol.Templates preparationTemplates(com.taxonomy.analysis.usecase.AnalyzeRequirementCommand command) {
+<span class="fc" id="L123">        var binding = command.continuationBinding();</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (binding == null) return relations.captureRelationTemplates();</span>
+<span class="fc" id="L125">        try (var language = com.taxonomy.analysis.service.AnalysisLanguageContext.open(command.analysisLanguage())) {</span>
+<span class="fc" id="L126">            return relations.captureRelationTemplates(binding.relationPolicyHash());</span>
+        }
+    }
+
+    private RequirementRelationSearch.InputCatalogue catalogue(boolean preparation, String grantedPeer) {
+<span class="fc" id="L131">        return new RequirementRelationSearch.InputCatalogue() {</span>
+<span class="fc" id="L132">            private final Map&lt;String, List&lt;Node&gt;&gt; children = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L133">            private final Set&lt;String&gt; parents = new HashSet&lt;&gt;();</span>
+            public Node find(String id) {
+<span class="pc bpc" id="L135" title="1 of 4 branches missed.">                if (!preparation &amp;&amp; !id.equals(grantedPeer))</span>
+<span class="nc" id="L136">                    throw new IllegalStateException(&quot;Target workers cannot reload source catalogue nodes&quot;);</span>
+<span class="fc" id="L137">                requireFrozen();</span>
+<span class="fc" id="L138">                return RequirementRelationSearchService.catalogueNode(taxonomy, id, parents);</span>
+            }
+<span class="fc" id="L140">            public Set&lt;String&gt; knownParents() { return Set.copyOf(parents); }</span>
+<span class="fc" id="L141">            public List&lt;Node&gt; roots() { requireFrozen(); return scalars(taxonomy.getRootNodes()); }</span>
+            public List&lt;Node&gt; children(Node node) {
+<span class="fc" id="L143">                requireFrozen(); return children.computeIfAbsent(node.id(), id -&gt; scalars(taxonomy.getChildrenOf(id)));</span>
+            }
+        };
+    }
+    private static void requireFrozen() {
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">        if (FrozenCatalogueContext.current() == null) throw new IllegalStateException(&quot;Relation catalogue requires a frozen source binding&quot;);</span>
+<span class="fc" id="L149">    }</span>
+    private List&lt;Node&gt; scalars(List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L151">        return RequirementRelationSearchService.catalogueNodes(taxonomy, nodes);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

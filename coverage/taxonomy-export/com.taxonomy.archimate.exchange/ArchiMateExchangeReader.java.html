@@ -1,0 +1,439 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchiMateExchangeReader.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.archimate.exchange</a> &gt; <span class="el_source">ArchiMateExchangeReader.java</span></div><h1>ArchiMateExchangeReader.java</h1><pre class="source lang-java linenums">package com.taxonomy.archimate.exchange;
+
+import com.taxonomy.archimate.*;
+import com.taxonomy.diagram.*;
+import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+
+import javax.xml.XMLConstants;
+import java.util.*;
+
+/** Standards-aware, identity-preserving reader for the declared Taxonomy exchange profile. */
+<span class="fc" id="L14">public final class ArchiMateExchangeReader {</span>
+    public ArchiMateModel read(byte[] xml) {
+<span class="fc" id="L16">        return read(ArchiMateSchema.parse(xml));</span>
+    }
+
+    public ArchiMateModel read(Document document) {
+<span class="fc" id="L20">        Element root = document.getDocumentElement();</span>
+<span class="fc" id="L21">        requireSupportedStructure(root);</span>
+<span class="fc" id="L22">        Map&lt;String, Definition&gt; definitions = definitions(root);</span>
+<span class="fc" id="L23">        Map&lt;String, ArchiMateProperty&gt; modelProperties = properties(root, definitions);</span>
+<span class="fc" id="L24">        verifyAssessmentDocumentation(root, modelProperties);</span>
+<span class="fc" id="L25">        String version = value(modelProperties, &quot;taxonomy.mappingProfile&quot;);</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (!ArchiMateExchangeProfile.supported(version)) {</span>
+<span class="fc" id="L27">            throw new IllegalArgumentException(&quot;Unsupported Taxonomy ArchiMate exchange profile&quot;);</span>
+        }
+<span class="fc" id="L29">        String modelId = identity(root, &quot;model&quot;, modelProperties);</span>
+<span class="fc" id="L30">        modelProperties.remove(&quot;taxonomy.id&quot;);</span>
+<span class="fc" id="L31">        List&lt;ArchiMateLoss&gt; losses = losses(modelProperties);</span>
+<span class="fc" id="L32">        List&lt;ArchiMateElement&gt; elements = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L33">        Map&lt;String, ArchiMateExchangeProfile.Mapping&gt; elementMappings = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L34">        boolean de = ArchiMateProperty.text(&quot;de&quot;).equals(modelProperties.get(&quot;taxonomy.displayLanguage&quot;));</span>
+<span class="fc" id="L35">        Set&lt;String&gt; translated = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        for (Element element : children(child(root, &quot;elements&quot;), &quot;element&quot;)) {</span>
+<span class="fc" id="L37">            Map&lt;String, ArchiMateProperty&gt; props = properties(element, definitions);</span>
+<span class="fc" id="L38">            String id = identity(element, &quot;element&quot;, props);</span>
+<span class="fc" id="L39">            props.remove(&quot;taxonomy.id&quot;);</span>
+<span class="fc" id="L40">            var mapping = ArchiMateExchangeProfile.element(version, value(props, &quot;taxonomy.type&quot;));</span>
+<span class="fc" id="L41">            elementMappings.put(id, mapping);</span>
+<span class="fc" id="L42">            String type = type(element);</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">            if (!mapping.targetType().equals(type)) throw new IllegalArgumentException(&quot;Element type conflicts with mapping profile: &quot; + id);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            if (props.containsKey(&quot;taxonomy.canonicalLabel&quot;)) {</span>
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">                if (!de || value(props, &quot;taxonomy.canonicalLabel&quot;).isBlank()</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">                        || !value(props, &quot;taxonomy.displayLabelDe&quot;).equals(content(element, &quot;name&quot;)))</span>
+<span class="nc" id="L47">                    throw new IllegalArgumentException(&quot;Conflicting translated catalogue title: &quot; + id);</span>
+<span class="fc" id="L48">                translated.add(id);</span>
+            }
+<span class="fc" id="L50">            verifyLanguage(child(element, &quot;name&quot;), translated.contains(id));</span>
+<span class="fc" id="L51">            verifyLanguage(child(element, &quot;documentation&quot;), de);</span>
+<span class="fc" id="L52">            elements.add(new ArchiMateElement(id, content(element, &quot;name&quot;), type,</span>
+<span class="fc" id="L53">                    content(element, &quot;documentation&quot;), props));</span>
+<span class="fc" id="L54">        }</span>
+<span class="fc" id="L55">        List&lt;ArchiMateRelationship&gt; relationships = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L56">        Set&lt;String&gt; reversed = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        for (Element relation : children(child(root, &quot;relationships&quot;), &quot;relationship&quot;)) {</span>
+<span class="fc" id="L58">            Map&lt;String, ArchiMateProperty&gt; props = properties(relation, definitions);</span>
+<span class="fc" id="L59">            String id = identity(relation, &quot;relationship&quot;, props);</span>
+<span class="fc" id="L60">            props.remove(&quot;taxonomy.id&quot;);</span>
+<span class="fc" id="L61">            String taxonomyType = value(props, &quot;taxonomy.type&quot;);</span>
+<span class="fc" id="L62">            String type = type(relation);</span>
+<span class="fc" id="L63">            boolean invert = ArchiMateExchangeProfile.reversedEndpoints(version, taxonomyType, type);</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (invert) reversed.add(id);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            String source = decode(&quot;element&quot;, relation.getAttribute(invert ? &quot;target&quot; : &quot;source&quot;));</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            String target = decode(&quot;element&quot;, relation.getAttribute(invert ? &quot;source&quot; : &quot;target&quot;));</span>
+<span class="pc bpc" id="L67" title="2 of 4 branches missed.">            if (!elementMappings.containsKey(source) || !elementMappings.containsKey(target)) {</span>
+<span class="nc" id="L68">                throw new IllegalArgumentException(&quot;Unknown relationship endpoint: &quot; + id);</span>
+            }
+<span class="fc" id="L70">            var mapping = ArchiMateExchangeProfile.relationship(version, taxonomyType, elementMappings.get(source), elementMappings.get(target));</span>
+<span class="pc bpc" id="L71" title="1 of 4 branches missed.">            boolean directed = &quot;true&quot;.equals(relation.getAttribute(&quot;isDirected&quot;)) || &quot;1&quot;.equals(relation.getAttribute(&quot;isDirected&quot;));</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            if (directed != ArchiMateExchangeProfile.directedAssociation(version, taxonomyType, type)) {</span>
+<span class="fc" id="L73">                throw new IllegalArgumentException(&quot;Relationship direction conflicts with mapping profile: &quot; + id);</span>
+            }
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            String accessType = relation.hasAttribute(&quot;accessType&quot;) ? relation.getAttribute(&quot;accessType&quot;) : null;</span>
+            // Schema validation materializes the XSD default. Unqualified Access
+            // means the same thing whether a consumer writes that default or omits it.
+<span class="fc bfc" id="L78" title="All 4 branches covered.">            if (mapping.accessType() == null &amp;&amp; &quot;Access&quot;.equals(accessType)) accessType = null;</span>
+<span class="pc bpc" id="L79" title="2 of 4 branches missed.">            if (!mapping.targetType().equals(type) || !Objects.equals(mapping.accessType(), accessType)) {</span>
+<span class="nc" id="L80">                throw new IllegalArgumentException(&quot;Relationship qualifier conflicts with mapping profile: &quot; + id);</span>
+            }
+<span class="fc" id="L82">            relationships.add(new ArchiMateRelationship(id, source, target, type, accessType, content(relation, &quot;name&quot;), props));</span>
+<span class="fc" id="L83">        }</span>
+<span class="fc" id="L84">        Map&lt;String, List&lt;String&gt;&gt; organizations = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (Element item : children(child(root, &quot;organizations&quot;), &quot;item&quot;)) {</span>
+<span class="fc" id="L86">            String label = content(item, &quot;label&quot;);</span>
+<span class="fc" id="L87">            List&lt;String&gt; ids = children(item, &quot;item&quot;).stream()</span>
+<span class="fc" id="L88">                    .map(e -&gt; decode(&quot;element&quot;, e.getAttribute(&quot;identifierRef&quot;))).toList();</span>
+<span class="pc bpc" id="L89" title="2 of 4 branches missed.">            if (label == null || organizations.putIfAbsent(label, ids) != null) {</span>
+<span class="nc" id="L90">                throw new IllegalArgumentException(&quot;Unsupported or duplicate organization group&quot;);</span>
+            }
+<span class="fc" id="L92">        }</span>
+<span class="fc" id="L93">        List&lt;ArchiMateView&gt; views = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        for (Element view : children(child(child(root, &quot;views&quot;), &quot;diagrams&quot;), &quot;view&quot;)) {</span>
+<span class="fc" id="L95">            verifyAssessmentDocumentation(view, modelProperties);</span>
+<span class="fc" id="L96">            Map&lt;String, ArchiMateProperty&gt; viewProperties = properties(view, definitions);</span>
+<span class="fc" id="L97">            String viewId = identity(view, &quot;view&quot;, viewProperties);</span>
+<span class="fc" id="L98">            viewProperties.remove(&quot;taxonomy.id&quot;);</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">            if (!viewProperties.isEmpty()) {</span>
+<span class="fc" id="L100">                throw new IllegalArgumentException(&quot;Unsupported view properties in &quot; + viewId + &quot;: &quot; + viewProperties.keySet());</span>
+            }
+<span class="fc" id="L102">            List&lt;ArchiMateViewNode&gt; nodes = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L103">            List&lt;ArchiMateView.Note&gt; notes = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L104">            var name = child(view, &quot;name&quot;);</span>
+<span class="pc bpc" id="L105" title="1 of 4 branches missed.">            String language = name != null &amp;&amp; &quot;de&quot;.equals(name.getAttributeNS(XMLConstants.XML_NS_URI, &quot;lang&quot;)) ? &quot;de&quot; : &quot;en&quot;;</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">            for (Element node : children(view, &quot;node&quot;)) {</span>
+<span class="fc" id="L107">                Element style = child(node, &quot;style&quot;);</span>
+<span class="fc" id="L108">                Element color = child(style, &quot;fillColor&quot;);</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                if (color == null) throw new IllegalArgumentException(&quot;Missing profile node style&quot;);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                if (&quot;Label&quot;.equals(type(node))) {</span>
+<span class="fc" id="L111">                    var label = child(node, &quot;label&quot;);</span>
+<span class="pc bpc" id="L112" title="1 of 4 branches missed.">                    if (label == null || !language.equals(label.getAttributeNS(XMLConstants.XML_NS_URI, &quot;lang&quot;))</span>
+<span class="pc bpc" id="L113" title="3 of 6 branches missed.">                            || node.hasAttribute(&quot;elementRef&quot;) || style.hasAttribute(&quot;lineWidth&quot;) || view.hasAttribute(&quot;viewpoint&quot;))</span>
+<span class="fc" id="L114">                        throw new IllegalArgumentException(&quot;Unsupported note structure&quot;);</span>
+<span class="fc" id="L115">                    notes.add(new ArchiMateView.Note(viewIdentity(&quot;node&quot;, node, viewId), label.getTextContent(),</span>
+<span class="fc" id="L116">                            integer(node, &quot;x&quot;), integer(node, &quot;y&quot;), integer(node, &quot;w&quot;), integer(node, &quot;h&quot;),</span>
+<span class="fc" id="L117">                            integer(color, &quot;r&quot;), integer(color, &quot;g&quot;), integer(color, &quot;b&quot;)));</span>
+<span class="fc" id="L118">                    continue;</span>
+                }
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">                if (!&quot;Element&quot;.equals(type(node))) throw new IllegalArgumentException(&quot;Unsupported diagram node type&quot;);</span>
+<span class="fc" id="L121">                String elementId = decode(&quot;element&quot;, node.getAttribute(&quot;elementRef&quot;));</span>
+<span class="fc" id="L122">                verifyLanguage(child(node, &quot;label&quot;), translated.contains(elementId));</span>
+<span class="fc" id="L123">                nodes.add(new ArchiMateViewNode(viewIdentity(&quot;node&quot;, node, viewId),</span>
+<span class="fc" id="L124">                        elementId, integer(node, &quot;x&quot;), integer(node, &quot;y&quot;),</span>
+<span class="fc" id="L125">                        integer(node, &quot;w&quot;), integer(node, &quot;h&quot;), content(node, &quot;label&quot;), integer(color, &quot;r&quot;),</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">                        integer(color, &quot;g&quot;), integer(color, &quot;b&quot;), style.hasAttribute(&quot;lineWidth&quot;) ? integer(style, &quot;lineWidth&quot;) : 1));</span>
+<span class="fc" id="L127">            }</span>
+<span class="fc" id="L128">            List&lt;ArchiMateViewConnection&gt; connections = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">            for (Element connection : children(view, &quot;connection&quot;)) {</span>
+<span class="pc bpc" id="L130" title="1 of 2 branches missed.">                if (!&quot;Relationship&quot;.equals(type(connection))) throw new IllegalArgumentException(&quot;Unsupported connection type&quot;);</span>
+<span class="fc" id="L131">                var nativeConnection = new ArchiMateViewConnection(viewIdentity(&quot;connection&quot;, connection, viewId),</span>
+<span class="fc" id="L132">                        decode(&quot;relationship&quot;, connection.getAttribute(&quot;relationshipRef&quot;)),</span>
+<span class="fc" id="L133">                        viewReference(&quot;node&quot;, connection.getAttribute(&quot;source&quot;), viewId),</span>
+<span class="fc" id="L134">                        viewReference(&quot;node&quot;, connection.getAttribute(&quot;target&quot;), viewId),</span>
+<span class="fc" id="L135">                        children(connection, &quot;bendpoint&quot;).stream().map(point -&gt; new ArchiMateViewConnection.Bendpoint(</span>
+<span class="fc" id="L136">                                integer(point, &quot;x&quot;), integer(point, &quot;y&quot;))).toList());</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">                connections.add(reversed.contains(nativeConnection.relationshipId()) ? nativeConnection.reversed() : nativeConnection);</span>
+<span class="fc" id="L138">            }</span>
+<span class="fc" id="L139">            views.add(new ArchiMateView(viewId, content(view, &quot;name&quot;), nodes, connections, notes, language));</span>
+<span class="fc" id="L140">        }</span>
+<span class="fc" id="L141">        ArchiMateModel model = new ArchiMateModel(modelId, content(root, &quot;name&quot;), elements, relationships,</span>
+                organizations, views, modelProperties, losses);
+<span class="fc" id="L143">        ArchiMateXmlExporter.validateReferences(model);</span>
+<span class="fc" id="L144">        toDiagram(model); // validate required property types and values before handing off to application code</span>
+<span class="fc" id="L145">        return model;</span>
+    }
+
+    public DiagramModel toDiagram(ArchiMateModel model) {
+<span class="fc" id="L149">        List&lt;DiagramNode&gt; nodes = model.elements().stream().map(element -&gt; {</span>
+<span class="fc" id="L150">            var p = element.properties();</span>
+<span class="fc" id="L151">            boolean unscored = relevanceUnrecorded(p);</span>
+<span class="pc bpc" id="L152" title="1 of 4 branches missed.">            boolean depthUnrecorded = p.containsKey(&quot;taxonomy.depthUnrecorded&quot;) &amp;&amp; flag(p, &quot;taxonomy.depthUnrecorded&quot;);</span>
+<span class="fc" id="L153">            var origin = com.taxonomy.dto.CatalogueElementOrigin.of(optional(p, &quot;taxonomy.catalogueSource&quot;),</span>
+<span class="fc" id="L154">                    optional(p, &quot;taxonomy.catalogueReference&quot;), optional(p, &quot;taxonomy.catalogueEdition&quot;));</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">            String label = p.containsKey(&quot;taxonomy.canonicalLabel&quot;) ? value(p, &quot;taxonomy.canonicalLabel&quot;) : element.label();</span>
+<span class="fc" id="L156">            return new DiagramNode(element.id(), label, value(p, &quot;taxonomy.type&quot;),</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                    unscored ? 0 : number(p, &quot;taxonomy.relevance&quot;), flag(p, &quot;taxonomy.anchor&quot;), integer(p, &quot;taxonomy.layer&quot;),</span>
+<span class="fc" id="L158">                    integer(p, &quot;taxonomy.depth&quot;), flag(p, &quot;taxonomy.selectedForImpact&quot;),</span>
+<span class="fc" id="L159">                    optional(p, &quot;taxonomy.parentId&quot;), false, responsibility(p),</span>
+<span class="pc bpc" id="L160" title="1 of 4 branches missed.">                    unscored || depthUnrecorded ? new DiagramNode.MissingMeasurements(unscored, depthUnrecorded) : null,</span>
+<span class="fc" id="L161">                    optional(p, &quot;taxonomy.catalogueUuid&quot;), origin,</span>
+<span class="fc" id="L162">                    com.taxonomy.export.CatalogueGlossaryProperties.readArchiMate(key -&gt; optional(p, key)),</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">                    &quot;FRAGMENT_PROPOSAL&quot;.equals(optional(p, &quot;taxonomy.provenance.origin&quot;))</span>
+<span class="fc" id="L164">                            ? new DiagramNode.FragmentProposal(optional(p, &quot;taxonomy.provenance.includedBecause&quot;),</span>
+<span class="fc" id="L165">                                    optional(p, &quot;taxonomy.provenance.presenceReason&quot;)) : null);</span>
+<span class="fc" id="L166">        }).toList();</span>
+<span class="fc" id="L167">        List&lt;DiagramEdge&gt; edges = model.relationships().stream().map(relation -&gt; {</span>
+<span class="fc" id="L168">            var p = relation.properties();</span>
+<span class="fc" id="L169">            boolean unscored = relevanceUnrecorded(p);</span>
+<span class="fc" id="L170">            return new DiagramEdge(relation.id(), relation.sourceId(), relation.targetId(),</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">                    value(p, &quot;taxonomy.type&quot;), unscored ? 0 : number(p, &quot;taxonomy.relevance&quot;), optional(p, &quot;taxonomy.relationCategory&quot;),</span>
+<span class="fc" id="L172">                    ArchiMateRelationProvenance.read(p, unscored));</span>
+<span class="fc" id="L173">        }).toList();</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        DiagramLayout layout = model.properties().containsKey(&quot;taxonomy.layoutDirection&quot;)</span>
+<span class="fc" id="L175">                ? new DiagramLayout(value(model.properties(), &quot;taxonomy.layoutDirection&quot;), flag(model.properties(), &quot;taxonomy.groupByLayer&quot;))</span>
+<span class="fc" id="L176">                : null;</span>
+<span class="fc" id="L177">        return new DiagramModel(model.title(), nodes, edges, layout);</span>
+    }
+
+    private static Assignment responsibility(Map&lt;String, ArchiMateProperty&gt; properties) {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (!properties.containsKey(&quot;taxonomy.responsibilityUnitId&quot;)</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">                &amp;&amp; !properties.containsKey(&quot;taxonomy.responsibilityName&quot;)</span>
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">                &amp;&amp; !properties.containsKey(&quot;taxonomy.responsibilitySourceId&quot;)) {</span>
+<span class="fc" id="L184">            return null;</span>
+        }
+<span class="fc" id="L186">        return new Assignment(value(properties, &quot;taxonomy.responsibilityUnitId&quot;),</span>
+<span class="fc" id="L187">                value(properties, &quot;taxonomy.responsibilityName&quot;), value(properties, &quot;taxonomy.responsibilitySourceId&quot;));</span>
+    }
+
+    public static boolean hasTaxonomyProfile(Document document) {
+<span class="fc" id="L191">        Element root = document.getDocumentElement();</span>
+<span class="fc" id="L192">        Set&lt;String&gt; profileDefinitions = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        for (Element definition : children(child(root, &quot;propertyDefinitions&quot;), &quot;propertyDefinition&quot;)) {</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">            if (&quot;taxonomy.mappingProfile&quot;.equals(content(definition, &quot;name&quot;))) {</span>
+<span class="fc" id="L195">                profileDefinitions.add(definition.getAttribute(&quot;identifier&quot;));</span>
+            }
+<span class="fc" id="L197">        }</span>
+<span class="fc" id="L198">        return children(child(root, &quot;properties&quot;), &quot;property&quot;).stream()</span>
+<span class="fc" id="L199">                .anyMatch(property -&gt; profileDefinitions.contains(property.getAttribute(&quot;propertyDefinitionRef&quot;)));</span>
+    }
+
+    private static String viewIdentity(String kind, Element element, String viewId) {
+<span class="fc" id="L203">        return viewReference(kind, element.getAttribute(&quot;identifier&quot;), viewId);</span>
+    }
+
+    private static String viewReference(String kind, String identifier, String viewId) {
+<span class="fc" id="L207">        List&lt;String&gt; parts = ArchiMateIds.decode(kind, identifier);</span>
+<span class="pc bpc" id="L208" title="2 of 4 branches missed.">        if (parts.size() != 2 || !parts.getFirst().equals(viewId)) throw new IllegalArgumentException(&quot;Cross-view identity reference&quot;);</span>
+<span class="fc" id="L209">        return parts.get(1);</span>
+    }
+
+    private static String decode(String kind, String identifier) {
+<span class="fc" id="L213">        List&lt;String&gt; parts = ArchiMateIds.decode(kind, identifier);</span>
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">        if (parts.size() != 1) throw new IllegalArgumentException(&quot;Invalid identity arity&quot;);</span>
+<span class="fc" id="L215">        return parts.getFirst();</span>
+    }
+
+    private static String identity(Element element, String kind, Map&lt;String, ArchiMateProperty&gt; props) {
+<span class="fc" id="L219">        String decoded = decode(kind, element.getAttribute(&quot;identifier&quot;));</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        if (!decoded.equals(value(props, &quot;taxonomy.id&quot;))) throw new IllegalArgumentException(&quot;Conflicting original identity&quot;);</span>
+<span class="fc" id="L221">        return decoded;</span>
+    }
+
+    private static Map&lt;String, Definition&gt; definitions(Element root) {
+<span class="fc" id="L225">        Map&lt;String, Definition&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L226">        Set&lt;String&gt; names = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        for (Element definition : children(child(root, &quot;propertyDefinitions&quot;), &quot;propertyDefinition&quot;)) {</span>
+<span class="fc" id="L228">            String name = content(definition, &quot;name&quot;);</span>
+<span class="pc bpc" id="L229" title="2 of 4 branches missed.">            if (name == null || !names.add(name)) throw new IllegalArgumentException(&quot;Duplicate or absent property name&quot;);</span>
+<span class="pc bpc" id="L230" title="1 of 2 branches missed.">            if (result.putIfAbsent(definition.getAttribute(&quot;identifier&quot;), new Definition(name, definition.getAttribute(&quot;type&quot;))) != null) {</span>
+<span class="nc" id="L231">                throw new IllegalArgumentException(&quot;Duplicate property definition&quot;);</span>
+            }
+<span class="fc" id="L233">        }</span>
+<span class="fc" id="L234">        return result;</span>
+    }
+
+    private static Map&lt;String, ArchiMateProperty&gt; properties(Element parent, Map&lt;String, Definition&gt; definitions) {
+<span class="fc" id="L238">        Map&lt;String, ArchiMateProperty&gt; result = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">        for (Element property : children(child(parent, &quot;properties&quot;), &quot;property&quot;)) {</span>
+<span class="fc" id="L240">            Definition definition = definitions.get(property.getAttribute(&quot;propertyDefinitionRef&quot;));</span>
+<span class="fc" id="L241">            List&lt;Element&gt; values = children(property, &quot;value&quot;);</span>
+<span class="pc bpc" id="L242" title="2 of 4 branches missed.">            if (definition == null || values.size() != 1) throw new IllegalArgumentException(&quot;Unsupported property cardinality or reference&quot;);</span>
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">            if (result.putIfAbsent(definition.name(), new ArchiMateProperty(definition.type(), values.getFirst().getTextContent())) != null) {</span>
+<span class="nc" id="L244">                throw new IllegalArgumentException(&quot;Duplicate exchange property: &quot; + definition.name());</span>
+            }
+<span class="fc" id="L246">        }</span>
+<span class="fc" id="L247">        return result;</span>
+    }
+
+    private static List&lt;ArchiMateLoss&gt; losses(Map&lt;String, ArchiMateProperty&gt; props) {
+<span class="fc" id="L251">        List&lt;ArchiMateLoss&gt; losses = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">        for (int index = 0; props.containsKey(&quot;taxonomy.loss.&quot; + index + &quot;.scope&quot;); index++) {</span>
+<span class="fc" id="L253">            String prefix = &quot;taxonomy.loss.&quot; + index + &quot;.&quot;;</span>
+<span class="fc" id="L254">            losses.add(new ArchiMateLoss(value(props, prefix + &quot;scope&quot;), value(props, prefix + &quot;id&quot;),</span>
+<span class="fc" id="L255">                    value(props, prefix + &quot;field&quot;), value(props, prefix + &quot;kind&quot;), value(props, prefix + &quot;rationale&quot;)));</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">            for (String field : List.of(&quot;scope&quot;, &quot;id&quot;, &quot;field&quot;, &quot;kind&quot;, &quot;rationale&quot;)) props.remove(prefix + field);</span>
+        }
+<span class="pc bpc" id="L258" title="1 of 2 branches missed.">        if (props.keySet().stream().anyMatch(key -&gt; key.startsWith(&quot;taxonomy.loss.&quot;))) {</span>
+<span class="nc" id="L259">            throw new IllegalArgumentException(&quot;Incomplete or non-contiguous loss report&quot;);</span>
+        }
+<span class="fc" id="L261">        return losses;</span>
+    }
+
+    private static String value(Map&lt;String, ArchiMateProperty&gt; properties, String key) {
+<span class="fc" id="L265">        return typed(properties, key, &quot;string&quot;);</span>
+    }
+
+    private static String optional(Map&lt;String, ArchiMateProperty&gt; properties, String key) {
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        return properties.containsKey(key) ? value(properties, key) : null;</span>
+    }
+
+    private static String typed(Map&lt;String, ArchiMateProperty&gt; properties, String key, String type) {
+<span class="fc" id="L273">        ArchiMateProperty property = properties.get(key);</span>
+<span class="fc bfc" id="L274" title="All 4 branches covered.">        if (property == null || !type.equals(property.type())) throw new IllegalArgumentException(&quot;Missing or wrongly typed property: &quot; + key);</span>
+<span class="fc" id="L275">        return property.value();</span>
+    }
+
+    private static boolean relevanceUnrecorded(Map&lt;String, ArchiMateProperty&gt; properties) {
+<span class="pc bpc" id="L279" title="1 of 4 branches missed.">        boolean unscored = properties.containsKey(&quot;taxonomy.relevanceUnrecorded&quot;) &amp;&amp; flag(properties, &quot;taxonomy.relevanceUnrecorded&quot;);</span>
+<span class="fc bfc" id="L280" title="All 4 branches covered.">        if (unscored &amp;&amp; properties.containsKey(&quot;taxonomy.relevance&quot;)) throw new IllegalArgumentException(&quot;Conflicting relevance properties&quot;);</span>
+<span class="fc" id="L281">        return unscored;</span>
+    }
+
+    private static double number(Map&lt;String, ArchiMateProperty&gt; properties, String key) {
+<span class="fc" id="L285">        double result = Double.parseDouble(typed(properties, key, &quot;number&quot;));</span>
+<span class="pc bpc" id="L286" title="3 of 6 branches missed.">        if (!Double.isFinite(result) || result &lt; 0 || result &gt; 1) throw new IllegalArgumentException(&quot;Invalid relevance property&quot;);</span>
+<span class="fc" id="L287">        return result;</span>
+    }
+
+    private static int integer(Map&lt;String, ArchiMateProperty&gt; properties, String key) {
+<span class="fc" id="L291">        return new java.math.BigDecimal(typed(properties, key, &quot;number&quot;)).intValueExact();</span>
+    }
+
+    private static boolean flag(Map&lt;String, ArchiMateProperty&gt; properties, String key) {
+<span class="fc" id="L295">        return Boolean.parseBoolean(typed(properties, key, &quot;boolean&quot;));</span>
+    }
+
+    private static int integer(Element element, String attribute) {
+<span class="fc" id="L299">        return Integer.parseInt(element.getAttribute(attribute));</span>
+    }
+
+    public static String type(Element element) {
+<span class="fc" id="L303">        String value = element.getAttributeNS(XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, &quot;type&quot;);</span>
+<span class="fc" id="L304">        int colon = value.indexOf(':');</span>
+<span class="pc bpc" id="L305" title="1 of 2 branches missed.">        String prefix = colon &lt; 0 ? null : value.substring(0, colon);</span>
+<span class="pc bpc" id="L306" title="1 of 2 branches missed.">        if (!ArchiMateSchema.NAMESPACE.equals(element.lookupNamespaceURI(prefix))) {</span>
+<span class="nc" id="L307">            throw new IllegalArgumentException(&quot;Unexpected ArchiMate type namespace&quot;);</span>
+        }
+<span class="pc bpc" id="L309" title="1 of 2 branches missed.">        return colon &lt; 0 ? value : value.substring(colon + 1);</span>
+    }
+
+    public static String content(Element parent, String name) {
+<span class="fc" id="L313">        Element child = child(parent, name);</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">        return child == null ? null : child.getTextContent();</span>
+    }
+
+    public static Element child(Element parent, String name) {
+<span class="fc" id="L318">        List&lt;Element&gt; matches = children(parent, name);</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        return matches.isEmpty() ? null : matches.getFirst();</span>
+    }
+
+    public static List&lt;Element&gt; children(Element parent, String name) {
+<span class="fc bfc" id="L323" title="All 2 branches covered.">        if (parent == null) return List.of();</span>
+<span class="fc" id="L324">        List&lt;Element&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        for (Node node = parent.getFirstChild(); node != null; node = node.getNextSibling()) {</span>
+<span class="pc bpc" id="L326" title="1 of 4 branches missed.">            if (node instanceof Element element &amp;&amp; ArchiMateSchema.NAMESPACE.equals(element.getNamespaceURI())</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">                    &amp;&amp; name.equals(element.getLocalName())) result.add(element);</span>
+        }
+<span class="fc" id="L329">        return result;</span>
+    }
+
+    /** Only the assessment summary recorded in the model properties can be reconstructed by this profile. */
+    private static void verifyAssessmentDocumentation(Element owner, Map&lt;String, ArchiMateProperty&gt; properties) {
+<span class="fc" id="L334">        var docs = children(owner, &quot;documentation&quot;);</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        if (docs.isEmpty()) return;</span>
+<span class="fc" id="L336">        var summary = properties.get(&quot;taxonomy.analysisSummary&quot;);</span>
+<span class="fc" id="L337">        var language = properties.get(&quot;taxonomy.analysisSummaryLanguage&quot;);</span>
+<span class="fc bfc" id="L338" title="All 4 branches covered.">        String expectedLanguage = language != null &amp;&amp; &quot;de&quot;.equals(language.value()) ? &quot;de&quot; : &quot;en&quot;;</span>
+<span class="pc bpc" id="L339" title="1 of 6 branches missed.">        if (docs.size() != 1 || summary == null || !summary.value().equals(docs.getFirst().getTextContent())</span>
+<span class="pc bpc" id="L340" title="1 of 2 branches missed.">                || !expectedLanguage.equals(docs.getFirst().getAttributeNS(XMLConstants.XML_NS_URI, &quot;lang&quot;))) {</span>
+<span class="fc" id="L341">            throw new IllegalArgumentException(&quot;Unsupported model or view documentation outside the retained assessment summary&quot;);</span>
+        }
+<span class="fc" id="L343">    }</span>
+
+    private static void verifyLanguage(Element field, boolean de) {
+<span class="fc bfc" id="L346" title="All 2 branches covered.">        if (field == null) return;</span>
+<span class="fc" id="L347">        String language = field.getAttributeNS(XMLConstants.XML_NS_URI, &quot;lang&quot;);</span>
+<span class="pc bpc" id="L348" title="2 of 6 branches missed.">        if (de ? !&quot;de&quot;.equals(language) : &quot;de&quot;.equals(language))</span>
+<span class="nc" id="L349">            throw new IllegalArgumentException(&quot;Conflicting catalogue language marker&quot;);</span>
+<span class="fc" id="L350">    }</span>
+
+    /** Fail closed on schema-valid constructs that this profile cannot reconstruct. */
+    private static void requireSupportedStructure(Element element) {
+<span class="fc" id="L354">        String name = element.getLocalName();</span>
+<span class="pc bpc" id="L355" title="1 of 4 branches missed.">        boolean overview = &quot;documentation&quot;.equals(name) &amp;&amp; element.getParentNode() instanceof Element owner</span>
+<span class="fc bfc" id="L356" title="All 4 branches covered.">                &amp;&amp; (&quot;model&quot;.equals(owner.getLocalName()) || &quot;view&quot;.equals(owner.getLocalName()));</span>
+<span class="fc" id="L357">        String language = element.getAttributeNS(XMLConstants.XML_NS_URI, &quot;lang&quot;);</span>
+<span class="fc bfc" id="L358" title="All 2 branches covered.">        boolean localized = element.getParentNode() instanceof Element owner</span>
+<span class="fc bfc" id="L359" title="All 4 branches covered.">                &amp;&amp; (&quot;name&quot;.equals(name) &amp;&amp; &quot;view&quot;.equals(owner.getLocalName())</span>
+<span class="fc bfc" id="L360" title="All 6 branches covered.">                || (&quot;name&quot;.equals(name) || &quot;documentation&quot;.equals(name)) &amp;&amp; &quot;element&quot;.equals(owner.getLocalName())</span>
+<span class="fc bfc" id="L361" title="All 4 branches covered.">                || &quot;label&quot;.equals(name) &amp;&amp; &quot;node&quot;.equals(owner.getLocalName()));</span>
+<span class="pc bpc" id="L362" title="2 of 10 branches missed.">        if (!language.isEmpty() &amp;&amp; !&quot;en&quot;.equals(language) &amp;&amp; !((overview || localized) &amp;&amp; &quot;de&quot;.equals(language))) {</span>
+<span class="nc" id="L363">            throw new IllegalArgumentException(&quot;Unsupported language-tag projection&quot;);</span>
+        }
+<span class="fc bfc" id="L365" title="All 4 branches covered.">        if (&quot;view&quot;.equals(name) &amp;&amp; element.hasAttribute(&quot;viewpoint&quot;)</span>
+<span class="pc bpc" id="L366" title="1 of 2 branches missed.">                &amp;&amp; !&quot;Layered&quot;.equals(element.getAttribute(&quot;viewpoint&quot;))) {</span>
+<span class="nc" id="L367">            throw new IllegalArgumentException(&quot;Unsupported viewpoint projection&quot;);</span>
+        }
+<span class="fc bfc" id="L369" title="All 17 branches covered.">        Set&lt;String&gt; allowedChildren = switch (name) {</span>
+<span class="fc" id="L370">            case &quot;model&quot; -&gt; Set.of(&quot;name&quot;, &quot;documentation&quot;, &quot;properties&quot;, &quot;elements&quot;, &quot;relationships&quot;, &quot;organizations&quot;, &quot;propertyDefinitions&quot;, &quot;views&quot;);</span>
+<span class="fc" id="L371">            case &quot;elements&quot; -&gt; Set.of(&quot;element&quot;);</span>
+<span class="fc" id="L372">            case &quot;element&quot; -&gt; Set.of(&quot;name&quot;, &quot;documentation&quot;, &quot;properties&quot;);</span>
+<span class="fc" id="L373">            case &quot;relationships&quot; -&gt; Set.of(&quot;relationship&quot;);</span>
+<span class="fc" id="L374">            case &quot;relationship&quot; -&gt; Set.of(&quot;name&quot;, &quot;properties&quot;);</span>
+<span class="fc" id="L375">            case &quot;organizations&quot;, &quot;item&quot; -&gt; Set.of(&quot;item&quot;, &quot;label&quot;);</span>
+<span class="fc" id="L376">            case &quot;propertyDefinitions&quot; -&gt; Set.of(&quot;propertyDefinition&quot;);</span>
+<span class="fc" id="L377">            case &quot;propertyDefinition&quot; -&gt; Set.of(&quot;name&quot;);</span>
+<span class="fc" id="L378">            case &quot;properties&quot; -&gt; Set.of(&quot;property&quot;);</span>
+<span class="fc" id="L379">            case &quot;property&quot; -&gt; Set.of(&quot;value&quot;);</span>
+<span class="fc" id="L380">            case &quot;views&quot; -&gt; Set.of(&quot;diagrams&quot;);</span>
+<span class="fc" id="L381">            case &quot;diagrams&quot; -&gt; Set.of(&quot;view&quot;);</span>
+<span class="fc" id="L382">            case &quot;view&quot; -&gt; Set.of(&quot;name&quot;, &quot;documentation&quot;, &quot;properties&quot;, &quot;node&quot;, &quot;connection&quot;);</span>
+<span class="fc" id="L383">            case &quot;node&quot; -&gt; Set.of(&quot;label&quot;, &quot;style&quot;);</span>
+<span class="fc" id="L384">            case &quot;connection&quot; -&gt; Set.of(&quot;bendpoint&quot;);</span>
+<span class="fc" id="L385">            case &quot;style&quot; -&gt; Set.of(&quot;fillColor&quot;);</span>
+<span class="fc" id="L386">            default -&gt; Set.of();</span>
+        };
+<span class="fc bfc" id="L388" title="All 9 branches covered.">        Set&lt;String&gt; repeated = switch (name) {</span>
+<span class="fc" id="L389">            case &quot;elements&quot; -&gt; Set.of(&quot;element&quot;);</span>
+<span class="fc" id="L390">            case &quot;relationships&quot; -&gt; Set.of(&quot;relationship&quot;);</span>
+<span class="fc" id="L391">            case &quot;organizations&quot;, &quot;item&quot; -&gt; Set.of(&quot;item&quot;);</span>
+<span class="fc" id="L392">            case &quot;propertyDefinitions&quot; -&gt; Set.of(&quot;propertyDefinition&quot;);</span>
+<span class="fc" id="L393">            case &quot;properties&quot; -&gt; Set.of(&quot;property&quot;);</span>
+<span class="fc" id="L394">            case &quot;diagrams&quot; -&gt; Set.of(&quot;view&quot;);</span>
+<span class="fc" id="L395">            case &quot;view&quot; -&gt; Set.of(&quot;node&quot;, &quot;connection&quot;);</span>
+<span class="fc" id="L396">            case &quot;connection&quot; -&gt; Set.of(&quot;bendpoint&quot;);</span>
+<span class="fc" id="L397">            default -&gt; Set.of();</span>
+        };
+<span class="fc" id="L399">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L400" title="All 2 branches covered.">        for (Node node = element.getFirstChild(); node != null; node = node.getNextSibling()) {</span>
+<span class="fc bfc" id="L401" title="All 2 branches covered.">            if (!(node instanceof Element child)) continue;</span>
+<span class="pc bpc" id="L402" title="2 of 4 branches missed.">            if (!ArchiMateSchema.NAMESPACE.equals(child.getNamespaceURI()) || !allowedChildren.contains(child.getLocalName())</span>
+<span class="fc bfc" id="L403" title="All 4 branches covered.">                    || !repeated.contains(child.getLocalName()) &amp;&amp; !seen.add(child.getLocalName())) {</span>
+<span class="fc" id="L404">                throw new IllegalArgumentException(&quot;Unsupported exchange structure below &quot; + name + &quot;: &quot; + child.getLocalName());</span>
+            }
+<span class="fc" id="L406">            requireSupportedStructure(child);</span>
+        }
+<span class="fc bfc" id="L408" title="All 12 branches covered.">        Set&lt;String&gt; attributes = switch (name) {</span>
+<span class="fc" id="L409">            case &quot;model&quot;, &quot;element&quot; -&gt; Set.of(&quot;identifier&quot;);</span>
+<span class="fc" id="L410">            case &quot;view&quot; -&gt; Set.of(&quot;identifier&quot;, &quot;viewpoint&quot;);</span>
+<span class="fc" id="L411">            case &quot;propertyDefinition&quot; -&gt; Set.of(&quot;identifier&quot;, &quot;type&quot;);</span>
+<span class="fc" id="L412">            case &quot;relationship&quot; -&gt; Set.of(&quot;identifier&quot;, &quot;source&quot;, &quot;target&quot;, &quot;accessType&quot;, &quot;isDirected&quot;);</span>
+<span class="fc" id="L413">            case &quot;node&quot; -&gt; Set.of(&quot;identifier&quot;, &quot;elementRef&quot;, &quot;x&quot;, &quot;y&quot;, &quot;w&quot;, &quot;h&quot;);</span>
+<span class="fc" id="L414">            case &quot;connection&quot; -&gt; Set.of(&quot;identifier&quot;, &quot;relationshipRef&quot;, &quot;source&quot;, &quot;target&quot;);</span>
+<span class="fc" id="L415">            case &quot;bendpoint&quot; -&gt; Set.of(&quot;x&quot;, &quot;y&quot;);</span>
+<span class="fc" id="L416">            case &quot;style&quot; -&gt; Set.of(&quot;lineWidth&quot;);</span>
+<span class="fc" id="L417">            case &quot;fillColor&quot; -&gt; Set.of(&quot;r&quot;, &quot;g&quot;, &quot;b&quot;);</span>
+<span class="fc" id="L418">            case &quot;property&quot; -&gt; Set.of(&quot;propertyDefinitionRef&quot;);</span>
+<span class="fc" id="L419">            case &quot;item&quot; -&gt; Set.of(&quot;identifierRef&quot;);</span>
+<span class="fc" id="L420">            default -&gt; Set.of();</span>
+        };
+<span class="fc bfc" id="L422" title="All 2 branches covered.">        for (int i = 0; i &lt; element.getAttributes().getLength(); i++) {</span>
+<span class="fc" id="L423">            var attribute = (org.w3c.dom.Attr) element.getAttributes().item(i);</span>
+            // XSD defaults are semantically normalized by the reader (for example opacity and Access).
+<span class="fc bfc" id="L425" title="All 2 branches covered.">            if (!attribute.getSpecified()) continue;</span>
+<span class="fc" id="L426">            String namespace = attribute.getNamespaceURI();</span>
+<span class="fc bfc" id="L427" title="All 2 branches covered.">            if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(namespace)</span>
+<span class="pc bpc" id="L428" title="1 of 4 branches missed.">                    || XMLConstants.XML_NS_URI.equals(namespace) &amp;&amp; &quot;lang&quot;.equals(attribute.getLocalName())</span>
+<span class="fc bfc" id="L429" title="All 2 branches covered.">                    || XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI.equals(namespace)</span>
+<span class="pc bpc" id="L430" title="1 of 2 branches missed.">                    &amp;&amp; Set.of(&quot;type&quot;, &quot;schemaLocation&quot;).contains(attribute.getLocalName())) continue;</span>
+<span class="pc bpc" id="L431" title="1 of 4 branches missed.">            if (namespace != null || !attributes.contains(attribute.getName())) {</span>
+<span class="fc" id="L432">                throw new IllegalArgumentException(&quot;Unsupported exchange attribute on &quot; + name + &quot;: &quot; + attribute.getName());</span>
+            }
+        }
+<span class="fc" id="L435">    }</span>
+
+<span class="fc" id="L437">    private record Definition(String name, String type) { }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

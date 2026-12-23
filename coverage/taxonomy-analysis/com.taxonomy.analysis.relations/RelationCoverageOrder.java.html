@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationCoverageOrder.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">RelationCoverageOrder.java</span></div><h1>RelationCoverageOrder.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.RelationSearchModel.*;
+import java.util.*;
+
+/** Give different independently evidenced sources a turn before widening existing routes.
+ * Only permutes complete intents. Packet membership and replay keys stay unchanged. */
+final class RelationCoverageOrder {
+    private RelationCoverageOrder() { }
+
+    static final int FIRST_ROUND = 8;
+    static final int LIMIT = 3 * FIRST_ROUND;
+<span class="fc" id="L13">    private record Span(int start, int end) {</span>
+<span class="pc bpc" id="L14" title="2 of 4 branches missed.">        boolean overlaps(Span other) { return start &lt; other.end &amp;&amp; other.start &lt; end; }</span>
+    }
+<span class="fc" id="L16">    private record Lead(Intent intent, boolean shared, boolean scoped, int partners) { }</span>
+
+    static List&lt;Intent&gt; prioritize(String original, List&lt;Intent&gt; baseline,
+                                   List&lt;SourceAssessment&gt; sources, Set&lt;String&gt; scoped) {
+<span class="fc" id="L20">        int prefix = FIRST_ROUND;</span>
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">        if (baseline.size() &lt;= prefix) return baseline;</span>
+<span class="fc" id="L22">        var spans = new HashMap&lt;String, Span&gt;();</span>
+<span class="fc" id="L23">        var evidence = new HashMap&lt;String, List&lt;Span&gt;&gt;();</span>
+<span class="fc bfc" id="L24" title="All 4 branches covered.">        for (var assessment : sources) for (var part : assessment.contributions()) {</span>
+<span class="fc" id="L25">            String quote = part.quote();</span>
+<span class="fc" id="L26">            int start = original.indexOf(quote);</span>
+<span class="pc bpc" id="L27" title="2 of 6 branches missed.">            if (start &lt; 0 || quote.isBlank() || original.indexOf(quote, start + 1) &gt;= 0) continue;</span>
+<span class="fc" id="L28">            var span = new Span(start, start + quote.length());</span>
+<span class="fc" id="L29">            spans.put(quote, span);</span>
+<span class="fc" id="L30">            evidence.computeIfAbsent(part.source().id(), ignored -&gt; new ArrayList&lt;&gt;()).add(span);</span>
+<span class="fc" id="L31">        }</span>
+<span class="fc" id="L32">        var turns = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc" id="L33">        var result = new ArrayList&lt;&gt;(baseline.subList(0, prefix));</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        for (var intent : result) turns.merge(source(intent), 1, Integer::sum);</span>
+<span class="fc" id="L35">        var leads = new ArrayList&lt;Lead&gt;();</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        for (var intent : baseline.subList(prefix, baseline.size())) {</span>
+<span class="fc" id="L37">            Span span = spans.get(intent.contribution().quote());</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            if (span == null) continue;</span>
+<span class="fc" id="L39">            boolean shared = false;</span>
+<span class="fc" id="L40">            int partners = 0;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            for (var target : intent.roots()) {</span>
+<span class="fc" id="L42">                var references = evidence.get(target.id());</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                if (references == null) continue;</span>
+<span class="fc" id="L44">                partners++;</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                if (references.stream().anyMatch(span::overlaps)) shared = true;</span>
+<span class="fc" id="L46">            }</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            if (partners &gt; 0) leads.add(new Lead(intent, shared, scoped.contains(source(intent)), partners));</span>
+<span class="fc" id="L48">        }</span>
+        // Stable ties retain the existing order including catalogue hypotheses. Shared wording
+        // is only a scheduling signal, never proof that two functions exchange the same object.
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        Comparator&lt;Lead&gt; next = Comparator.comparing((Lead l) -&gt; !l.shared())</span>
+<span class="fc" id="L52">                .thenComparingInt(l -&gt; turns.getOrDefault(source(l.intent()), 0))</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">                .thenComparing(l -&gt; !l.scoped())</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                .thenComparing(l -&gt; l.intent().direction() != Direction.OUTGOING)</span>
+<span class="fc" id="L55">                .thenComparing(Comparator.comparingInt(Lead::partners).reversed());</span>
+<span class="fc" id="L56">        var promoted = new HashSet&lt;Intent&gt;();</span>
+<span class="fc bfc" id="L57" title="All 4 branches covered.">        while (!leads.isEmpty() &amp;&amp; result.size() &lt; LIMIT) {</span>
+<span class="fc" id="L58">            var lead = Collections.min(leads, next);</span>
+<span class="fc" id="L59">            leads.remove(lead);</span>
+<span class="fc" id="L60">            result.add(lead.intent());</span>
+<span class="fc" id="L61">            promoted.add(lead.intent());</span>
+<span class="fc" id="L62">            turns.merge(source(lead.intent()), 1, Integer::sum);</span>
+<span class="fc" id="L63">        }</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (var intent : baseline.subList(prefix, baseline.size()))</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (!promoted.remove(intent)) result.add(intent);</span>
+<span class="fc" id="L66">        return List.copyOf(result);</span>
+    }
+
+<span class="fc" id="L69">    private static String source(Intent intent) { return intent.contribution().source().id(); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ProcurementWorkflowDesign.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">ProcurementWorkflowDesign.java</span></div><h1>ProcurementWorkflowDesign.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/** An operational design for a submitted report. These transitions are not catalogue relationships. */
+public record ProcurementWorkflowDesign(Context context, List&lt;Participant&gt; participants, Proposal proposal, Review review) {
+    public static final String DECISION_POLARITY_PROTOCOL = &quot;procurement-design-v2&quot;;
+<span class="fc" id="L12">    public enum State { SUBMITTED_REPORT_AT_AUTHORITY, DECISION_RECORDED, DECISION_SIGNED,</span>
+<span class="fc" id="L13">        AWARD_GRANTED, AWARD_CONFIRMED, REJECTED_REPORT_AT_AUTHORITY, RETURN_DISPATCHED, SAME_REPORT_AT_PANEL_FOR_REVISION,</span>
+<span class="fc" id="L14">        DECISION_TO_AWARD_RECORDED, DECISION_TO_AWARD_SIGNED, DECISION_TO_REJECT_RECORDED, DECISION_TO_REJECT_SIGNED }</span>
+<span class="fc" id="L15">    public enum Verdict { SUPPORTED, OPEN, CONFLICT }</span>
+    public record Transition(String fromCode, String toCode, State input, State output) {
+<span class="fc" id="L17">        public Transition {</span>
+<span class="fc" id="L18">            Objects.requireNonNull(input); Objects.requireNonNull(output);</span>
+<span class="fc" id="L19">            bounded(fromCode); bounded(toCode);</span>
+<span class="fc" id="L20">        }</span>
+    }
+    public record Path(String actorQuote, String objectQuote, String recipientQuote, String conditionQuote,
+                       Boolean conditionHolds, boolean mandatoryWhenApplicable, List&lt;Transition&gt; steps) {
+<span class="fc" id="L24">        public Path {</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">            for (String field : List.of(actorQuote, objectQuote, recipientQuote, conditionQuote)) bounded(field);</span>
+<span class="fc" id="L26">            steps = List.copyOf(steps);</span>
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">            if (steps.size() &gt; 2) throw new IllegalArgumentException(&quot;Too many operational transitions&quot;);</span>
+<span class="fc" id="L28">        }</span>
+    }
+    public record Proposal(Path decision, Path revision, String rationale) {
+<span class="fc" id="L31">        public Proposal { Objects.requireNonNull(decision); Objects.requireNonNull(revision); rationale = explanation(rationale); }</span>
+    }
+    public record Finding(Verdict verdict, String rationale) {
+<span class="fc" id="L34">        public Finding { Objects.requireNonNull(verdict); rationale = explanation(rationale); }</span>
+    }
+    public record Review(Finding decision, Finding revision, String proposalId,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String protocol) {
+<span class="nc" id="L38">        public Review(Finding decision, Finding revision, String proposalId) { this(decision, revision, proposalId, null); }</span>
+<span class="fc" id="L39">        public Review {</span>
+<span class="fc" id="L40">            Objects.requireNonNull(decision); Objects.requireNonNull(revision);</span>
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">            if (protocol != null &amp;&amp; !DECISION_POLARITY_PROTOCOL.equals(protocol))</span>
+<span class="nc" id="L42">                throw new IllegalArgumentException(&quot;Unknown operational decision protocol&quot;);</span>
+<span class="fc" id="L43">        }</span>
+    }
+    /** The same source-local catalogue descriptions shown in both model exchanges. */
+    public record Participant(String id, String root, String name, String description) {
+<span class="fc" id="L47">        public Participant { Objects.requireNonNull(id); Objects.requireNonNull(root); Objects.requireNonNull(name); Objects.requireNonNull(description); }</span>
+        public static Participant from(RelationSearchModel.Node node) {
+<span class="fc" id="L49">            return new Participant(node.id(), node.root(), node.name(),</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">                    node.assessedSourceDescription() == null ? node.description() : node.assessedSourceDescription());</span>
+        }
+    }
+    public record Context(String sourceSha256, String authority, String report, String panel,
+                          SourceSpan submission, SourceSpan decision, SourceSpan revision) {
+<span class="fc" id="L55">        public Context {</span>
+<span class="pc bpc" id="L56" title="2 of 4 branches missed.">            if (sourceSha256 == null || !sourceSha256.matches(&quot;[a-f0-9]{64}&quot;)</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">                    || Set.of(authority, report, panel).size() != 3)</span>
+<span class="nc" id="L58">                throw new IllegalArgumentException(&quot;Invalid workflow scope&quot;);</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">            for (String code : List.of(authority, report, panel)) if (code.isBlank()) throw new IllegalArgumentException(&quot;Missing participant&quot;);</span>
+<span class="fc" id="L60">            Objects.requireNonNull(submission); Objects.requireNonNull(decision); Objects.requireNonNull(revision);</span>
+<span class="fc" id="L61">        }</span>
+<span class="fc" id="L62">        public boolean selected(Set&lt;String&gt; codes) { return codes.containsAll(List.of(authority, report, panel)); }</span>
+        public void requireSource(String original) {
+<span class="pc bpc" id="L64" title="2 of 4 branches missed.">            if (!sourceSha256.equals(StableIdentityHash.sha256(original)) || !submission.matches(original)</span>
+<span class="pc bpc" id="L65" title="2 of 4 branches missed.">                    || !decision.matches(original) || !revision.matches(original))</span>
+<span class="nc" id="L66">                throw new IllegalArgumentException(&quot;Operational design belongs to another source&quot;);</span>
+<span class="fc" id="L67">        }</span>
+    }
+
+    public static Context scope(String hash, ArchitectureFragmentMatch fragment) {
+<span class="fc bfc" id="L71" title="All 4 branches covered.">        if (!&quot;PROCUREMENT_AWARD&quot;.equals(fragment.id()) || fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED)</span>
+<span class="fc" id="L72">            return null;</span>
+<span class="fc" id="L73">        var nodes = List.of(&quot;award&quot;, &quot;report&quot;, &quot;evaluation&quot;).stream().map(role -&gt; fragment.candidates().stream()</span>
+<span class="fc" id="L74">                .filter(b -&gt; b.role().equals(role)).map(ArchitectureFragmentMatch.Binding::code).distinct().toList()).toList();</span>
+<span class="fc" id="L75">        var clauses = List.of(&quot;reportSubmission&quot;, &quot;documentedAward&quot;, &quot;returnForRevision&quot;).stream().map(id -&gt;</span>
+<span class="fc bfc" id="L76" title="All 4 branches covered.">                fragment.roles().stream().filter(role -&gt; role.id().equals(id) &amp;&amp; role.reviewRole() != null</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">                        &amp;&amp; role.finding() == ArchitectureFragmentMatch.Finding.PRESENT).map(ArchitectureFragmentMatch.Role::evidence).toList()).toList();</span>
+<span class="fc bfc" id="L78" title="All 8 branches covered.">        if (nodes.stream().anyMatch(values -&gt; values.size() != 1) || clauses.stream().anyMatch(values -&gt; values.size() != 1)</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                || nodes.stream().distinct().count() != 3) return null;</span>
+<span class="fc" id="L80">        return new Context(hash, nodes.get(0).getFirst(), nodes.get(1).getFirst(), nodes.get(2).getFirst(),</span>
+<span class="fc" id="L81">                clauses.get(0).getFirst(), clauses.get(1).getFirst(), clauses.get(2).getFirst());</span>
+    }
+
+<span class="fc" id="L84">    public ProcurementWorkflowDesign {</span>
+<span class="fc" id="L85">        Objects.requireNonNull(context); Objects.requireNonNull(proposal); Objects.requireNonNull(review);</span>
+<span class="fc" id="L86">        participants = List.copyOf(participants);</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (!participants.stream().map(Participant::id).toList().equals(List.of(context.authority(), context.report(), context.panel())))</span>
+<span class="nc" id="L88">            throw new IllegalArgumentException(&quot;Operational design requires its original catalogue participants&quot;);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (review.protocol() == null &amp;&amp; List.of(proposal.decision(), proposal.revision()).stream()</span>
+<span class="pc bpc" id="L90" title="5 of 6 branches missed.">                .flatMap(path -&gt; path.steps().stream()).anyMatch(step -&gt; !legacyState(step.input()) || !legacyState(step.output())))</span>
+<span class="nc" id="L91">            throw new IllegalArgumentException(&quot;Decision polarity was not reviewed by the legacy protocol&quot;);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (!proposalId(context, participants, proposal, review.protocol()).equals(review.proposalId()))</span>
+<span class="fc" id="L93">            throw new IllegalArgumentException(&quot;Independent review belongs to a different operational proposal&quot;);</span>
+<span class="fc" id="L94">    }</span>
+    public boolean matchesAssessedParticipants(List&lt;RelationSearchModel.SourceAssessment&gt; sources) {
+<span class="nc bnc" id="L96" title="All 2 branches missed.">        for (var participant : participants) {</span>
+<span class="nc" id="L97">            var sameId = sources.stream().filter(source -&gt; source.node().id().equals(participant.id())).toList();</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">            if (sameId.size() != 1) return false;</span>
+<span class="nc" id="L99">            var source = sameId.getFirst();</span>
+<span class="nc bnc" id="L100" title="All 6 branches missed.">            if (source.node().container() || !source.question().isBlank() || source.contributions().isEmpty()</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">                    || !participant.equals(Participant.from(source.node()))) return false;</span>
+<span class="nc" id="L102">        }</span>
+<span class="nc" id="L103">        return true;</span>
+    }
+
+    public static String proposalId(Context context, List&lt;Participant&gt; participants, Proposal proposal) {
+<span class="nc" id="L107">        return proposalId(context, participants, proposal, null);</span>
+    }
+
+    public static boolean legacyState(State state) {
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        return switch (state) {</span>
+<span class="fc" id="L112">            case DECISION_TO_AWARD_RECORDED, DECISION_TO_AWARD_SIGNED, DECISION_TO_REJECT_RECORDED, DECISION_TO_REJECT_SIGNED -&gt; false;</span>
+<span class="fc" id="L113">            default -&gt; true;</span>
+        };
+    }
+
+    public static String proposalId(Context context, List&lt;Participant&gt; participants, Proposal proposal, String protocol) {
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        var identity = new StringBuilder(protocol == null ? &quot;procurement-design-v1&quot; : protocol);</span>
+<span class="fc" id="L119">        fields(identity, context.sourceSha256(), context.authority(), context.report(), context.panel());</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        for (var span : List.of(context.submission(), context.decision(), context.revision()))</span>
+<span class="fc" id="L121">            fields(identity, span.start(), span.end(), span.exactText());</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        for (var participant : participants) fields(identity, participant.id(), participant.root(), participant.name(), participant.description());</span>
+<span class="fc" id="L123">        fields(identity, proposal.rationale());</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        for (var path : List.of(proposal.decision(), proposal.revision())) {</span>
+<span class="fc" id="L125">            fields(identity, path.actorQuote(), path.objectQuote(), path.recipientQuote(), path.conditionQuote(),</span>
+<span class="fc" id="L126">                    path.conditionHolds(), path.mandatoryWhenApplicable(), path.steps().size());</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">            for (var step : path.steps()) fields(identity, step.fromCode(), step.toCode(), step.input(), step.output());</span>
+<span class="fc" id="L128">        }</span>
+<span class="fc" id="L129">        return StableIdentityHash.sha256(identity.toString());</span>
+    }
+
+    private static void fields(StringBuilder identity, Object... fields) {
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        for (Object field : fields) {</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            if (field == null) identity.append(&quot;-1:&quot;);</span>
+            else {
+<span class="fc" id="L136">                String value = field.toString();</span>
+<span class="fc" id="L137">                identity.append(value.length()).append(':').append(value);</span>
+            }
+        }
+<span class="fc" id="L140">    }</span>
+
+    private static void bounded(String text) {
+<span class="pc bpc" id="L143" title="2 of 4 branches missed.">        if (text == null || text.length() &gt; 600) throw new IllegalArgumentException(&quot;Invalid operational evidence field&quot;);</span>
+<span class="fc" id="L144">    }</span>
+    private static String explanation(String text) {
+<span class="pc bpc" id="L146" title="3 of 6 branches missed.">        if (text == null || text.isBlank() || text.length() &gt; 1200) throw new IllegalArgumentException(&quot;Missing design rationale&quot;);</span>
+<span class="fc" id="L147">        return text;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
