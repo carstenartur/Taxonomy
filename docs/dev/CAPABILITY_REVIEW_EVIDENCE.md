@@ -76,6 +76,42 @@ creates no saved proposal and changes no branch. Omit `selectedServices`
 for the original full comparison. Empty, duplicate or unknown selections
 fail with HTTP 400. An absent, null or blank reference is MISSING.
 
+## Auswirkung zwischen Git-Ständen / Impact between checkpoints
+
+`GET /api/architecture/lifecycle/impact-comparison` compares a single requirement
+at two full commit IDs reachable from the selected branch. The optional query
+parameters `repositoryId`, `workspaceScopeKey` and `branch` must match the
+authenticated context. A different branch cannot be selected through a query.
+Use the architecture requirement ID from the lifecycle response, which may
+differ from the business key. Use the same authenticated session for both calls.
+
+```sh
+# Set BASE, COOKIE_JAR, BEFORE, AFTER and REQUIREMENT_ID for the selected workspace.
+curl --fail-with-body --silent --show-error --cookie "$COOKIE_JAR" --get \
+  "$BASE/api/architecture/lifecycle/impact-comparison" \
+  --data-urlencode "before=$BEFORE" --data-urlencode "after=$AFTER" \
+  --data-urlencode "requirementId=$REQUIREMENT_ID"
+```
+
+Der Vergleich liest zwei gespeicherte Stände desselben Branches. Die Parameter
+`before` und `after` sind vollständige Git-IDs. Bei `requirementId` die ID der
+Anforderung im Architekturmodell einsetzen. Eine Anforderung darf in einem
+der Stände fehlen. Fehlt sie in beiden, liefert die API HTTP 404.
+
+Im Testfall REQ-006 benötigt der Notfallchat bei einem 72-stündigen Ausfall
+der primären Anmeldung eine getrennte Identität. Der zweite Stand entfernt
+die geprüfte Beziehung `chat USES emergencyIdentity`. Der Status wechselt von
+`COMPLETE` zu `REVIEW_REQUIRED`. Eine unabhängige Änderung am Dashboard
+gehört nicht zum Ergebnis. Die Entscheidung für REQ-007 bleibt gültig.
+
+`recordedDependencies` names reviewed inputs. `changedDependencies` reports
+which of those inputs are stale. `paths.candidates` lists possible paths,
+including unreviewed ones. `modelChanges` contains the semantic before/after
+diff of the related elements, mappings and relationships from either side.
+A truncated path search can omit additional changes. The response may contain
+model text and should be handled like the source model. This read-only
+comparison does not select, transfer or apply changes across branches.
+
 ## Targeted checks / Gezielte Tests
 
 ```sh

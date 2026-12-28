@@ -29,6 +29,11 @@ public final class RequirementImpactPaths {
     private record Edge(String key, String next, boolean unaccepted) {}
 
     public static Result discover(Map<String, BlockAst> blocks) {
+        return discover(blocks, null);
+    }
+
+    /** Apply the candidate limit to this requirement alone for a focused history comparison. */
+    public static Result discover(Map<String, BlockAst> blocks, String requirementId) {
         var uses = new TreeMap<String, List<Edge>>();
         var providers = new TreeMap<String, List<Edge>>();
         var sorted = new TreeMap<>(blocks);
@@ -50,6 +55,7 @@ public final class RequirementImpactPaths {
             if (!"mapping".equals(mapping.getKind())) continue;
             var owner = RequirementRealization.mappingEvidenceOwner(mapping);
             if (owner.isEmpty() || !blocks.containsKey("requirement:" + owner.get())) continue;
+            if (requirementId != null && !requirementId.equals(owner.get())) continue;
             String target = mapping.getHeaderTokens().getLast();
             if (!blocks.containsKey("element:" + target)) continue;
             var key = entry.getKey();

@@ -128,6 +128,56 @@ public class ArchitectureLifecycleService {
                 RequirementImpactPaths.discover(blocks));
     }
 
+    public record ImpactStand(String commit, boolean present, int version, String contentHash,
+                              RequirementRealization.State state, List<String> recordedDependencies,
+                              List<String> changedDependencies, RequirementImpactPaths.Result paths) {}
+
+    public record ImpactComparison(String requirementId, ImpactStand before, ImpactStand after,
+                                   List<ArchitectureSemanticPatch.BlockChange> modelChanges) {}
+
+    /** Compare two immutable versions in the selected branch without overlaying live portfolio data. */
+    public ImpactComparison compareImpact(RepositoryContext context, String before, String after,
+                                          String requirementId) throws IOException {
+        if (before == null || !before.matches("[0-9a-f]{40}") || after == null || !after.matches("[0-9a-f]{40}")
+                || requirementId == null || requirementId.isBlank()) {
+            throw new IllegalArgumentException("Two full commit IDs and a requirement ID are required");
+        }
+        authorize(context, false);
+        String original = editor.read(context, before).dsl();
+        String revised = editor.read(context, after).dsl();
+        var relevant = new HashSet<String>();
+        var left = impactStand(before, original, requirementId, relevant);
+        var right = impactStand(after, revised, requirementId, relevant);
+        if (!left.present() && !right.present()) throw problem("NOT_FOUND", "Unknown requirement at both checkpoints");
+        var changes = ArchitectureSemanticPatch.between(original, revised).stream()
+                .filter(change -> relevant.contains(change.id())).toList();
+        return new ImpactComparison(requirementId, left, right, changes);
+    }
+
+    private static ImpactStand impactStand(String commit, String source, String requirementId, Set<String> relevant) {
+        var blocks = ArchitectureSemanticPatch.index(source);
+        var row = blocks.get("requirement:" + requirementId);
+        if (row == null) return new ImpactStand(commit, false, 0, null, null, List.of(), List.of(),
+                new RequirementImpactPaths.Result(List.of(), false));
+
+        var assessment = RequirementRealization.evaluate(blocks, requirementId);
+        var recorded = assessment.reviewed() == null ? List.<String>of()
+                : assessment.reviewed().dependencies().stream().map(RequirementRealization.Dependency::id).toList();
+        var paths = RequirementImpactPaths.discover(blocks, requirementId);
+        var ids = new HashSet<>(recorded);
+        for (var candidate : paths.candidates()) ids.addAll(candidate.dependencyIds());
+        for (String id : ids) {
+            var block = blocks.get(id);
+            if (block == null || !Set.of("mapping", "relation", "element").contains(block.getKind())) continue;
+            relevant.add(id);
+            var tokens = block.getHeaderTokens();
+            if ("relation".equals(block.getKind())) relevant.add("element:" + tokens.getFirst());
+            if (!"element".equals(block.getKind())) relevant.add("element:" + tokens.getLast());
+        }
+        return new ImpactStand(commit, true, number(row.property("x-version")), row.property("x-content-hash"),
+                assessment.state(), recorded, assessment.changedDependencies(), paths);
+    }
+
     public record RequirementPin(Long projectId, Long requirementId, Long expectedVersionId,
                                  String expectedContentHash, String evidenceQuote) {
         public RequirementPin {

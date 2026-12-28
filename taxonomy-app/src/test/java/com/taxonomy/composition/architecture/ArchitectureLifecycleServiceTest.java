@@ -1,5 +1,6 @@
 package com.taxonomy.composition.architecture;
 
+import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
 import com.taxonomy.dsl.requirements.RequirementRealization;
 import com.taxonomy.editor.ArchitectureCheckpointWriter;
 import com.taxonomy.editor.ArchitectureCommandPort.Context;
@@ -216,6 +217,86 @@ class ArchitectureLifecycleServiceTest extends LifecycleTestSupport {
         assertThat(stale.state()).isEqualTo(RequirementRealization.State.REVIEW_REQUIRED);
         assertThat(stale.changedDependencies()).containsExactly("element:exporter");
         assertThat(stale.reviewed()).isEqualTo(reviewed.reviewed());
+    }
+
+    @Test
+    void comparesTwoReachableOutageCheckpointsWithoutRewritingHistory() throws Exception {
+        var context = workspace("outage");
+        String initial = git.resolveRepository(context).getHeadCommit("draft");
+        var saved = create(context, null, "OUTAGE", "REQ-006",
+                "Exchange emergency messages during a 72-hour outage of primary identity.");
+        var other = create(context, saved.projectId(), null, "REQ-007", "Retain the audit export.");
+        decide(context, other.projectId(), other.requirementId(), null, "COMPLETE", List.of("element:exporter"));
+        var requirement = requirement(lifecycle.overview(context, null, null), "OUTAGE", "REQ-006");
+        String source = editor.read(context, null).dsl() + """
+
+                element chat type Component {
+                  title: "Emergency chat";
+                }
+                element emergencyIdentity type Component {
+                  title: "Local identity";
+                }
+                mapping %s -> recorder {
+                  source: "review";
+                }
+                relation chat SUPPORTS recorder {
+                  status: accepted;
+                }
+                relation chat USES emergencyIdentity {
+                  status: accepted;
+                }
+                """.formatted(requirement.id());
+        String link = "relation:chat USES emergencyIdentity";
+        var selection = List.of("mapping:" + requirement.id() + " -> recorder", "relation:chat SUPPORTS recorder", link);
+        var evidence = ArchitectureLifecycleService.expandDependencies(source, requirement.id(), selection);
+        var review = new RequirementRealization.Review(requirement.version(), requirement.contentHash(), "COMPLETE",
+                "OUTAGE", "alice", java.time.Instant.EPOCH, "Reviewed emergency login path", evidence);
+        String reviewed = RequirementRealization.record(source, requirement.id(), review);
+        var repository = git.resolveRepository(context);
+        String before = repository.commitDsl("draft", reviewed, "alice", "Review emergency login");
+        String removed = ArchitectureSemanticPatch.replace(reviewed, ArchitectureSemanticPatch.index(reviewed).get(link), null);
+        String after = repository.commitDsl("draft", removed.replace("Dashboard", "Separate dashboard"),
+                "alice", "Remove emergency login and rename unrelated dashboard");
+
+        var introduced = lifecycle.compareImpact(context, initial, before, requirement.id());
+        assertThat(introduced.before().present()).isFalse();
+        assertThat(introduced.after().present()).isTrue();
+        var result = lifecycle.compareImpact(context, before, after, requirement.id());
+        assertThat(result.before().state()).isEqualTo(RequirementRealization.State.COMPLETE);
+        assertThat(result.before().paths().candidates()).anyMatch(path -> path.dependencyIds().equals(selection));
+        assertThat(result.after().paths().candidates()).noneMatch(path -> path.elementId().equals("emergencyIdentity"));
+        assertThat(result.after().state()).isEqualTo(RequirementRealization.State.REVIEW_REQUIRED);
+        assertThat(result.after().changedDependencies()).containsExactly(link);
+        assertThat(result.modelChanges()).singleElement().satisfies(change -> {
+            assertThat(change.id()).isEqualTo(link);
+            assertThat(change.before()).contains("chat USES emergencyIdentity");
+            assertThat(change.after()).isNull();
+        });
+        assertThat(lifecycle.compareImpact(context, before, after, requirement.id())).isEqualTo(result);
+        var retained = requirement(lifecycle.overview(context, after, null), "OUTAGE", "REQ-007");
+        assertThat(retained.realization().state()).isEqualTo(RequirementRealization.State.COMPLETE);
+        assertThat(lifecycle.compareImpact(context, before, after, retained.id()).modelChanges()).isEmpty();
+
+        var resolver = mock(WorkspaceResolver.class);
+        when(resolver.resolveCurrentRepositoryContextForRead()).thenReturn(context);
+        var mvc = standaloneSetup(new ArchitectureLifecycleController(lifecycle, new LifecycleHttpContext(resolver)))
+                .setControllerAdvice(new ArchitectureLifecycleExceptionHandler()).build();
+        String url = "/api/architecture/lifecycle/impact-comparison";
+        mvc.perform(get(url).param("before", before).param("after", after).param("requirementId", requirement.id()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.before.commit").value(before))
+                .andExpect(jsonPath("$.after.commit").value(after))
+                .andExpect(jsonPath("$.after.state").value("REVIEW_REQUIRED"));
+        mvc.perform(get(url).param("before", before).param("after", "0".repeat(40)).param("requirementId", requirement.id()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(url).param("before", before).param("after", after).param("requirementId", "unknown"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(url).param("before", "HEAD").param("after", after).param("requirementId", requirement.id()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(url).param("before", before).param("after", after).param("requirementId", requirement.id())
+                .param("branch", "other")).andExpect(status().isNotFound());
+        assertThat(repository.getHeadCommit("draft")).isEqualTo(after);
+        assertThat(editor.read(context, before).dsl()).isEqualTo(reviewed);
     }
 
     @Test

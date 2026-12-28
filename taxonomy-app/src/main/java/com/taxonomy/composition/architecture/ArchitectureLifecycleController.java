@@ -20,6 +20,19 @@ public class ArchitectureLifecycleController {
         if(!LifecycleHttpContext.mayEdit()) result=result.readOnly();
         return LifecycleHttpContext.response(result.context()).header("X-Taxonomy-Source",result.source()).body(result);
     }
+    @GetMapping("/impact-comparison")
+    @Operation(summary="Compare one requirement's evidence and candidate impact paths between Git checkpoints",
+            description="Both commits must be reachable from the selected branch. Returns changed related model blocks only. "
+                    + "A truncated path result is incomplete. Does not publish or edit the workspace.")
+    public ResponseEntity<ImpactComparison> compareImpact(@RequestParam String before, @RequestParam String after,
+            @RequestParam String requirementId, @RequestParam(required=false) String repositoryId,
+            @RequestParam(required=false) String workspaceScopeKey, @RequestParam(required=false) String branch)
+            throws IOException {
+        var context = contexts.resolveForRead(repositoryId, workspaceScopeKey, branch);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.compareImpact(context, before, after, requirementId));
+    }
+
     @PostMapping("/brief/requirements/preview")
     @Operation(summary="Preview the complete set of version-bound requirements for the architecture brief",
             description="Checks each requirement and its exact supporting excerpt in the current portfolio scope and returns the proposed change.")
