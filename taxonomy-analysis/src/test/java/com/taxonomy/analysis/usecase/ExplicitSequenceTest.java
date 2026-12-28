@@ -52,10 +52,42 @@ class ExplicitSequenceTest {
         assertThat(draft.status()).isEqualTo(FunctionalDesign.Status.PARTIAL);
     }
 
+    @Test
+    void preserveAnIndependentlyGroundedModelTransferAlongsideExplicitOrder() {
+        String text = "Team A must send the form.\nThen: Team B must receive the form.";
+        var result = FunctionalDesignAnalysis.propose(text, Locale.ENGLISH, null, prompt -> """
+                {"steps":[
+                 {"id":"S3","passage":1,"actor":"Team A","action":"send the form","role":"","kind":"FUNCTION",
+                  "object":"the form","inputState":"","outputState":"sent","condition":""},
+                 {"id":"S4","passage":2,"actor":"Team B","action":"receive the form","role":"","kind":"FUNCTION",
+                  "object":"the form","inputState":"sent","outputState":"","condition":""}],
+                 "transfers":[{"firstPassage":1,"passage":2,"fromStep":"S3","toStep":"S4",
+                  "state":"sent","object":"the form","reference":""}],"gaps":[]}
+                """);
+        assertThat(result.steps()).extracting(Step::id).containsExactly("S1","S2","S3","S4");
+        assertThat(result.steps().get(1).follows()).isEqualTo("S1");
+        assertThat(result.transfers()).singleElement().satisfies(t -> {
+            assertThat(t.fromStep()).isEqualTo("S3");
+            assertThat(t.toStep()).isEqualTo("S4");
+        });
+    }
+
+    @Test
+    void aNewParagraphBreaksTheSequenceAndUnusedStepsDoNotConsumeIds() {
+        String text = "A must read the form.\n\nThen: B must file the form.";
+        assertThat(FunctionalDesignAnalysis.preview(text, AnalysisLanguage.ENGLISH, List.of())).isNull();
+        var calls = new ArrayList<String>();
+        FunctionalDesignAnalysis.propose(text, Locale.ENGLISH, null, p -> { calls.add(p); return ""; });
+        assertThat(calls).singleElement().satisfies(p -> assertThat(p).contains("\"nextStepId\":\"S1\""));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"The agent must not read the file.", "The agent must log and accept the file.",
             "The agent must wait if blocked.", "A note. The agent must sign.", "The proposal must describe the file.",
-            "Die Stelle muss keine Daten liefern.", "Der Rat muss nur bei Bedarf antworten.", "No instruction here."})
+            "Die Stelle muss keine Daten liefern.", "Der Rat muss nur bei Bedarf antworten.", "No instruction here.",
+            "Danach: Der Rat muss bei Bedarf nachfragen.", "Then: The form must be filed.",
+            "Next: In case of failure the system must stop.", "Then: Staff must intervene as needed.",
+            "Danach: Im Fall einer Störung muss die Leitung entscheiden.", "Danach: Niemand muss unterschreiben.", "Danach: Der Bescheid muss versendet werden."})
     void neverBridgeUncontrolledTextOrInferTransfers(String interruption) {
         String text = "Team A must check the case.\nThen: Team B must log the case.\n" + interruption
                 + "\nNext: Team C must seal the record.\nThen: Team D must archive the record.";

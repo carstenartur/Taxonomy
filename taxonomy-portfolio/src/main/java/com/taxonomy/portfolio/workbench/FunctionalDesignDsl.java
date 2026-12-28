@@ -49,6 +49,7 @@ final class FunctionalDesignDsl {
             String id = prefix + step.id();
             var fields = sourceFields(step.source());
             fields.put("x-step-id", step.id());
+            if (step.follows() != null) fields.put("x-follows-step", step.follows());
             if (step.derivation() != null) fields.put("x-proposal-origin", step.derivation().key());
             fields.put("x-kind", step.kind().name());
             fields.put("x-actor", step.actor());

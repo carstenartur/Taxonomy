@@ -464,13 +464,14 @@ public class FunctionalDesignAnalysis {
         /** Only adjacent, explicitly linked obligations seed a sequence. Leave their review open. */
         void seedSequences() {
             if (original.indexOf('\n') < 0 || original.indexOf(':') < 0) return;
-            var occupied = new HashSet<SourceSpan>();
-            steps.values().forEach(step -> occupied.add(step.source()));
+            // A fragment may decompose one line into many functions. A literal successor
+            // follows the stated obligation, never an arbitrary fragment substep.
             Step previous = null;
+            int candidate = nextId;
             for (var span : spans) {
                 if (steps.size() >= MAX_STEPS) break;
-                if (occupied.contains(span)) { previous = null; continue; }
-                var step = Step.explicit(nextId(), original, span, previous);
+                while (steps.containsKey("S" + candidate)) candidate++;
+                var step = Step.explicit("S" + candidate, original, span, previous);
                 if (step == null || documentationOnly(step) || !preservesPolarity(step)) {
                     previous = null;
                     continue;
@@ -482,7 +483,7 @@ public class FunctionalDesignAnalysis {
                     steps.put(step.id(), step);
                 }
                 previous = step;
-                nextId++;
+                candidate++;
             }
         }
 
@@ -588,8 +589,13 @@ public class FunctionalDesignAnalysis {
                                 "Die Höchstzahl an Schritten ist erreicht. Bitte weitere Textstellen getrennt prüfen."));
                         continue;
                     }
-                    if (steps.values().stream().anyMatch(existing -> existing.explicit() && existing.source().equals(step.source())
-                            && existing.kind() == step.kind() && existing.action().equalsIgnoreCase(step.action())))
+                    // An explicit step states only actor and action. Preserve separate model evidence
+                    // for a grounded object, state transition or condition and its independently validated transfers.
+                    if (step.object().isBlank() && step.inputState().isBlank() && step.outputState().isBlank()
+                            && step.condition().isBlank() && steps.values().stream().anyMatch(existing -> existing.explicit()
+                            && existing.source().equals(step.source()) && existing.kind() == step.kind()
+                            && existing.actor().equals(step.actor()) && existing.role().equals(step.role())
+                            && existing.action().equalsIgnoreCase(step.action())))
                         throw new IllegalArgumentException("Repeated explicit step");
                     if (steps.values().stream().anyMatch(existing -> existing.derivation() != null && existing.derivation().origin() == Origin.FRAGMENT
                             && existing.source().equals(step.source()) && existing.kind() == step.kind()

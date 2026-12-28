@@ -126,14 +126,17 @@ final class VisioFunctionalPages {
         if (step.object().isBlank() && step.kind() == RequirementDuty.Kind.FUNCTION)
             lines.add(de ? "Gegenstand offen" : "Object unspecified");
         else add(lines, de ? "Gegenstand" : "Object", step.object());
+        if (step.follows() != null) add(lines, de ? "Folgt auf Schritt" : "Follows step", step.follows());
         add(lines, de ? "Bedingung" : "Condition", step.condition());
         add(lines, de ? "Eingang" : "Input", step.inputState());
         add(lines, de ? "Ergebnis" : "Output", step.outputState());
         add(lines, de ? "Herkunft" : "Origin", FunctionalDesignSections.origin(step.derivation(), de));
-        stepLinks.put(step.id(), card("STEP", lines, step.source(), Map.of(
+        var fields = new java.util.LinkedHashMap<>(Map.of(
                 "stepId", step.id(), "dutyKind", step.kind().name(), "actor", step.actor(),
                 "role", step.role(), "action", step.action(), "object", step.object(),
-                "inputState", step.inputState(), "outputState", step.outputState(), "condition", step.condition())));
+                "inputState", step.inputState(), "outputState", step.outputState(), "condition", step.condition()));
+        if (step.follows() != null) fields.put("follows", step.follows());
+        stepLinks.put(step.id(), card("STEP", lines, step.source(), fields));
     }
 
     private void transfer(FunctionalDesign.Transfer transfer) {

@@ -67,6 +67,8 @@
                 'analysis.preview.fragments.' + origin.fragment), origin.version) : t('origin.' + origin.origin);
         }
         function stepLabel(step) {
+            if (step.derivation?.origin === 'EXPLICIT')
+                return [step.id, step.actor, step.role, step.action].filter(Boolean).join(' · ');
             return [step.role || step.actor, step.action].filter(Boolean).join(' · ');
         }
         function showStep(id, focus) {

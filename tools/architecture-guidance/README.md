@@ -188,11 +188,12 @@ Danach: Das Amt (Prüfung) muss die Angaben prüfen.
 
 Dafür in der Vorschau die Prüfung wiederverwendbarer Bausteine aktivieren.
 Die Schritte sind auch ohne passenden Baustein möglich. Ein Punkt mitten in
-der Zeile, mehrere Pflichten, eine Verneinung oder eine erkannte Bedingung
-unterbrechen die Kette. Die fachliche Prüfung der Textstellen bleibt offen.
+der Zeile, mehrere Pflichten, eine Leerzeile, ein erkanntes Passiv, eine Verneinung
+oder eine erkannte Bedingung unterbrechen die Kette. Die fachliche Prüfung der Textstellen bleibt offen.
 In der gespeicherten Ansicht führen die Schaltflächen zum Vorgänger, Nachfolger
 und Wortlaut. In der Inventartabelle bezeichnet `from_step` bei `functional_step`
-den genannten Vorgänger. Eine Objektübergabe hat weiterhin eine eigene Zeile
+den genannten Vorgänger. Die editierbare TaxDSL speichert ihn in `x-follows-step`.
+Eine Objektübergabe hat weiterhin eine eigene Zeile
 `functional_transfer`.
 
 Fachprüfung und freie Formulierungen behandelt das [SAR-Drehbuch](../../docs/testing/search-and-rescue/README.md).

@@ -178,8 +178,10 @@ class SearchAndRescueBenchmarkIT {
             if (live()) {
                 functional.complete(command, result);
                 var draft = result.getFunctionalDesign();
-                diagnostics.put("generatedSteps", draft.steps().size());
-                diagnostics.put("generatedTransfers", draft.transfers().size());
+                diagnostics.put("stepsAfterCompletion", draft.steps().size());
+                diagnostics.put("modelSteps", draft.steps().stream().filter(s -> s.derivation() != null
+                        && "MODEL".equals(s.derivation().key())).count());
+                diagnostics.put("transfersAfterCompletion", draft.transfers().size());
                 diagnostics.put("openQuestions", draft.gaps().size());
                 diagnostics.put("unassessedBeforeRetention", draft.unassessedSources().size());
             }
@@ -236,6 +238,7 @@ class SearchAndRescueBenchmarkIT {
         sample.put("exportGraph", exported);
         sample.put("exportMatches", graph.equals(exported));
         Files.write(out.resolve("result.json"), JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(sample), CREATE_NEW);
+        assertThat(exported).as("The reopened inventory must preserve the proposed graph").isEqualTo(graph);
     }
 
     private JsonNode preview(String original, Path out) throws Exception {

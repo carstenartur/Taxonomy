@@ -139,7 +139,10 @@
                 const label = [step.actor, step.role, step.action, step.object, step.condition].filter(Boolean).join(' · ');
                 const item = itemWithSource(label, step.source);
                 const prior = step.follows && design.steps.find(other => other.id === step.follows);
-                if (prior) item.append(element('div', t('fragments.follows', prior.action), 'text-body-secondary'));
+                if (prior) {
+                    const previous = [prior.id, prior.actor, prior.role, prior.action].filter(Boolean).join(' · ');
+                    item.append(element('div', t('fragments.follows', previous), 'text-body-secondary'));
+                }
                 for (const edge of design.transfers.filter(link => link.fromStep === step.id)) {
                     const next = design.steps.find(target => target.id === edge.toStep);
                     if (next) item.append(element('div', edge.state + ' → ' + next.action, 'text-body-secondary'));
@@ -151,7 +154,8 @@
         }
 
         function renderFragments(matches, nodes, submittedText, hasLocalBlocks) {
-            region.append(element('h2', t('fragments.heading'), 'h6'));
+            const textOnly = !matches?.length && !model.organizationBlocks?.length && model.functionalPreview?.steps?.length;
+            region.append(element('h2', t(textOnly ? 'fragments.sequenceTitle' : 'fragments.heading'), 'h6'));
             if (!matches?.length) {
                 if (!hasLocalBlocks) region.append(element('p', t('fragments.empty'), 'small'));
                 return;

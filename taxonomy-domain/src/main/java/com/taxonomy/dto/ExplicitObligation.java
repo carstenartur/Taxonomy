@@ -10,7 +10,11 @@ record ExplicitObligation(String actor, String role, String action, boolean link
     private static final Pattern EXCLUDED = Pattern.compile(
             "(?iuU)\\b(?:no|not|never|unless|if|when|while|provided|until|without|only|except|before|after"
             + "|nicht|nie|niemals|ohne|kein\\w*|falls|wenn|sofern|solange|sobald|nur|außer|bevor|nachdem"
+            + "|bei|soweit|vorausgesetzt|niemand|nichts|werden|worden|sein|nobody|nothing|neither|be|been"
             + "|oder|or|and|und|nor|weder|noch|but|aber|otherwise|sonst|darf|dürfen|may|should|soll|sollen)\\b");
+    private static final Pattern CONDITION = Pattern.compile(
+            "(?iuU)\\b(?:im\\h++falle?|im\\h++(?:notfall|ausfall|fehlerfall|bedarfsfall)|unter\\h++der\\h++bedingung|in\\h++case"
+            + "|as\\h++(?:needed|required)|on\\h++request|in\\h++the\\h++event)\\b");
     private static final Pattern WORDS = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} \\t-]*+");
 
     static ExplicitObligation parse(String text) {
@@ -19,7 +23,7 @@ record ExplicitObligation(String actor, String role, String action, boolean link
         boolean linked = prefix.find();
         String line = text.substring(linked ? prefix.end() : 0, text.endsWith(".") ? text.length() - 1 : text.length());
         var modal = MODAL.matcher(line);
-        if (!modal.find() || EXCLUDED.matcher(line).find()) return null;
+        if (!modal.find() || EXCLUDED.matcher(line).find() || CONDITION.matcher(line).find()) return null;
         int left = modal.start(), right = modal.end();
         if (left == 0 || right == line.length() || !Character.isWhitespace(line.charAt(left - 1))
                 || !Character.isWhitespace(line.charAt(right)) || modal.find()) return null;
@@ -49,6 +53,6 @@ record ExplicitObligation(String actor, String role, String action, boolean link
     static boolean adjacent(String original, SourceSpan from, SourceSpan to) {
         if (from.end() >= to.start()) return false;
         String separator = original.substring(from.end(), to.start());
-        return separator.isBlank() && separator.indexOf('\n') >= 0;
+        return separator.isBlank() && separator.indexOf('\n') >= 0 && separator.indexOf('\n') == separator.lastIndexOf('\n');
     }
 }
