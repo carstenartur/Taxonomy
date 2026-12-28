@@ -15,8 +15,13 @@ public final class CapabilityMigration {
     public record Assignment(String organisation, String capability, String service,
                              String owner, String reference, Set<String> prerequisites) {
         public Assignment {
-            if (organisation.isBlank() || capability.isBlank() || service.isBlank()) {
+            if (organisation == null || organisation.isBlank() || capability == null || capability.isBlank()
+                    || service == null || service.isBlank()) {
                 throw new IllegalArgumentException("Missing identity");
+            }
+            reference = reference == null ? "" : reference;
+            if (prerequisites == null || prerequisites.stream().anyMatch(id -> id == null || id.isBlank())) {
+                throw new IllegalArgumentException("Expected prerequisite service IDs");
             }
             prerequisites = Set.copyOf(prerequisites);
         }
@@ -37,14 +42,25 @@ public final class CapabilityMigration {
     public record ReferenceCheck(String variant, String organisation, String capability, String service,
                                  String reference, ReferenceStatus status, String catalogueName, String catalogueVersion) {}
 
+    /** Unselected prerequisites remain visible but are never added to the requested steps. */
+    public record Selection(List<String> requested, List<String> directPrerequisites,
+                            List<String> indirectPrerequisites, List<String> missingSelections,
+                            boolean dependencyComplete) {}
+
     public record Comparison(Map<String, List<Assignment>> current, Map<String, List<Assignment>> target,
-                             List<String> migrationOrder, List<String> findings, List<ReferenceCheck> references) {}
+                             List<String> migrationOrder, List<String> findings, List<ReferenceCheck> references,
+                             Selection selection) {}
 
     public static Comparison compare(Collection<Assignment> current, Collection<Assignment> target) {
         return compare(current, target, null);
     }
 
     public static Comparison compare(Collection<Assignment> current, Collection<Assignment> target, Catalogue catalogue) {
+        return compare(current, target, catalogue, null);
+    }
+
+    public static Comparison compare(Collection<Assignment> current, Collection<Assignment> target,
+                                     Catalogue catalogue, List<String> selectedServices) {
         var checks = new ArrayList<ReferenceCheck>();
         var findings = new ArrayList<String>();
         var before = group(current, "Current", findings, checks, catalogue);
@@ -66,6 +82,9 @@ public final class CapabilityMigration {
                 throw new IllegalArgumentException("Unknown prerequisite for " + entry.getKey());
             }
         }
+        // Keep the original edges for selection review while the topological sort consumes pending.
+        var dependencies = new TreeMap<String, Set<String>>();
+        pending.forEach((service, required) -> dependencies.put(service, Set.copyOf(required)));
         var order = new ArrayList<String>();
         while (!pending.isEmpty()) {
             String ready = pending.entrySet().stream().filter(e -> e.getValue().isEmpty())
@@ -75,7 +94,33 @@ public final class CapabilityMigration {
             pending.remove(ready);
             pending.values().forEach(deps -> deps.remove(ready));
         }
-        return new Comparison(before, after, List.copyOf(order), List.copyOf(findings), List.copyOf(checks));
+        var selection = selectedServices == null ? null : reviewSelection(selectedServices, order, dependencies);
+        return new Comparison(before, after, List.copyOf(order), List.copyOf(findings), List.copyOf(checks), selection);
+    }
+
+    private static Selection reviewSelection(List<String> selected, List<String> order,
+                                              Map<String, Set<String>> dependencies) {
+        if (selected.isEmpty() || selected.size() > order.size()) {
+            throw new IllegalArgumentException("Select distinct target services");
+        }
+        var requested = new TreeSet<String>();
+        var direct = new TreeSet<String>();
+        for (String id : selected) {
+            if (id == null || !dependencies.containsKey(id) || !requested.add(id)) {
+                throw new IllegalArgumentException("Unknown or duplicate migration step");
+            }
+            direct.addAll(dependencies.get(id));
+        }
+        // Every prerequisite precedes its consumer. One reverse pass reaches the full closure.
+        var required = new TreeSet<>(direct);
+        for (String id : order.reversed()) {
+            if (required.contains(id)) required.addAll(dependencies.get(id));
+        }
+        var missing = order.stream().filter(required::contains).filter(id -> !requested.contains(id)).toList();
+        return new Selection(order.stream().filter(requested::contains).toList(),
+                order.stream().filter(direct::contains).toList(),
+                order.stream().filter(required::contains).filter(id -> !direct.contains(id)).toList(),
+                missing, missing.isEmpty());
     }
 
     private static Map<String, List<Assignment>> group(Collection<Assignment> rows, String variant,

@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class CapabilityComparisonTest {
     @Test void separatesMissingUncheckedAndUnknownReferencesFromCatalogueMatches() {
@@ -49,5 +51,41 @@ class CapabilityComparisonTest {
         assertEquals(List.of("Inbox"), report.migrationOrder());
         var invalid = new Assignment("Org", "Mail", "Inbox", "IT", "", Set.of("Login"));
         assertThrows(ResponseStatusException.class, () -> controller.compare(new Variants(rows, List.of(invalid))));
+    }
+
+    @Test void reviewKeepsUnselectedPrerequisitesSeparateAndDoesNotIncludeUnrelatedServices() {
+        var controller = new CapabilityComparisonController();
+        var identity = new Assignment("A", "Identity", "W-AUTH", "IT", null, Set.of());
+        var chat = new Assignment("A", "Communication", "W-CHAT", "IT", "DA-1", Set.of("W-AUTH"));
+        var send = new Assignment("B", "Delivery", "Send", "IT", "DA-2", Set.of("W-CHAT"));
+        var other = new Assignment("C", "Files", "Files", "IT", "DA-3", Set.of());
+        var rows = List.of(identity, chat, send, other);
+        var comparison = controller.compare(new Variants(List.of(), rows, null, List.of("Send")));
+        assertEquals(ReferenceStatus.MISSING, comparison.references().getFirst().status());
+        var partial = comparison.selection();
+        assertEquals(List.of("Send"), partial.requested());
+        assertEquals(List.of("W-CHAT"), partial.directPrerequisites());
+        assertEquals(List.of("W-AUTH"), partial.indirectPrerequisites());
+        assertEquals(List.of("W-AUTH", "W-CHAT"), partial.missingSelections());
+        assertFalse(partial.dependencyComplete());
+        var replay = controller.compare(new Variants(List.of(), rows.reversed(), null, List.of("Send")));
+        assertEquals(partial, replay.selection());
+        var complete = controller.compare(new Variants(List.of(), rows, null, List.of("Send", "W-CHAT", "W-AUTH")));
+        assertEquals(List.of("W-AUTH", "W-CHAT", "Send"), complete.selection().requested());
+        assertEquals(List.of(), complete.selection().missingSelections());
+        assertTrue(complete.selection().dependencyComplete());
+    }
+
+    @Test void sharedServicesRequireAllOrganisationsPrerequisitesAndRejectInvalidSelections() {
+        var controller = new CapabilityComparisonController();
+        var rows = List.of(new Assignment("A", "Chat", "Room", "IT", "", Set.of("Login")),
+                new Assignment("B", "Chat", "Room", "IT", "", Set.of("Backup")),
+                new Assignment("A", "Identity", "Login", "IT", "", Set.of()),
+                new Assignment("B", "Identity", "Backup", "IT", "", Set.of()));
+        var selection = controller.compare(new Variants(rows, rows, null, List.of("Room", "Login"))).selection();
+        assertEquals(List.of("Backup"), selection.missingSelections());
+        for (var invalid : List.of(List.<String>of(), List.of("Unknown"), List.of("Room", "Room"))) {
+            assertThrows(ResponseStatusException.class, () -> controller.compare(new Variants(rows, rows, null, invalid)));
+        }
     }
 }

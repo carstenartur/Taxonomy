@@ -44,6 +44,38 @@ Unselected alternatives do not replace reviewed evidence. This is a bounded
 policy, not arbitrary graph closure. If `truncated` is true the list is
 incomplete (at most 2,000 candidates). An empty list cannot prove independence.
 
+## Teilauswahl prüfen / Review selected services
+
+```json
+{
+  "current": [],
+  "target": [
+    {"organisation":"A","capability":"Identity","service":"W-AUTH","owner":"IT","reference":"","prerequisites":[]},
+    {"organisation":"A","capability":"Chat","service":"W-CHAT","owner":"IT","reference":"","prerequisites":["W-AUTH"]},
+    {"organisation":"B","capability":"Delivery","service":"Send","owner":"IT","reference":"","prerequisites":["W-CHAT"]}
+  ],
+  "selectedServices": ["Send"]
+}
+```
+
+Diesen synthetischen Auftrag an denselben Vergleichsendpunkt senden.
+Unter `selection` steht nur Send in `requested`. W-CHAT ist direkt,
+W-AUTH indirekt erforderlich. `missingSelections` enthält beide in
+Migrationsreihenfolge. Für gemeinsam genutzte Dienste gelten die
+Voraussetzungen aller beteiligten Organisationen. Auch bereits im Ist-Stand
+vorhandene Voraussetzungen müssen in der Auswahl ausdrücklich enthalten sein.
+Die Prüfung bestätigt keine Betriebsfähigkeit bei einem 72-stündigen
+Identitätsausfall. Die Arbeitskopie bleibt unverändert.
+
+Send this synthetic input to the same comparison endpoint. To review a
+complete selection, repeat with `["Send","W-CHAT","W-AUTH"]`. The response
+orders the requested steps as W-AUTH, W-CHAT, Send. A service reached both
+directly and indirectly is listed as direct. `dependencyComplete` checks
+only whether all target prerequisites were selected. It grants no approval,
+creates no saved proposal and changes no branch. Omit `selectedServices`
+for the original full comparison. Empty, duplicate or unknown selections
+fail with HTTP 400. An absent, null or blank reference is MISSING.
+
 ## Targeted checks / Gezielte Tests
 
 ```sh
