@@ -78,7 +78,9 @@ node tools/architecture-guidance/test.mjs
   -Dtest=GuidanceCatalogueTest,GuidanceProjectionTest,GuidanceEvaluatorTest,ArchitectureSearchTermsTest,ArchitectureHybridSearchTest,GuidanceSnapshotTest,GuidanceExportTest,CatalogueReleasePreparationTest \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ./mvnw -o verify
-node --test tools/architecture-guidance/browser.test.mjs
+./mvnw -o -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest \
+  -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.mode=browser \
+  -Dtaxonomy.javascript.sources=.github/scripts/architecture-guidance.browser.test.mjs
 ```
 
 Der Browserfall lädt die produktiven Skripte unter einem Kontextpfad und verwendet eine gespeicherte

@@ -1,0 +1,40 @@
+name: Architecture reference checksums
+
+on:
+  pull_request:
+    paths:
+      - 'tools/architecture-guidance/profiles/naf41.json'
+      - 'tools/architecture-guidance/collect.mjs'
+      - '.github/workflows/architecture-references.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: architecture-references-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify the four public NATO references
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Fetch and hash original PDF bytes in temporary storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          g=tools/architecture-guidance
+          p="$g/profiles/naf41.json"
+          cache="$RUNNER_TEMP/nato-references"
+          node "$g/collect.mjs" "$cache"
+          node "$g/catalogue.mjs" lock "$p" "$cache" "$cache/editions.json" > "$RUNNER_TEMP/lock-report.json"
+          node "$g/catalogue.mjs" verify "$p" "$cache" "$cache/editions.json" > "$RUNNER_TEMP/verify-report.json"
+          cmp "$RUNNER_TEMP/lock-report.json" "$RUNNER_TEMP/verify-report.json"
+          jq -e '(.publications | length) == 4 and .unresolved == []' "$RUNNER_TEMP/verify-report.json"
+          (cd "$cache" && sha256sum naf41.pdf naf4.pdf archimate4.pdf uaf4.pdf)
+          cat "$cache/editions.json"

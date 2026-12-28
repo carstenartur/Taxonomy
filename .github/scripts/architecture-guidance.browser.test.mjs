@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {chromium} from '@playwright/test';
 
 const root = new URL('../../taxonomy-app/src/main/resources/static/',import.meta.url);
-const output = new URL('../../target/architecture-guidance/',import.meta.url);
+const output = process.env.TAXONOMY_UI_OUTPUT_ROOT
+    ? pathToFileURL(process.env.TAXONOMY_UI_OUTPUT_ROOT + '/architecture-guidance/')
+    : new URL('../../target/architecture-guidance/',import.meta.url);
 const scripts = ['js/shared/architecture-projection.js','js/portfolio/candidate-review-evidence.js',
     'js/core/taxonomy-assessment-reports.js','js/core/taxonomy-assessment-relations.js',
     'js/core/taxonomy-assessment-view.js'];
@@ -48,6 +50,7 @@ for (const [lang,width] of [['de',390],['en',1280]]) {
                 body:await readFile(new URL(name,root))});
         });
         await page.goto(base);
+        if (process.env.BOOTSTRAP_CSS) await page.addStyleTag({path:process.env.BOOTSTRAP_CSS});
         for (const script of scripts) await page.addScriptTag({url:base+script});
         await page.evaluate(view=>{
             window.review = window.TaxonomyAssessmentView.create({
