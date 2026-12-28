@@ -42,6 +42,7 @@
 .github/scripts/backup-export.test.mjs
 .github/scripts/browser-sessions-acceptance.test.mjs
 .github/scripts/browser-validation-departure.test.mjs
+.github/scripts/catalogue-evidence.test.mjs
 .github/scripts/catalogue-responsibility-editor.test.mjs
 .github/scripts/catalogue-responsibility-workbook.browser.test.mjs
 .github/scripts/context-path-resources.test.mjs

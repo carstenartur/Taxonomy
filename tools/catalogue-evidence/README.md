@@ -54,3 +54,14 @@ path. There are 170 direct paths and 33 two-step paths. These counts measure
 catalogue structure. The tool does not run hybrid search, estimate a hit
 rate, or accept a relation. Use the [intake benchmark](../../docs/dev/INTAKE_BENCHMARK.md)
 for independent retrieval measurements.
+
+## Maven / JUnit
+
+The JUnit entry point runs both suites and the coverage command.
+Der reguläre Maven-Testlauf erfasst diese Prüfungen über `JavascriptContractTest`.
+
+```sh
+./mvnw -B -pl taxonomy-tooling -am test -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dtest=JavascriptSourceOwnershipTest,JavascriptContractTest \
+  -Dtaxonomy.javascript.sources=.github/scripts/catalogue-evidence.test.mjs
+```
