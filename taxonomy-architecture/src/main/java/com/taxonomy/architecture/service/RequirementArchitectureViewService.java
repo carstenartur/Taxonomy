@@ -4,6 +4,7 @@ import com.taxonomy.architecture.pipeline.ArchitectureViewContext;
 import com.taxonomy.architecture.pipeline.ArchitectureViewPipeline;
 import com.taxonomy.dto.RelationHypothesisDto;
 import com.taxonomy.dto.RequirementArchitectureView;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,9 +23,21 @@ import java.util.Map;
 public class RequirementArchitectureViewService {
 
     private final ArchitectureViewPipeline pipeline;
+    private final ArchitectureGuidanceService guidance;
+
+    @Autowired
+    public RequirementArchitectureViewService(ArchitectureViewPipeline pipeline, ArchitectureGuidanceService guidance) {
+        this.pipeline = pipeline;
+        this.guidance = guidance;
+    }
 
     public RequirementArchitectureViewService(ArchitectureViewPipeline pipeline) {
-        this.pipeline = pipeline;
+        this(pipeline, null);
+    }
+
+    private RequirementArchitectureView assessed(RequirementArchitectureView view) {
+        if (guidance != null) guidance.capture(view, null, null);
+        return view;
     }
 
     /** Projects only requirement-scoped evidence; does not read or mutate catalogue relations. */
@@ -38,7 +51,7 @@ public class RequirementArchitectureViewService {
     public RequirementArchitectureView buildFromEvidence(Map<String,Double> effectiveScores,
             Map<String,com.taxonomy.dto.AnalysisScoreDetail> scoreDetails, int maxNodes,
             com.taxonomy.dto.RelationSearchReport report, String originalRequirement) {
-        return pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes, originalRequirement);
+        return assessed(pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes, originalRequirement));
     }
 
     /** Applies known navigation-only identities from the retained catalogue before selecting concrete evidence. */
@@ -46,7 +59,7 @@ public class RequirementArchitectureViewService {
             Map<String,com.taxonomy.dto.AnalysisScoreDetail> scoreDetails, int maxNodes,
             com.taxonomy.dto.RelationSearchReport report, java.util.Set<String> navigationContext,
             String originalRequirement) {
-        return pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes, navigationContext, originalRequirement);
+        return assessed(pipeline.projectEvidence(report, effectiveScores, scoreDetails, maxNodes, navigationContext, originalRequirement));
     }
 
     /**
@@ -89,6 +102,6 @@ public class RequirementArchitectureViewService {
                 scores, businessText, maxArchitectureNodes, provisionalRelations);
         RequirementArchitectureView view = pipeline.execute(ctx);
         view.setOriginalRequirementText(businessText);
-        return view;
+        return assessed(view);
     }
 }

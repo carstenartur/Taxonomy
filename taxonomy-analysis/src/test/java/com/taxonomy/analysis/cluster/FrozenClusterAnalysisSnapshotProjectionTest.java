@@ -4,6 +4,7 @@ import com.taxonomy.analysis.dag.AnalysisOperationContext;
 import com.taxonomy.analysis.dag.TaxonomyShardRoot;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
 import com.taxonomy.architecture.service.ArchitectureReportMetadataPort;
+import com.taxonomy.architecture.service.ArchitectureGuidanceService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
 import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
@@ -45,8 +46,10 @@ class FrozenClusterAnalysisSnapshotProjectionTest {
     private final CatalogueSnapshotService snapshots = new CatalogueSnapshotService(repository,
             new CatalogueOverlayService(mapper, new DefaultResourceLoader(), false, "unused"),
             CatalogueRuntimePolicy.fullCatalogue(), mock(CatalogueSourceJournal.class));
+    private final ArchitectureGuidanceService guidance = mock(ArchitectureGuidanceService.class);
     private final FrozenClusterAnalysisFinalizer finalizer = new FrozenClusterAnalysisFinalizer(
-            store, snapshots, architecture, metadata, mapper);
+            store, snapshots, architecture, metadata, mapper,
+            new com.taxonomy.architecture.service.AnalysisCopilotService(), null, guidance);
 
     @Test
     void emptyResultTreeProjectsAcceptedCodesFromRecordedFrozenSnapshot() {
@@ -68,6 +71,9 @@ class FrozenClusterAnalysisSnapshotProjectionTest {
             return true;
         }));
         assertThat(com.taxonomy.catalog.snapshot.FrozenCatalogueContext.current()).isNull();
+        verify(guidance).captureGuidance(argThat(r -> r.getArchitectureView().getIncludedElements()
+                .getFirst().getNodeCode().equals("IP-1018")), argThat(root ->
+                DurableClusterAnalysisExecutionTest.source(context).equals(root.source())));
         verifyNoInteractions(repository, architecture);
     }
 

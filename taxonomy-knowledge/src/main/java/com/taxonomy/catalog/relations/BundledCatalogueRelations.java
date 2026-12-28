@@ -1,6 +1,7 @@
 package com.taxonomy.catalog.relations;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.InputReference;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Snapshot;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
 import com.taxonomy.catalog.relations.CatalogueRelationCandidates.Pair;
@@ -29,7 +30,7 @@ final class BundledCatalogueRelations {
     private static final Logger LOG = LoggerFactory.getLogger(BundledCatalogueRelations.class);
     private static final String RESOURCE = "/data/prepared-catalogue-relations-v1.json";
     private static final CatalogueDefinition STANDARD = CatalogueDefinition.standard();
-    private static final String DEFINITION = RelationCatalogue.hash(RelationMetamodel.VERSION, STANDARD.spec(), STANDARD.relationDomains());
+    private static final String DEFINITION = CatalogueDefinitionFingerprint.of(STANDARD);
     private static final BundledCatalogueRelations PACK = load();
 
     private record Edition(int schemaVersion, String id, Set<String> workbookSha256, String overlaySha256,
@@ -133,6 +134,12 @@ final class BundledCatalogueRelations {
 
     static BundledCatalogueRelations parse(InputStream input) {
         return new BundledCatalogueRelations(new ObjectMapper().readValue(input, Edition.class));
+    }
+
+    /** Workbook-only overlays have no dependency on the active relation graph. */
+    static boolean standardWorkbook(InputReference workbook) {
+        return PACK != null && workbook.use() == Use.APPLIED && workbook.sha256() != null
+                && PACK.edition.workbookSha256().contains(workbook.sha256());
     }
 
     static boolean owns(String id) { return PACK != null && PACK.preparationId.equals(id); }

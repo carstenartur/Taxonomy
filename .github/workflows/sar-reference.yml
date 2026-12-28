@@ -1,0 +1,65 @@
+name: SAR functional design comparison
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/sar-reference.yml'
+      - 'tools/architecture-guidance/cpu-*'
+      - 'tools/architecture-guidance/run-cpu-comparison.sh'
+      - 'taxonomy-app/src/test/java/com/taxonomy/SearchAndRescueBenchmarkIT.java'
+      - 'docs/testing/search-and-rescue/requirement.txt'
+      - 'docs/testing/search-and-rescue/oracle.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sar-functional-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Set up Java 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+          cache-read-only: true
+          cache-dependency-path: |
+            **/pom.xml
+            .github/ui-verification-pom.xml
+            **/*-pom.xml
+            **/pom-*.xml
+            **/.mvn/wrapper/maven-wrapper.properties
+            **/.mvn/extensions.xml
+            .mvn/dependency-cache-epoch
+      - name: Configure and verify Docker Hub cache
+        run: bash .github/scripts/configure-docker-mirror.sh
+      - name: Compare preview, functional proposal and spreadsheet on one CPU host
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+        run: bash tools/architecture-guidance/run-cpu-comparison.sh
+      - name: Publish measurements for the public rescue fixture
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sar-functional-comparison
+          path: |
+            ${{ runner.temp }}/sar-evidence/settings.json
+            ${{ runner.temp }}/sar-evidence/*/result.json
+            ${{ runner.temp }}/sar-evidence/*/usage.json
+            ${{ runner.temp }}/sar-evidence/*/inventory.xlsx
+            ${{ runner.temp }}/sar-evidence/runs/*.json
+            ${{ runner.temp }}/sar-evidence/comparison.json
+          retention-days: 7
+          if-no-files-found: warn

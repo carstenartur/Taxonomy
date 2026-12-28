@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "canonicalCommand": "./mvnw -B verify -Pci -DrunOnnxTests=true",
   "profiles": {
+    "sar-reference": {
+      "test": "SearchAndRescueBenchmarkIT",
+      "purpose": "Compare the lexical preview and functional proposal on the same input and host, with and without a local vLLM service",
+      "requires": ["Java 25", "Linux with cgroup v2", "Docker", "Node 24"]
+    },
     "test-local": {
       "purpose": "Docker-free Java, Spring Boot/HSQLDB, forked restart and real local Chrome scenarios; reuses existing tests without adding a duplicate CI lane",
       "excludedGroups": "real-llm,onnx,db-postgres,db-mssql,db-oracle,docker-required",
@@ -537,6 +542,8 @@
     }
   },
   "workflowResponsibilities": {
+    "architecture-references.yml": "Verify pinned NATO PDF digests and report unavailable editions separately",
+    "sar-reference.yml": "Maven-owned paired functional proposal benchmark with a local CPU model and matching resource limits",
     "ci-cd.yml": "Maven-owned application test shards and core coverage aggregation, separate required production-image verification, authoritative report publication",
     "local-onnx-reference.yml": "Maven-owned ONNX inference and versioned DE/EN retrieval reference evidence; canonical CI remains authoritative",
     "database-compatibility.yml": "scheduled/manual environment matrix invoking Maven-owned profiles",

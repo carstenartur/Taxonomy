@@ -1,7 +1,12 @@
 package com.taxonomy.catalog.service;
 
 import com.taxonomy.dto.TaxonomyNodeDto;
+import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
+import com.taxonomy.catalog.snapshot.ArchitectureSearchTerms;
 import com.taxonomy.catalog.snapshot.CatalogueRuntimePolicy;
 import com.taxonomy.error.SearchUnavailableException;
 import jakarta.persistence.EntityManager;
@@ -48,6 +53,39 @@ public class SearchService {
 
     @Autowired
     private CatalogueRuntimePolicy catalogueRuntimePolicy = CatalogueRuntimePolicy.fullCatalogue();
+
+    private CatalogueSourceJournal sources;
+    private RetainedCatalogueDefinitions definitions;
+    private TaxonomyNodeRepository nodes;
+
+    @Autowired(required = false)
+    void configureReferenceSearch(CatalogueSourceJournal sources, RetainedCatalogueDefinitions definitions,
+                                  TaxonomyNodeRepository nodes) {
+        this.sources = sources;
+        this.definitions = definitions;
+        this.nodes = nodes;
+    }
+
+    /** Additional lexical candidates for hybrid search. No database access for unrelated text. */
+    @Transactional(readOnly = true)
+    public List<TaxonomyNodeDto> architectureReferences(String query) {
+        catalogueRuntimePolicy.requireGlobalIndexAllowed();
+        if (sources == null) return List.of();
+        var profile = ArchitectureSearchTerms.bundled();
+        var matches = profile.matches(query);
+        if (matches.isEmpty()) return List.of();
+
+        var generation = sources.current();
+        if (!profile.supports(generation, CatalogueDefinition.standard())
+                || !profile.supports(generation, definitions.forGeneration(generation))) return List.of();
+        var resolved = nodes.findByCodeIn(matches.keySet()).stream()
+                .map(this::toFlatDto)
+                .filter(profile::bindAliases)
+                .sorted(java.util.Comparator.comparingDouble((TaxonomyNodeDto node) -> matches.get(node.getCode()))
+                        .reversed().thenComparing(TaxonomyNodeDto::getCode))
+                .toList();
+        return sources.isCurrent(generation.id()) ? resolved : List.of();
+    }
 
     /**
      * Search the taxonomy index and return up to {@code maxResults} flat (no children) DTOs.

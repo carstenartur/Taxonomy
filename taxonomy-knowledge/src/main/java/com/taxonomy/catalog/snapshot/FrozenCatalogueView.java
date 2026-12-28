@@ -64,6 +64,11 @@ public final class FrozenCatalogueView {
         childrenByParent = Map.copyOf(adjacency);
     }
 
+    /** All roots were checked for identical generation evidence in the constructor. */
+    public com.taxonomy.catalog.provenance.CatalogueSourceJournal.Snapshot catalogueProvenance() {
+        return roots.values().iterator().next().catalogueProvenance();
+    }
+
     public CatalogueDefinition definition() { return definition; }
 
     public CatalogueSourceIdentity source() { return source; }

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import com.taxonomy.export.DiagramProjectionService;
 import com.taxonomy.export.ExportThemeProvider;
 import com.taxonomy.export.LayeredDiagramLayoutService;
+import com.taxonomy.export.GuidanceSections;
 import com.taxonomy.export.PersistedDiagramProjection;
 import com.taxonomy.export.SvgDiagramRenderer;
 import org.springframework.beans.factory.ObjectProvider;
@@ -154,6 +155,10 @@ public final class ArchitectureReportTextRenderer {
             copilotNotes(report, labels).forEach(note -> md.append(note).append("\n\n"));
         }
 
+        for (var section : GuidanceSections.from(GuidanceSections.retained(report), labels.german(), false)) {
+            md.append("## ").append(section.title()).append("\n\n");
+            for (String line : section.lines()) md.append(literalMarkdown(line)).append("\n\n");
+        }
         var provenance = new ArrayList<>(AnalysisModelEvidence.rows(report, labels));
         provenance.addAll(graphProvenance(report.getViewContext(), labels));
         if (!provenance.isEmpty()) {

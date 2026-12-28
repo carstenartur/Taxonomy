@@ -7,6 +7,7 @@ import com.taxonomy.reporting.api.decision.DecisionRationaleReportPlugin;
 import com.taxonomy.reporting.render.document.TabularReportWriter;
 import com.taxonomy.reporting.render.document.ArchitectureInventoryTable;
 import com.taxonomy.reporting.render.document.FunctionalDesignTable;
+import com.taxonomy.reporting.render.document.GuidanceTable;
 
 import java.io.*;
 import java.util.*;
@@ -44,6 +45,8 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             if (includesDesign(report)) FunctionalDesignTable.COLUMNS.stream()
                     .filter(column -> !columns.contains(column)).forEach(columns::add);
             ArchitectureInventoryTable.COLUMNS.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
+            if (report.architecture().evidence().guidance() != null)
+                GuidanceTable.COLUMNS.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
         }
         if (report.requirementEvidence() != null && !report.requirementEvidence().architectureFragments().isEmpty()) {
             if (report.requirementEvidence().architectureFragments().stream().anyMatch(f -> f.localImplementation() != null)) {
@@ -282,6 +285,7 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             FunctionalDesignTable.write(architecture.functionalDesign(), row);
             row.accept(FunctionalDesignTable.source(architecture.functionalDesign(), report.requirement()));
         }
+        GuidanceTable.write(architecture.evidence().guidance(), row);
         ArchitectureInventoryTable.writeElements(architecture.diagram(), architecture.nodeReasons(), report.scope().options().showResponsibilities(), row);
         ArchitectureInventoryTable.writeRelations(architecture.diagram(), architecture.relationReasons(),
                 DecisionReportLabels.forReport(report).german(), row);

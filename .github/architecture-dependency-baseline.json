@@ -41,7 +41,7 @@
       "fromPackage": "com.taxonomy.analysis.cluster",
       "toContext": "architecture",
       "toPackage": "com.taxonomy.architecture.service",
-      "classDependencyCount": 4
+      "classDependencyCount": 5
     },
     {
       "fromContext": "analysis",
@@ -230,7 +230,7 @@
       "fromPackage": "com.taxonomy.analysis.usecase",
       "toContext": "architecture",
       "toPackage": "com.taxonomy.architecture.service",
-      "classDependencyCount": 3
+      "classDependencyCount": 4
     },
     {
       "fromContext": "analysis",
@@ -475,7 +475,7 @@
       "fromPackage": "com.taxonomy.composition.analysis.artemis",
       "toContext": "architecture",
       "toPackage": "com.taxonomy.architecture.service",
-      "classDependencyCount": 3
+      "classDependencyCount": 4
     },
     {
       "fromContext": "app-composition",
@@ -1476,6 +1476,13 @@
       "fromPackage": "com.taxonomy.architecture.service",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.service",
+      "classDependencyCount": 2
+    },
+    {
+      "fromContext": "architecture",
+      "fromPackage": "com.taxonomy.architecture.service",
+      "toContext": "knowledge",
+      "toPackage": "com.taxonomy.catalog.snapshot",
       "classDependencyCount": 2
     },
     {

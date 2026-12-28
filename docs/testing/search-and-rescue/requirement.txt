@@ -1,0 +1,5 @@
+Das Schiff muss eine Notlage melden.
+Danach: Die regionale Leitstelle muss die Meldung protokollieren.
+Danach: Die regionale Leitstelle muss die Lage beurteilen.
+Anschließend: Die regionale Leitstelle (Einsatzdisposition) muss Rettungsmittel beauftragen.
+Zuletzt: Die Wasserrettung muss Hilfe vor Ort leisten.

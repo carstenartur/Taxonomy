@@ -8,7 +8,16 @@ import java.util.Map;
 public record ArchitectureInventory(DiagramModel graph, Map<String, String> nodeReasons,
                                    Map<String, Map<String, String>> relationReasons, Map<String, String> metadata,
                                    boolean german, RequirementEvidenceRegister evidence, String requirement,
-                                   com.taxonomy.dto.FunctionalDesign functionalDesign) {
+                                   com.taxonomy.dto.FunctionalDesign functionalDesign,
+                                   @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                   com.taxonomy.dto.ArchitectureGuidance guidance) {
+    public ArchitectureInventory(DiagramModel graph, Map<String, String> nodeReasons,
+            Map<String, Map<String, String>> relationReasons, Map<String, String> metadata,
+            boolean german, RequirementEvidenceRegister evidence, String requirement,
+            com.taxonomy.dto.FunctionalDesign functionalDesign) {
+        this(graph, nodeReasons, relationReasons, metadata, german, evidence, requirement, functionalDesign, null);
+    }
+
     public ArchitectureInventory(DiagramModel graph, Map<String, String> nodeReasons,
             Map<String, Map<String, String>> relationReasons, Map<String, String> metadata,
             boolean german, RequirementEvidenceRegister evidence, String requirement) {

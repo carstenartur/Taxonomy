@@ -79,6 +79,8 @@ public record ArchitectureReportDocument(
     }
 
     public ArchitectureReportDocument withFunctionalDesign(com.taxonomy.dto.FunctionalDesign value) {
+        if (evidence.guidance() != null && !Objects.equals(value, functionalDesign))
+            throw new IllegalArgumentException("Cannot replace the design in an assessed snapshot");
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation, unresolvedGaps,
                 diagram, scene, elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons,
                 nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence, value);
@@ -245,7 +247,15 @@ public record ArchitectureReportDocument(
             String provider,
             String model,
             String taxonomyFingerprint,
-            String graphSha256) {}
+            String graphSha256,
+            @JsonInclude(JsonInclude.Include.NON_NULL) com.taxonomy.dto.ArchitectureGuidance guidance) {
+        public SnapshotEvidence(Long projectId, Long requirementId, Long requirementVersionId,
+                Integer requirementVersionNumber, String snapshotId, String repositoryId, String workspaceId,
+                String branch, String commit, String provider, String model, String taxonomyFingerprint, String graphSha256) {
+            this(projectId, requirementId, requirementVersionId, requirementVersionNumber, snapshotId,
+                    repositoryId, workspaceId, branch, commit, provider, model, taxonomyFingerprint, graphSha256, null);
+        }
+    }
 
     public ArchitectureReportDocument {
         ArchitectureEvidence.validateEvidence(diagram, scene, functionalDesign != null);

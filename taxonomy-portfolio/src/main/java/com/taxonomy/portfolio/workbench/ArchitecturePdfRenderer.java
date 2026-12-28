@@ -59,7 +59,8 @@ public class ArchitecturePdfRenderer {
                 DocumentSource.index(assessment == null ? null : assessment.relationSearch(), projection.requirementText(), ids),
                 DocumentSource.select(assessment == null ? null : assessment.requirementEvidence(), projection.requirementText(), ids),
                 projection.functionalDesign(), profile,
-                projection.diagram() == null ? null : ArchitectureReportDocument.graphSha256(projection.diagram()));
+                projection.diagram() == null ? null : ArchitectureReportDocument.graphSha256(projection.diagram()),
+                assessment == null ? null : assessment.guidanceFor(projection.requirementText(), projection.scene()));
     }
 
     private static SnapshotMetadata metadata(Projection projection, DocumentSource document) {

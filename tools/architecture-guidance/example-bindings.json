@@ -1,0 +1,32 @@
+[
+  {
+    "id": "handoff",
+    "bindings": {
+      "unit": "office",
+      "owner": "reviewer",
+      "first": "review",
+      "next": "decide"
+    }
+  },
+  {
+    "id": "realization",
+    "bindings": {
+      "function": "validation",
+      "first": "review"
+    }
+  },
+  {
+    "id": "support",
+    "bindings": {
+      "first": "review",
+      "capability": "quality"
+    }
+  },
+  {
+    "id": "service",
+    "bindings": {
+      "service": "verification",
+      "capability": "quality"
+    }
+  }
+]
