@@ -7,6 +7,7 @@ import com.taxonomy.catalog.provenance.CatalogueSourceJournal.InputReference;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
 import com.taxonomy.catalog.relations.CatalogueDefinitionFingerprint;
 import com.taxonomy.catalog.snapshot.ArchitectureGuidanceProfiles;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dto.ArchitectureGuidance;
 import com.taxonomy.dto.FunctionalDesign;
@@ -66,7 +67,7 @@ class GuidanceProjectionTest {
         when(journal.current()).thenReturn(standard);
         when(journal.isCurrent(standard.id())).thenReturn(true, false);
         when(definitions.forGeneration(standard)).thenReturn(CatalogueDefinition.standard());
-        var capture = new ArchitectureGuidanceService(journal, definitions);
+        var capture = new ArchitectureGuidanceService(new ArchitectureGuidanceProfiles(journal, definitions));
         var view = input();
         capture.capture(view, null, null);
         var g = ArchitectureGuidance.validated(view, null);
@@ -80,6 +81,14 @@ class GuidanceProjectionTest {
         assertTrue(g.findings().stream().anyMatch(f -> f.viewId().equals("L2-L3") && f.status().equals("MANUAL")));
         capture.capture(view, null, null);
         assertNull(view.getGuidance());
+
+        // The very same edition is still valid for a retained analysis, even after a live switch.
+        clearInvocations(journal, definitions);
+        var retained = mock(RootCatalogueSnapshot.class);
+        when(retained.catalogueProvenance()).thenReturn(standard);
+        capture.capture(view, null, retained);
+        assertEquals(g.catalogueFingerprint(), view.getGuidance().catalogueFingerprint());
+        verifyNoInteractions(journal, definitions);
     }
 
     @Test
@@ -153,7 +162,7 @@ class GuidanceProjectionTest {
         var journal = mock(CatalogueSourceJournal.class);
         var definitions = mock(RetainedCatalogueDefinitions.class);
         view.setGuidance(GuidanceProjection.evaluate(PROFILE, "catalogue", view, null));
-        new ArchitectureGuidanceService(journal, definitions).finishDesign(view, null, design);
+        new ArchitectureGuidanceService(new ArchitectureGuidanceProfiles(journal, definitions)).finishDesign(view, null, design);
         verifyNoInteractions(journal, definitions);
         var g = view.getGuidance();
         assertNotNull(g);

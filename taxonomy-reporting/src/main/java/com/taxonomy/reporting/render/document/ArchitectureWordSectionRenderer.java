@@ -150,8 +150,13 @@ public final class ArchitectureWordSectionRenderer {
         if (!report.nodeReasons().isEmpty()) {
             writer.heading(labels.recordedNodeReasons(), 2, null);
             report.nodeReasons().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
-                writer.heading(entry.getKey(), 3, null);
-                writer.paragraph(DecisionReportPresentation.nodeReason(entry.getValue(), labels));
+                // The identifier and its reason should travel together across page breaks.
+                var paragraph = writer.paragraph(entry.getKey() + " · ");
+                paragraph.getRuns().getFirst().setBold(true);
+                paragraph.setSpacingAfter(60);
+                var reason = paragraph.createRun();
+                reason.setFontSize(10);
+                WordDocumentWriter.writeLines(reason, DecisionReportPresentation.nodeReason(entry.getValue(), labels));
             });
         }
         writer.heading(labels.relations(), 1, "architecture_relations");
@@ -191,7 +196,9 @@ public final class ArchitectureWordSectionRenderer {
             for (var edge : report.diagram().edges()) {
                 var supplemental = report.relationReasons().get(edge.id());
                 if (edge.metadata() == null && supplemental == null) continue;
-                writer.heading(edge.id() + " · " + edge.sourceId() + " → " + edge.targetId(), 2, null);
+                var label = writer.heading(edge.id() + " · " + edge.sourceId() + " → " + edge.targetId(), 2, null);
+                label.setSpacingBefore(80);
+                label.setSpacingAfter(20);
                 // One point between evidence fields; body type remains the writer's readable 10pt.
                 var details = labels.german() && edge.metadata() != null && !edge.metadata().requirementEvidence().isEmpty()
                         ? DiagramPresentation.relationshipReportDetails(edge.metadata(), supplemental, true)

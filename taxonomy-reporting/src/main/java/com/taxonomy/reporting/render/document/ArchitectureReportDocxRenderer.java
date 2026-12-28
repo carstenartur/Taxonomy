@@ -25,7 +25,8 @@ public final class ArchitectureReportDocxRenderer {
                 var output = new ByteArrayOutputStream()) {
             page(document);
             var labels = new DecisionReportLabels(report.languageTag());
-            var writer = new WordDocumentWriter(document, labels);
+            var writer = new WordDocumentWriter(document, labels,
+                    profile == FunctionalDesignSections.Profile.FULL ? 20 : 100);
             String snapshot = report.evidence().snapshotId();
             String shortSnapshot = snapshot == null ? labels.unknown()
                     : snapshot.substring(0, Math.min(12, snapshot.length()));
@@ -79,9 +80,25 @@ public final class ArchitectureReportDocxRenderer {
     }
 
     private static void writeGuidance(WordDocumentWriter writer, ArchitectureGuidance guidance, boolean de, boolean brief) {
-        for (var section : GuidanceSections.from(guidance, de, brief)) {
+        for (var section : GuidanceSections.forWord(guidance, de, brief)) {
             writer.heading(section.title(), 2, null);
-            section.lines().forEach(writer::paragraph);
+            for (String line : section.lines()) {
+                // Use the report's inventory type size and a small gap between successive entries.
+                int marker = line.indexOf(" · ");
+                boolean lead = marker > 0 && marker <= 32;
+                var row = writer.paragraph(lead ? line.substring(0, marker) : line);
+                row.setSpacingBefore(0);
+                row.setSpacingAfter(30);
+                row.setSpacingBetween(1.0, org.apache.poi.xwpf.usermodel.LineSpacingRule.AUTO);
+                var first = row.getRuns().getFirst();
+                first.setFontSize(brief ? 10 : 9);
+                if (lead) {
+                    first.setBold(true);
+                    var rest = row.createRun();
+                    rest.setFontSize(brief ? 10 : 9);
+                    WordDocumentWriter.writeLines(rest, line.substring(marker));
+                }
+            }
         }
     }
 

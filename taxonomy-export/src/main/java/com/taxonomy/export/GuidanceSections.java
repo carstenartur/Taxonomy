@@ -67,6 +67,15 @@ public final class GuidanceSections {
     }
 
     public static List<Section> from(ArchitectureGuidance saved, boolean de, boolean brief) {
+        return sections(saved, de, brief, false);
+    }
+
+    /** Keep every finding and every source in print, with one entry per viewpoint. */
+    public static List<Section> forWord(ArchitectureGuidance saved, boolean de, boolean brief) {
+        return sections(saved, de, brief, true);
+    }
+
+    private static List<Section> sections(ArchitectureGuidance saved, boolean de, boolean brief, boolean print) {
         if (saved == null) return List.of();
         var result = new ArrayList<Section>();
         var summary = new ArrayList<String>();
@@ -88,6 +97,18 @@ public final class GuidanceSections {
         if (brief) return List.copyOf(result);
         var findings = new ArrayList<String>();
         for (var f : saved.findings()) {
+            if (print) {
+                var item = new StringBuilder(f.viewId()).append(" · ").append(f.title())
+                        .append(" (§ ").append(f.section()).append(de ? ", S. " : ", p. ").append(f.page()).append(")");
+                // Scope and result are indexed above. Disambiguate repeated IDs across projections.
+                if (saved.findings().stream().anyMatch(other -> other.viewId().equals(f.viewId())
+                        && !other.scope().equals(f.scope()))) item.append(" · ").append(scope(f.scope(), de));
+                appendItems(item, de ? "Beleg" : "Witness", f.witnesses());
+                appendItems(item, de ? "Nicht beobachtet" : "Not observed", f.missing());
+                appendItems(item, de ? "Ohne Zuordnung" : "Unmapped", f.unmapped());
+                findings.add(item.toString());
+                continue;
+            }
             findings.add(f.viewId() + " · " + f.title() + " · " + scope(f.scope(), de) + " · " + status(f.status(), de)
                     + " · § " + f.section() + (de ? ", S. " : ", p. ") + f.page());
             for (var item : f.witnesses()) findings.add(f.viewId() + (de ? " · Beleg · " : " · Witness · ") + item);
@@ -96,7 +117,7 @@ public final class GuidanceSections {
         }
         if (!findings.isEmpty()) result.add(new Section(de ? "Prüfung je Sicht" : "Findings by viewpoint", findings));
         if (!saved.traces().isEmpty()) result.add(new Section(de ? "Herkunft der Beziehungen" : "Relationship provenance",
-                saved.traces().stream().map(t -> t.source() + " → " + t.relation() + " → " + t.target()
+                print ? groupedTraces(saved) : saved.traces().stream().map(t -> t.source() + " → " + t.relation() + " → " + t.target()
                         + " · " + t.origin() + " · " + t.status() + " · " + t.basis()).toList()));
         if (!saved.suggestedFragments().isEmpty()) result.add(new Section(de ? "Bausteinvorschläge" : "Suggested building blocks",
                 saved.suggestedFragments()));
@@ -108,6 +129,23 @@ public final class GuidanceSections {
                 saved.publications().stream().map(p -> p.id() + " · " + p.title() + " · " + p.edition() + " · " + p.url() + " · "
                         + (p.sha256() == null ? (de ? "Prüfsumme offen" : "Checksum not recorded") : "SHA-256 " + p.sha256())).toList()));
         return List.copyOf(result);
+    }
+
+    private static void appendItems(StringBuilder row, String label, List<String> values) {
+        if (!values.isEmpty()) row.append(" · ").append(label).append(" — ").append(String.join(", ", values));
+    }
+
+    private static List<String> groupedTraces(ArchitectureGuidance saved) {
+        record Evidence(String type, String origin, String status, String basis) {}
+        var groups = new java.util.LinkedHashMap<Evidence, List<String>>();
+        for (var trace : saved.traces()) {
+            var key = new Evidence(trace.relation(), trace.origin(), trace.status(), trace.basis());
+            groups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(trace.source() + " → " + trace.target());
+        }
+        var result = new ArrayList<String>();
+        groups.forEach((key, links) -> result.add(key.type() + " · " + key.origin() + " · " + key.status()
+                + " · " + key.basis() + " — " + String.join(", ", links)));
+        return result;
     }
 
     private static String scope(String scope, boolean de) {

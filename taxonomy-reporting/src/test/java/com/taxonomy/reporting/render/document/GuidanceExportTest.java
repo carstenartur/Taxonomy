@@ -34,6 +34,19 @@ class GuidanceExportTest {
                         "PROPOSED", "recordedBasis")), List.of("handoff"));
     }
 
+    @Test void wordKeepsAllFindingsAndTheirEvidenceWithOneParagraphPerView() {
+        var guidance = saved("f".repeat(64));
+        var print = com.taxonomy.export.GuidanceSections.forWord(guidance, false, false);
+        var findings = print.stream().filter(section -> section.title().equals("Findings by viewpoint"))
+                .findFirst().orElseThrow().lines();
+        assertThat(findings).hasSize(1);
+        assertThat(findings.getFirst()).contains("L4", "Logical activities", "26", "133",
+                "control", "holder", "recordedWitness");
+        var lines = print.stream().flatMap(section -> section.lines().stream()).toList();
+        assertThat(String.join("\n", lines)).contains("Inconclusive", "BR-1 → BP-1",
+                "recordedBasis", "TAXONOMY_SEED", "ASSIGNED_TO", "PROPOSED");
+    }
+
     @Test void markdownAndHtmlRequireTheOriginalInput() {
         var report = new ArchitectureReport();
         report.setBusinessText("Inspect the request.");

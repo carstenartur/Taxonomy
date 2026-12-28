@@ -59,6 +59,24 @@ Die elf geprüften Hypothesen bleiben abgeleitet. Etwa verlangt Kapitel 2 §2.10
 eine nachvollziehbare Begründung von Entwürfen. Die Zuordnung einer bestimmten C3-Rolle zu
 BP-1070 bleibt eine Interpretation. Die Prüfschritte für die allgemeine Veröffentlichung bleiben bestehen.
 
+### Methodische Referenz zu C3 und NAF
+
+Jo Erskine Hannay, [Architectural work for modeling and simulation combining the NATO Architecture Framework and C3 Taxonomy](https://doi.org/10.1177/1548512916670785),
+*The Journal of Defense Modeling and Simulation*, 14(2), S. 139–158, online veröffentlicht 2016.
+[Abbildung 4 im Autorenmanuskript](https://web-backend.simula.no/sites/default/files/publications/files/c3nafra4.pdf#page=6)
+beschreibt den Weg von wiederverwendbaren Fähigkeiten und Aktivitäten über die Referenzarchitektur
+bis zur Zuordnung konkreter Systeme.
+
+Für die [Rettungsübung](../../docs/testing/search-and-rescue/README.md) lassen sich daraus drei Prüffragen ableiten.
+
+1. Welche Tätigkeit benötigt welche Fähigkeit, und welche Textstelle begründet die Zuordnung?
+2. Welche Schnittstelle braucht der Ablauf unabhängig von einer konkreten Implementierung?
+3. Welche Organisation und welches System übernehmen die Aufgabe im Zielmodell?
+
+Die Arbeit behandelt Modellierung und Simulation und erschien vor NAF 4.1.
+Sie dient als methodische Vergleichsquelle. Die historischen Sichten und Vorschläge zur
+Erweiterung des Metamodells begründen keine NAF-4.1-Regeln oder freigegebenen C3-Beziehungen.
+
 ### PDF-Bestand lokal binden
 
 Die vier PDF-Dateien liegen außerhalb des Repositories. Der folgende optionale Abruf prüft die verfügbaren Quellen, schreibt in ein

@@ -47,7 +47,16 @@ Ein Erfolg dort sagt nichts über die L4-Abdeckung der produktiven C3-Analyse au
    nur bei unverändertem Eingabegraphen, Profil und Prüfer. Abgeschlossene Wiederholungen lesen den vorhandenen Stand.
 2. **Wissen wiederverwenden.** Die [Vorverarbeitung](prepare.mjs) bindet das Profil an die Arbeitsmappe,
    den Freigabebericht und den Fingerabdruck der gerichteten Katalogdefinition. Das Knowledge-Modul
-   liefert dieselbe Ressource an Suche und Prüfung. Die Suche nutzt acht geprüfte Prozessidentitäten
+   liefert dieselbe Ressource an Suche und Prüfung.
+   [ArchitectureGuidanceProfiles](../../taxonomy-knowledge/src/main/java/com/taxonomy/catalog/snapshot/ArchitectureGuidanceProfiles.java)
+   wählt den gespeicherten oder aktuell gebundenen Katalog und prüft dessen Herkunft. Die Auswertung
+   erhält nur den Fingerabdruck. Bei einem Wechsel des Live-Katalogs während der Auswertung verwirft
+   der Dienst das Ergebnis. Gespeicherte Analysen greifen dabei nie auf den Live-Katalog zu.
+   Die drei zusätzlichen Verwendungen des Prüfdienstes im lokalen Analysepfad, im verteilten Abschluss
+   und in der Spring-Konfiguration sind in der [Abhängigkeitsprüfung](../../.github/architecture-dependency-baseline.json)
+   erfasst. Der Prüfdienst verwendet aus dem Katalogmodul nur den Profildienst und den gespeicherten Wurzelknoten
+   mit seinen Herkunftsdaten.
+   Die Suche nutzt acht geprüfte Prozessidentitäten
    und 32 Suchausdrücke, einschließlich der zugehörigen Quellen. Die 11 abgeleiteten Beziehungen
    bleiben Hypothesen. Die Anwendung übernimmt belegte Akteure aus quellgebundenen Funktionsschritten.
    Ein Rollenname und eine Objektübergabe begründen weder eine Rollenzuweisung noch eine Reihenfolge.
