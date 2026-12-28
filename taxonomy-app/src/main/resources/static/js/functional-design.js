@@ -95,6 +95,20 @@
                 detail.append(element('blockquote', step.source.exactText, 'functional-quote'), sourceButton(step.source));
             }
 
+            const ordered = steps.filter(other => other.follows === id || step.follows === other.id);
+            if (ordered.length) {
+                detail.append(element('h4', t('sequence'), 'h6 mt-3'));
+                const list = element('ul', null, 'functional-links');
+                for (const other of ordered) {
+                    const forward = other.follows === id;
+                    const item = element('li');
+                    item.append(button(t(forward ? 'nextStep' : 'previousStep', stepLabel(other)), () => showStep(other.id, true)));
+                    const evidence = forward ? other.source : step.source;
+                    if (validSpan(evidence)) item.append(sourceButton(evidence));
+                    list.append(item);
+                }
+                detail.append(list);
+            }
             const linked = transfers.filter(edge => byId.has(edge.fromStep) && byId.has(edge.toStep)
                 && (edge.fromStep === id || edge.toStep === id));
             if (linked.length) {

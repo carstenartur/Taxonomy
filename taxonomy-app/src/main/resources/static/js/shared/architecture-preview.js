@@ -64,7 +64,8 @@
         region.replaceChildren();
         region.hidden = !enabled;
         if (region.hidden) return;
-        renderFragments(model.architectureFragments, model.nodes, submittedText, model.organizationBlocks?.length);
+        renderFragments(model.architectureFragments, model.nodes, submittedText,
+                model.organizationBlocks?.length || model.functionalPreview?.steps?.length);
         renderReusableDesign(model.functionalPreview, model.organizationBlocks, submittedText);
 
         function fragmentSourceButton(span, submittedText, roleName) {
@@ -130,12 +131,15 @@
             }
             if (!design?.steps?.length) return;
             const details = element('details', null, 'mb-2');
+            const explicit = design.steps.some(step => step.derivation?.origin === 'EXPLICIT');
             details.append(element('summary', t('fragments.workflow', design.steps.length, design.transfers.length)),
-                element('p', t('fragments.workflowReview'), 'small mb-1'));
+                element('p', t(explicit ? 'fragments.sequenceReview' : 'fragments.workflowReview'), 'small mb-1'));
             const list = element('ol', null, 'small');
             for (const step of design.steps) {
-                const label = [step.role, step.action, step.object, step.condition].filter(Boolean).join(' · ');
+                const label = [step.actor, step.role, step.action, step.object, step.condition].filter(Boolean).join(' · ');
                 const item = itemWithSource(label, step.source);
+                const prior = step.follows && design.steps.find(other => other.id === step.follows);
+                if (prior) item.append(element('div', t('fragments.follows', prior.action), 'text-body-secondary'));
                 for (const edge of design.transfers.filter(link => link.fromStep === step.id)) {
                     const next = design.steps.find(target => target.id === edge.toStep);
                     if (next) item.append(element('div', edge.state + ' → ' + next.action, 'text-body-secondary'));

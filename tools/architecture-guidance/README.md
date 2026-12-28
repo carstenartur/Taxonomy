@@ -178,4 +178,21 @@ Katalog benötigt eine eigene Freigabe und eine Zuordnung seiner Element- und Be
 bleiben Vorschläge. `sequence` erfasst im kontrollierten Wortlaut eine Verpflichtung pro Zeile.
 Eine optionale Rolle steht in Klammern nach dem Akteur. Eine ausdrückliche Fortsetzung wie
 `Danach:` erzeugt die Reihenfolge. Ausgelassene Zeilen unterbrechen die Kette.
+Im Java-Fachentwurf werden nur ausdrücklich verknüpfte Zeilenpaare übernommen.
+Zum Beispiel erzeugen diese beiden Zeilen eine Zuordnung zur Rolle und einen vorgeschlagenen Kontrollfluss.
+
+```text
+Das Büro muss den Antrag erfassen.
+Danach: Das Amt (Prüfung) muss die Angaben prüfen.
+```
+
+Dafür in der Vorschau die Prüfung wiederverwendbarer Bausteine aktivieren.
+Die Schritte sind auch ohne passenden Baustein möglich. Ein Punkt mitten in
+der Zeile, mehrere Pflichten, eine Verneinung oder eine erkannte Bedingung
+unterbrechen die Kette. Die fachliche Prüfung der Textstellen bleibt offen.
+In der gespeicherten Ansicht führen die Schaltflächen zum Vorgänger, Nachfolger
+und Wortlaut. In der Inventartabelle bezeichnet `from_step` bei `functional_step`
+den genannten Vorgänger. Eine Objektübergabe hat weiterhin eine eigene Zeile
+`functional_transfer`.
+
 Fachprüfung und freie Formulierungen behandelt das [SAR-Drehbuch](../../docs/testing/search-and-rescue/README.md).

@@ -149,6 +149,32 @@ class GuidanceProjectionTest {
     }
 
     @Test
+    void explicitControlAndScopedRoleAreProposalEvidenceOnly() {
+        String text = "Team A must check the case.\nThen: Team B (Clerk) must log the case.";
+        var spans = FunctionalDesign.passages(text, Locale.ENGLISH);
+        var first = FunctionalDesign.Step.explicit("S1", text, spans.getFirst(), null);
+        var last = FunctionalDesign.Step.explicit("S2", text, spans.getLast(), first);
+        var view = input();
+        view.setOriginalRequirementText(text);
+        var design = new FunctionalDesign(StableIdentityHash.sha256(text), FunctionalDesign.Status.PARTIAL,
+                List.of(first, last), List.of(), List.of(), spans);
+        var guidance = GuidanceProjection.evaluate(PROFILE, "catalogue", view, design);
+        var row = guidance.findings().getLast();
+        assertEquals("FUNCTIONAL_DESIGN", row.scope());
+        assertEquals("L4", row.viewId());
+        assertEquals("OBSERVED", row.status());
+        assertEquals(List.of("performs", "holds", "performs", "control"), guidance.traces().stream()
+                .filter(t -> t.basis().equals("FUNCTIONAL_DESIGN") && t.status().equals("PROPOSED"))
+                .map(ArchitectureGuidance.Trace::relation).toList());
+        view.setGuidance(guidance);
+        assertEquals(guidance, ArchitectureGuidance.validated(view, design));
+        var disconnected = FunctionalDesign.Step.explicit("S2", text, spans.getLast(), null);
+        var changed = new FunctionalDesign(design.sourceSha256(), design.status(),
+                List.of(first, disconnected), List.of(), List.of(), spans);
+        assertNull(ArchitectureGuidance.validated(view, changed));
+    }
+
+    @Test
     void sourceBoundTransferDoesNotCertifyControlFlow() {
         var span = FunctionalDesign.passages(ORIGINAL, Locale.ENGLISH).getFirst();
         var first = new FunctionalDesign.Step("S1", "Team A", "sender", "send", "file", "", "sent",
@@ -173,7 +199,8 @@ class GuidanceProjectionTest {
         assertEquals("FUNCTIONAL_DESIGN", designRow.scope());
         assertEquals("L4", designRow.viewId());
         assertEquals("INCONCLUSIVE", designRow.status());
-        assertTrue(designRow.unmapped().contains("activity control activity"));
+        assertTrue(designRow.missing().contains("activity control activity"));
+        assertTrue(designRow.unmapped().isEmpty());
         assertTrue(g.traces().stream().anyMatch(t -> t.relation().equals("dataTransfer")));
         assertFalse(g.traces().stream().anyMatch(t -> t.relation().equals("control")));
         view.setOriginalRequirementText("Edited");

@@ -60,8 +60,12 @@ Ein Erfolg dort sagt nichts über die L4-Abdeckung der produktiven C3-Analyse au
    und 32 Suchausdrücke, einschließlich der zugehörigen Quellen. Die 11 abgeleiteten Beziehungen
    bleiben Hypothesen. Die Anwendung übernimmt belegte Akteure aus quellgebundenen Funktionsschritten.
    Ein Rollenname und eine Objektübergabe begründen weder eine Rollenzuweisung noch eine Reihenfolge.
-   Passende Platzhalter und bereits verwendete Bausteine liefern Vorschläge. Der kontrollierte
-   Textparser und die JavaScript-Referenzalgorithmen laufen nur in den Redaktionswerkzeugen.
+   Passende Platzhalter und bereits verwendete Bausteine liefern Vorschläge. Die Redaktionswerkzeuge
+   behalten ihren eigenen JavaScript-Parser. Im Produkt prüft der Java-Fachentwurf jede ausdrückliche
+   Schrittfolge anhand der Originalzeilen. Nur Schritte der Herkunft `EXPLICIT` dürfen mit `follows`
+   einen unmittelbaren Vorgänger nennen. Jede explizite Rolle bleibt an ihren jeweiligen Akteur gebunden.
+   Die L4-Projektion verwendet dafür die Prüferkennung `structural-v2`. Der Kontrollfluss bleibt ein
+   Vorschlag und wird nicht als Datentransfer oder bestätigte Katalogbeziehung gespeichert.
 3. **Prüfstand erhalten.** [ArchitectureGuidance](../../taxonomy-domain/src/main/java/com/taxonomy/dto/ArchitectureGuidance.java)
    hält Profilkennung, Ausgabe, Profil- und Eingabehash, Katalogfingerabdruck, Prüferkennung, Fundstellen,
    Befunde und Herkunft fest. Projekt, Snapshot, Modellstand und Commit bleiben in der vorhandenen

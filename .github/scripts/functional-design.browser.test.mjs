@@ -126,6 +126,32 @@ for (const [locale, width] of [['de', 390], ['en', 1366]]) {
                 window.TaxonomyFunctionalDesign.render(panel, {...data, scene:{nodes:[]}}, () => {});
             });
             assert.match(await page.locator('#functionalStatus').textContent(), /keine Katalogelemente|no catalogue elements/);
+            await page.evaluate(() => {
+                const first = 'Team A must check the case.';
+                const second = 'Then: Team B (Clerk) must log the case.';
+                const requirementText = first + '\n' + second;
+                const steps = [first, second].map((quote, index) => {
+                    const start = requirementText.indexOf(quote);
+                    return {id:'S' + (index + 1), kind:'FUNCTION', actor:index ? 'Team B' : 'Team A',
+                        action:index ? 'log the case' : 'check the case', role:index ? 'Clerk' : '',
+                        follows:index ? 'S1' : null, derivation:{origin:'EXPLICIT'},
+                        source:{exactText:quote, start, end:start + quote.length}};
+                });
+                const panel = document.getElementById('functionalDesign');
+                window.TaxonomyFunctionalDesign.render(panel, {...window.designFixture, requirementText,
+                    functionalDesign:{status:'PARTIAL', steps, transfers:[], unassessedSources:steps.map(s => s.source)}}, () => {});
+                panel.open = true;
+            });
+            assert.match(await buttons.textContent(), /Reihenfolge laut Anforderung|Order in the requirement/);
+            assert.equal(await buttons.locator('.functional-links').count(), 1);
+            await buttons.locator('.functional-links button').last().click();
+            assert.equal(await page.locator('mark:focus').textContent(), 'Then: Team B (Clerk) must log the case.');
+            await buttons.getByRole('button', {name:/Clerk · log the case/}).focus();
+            await page.keyboard.press('Enter');
+            assert.equal(await page.locator('h3:focus').textContent(), 'log the case');
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+            await buttons.getByRole('button', {name:/Team A · check the case/}).click();
+            assert.equal(await page.locator('#functionalStep').inputValue(), 'S1');
             await page.evaluate(() => window.TaxonomyFunctionalDesign.render(document.getElementById('functionalDesign'), {scene:{nodes:[]}}));
             assert.equal(await panel.isVisible(), false, 'a legacy snapshot must not inherit the previous design');
             await page.evaluate(() => {

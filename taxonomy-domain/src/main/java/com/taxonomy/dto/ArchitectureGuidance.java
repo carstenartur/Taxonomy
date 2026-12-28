@@ -89,6 +89,9 @@ public record ArchitectureGuidance(String profileId, String edition, String prof
             for (var step : design.steps()) hash.add("step", step.id(), step.actor(), step.role(), step.action(),
                     step.object(), step.inputState(), step.outputState(), step.condition(), step.kind(),
                     step.source().start(), step.source().end(), step.derivation());
+            for (var step : design.steps()) {
+                if (step.follows() != null) hash.add("control", step.follows(), step.id());
+            }
             for (var transfer : design.transfers()) hash.add("transfer", transfer.fromStep(), transfer.toStep(),
                     transfer.object(), transfer.state(), transfer.source().start(), transfer.source().end(),
                     transfer.reference(), transfer.derivation());

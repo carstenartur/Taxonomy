@@ -47,9 +47,14 @@ des Adapters. Downloads, Kompilierung zur Vorbereitung und Auswertung liegen au�
 Der Test ruft die lexikalische Vorschau über HTTP auf, verarbeitet den Fachentwurf und liest
 die exportierte XLSX-Datei unabhängig wieder ein. Die Projektion übernimmt nur ausdrücklich
 belegte Tätigkeiten und Akteure. Ein Datentransfer belegt keine Ablaufreihenfolge.
-Der Fachentwurf kann über diese Projektion vier der zehn erwarteten Kanten direkt ausdrücken.
-Die Zuordnung einer Rolle zu ihrem Inhaber, die Ausführung durch diese Rolle und vier
-Kontrollflüsse bleiben im Nenner. Eine Übereinstimmung zweier leerer Graphen belegt lediglich,
+Vor der Erweiterung um explizite Schrittfolgen konnte diese Projektion nur vier der zehn
+erwarteten Kanten ausdrücken. Beide Revisionen verwenden denselben Leser. Nur wenn der
+Fachentwurf die Herkunft `EXPLICIT` ausgibt, darf der Leser eine wörtliche Rollenzuordnung
+verwenden. Eine gerichtete Reihenfolge erfordert zusätzlich den gespeicherten Vorgänger
+`follows` bzw. `from_step` in der exportierten Schrittzeile. Der Leser wertet keine Zeitangaben
+im Anforderungstext aus. Die identischen Sollkriterien gelten für beide Revisionen.
+Die SAR-Eingabe ist ein öffentlich bekannter Entwicklungsfall. Das Ergebnis erlaubt keine
+Aussage über beliebige Texte. Eine Übereinstimmung zweier leerer Graphen belegt lediglich,
 dass beim Export keine weiteren Elemente hinzukamen.
 Die Diagnose erfasst die Validierung, die Anzahl der Schritte vor und nach der Übernahme und
 bei Live-Aufrufen den Abbruchgrund des Modells. Die Rohantwort verbleibt im temporären Verzeichnis
