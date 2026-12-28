@@ -31,7 +31,7 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
     }
 
     /** Null on historical rows where authorship cannot be established. */
-    public enum Origin { MODEL, DUTY, FRAGMENT, STATE_MATCH }
+    public enum Origin { MODEL, DUTY, FRAGMENT, STATE_MATCH, EXPLICIT }
 
     public record Derivation(Origin origin, @JsonInclude(JsonInclude.Include.NON_NULL) String fragment,
                              @JsonInclude(JsonInclude.Include.NON_NULL) String version) {
@@ -51,7 +51,13 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
 
     public record Step(String id, String actor, String role, String action, String object, String inputState,
                        String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) Derivation derivation) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Derivation derivation,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String follows) {
+        public Step(String id, String actor, String role, String action, String object, String inputState,
+                String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source, Derivation derivation) {
+            this(id, actor, role, action, object, inputState, outputState, condition, kind, source, derivation, null);
+        }
+
         public Step(String id, String actor, String role, String action, String object, String inputState,
                 String outputState, String condition, RequirementDuty.Kind kind, SourceSpan source) {
             this(id, actor, role, action, object, inputState, outputState, condition, kind, source, null);
@@ -65,6 +71,30 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
             for (String literal : List.of(actor, object, condition))
                 if (!source.exactText().contains(literal)) throw new IllegalArgumentException("Unanchored functional field");
             Objects.requireNonNull(role); Objects.requireNonNull(inputState); Objects.requireNonNull(outputState);
+            if (derivation != null && derivation.origin() == Origin.EXPLICIT) {
+                var duty = ExplicitObligation.parse(source.exactText());
+                if (duty == null || !duty.actor().equals(actor) || !duty.role().equals(role) || !duty.action().equals(action)
+                        || kind != RequirementDuty.Kind.FUNCTION || !condition.isEmpty() || !object.isEmpty()
+                        || !inputState.isEmpty() || !outputState.isEmpty() || follows != null && !duty.linked())
+                    throw new IllegalArgumentException("Invalid explicit obligation");
+            } else if (follows != null) {
+                throw new IllegalArgumentException("Control requires an explicit obligation");
+            }
+        }
+
+        public boolean explicit() {
+            return derivation != null && derivation.origin() == Origin.EXPLICIT;
+        }
+
+        /** A connector may only reference the preceding grounded step. No business state is inferred. */
+        public static Step explicit(String id, String original, SourceSpan source, Step previous) {
+            var duty = ExplicitObligation.parse(source.exactText());
+            if (duty == null || !source.matches(original) || !ExplicitObligation.wholeLine(original, source)) return null;
+            String predecessor = duty.linked() && previous != null && previous.explicit()
+                    && previous.source().matches(original) && ExplicitObligation.adjacent(original, previous.source(), source)
+                    ? previous.id() : null;
+            return new Step(id, duty.actor(), duty.role(), duty.action(), "", "", "", "", RequirementDuty.Kind.FUNCTION,
+                    source, new Derivation(Origin.EXPLICIT), predecessor);
         }
     }
 
@@ -100,6 +130,12 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         clarifications = clarifications == null ? List.of() : List.copyOf(clarifications);
         var byId = new HashMap<String, Step>();
         for (var step : steps) if (byId.put(step.id(), step) != null) throw new IllegalArgumentException("Duplicate step");
+        for (var step : steps) {
+            if (step.follows() == null) continue;
+            var prior = byId.get(step.follows());
+            if (prior == null || !prior.explicit() || prior.source().end() >= step.source().start())
+                throw new IllegalArgumentException("Invalid control predecessor");
+        }
         for (var transfer : transfers)
             if (!transfer.connects(byId.get(transfer.fromStep()), byId.get(transfer.toStep())))
                 throw new IllegalArgumentException("Unconnected functional transfer");
@@ -126,9 +162,24 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         return List.copyOf(spans);
     }
 
+    private boolean validSequence(String original) {
+        var explicit = new HashMap<String, Step>();
+        var starts = new java.util.HashSet<Integer>();
+        for (var step : steps) {
+            if (!step.explicit()) continue;
+            if (!starts.add(step.source().start()) || !ExplicitObligation.wholeLine(original, step.source())) return false;
+            explicit.put(step.id(), step);
+        }
+        for (var step : explicit.values()) {
+            if (step.follows() != null && !ExplicitObligation.adjacent(original,
+                    explicit.get(step.follows()).source(), step.source())) return false;
+        }
+        return true;
+    }
+
     public boolean matches(String original) {
         return original != null && StableIdentityHash.sha256(original).equals(sourceSha256)
-                && steps.stream().allMatch(s -> s.source().matches(original))
+                && steps.stream().allMatch(s -> s.source().matches(original)) && validSequence(original)
                 && transfers.stream().allMatch(t -> t.source().matches(original))
                 && unassessedSources.stream().allMatch(s -> s.matches(original))
                 && clarifications.stream().allMatch(c -> c.source().matches(original));

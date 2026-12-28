@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Recipient outline for larger designs. Only saved transfers connect steps; shared source positions only group citations. */
+/** Recipient outline for larger designs. Explicit order is distinct from an object handoff. */
 final class FunctionalWorkflowBrief {
     private FunctionalWorkflowBrief() {}
 
@@ -71,6 +71,11 @@ final class FunctionalWorkflowBrief {
         sections.add(new FunctionalDesignSections.Section(de ? "Offene Entscheidungen und Belegstand" : "Open decisions and evidence", gaps));
         sections.add(new FunctionalDesignSections.Section(de ? "Fachliche Übergaben" : "Functional handoffs", first(transfers, 5, de)));
 
+        var order = design.steps().stream().filter(step -> step.follows() != null)
+                .map(step -> step.follows() + " → " + step.id() + " · " + cite(step.source(), references)).toList();
+        if (!order.isEmpty()) sections.add(new FunctionalDesignSections.Section(
+                de ? "Reihenfolge laut Anforderung" : "Order in the requirement", first(order, 5, de)));
+
         var controls = new ArrayList<String>();
         var actions = new ArrayList<String>();
         bySource.forEach((span, steps) -> {
@@ -92,7 +97,8 @@ final class FunctionalWorkflowBrief {
         index.add(de ? "Schritt-IDs führen zu den Einzelbelegen im Vollbericht. Q und [Beginn, Ende) verweisen auf den Originaltext der Anforderung."
                 : "Step IDs locate individual evidence in the full report. Q and [start, end) identify the source in the original requirement.");
         bySource.forEach((span, steps) -> index.add(cite(span, references) + " · " + steps.stream()
-                .map(s -> s.id() + " " + s.action()).collect(Collectors.joining(" / "))));
+                .map(s -> (s.follows() == null ? "" : s.follows() + " → ") + s.id() + " " + s.action())
+                .collect(Collectors.joining(" / "))));
         sections.add(new FunctionalDesignSections.Section(de ? "Verzeichnis aller Schritte" : "Index of all steps", index));
         return List.copyOf(sections);
     }

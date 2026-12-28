@@ -20,6 +20,38 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
 class FunctionalDesignTableTest {
+    @Test void recipientCanDistinguishControlFromAnObjectHandoff() throws Exception {
+        String original = "A must issue a receipt.\nThen: B (Auditor) must check the receipt.";
+        var passages = FunctionalDesign.passages(original, java.util.Locale.ENGLISH);
+        var first = FunctionalDesign.Step.explicit("S1", original, passages.getFirst(), null);
+        var last = FunctionalDesign.Step.explicit("S2", original, passages.getLast(), first);
+        var design = new FunctionalDesign(StableIdentityHash.sha256(original), FunctionalDesign.Status.PARTIAL,
+                List.of(first, last), List.of(), List.of(), passages);
+        var rows = new java.util.ArrayList<Map<String, String>>();
+        FunctionalDesignTable.write(design, rows::add);
+        assertThat(rows).extracting(row -> row.get("row_kind"))
+                .containsExactly("functional_design", "functional_step", "functional_step",
+                        "functional_unassessed_source", "functional_unassessed_source");
+        assertThat(rows.get(1)).doesNotContainKey("from_step");
+        assertThat(rows.get(2)).containsEntry("id", "S2").containsEntry("from_step", "S1")
+                .containsEntry("proposal_origin", "EXPLICIT").containsEntry("role", "Auditor")
+                .containsEntry("source_quote", passages.getLast().exactText());
+        var graph = new DiagramModel("X", List.of(), List.of(), null);
+        var report = ReportRenderContext.ofPayload(new ArchitectureInventory(graph, Map.of(), Map.of(), Map.of(),
+                false, null, original, design));
+        var csv = new String(new ArchitectureInventoryTable(false).render(report).bytes(), StandardCharsets.UTF_8);
+        assertThat(csv).contains("EXPLICIT", "Auditor").doesNotContain("functional_transfer");
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(new ArchitectureInventoryTable(true).render(report).bytes()))) {
+            var sheet = wb.getSheet("Functional design");
+            var header = sheet.getRow(0);
+            var positions = new java.util.HashMap<String,Integer>();
+            header.forEach(c -> positions.put(c.getStringCellValue(), c.getColumnIndex()));
+            var second = sheet.getRow(3);
+            assertThat(second.getCell(positions.get("id")).getStringCellValue()).isEqualTo("S2");
+            assertThat(second.getCell(positions.get("from_step")).getStringCellValue()).isEqualTo("S1");
+        }
+    }
+
     @Test void savedDesignRemainsTraceableWithoutCatalogueNodesInBothFormats() throws Exception {
         String original = "A opens a parcel. B checks the parcel.";
         var passages = SourceSpan.passages(original);

@@ -21,7 +21,7 @@ import java.util.Set;
 
 /** Keeps selected catalogue evidence and a proposed business design in different graphs. */
 final class GuidanceProjection {
-    static final String VERSION = "structural-v1";
+    static final String VERSION = "structural-v2";
 
     private GuidanceProjection() {}
 
@@ -130,7 +130,11 @@ final class GuidanceProjection {
             List<Trace> traces, Set<String> suggestions) {
         var types = new LinkedHashMap<String,String>();
         var edges = new ArrayList<Edge>();
-        var vocabulary = List.of(new Edge(s.get("actor"), s.get("responsibility"), s.get("activity")));
+        var vocabulary = List.of(
+                new Edge(s.get("actor"), s.get("responsibility"), s.get("activity")),
+                new Edge(s.get("actor"), s.get("holder"), s.get("role")),
+                new Edge(s.get("role"), s.get("responsibility"), s.get("activity")),
+                new Edge(s.get("activity"), s.get("order"), s.get("activity")));
         for (var step : design.steps()) {
             if (step.kind() != RequirementDuty.Kind.FUNCTION || !blank(step.condition())) continue;
             types.put(step.id(), s.get("activity"));
@@ -138,12 +142,18 @@ final class GuidanceProjection {
             if (!blank(step.actor())) {
                 String actor = "actor/" + step.actor();
                 types.put(actor, s.get("actor"));
-                edges.add(new Edge(actor, s.get("responsibility"), step.id()));
-                traces.add(new Trace(actor, s.get("responsibility"), step.id(), origin, "PROPOSED", "FUNCTIONAL_DESIGN"));
+                String owner = actor;
+                if (step.explicit() && !blank(step.role())) {
+                    owner = "role/" + step.actor() + "/" + step.role();
+                    if (types.putIfAbsent(owner, s.get("role")) == null)
+                        proposed(edges, traces, actor, s.get("holder"), owner, origin);
+                }
+                proposed(edges, traces, owner, s.get("responsibility"), step.id(), origin);
             }
-            // A proposed role label alone supplies no assignment or actor identity.
-            if (!blank(step.role())) traces.add(new Trace(step.role(), s.get("responsibility"),
+            if (!step.explicit() && !blank(step.role())) traces.add(new Trace(step.role(), s.get("responsibility"),
                     step.id(), origin, "UNCONFIRMED_ROLE", "FUNCTIONAL_DESIGN"));
+            if (step.follows() != null)
+                proposed(edges, traces, step.follows(), s.get("order"), step.id(), origin);
         }
         for (var transfer : design.transfers()) {
             if (!types.containsKey(transfer.fromStep()) || !types.containsKey(transfer.toStep())) continue;
@@ -152,6 +162,12 @@ final class GuidanceProjection {
         }
         // Neither the order of statements nor an object transfer entails a control-flow edge.
         return new Graph("FUNCTIONAL_DESIGN", types, edges, vocabulary, false);
+    }
+
+    private static void proposed(List<Edge> edges, List<Trace> traces, String source, String relation,
+            String target, String origin) {
+        edges.add(new Edge(source, relation, target));
+        traces.add(new Trace(source, relation, target, origin, "PROPOSED", "FUNCTIONAL_DESIGN"));
     }
 
     private static String origin(FunctionalDesign.Derivation d, Set<String> suggestions) {

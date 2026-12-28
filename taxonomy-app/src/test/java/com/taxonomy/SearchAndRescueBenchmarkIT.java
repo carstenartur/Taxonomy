@@ -178,8 +178,10 @@ class SearchAndRescueBenchmarkIT {
             if (live()) {
                 functional.complete(command, result);
                 var draft = result.getFunctionalDesign();
-                diagnostics.put("generatedSteps", draft.steps().size());
-                diagnostics.put("generatedTransfers", draft.transfers().size());
+                diagnostics.put("stepsAfterCompletion", draft.steps().size());
+                diagnostics.put("modelSteps", draft.steps().stream().filter(s -> s.derivation() != null
+                        && "MODEL".equals(s.derivation().key())).count());
+                diagnostics.put("transfersAfterCompletion", draft.transfers().size());
                 diagnostics.put("openQuestions", draft.gaps().size());
                 diagnostics.put("unassessedBeforeRetention", draft.unassessedSources().size());
             }
@@ -210,6 +212,8 @@ class SearchAndRescueBenchmarkIT {
         var bytes = new ArchitectureInventoryTable(true).render(ReportRenderContext.ofPayload(inventory)).bytes();
         Path workbook = Files.write(out.resolve("inventory.xlsx"), bytes, CREATE_NEW);
         var graph = graph(original, design);
+        diagnostics.put("retainedByOrigin", design.steps().stream().collect(java.util.stream.Collectors.groupingBy(
+                step -> step.derivation() == null ? "UNKNOWN" : step.derivation().key(), java.util.stream.Collectors.counting())));
         var exported = readWorkbook(original, workbook);
 
         var sample = new LinkedHashMap<String,Object>();
@@ -234,6 +238,7 @@ class SearchAndRescueBenchmarkIT {
         sample.put("exportGraph", exported);
         sample.put("exportMatches", graph.equals(exported));
         Files.write(out.resolve("result.json"), JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(sample), CREATE_NEW);
+        assertThat(exported).as("The reopened inventory must preserve the proposed graph").isEqualTo(graph);
     }
 
     private JsonNode preview(String original, Path out) throws Exception {
@@ -256,8 +261,8 @@ class SearchAndRescueBenchmarkIT {
     private record Edge(String source, String type, String target, int line) {}
     private record Graph(List<Node> nodes, List<Edge> edges) {}
 
-    /** Only explicit actors perform actions. A role label supplies no holder or assignment.
-     * Transfers stay data transfers. Neither row order nor text order defines control flow. */
+    /** Read explicit controls and scoped roles from emitted fields only. Neither ordering nor
+     * transfers imply control. The same reader also compiles against the pre-sequence product. */
     private static final class Projection {
         private final Map<String, Node> nodes = new LinkedHashMap<>();
         private final List<Edge> edges = new ArrayList<>();
@@ -269,18 +274,23 @@ class SearchAndRescueBenchmarkIT {
             return 1 + (int) text.substring(0, start).chars().filter(c -> c == '\n').count();
         }
 
-        void step(String id, String actor, String role, String action, int start) {
+        void step(String id, String actor, String role, String action, int start, String origin, String follows) {
             int line = line(start);
             if (nodes.putIfAbsent(id, new Node(id, "activity", action, line)) != null)
                 throw new IllegalArgumentException("Duplicate step " + id);
-            if (!actor.isBlank()) {
-                String key = "actor/" + actor;
-                nodes.putIfAbsent(key, new Node(key, "node", actor, line));
-                edges.add(new Edge(key, "performs", id, line));
-            }
+            String owner = "actor/" + actor;
+            if (!actor.isBlank()) nodes.putIfAbsent(owner, new Node(owner, "node", actor, line));
             if (!role.isBlank()) {
-                String key = "role/" + role;
-                nodes.putIfAbsent(key, new Node(key, "role", role, line));
+                boolean held = "EXPLICIT".equals(origin) && !actor.isBlank();
+                String key = "role/" + (held ? actor + "/" : "") + role;
+                if (nodes.putIfAbsent(key, new Node(key, "role", role, line)) == null && held)
+                    edges.add(new Edge(owner, "holds", key, line));
+                if (held) owner = key;
+            }
+            if (!actor.isBlank()) edges.add(new Edge(owner, "performs", id, line));
+            if (!follows.isBlank()) {
+                assertThat(origin).isEqualTo("EXPLICIT");
+                edges.add(new Edge(follows, "control", id, line));
             }
         }
 
@@ -296,7 +306,9 @@ class SearchAndRescueBenchmarkIT {
         var projection = new Projection(original);
         for (var step : design.steps()) {
             if (step.kind().name().equals("FUNCTION") && step.condition().isBlank())
-                projection.step(step.id(), step.actor(), step.role(), step.action(), step.source().start());
+                projection.step(step.id(), step.actor(), step.role(), step.action(), step.source().start(),
+                        step.derivation() == null ? "" : step.derivation().key(),
+                        JSON.valueToTree(step).path("follows").asString(""));
         }
         for (var link : design.transfers()) projection.transfer(link.fromStep(), link.toStep(), link.source().start());
         return projection.finish();
@@ -327,7 +339,8 @@ class SearchAndRescueBenchmarkIT {
                 if (kind.equals("functional_transfer")) {
                     projection.transfer(fields.get("from_step"), fields.get("to_step"), start);
                 } else if (fields.get("kind").equals("FUNCTION") && fields.get("condition").isBlank()) {
-                    projection.step(fields.get("id"), fields.get("actor"), fields.get("role"), fields.get("action"), start);
+                    projection.step(fields.get("id"), fields.get("actor"), fields.get("role"), fields.get("action"), start,
+                            fields.get("proposal_origin"), fields.get("from_step"));
                 }
             }
         }

@@ -12,6 +12,21 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
 class FunctionalDesignDslTest {
+    @Test void editableStepsKeepExplicitOrderWithoutCreatingAnExchange() {
+        String source = "A must log a request.\nThen: B (Reviewer) must check the request.";
+        var passages = FunctionalDesign.passages(source, java.util.Locale.ENGLISH);
+        var first = FunctionalDesign.Step.explicit("S1", source, passages.getFirst(), null);
+        var last = FunctionalDesign.Step.explicit("S2", source, passages.getLast(), first);
+        var design = new FunctionalDesign(StableIdentityHash.sha256(source), FunctionalDesign.Status.PARTIAL,
+                List.of(first, last), List.of(), List.of(), passages);
+        var text = FunctionalDesignDsl.render(design, source, "snap-1", "REQ-1", "Lab");
+        var model = new AstToModelMapper().map(new TaxDslParser().parse(text));
+        assertThat(model.getRelations()).isEmpty();
+        assertThat(model.getElements()).hasSize(2).anySatisfy(element -> assertThat(element.getExtensions())
+                .containsEntry("x-step-id", "S2").containsEntry("x-follows-step", "S1")
+                .containsEntry("x-proposal-origin", "EXPLICIT").containsEntry("x-role", "Reviewer"));
+    }
+
     @Test void editableModelPreservesBothEndsOfAnExchangeAndKeepsProhibitionsOutOfPositiveFlow() {
         String source = "A prepares a \"sample\".\nB receives the sample.\nC cannot release the sample.";
         var passages = SourceSpan.passages(source);

@@ -24,6 +24,7 @@ public final class FunctionalDesignSections {
     static String origin(FunctionalDesign.Derivation derivation, boolean de) {
         if (derivation == null) return "";
         return switch (derivation.origin()) {
+            case EXPLICIT -> de ? "Ausdrückliche Schrittfolge im Text" : "Explicit sequence in the text";
             case MODEL -> de ? "Sprachmodell" : "Language model";
             case DUTY -> de ? "Ermittelte Anforderung" : "Identified requirement";
             case STATE_MATCH -> de ? "Taxonomy · eindeutiger Zustandsabgleich" : "Taxonomy · unique state match";
@@ -83,6 +84,7 @@ public final class FunctionalDesignSections {
                 if (step.object().isBlank() && step.kind() == RequirementDuty.Kind.FUNCTION)
                     participants.add(de ? "Gegenstand offen" : "Object unspecified");
                 lines.add(String.join(" · ", participants));
+                labeled(lines, de ? "Folgt auf Schritt" : "Follows step", step.follows());
                 labeled(lines, de ? "Voraussetzung" : "Condition", step.condition());
                 var states = new ArrayList<String>();
                 labeled(states, de ? "Eingang" : "Input state", step.inputState());

@@ -238,7 +238,8 @@ public class FunctionalDesignAnalysis {
     }
 
     static FunctionalDesign preview(String original, AnalysisLanguage language, List<ArchitectureFragmentMatch> matches) {
-        if (matches.stream().noneMatch(f -> f.status() == ArchitectureFragmentMatch.Status.SUGGESTED)) return null;
+        if (original == null || original.isBlank() || original.indexOf('\n') < 0
+                && matches.stream().noneMatch(f -> f.status() == ArchitectureFragmentMatch.Status.SUGGESTED)) return null;
         var draft = propose(original, language == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH, null,
                 null, prompt -> { }, new FunctionalReviewContext(matches, List.of(), List.of(), List.of()));
         return draft.steps().isEmpty() ? null : draft;
@@ -266,6 +267,7 @@ public class FunctionalDesignAnalysis {
         local.steps().forEach(step -> draft.steps.put(step.id(), step));
         draft.transfers.addAll(local.transfers());
         draft.gaps.addAll(local.gaps());
+        if (previous == null || previous.steps().isEmpty()) draft.seedSequences();
         var requiresRetry = ask == null || previous == null ? Set.<Integer>of()
                 : draft.replay(AnalysisCheckpointSession.functionalAnswers(), sourceText);
         // A reusable step does not establish that the whole passage has been assessed.
@@ -300,9 +302,19 @@ public class FunctionalDesignAnalysis {
             var packet = spans.subList(start, end);
             // An explicit retry rechecks its whole packet, including any accepted siblings from
             // an earlier malformed reply. Retain those steps and offer them as context with fresh IDs.
-            var seeds = (retry ? draft.steps.values().stream() : local.steps().stream()).filter(s -> packet.contains(s.source())).map(s -> Map.of(
-                    "id", s.id(), "passage", spans.indexOf(s.source()) + 1, "action", s.action(), "kind", s.kind(), "actor", s.actor(),
-                    "object", s.object(), "inputState", s.inputState(), "outputState", s.outputState())).toList();
+            var seeds = draft.steps.values().stream()
+                    .filter(s -> retry || s.explicit() || local.steps().contains(s))
+                    .filter(s -> packet.contains(s.source())).map(s -> {
+                        Map<String,Object> seed = new LinkedHashMap<>();
+                        seed.put("id", s.id()); seed.put("passage", spans.indexOf(s.source()) + 1);
+                        seed.put("action", s.action()); seed.put("kind", s.kind()); seed.put("actor", s.actor());
+                        seed.put("object", s.object()); seed.put("inputState", s.inputState()); seed.put("outputState", s.outputState());
+                        if (s.explicit()) {
+                            seed.put("role", s.role());
+                            if (s.follows() != null) seed.put("follows", s.follows());
+                        }
+                        return seed;
+                    }).toList();
             if (!seeds.isEmpty()) input.put("localSteps", seeds);
             // Preserve the opening scope and the exact boundary quotations available to a transfer.
             if (start > 0) {
@@ -449,6 +461,32 @@ public class FunctionalDesignAnalysis {
             } catch (RuntimeException malformed) { answer.setError("FUNCTIONAL_DESIGN_INVALID_REPLY"); }
         }
 
+        /** Only adjacent, explicitly linked obligations seed a sequence. Leave their review open. */
+        void seedSequences() {
+            if (original.indexOf('\n') < 0 || original.indexOf(':') < 0) return;
+            // A fragment may decompose one line into many functions. A literal successor
+            // follows the stated obligation, never an arbitrary fragment substep.
+            Step previous = null;
+            int candidate = nextId;
+            for (var span : spans) {
+                if (steps.size() >= MAX_STEPS) break;
+                while (steps.containsKey("S" + candidate)) candidate++;
+                var step = Step.explicit("S" + candidate, original, span, previous);
+                if (step == null || documentationOnly(step) || !preservesPolarity(step)) {
+                    previous = null;
+                    continue;
+                }
+                // Reserve an ID while holding a potential start. Unconnected singletons are not published.
+                if (step.follows() != null) {
+                    if (!steps.containsKey(previous.id()) && steps.size() + 2 > MAX_STEPS) break;
+                    steps.putIfAbsent(previous.id(), previous);
+                    steps.put(step.id(), step);
+                }
+                previous = step;
+                candidate++;
+            }
+        }
+
         void restore(FunctionalDesign previous) {
             if (previous == null || !previous.matches(original)) return;
             for (var step : previous.steps()) {
@@ -551,6 +589,14 @@ public class FunctionalDesignAnalysis {
                                 "Die Höchstzahl an Schritten ist erreicht. Bitte weitere Textstellen getrennt prüfen."));
                         continue;
                     }
+                    // An explicit step states only actor and action. Preserve separate model evidence
+                    // for a grounded object, state transition or condition and its independently validated transfers.
+                    if (step.object().isBlank() && step.inputState().isBlank() && step.outputState().isBlank()
+                            && step.condition().isBlank() && steps.values().stream().anyMatch(existing -> existing.explicit()
+                            && existing.source().equals(step.source()) && existing.kind() == step.kind()
+                            && existing.actor().equals(step.actor()) && existing.role().equals(step.role())
+                            && existing.action().equalsIgnoreCase(step.action())))
+                        throw new IllegalArgumentException("Repeated explicit step");
                     if (steps.values().stream().anyMatch(existing -> existing.derivation() != null && existing.derivation().origin() == Origin.FRAGMENT
                             && existing.source().equals(step.source()) && existing.kind() == step.kind()
                             && existing.object().equals(step.object()) && existing.action().equalsIgnoreCase(step.action())))
@@ -692,6 +738,8 @@ public class FunctionalDesignAnalysis {
                     if (assessed.contains(n) || quote.start() < span.start() || quote.end() > span.end()
                             || !span.exactText().contains(duty.actor()) || !span.exactText().contains(duty.object())
                             || !span.exactText().contains(duty.condition())) continue;
+                    if (steps.values().stream().anyMatch(step -> step.explicit() && step.source().equals(span)
+                            && step.kind() == duty.kind())) break;
                     if (steps.values().stream().anyMatch(step -> step.source().equals(span) && step.kind() == duty.kind()
                             && step.actor().equals(duty.actor()) && step.object().equals(duty.object())
                             && step.condition().equals(duty.condition()) && step.action().equals(quote.exactText()))) break;
