@@ -1,6 +1,6 @@
 import {execFileSync,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 
@@ -38,7 +38,7 @@ try {
             '--publish','127.0.0.1:8000:8000','--env','HF_HUB_OFFLINE=1','--env','VLLM_NO_USAGE_STATS=1',
             '--env','VLLM_CPU_KVCACHE_SPACE=1','--env','VLLM_CPU_OMP_THREADS_BIND=nobind','--env','OMP_NUM_THREADS=4',
             '--volume',SAR_WEIGHTS+':/model:ro',SAR_IMAGE,'/model','--host','0.0.0.0','--port','8000',
-            '--served-model-name',budget.model,'--dtype','bfloat16','--max-model-len','8192','--max-num-seqs','1',
+            '--generation-config','vllm','--served-model-name',budget.model,'--dtype','bfloat16','--max-model-len','8192','--max-num-seqs','1',
             '--max-num-batched-tokens','1024','--enforce-eager','--seed','12345');
         const pid = docker('inspect','--format','{{.State.Pid}}',service);
         if (!read('/proc/'+pid+'/cgroup').includes('/'+slice+'/')) throw new Error('Unmetered model process');
@@ -62,6 +62,22 @@ try {
     const result = json(join(out,'result.json'));
     if (result.catalogueSha256 !== budget.catalogueSha256 || result.sourceSha256 !== hash(businessText))
         throw new Error('Product input mismatch in ' + arm);
+    // Read only protocol metadata from local recordings. Do not retain response or prompt text.
+    if (live && existsSync('responses')) {
+        for (const name of readdirSync('responses').filter(n => /^sha256-[a-f0-9]{64}\.json$/.test(n))) {
+            const response = JSON.parse(json(join('responses',name)).responseBody);
+            const first = response.choices[0];
+            const finish = first.finish_reason;
+            const diagnostics = result.diagnostics;
+            diagnostics.finishReason = ['stop','length','content_filter','tool_calls'].includes(finish) ? finish : 'other';
+            let answer;
+            try { answer = JSON.parse(first.message.content); } catch { /* malformed or truncated */ }
+            diagnostics.replySteps = Array.isArray(answer?.steps) ? answer.steps.length : null;
+            diagnostics.replyTransfers = Array.isArray(answer?.transfers) ? answer.transfers.length : null;
+            diagnostics.replyGaps = Array.isArray(answer?.gaps) ? answer.gaps.length : null;
+        }
+        writeFileSync(join(out,'result.json'),JSON.stringify(result,null,2)+'\n');
+    }
     const {calls,tokens,graph,exportGraph} = result;
     const metrics = {...budget,calls,tokens,graph,exportGraph,acceleratorMs:0,
         cpuMs:currentCpu(),peakMiB:Number(read(join(group,'memory.peak')))/1048576};

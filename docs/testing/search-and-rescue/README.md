@@ -47,6 +47,13 @@ des Adapters. Downloads, Kompilierung zur Vorbereitung und Auswertung liegen au�
 Der Test ruft die lexikalische Vorschau über HTTP auf, verarbeitet den Fachentwurf und liest
 die exportierte XLSX-Datei unabhängig wieder ein. Die Projektion übernimmt nur ausdrücklich
 belegte Tätigkeiten und Akteure. Ein Datentransfer belegt keine Ablaufreihenfolge.
+Der Fachentwurf kann über diese Projektion vier der zehn erwarteten Kanten direkt ausdrücken.
+Die Zuordnung einer Rolle zu ihrem Inhaber, die Ausführung durch diese Rolle und vier
+Kontrollflüsse bleiben im Nenner. Eine Übereinstimmung zweier leerer Graphen belegt lediglich,
+dass beim Export keine weiteren Elemente hinzukamen.
+Die Diagnose erfasst die Validierung, die Anzahl der Schritte vor und nach der Übernahme und
+bei Live-Aufrufen den Abbruchgrund des Modells. Die Rohantwort verbleibt im temporären Verzeichnis
+und wird nach dem Durchgang gelöscht.
 Die Messung erfasst weder eine gespeicherte Gesamtarchitektur noch die Bedienung im Browser.
 Ein Einzellauf je Variante dient als Funktionsprüfung. Für belastbare Laufzeitaussagen
 sind mehrere Durchgänge mit wechselnder Reihenfolge erforderlich.

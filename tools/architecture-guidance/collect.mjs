@@ -29,18 +29,21 @@ async function download(id,url) {
 }
 
 async function fromCatalogue(page,id,url) {
-    // Use the ordinary download behavior of the public, same-origin publication link.
-    const link = page.locator('a[href]');
-    const present = await link.evaluateAll((links,expected) =>
-        links.some(a => a.href.split(/[?#]/)[0] === expected),url);
-    if (!present) throw new Error('Public document link missing for ' + id);
+    // The landing page can drop earlier editions. The profile keeps their original
+    // NATO URLs. Require the current edition to still be linked on the source page.
+    if (id === profile.framework && !await page.locator('a[href]').evaluateAll((links,expected) =>
+            links.some(a => a.href.split(/[?#]/)[0] === expected),url))
+        throw new Error('Public framework link missing for ' + id);
     const [download] = await Promise.all([
         page.waitForEvent('download',{timeout:90000}),
         page.evaluate(expected => {
-            const anchor = [...document.links].find(a => a.href.split(/[?#]/)[0] === expected);
+            if (new URL(expected).origin !== location.origin) throw new Error('Cross-origin publication');
+            const anchor = document.createElement('a');
+            anchor.href = expected;
             anchor.download = 'publication.pdf';
-            anchor.removeAttribute('target');
+            document.body.appendChild(anchor);
             anchor.click();
+            anchor.remove();
         },url)
     ]);
     if (download.url().split(/[?#]/)[0] !== url) throw new Error('Unexpected download URL for ' + id);
@@ -63,6 +66,7 @@ async function collect(page) {
         if (hashes.has(sha256)) throw new Error('Duplicate document ' + id);
         hashes.add(sha256);
         await writeFile(join(target,id + '.pdf'),bytes,{flag:'wx',mode:0o600});
+        console.error(id, length, sha256);
         result.push({id,edition,url,length,sha256});
     }
     process.stdout.write(JSON.stringify(result,null,2) + '\n');

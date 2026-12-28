@@ -1,5 +1,8 @@
 package com.taxonomy;
 
+import com.taxonomy.analysis.service.AnalysisMemoryGuard;
+import com.taxonomy.analysis.service.AnalysisRunControl;
+import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.analysis.service.LlmTransportMeter;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
 import com.taxonomy.analysis.usecase.FunctionalDesignAnalysis;
@@ -8,6 +11,7 @@ import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.FunctionalDesign;
+import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reporting.api.document.ArchitectureInventory;
@@ -77,6 +81,9 @@ class SearchAndRescueBenchmarkIT {
     static void configure(DynamicPropertyRegistry properties) {
         properties.add("llm.provider", () -> live() ? "CUSTOM_OPENAI" : "LOCAL_ONNX");
         if (!live()) return;
+        // One disposable, local response per live arm. Never replay or upload prompt/response bodies.
+        properties.add("llm.record", () -> "true");
+        properties.add("llm.recordings.dir", () -> Path.of(required("SAR_INPUT")).resolveSibling("responses").toString());
         var endpoint = URI.create(required("CUSTOM_LLM_URL"));
         if (!"http".equals(endpoint.getScheme()) || endpoint.getPort() <= 0
                 || !List.of("127.0.0.1", "localhost").contains(endpoint.getHost())
@@ -86,6 +93,25 @@ class SearchAndRescueBenchmarkIT {
         properties.add("custom.llm.api.key", () -> "");
         properties.add("custom.llm.url", endpoint::toString);
         properties.add("custom.llm.model", () -> required("CUSTOM_LLM_MODEL"));
+    }
+
+    private static AnalysisRunControl observe(Map<String, Object> metadata) {
+        var guard = new AnalysisMemoryGuard(new AnalysisMemoryGuard.Policy(90, 98, 1048576L, 60000L, 600000L),
+                AnalysisMemoryGuard::heapSample, System::currentTimeMillis);
+        return AnalysisRunControl.worker(new AnalysisRunControl.Observer() {
+            @Override public void phase(String phase, String node) { }
+            @Override public long started(String provider, String node) { return 1; }
+            @Override public void completed(long id, LlmCallDetail detail, long duration) {
+                String error = detail.getError();
+                metadata.put("validation", error == null ? "OK" : error.split(":", 2)[0]);
+            }
+            @Override public void failed(long id, String failure, long duration) {
+                metadata.put("failureClass", failure);
+            }
+            @Override public void stopped(AnalysisStoppedException.Reason reason) {
+                metadata.put("stopped", reason.name());
+            }
+        }, () -> false, guard);
     }
 
     @Test
@@ -108,9 +134,19 @@ class SearchAndRescueBenchmarkIT {
         var command = new AnalyzeRequirementCommand(original, true, 50, live() ? "CUSTOM_OPENAI" : null, "admin", null)
                 .withAnalysisLanguage(AnalysisLanguage.GERMAN);
         var calls = new ArrayList<LlmTransportMeter.Observation>();
-        try (var observer = LlmTransportMeter.open(calls::add);
+        var diagnostics = new LinkedHashMap<String,Object>();
+        diagnostics.put("seedSteps", result.getFunctionalDesign() == null ? 0 : result.getFunctionalDesign().steps().size());
+        try (var control = observe(diagnostics);
+             var observer = LlmTransportMeter.open(calls::add);
              var allowance = LlmTransportMeter.limitInferenceCalls(callLimit)) {
-            if (live()) functional.complete(command, result);
+            if (live()) {
+                functional.complete(command, result);
+                var draft = result.getFunctionalDesign();
+                diagnostics.put("generatedSteps", draft.steps().size());
+                diagnostics.put("generatedTransfers", draft.transfers().size());
+                diagnostics.put("openQuestions", draft.gaps().size());
+                diagnostics.put("unassessedBeforeRetention", draft.unassessedSources().size());
+            }
             result.freezeRequirementEvidence(original);
             functional.retain(command, result);
         }
@@ -124,6 +160,8 @@ class SearchAndRescueBenchmarkIT {
             assertThat(call.usage().invalid()).isFalse();
             assertThat(call.usage().totalTokens()).isNotNull().isPositive();
             tokens = Math.addExact(tokens, call.usage().totalTokens());
+            diagnostics.put("promptTokens", call.usage().inputTokens());
+            diagnostics.put("completionTokens", call.usage().outputTokens());
         }
         assertThat(tokens).isLessThanOrEqualTo(tokenLimit);
 
@@ -153,6 +191,9 @@ class SearchAndRescueBenchmarkIT {
         sample.put("model", live() ? required("CUSTOM_LLM_MODEL") : null);
         sample.put("calls", calls.size());
         sample.put("tokens", tokens);
+        sample.put("diagnostics", diagnostics);
+        sample.put("retainedSteps", design.steps().size());
+        sample.put("retainedTransfers", design.transfers().size());
         sample.put("graph", graph);
         sample.put("exportGraph", exported);
         sample.put("exportMatches", graph.equals(exported));
