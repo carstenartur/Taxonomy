@@ -134,8 +134,12 @@ export function compile(profile, report) {
             }) && Object.values(fragment.slots).every(identifier), 'Fragment ' + fragment.id);
         groups.add(fragment.id);
     }
+    if (profile.sequence) {
+        check(ids.has(profile.sequence.view) && ['actor','role','activity','holder','responsibility','order']
+            .every(k => identifier(profile.sequence[k])), 'Sequence mapping');
+    }
     const {id,edition,name,framework,publications,views,mappings,catalogue,fragments,tasks} = profile;
     const processes = profile.processes.map(({code,status,citations,terms}) => ({code,status,citations,terms}));
     return {id,edition,name,framework,publications,processes,search:report.search,
-        catalogue,views,mappings,fragments,tasks};
+        catalogue,views,mappings,fragments,tasks,sequence:profile.sequence};
 }

@@ -1,0 +1,99 @@
+{
+  "scope": "Controlled-language component check only",
+  "baseline": {
+    "nodes": 9,
+    "expectedNodes": 9,
+    "missingNodes": [],
+    "ambiguous": [],
+    "unmatchedNodes": 0,
+    "edges": 10,
+    "expectedEdges": 10,
+    "missing": [],
+    "extra": [],
+    "reversed": [],
+    "duplicates": [],
+    "excluded": 0,
+    "nodeAnchors": 9,
+    "edgeAnchors": 10
+  },
+  "reverse": {
+    "nodes": 9,
+    "expectedNodes": 9,
+    "missingNodes": [],
+    "ambiguous": [],
+    "unmatchedNodes": 0,
+    "edges": 9,
+    "expectedEdges": 10,
+    "missing": [
+      "report control record"
+    ],
+    "extra": [
+      [
+        "n3",
+        "control",
+        "n1"
+      ]
+    ],
+    "reversed": [
+      "record control report"
+    ],
+    "duplicates": [],
+    "excluded": 0,
+    "nodeAnchors": 9,
+    "edgeAnchors": 9
+  },
+  "missingHolder": {
+    "nodes": 9,
+    "expectedNodes": 9,
+    "missingNodes": [],
+    "ambiguous": [],
+    "unmatchedNodes": 0,
+    "edges": 9,
+    "expectedEdges": 10,
+    "missing": [
+      "centre holds dispatch"
+    ],
+    "extra": [],
+    "reversed": [],
+    "duplicates": [],
+    "excluded": 0,
+    "nodeAnchors": 9,
+    "edgeAnchors": 9
+  },
+  "negation": {
+    "nodes": 8,
+    "expectedNodes": 9,
+    "missingNodes": [
+      "assess"
+    ],
+    "ambiguous": [],
+    "unmatchedNodes": 0,
+    "edges": 7,
+    "expectedEdges": 10,
+    "missing": [
+      "centre performs assess",
+      "record control assess",
+      "assess control deploy"
+    ],
+    "extra": [],
+    "reversed": [],
+    "duplicates": [],
+    "excluded": 0,
+    "nodeAnchors": 8,
+    "edgeAnchors": 7
+  },
+  "comparison": {
+    "A": {
+      "state": "missing"
+    },
+    "B": {
+      "state": "missing"
+    },
+    "C": {
+      "state": "missing"
+    },
+    "D": {
+      "state": "missing"
+    }
+  }
+}

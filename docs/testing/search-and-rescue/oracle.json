@@ -1,0 +1,78 @@
+{
+  "id": "sar-l4",
+  "reference": {
+    "publication": "naf41",
+    "chapter": 3,
+    "section": "26.2",
+    "page": 135
+  },
+  "scope": "One operational sequence. The German wording and negative tests are project fixtures.",
+  "nodes": [
+    {
+      "key": "vessel",
+      "type": "node",
+      "phrase": "Das Schiff",
+      "line": 1
+    },
+    {
+      "key": "centre",
+      "type": "node",
+      "phrase": "Die regionale Leitstelle",
+      "line": 2
+    },
+    {
+      "key": "dispatch",
+      "type": "role",
+      "phrase": "Einsatzdisposition",
+      "line": 4
+    },
+    {
+      "key": "rescue",
+      "type": "node",
+      "phrase": "Die Wasserrettung",
+      "line": 5
+    },
+    {
+      "key": "report",
+      "type": "activity",
+      "phrase": "eine Notlage melden",
+      "line": 1
+    },
+    {
+      "key": "record",
+      "type": "activity",
+      "phrase": "die Meldung protokollieren",
+      "line": 2
+    },
+    {
+      "key": "assess",
+      "type": "activity",
+      "phrase": "die Lage beurteilen",
+      "line": 3
+    },
+    {
+      "key": "deploy",
+      "type": "activity",
+      "phrase": "Rettungsmittel beauftragen",
+      "line": 4
+    },
+    {
+      "key": "respond",
+      "type": "activity",
+      "phrase": "Hilfe vor Ort leisten",
+      "line": 5
+    }
+  ],
+  "edges": [
+    "vessel performs report",
+    "centre performs record",
+    "centre performs assess",
+    "centre holds dispatch",
+    "dispatch performs deploy",
+    "rescue performs respond",
+    "report control record",
+    "record control assess",
+    "assess control deploy",
+    "deploy control respond"
+  ]
+}

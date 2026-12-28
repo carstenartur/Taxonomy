@@ -1,3 +1,4 @@
+import {sequence} from './sequence.js';
 import {fromAnalysis, inspect, lookup} from './model.js';
 
 let bundle;
@@ -39,6 +40,20 @@ export function render(body, view, de, profile) {
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
             }
+        }
+    }
+    if (profile.sequence && view.originalRequirementText) {
+        const draft = sequence(view.originalRequirementText,profile.sequence);
+        if (draft.nodes.length) {
+            const block = add(body,'details','');
+            add(block,'summary',label('Separate draft from the wording','Separater Entwurf aus dem Wortlaut'));
+            const labels = new Map(draft.nodes.map(node => [node.id,node.label]));
+            const list = add(block,'ul','');
+            for (const e of draft.edges) {
+                add(list,'li',labels.get(e.source) + ' → ' + e.type + ' → ' + labels.get(e.target)
+                    + ' (' + label('line ','Zeile ') + e.line + ')');
+            }
+            if (draft.skipped.length) add(block,'p',label('Unparsed lines ','Nicht ausgewertete Zeilen ') + draft.skipped.join(', '));
         }
     }
     const labelNode = add(body,'label',label('Viewpoint ','Sicht '));

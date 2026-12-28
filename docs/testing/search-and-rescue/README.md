@@ -1,0 +1,74 @@
+# Such- und Rettungseinsatz als unabhängige Prüfung
+
+Fachlicher Bezug ist [NAF 4.1, Kapitel 3, §26.2, Seite 135](https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-v4-1-en.pdf#page=135).
+Das Projekt prüft einen Ausschnitt der logischen Aktivitäten (L4). Die deutsche Eingabe und Gegenproben
+sind eigene Testdaten. Die Illustration schreibt keine vollständige Zielarchitektur vor.
+
+## Zwei getrennte Untersuchungen
+
+1. **Komponentenprüfung** mit Node 24 im Projektstamm über `node tools/architecture-guidance/test.mjs`.
+   [Gespeicherte Prüfergebnisse](component-results.json) betreffen ausschließlich den kontrollierten
+   Wortlaut. Die Eingabe benennt Akteure, Rolle und Reihenfolge ausdrücklich. Der Parser verwendet keine
+   SAR-Begriffe oder Soll-IDs. Ein Treffer bei dieser Formulierung belegt keine Übertragung auf freien Text.
+   Gegenproben drehen einen Kontrollfluss um, entfernen den Rolleninhaber, verdoppeln eine Kante und verneinen
+   einen Schritt. Im letzten Fall dürfen die Schritte vor und nach der Lücke nicht direkt verbunden werden.
+2. **Produktvergleich** mit identischen Eingaben und getrennten Messläufen. Der Generator bekommt nur
+   [requirement.txt](requirement.txt) und die Versuchsbedingungen. Die [Bewertungskriterien](oracle.json)
+   sind für die anschließende Auswertung bestimmt. Keine Musterlösung als Suchkontext oder Modellbeispiel
+   verwenden. Den Vergleich auf weitere, vorher unbekannte Texte ausdehnen und ihre Kriterien separat fixieren.
+
+| Lauf | Bestand | Modell |
+| --- | --- | --- |
+| A | Bisherige Installation | aus |
+| B | Erweiterter Referenzbestand | aus |
+| C | Bisherige Installation | festgelegtes vLLM |
+| D | Erweiterter Referenzbestand | dasselbe vLLM |
+
+Vor der Ausführung beide Installationen mit gleicher Katalogausgabe und Konfiguration bereitstellen.
+Die erweiterte Prüfung verändert den gespeicherten Graphen nicht. Den separaten Textentwurf
+weder stillschweigend mit dem Analysegraphen vereinigen noch ausschließlich im verbesserten Arm
+als gespeichertes Produkt werten. Gleiche Modellparameter und Vorwärmung dokumentieren.
+Nicht unterstützte Fälle als fehlend ausweisen. Keine Anfragen aus einem Messlauf wiederverwenden.
+
+## Messschnittstelle
+
+```bash
+node tools/architecture-guidance/measure.mjs "$adapter" "$settings" "$new_run_directory"
+node tools/architecture-guidance/evaluate.mjs "$new_run_directory"
+```
+
+Der Messbefehl startet ein lokal bereitgestelltes ausführbares Testprogramm je Arm in einem leeren
+Arbeitsverzeichnis. Die Eingabe auf stdin ist JSON. `businessText` enthält den unveränderten Text.
+`enhanced` wählt die Installation. Weitere Felder stehen in der folgenden Tabelle.
+Das Programm muss im Testsystem die CPU- und Speichergrenzen durchsetzen und die tatsächlichen
+Werte einschließlich gegebenenfalls separater Dienste ermitteln. Die Auswertung prüft gemeldete
+Werte und beendet überlange Aufrufe. Das Arbeitsverzeichnis isoliert keine Berechtigungen.
+Ein vertrauenswürdiges Programm ohne Zugriff auf die Bewertungsdaten verwenden.
+
+| Konfiguration | Inhalt |
+| --- | --- |
+| baseRevision | Gemeinsamer Ausgangscommit als 40-stellige Git-Kennung |
+| catalogueSha256 | Hash der gemeinsamen Katalogausgabe |
+| cpuLimitMs, memoryLimitMiB, timeoutMs | Positive Ganzzahlen je Lauf |
+| model | Explizite Modellversion oder null für ausschließlich A und B |
+| callLimit, tokenLimit | Positive Budgets für C und D. Bei A und B setzt der Treiber beide auf null Anfragen bzw. null Tokens. |
+
+Die Antwort auf stdout ist ein einzelnes JSON-Objekt. Es bestätigt `enhanced` sowie alle
+Konfigurationsfelder außer `timeoutMs` mit den effektiv verwendeten Werten. Zusätzlich liefert es
+`calls`, `tokens`, `cpuMs`, `peakMiB` und `graph`, möglichst auch `exportGraph` aus der wieder
+eingelesenen Lieferung. Modellfreie Arme melden null Anfragen und Tokens als Zahl 0.
+Die Wandzeit misst der Treiber einschließlich Prozessstart. Der Treiber gibt keine Zugangsdaten vor.
+Für manuelle Messungen können stattdessen `A.json` bis `D.json` mit demselben Inhalt sowie
+`elapsedMs`, `requirementSha256` und `settingsSha256` im Auswertungsverzeichnis liegen.
+
+Beide Graphen verwenden `nodes` mit `id,type,label,line` und `edges` mit `source,type,target,line`.
+Die Zeilen sind einsbasiert. Die Texte der Rollen und Tätigkeiten sind Belegstellen im Original.
+Die Auswertung ordnet nach Typ und normalisiertem Wortlaut zu. Abweichende Formulierungen fachlich
+nachprüfen, keine Ergebnis-IDs vorschreiben. Fehlende, mehrdeutige, doppelte, zusätzliche und
+umgedrehte Verbindungen bleiben getrennt sichtbar. Eine gültige Struktur kann fachlich falsch sein.
+
+Mit einem unvollständigen Vergleich oder fehlender Rückgabe aus dem Export endet die Auswertung mit Code 2.
+Ohne Messdaten gibt es keine Aussage über Laufzeit, Exportqualität oder Verbesserung der Anwendung.
+Für die visuelle Abnahme denselben gespeicherten Stand in der Architekturansicht und den Exporten prüfen.
+Insbesondere auf schmalen und breiten Bildschirmen die Auswahl, die Lesbarkeit der Fundstellen,
+das Öffnen bei laufender Aktualisierung, Tastaturfokus und die Rückkehr zum Diagramm überprüfen.

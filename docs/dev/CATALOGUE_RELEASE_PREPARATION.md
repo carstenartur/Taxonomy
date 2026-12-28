@@ -4,6 +4,8 @@ Der lokale Release-Schritt bindet die englische Arbeitsmappe, die geprüften Kat
 
 Für zusätzliche Suchbegriffe, Verwendungshinweise und Ausschlüsse auf Deutsch und Englisch steht die [Vorbereitung des Suchkontexts](CATALOGUE_SEARCH_CONTEXT.md) zur Verfügung. Die Redaktion kann Modellvorschläge prüfen und vor der Auslieferung mit ihren Quellen verknüpfen.
 
+Für den editionsübergreifenden Abgleich von Prozessquellen gibt es die [Profilprüfung für Architekturvorgaben](../../tools/architecture-guidance/README.md). Der zusätzliche Bericht unterscheidet Prozesskontext und gerichtete Belege.
+
 ## Daten für die Redaktion
 
 1. Das vorhandene Werkzeug `inventory-catalogue-sources` liefert die Originalfelder und physischen Zeilen für alle 2.564 Einträge. Damit lassen sich gleiche Publikationsverweise über mehrere Prozesse hinweg zusammenstellen. Die Felder `Source` und `Reference` bleiben im Wortlaut erhalten.

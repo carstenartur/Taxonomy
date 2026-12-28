@@ -61,10 +61,22 @@ export function checkProfile({profile,coverage,pack,prepare,compile,inspect,comp
     const native = {includedElements:[{nodeCode:'BR-1000'},{nodeCode:'BP-1070'}],
         includedRelationships:[{sourceCode:'BR-1000',targetCode:'BP-1070',relationType:'ASSIGNED_TO'}]};
     ok(fromAnalysis(p,native).edges[0].type==='performs','C3');
+    native.includedElements[1].taxonomySheet='Business Processes';
+    ok(fromAnalysis(p,native).edges.length===1,'full sheet name');
     native.includedRelationships[0].origin='SUGGESTED_CANDIDATE';
     ok(!fromAnalysis(p,native).edges.length,'candidate edge');
     native.candidateReview=true;
     ok(!fromAnalysis(p,native).nodes.length,'candidate view');
+    const tree = {nodes:['x','y','z'].map(id=>({id,type:'capability'})),edges:[
+        {source:'x',target:'y',type:'specializes'},{source:'x',target:'z',type:'aggregates'}]};
+    ok(inspect(p,tree,['C1']).results[0].status==='observed','capability structure');
+    tree.edges.push({source:'y',target:'x',type:'specializes'});
+    ok(inspect(p,tree,['C1']).results[0].status==='gaps','cyclic capability structure');
+    const transfer = compose(p,[{id:'exchange',bindings:{sender:'u',receiver:'v',message:'m',content:'data'}}]);
+    for (const item of [...transfer.nodes,...transfer.edges]) delete item.evidence;
+    ok(inspect(p,transfer,['L3']).results[0].status==='observed','exchange');
+    transfer.nodes.push({id:'m2',type:'interaction'});
+    ok(inspect(p,transfer,['L3']).results[0].missing.length===3,'per-interaction constraints');
     const custom = {version:1,id:'district',name:'District',edition:'1',framework:'local',
         publications:[{...profile.publications[0],id:'local',publisher:'District',url:'https://example.org/rules'}],
         inventoryPrefixes:[],inventoryReferences:[],processes:[],relationshipReviews:[],tasks:[],

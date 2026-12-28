@@ -1740,6 +1740,12 @@
       "BR ASSIGNED_TO BP": "performs",
       "BP SUPPORTS CP": "supports",
       "CP DEPENDS_ON CP": "dependsOn"
+    },
+    "sheets": {
+      "Business Processes": "BP",
+      "Business Roles": "BR",
+      "Capabilities": "CP",
+      "Information Products": "IP"
     }
   },
   "fragments": [
@@ -1822,5 +1828,14 @@
       ],
       "evidence": "proposed"
     }
-  ]
+  ],
+  "sequence": {
+    "actor": "node",
+    "role": "role",
+    "activity": "activity",
+    "holder": "holds",
+    "responsibility": "performs",
+    "order": "control",
+    "view": "L4"
+  }
 }

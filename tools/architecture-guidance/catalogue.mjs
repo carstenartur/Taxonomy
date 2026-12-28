@@ -14,7 +14,9 @@ if (!file || !['build','report','check','lock','verify'].includes(action)) {
 const profile = read(file);
 const coverage = read(new URL(data + 'catalogue-release-coverage-v1.json', root));
 const pack = read(new URL(data + 'prepared-catalogue-relations-v1.json', root));
-const result = prepare(profile, coverage, pack);
+const requestedLock = action === 'verify' ? read(lockPath)
+    : (cache && action !== 'lock' ? read(cache) : {});
+const result = prepare(profile, coverage, pack, requestedLock);
 const bundle = compile(profile, result);
 const asset = new URL('taxonomy-app/src/main/resources/static/architecture-guidance/' + profile.id + '.json', root);
 const summary = new URL('coverage/' + profile.id + '.json', import.meta.url);
@@ -23,12 +25,12 @@ if (action === 'build') {
     writeFileSync(summary, format(result.summary));
 } else if (action === 'lock' || action === 'verify') {
     if (!cache || !lockPath) throw new Error('Missing local source directory or lock file');
-    const lock = action === 'verify' ? read(lockPath) : Object.create(null);
+    const lock = action === 'verify' ? requestedLock : Object.create(null);
     for (const {id,edition,url} of profile.publications) {
         const name = action === 'lock' ? id : lock[id]?.sha256;
         if (action === 'verify' && !/^[a-f0-9]{64}$/.test(name)) throw new Error('Missing digest ' + id);
         const pdf = readFileSync(join(cache, name + '.pdf'));
-        if (pdf.toString('ascii', 0, 5) !== '%PDF-' || !pdf.subarray(-2048).includes('%%EOF')) {
+        if (pdf.toString('latin1', 0, 5) !== '%PDF-' || !pdf.subarray(-2048).includes('%%EOF')) {
             throw new Error('Invalid PDF envelope ' + id);
         }
         const sha256 = createHash('sha256').update(pdf).digest('hex');

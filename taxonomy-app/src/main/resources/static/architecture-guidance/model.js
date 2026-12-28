@@ -7,6 +7,7 @@ const pending = item => Boolean(item.candidateReview) ||
         /PROPOS|SUGGEST|CANDIDATE|PENDING|LLM_SUPPORTED|REJECT|DRAFT|CONDITIONAL/i.test(s ?? ''));
 
 export function fromAnalysis(profile, view) {
+    if (!Array.isArray(view.includedElements)) throw new Error('Analysis elements missing');
     if (view.candidateReview) return {nodes:[],edges:[],omitted:['candidateReview']};
     const types = profile.catalogue.types;
     const nodes = [], edges = [], omitted = [];
@@ -16,7 +17,9 @@ export function fromAnalysis(profile, view) {
         if (!valid(id) || seen.has(id)) throw new Error('Invalid or duplicate node ' + id);
         const sheet = id.split('-')[0];
         seen.set(id, sheet);
-        if (!Object.hasOwn(types, sheet) || pending(element)) {
+        const names = profile.catalogue.sheets ?? {};
+        const actual = Object.hasOwn(names,element.taxonomySheet) ? names[element.taxonomySheet] : element.taxonomySheet;
+        if (!Object.hasOwn(types, sheet) || (actual && actual !== sheet) || pending(element)) {
             omitted.push(id);
             continue;
         }

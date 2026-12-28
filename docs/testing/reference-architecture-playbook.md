@@ -539,6 +539,8 @@ Details zum vorhandenen Austauschvertrag: [ArchiMate Exchange profile](../dev/AR
 
 ## 6. Standardprofile und Grenzen
 
+[NAF 4.1 und weitere Architekturvorgaben prüfen](../../tools/architecture-guidance/README.md) · [SAR-Drehbuch für L4](search-and-rescue/README.md)
+
 | Bezug | Gepinnte Prüfbasis | Grenze der Aussage |
 | --- | --- | --- |
 | ArchiMate | Sprachsemantik 3.2 / C226 (2022); Exportprofil v2/v3/v4 anhand des Manifests gesondert erfassen | Zulässige gerichtete Typkombinationen zusätzlich zum XML-Schema; keine Behauptung, 3.2 sei die neueste Ausgabe |
