@@ -39,22 +39,33 @@ export function score(input, oracle, graph, checkedGraph) {
         nodeAnchors:found.length,edgeAnchors:traced.length};
 }
 
+// CPU time and accumulated device time are different resources. Never convert one into the other.
+export function withinBudget(run) {
+    return typeof run.hardware === 'string' && run.hardware.trim().length > 0
+        && [run.cpuLimitMs,run.memoryLimitMiB,run.timeoutMs].every(n=>Number.isSafeInteger(n) && n>0)
+        && Number.isSafeInteger(run.acceleratorLimitMs) && run.acceleratorLimitMs >= 0
+        && [run.cpuMs,run.elapsedMs,run.peakMiB].every(n=>Number.isFinite(n) && n>0)
+        && Number.isFinite(run.acceleratorMs) && run.acceleratorMs>=0
+        && run.acceleratorMs<=run.acceleratorLimitMs && run.elapsedMs<=run.timeoutMs
+        && run.cpuMs<=run.cpuLimitMs && run.peakMiB<=run.memoryLimitMiB;
+}
+
 export function compare(runs, evaluate) {
     const result = {};
     let baseline;
-    const common = ['requirementSha256','baseRevision','catalogueSha256','settingsSha256','cpuLimitMs','memoryLimitMiB'];
+    const common = ['requirementSha256','baseRevision','catalogueSha256','settingsSha256','cpuLimitMs','memoryLimitMiB',
+        'hardware','acceleratorLimitMs','timeoutMs'];
     for (const [arm,enhanced,model] of [['A',false,false],['B',true,false],['C',false,true],['D',true,true]]) {
         const run = runs[arm];
         if (!run) { result[arm] = {state:'missing'}; continue; }
         baseline ??= run;
-        if (common.some(k => !run[k] || run[k] !== baseline[k]) || run.enhanced !== enhanced ||
+        if (common.some(k => run[k] !== baseline[k]) || run.enhanced !== enhanced ||
             !['requirementSha256','catalogueSha256','settingsSha256'].every(k => /^[a-f0-9]{64}$/.test(run[k])) ||
-            ![run.cpuMs,run.elapsedMs,run.peakMiB,run.cpuLimitMs,run.memoryLimitMiB].every(n=>Number.isFinite(n) && n>0) ||
-            run.cpuMs>run.cpuLimitMs || run.peakMiB>run.memoryLimitMiB) throw new Error('Budget or source mismatch ' + arm);
+            !/^[a-f0-9]{40}$/.test(run.baseRevision) || !withinBudget(run)) throw new Error('Budget or source mismatch ' + arm);
         if (!Number.isInteger(run.calls) || !Number.isInteger(run.callLimit) ||
             !Number.isInteger(run.tokenLimit) || !Number.isInteger(run.tokens) ||
             run.calls > run.callLimit || run.tokens > run.tokenLimit ||
-            (model ? !run.model || run.calls<1 || run.tokens<1
+            (model ? typeof run.model !== 'string' || !run.model.trim() || run.calls<1 || run.tokens<1
                 : run.model !== null || [run.calls,run.callLimit,run.tokens,run.tokenLimit].some(n=>n!==0))) {
             throw new Error('Inference mismatch ' + arm);
         }

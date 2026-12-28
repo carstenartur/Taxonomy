@@ -429,7 +429,7 @@
             content.innerHTML = renderImpactLayers(model, hotspots, view.containmentEnabled)
                 + renderImpactSummary(view, model, hotspotCodes, savedEvidence)
                 + renderArchitectureTables(model, hotspotCodes);
-            if (content.ownerDocument && !view.candidateReview && elements.length) {
+            if (content.ownerDocument && !model.candidate && !view.candidateReview && elements.length) {
                 const doc = content.ownerDocument;
                 const de = doc.documentElement.lang?.startsWith('de');
                 const details = doc.createElement('details');

@@ -6,6 +6,8 @@ Die Auswahl gilt für die gesamte gespeicherte Analyse, unabhängig vom Diagramm
 Der Entwurf aus dem Wortlaut bleibt von der Prüfung des gespeicherten Graphen getrennt.
 Das Verfahren bearbeitet weder das Architekturmodell noch die ADMBw-Vorgaben, den Scorer oder die Exportdaten.
 
+[Architekturbeurteilung und Prüfgrenzen](architecture-review.md)
+
 ## Redaktion und Wiederholung
 
 Im Wurzelverzeichnis mit Node 24, ohne Installation weiterer Pakete oder Netzzugriff ausführen.
@@ -87,7 +89,13 @@ node "$g/review.mjs" "$p" compose "$g/example-bindings.json"
 und `edges` mit `source,type,target`. Die Richtung zählt. Einträge in der Kandidatenprüfung,
 unbestätigte Vorschläge und verworfene Elemente zählen nicht. Der C3-Adapter projiziert nur die im
 Profil hinterlegten Typen und gerichteten Beziehungen. Er meldet ausgelassene Einträge.
-Eine fehlende Abbildung kann ebenso wie eine Modelllücke zum Ergebnis `gaps` führen.
+Fehlt eine erforderliche Zuordnung, lautet das Ergebnis `inconclusive`. In diesem Fall
+unterscheidet der JSON-Bericht zwischen fehlenden Zuordnungen (`unmapped`) und offenen
+Beobachtungen (`unresolved`). Die UI zeigt nur bei prüfbaren, fehlenden Strukturen `gaps`.
+Eine Beobachtung im Katalog oder in der Analyse ist kein Freigabestatus. Der Adapter berücksichtigt
+Katalogbeziehungen und explizit verifizierte, unbedingte Pflichtbeziehungen der passenden
+Richtung. Vorgeschlagene, optionale, alternative und nur über Auswirkungen erschlossene
+Verbindungen bleiben außen vor.
 Für eine Prüfung je Sicht den Graphen der betreffenden Sicht übergeben. Code 2 bezeichnet
 eine offene oder manuell zu prüfende Sicht.
 

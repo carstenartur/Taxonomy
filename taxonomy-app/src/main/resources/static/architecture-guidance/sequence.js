@@ -25,7 +25,9 @@ export function sequence(text, recipe) {
         if (!raw.trim()) continue;
         const statement = raw.trim().replace(/\s+/g,' ');
         const step = /^(?:(then|next|danach|anschließend|zuletzt)\s*:\s*)?([^:.;!?()]+?)(?:\s+\(([^()]+)\))?\s+(?:shall|must|muss|müssen)\s+([^.;!?]+)[.]?$/iu.exec(statement);
-        if (!step || /(?:^|\s)(?:no|not|never|unless|if|without|nicht|nie|ohne|kein\w*|falls|wenn|oder|or|and|und)(?=[\s,.]|$)/iu.test(statement)
+        const obligations = statement.match(/\b(?:shall|must|muss|müssen)\b/giu);
+        if (!step || obligations?.length !== 1 || statement.includes(',')
+                || /(?:^|\s)(?:no|not|never|unless|if|provided|until|without|nicht|nie|ohne|kein\w*|falls|wenn|sofern|solange|sobald|oder|or|and|und)(?=[\s,.]|$)/iu.test(statement)
                 || !step[2].trim() || (step[3] && !step[3].trim())) {
             skipped.push(line);
             previous = undefined;

@@ -50,13 +50,20 @@ Ein vertrauenswürdiges Programm ohne Zugriff auf die Bewertungsdaten verwenden.
 | baseRevision | Gemeinsamer Ausgangscommit als 40-stellige Git-Kennung |
 | catalogueSha256 | Hash der gemeinsamen Katalogausgabe |
 | cpuLimitMs, memoryLimitMiB, timeoutMs | Positive Ganzzahlen je Lauf |
+| hardware | Gleiche Hardwarekennung für A bis D, einschließlich Prozessortyp, Kernzahl, Beschleuniger und Aufteilung |
+| acceleratorLimitMs | Gemeinsames Zeitbudget für alle Beschleuniger. Für reine CPU-Messungen 0 |
 | model | Explizite Modellversion oder null für ausschließlich A und B |
 | callLimit, tokenLimit | Positive Budgets für C und D. Bei A und B setzt der Treiber beide auf null Anfragen bzw. null Tokens. |
 
 Die Antwort auf stdout ist ein einzelnes JSON-Objekt. Es bestätigt `enhanced` sowie alle
-Konfigurationsfelder außer `timeoutMs` mit den effektiv verwendeten Werten. Zusätzlich liefert es
-`calls`, `tokens`, `cpuMs`, `peakMiB` und `graph`, möglichst auch `exportGraph` aus der wieder
+Konfigurationsfelder einschließlich `timeoutMs` mit den effektiv verwendeten Werten. Zusätzlich liefert es
+`calls`, `tokens`, `cpuMs`, `peakMiB`, `acceleratorMs` und `graph`, möglichst auch `exportGraph` aus der wieder
 eingelesenen Lieferung. Modellfreie Arme melden null Anfragen und Tokens als Zahl 0.
+Die CPU-Zeit umfasst alle beteiligten Prozesse einschließlich Inferenzserver. Die aktive
+Beschleunigerzeit über alle Geräte in Millisekunden summieren, auch bei paralleler Arbeit.
+Fehlende Telemetrie darf nicht als 0 gelten. Bei reinen CPU-Läufen ist die gemessene Gerätezeit 0.
+Die Auswertung vergleicht identische Obergrenzen je Ressource, ohne CPU- und GPU-Zeit
+gleichzusetzen. Sie belegt keine identische Zahl ausgeführter Rechenoperationen.
 Die Wandzeit misst der Treiber einschließlich Prozessstart. Der Treiber gibt keine Zugangsdaten vor.
 Für manuelle Messungen können stattdessen `A.json` bis `D.json` mit demselben Inhalt sowie
 `elapsedMs`, `requirementSha256` und `settingsSha256` im Auswertungsverzeichnis liegen.

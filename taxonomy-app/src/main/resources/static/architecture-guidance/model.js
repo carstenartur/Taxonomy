@@ -2,13 +2,37 @@
 const matches = (choices, value) => choices.split('/').includes(value);
 const valid = value => typeof value === 'string' && value.trim().length > 0;
 const distinct = list => [...new Set(list)];
-const pending = item => Boolean(item.candidateReview) ||
+const pending = item => Boolean(item.candidateReview || item.fragmentProposal) ||
     [item.origin,item.status,item.evidence].some(s =>
         /PROPOS|SUGGEST|CANDIDATE|PENDING|LLM_SUPPORTED|REJECT|DRAFT|CONDITIONAL/i.test(s ?? ''));
 
+// The server projects required evidence separately from suggested or conditional alternatives.
+// This establishes an observation in the analysis, never acceptance in the target model.
+function evidenceKind(rel) {
+    if (pending({...rel,origin:null})) return null;
+    if (rel.origin === 'TAXONOMY_SEED') return 'catalogue';
+    if (rel.origin !== 'LLM_SUPPORTED' || !Array.isArray(rel.requirementEvidence)) return null;
+    const required = rel.requirementEvidence.some(edge => {
+        if (!edge) return false;
+        const {contribution,target,direction,type,evidence} = edge;
+        if (!['INCOMING','OUTGOING'].includes(direction) || type !== rel.relationType ||
+            evidence?.outcome !== 'VERIFIED' || evidence.necessity !== 'REQUIRED' ||
+            evidence.targetId !== target?.id || evidence.alternativeGroup || evidence.condition ||
+            contribution?.condition || contribution?.source?.container || target?.container) return false;
+        const a = contribution?.source?.id, b = target?.id;
+        return direction === 'INCOMING'
+            ? b === rel.sourceCode && a === rel.targetCode
+            : a === rel.sourceCode && b === rel.targetCode;
+    });
+    return required ? 'requirement' : null;
+}
+
 export function fromAnalysis(profile, view) {
     if (!Array.isArray(view.includedElements)) throw new Error('Analysis elements missing');
-    if (view.candidateReview) return {nodes:[],edges:[],omitted:['candidateReview']};
+    const projection = 'catalogue';
+    if (view.candidateReview || view.relationSearchReport?.policy?.startsWith('candidate-review-')) {
+        return {projection,nodes:[],edges:[],omitted:['candidateReview']};
+    }
     const types = profile.catalogue.types;
     const nodes = [], edges = [], omitted = [];
     const seen = new Map();
@@ -29,14 +53,17 @@ export function fromAnalysis(profile, view) {
     for (const rel of view.includedRelationships ?? []) {
         const {sourceCode:source,targetCode:target,relationType:type} = rel;
         const key = [seen.get(source),type,seen.get(target)].join(' ');
-        if (!included.has(source) || !included.has(target) || pending(rel)
+        const basis = evidenceKind(rel);
+        if (!included.has(source) || !included.has(target) || !basis
                 || !Object.hasOwn(profile.catalogue.relations, key)) {
             omitted.push([source,type,target].join(' '));
             continue;
         }
-        edges.push({source,type:profile.catalogue.relations[key],target});
+        edges.push({source,type:profile.catalogue.relations[key],target,basis});
     }
-    return {nodes,edges,omitted};
+    const partial = ['PARTIAL','CANCELLED','FAILED','INCOMPLETE'].includes(view.analysisStatus)
+        || view.totalElements > seen.size || view.totalRelationships > (view.includedRelationships?.length ?? 0);
+    return {projection,nodes,edges,omitted,partial};
 }
 
 export function checkedGraph(model) {
@@ -95,6 +122,30 @@ function cyclic(edges, relation) {
     return incoming.size > 0;
 }
 
+// Check the vocabulary of the adapter independently of the visible nodes.
+// Do not turn an incomplete projection into a negative assessment.
+function projectionLimits(catalogue, rule) {
+    const types = Object.values(catalogue.types);
+    const triples = Object.entries(catalogue.relations).map(([key,verb]) => {
+        const [from,,to] = key.split(' ');
+        return [catalogue.types[from],verb,catalogue.types[to]];
+    });
+    function representable(pattern) {
+        const parts = pattern.split(' ');
+        let active = new Set(types.filter(t => matches(parts[0],t)));
+        for (let i=1; i<parts.length; i+=2) {
+            active = new Set(triples.filter(([a,r,b]) => active.has(a) &&
+                matches(parts[i],r) && matches(parts[i+1],b)).map(([, ,b]) => b));
+        }
+        return active.size > 0;
+    }
+    const limits = [...rule.required,...rule.relations].filter(pattern => !representable(pattern));
+    for (const constraint of rule.every ?? []) {
+        if (!constraint.paths.some(representable)) limits.push(constraint.paths.join(' | '));
+    }
+    return distinct(limits);
+}
+
 export function inspect(profile, model, selected) {
     if (!Array.isArray(selected) || !selected.length) throw new Error('Select at least one view');
     const graph = checkedGraph(model);
@@ -126,8 +177,14 @@ export function inspect(profile, model, selected) {
         for (const kind of rule.acyclic ?? []) {
             if (cyclic(graph.edges, kind)) missing.push('cycle · ' + kind);
         }
-        const status = rule.manual ? 'manual' : missing.length ? 'gaps' : 'observed';
-        return {id,status,page:rule.page,section:rule.section,missing,witnesses,optional:rule.optional,
+        const catalogue = model.projection === 'catalogue';
+        const unmapped = catalogue ? projectionLimits(profile.catalogue,rule) : [];
+        const incomplete = unmapped.length > 0 || (catalogue && missing.length > 0 &&
+            (model.partial || model.omitted?.length > 0));
+        const status = rule.manual ? 'manual' : incomplete ? 'inconclusive' : missing.length ? 'gaps' : 'observed';
+        const unresolved = status === 'inconclusive' ? missing.filter(item => !unmapped.includes(item)) : [];
+        return {id,status,page:rule.page,section:rule.section,missing:incomplete ? [] : missing,
+            unmapped,unresolved,witnesses,optional:rule.optional,
             mappings:profile.mappings.filter(m => m.view === id)};
     });
     return {profile:profile.id,edition:profile.edition,excluded:graph.excluded,

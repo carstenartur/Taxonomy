@@ -12,7 +12,7 @@ export function checkPanel(render,profile,input) {
         const view = {originalRequirementText:input,includedElements:[
             {nodeCode:'BP-1070',taxonomySheet:'Business Processes'},
             {nodeCode:'BR-1253',taxonomySheet:'BR'}
-        ],includedRelationships:[{sourceCode:'BR-1253',targetCode:'BP-1070',relationType:'ASSIGNED_TO'}]};
+        ],includedRelationships:[{sourceCode:'BR-1253',targetCode:'BP-1070',relationType:'ASSIGNED_TO',origin:'TAXONOMY_SEED'}]};
         const saved = JSON.stringify(view);
         render(body,view,de,profile);
         const el = walk(body);
@@ -21,6 +21,8 @@ export function checkPanel(render,profile,input) {
             !el.some(e=>e.href?.endsWith('#page=30')) || !el.some(e=>e.textContent.includes('Einsatzdisposition'))) {
             throw new Error('Review panel references');
         }
+        if (!el.some(e=>e.textContent===(de?'Mit diesen Daten nicht entscheidbar':'Inconclusive for this projection')) ||
+            el.some(e=>e.textContent.includes('In dieser Projektion fehlt'))) throw new Error('Unsupported L4 status');
         select.value='L2-L3';
         select.change();
         if (!walk(body).some(e=>e.textContent===(de?'Manuell prüfen':'Manual review')) ||

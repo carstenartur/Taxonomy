@@ -59,7 +59,7 @@ export function checkProfile({profile,coverage,pack,prepare,compile,inspect,comp
     graph.edges[0] = {source:'R',type:'holds',target:'A'};
     ok(review(graph).status==='gaps','reversed holder');
     const native = {includedElements:[{nodeCode:'BR-1000'},{nodeCode:'BP-1070'}],
-        includedRelationships:[{sourceCode:'BR-1000',targetCode:'BP-1070',relationType:'ASSIGNED_TO'}]};
+        includedRelationships:[{sourceCode:'BR-1000',targetCode:'BP-1070',relationType:'ASSIGNED_TO',origin:'TAXONOMY_SEED'}]};
     ok(fromAnalysis(p,native).edges[0].type==='performs','C3');
     native.includedElements[1].taxonomySheet='Business Processes';
     ok(fromAnalysis(p,native).edges.length===1,'full sheet name');
@@ -67,6 +67,60 @@ export function checkProfile({profile,coverage,pack,prepare,compile,inspect,comp
     ok(!fromAnalysis(p,native).edges.length,'candidate edge');
     native.candidateReview=true;
     ok(!fromAnalysis(p,native).nodes.length,'candidate view');
+    const candidate = {includedElements:[{nodeCode:'BP-1070'}],
+        relationSearchReport:{policy:'candidate-review-v9/decision-polarity-v1'}};
+    ok(!fromAnalysis(p,candidate).nodes.length,'historical candidate must not count');
+    const projected = items => {
+        const ids = new Set(items.flatMap(e => [e.sourceCode,e.targetCode]));
+        return fromAnalysis(p,{
+            includedElements:[...ids].map(nodeCode=>({nodeCode})),
+            includedRelationships:items.map(e=>({origin:'TAXONOMY_SEED',...e}))
+        });
+    };
+    const services = pack.entries.filter(e=>e.relationType==='FULFILLS');
+    ok(services.length > 0,'service examples available');
+    for (const edge of services) {
+        const service = projected([edge]);
+        ok(service.edges[0]?.type==='contributesTo'
+            && inspect(p,service,['C1-S1']).results[0].status==='observed','service contribution ' + edge.sourceCode);
+    }
+    const example = services[0];
+    const unverified = projected([{...example, origin:'LLM_SUPPORTED'}]);
+    ok(!unverified.edges.length,'unsupported inference');
+    ok(!projected([{...example, origin:'IMPACT_DERIVED'}]).edges.length,'impact is not a trace');
+    ok(!projected([{...example, origin:'NEW_KIND'}]).edges.length,'unknown provenance');
+    ok(!projected([{...example, fragmentProposal:{}}]).edges.length,'fragment metadata');
+    ok(!projected([{...example,sourceCode:example.targetCode,targetCode:example.sourceCode}]).edges.length,'wrong direction');
+    const projectedEvidence = {type:'FULFILLS',direction:'OUTGOING',
+        contribution:{source:{id:example.sourceCode},condition:''},target:{id:example.targetCode},
+        evidence:{targetId:example.targetCode,outcome:'VERIFIED',necessity:'REQUIRED',condition:'',alternativeGroup:''}};
+    const required = () => projected([{...example,origin:'LLM_SUPPORTED',requirementEvidence:[projectedEvidence]}]);
+    ok(required().edges[0]?.basis==='requirement','required evidence');
+    projectedEvidence.direction='INCOMING';
+    ok(!required().edges.length,'wrong evidence direction');
+    projectedEvidence.direction='OUTGOING';
+    projectedEvidence.evidence.condition='only on approval';
+    ok(!required().edges.length,'conditional evidence');
+    projectedEvidence.evidence.condition='';
+    projectedEvidence.evidence.necessity='ALTERNATIVE';
+    ok(!required().edges.length,'alternative is not required');
+    const illegal = projected([{sourceCode:'BP-1000',relationType:'SUPPORTS',targetCode:'CP-1122'},
+        {sourceCode:'CP-1111',relationType:'DEPENDS_ON',targetCode:'CP-1122'}]);
+    ok(!illegal.edges.length,'forbidden metamodel edges');
+    // All catalogue hypotheses are test inputs, not an accepted architecture.
+    const allHypotheses = projected(pack.entries);
+    const reach = inspect(p,allHypotheses,p.views.map(v=>v.id)).results;
+    ok(reach.filter(row=>row.status==='observed').map(row=>row.id).join()==='C1-S1'
+        && reach.filter(row=>row.status==='inconclusive').length===45,'reassess projection coverage');
+    for (const [type,n] of [['performs',75],['dependsOn',37],['contributesTo',4]]) {
+        ok(allHypotheses.edges.filter(edge=>edge.type===type).length===n,'reassess coverage ' + type);
+    }
+    const partial = review(allHypotheses);
+    ok(partial.status==='inconclusive' && partial.unmapped.includes('activity control activity')
+        && !partial.missing.includes('activity control activity'),'not mapped is not missing');
+    const emptyProjection = inspect(p,projected([]),['L4','C1-S1','L2-L3']).results;
+    ok(emptyProjection.map(row=>row.status).join() === 'inconclusive,gaps,manual','three distinct outcomes');
+    ok(inspect(p,unverified,['C1-S1']).results[0].status==='inconclusive','omitted evidence');
     const tree = {nodes:['x','y','z'].map(id=>({id,type:'capability'})),edges:[
         {source:'x',target:'y',type:'specializes'},{source:'x',target:'z',type:'aggregates'}]};
     ok(inspect(p,tree,['C1']).results[0].status==='observed','capability structure');

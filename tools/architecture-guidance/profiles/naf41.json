@@ -1734,18 +1734,25 @@
       "BP": "activity",
       "BR": "role",
       "CP": "capability",
-      "IP": "logicalObject"
+      "IP": "logicalObject",
+      "CI": "service",
+      "CR": "service"
     },
     "relations": {
       "BR ASSIGNED_TO BP": "performs",
-      "BP SUPPORTS CP": "supports",
-      "CP DEPENDS_ON CP": "dependsOn"
+      "CI FULFILLS CP": "contributesTo",
+      "CR FULFILLS CP": "contributesTo",
+      "CR DEPENDS_ON CR": "dependsOn",
+      "CR DEPENDS_ON CI": "dependsOn",
+      "CI DEPENDS_ON CR": "dependsOn"
     },
     "sheets": {
       "Business Processes": "BP",
       "Business Roles": "BR",
       "Capabilities": "CP",
-      "Information Products": "IP"
+      "Information Products": "IP",
+      "COI Services": "CI",
+      "Core Services": "CR"
     }
   },
   "fragments": [
