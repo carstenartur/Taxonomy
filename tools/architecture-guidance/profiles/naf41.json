@@ -1,0 +1,671 @@
+{
+  "version": 1,
+  "id": "naf41",
+  "name": "NATO Architecture Framework 4.1",
+  "edition": "2026.03",
+  "publisher": "NATO",
+  "source": "https://www.nato.int/en/about-us/organization/nato-structure/digital-policy-committee-dpc/nato-architecture-framework-version",
+  "terms": "https://www.nato.int/en/about-us/official-texts-and-resources/use-of-nato-content-and-brand",
+  "framework": "naf41",
+  "publications": [
+    {
+      "id": "naf41",
+      "title": "NATO Architecture Framework 4.1",
+      "edition": "2026.03",
+      "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-v4-1-en.pdf",
+      "purpose": "framework",
+      "publisher": "NATO",
+      "checked": "2026-12-28",
+      "distribution": "reference-only"
+    },
+    {
+      "id": "naf4",
+      "title": "NATO Architecture Framework 4",
+      "edition": "2020.09",
+      "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NAFv4_2020.09.pdf",
+      "purpose": "historical",
+      "publisher": "NATO",
+      "checked": "2026-12-28",
+      "distribution": "reference-only"
+    },
+    {
+      "id": "archimate4",
+      "title": "ArchiMate Modeling Guide for the NATO Architecture Framework Version 4",
+      "edition": "2025-01-31",
+      "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/2504-NAFv4-ArchiMate.pdf",
+      "purpose": "mapping",
+      "publisher": "NATO",
+      "checked": "2026-12-28",
+      "distribution": "reference-only"
+    },
+    {
+      "id": "uaf4",
+      "title": "NAF v4 Modeling Guidelines for use of the UAF DMM",
+      "edition": "1.0.0 (2019-03)",
+      "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/20190404_AC_322-N-201-0046_ENG-UAF-Guidelines1.pdf",
+      "purpose": "mapping",
+      "publisher": "NATO",
+      "checked": "2026-12-28",
+      "distribution": "reference-only"
+    }
+  ],
+  "workbookSha256": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+  "processes": [
+    {
+      "code": "BP-1000",
+      "uuid": "12a3f85a-4dd1-4e5c-a8cf-f059ed1531a1",
+      "original": {
+        "row": 37,
+        "descriptionSha256": "5baac11da9af08f4ba70a91fedff89659a67cba7f026646638f4cd25c3c56f67",
+        "source": "NAF v4, 3, 3.1, 3.1.1",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Business Processes",
+          "business process landscape"
+        ],
+        "de": [
+          "Geschäftsprozesse",
+          "Prozesslandschaft"
+        ]
+      },
+      "status": "context",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "1",
+          "section": "3.1.1",
+          "pages": "14"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "1",
+          "section": "3.1.1",
+          "pages": "15"
+        }
+      ],
+      "note": "Interaction between processes and technology only. No classification of the workbook branches."
+    },
+    {
+      "code": "BP-1067",
+      "uuid": "72c1f10a-60de-4ee8-a58a-223dcee9872c",
+      "original": {
+        "row": 15,
+        "descriptionSha256": "d4d7a7939482bc350e2c705ad4ab742e333d05e082b1bfa07392a394d0564612",
+        "source": "NAF v4, 8.2",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Architecting",
+          "architecture development"
+        ],
+        "de": [
+          "Architektur gestalten",
+          "Architekturentwicklung"
+        ]
+      },
+      "status": "context",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "8.2",
+          "pages": "56-64"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "5.2",
+          "pages": "59-69"
+        }
+      ],
+      "note": "Project activities in tables 12–19. The project method covers only part of enterprise architecting."
+    },
+    {
+      "code": "BP-1068",
+      "uuid": "9401757a-595c-4bcf-b150-f66333c09d42",
+      "original": {
+        "row": 16,
+        "descriptionSha256": "44b2753ee9646dfa9e8504ed409557e029165bec2c271f9bc14d56c10ccb8bc9",
+        "source": "NAF v4, 3",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Architecture Conceptualization",
+          "architecture alternatives"
+        ],
+        "de": [
+          "Architektur konzipieren",
+          "Architekturalternativen"
+        ]
+      },
+      "status": "ambiguous",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "1",
+          "section": "3.1.3",
+          "pages": "14"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "1",
+          "section": "3.1.3",
+          "pages": "15"
+        }
+      ],
+      "note": "Missing chapter in the workbook. Alternative designs also occur in chapter 2 table 14 on pages 58 and 62 respectively."
+    },
+    {
+      "code": "BP-1070",
+      "uuid": "1f7ba340-1c77-497c-831a-15660b9c7424",
+      "original": {
+        "row": 17,
+        "descriptionSha256": "dd290fd6147b47016fde5bb73efbdf3fe12fbf9f6ebc7eab3aab56f5c16a6798",
+        "source": "NAF v4, 5.9",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Architecture Description",
+          "requirements traceability"
+        ],
+        "de": [
+          "Architektur beschreiben",
+          "Rückverfolgbarkeit der Anforderungen"
+        ]
+      },
+      "status": "supported",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "5.9.1",
+          "pages": "28"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "2.10.1",
+          "pages": "30"
+        }
+      ],
+      "note": "Stakeholder needs and motivation inform candidate views and their rationale. No specific catalogue role or software is mandated."
+    },
+    {
+      "code": "BP-1071",
+      "uuid": "ebfa0a0d-affa-468b-b5ca-424b12d37ab4",
+      "original": {
+        "row": 18,
+        "descriptionSha256": "20a144c423bab61f87aa97822e11b39859701db8d3088bc950144f0570b9fc0c",
+        "source": "NAF v4, 5.11.2",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Architecture Enablement",
+          "architecture enablement services"
+        ],
+        "de": [
+          "Voraussetzungen für die Architekturarbeit schaffen",
+          "Unterstützung der Architekturarbeit"
+        ]
+      },
+      "status": "context",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "5.11.2",
+          "pages": "28"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "2.12.2",
+          "pages": "30"
+        }
+      ],
+      "note": "Examples of enabling capabilities. Consult adjacent paragraphs for purpose and resources."
+    },
+    {
+      "code": "BP-1072",
+      "uuid": "8a6b5cf3-6852-4d06-ac58-d6972deb4b5e",
+      "original": {
+        "row": 19,
+        "descriptionSha256": "d8ac9314e7e7f2d4462601d137498daaffbd84881a9cbe4fa33d0bedd6e2ceea",
+        "source": "NAF v4, 5.10",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Architecture Evaluation",
+          "evaluate architecture candidates"
+        ],
+        "de": [
+          "Architektur bewerten",
+          "Architekturbewertung"
+        ]
+      },
+      "status": "supported",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "5.10.1",
+          "pages": "28"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "2.11.1",
+          "pages": "30"
+        }
+      ],
+      "note": "Evaluate candidates against criteria and report findings."
+    },
+    {
+      "code": "BP-1073",
+      "uuid": "79f08633-4cbc-4577-84c6-870b3024f3dc",
+      "original": {
+        "row": 20,
+        "descriptionSha256": "9e742d16ec490b9f7da69d6d5b33e8b807930311dd3c2ef88db6965794d6d02e",
+        "source": "NAF v4, 5.7",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Architecture Governance",
+          "architecture oversight"
+        ],
+        "de": [
+          "Vorgaben und Aufsicht für die Architekturarbeit",
+          "Architekturvorgaben"
+        ]
+      },
+      "status": "supported",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "5.7.1–2",
+          "pages": "27"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "2.8.1–2",
+          "pages": "29"
+        }
+      ],
+      "note": "Enterprise direction and oversight of architecture activities."
+    },
+    {
+      "code": "BP-1074",
+      "uuid": "6b87602c-2844-41b6-ad17-6cbf7529b4ba",
+      "original": {
+        "row": 21,
+        "descriptionSha256": "ad8cf4f47f2c8b17cf9ccc887b8be2e496df54d61099bad42b26a6d0b5b3d6ad",
+        "source": "NAFv4, 5.8",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Architecture Management",
+          "manage architecture activities"
+        ],
+        "de": [
+          "Architekturmanagement",
+          "Architekturarbeit steuern"
+        ]
+      },
+      "status": "supported",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "5.8.1–3",
+          "pages": "27-28"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "2.9.1–3",
+          "pages": "29-30"
+        }
+      ],
+      "note": "Plan and monitor work, then decide on corrections."
+    },
+    {
+      "code": "BP-1106",
+      "uuid": "909fdd3c-bee3-4890-a894-96a38876f0a7",
+      "original": {
+        "row": 36,
+        "descriptionSha256": "d5a7ab819f23110a37fd94f2963f984baca8cce50b17daf74ef875b8958d4115",
+        "source": "NAF v4, 5.19",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Business Modelling",
+          "business modelling"
+        ],
+        "de": [
+          "Geschäftsmodellierung",
+          "Geschäftsmodelle entwickeln"
+        ]
+      },
+      "status": "mismatch",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "5.19",
+          "pages": "37-38"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "2.23",
+          "pages": "39-40"
+        }
+      ],
+      "note": "The cited sections concern the architecture management plan. Business modelling needs another source."
+    },
+    {
+      "code": "BP-1263",
+      "uuid": "d6a631e3-34ff-4749-af9b-72374b429784",
+      "original": {
+        "row": 90,
+        "descriptionSha256": "c6626b3c0fd066b60dd8412ee3303b9de5905528a0ce53c6abb018f1028790d5",
+        "source": "NAFv4, p15",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Define Problem",
+          "problem definition"
+        ],
+        "de": [
+          "Problem definieren",
+          "Problemdefinition"
+        ]
+      },
+      "status": "mismatch",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "1",
+          "section": "4.1",
+          "pages": "15"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "1",
+          "section": "4.1",
+          "pages": "16"
+        }
+      ],
+      "note": "The cited page explains frameworks. For problem analysis consider chapter 2 §5.9.1 (p. 28) and §2.10.1 (p. 30)."
+    },
+    {
+      "code": "BP-1340",
+      "uuid": "7ea6eea3-0170-4faa-b5a4-ad9f985c2218",
+      "original": {
+        "row": 133,
+        "descriptionSha256": "c1cf6b42129bbc4d6e77479db80771a1d89163c8ae5bacbecf2ea0f895d1f942",
+        "source": "NAFv4, 5.19.2",
+        "reference": "APQC Process Classification Framework"
+      },
+      "terms": {
+        "en": [
+          "Establish Business Model Governance",
+          "business model governance"
+        ],
+        "de": [
+          "Verantwortlichkeiten für Geschäftsmodelle festlegen",
+          "Steuerung der Geschäftsmodelle"
+        ]
+      },
+      "status": "conflict",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "5.19.2",
+          "pages": "38"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "2.23.2",
+          "pages": "40"
+        }
+      ],
+      "note": "APQC reference with NAF source. Maintaining an architecture management plan does not establish business model governance."
+    },
+    {
+      "code": "BP-1545",
+      "uuid": "c4c6fef7-5011-4fca-9821-eba3896bdade",
+      "original": {
+        "row": 192,
+        "descriptionSha256": "4af1800bf5b557dc64d32afc0c89bb68aab2926daba2441009d4d7055786cac0",
+        "source": "NAFv4, 8.2",
+        "reference": "NATO Architecture Framework"
+      },
+      "terms": {
+        "en": [
+          "Initiate Capability Architecture Development",
+          "capability architecture planning"
+        ],
+        "de": [
+          "Entwicklung der Fähigkeitsarchitektur einleiten",
+          "Fähigkeitsarchitektur planen"
+        ]
+      },
+      "status": "context",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "8.2",
+          "pages": "56-57"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "5.2",
+          "pages": "59-61"
+        }
+      ],
+      "note": "Project initiation in tables 12–13. Capability dependencies separately appear in chapter 3, C3."
+    },
+    {
+      "code": "BP-1650",
+      "uuid": "1ee1fec6-a875-429d-85d7-2131f77a332b",
+      "original": {
+        "row": 221,
+        "descriptionSha256": "072470a3a95df8d7ab2c6b724155ad6fe2c4c0c9cdf125c215c4e51b3c65eafc",
+        "source": "NAFv4, 6.1.3",
+        "reference": "APQC Process Classification Framework"
+      },
+      "terms": {
+        "en": [
+          "Maintain Business Models",
+          "business model maintenance"
+        ],
+        "de": [
+          "Geschäftsmodelle pflegen",
+          "Pflege der Geschäftsmodelle"
+        ]
+      },
+      "status": "conflict",
+      "citations": [
+        {
+          "publication": "naf4",
+          "chapter": "2",
+          "section": "6.1.3",
+          "pages": "41"
+        },
+        {
+          "publication": "naf41",
+          "chapter": "2",
+          "section": "3.2.1–4",
+          "pages": "44"
+        }
+      ],
+      "note": "APQC reference with ambiguous NAF source. Also compare chapter 1 §6.1.3 (pp. 17 and 18). Neither method nor viewpoint guidance establishes the maintenance duty."
+    }
+  ],
+  "inventoryPrefixes": [
+    "NAF v4,",
+    "NAFv4,"
+  ],
+  "inventoryReferences": [
+    "NATO Architecture Framework"
+  ],
+  "tasks": [
+    {
+      "process": "BP-1067",
+      "activity": "plan",
+      "input": "enterprise strategy",
+      "output": "architecture plan",
+      "evidence": "derived"
+    },
+    {
+      "process": "BP-1070",
+      "activity": "describe",
+      "input": "stakeholder needs",
+      "output": "candidate views and rationale",
+      "evidence": "derived"
+    },
+    {
+      "process": "BP-1071",
+      "activity": "enable",
+      "input": "resource needs",
+      "output": "available methods and tools",
+      "evidence": "derived"
+    },
+    {
+      "process": "BP-1072",
+      "activity": "evaluate",
+      "input": "criteria and candidates",
+      "output": "findings and recommendations",
+      "evidence": "derived"
+    },
+    {
+      "process": "BP-1073",
+      "activity": "govern",
+      "input": "enterprise objectives",
+      "output": "architecture direction",
+      "evidence": "derived"
+    },
+    {
+      "process": "BP-1074",
+      "activity": "manage",
+      "input": "architecture direction",
+      "output": "work plan and corrections",
+      "evidence": "derived"
+    },
+    {
+      "process": "BP-1545",
+      "activity": "initiate",
+      "input": "capability objective",
+      "output": "project scope",
+      "evidence": "derived"
+    }
+  ],
+  "relationshipReviews": [
+    {
+      "source": "BR-1035",
+      "target": "BP-1067",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "The role and the architecting process specify the same responsibilities from enterprise analysis through implementation."
+    },
+    {
+      "source": "BR-1174",
+      "target": "BP-1070",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "The role captures and analyses requirements, which the architecture description needs to classify concerns raised by stakeholders."
+    },
+    {
+      "source": "BR-1251",
+      "target": "BP-1070",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "The elicitation role identifies stakeholder needs that the process requires as input to the architecture description."
+    },
+    {
+      "source": "BR-1253",
+      "target": "BP-1070",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "The role maintains links between requirements and design. The process requires that traceability when explaining candidate solutions."
+    },
+    {
+      "source": "UA-1064",
+      "target": "BP-1067",
+      "relation": "SUPPORTS",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "The application supports the cross-domain development of enterprise architecture in the architecting process."
+    },
+    {
+      "source": "UA-1064",
+      "target": "BP-1074",
+      "relation": "SUPPORTS",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "The application maintains baseline, transition and target architectures. The process governs this work throughout the lifecycle."
+    },
+    {
+      "source": "UA-1500",
+      "target": "BP-1070",
+      "relation": "SUPPORTS",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "The application manages requirements traceability and changes. The architecture description requires that traceability when explaining the proposed solution."
+    },
+    {
+      "source": "BR-1035",
+      "target": "BP-1074",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "Enterprise architects guide architectural change in pursuit of organizational strategy. That is a defined guidance activity within architecture management."
+    },
+    {
+      "source": "BR-1175",
+      "target": "BP-1070",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "Stakeholder identification and analysis of stakeholder concerns are explicit steps in developing an architecture description."
+    },
+    {
+      "source": "BR-1175",
+      "target": "BP-1072",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "Architecture evaluation calls for identifying the people affected and their evaluation questions. The stakeholder role can gather these questions before the technical assessment."
+    },
+    {
+      "source": "BR-1035",
+      "target": "BP-1068",
+      "relation": "ASSIGNED_TO",
+      "level": "derived",
+      "scope": "process-only",
+      "basis": "Enterprise architects can design candidate business architectures and document their main properties during architecture conceptualization."
+    }
+  ]
+}
