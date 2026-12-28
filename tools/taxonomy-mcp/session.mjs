@@ -5,9 +5,9 @@ const descriptions = {
     architectureContext: 'Read the selected architecture and its current revision.',
     searchRequirements: 'Find requirements by literal text or ID.',
     searchComponents: 'Find existing architecture elements by literal title or ID.',
-    reviewImpact: 'Inspect explicitly recorded dependencies and their changes for a requirement ID.',
+    reviewImpact: 'Inspect recorded dependencies and, when available, separate candidate paths for a requirement ID.',
     reviewFindings: 'List recorded realization states that require attention, without running a model.',
-    compareCheckpoints: 'Compare requirement versions, text and review states at two reachable Git commits.'
+    compareCheckpoints: 'Compare requirements, review states and recorded dependency evidence at two reachable Git commits.'
 };
 const sha = {type:'string', pattern:'^[0-9a-f]{40}$'};
 const term = {type:'string', minLength:1, maxLength:200};
@@ -45,6 +45,34 @@ function excerpt(row, query) {
 function limited(rows) {
     return {total:rows.length, truncated:rows.length > 50, rows:rows.slice(0, 50)};
 }
+function candidatePaths(view, requirementId) {
+    const paths = view.impactPaths;
+    if (paths == null) return {available:false};
+    if (!Array.isArray(paths.candidates) || typeof paths.truncated !== 'boolean') throw Error('Invalid paths');
+    const page = limited(paths.candidates.filter(p => p.requirementId === requirementId));
+    const rows = page.rows.map(({elementId,dependencyIds,includesUnacceptedRelation}) => {
+        if (typeof elementId !== 'string' || typeof includesUnacceptedRelation !== 'boolean' ||
+                !Array.isArray(dependencyIds) || !dependencyIds.length || dependencyIds.length > 3 ||
+                !dependencyIds.every(id => typeof id === 'string')) throw Error('Invalid path');
+        return {elementId,dependencyIds,includesUnacceptedRelation};
+    });
+    return {available:true, total:page.total, truncated:page.truncated || paths.truncated, rows};
+}
+
+// Compare evidence by identity. Neither a changed reviewer nor result order is a model change.
+function evidenceDelta(before, after) {
+    const index = row => new Map((row?.realization?.reviewed?.dependencies ?? []).map(d => [d.id,d.hash]));
+    const stale = row => [...(row?.realization?.changedDependencies ?? [])].sort();
+    const left = index(before), right = index(after);
+    const added = [...right.keys()].filter(id => !left.has(id)).sort();
+    const removed = [...left.keys()].filter(id => !right.has(id)).sort();
+    const updated = [...right.keys()].filter(id => left.has(id) && left.get(id) !== right.get(id)).sort();
+    const staleBefore = stale(before), staleAfter = stale(after);
+    if (!added.length && !removed.length && !updated.length &&
+            JSON.stringify(staleBefore) === JSON.stringify(staleAfter)) return null;
+    return {added,removed,updated,staleBefore,staleAfter};
+}
+
 function compare(before, after) {
     const index = view => new Map(view.requirements.map(row => [row.id, row]));
     const a = index(before), b = index(after);
@@ -52,8 +80,9 @@ function compare(before, after) {
     for (const id of [...new Set([...a.keys(), ...b.keys()])].sort()) {
         const x = a.get(id), y = b.get(id);
         const textChanged = x?.text !== y?.text;
-        if (!x || !y || textChanged || JSON.stringify(summary(x)) !== JSON.stringify(summary(y))) {
-            changes.push({id, textChanged, before:x ? summary(x) : null, after:y ? summary(y) : null});
+        const evidence = evidenceDelta(x,y);
+        if (!x || !y || textChanged || evidence || JSON.stringify(summary(x)) !== JSON.stringify(summary(y))) {
+            changes.push({id, textChanged, before:x ? summary(x) : null, after:y ? summary(y) : null, evidence});
         }
     }
     return {before:before.context.commit, after:after.context.commit, ...limited(changes)};
@@ -68,7 +97,8 @@ export function session(scope, read, preview) {
     async function checked(commit) {
         const view = await read(commit);
         if (!view?.context || keys.some(k => view.context[k] !== expected[k]) ||
-                (commit !== undefined && view.context.commit !== commit) ||
+                (commit !== undefined && (view.context.commit !== commit || view.context.writeMode !== 'READ_ONLY' ||
+                    view.source !== 'GIT_CHECKPOINT' || view.projectionState !== 'HISTORICAL' || view.mayEdit !== false)) ||
                 !Array.isArray(view.requirements) || !Array.isArray(view.dependencies)) {
             throw Error('Scope mismatch');
         }
@@ -97,7 +127,7 @@ export function session(scope, read, preview) {
                 if (!r) throw Error('Unknown requirement');
                 return {...stand, requirement:summary(r),
                     recorded:r.realization?.reviewed?.dependencies?.map(d => d.id) ?? [],
-                    changed:r.realization?.changedDependencies ?? []};
+                    changed:r.realization?.changedDependencies ?? [], candidatePaths:candidatePaths(view,r.id)};
             }
             case 'reviewFindings':
                 return {...stand, ...limited(view.requirements.map(summary).filter(r => r.state !== 'COMPLETE'))};

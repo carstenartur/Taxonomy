@@ -33,7 +33,7 @@ test('tools are read-only and refuse scope changes or unrecognized commands befo
     assert.equal(count,0);
 });
 test('all calls are scoped and the result omits the private review record',async () => {
-    const dispatch = await start(view);
+    const dispatch = await start(commit => commit ? checkpoint(commit) : view());
     for (const [name,args] of [['architectureContext',{}], ['searchComponents',{query:'AUTH'}],
         ['searchRequirements',{query:'chat'}], ['reviewImpact',{requirementId:'REQ-006'}],
         ['reviewFindings',{}], ['compareCheckpoints',{before:commitA,after:commitB}]]) {
@@ -161,5 +161,93 @@ test('revocation and inconsistent preview responses fail without disclosing the 
         assert.equal(reply.result.isError,true);
         assert.ok(!JSON.stringify(reply).includes('private-error'));
         assert.ok(!JSON.stringify(reply).includes('Emergency chat'));
+    }
+});
+
+function checkpoint(commit) {
+    const snapshot = view(commit);
+    snapshot.context.writeMode = 'READ_ONLY';
+    snapshot.context.revision = 0;
+    return {...snapshot, source:'GIT_CHECKPOINT', projectionState:'HISTORICAL', mayEdit:false};
+}
+function frozen(commit, dependencies, changed = []) {
+    const snapshot = checkpoint(commit);
+    const row = snapshot.requirements[0];
+    row.version = 2;
+    row.realization = {
+        state:changed.length ? 'REVIEW_REQUIRED' : 'COMPLETE',
+        reviewed:{actor:'private-reviewer', rationale:'private-reason', requirementVersion:2,
+            status:'COMPLETE', dependencies}, changedDependencies:changed
+    };
+    return snapshot;
+}
+async function comparison(first, second) {
+    const dispatch = await start(commit => commit === commitA ? first : second);
+    const response = await dispatch(call('compareCheckpoints',{before:commitA,after:commitB}));
+    assert.equal(response.result.isError,false);
+    const text = response.result.content[0].text;
+    assert.ok(!text.includes('private-reviewer') && !text.includes('private-reason'));
+    return JSON.parse(text);
+}
+test('a replaced path and refreshed evidence remain visible with unchanged text and status',async () => {
+    const old = {id:'relation:chat USES auth',hash:'a'.repeat(64)};
+    const next = {id:'relation:backup USES auth',hash:'b'.repeat(64)};
+    const auth = {id:'element:auth',hash:'c'.repeat(64)};
+    const first = frozen(commitA,[old,auth]);
+    const second = frozen(commitB,[{...auth,hash:'d'.repeat(64)},next]);
+    const diff = await comparison(first,second);
+    assert.equal(diff.total,1);
+    const row = diff.rows[0];
+    assert.equal(row.textChanged,false);
+    assert.equal(row.before.state,'COMPLETE');
+    assert.equal(row.after.state,'COMPLETE');
+    assert.deepEqual(row.evidence.added,[next.id]);
+    assert.deepEqual(row.evidence.removed,[old.id]);
+    assert.deepEqual(row.evidence.updated,[auth.id]);
+    assert.equal((await comparison(first,frozen(commitB,[auth,old]))).total,0);
+});
+test('a second broken dependency is visible even if review was already required',async () => {
+    const ids = ['element:auth','relation:chat USES auth'];
+    const deps = ids.map(id => ({id,hash:'a'.repeat(64)}));
+    const first = frozen(commitA,deps,[ids[0]]);
+    const second = frozen(commitB,deps,ids);
+    const diff = await comparison(first,second);
+    assert.equal(diff.total,1);
+    assert.deepEqual(diff.rows[0].evidence.staleBefore,[ids[0]]);
+    assert.deepEqual(diff.rows[0].evidence.staleAfter,ids);
+    assert.equal(diff.rows[0].after.state,'REVIEW_REQUIRED');
+});
+test('path suggestions stay separate from recorded evidence and report partial discovery',async () => {
+    const request = call('reviewImpact',{requirementId:'REQ-006'});
+    const current = view();
+    const dispatch = await start(() => current);
+    const impact = async () => JSON.parse((await dispatch(request)).result.content[0].text);
+    assert.equal((await impact()).candidatePaths.available,false);
+    const path = {requirementId:'REQ-006', elementId:'auth', includesUnacceptedRelation:true,
+        dependencyIds:['mapping:REQ-006 -> send','relation:chat SUPPORTS send','relation:chat USES auth']};
+    current.impactPaths = {truncated:true, candidates:[path,{...path,requirementId:'OTHER',elementId:'private'}]};
+    const result = await impact();
+    assert.deepEqual(result.recorded,['element:auth']);
+    assert.equal(result.candidatePaths.total,1);
+    assert.equal(result.candidatePaths.truncated,true);
+    assert.equal(result.candidatePaths.rows[0].includesUnacceptedRelation,true);
+    assert.deepEqual(result.candidatePaths.rows[0].dependencyIds,path.dependencyIds);
+    assert.ok(!JSON.stringify(result).includes('private'));
+    current.impactPaths = {truncated:false,candidates:Array(51).fill(path)};
+    const bounded = (await impact()).candidatePaths;
+    assert.equal(bounded.total,51);
+    assert.equal(bounded.rows.length,50);
+    assert.equal(bounded.truncated,true);
+});
+
+test('a live overlay at the requested Git head is not a historical snapshot',async () => {
+    const request = call('compareCheckpoints',{before:commitA,after:commitB});
+    for (const patch of [{source:'WORKSPACE_REVISION'}, {projectionState:'READY'}, {mayEdit:true},
+            {context:{...checkpoint(commitB).context,writeMode:'PRIVATE_WORKSPACE'}}]) {
+        const dispatch = await start(commit => commit === commitA ? checkpoint(commit) :
+            {...checkpoint(commit),...patch});
+        const response = await dispatch(request);
+        assert.equal(response.result.isError,true);
+        assert.ok(!JSON.stringify(response).includes('REQ-006'));
     }
 });

@@ -46,7 +46,7 @@ Beispiel mit einem importierten openDesk-Modell / Example with an imported openD
 6. `compareCheckpoints` — supply two reachable full commit IDs as `before` and `after`.
    Compare requirement text, version and review state / Text, Version und Prüfstatus vergleichen.
 
-Search is literal. Impact covers recorded realization dependencies only. An empty
+Search is literal. Impact distinguishes recorded evidence from candidate paths. An empty
 list cannot establish independence. No model is called. No full model diff,
 semantic retrieval, general validation or application of changes is
 offered. The adapter returns at most 50 rows per list and reports truncation.
@@ -54,6 +54,34 @@ offered. The adapter returns at most 50 rows per list and reports truncation.
 Die Suche ist eine Textsuche. Die Prüfung umfasst gespeicherte Nachweise. Eine
 leere Liste belegt keine Unabhängigkeit. Es gibt keinen schreibenden Zugriff,
 keine semantische Suche und keine vollständige Modelldifferenz.
+
+## Git review / Git-Prüfung
+
+`compareCheckpoints` accepts only historical read-only Git snapshots. A live
+workspace at the same commit is rejected. Each changed requirement can carry
+an `evidence` delta. `added` and `removed` identify changes to the reviewed
+dependency set. `updated` indicates a different recorded hash for the same ID.
+`staleBefore` and `staleAfter` list the dependencies that Taxonomy considered
+outdated at each checkpoint. A changed dependency may require another review
+even when the requirement text is identical.
+
+Beispiel für openDesk mit zwei gespeicherten Prüfständen
+
+1. Im ersten Stand ist `relation:chat USES auth` geprüft. Im zweiten Stand
+   hat die Prüfung diese Beziehung durch `relation:backup USES auth` ersetzt.
+2. Beide Commit-IDs als `before` und `after` übergeben. Bei unverändertem
+   Text und Prüfstatus zeigt `evidence.removed` den früheren Nachweis und
+   `evidence.added` den neuen. Dies beschreibt die Prüfung. Beide Beziehungen
+   können weiterhin im Modell existieren.
+3. `reviewImpact` zeigt die aktuell geprüften IDs in `recorded` und veraltete
+   Nachweise in `changed`. Liefert der Server zusätzlich `impactPaths`,
+   erscheinen mögliche Pfade getrennt in `candidatePaths`. Ein Pfad mit
+   `includesUnacceptedRelation` enthält mindestens eine unbestätigte Beziehung.
+
+Candidate paths never count as a decision. With older servers,
+`candidatePaths.available` is false. When `truncated` is true the server
+or adapter limited the list. The total counts only candidates received for
+that requirement. An empty or partial result cannot rule out impact.
 
 ## Optional preview / Optionale Vorschau
 
