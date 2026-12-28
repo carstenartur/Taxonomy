@@ -2,6 +2,38 @@ import {inventory} from './inventory.mjs';
 
 // Preserve the supplied search order. A catalogue hypothesis is never a review decision.
 export function review(catalogue, selection) {
+    return evaluate(catalogue, selection, null);
+}
+
+// A saved GET /api/search/hybrid response supplies the sole ranking, including misses.
+// The response alone does not distinguish rank fusion from a lexical fallback.
+export function reviewHybrid(catalogue, scope, rows) {
+    if (!Array.isArray(rows) || Object.hasOwn(scope,'rankedUuids')) throw Error('Expected only the API ranking');
+    const codes = new Set();
+    for (const row of rows) {
+        if (typeof row?.code !== 'string' || !row.code.trim() || codes.has(row.code)) {
+            throw Error('Invalid or duplicate search code');
+        }
+        codes.add(row.code);
+    }
+    return evaluate(catalogue,{...scope,rankedUuids:rows.map(row => row.uuid)},rows);
+}
+
+function sourcePassages(row, paths) {
+    const passages = new Map();
+    for (const {steps} of paths) {
+        for (const {code,field,quote} of steps[0].evidence) {
+            if (code !== row.code) continue;
+            const source = Object.hasOwn(row,field) ? row[field] : null;
+            const check = typeof source !== 'string' ? 'FIELD_UNAVAILABLE'
+                : source.includes(quote) ? 'VERBATIM' : 'QUOTE_NOT_FOUND';
+            passages.set(JSON.stringify([field,quote]), {field,quote,check});
+        }
+    }
+    return [...passages.values()];
+}
+
+function evaluate(catalogue, selection, rows) {
     const report = inventory(catalogue);
     if (report.problems.length) throw Error('Invalid catalogue evidence');
     const {catalogueId, definitionFingerprint, rankedUuids, modelUuids, language} = selection;
@@ -13,7 +45,7 @@ export function review(catalogue, selection) {
                 !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) ||
                 new Set(list).size !== list.length) throw Error('Invalid or duplicate UUID');
     }
-    if (!rankedUuids.length || rankedUuids.length > 50) throw Error('Expected 1 to 50 search hits');
+    if ((!rows && !rankedUuids.length) || rankedUuids.length > 50) throw Error('Invalid search hit count');
 
     const codes = new Map(), identities = new Map(), outgoing = new Map();
     function index(uuid, code) {
@@ -49,7 +81,15 @@ export function review(catalogue, selection) {
                 paths.push({kind:'indirect', steps:[explain(first),explain(next)]});
             }
         }
-        return {rank:i+1, component:endpoint(uuid), paths};
+        const hit = {rank:i+1, component:endpoint(uuid), paths};
+        if (!rows) return hit;
+        const row = rows[i];
+        if ((codes.has(uuid) && codes.get(uuid) !== row.code) ||
+                (identities.has(row.code) && identities.get(row.code) !== uuid)) {
+            throw Error('Search result and catalogue identity disagree');
+        }
+        return {...hit, searchCode:row.code, catalogueMatch:codes.has(uuid) ? 'IDENTITY_MATCH' : 'UNLISTED',
+            sourcePassages:sourcePassages(row, paths)};
     });
     return {catalogueId, definitionFingerprint, language, reviewRequired:true, hits};
 }

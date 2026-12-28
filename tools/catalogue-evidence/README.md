@@ -55,6 +55,42 @@ catalogue structure. The tool does not run hybrid search, estimate a hit
 rate, or accept a relation. Use the [intake benchmark](../../docs/dev/INTAKE_BENCHMARK.md)
 for independent retrieval measurements.
 
+## Gespeicherte hybride Suche / Replay a saved hybrid search
+
+```sh
+# Use a private working directory and an authenticated Taxonomy session.
+umask 077
+work="$(mktemp -d)"
+jq 'del(.rankedUuids)' tools/catalogue-evidence/chat-selection.json > "$work/scope.json"
+curl --fail-with-body --silent --show-error --cookie "$COOKIE_JAR" --get \
+  "$BASE/api/search/hybrid" --data-urlencode "q=short text messages" \
+  --data-urlencode "maxResults=20" --output "$work/hits.json" &&
+node tools/catalogue-evidence/check.mjs --hybrid "$work/scope.json" "$work/hits.json"
+```
+
+`BASE` ist die Basisadresse der Anwendung und `COOKIE_JAR` die lokale
+Sitzungsdatei. Das Beispiel übernimmt die Modellliste des synthetischen
+Chat-Falls. Vor einer Projektbewertung in `scope.json` die eigenen
+`modelUuids` eintragen und Katalogversion sowie Definitionsfingerabdruck
+prüfen. Für eine vorhandene JSON-Antwort reicht der Node-Aufruf mit den
+beiden Dateien. Die Eingabedateien können vertrauliche Informationen enthalten.
+
+Die Treffer behalten die Reihenfolge der API. `IDENTITY_MATCH` bedeutet, dass
+Code und UUID zum Katalog passen. `UNLISTED` bewahrt den Rang eines unbekannten
+Treffers. Widersprechen sich Code und UUID, bricht die Auswertung ab.
+`sourcePassages` prüft die Belege des Ausgangsbausteins für die angezeigten
+Pfade. `VERBATIM` bezeichnet ein wörtliches Zitat im Treffer, `QUOTE_NOT_FOUND`
+ein fehlendes Zitat und `FIELD_UNAVAILABLE` ein nicht geliefertes Textfeld.
+
+The command accepts an array of up to 50 search results, including an empty
+array. Each row needs a unique code and UUID. Supply the catalogue metadata,
+language and model UUIDs separately without a second ranking. Confirm the
+catalogue snapshot independently. The endpoint returns global reference data
+and does not attest the catalogue fingerprint or whether rank fusion or
+full-text fallback supplied the result. A matching quotation only verifies a
+source passage for a proposed link. It cannot explain the search score or
+establish that a requirement is satisfied. No decisions are applied.
+
 ## Maven / JUnit
 
 The JUnit entry point runs both suites and the coverage command.
