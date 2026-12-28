@@ -165,6 +165,13 @@ class HelmConstrainedSmokeContractTest {
                         "(?<![A-Za-z0-9_-])python(?:3)?(?![A-Za-z0-9_-])")
                 .doesNotContainPattern(
                         "(?<![A-Za-z0-9_-])pip(?:3)?(?![A-Za-z0-9_-])");
+        Map<?, ?> workflowDefinition = new Yaml(new SafeConstructor(new LoaderOptions())).load(workflow);
+        List<?> steps = (List<?>) yamlMap(workflowDefinition, "jobs", "constrained-smoke").get("steps");
+        Map<?, ?> checkout = (Map<?, ?>) steps.getFirst();
+        assertThat(String.valueOf(checkout.get("uses"))).startsWith("actions/checkout@");
+        Map<?, ?> options = yamlMap(checkout, "with");
+        assertThat(options.get("fetch-depth")).isEqualTo(1);
+        assertThat(options.get("persist-credentials")).isEqualTo(false);
         assertThat(workflow)
                 .contains("KIND_VERSION: v0.31.0")
                 .contains("KUBECTL_VERSION: v1.35.0")
