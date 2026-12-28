@@ -95,7 +95,7 @@ class SearchAndRescueBenchmarkIT {
         properties.add("custom.llm.model", () -> required("CUSTOM_LLM_MODEL"));
     }
 
-    private static AnalysisRunControl observe(Map<String, Object> metadata) {
+    private static AnalysisRunControl observe(Map<String, Object> metadata, String original) {
         var guard = new AnalysisMemoryGuard(new AnalysisMemoryGuard.Policy(90, 98, 1048576L, 60000L, 600000L),
                 AnalysisMemoryGuard::heapSample, System::currentTimeMillis);
         return AnalysisRunControl.worker(new AnalysisRunControl.Observer() {
@@ -104,6 +104,7 @@ class SearchAndRescueBenchmarkIT {
             @Override public void completed(long id, LlmCallDetail detail, long duration) {
                 String error = detail.getError();
                 metadata.put("validation", error == null ? "OK" : error.split(":", 2)[0]);
+                metadata.put("stepDiagnostics", inspectSteps(original, detail.getRawResponse()));
             }
             @Override public void failed(long id, String failure, long duration) {
                 metadata.put("failureClass", failure);
@@ -112,6 +113,41 @@ class SearchAndRescueBenchmarkIT {
                 metadata.put("stopped", reason.name());
             }
         }, () -> false, guard);
+    }
+
+    // Independent counts can overlap. Never rewrite a provider field or supply it to the scorer.
+    private static Map<String, Integer> inspectSteps(String original, String response) {
+        var counts = new LinkedHashMap<String, Integer>();
+        var spans = FunctionalDesign.passages(original, java.util.Locale.GERMAN);
+        var ids = new java.util.HashSet<String>();
+        JsonNode answer;
+        try {
+            answer = JSON.readTree(response);
+        } catch (RuntimeException invalid) {
+            return Map.of("invalidJson", 1);
+        }
+        if (answer == null || !answer.path("steps").isArray()) return Map.of("missingSteps", 1);
+        for (var entry : answer.path("steps")) {
+            int index = entry.path("passage").asInt(0) - 1;
+            if (index < 0 || index >= spans.size()) {
+                counts.merge("invalidPassage", 1, Integer::sum);
+                continue;
+            }
+            String span = spans.get(index).exactText();
+            String id = entry.path("id").asString("").strip();
+            if (!id.matches("S[1-9][0-9]*")) counts.merge("invalidId", 1, Integer::sum);
+            if (!ids.add(id)) counts.merge("duplicateId", 1, Integer::sum);
+            if (entry.path("action").asString("").isBlank()) counts.merge("blankAction", 1, Integer::sum);
+            try {
+                com.taxonomy.dto.RequirementDuty.Kind.valueOf(entry.path("kind").asString("").strip());
+            } catch (IllegalArgumentException unknown) {
+                counts.merge("invalidKind", 1, Integer::sum);
+            }
+            for (String key : List.of("actor", "object", "condition")) {
+                if (!span.contains(entry.path(key).asString("").strip())) counts.merge("unanchored_" + key, 1, Integer::sum);
+            }
+        }
+        return counts;
     }
 
     @Test
@@ -136,7 +172,7 @@ class SearchAndRescueBenchmarkIT {
         var calls = new ArrayList<LlmTransportMeter.Observation>();
         var diagnostics = new LinkedHashMap<String,Object>();
         diagnostics.put("seedSteps", result.getFunctionalDesign() == null ? 0 : result.getFunctionalDesign().steps().size());
-        try (var control = observe(diagnostics);
+        try (var control = observe(diagnostics, original);
              var observer = LlmTransportMeter.open(calls::add);
              var allowance = LlmTransportMeter.limitInferenceCalls(callLimit)) {
             if (live()) {
