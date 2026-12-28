@@ -6,6 +6,7 @@ import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
 import com.taxonomy.analysis.usecase.PartialArchitectureProjection;
 import com.taxonomy.architecture.service.AnalysisCopilotService;
 import com.taxonomy.architecture.service.ArchitectureReportMetadataPort;
+import com.taxonomy.architecture.service.ArchitectureGuidanceService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
@@ -34,6 +35,7 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
     private final ArchitectureReportMetadataPort metadata;
     private final ObjectMapper mapper;
     private final AnalysisCopilotService copilot;
+    private final ArchitectureGuidanceService guidance;
 
     private final com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign;
 
@@ -51,6 +53,14 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
     public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
             RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
             AnalysisCopilotService copilot, com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign) {
+        this(store, snapshots, architecture, metadata, mapper, copilot, functionalDesign, null);
+    }
+
+    public FrozenClusterAnalysisFinalizer(ClusterAnalysisStore store, CatalogueSnapshotService snapshots,
+            RequirementArchitectureViewService architecture, ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
+            AnalysisCopilotService copilot, com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign,
+            ArchitectureGuidanceService guidance) {
+        this.guidance = guidance;
         this.functionalDesign = functionalDesign;
         this.store = Objects.requireNonNull(store); this.snapshots = Objects.requireNonNull(snapshots);
         this.architecture = Objects.requireNonNull(architecture); this.metadata = Objects.requireNonNull(metadata);
@@ -109,7 +119,8 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
             functionalDesign.retain(command, result);
         }
-        if (command.includeArchitectureView() && !roots.isEmpty()) architecture.captureGuidance(result, roots.getFirst());
+        if (guidance != null && command.includeArchitectureView() && !roots.isEmpty())
+            guidance.captureGuidance(result, roots.getFirst());
         // The store rechecks authority, FINALIZING state and cancellation under its short lock.
         store.finalizeResult(context, result);
     }

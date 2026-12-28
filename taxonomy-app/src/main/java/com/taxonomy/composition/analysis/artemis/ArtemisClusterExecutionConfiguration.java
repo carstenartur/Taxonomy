@@ -7,6 +7,7 @@ import com.taxonomy.analysis.relations.RequirementRelationSearchService;
 import com.taxonomy.analysis.service.*;
 import com.taxonomy.architecture.service.ArchitectureReportMetadataPort;
 import com.taxonomy.architecture.service.AnalysisCopilotService;
+import com.taxonomy.architecture.service.ArchitectureGuidanceService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.catalog.service.LocalEmbeddingService;
@@ -110,8 +111,9 @@ public class ArtemisClusterExecutionConfiguration {
     @Bean FrozenClusterAnalysisFinalizer frozenClusterAnalysisFinalizer(ClusterAnalysisStore store,
             CatalogueSnapshotService catalogue, RequirementArchitectureViewService architecture,
             ArchitectureReportMetadataPort metadata, ObjectMapper mapper,
-            com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign) {
-        return new FrozenClusterAnalysisFinalizer(store, catalogue, architecture, metadata, mapper, new AnalysisCopilotService(), functionalDesign);
+            com.taxonomy.analysis.usecase.FunctionalDesignAnalysis functionalDesign, ArchitectureGuidanceService guidance) {
+        return new FrozenClusterAnalysisFinalizer(store, catalogue, architecture, metadata, mapper,
+                new AnalysisCopilotService(), functionalDesign, guidance);
     }
 
     @Bean(destroyMethod = "close") DurableClusterAnalysisObservation durableClusterAnalysisObservation(

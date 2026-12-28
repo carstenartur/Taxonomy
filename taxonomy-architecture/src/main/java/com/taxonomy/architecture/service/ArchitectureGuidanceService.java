@@ -7,6 +7,7 @@ import com.taxonomy.catalog.snapshot.ArchitectureGuidanceProfiles;
 import com.taxonomy.catalog.snapshot.FrozenCatalogueContext;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.FunctionalDesign;
 import com.taxonomy.dto.RequirementArchitectureView;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +23,25 @@ public class ArchitectureGuidanceService {
     public ArchitectureGuidanceService(CatalogueSourceJournal sources, RetainedCatalogueDefinitions definitions) {
         this.sources = sources;
         this.definitions = definitions;
+    }
+
+    /** Rebind after partial projection, scope checks and business design retention, before persistence. */
+    public void captureGuidance(AnalysisResult result, RootCatalogueSnapshot retained) {
+        var view = result.getArchitectureView();
+        if (view == null) return;
+        String detail = result.getErrorMessage();
+        if (result.hasCandidateReview() || "CANCELLED".equals(result.getStatus())
+                || detail != null && (detail.startsWith("MEMORY_PRESSURE:") || detail.startsWith("CANCELLED:"))) {
+            view.setGuidance(null);
+            return;
+        }
+        capture(view, result.getFunctionalDesign(), retained);
+    }
+
+    public void finishGuidance(AnalysisResult result, FunctionalDesign previous) {
+        if (!result.hasCandidateReview()) {
+            finishDesign(result.getArchitectureView(), previous, result.getFunctionalDesign());
+        }
     }
 
     /** Project enrichment may finish a proposal after the frozen catalogue scope was closed. */

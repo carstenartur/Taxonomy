@@ -30,7 +30,7 @@ for (const arm of (model ? ['A','B','C','D'] : ['A','B'])) {
     try {
         const start = performance.now();
         const child = spawnSync(resolve(adapter),[],{cwd:temp,encoding:'utf8',timeout:timeoutMs,
-            killSignal:'SIGKILL',maxBuffer:16*1024*1024,
+            killSignal:'SIGKILL',maxBuffer:16*1024*1024,stdio:['pipe','pipe','inherit'],
             input:JSON.stringify({businessText:input, ...conditions})});
         const elapsedMs = performance.now()-start;
         if (child.error || child.status !== 0) throw new Error('Adapter failed in ' + arm + ' (' + (child.error?.code ?? child.status) + ')');

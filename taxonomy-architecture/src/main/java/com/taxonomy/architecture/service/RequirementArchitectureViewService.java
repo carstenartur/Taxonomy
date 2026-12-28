@@ -2,8 +2,6 @@ package com.taxonomy.architecture.service;
 
 import com.taxonomy.architecture.pipeline.ArchitectureViewContext;
 import com.taxonomy.architecture.pipeline.ArchitectureViewPipeline;
-import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
-import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.RelationHypothesisDto;
 import com.taxonomy.dto.RequirementArchitectureView;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,23 +33,6 @@ public class RequirementArchitectureViewService {
 
     public RequirementArchitectureViewService(ArchitectureViewPipeline pipeline) {
         this(pipeline, null);
-    }
-
-    /** Rebind after partial projection, scope checks and business design retention, before persistence. */
-    public void captureGuidance(AnalysisResult result, RootCatalogueSnapshot retained) {
-        var view = result.getArchitectureView();
-        if (view == null) return;
-        if (result.hasCandidateReview()) {
-            view.setGuidance(null);
-            return;
-        }
-        if (guidance != null) guidance.capture(view, result.getFunctionalDesign(), retained);
-    }
-
-    public void finishGuidance(AnalysisResult result, com.taxonomy.dto.FunctionalDesign previous) {
-        if (guidance != null && !result.hasCandidateReview()) {
-            guidance.finishDesign(result.getArchitectureView(), previous, result.getFunctionalDesign());
-        }
     }
 
     private RequirementArchitectureView assessed(RequirementArchitectureView view) {

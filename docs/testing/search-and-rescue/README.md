@@ -30,6 +30,27 @@ weder stillschweigend mit dem Analysegraphen vereinigen noch ausschließlich im 
 als gespeichertes Produkt werten. Gleiche Modellparameter und Vorwärmung dokumentieren.
 Nicht unterstützte Fälle als fehlend ausweisen. Keine Anfragen aus einem Messlauf wiederverwenden.
 
+## CPU-Vergleich auf GitHub Actions
+
+Der Workflow [SAR functional design comparison](../../../.github/workflows/sar-reference.yml) vergleicht
+die Basisrevision mit dem Test-Merge des PR auf demselben Linux-Rechner. Für beide verwendet er
+dieselbe Maven-Konfiguration, denselben Test und eine bytegleiche Katalogdatei. Vor der Messung
+kompiliert er beide Arbeitsbäume. Jeder Lauf startet eine neue JVM. C und D starten zusätzlich
+jeweils einen lokalen vLLM-Dienst mit Qwen2.5-0.5B-Instruct. Der Kaltstart zählt zum Budget.
+Die Revisionen von Modell und Image stehen in `settings.json`.
+
+Jeder Lauf hat höchstens 600 Sekunden, vier CPU-Kerne, 12 GiB RAM und keine GPU. Eine gemeinsame
+cgroup erfasst Maven, JVM und gegebenenfalls den Modellprozess. In C und D ist je eine Anfrage
+mit höchstens 8192 Tokens einschließlich Antwort zulässig. Die Laufzeit umfasst auch den Start
+des Adapters. Downloads, Kompilierung zur Vorbereitung und Auswertung liegen außerhalb der Messung.
+
+Der Test ruft die lexikalische Vorschau über HTTP auf, verarbeitet den Fachentwurf und liest
+die exportierte XLSX-Datei unabhängig wieder ein. Die Projektion übernimmt nur ausdrücklich
+belegte Tätigkeiten und Akteure. Ein Datentransfer belegt keine Ablaufreihenfolge.
+Die Messung erfasst weder eine gespeicherte Gesamtarchitektur noch die Bedienung im Browser.
+Ein Einzellauf je Variante dient als Funktionsprüfung. Für belastbare Laufzeitaussagen
+sind mehrere Durchgänge mit wechselnder Reihenfolge erforderlich.
+
 ## Messschnittstelle
 
 ```bash

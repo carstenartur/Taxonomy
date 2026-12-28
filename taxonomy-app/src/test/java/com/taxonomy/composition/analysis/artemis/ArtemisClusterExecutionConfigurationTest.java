@@ -48,6 +48,7 @@ class ArtemisClusterExecutionConfigurationTest {
                         CatalogueSnapshotService.class, TaxonomyService.class, LlmService.class,
                         LlmProviderConfig.class, RequirementRelationSearchService.class, FunctionalDesignAnalysis.class,
                         RequirementArchitectureViewService.class, ArchitectureReportMetadataPort.class,
+                        ArchitectureGuidanceService.class,
                         WorkspaceViewContextReadPort.class, com.taxonomy.catalog.service.LocalEmbeddingService.class,
                         com.taxonomy.catalog.snapshot.FrozenCatalogueEmbeddingService.class}) {
                     context.getBeanFactory().registerSingleton(type.getSimpleName(), mock(type));
