@@ -58,6 +58,26 @@ Die Messung erfasst weder eine gespeicherte Gesamtarchitektur noch die Bedienung
 Ein Einzellauf je Variante dient als Funktionsprüfung. Für belastbare Laufzeitaussagen
 sind mehrere Durchgänge mit wechselnder Reihenfolge erforderlich.
 
+### Beobachtung vom 28. Dezember 2026
+
+[GitHub-Lauf 52246797032](https://github.com/carstenartur/Taxonomy/actions/runs/52246797032/job/161568619558)
+vergleicht die Basis `3dea2a9` und den Test-Merge zu `463be87` mit der obigen Konfiguration.
+
+| Lauf | Dauer in s | CPU-Zeit in s | Spitze in MiB | Modellaufrufe | Tokens | Knoten | Kanten |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 68,35 | 172,58 | 3161 | 0 | 0 | 0/9 | 0/10 |
+| B | 61,99 | 173,34 | 3112 | 0 | 0 | 0/9 | 0/10 |
+| C | 123,14 | 269,23 | 6634 | 1 | 1767 | 0/9 | 0/10 |
+| D | 135,41 | 297,49 | 6702 | 1 | 1767 | 0/9 | 0/10 |
+
+Die Vorschau fand in allen vier Läufen keinen Ausgangsschritt. In C und D endete die
+Modellantwort regulär. Bei allen fünf vorgeschlagenen Schritten fehlte die wörtliche
+Verankerung von Akteur und Objekt im jeweils angegebenen Textabschnitt. Bei zwei Schritten
+betraf das auch die Bedingung. Die Validierung übernahm keinen Schritt. Die fünf Textstellen
+blieben offen. Die erneut gelesenen XLSX-Dateien enthielten dieselbe leere Projektion.
+Dieser Fall zeigt weder einen Qualitätsgewinn noch einen belegten Geschwindigkeitsvorteil.
+Die synthetische Komponentenprüfung und die Ergebnisse dieser Produktmessung sind getrennt zu lesen.
+
 ## Messschnittstelle
 
 ```bash

@@ -5,6 +5,8 @@ on:
     paths:
       - 'tools/architecture-guidance/profiles/naf41.json'
       - 'tools/architecture-guidance/collect.mjs'
+      - 'tools/architecture-guidance/locks/**'
+      - 'tools/architecture-guidance/locks.mjs'
       - '.github/workflows/architecture-references.yml'
   workflow_dispatch:
 
@@ -17,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify the four public NATO references
+    name: Verify pinned NATO PDFs and report unavailable editions
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,10 +35,14 @@ jobs:
           g=tools/architecture-guidance
           p="$g/profiles/naf41.json"
           cache="$RUNNER_TEMP/nato-references"
-          node "$g/collect.mjs" "$cache" --browser
-          node "$g/catalogue.mjs" lock "$p" "$cache" "$cache/editions.json" > "$RUNNER_TEMP/lock-report.json"
-          node "$g/catalogue.mjs" verify "$p" "$cache" "$cache/editions.json" > "$RUNNER_TEMP/verify-report.json"
-          cmp "$RUNNER_TEMP/lock-report.json" "$RUNNER_TEMP/verify-report.json"
-          jq -e '(.publications | length) == 4 and .unresolved == []' "$RUNNER_TEMP/verify-report.json"
-          (cd "$cache" && sha256sum naf41.pdf naf4.pdf archimate4.pdf uaf4.pdf)
-          cat "$cache/editions.json"
+          node "$g/catalogue.mjs" check "$p"
+          node "$g/collect.mjs" "$cache" --browser --verify-published > "$RUNNER_TEMP/actual.json"
+          jq -er 'to_entries[] | .value.sha256 + "  " + .key + ".pdf"' "$g/locks/naf41.json" > "$RUNNER_TEMP/sha256sums"
+          (cd "$cache" && sha256sum --strict --check "$RUNNER_TEMP/sha256sums")
+          {
+            echo '## NATO reference inventory'
+            jq -r '.[] | "- Verified " + .id + " (" + .edition + ") " + .sha256' "$RUNNER_TEMP/actual.json"
+            jq -r 'to_entries[] | "- Unverified " + .key + " (" + .value.edition + ") HTTP 404"' "$g/locks/naf41-unavailable.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Look for archival evidence for missing editions without updating pins
+        run: node tools/architecture-guidance/locate-archives.mjs

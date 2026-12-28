@@ -1,4 +1,5 @@
 // Explicit acquisition outside the application. Only hashes and public source identifiers go to CI logs.
+import {publishedLocks} from './locks.mjs';
 import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -13,17 +14,16 @@ const profile = JSON.parse(await readFile(new URL('profiles/naf41.json', import.
 await mkdir(target,{mode:0o700});
 const hashes = new Set();
 const result = [];
-// These earlier NATO addresses are discovery hints only. A different edition
-// must never silently fill a missing checksum for the selected publication.
-const archives = new Map([
-    ['naf4','https://www.nato.int/nato_static_fl2014/assets/pdf/2021/1/pdf/NAFv4_2020.09.pdf'],
-    ['archimate4','https://www.nato.int/nato_static_fl2014/assets/pdf/2025/2/pdf/2502-NAFv4-ArchiMate.pdf']
-]);
+const verifyPublished = process.argv.includes('--verify-published');
+const expected = verifyPublished ? publishedLocks(profile) : {};
+const unavailable = verifyPublished
+    ? JSON.parse(await readFile(new URL('locks/naf41-unavailable.json', import.meta.url),'utf8')) : {};
 const pageUrl = 'https://www.nato.int/en/about-us/organization/nato-structure/digital-policy-committee-dpc/nato-architecture-framework-version';
 
 async function download(id,url) {
     const response = await fetch(url,{redirect:'error',signal:AbortSignal.timeout(90000)});
-    if (response.status !== 200 || !response.body) throw new Error(id + ' HTTP ' + response.status);
+    if (response.status !== 200 || !response.body)
+        throw Object.assign(new Error(id + ' HTTP ' + response.status),{status:response.status});
     const pieces = [];
     let length = 0;
     for await (const piece of response.body) {
@@ -44,7 +44,7 @@ async function fromCatalogue(page,id,url) {
     const encoded = await page.evaluate(async expected => {
         if (new URL(expected).origin !== location.origin) throw new Error('Cross-origin publication');
         const response = await fetch(expected,{redirect:'manual',signal:AbortSignal.timeout(90000)});
-        if (response.status !== 200) throw new Error('HTTP ' + response.status);
+        if (response.status !== 200) return {status:response.status};
         if (Number(response.headers.get('content-length')) > 128*1024*1024) throw new Error('Oversized file');
         const blob = await response.blob();
         if (blob.size > 128*1024*1024) throw new Error('Oversized file');
@@ -55,6 +55,8 @@ async function fromCatalogue(page,id,url) {
             reader.readAsDataURL(blob);
         });
     },url);
+    if (typeof encoded !== 'string')
+        throw Object.assign(new Error('HTTP ' + encoded.status),{status:encoded.status});
     return Buffer.from(encoded,'base64');
 }
 
@@ -64,20 +66,20 @@ async function collect(page) {
         try {
             await collectOne(page,id,edition,url);
         } catch (error) {
+            const missing = unavailable[id];
+            if (verifyPublished && !expected[id] && missing?.edition === edition && missing.url === url &&
+                    error.status === 404 && missing.httpStatus === 404) {
+                console.error('::warning::' + id + ' is still unavailable (HTTP 404). No digest verified.');
+                continue;
+            }
             failures.push(id + ' ' + error.message);
             console.error('Reference unavailable',id,error.message);
-            if (page && archives.has(id)) {
-                const alternate = archives.get(id);
-                try {
-                    const bytes = await fromCatalogue(page,id,alternate);
-                    if (bytes.toString('latin1',0,5) === '%PDF-' && bytes.subarray(-2048).includes('%%EOF'))
-                        console.error('Separate archive copy',alternate,bytes.length,createHash('sha256').update(bytes).digest('hex'));
-                } catch (archiveError) {
-                    console.error('Archive unavailable',id,archiveError.message);
-                }
-            }
         }
     }
+    if (verifyPublished && (!expected[profile.framework] ||
+            result.length !== Object.keys(expected).length ||
+            result.length + Object.keys(unavailable).length !== profile.publications.length))
+        failures.push('The reference inventory is incomplete');
     process.stdout.write(JSON.stringify(result,null,2) + '\n');
     if (failures.length) throw new Error(failures.join(', '));
 }
@@ -92,6 +94,12 @@ async function collectOne(page,id,edition,url) {
     if (bytes.toString('latin1',0,5) !== '%PDF-' || !bytes.subarray(-2048).includes('%%EOF'))
         throw new Error('Invalid PDF ' + id);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
+    if (verifyPublished) {
+        const pin = expected[id];
+        if (!pin) throw new Error('Publication available again. Check the edition and record its digest.');
+        if (pin.url !== url || pin.edition !== edition || pin.sha256 !== sha256)
+            throw new Error('Published edition or checksum changed');
+    }
     if (hashes.has(sha256)) throw new Error('Duplicate document ' + id);
     hashes.add(sha256);
     await writeFile(join(target,id + '.pdf'),bytes,{flag:'wx',mode:0o600});

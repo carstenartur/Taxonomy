@@ -1,0 +1,16 @@
+{
+  "naf4": {
+    "edition": "2020.09",
+    "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NAFv4_2020.09.pdf",
+    "httpStatus": 404,
+    "lastChecked": "2026-12-28",
+    "formerUrl": "https://www.nato.int/nato_static_fl2014/assets/pdf/2021/1/pdf/NAFv4_2020.09.pdf"
+  },
+  "archimate4": {
+    "edition": "2025-01-31",
+    "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/2504-NAFv4-ArchiMate.pdf",
+    "httpStatus": 404,
+    "lastChecked": "2026-12-28",
+    "formerUrl": "https://www.nato.int/nato_static_fl2014/assets/pdf/2025/2/pdf/2502-NAFv4-ArchiMate.pdf"
+  }
+}

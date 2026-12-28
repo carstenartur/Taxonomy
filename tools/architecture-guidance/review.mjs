@@ -1,3 +1,4 @@
+import {publishedLocks} from './locks.mjs';
 import {readFileSync} from 'node:fs';
 import {sequence} from './sequence.mjs';
 import {compile,prepare} from './prepare.mjs';
@@ -8,7 +9,7 @@ const read = path => JSON.parse(readFileSync(path,'utf8'));
 const data = new URL('../../taxonomy-knowledge/src/main/resources/data/',import.meta.url);
 const profile = read(profilePath);
 const report = prepare(profile,read(new URL('catalogue-release-coverage-v1.json',data)),
-    read(new URL('prepared-catalogue-relations-v1.json',data)));
+    read(new URL('prepared-catalogue-relations-v1.json',data)),publishedLocks(profile));
 const runtime = compile(profile,report);
 let result;
 switch(action) {

@@ -61,14 +61,19 @@ BP-1070 bleibt eine Interpretation. Die Prüfschritte für die allgemeine Veröf
 
 ### PDF-Bestand lokal binden
 
-Die vier PDF-Dateien liegen außerhalb des Repositories. Der folgende optionale Abruf schreibt in ein
+Die vier PDF-Dateien liegen außerhalb des Repositories. Der folgende optionale Abruf prüft die verfügbaren Quellen, schreibt in ein
 neues Verzeichnis und meldet Größe und SHA-256 jeder Datei. Er benötigt Netzwerkzugriff auf www.nato.int.
 
 ```bash
 cache="$(mktemp -d)/nato"
-node "$g/collect.mjs" "$cache"
+npm ci --ignore-scripts --no-audit --no-fund
+node "$g/collect.mjs" "$cache" --browser --verify-published
 ```
 
+Der Browsermodus nutzt Chrome und den im Projekt festgelegten Playwright-Treiber.
+Für einen direkten Download ohne Browser entfallen die Paketinstallation und `--browser`.
+Ohne `--verify-published` fordert der Abruf alle vier PDF-Dateien an und meldet jede
+nicht erhältliche Ausgabe als Fehler. Die folgenden Befehle setzen alle vier Dateien voraus.
 Für jede Ausgabe Titelblatt und Version prüfen.
 Bei manueller Beschaffung
 die Originaldateien als `naf4.pdf`, `naf41.pdf`, `archimate4.pdf` und `uaf4.pdf` im lokalen Archiv ablegen.
@@ -81,10 +86,30 @@ node "$g/catalogue.mjs" verify "$p" "$cache" "$cache/editions.json"
 ```
 
 Ein Hash bindet die konkret vorliegende Ausgabe. Die Herkunft und die Auslegung prüft die Redaktion.
-Ohne lokale Bindung weist `report` die vier Ausgaben als `unresolved` aus. Bei erfolgreicher Prüfung
-liefert `verify` Metadaten in der Form von `publications` für die gesonderte C3-Redaktion.
-Ein erneutes `lock` überschreibt keine Sperrdatei. Für ein Profil mit direkten Belegen auch bei
-`build`, `report` und `check` den Pfad zur geprüften Sperrdatei nach dem Profil angeben.
+Am 28. Dezember 2026 ließen sich zwei Originale vollständig herunterladen.
+[Die Sperrdatei](locks/naf41.json) enthält ihre SHA-256-Prüfsummen.
+
+| Ausgabe | Größe in Bytes | SHA-256 |
+| --- | ---: | --- |
+| NAF 4.1, 2026.03 | 4.983.885 | `ec8e5628c7b609f43adcf667accc6f7a75fa2a098ac34f10afb270e11b1f9c50` |
+| UAF DMM, 2019-03 | 2.947.837 | `d0a072dc5a2cbb7ed68f657d98ab81716d6e717fca410b91924924be89f02fbc` |
+
+Für NAF 4, Ausgabe 2020.09, und den ArchiMate-Leitfaden vom 31. Januar 2025
+antworteten die ursprünglichen und früheren NATO-Adressen mit HTTP 404.
+[Diese beiden offenen Belege](locks/naf41-unavailable.json) tragen keine Prüfsumme.
+Die automatische Prüfung vergleicht die verfügbaren Dateien mit der Sperrdatei und
+meldet die ausstehenden Ausgaben einzeln. Eine wieder erreichbare Ausgabe erfordert
+eine redaktionelle Prüfung und eine neue Bindung. Der strenge Befehl `verify` für
+den Gesamtbestand verlangt weiterhin alle vier Originale und Prüfsummen.
+Nach der vollständigen Beschaffung zunächst die neue `$cache/editions.json` prüfen.
+Änderungen am veröffentlichten PDF führen beim Prüfen zum Fehler.
+Die Dateien selbst bleiben im lokalen Archiv. Für neue Profile sucht die Vorverarbeitung
+unter `locks/<Profil-ID>.json`. Einträge ohne Prüfsumme bleiben als `unresolved` sichtbar.
+Die optionale Recherche über `node "$g/locate-archives.mjs"` fragt das Internet Archive
+nur nach den öffentlichen Adressen fehlender Titel. Ein Treffer wird separat als Archivkopie
+ausgewiesen. Er ersetzt keine Prüfsumme des Originals.
+Bei `build`, `report` und `check` kann nach dem Profil eine alternative Sperrdatei angegeben werden.
+`lock` überschreibt keine vorhandene Datei. Die Redaktion prüft neue Ausgaben vor der Übernahme.
 
 ## Sichten und Vorschläge
 

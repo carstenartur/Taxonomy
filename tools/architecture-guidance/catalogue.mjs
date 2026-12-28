@@ -1,3 +1,4 @@
+import {publishedLocks} from './locks.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -15,7 +16,7 @@ const profile = read(file);
 const coverage = read(new URL(data + 'catalogue-release-coverage-v1.json', root));
 const pack = read(new URL(data + 'prepared-catalogue-relations-v1.json', root));
 const requestedLock = action === 'verify' ? read(lockPath)
-    : (cache && action !== 'lock' ? read(cache) : {});
+    : (action === 'lock' ? {} : cache ? read(cache) : publishedLocks(profile));
 const result = prepare(profile, coverage, pack, requestedLock);
 const bundle = compile(profile, result);
 const asset = new URL(data + 'architecture-guidance/' + profile.id + '.json', root);
