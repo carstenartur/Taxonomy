@@ -22,10 +22,11 @@ loopback. Redirects fail closed. There is no shared session or response cache.
 | TAXONOMY_REPOSITORY | context.repositoryId |
 | TAXONOMY_WORKSPACE | context.workspaceScopeKey |
 | TAXONOMY_BRANCH | context.branch |
+| TAXONOMY_ENABLE_PREVIEW | Optional, `1` enables preview / Nur `1` aktiviert die Vorschau |
 
 The [stdio protocol](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 uses JSON-RPC messages, one per line. After initialization, call `tools/list`.
-The adapter only issues GET requests against the existing architecture lifecycle
+By default the adapter only issues GET requests against the existing architecture lifecycle
 endpoint. Taxonomy authorizes each read. A mismatched actor, repository, workspace,
 branch or requested commit rejects the entire result, including a partial comparison.
 
@@ -47,12 +48,57 @@ Beispiel mit einem importierten openDesk-Modell / Example with an imported openD
 
 Search is literal. Impact covers recorded realization dependencies only. An empty
 list cannot establish independence. No model is called. No full model diff,
-semantic retrieval, general validation, preparation or application of changes is
+semantic retrieval, general validation or application of changes is
 offered. The adapter returns at most 50 rows per list and reports truncation.
 
 Die Suche ist eine Textsuche. Die Prüfung umfasst gespeicherte Nachweise. Eine
 leere Liste belegt keine Unabhängigkeit. Es gibt keinen schreibenden Zugriff,
 keine semantische Suche und keine vollständige Modelldifferenz.
+
+## Optional preview / Optionale Vorschau
+
+With `TAXONOMY_ENABLE_PREVIEW=1`, a seventh tool checks the live lifecycle
+view and sends one authenticated POST to
+`/api/architecture/editor/change-sets/preview` with the exact revision in
+`If-Match`. This requires edit permission on a clean, checkpointed workspace.
+The endpoint validates the proposed element, directed relationship and mapping
+without saving them. No MCP tool approves, applies or publishes a change.
+
+Bei aktivierter Vorschau liest der Adapter den aktuellen Stand erneut.
+Nur mit Bearbeitungsrecht und ohne ausstehende Änderungen kann die Vorschau
+einen neuen Baustein mit einem vorhandenen verbinden und einer Anforderung
+zuordnen. Der Server prüft den Vorschlag. Das Modell bleibt unverändert.
+
+Example tool arguments / Beispiel für `prepareArchitectureChange`
+
+```json
+{
+  "baseCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "revision": 7,
+  "requirementId": "REQ-1",
+  "evidenceQuote": "Emergency chat",
+  "elementId": "chat",
+  "elementType": "Component",
+  "title": "Emergency channel",
+  "existingElement": "element:system",
+  "direction": "fromExisting",
+  "relationType": "CONTAINS",
+  "rationale": "Communication during outages"
+}
+```
+
+These values are fixtures. Replace the commit and revision with the values from
+`architectureContext`, use an exact excerpt from `searchRequirements` and
+the full `element:` ID from `searchComponents`. Use `toExisting` for the
+reverse direction. The editor decides which links are valid. A returned
+fingerprint identifies this preview only. It grants no approval.
+
+Die Beispieldaten durch den aktuellen Commit, die Revision, die Anforderungs-ID,
+ein wörtliches Zitat und die vollständige Baustein-ID aus den Suchergebnissen
+ersetzen. `fromExisting` führt vom vorhandenen zum neuen Baustein,
+`toExisting` in Gegenrichtung. Die Antwort enthält die Anforderungsversion,
+den Inhaltshash, den Beleg und drei Ergänzungen mit Vorher- und Nachherwert.
+Eine Freigabe oder Übernahme ist damit ausgeschlossen.
 
 ## Tests
 

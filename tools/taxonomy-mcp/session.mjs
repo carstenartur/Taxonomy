@@ -1,3 +1,5 @@
+import {previewTool, prepare} from './preview.mjs';
+
 // The operator chooses a single authenticated scope outside the model's arguments.
 const descriptions = {
     architectureContext: 'Read the selected architecture and its current revision.',
@@ -22,14 +24,24 @@ function valid(tool, args) {
     const required = tool.inputSchema.required;
     return Object.keys(args).length === required.length && required.every(key => {
         const value = args[key];
-        return Object.hasOwn(args, key) && typeof value === 'string' &&
-            (tool.inputSchema.properties[key] === sha ? /^[0-9a-f]{40}$/.test(value) :
-                value.trim().length > 0 && value.length <= 200);
+        if (!Object.hasOwn(args, key)) return false;
+        const spec = tool.inputSchema.properties[key];
+        if (spec.type === 'integer') return Number.isSafeInteger(value) && value >= spec.minimum && value <= spec.maximum;
+        return typeof value === 'string' && value.trim().length > 0 &&
+            (!spec.maxLength || value.length <= spec.maxLength) &&
+            (!spec.pattern || new RegExp(spec.pattern).test(value)) &&
+            (!spec.enum || spec.enum.includes(value));
     });
 }
 
 const summary = row => ({id:row.id, title:row.title, version:row.version,
     contentHash:row.contentHash, state:row.realization?.state ?? 'UNKNOWN'});
+function excerpt(row, query) {
+    const source = typeof row.text === 'string' ? row.text : '';
+    const index = source.toLowerCase().indexOf(query);
+    const start = Math.max(0, index - Math.floor((200 - query.length) / 2));
+    return {...summary(row), excerpt:source.slice(start, start + 200)};
+}
 function limited(rows) {
     return {total:rows.length, truncated:rows.length > 50, rows:rows.slice(0, 50)};
 }
@@ -47,7 +59,8 @@ function compare(before, after) {
     return {before:before.context.commit, after:after.context.commit, ...limited(changes)};
 }
 
-export function session(scope, read) {
+export function session(scope, read, preview) {
+    const available = typeof preview === 'function' ? [...tools, previewTool] : tools;
     const keys = ['repositoryId','workspaceScopeKey','branch','actor'];
     if (keys.some(k => typeof scope[k] !== 'string' || !scope[k].trim())) throw Error('Missing scope');
     const expected = Object.freeze({...scope});
@@ -64,6 +77,7 @@ export function session(scope, read) {
     async function run(name, args) {
         if (name === 'compareCheckpoints') return compare(await checked(args.before), await checked(args.after));
         const view = await checked();
+        if (name === previewTool.name) return prepare(view, args, preview);
         const {commit, revision} = view.context;
         const stand = {commit, revision, projectionState:view.projectionState};
         const query = args.query?.trim().toLowerCase();
@@ -74,7 +88,7 @@ export function session(scope, read) {
                     elements:view.dependencies.filter(d => d.kind === 'element').length};
             case 'searchRequirements':
                 return {...stand, ...limited(view.requirements.filter(r =>
-                    matches(r.id) || matches(r.title) || matches(r.text)).map(summary))};
+                    matches(r.id) || matches(r.title) || matches(r.text)).map(row => excerpt(row,query)))};
             case 'searchComponents':
                 return {...stand, ...limited(view.dependencies.filter(d =>
                     d.kind === 'element' && (matches(d.title) || matches(d.id))).map(({id,title}) => ({id,title})))};
@@ -110,9 +124,9 @@ export function session(scope, read) {
                 serverInfo:{name:'taxonomy-read-only', version:'0.1.0'}});
         }
         if (stage !== 'ready') return fail(-32002, 'Not initialized');
-        if (msg.method === 'tools/list') return ok({tools});
+        if (msg.method === 'tools/list') return ok({tools:available});
         if (msg.method !== 'tools/call') return fail(-32601, 'Unknown method');
-        const tool = tools.find(t => t.name === msg.params?.name);
+        const tool = available.find(t => t.name === msg.params?.name);
         const args = msg.params?.arguments === undefined ? {} : msg.params.arguments;
         if (!tool || !valid(tool, args)) return fail(-32602, 'Unknown tool or invalid arguments');
         try {
@@ -120,7 +134,7 @@ export function session(scope, read) {
             if (text.length > 100000) throw Error('Large response');
             return ok({content:[{type:'text', text}], isError:false});
         } catch {
-            return ok({content:[{type:'text',text:'Taxonomy read failed. Verify access, scope and selection.'}], isError:true});
+            return ok({content:[{type:'text',text:'Taxonomy request failed. Verify access, scope and selection.'}], isError:true});
         }
     };
 }
