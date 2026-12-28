@@ -65,3 +65,16 @@ context_tool check
 ./mvnw -o -pl taxonomy-knowledge -am -Dtest='*Catalogue*Preview*Test,*Catalogue*Context*Test,CatalogueSearchVocabularyTest' \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
+
+## Suchhinweise aus Architekturvorgaben
+
+Die [Profilvorbereitung](../../tools/architecture-guidance/README.md) erzeugt auch den Suchindex in der gemeinsamen Knowledge-Ressource. Die Vorschau und die hybride Suche verwenden vollständige deutsche oder englische Ausdrücke aus `search`. In der Vorschau zählt der längste passende Ausdruck je Prozess mit dem Referenzgewicht 0,74 bezogen auf die Wortzahl der Eingabe. Die hybride Suche berücksichtigt den Prozess einmal in der lexikalischen Rangliste, auch ohne lokales Embedding. Ein direkter Codeabruf behält Vorrang.
+
+Das Profil muss zur englischen Originalausgabe und zur Standarddefinition passen. Die freigegebene zweisprachige Ausgabe ist über das vorhandene Katalogmanifest gebunden. Für jeden Treffer müssen Katalogcode, Wurzel, UUID und beide ursprünglichen Quellenfelder übereinstimmen. Nur die Zustände `supported` und `context` sind zugelassen. Die Prüfung verwendet dieselben bejahenden Teilsätze wie die Kandidatenprüfung. Andere Fassungen und ungeklärte Zuordnungen liefern keine zusätzlichen Treffer. Die reguläre Suche bleibt verfügbar.
+
+Die Fundstelle steht in den Hinweisen für die Kandidatenprüfung. Eine Suchhilfe allein belegt keine Anforderung, Rolle oder Beziehung. Dieser getrennte Schritt lässt die veröffentlichten Suchfelder, vorberechneten Beziehungsranglisten und Vektoreingaben unverändert.
+
+```bash
+./mvnw -o -pl taxonomy-knowledge -am -Dtest=ArchitectureSearchTermsTest,ArchitectureHybridSearchTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```

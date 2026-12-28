@@ -1,8 +1,8 @@
 # Architekturbeurteilung der NAF-Erweiterung
 
-Stand des Vergleichs sind `main` bei `3dea2a9` und der erste Entwurf bei `77c116d`.
-Die folgende Empfehlung betrifft die Integration der Prüfungen. Die vorhandenen Fachmodule
-reichen dafür aus. Eine Migration des gesamten Systems oder ein zusätzlicher Dienst ist nicht erforderlich.
+Die technische Vergleichsprobe bezieht sich auf `main` bei `3dea2a9` und den ersten Entwurf bei
+`77c116d`. Die Umsetzung baut auf dem Arbeitszweig bei `7c13180` auf und verwendet die bestehenden
+Fachmodule.
 
 ## Reichweite des Adapters
 
@@ -32,38 +32,40 @@ Verbindungen nicht aus. L2-L3 bleibt manuell. Das ist keine Bewertung einer Nutz
 Der kontrollierte SAR-Text liefert einen eigenen Graphen mit Akteuren und Kontrollflüssen.
 Ein Erfolg dort sagt nichts über die L4-Abdeckung der produktiven C3-Analyse aus.
 
-## Empfohlene Änderungen in dieser Reihenfolge
+## Umsetzung und Verantwortung
 
-1. **Serverseitig prüfen.** Ein reiner Prüfkern in `taxonomy-architecture` erhält den
-   ausgewählten Graphen, seine Herkunft, den Vollständigkeitsstatus und ein unveränderliches Profil.
-   Die bestehenden [Pfadprüfungen](../../taxonomy-architecture/src/main/java/com/taxonomy/architecture/service/ArchitecturePatternService.java)
-   und die [Lückenanalyse](../../taxonomy-architecture/src/main/java/com/taxonomy/architecture/service/ArchitectureGapService.java)
-   bieten Vorbilder für die Bindung an einen Commit und die Filterung akzeptierter Beziehungen.
-   Statt nur einen zusätzlichen Schritt im normalen Ablauf einzuhängen, die gemeinsame Ausgabe von
-   [build und buildFromEvidence](../../taxonomy-architecture/src/main/java/com/taxonomy/architecture/service/RequirementArchitectureViewService.java)
-   abdecken. Eine fehlende Typabbildung, eine unvollständige Quelle und eine belegte Lücke bleiben
-   verschiedene Befunde. Analysen können Vorschläge liefern. Nur der ausgewählte, akzeptierte
-   Modellstand kann eine Entscheidung über eine Modellpflicht tragen.
-2. **Bestehende Informationen nutzen.** Profile und Herkunftsnachweise in `taxonomy-knowledge`
-   halten und mit `taxonomy-tooling` gegen Ausgaben und Katalogversionen prüfen.
-   Die Beziehungen für L4 aus nachgewiesenen Zuständigkeiten und Ablaufbeziehungen ableiten.
-   Dafür bietet [FunctionalDesign](../../taxonomy-domain/src/main/java/com/taxonomy/dto/FunctionalDesign.java)
-   bereits Schritte, Akteure, Rollen und Übergaben. Eine Datenübergabe allein legt keine
-   Kontrollreihenfolge fest. Eine unbestätigte Rolle bleibt offen. Der kleine Textparser dient
-   nur kontrollierten Eingaben. Freigegebene Suchbegriffe und Muster über die vorhandene
-   Katalogvorbereitung in die Suche übernehmen. Das jetzige Browserprofil verändert die
-   Kandidatensuche und die Modellaufrufe der Anwendung nicht.
-3. **Prüfstand erhalten.** `taxonomy-portfolio` bindet das Prüfergebnis an Snapshot, Commit,
-   Katalogfingerabdruck, Profilversion und Prüfsumme. `taxonomy-reporting-api` transportiert
-   genau diesen Befund an Browser und Dateiexporte. Spätere Änderungen einer Regel dürfen
-   alte Berichte nicht stillschweigend neu bewerten. Eine erneute Prüfung erzeugt einen neuen
-   Befund. Diese Aufteilung folgt der [Architekturentscheidung 0003](../../docs/adr/0003-server-authoritative-architecture-workbench.md)
-   und den [Modulgrenzen](../../docs/en/MODULE_BOUNDARIES.md).
+1. **Architektur prüfen.** [GuidanceEvaluator](../../taxonomy-architecture/src/main/java/com/taxonomy/architecture/service/GuidanceEvaluator.java)
+   prüft typisierte, gerichtete Pfade, Alternativen, Bedingungen je Instanz und Zyklen.
+   [GuidanceProjection](../../taxonomy-architecture/src/main/java/com/taxonomy/architecture/service/GuidanceProjection.java)
+   trennt die Analyse vom vorgeschlagenen Fachentwurf. Unbestätigte, bedingte und alternative
+   Beziehungen tragen keinen Pflichtnachweis. Auslassungen und fehlende Typabbildungen begrenzen
+   die Aussagekraft. `GAPS` setzt für einen fehlenden Beleg eine vollständige, abbildbare Projektion voraus.
+   `OBSERVED` bezieht sich ausschließlich auf die sichtbaren Strukturmerkmale.
+   `build` und `buildFromEvidence` verwenden dieselbe Auswertung. Nach der endgültigen Auswahl
+   werden im lokalen und im verteilten Ablauf Status und Fachentwurf berücksichtigt.
+   Die spätere Vervollständigung einer Projektanalyse verwendet den festgehaltenen Katalogfingerabdruck
+   nur bei unverändertem Eingabegraphen, Profil und Prüfer. Abgeschlossene Wiederholungen lesen den vorhandenen Stand.
+2. **Wissen wiederverwenden.** Die [Vorverarbeitung](prepare.mjs) bindet das Profil an die Arbeitsmappe,
+   den Freigabebericht und den Fingerabdruck der gerichteten Katalogdefinition. Das Knowledge-Modul
+   liefert dieselbe Ressource an Suche und Prüfung. Die Suche nutzt acht geprüfte Prozessidentitäten
+   und 32 Suchausdrücke, einschließlich der zugehörigen Quellen. Die 11 abgeleiteten Beziehungen
+   bleiben Hypothesen. Die Anwendung übernimmt belegte Akteure aus quellgebundenen Funktionsschritten.
+   Ein Rollenname und eine Objektübergabe begründen weder eine Rollenzuweisung noch eine Reihenfolge.
+   Passende Platzhalter und bereits verwendete Bausteine liefern Vorschläge. Der kontrollierte
+   Textparser und die JavaScript-Referenzalgorithmen laufen nur in den Redaktionswerkzeugen.
+3. **Prüfstand erhalten.** [ArchitectureGuidance](../../taxonomy-domain/src/main/java/com/taxonomy/dto/ArchitectureGuidance.java)
+   hält Profilkennung, Ausgabe, Profil- und Eingabehash, Katalogfingerabdruck, Prüferkennung, Fundstellen,
+   Befunde und Herkunft fest. Projekt, Snapshot, Modellstand und Commit bleiben in der vorhandenen
+   Analyse- und Berichtshülle. Die Portfolio-Persistenz speichert das Ergebnis auch komprimiert.
+   `taxonomy-reporting-api` transportiert die Aufnahme. Der Browser liest sie ohne Abruf neuer Regeln.
+   PDF, Word, HTML, Markdown und Tabellen übernehmen die gespeicherten Angaben im jeweiligen Berichtsumfang.
+   Bei Diagrammausgaben wird die Auswahl nach Text, Knoten, gerichteten Beziehungen und ihren Belegen
+   abgeglichen. Der Prüfstand einer vollständigen Analyse gilt nicht für einen gefilterten Ausschnitt.
 
-Abnahmekriterien für die Migration sind ein gültiger und ein umgekehrter Dienstbeitrag, ein
-unvollständiger L4-Entwurf, eine getrennt gespeicherte Alternative, ein Profilwechsel bei
-geöffnetem Altstand und identische Befunde in Analyse, Bericht und Export. Eine strikte
-ADMBw-Ausgabe muss ihre eigenen Prüfungen unverändert bestehen.
+Die Prüfung ist beratend. Die Freigabe des ausgewählten Modellstands und die strikte ADMBw-Validierung
+bleiben eigenständige Schritte. Diese Aufteilung folgt der
+[Architekturentscheidung 0003](../../docs/adr/0003-server-authoritative-architecture-workbench.md)
+und den [Modulgrenzen](../../docs/en/MODULE_BOUNDARIES.md).
 
 ## Wiederholbare Prüfungen
 
@@ -72,13 +74,16 @@ Im Projektstamm mit vorbereiteten lokalen Abhängigkeiten ausführen.
 ```bash
 node tools/architecture-guidance/catalogue.mjs check tools/architecture-guidance/profiles/naf41.json
 node tools/architecture-guidance/test.mjs
-./mvnw -o -pl taxonomy-app -am -Dtest=GuidanceCatalogueTest -Dsurefire.failIfNoSpecifiedTests=false test
+./mvnw -o -pl taxonomy-app,taxonomy-tooling,taxonomy-reporting,taxonomy-portfolio -am \
+  -Dtest=GuidanceCatalogueTest,GuidanceProjectionTest,GuidanceEvaluatorTest,ArchitectureSearchTermsTest,ArchitectureHybridSearchTest,GuidanceSnapshotTest,GuidanceExportTest,CatalogueReleasePreparationTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+./mvnw -o verify
 node --test tools/architecture-guidance/browser.test.mjs
 ```
 
-Der Browserfall lädt die produktiven Skripte und das generierte Profil unter einem Kontextpfad.
-Er prüft den erneuten Abruf nach einem Fehler, die Auswahl, die manuelle Sicht und den Wechsel
-zu einer historischen Kandidatenprüfung. Die Testseite ersetzt die Serverantwort und das übrige
-Seitenlayout. Die vollständige Oberfläche benötigt zusätzlich einen Lauf mit der Anwendung.
+Der Browserfall lädt die produktiven Skripte unter einem Kontextpfad und verwendet eine gespeicherte
+Testantwort. Er prüft für Deutsch und Englisch die Tastaturbedienung, verschiedene Sichten, die
+Profilversion und das Ausblenden bei historischen Ergebnissen ohne Befund und bei der Kandidatenprüfung.
+Ein vollständiger Durchlauf benötigt zusätzlich die gestartete Anwendung.
 PDF-Bindung und Produktvergleich sind in der [Redaktion](README.md) und im
 [SAR-Drehbuch](../../docs/testing/search-and-rescue/README.md) beschrieben.

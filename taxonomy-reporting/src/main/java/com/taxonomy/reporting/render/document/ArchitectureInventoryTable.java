@@ -54,7 +54,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     @Override public ReportRenderResult render(ReportRenderContext context) {
         if (context.payload() instanceof ArchitectureInventory inventory) {
             return new ReportRenderResult(render(inventory.graph(), inventory.nodeReasons(), inventory.relationReasons(),
-                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement(), inventory.functionalDesign()));
+                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement(), inventory.functionalDesign(), inventory.guidance()));
         }
         var report = context.report();
         var labels = new DecisionReportLabels(DecisionReportLanguage.rendererLanguage(context));
@@ -63,7 +63,8 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                 ? new DiagramModel(labels.architectureTitle(), List.of(), List.of(), null)
                 : PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german());
         return new ReportRenderResult(render(graph, DecisionReportLanguage.rendererReasons(context), Map.of(),
-                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText(), report.getFunctionalDesign()));
+                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText(), report.getFunctionalDesign(),
+                com.taxonomy.export.GuidanceSections.retained(report)));
     }
 
     /** Snapshot metadata is repeated on every logical row so filtered or detached rows remain traceable. */
@@ -75,12 +76,12 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     public byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
                          Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
                          String original) {
-        return render(graph, nodeReasons, relationReasons, metadata, german, register, original, null);
+        return render(graph, nodeReasons, relationReasons, metadata, german, register, original, null, null);
     }
 
     private byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
                           Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
-                          String original, FunctionalDesign design) {
+                          String original, FunctionalDesign design, com.taxonomy.dto.ArchitectureGuidance guidance) {
         boolean hasDesign = design != null && design.matches(original);
         var duties = hasDesign ? FunctionalDesignTable.duties(design, original, register) : List.<com.taxonomy.dto.RequirementDuty>of();
         Consumer<Consumer<Map<String,String>>> elements = write -> writeElements(graph, nodeReasons, true, write);
@@ -94,15 +95,19 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                 tables.add(table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations));
                 if (hasDesign) tables.add(table(german ? "Quellen" : "Sources", FunctionalDesignTable.SOURCE_COLUMNS,
                         metadata, rows -> FunctionalDesignTable.sources(design, original, duties, rows)));
+                if (guidance != null) tables.add(table(german ? "Sichtenprüfung" : "Viewpoint assessment",
+                        GuidanceTable.COLUMNS, metadata, rows -> GuidanceTable.write(guidance, rows)));
                 return workbookWithGlossary(tables, graph, german, register, original, metadata, hasDesign
                         ? new ArchitectureReviewSheet(design, duties, graph, metadata.get("snapshot_id"), german, true, "") : null);
             }
             var columns = hasDesign ? joined(joined(COLUMNS, FunctionalDesignTable.COLUMNS),
                     FunctionalDesignTable.SOURCE_COLUMNS) : COLUMNS;
+            if (guidance != null) columns = joined(columns, GuidanceTable.COLUMNS);
             return TabularReportWriter.csv(table("Architecture", columns, metadata, row -> {
                 if (hasDesign) FunctionalDesignTable.write(design, row);
                 elements.accept(row);
                 relations.accept(row);
+                GuidanceTable.write(guidance, row);
                 writeUses(graph, register, original, german, row);
                 if (hasDesign) FunctionalDesignTable.sources(design, original, duties, row);
             }));

@@ -18,7 +18,7 @@ const requestedLock = action === 'verify' ? read(lockPath)
     : (cache && action !== 'lock' ? read(cache) : {});
 const result = prepare(profile, coverage, pack, requestedLock);
 const bundle = compile(profile, result);
-const asset = new URL('taxonomy-app/src/main/resources/static/architecture-guidance/' + profile.id + '.json', root);
+const asset = new URL(data + 'architecture-guidance/' + profile.id + '.json', root);
 const summary = new URL('coverage/' + profile.id + '.json', import.meta.url);
 if (action === 'build') {
     writeFileSync(asset, JSON.stringify(bundle) + '\n');

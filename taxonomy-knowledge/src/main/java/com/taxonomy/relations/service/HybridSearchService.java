@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.Stream;
 import com.taxonomy.catalog.service.SearchService;
@@ -22,14 +23,15 @@ import com.taxonomy.catalog.service.SearchService;
  *   <li>Run semantic KNN search ({@link LocalEmbeddingService#semanticSearch}) — finds
  *       conceptually similar nodes even with no lexical overlap.</li>
  *   <li>Run full-text Lucene search ({@link SearchService#search}) — finds exact keyword
- *       matches in node names and descriptions.</li>
+ *       matches in node names and descriptions. Complete editorial phrases can supply
+ *       further candidates from the same applied workbook.</li>
  *   <li>Merge both lists via {@link RankFusionUtil#fuse} (RRF) — produces a single
  *       re-ranked list without requiring score calibration.</li>
  * </ol>
  *
  * <h2>Graceful degradation</h2>
  * <p>When the embedding model is not available ({@link LocalEmbeddingService#isAvailable()}
- * returns {@code false}), hybrid search transparently falls back to full-text only.
+ * returns {@code false}), hybrid search transparently falls back to the lexical candidates.
  */
 @Service
 public class HybridSearchService {
@@ -49,7 +51,7 @@ public class HybridSearchService {
      * Performs hybrid search: combines full-text Lucene results with semantic KNN results
      * using Reciprocal Rank Fusion.
      *
-     * <p>When embedding is unavailable, transparently falls back to full-text search only.
+     * <p>When embedding is unavailable, transparently falls back to the lexical candidates.
      *
      * @param queryText  natural-language query or keyword (e.g. "satellite communications")
      * @param maxResults maximum number of results to return
@@ -57,6 +59,22 @@ public class HybridSearchService {
      */
     public List<TaxonomyNodeDto> hybridSearch(String queryText, int maxResults) {
         List<TaxonomyNodeDto> fullText = searchService.search(queryText, maxResults);
+
+        if (maxResults > 0 && queryText != null && !queryText.isBlank()) {
+            var references = searchService.architectureReferences(queryText);
+            if (!references.isEmpty()) {
+                // Place complete, source-bound phrases ahead of incidental word matches.
+                // A code lookup remains authoritative, and every node has only one lexical vote.
+                var lexical = new LinkedHashMap<String, TaxonomyNodeDto>();
+                if (!fullText.isEmpty() && queryText.strip().equalsIgnoreCase(fullText.getFirst().getCode())) {
+                    var exact = fullText.getFirst();
+                    lexical.put(exact.getCode(), exact);
+                }
+                references.forEach(hit -> lexical.putIfAbsent(hit.getCode(), hit));
+                fullText.forEach(hit -> lexical.putIfAbsent(hit.getCode(), hit));
+                fullText = lexical.values().stream().limit(maxResults).toList();
+            }
+        }
 
         if (!embeddingService.isAvailable()) {
             log.debug("Embedding unavailable; hybrid search returning full-text only results");

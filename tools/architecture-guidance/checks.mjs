@@ -1,4 +1,4 @@
-// Dependency-free contract checks. The same functions are used in the browser and in Node.
+// Dependency-free contract checks for the profile compiler and offline reference algorithms.
 export function checkProfile({profile,coverage,pack,prepare,compile,inspect,compose,fromAnalysis,lookup}) {
     let count = 0;
     const clone = obj => JSON.parse(JSON.stringify(obj));
@@ -17,6 +17,9 @@ export function checkProfile({profile,coverage,pack,prepare,compile,inspect,comp
     ok(!report.publications.length && report.unresolved.length === 4,'no unpinned PDF');
     rejects(() => prepare(profile,coverage,pack,{naf41:{url:'wrong'}}),'Lock mismatch');
     for (const [mutate,msg] of [
+        [p => p.definitionFingerprint = '0'.repeat(64),'Catalogue definition changed'],
+        [p => p.processes[0].uuid = 'invalid','Process identity'],
+        [p => p.catalogue.relations['BR ASSIGNED_TO UNKNOWN'] = 'performs','Catalogue relation'],
         [p => p.processes.pop(),'Missing process'],
         [p => p.processes[0].original.row++,'Source changed'],
         [p => p.relationshipReviews.pop(),'Missing relationship'],
@@ -30,6 +33,13 @@ export function checkProfile({profile,coverage,pack,prepare,compile,inspect,comp
         rejects(() => compile(p,prepare(p,coverage,pack)),msg);
     }
     const p = compile(profile,report);
+    const pinned = clone(profile);
+    pinned.publications[0].sha256 = 'f'.repeat(64);
+    ok(!compile(pinned,prepare(pinned,coverage,pack)).publications[0].sha256,'unverified PDF hash');
+    const lock = {naf41:{url:p.publications[0].url,edition:p.publications[0].edition,sha256:'1'.repeat(64)}};
+    const verified = compile(profile,prepare(profile,coverage,pack,lock));
+    ok(verified.publications[0].sha256 === lock.naf41.sha256 &&
+        verified.publications.slice(1).every(row=>!row.sha256), 'lock binding');
     ok(lookup(p,'Architektur bewerten.').includes('BP-1072'),'German term');
     ok(lookup(p,'Requirements TRACEABILITY').includes('BP-1070'),'English term');
     ok(!lookup(p,'business model maintenance').length,'conflict leaked');

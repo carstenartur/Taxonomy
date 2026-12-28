@@ -1,10 +1,11 @@
 # Architekturvorgaben vorbereiten und prüfen
 
 Das [Profil für NAF 4.1](profiles/naf41.json) verknüpft Literatur, C3-Prozesse und Prüfregeln.
-An der gespeicherten Analyse öffnet **Sichten nach NAF 4.1 prüfen** die Prüfung bei Bedarf.
-Die Auswahl gilt für die gesamte gespeicherte Analyse, unabhängig vom Diagrammfilter.
-Der Entwurf aus dem Wortlaut bleibt von der Prüfung des gespeicherten Graphen getrennt.
-Das Verfahren bearbeitet weder das Architekturmodell noch die ADMBw-Vorgaben, den Scorer oder die Exportdaten.
+Unter **Gespeicherte Sichtenprüfung · NAF 4.1** zeigt die Anwendung den beim Abschluss einer Analyse
+festgehaltenen Befund. Er gilt für die gesamte gespeicherte Analyse, unabhängig vom Diagrammfilter.
+Der Fachentwurf aus `FunctionalDesign` hat einen eigenen L4-Eintrag. Der Browser wertet keine Regeln aus.
+Bei Altständen ohne Befund und in der Kandidatenprüfung bleibt die Anzeige ausgeblendet.
+Die Prüfung schreibt weder ins Architekturmodell noch ins ADMBw-Profil.
 
 [Architekturbeurteilung und Prüfgrenzen](architecture-review.md)
 
@@ -20,7 +21,7 @@ node "$g/test.mjs"
 node "$g/catalogue.mjs" report "$p"
 ```
 
-`build` statt `check` erzeugt aus geprüften Profilangaben das kompakte Browserprofil und
+`build` statt `check` erzeugt aus geprüften Profilangaben das gemeinsame [Laufzeitprofil](../../taxonomy-knowledge/src/main/resources/data/architecture-guidance/naf41.json) und
 die [Abdeckungszahlen](coverage/naf41.json) neu. Die Verarbeitung kontrolliert die Arbeitsmappenkennung,
 Zeilen, Beschreibungsprüfsummen und beide Quellenfelder gegen den vorhandenen Freigabebericht.
 Alle gerichteten Hypothesen mit betroffenen Endpunkten brauchen einen Einzelvermerk.
@@ -41,8 +42,11 @@ Die zweite Fundstelle je Eintrag zeigt die inhaltlich geprüfte Entsprechung in 
 Das englische Originalfeld bleibt erhalten. Bei BP-1068 fehlt die Kapitelnummer, bei BP-1106 und
 BP-1263 passt die Fundstelle nicht zum Prozesszweck. BP-1340 und BP-1650 nennen APQC und NAF in
 verschiedenen Feldern. Diese fünf Prozesse liefern keine automatischen Suchtreffer.
-Die übrigen acht erhalten je zwei deutsche und zwei englische Suchausdrücke für die Profilprüfung.
-Der Index ist von der allgemeinen Lucene-Suche getrennt. Treffer sind Lesehinweise, auch bei verneinten Texten.
+Die acht übrigen Prozesse haben je zwei deutsche und zwei englische Suchausdrücke.
+Die Live-Vorschau und die hybride Suche verwenden vollständige, geprüfte Formulierungen als Hinweise.
+Die Zuordnung erfordert eine passende Katalogausgabe und den Originaleintrag mit passender UUID.
+Die Suchbegriffe ändern keine Vektoren oder Belege. Die Offline-Funktion `lookup` ist eine einfache
+Textsuche für die Redaktion. Die Anwendung prüft zusätzlich den Satzkontext.
 
 | Ebene | Bedeutung |
 | --- | --- |
@@ -57,7 +61,16 @@ BP-1070 bleibt eine Interpretation. Die Prüfschritte für die allgemeine Veröf
 
 ### PDF-Bestand lokal binden
 
-Die vier PDF-Dateien liegen außerhalb des Repositories. Für jede Ausgabe Titelblatt und Version prüfen,
+Die vier PDF-Dateien liegen außerhalb des Repositories. Der folgende optionale Abruf schreibt in ein
+neues Verzeichnis und meldet Größe und SHA-256 jeder Datei. Er benötigt Netzwerkzugriff auf www.nato.int.
+
+```bash
+cache="$(mktemp -d)/nato"
+node "$g/collect.mjs" "$cache"
+```
+
+Für jede Ausgabe Titelblatt und Version prüfen.
+Bei manueller Beschaffung
 die Originaldateien als `naf4.pdf`, `naf41.pdf`, `archimate4.pdf` und `uaf4.pdf` im lokalen Archiv ablegen.
 Der erste Befehl erzeugt in diesem Verzeichnis zusätzlich die nach SHA-256 benannten Dateien sowie eine neue Sperrdatei.
 Der zweite liest die inhaltsadressierten Kopien und vergleicht Prüfsummen, Ausgaben und Adressen.
@@ -114,8 +127,9 @@ Für zusätzliche Rahmenwerke ein eigenes JSON-Profil anlegen. Die Felder `id`, 
 Eine Regel enthält Pflichtknoten, gerichtete Tripel und optionale Begriffe. Ein Schrägstrich trennt
 Alternativen. `every` prüft Pfade für jede Instanz eines Typs, `acyclic` prüft ausgewählte Beziehungstypen.
 Die Kennungen und die Fachbegriffe kommen aus den Daten. [Vertragstest](checks.mjs) enthält eine
-kommunale Genehmigung als zweites, synthetisches Beispiel. Die Browseraktion lädt explizit nur NAF 4.1.
-Andere Profile lassen sich über die Kommandozeile verwenden.
+kommunale Genehmigung als zweites, synthetisches Beispiel. Die Anwendung bindet das vorbereitete NAF-Profil über `ArchitectureGuidanceProfiles.DEFAULT_RESOURCE`.
+Weitere Profile lassen sich separat vorbereiten und über die Kommandozeile prüfen. Ein zusätzlicher
+Katalog benötigt eine eigene Freigabe und eine Zuordnung seiner Element- und Beziehungstypen.
 
 `compose` verbindet typgleiche Platzhalter über gemeinsame Kennungen. Sämtliche Knoten und Kanten
 bleiben Vorschläge. `sequence` erfasst im kontrollierten Wortlaut eine Verpflichtung pro Zeile.

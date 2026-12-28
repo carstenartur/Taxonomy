@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {checkedGraph} from '../../taxonomy-app/src/main/resources/static/architecture-guidance/model.js';
+import {checkedGraph} from './model.mjs';
 import {score,compare} from './score.mjs';
 
 const directory = process.argv[2];

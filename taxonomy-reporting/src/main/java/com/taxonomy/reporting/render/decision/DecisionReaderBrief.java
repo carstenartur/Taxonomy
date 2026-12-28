@@ -149,6 +149,8 @@ final class DecisionReaderBrief {
             architecture.relations().forEach(relation -> relations.add(relation.sourceId() + " → "
                     + relation.type() + " → " + relation.targetId() + proposals.getOrDefault(relation.id(), "")));
             addGroup(result, de ? "Gerichtete Beziehungen" : "Directed relationships", relations, de);
+            for (var section : com.taxonomy.export.GuidanceSections.from(architecture.evidence().guidance(), de, true))
+                result.add(new ParagraphGroup(section.title(), section.lines()));
         }
         var modelFailures = new LinkedHashSet<String>();
         questions.removeIf(question -> {

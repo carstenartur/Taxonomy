@@ -429,13 +429,15 @@
             content.innerHTML = renderImpactLayers(model, hotspots, view.containmentEnabled)
                 + renderImpactSummary(view, model, hotspotCodes, savedEvidence)
                 + renderArchitectureTables(model, hotspotCodes);
-            if (content.ownerDocument && !model.candidate && !view.candidateReview && elements.length) {
+            if (content.ownerDocument && !model.candidate && !view.candidateReview && elements.length
+                    && view.guidance?.findings?.length) {
                 const doc = content.ownerDocument;
                 const de = doc.documentElement.lang?.startsWith('de');
                 const details = doc.createElement('details');
                 details.className = 'my-3';
                 const summary = doc.createElement('summary');
-                summary.textContent = de ? 'Sichten nach NAF 4.1 prüfen' : 'Review NAF 4.1 viewpoints';
+                const profile = view.guidance.profileId === 'naf41' ? 'NAF 4.1' : view.guidance.profileId;
+                summary.textContent = (de ? 'Gespeicherte Sichtenprüfung' : 'Saved viewpoint review') + ' · ' + profile;
                 details.appendChild(summary);
                 content.appendChild(details);
                 const body = doc.createElement('div');
@@ -445,7 +447,7 @@
                 details.addEventListener('toggle', async () => {
                     if (!details.open || loading) return;
                     loading = true;
-                    body.textContent = de ? 'Prüfprofil wird geladen …' : 'Loading guidance…';
+                    body.textContent = de ? 'Prüfergebnis wird geladen …' : 'Loading guidance…';
                     try {
                         const guidance = await import('../../architecture-guidance/panel.js');
                         await guidance.show(body, view, de);

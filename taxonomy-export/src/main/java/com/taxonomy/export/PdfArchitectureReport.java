@@ -116,6 +116,7 @@ final class PdfArchitectureReport {
             }
         }
         if (brief) {
+            guidance(d, true);
             var panels = diagram();
             var inventory = FunctionalDesignSections.catalogue(scene, source.requirement(), d.requirementEvidence(), language.german());
             paper.section(inventory.title(), false);
@@ -154,6 +155,7 @@ final class PdfArchitectureReport {
         if (scene.edges().isEmpty()) paper.body(tr("The exported view records no relationships.", "Die exportierte Sicht enthält keine Beziehungen."));
         for (var edge : scene.edges()) edge(edge);
         PDPage relationshipIndex = paper.sectionPage();
+        guidance(d, false);
         var warnings = PdfSnapshotEvidence.warnings(source.warnings(), language);
         if (!warnings.isEmpty()) {
             paper.section(tr("Review notes", "Prüfhinweise"), false);
@@ -319,6 +321,13 @@ final class PdfArchitectureReport {
             }
         }
         return null;
+    }
+
+    private void guidance(DocumentSource source, boolean brief) throws IOException {
+        for (var section : GuidanceSections.from(source.guidance(), language.german(), brief)) {
+            paper.section(section.title(), false);
+            for (String line : section.lines()) paper.body(line);
+        }
     }
 
     private void briefProvenance() throws IOException {

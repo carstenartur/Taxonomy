@@ -13,6 +13,11 @@ public class RequirementArchitectureView {
     public String getOriginalRequirementText() { return originalRequirementText; }
     public void setOriginalRequirementText(String value) { originalRequirementText = value; }
 
+    private ArchitectureGuidance guidance;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public ArchitectureGuidance getGuidance() { return guidance; }
+    public void setGuidance(ArchitectureGuidance value) { guidance = value; }
+
     private AnalysisCoverage analysisCoverage;
     public AnalysisCoverage getAnalysisCoverage() { return analysisCoverage; }
     public void setAnalysisCoverage(AnalysisCoverage value) { analysisCoverage = value; }

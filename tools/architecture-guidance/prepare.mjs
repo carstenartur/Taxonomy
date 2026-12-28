@@ -28,12 +28,14 @@ export function prepare(profile, coverage, pack, locks = {}) {
     const bound = profile.processes.length > 0;
     if (bound) check(digest(profile.workbookSha256) && coverage.workbookSha256 === profile.workbookSha256
         && pack.workbookSha256.includes(profile.workbookSha256), 'Workbook version');
+    if (bound) check(digest(profile.definitionFingerprint)
+        && profile.definitionFingerprint === pack.definitionFingerprint, 'Catalogue definition changed');
     const processes = new Map();
     const counts = {};
     const terms = new Map();
     for (const entry of profile.processes) {
         const {code, original, citations, status, uuid} = entry;
-        check(identifier(code) && !processes.has(code) && filled(uuid), 'Process identity ' + code);
+        check(identifier(code) && !processes.has(code) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(uuid), 'Process identity ' + code);
         const row = coverage.processInventory[code];
         check(row && digest(original.descriptionSha256)
             && ['row', 'descriptionSha256', 'reference', 'source'].every(k => original[k] === row[k]),
@@ -101,7 +103,7 @@ export function prepare(profile, coverage, pack, locks = {}) {
         .filter(p => !pinned.some(row => row.id === p.id)).map(p => p.id)};
 }
 
-// The small browser bundle excludes private file locations and workbook excerpts.
+// One classpath bundle for retrieval, graph evaluation and reproducible offline checks.
 export function compile(profile, report) {
     check(report.summary.profile === profile.id && report.summary.edition === profile.edition, 'Profile mismatch');
     const ids = new Set(), groups = new Set(), references = new Set(profile.publications.map(p => p.id));
@@ -111,11 +113,20 @@ export function compile(profile, report) {
         return parts.length >= 3 && parts.length % 2 === 1 && (!length || parts.length === length)
             && parts.every(token);
     };
+    const {types,relations:verbs,sheets = {}} = profile.catalogue;
+    check(Object.entries(types).every(([root,type]) => identifier(root) && identifier(type))
+        && Object.values(sheets).every(root => Object.hasOwn(types,root)), 'Catalogue types');
+    for (const [pattern,verb] of Object.entries(verbs)) {
+        const [from,relation,to] = pattern.split(' ');
+        check(path(pattern,3) && identifier(relation) && identifier(verb)
+            && Object.hasOwn(types,from) && Object.hasOwn(types,to), 'Catalogue relation ' + pattern);
+    }
     for (const rule of profile.views) {
         check(identifier(rule.id) && !ids.has(rule.id) && filled(rule.title) && filled(rule.section)
             && Number.isInteger(rule.page) && rule.page > 0, 'View ' + rule.id);
         ids.add(rule.id);
         check((rule.manual || rule.required.length > 0) && rule.required.every(token)
+            && (rule.acyclic ?? []).every(identifier)
             && rule.optional.every(token) && rule.relations.every(item => path(item,3)), 'Scope ' + rule.id);
         for (const item of rule.every ?? []) {
             check(identifier(item.type) && [undefined,'first','either'].includes(item.position)
@@ -139,7 +150,12 @@ export function compile(profile, report) {
             .every(k => identifier(profile.sequence[k])), 'Sequence mapping');
     }
     const {id,edition,name,framework,publications,views,mappings,catalogue,fragments,tasks} = profile;
-    const processes = profile.processes.map(({code,status,citations,terms}) => ({code,status,citations,terms}));
-    return {id,edition,name,framework,publications,processes,search:report.search,
+    const processes = profile.processes.map(({code,uuid,original,status,citations,terms}) =>
+        ({code,uuid,original,status,citations,terms}));
+    const digests = new Map(report.publications.map(p => [p.id, p.sha256]));
+    return {id,edition,name,framework,
+        workbookSha256:profile.workbookSha256, definitionFingerprint:profile.definitionFingerprint,
+        publications:publications.map(({sha256:ignored,...p}) => ({...p,sha256:digests.get(p.id)})),
+        processes,search:report.search,
         catalogue,views,mappings,fragments,tasks,sequence:profile.sequence};
 }

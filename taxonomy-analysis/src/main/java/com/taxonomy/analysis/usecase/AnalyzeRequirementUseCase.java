@@ -102,7 +102,10 @@ public class AnalyzeRequirementUseCase {
     /** Finish a locally scored project snapshot from retained evidence after the worker rechecks ownership. */
     public void completeProjectDesign(AnalyzeRequirementCommand command, AnalysisResult result) {
         if (functionalDesign != null && command.provenance() != null && !"ERROR".equals(result.getStatus())) {
+            var previous = result.getFunctionalDesign();
             functionalDesign.retain(command, result);
+            if (result.getArchitectureView() != null && result.getArchitectureView().getGuidance() != null)
+                architectureViewService.finishGuidance(result, previous);
         }
     }
 
@@ -282,6 +285,7 @@ public class AnalyzeRequirementUseCase {
                     && !"ERROR".equals(result.getStatus())) {
                 functionalDesign.retain(command, result);
             }
+            if (command.includeArchitectureView()) architectureViewService.captureGuidance(result, null);
             return analysisResult(command, target, result);
         } finally {
             if (operation != null) operation.close();

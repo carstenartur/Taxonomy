@@ -5,8 +5,8 @@ import {prepare,compile} from './prepare.mjs';
 import {checkProfile} from './checks.mjs';
 import {exercise} from './scenario-checks.mjs';
 import {score,compare} from './score.mjs';
-import {sequence} from '../../taxonomy-app/src/main/resources/static/architecture-guidance/sequence.js';
-import {checkedGraph,inspect,fromAnalysis,compose,lookup} from '../../taxonomy-app/src/main/resources/static/architecture-guidance/model.js';
+import {sequence} from './sequence.mjs';
+import {checkedGraph,inspect,fromAnalysis,compose,lookup} from './model.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
 const data = '../../taxonomy-knowledge/src/main/resources/data/';

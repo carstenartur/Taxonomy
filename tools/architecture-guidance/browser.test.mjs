@@ -9,14 +9,21 @@ const output = new URL('../../target/architecture-guidance/',import.meta.url);
 const scripts = ['js/shared/architecture-projection.js','js/portfolio/candidate-review-evidence.js',
     'js/core/taxonomy-assessment-reports.js','js/core/taxonomy-assessment-relations.js',
     'js/core/taxonomy-assessment-view.js'];
-const files = new Set([...scripts,'architecture-guidance/panel.js','architecture-guidance/sequence.js',
-    'architecture-guidance/model.js','architecture-guidance/naf41.json']);
+const files = new Set([...scripts,'architecture-guidance/panel.js']);
+const profile = JSON.parse(await readFile(new URL(
+    '../../taxonomy-knowledge/src/main/resources/data/architecture-guidance/naf41.json',import.meta.url),'utf8'));
 const base = 'http://localhost/tenant/';
 const fixture = {includedElements:[
     {nodeCode:'CR-1037',taxonomySheet:'Core Services',title:'Messaging'},
     {nodeCode:'CP-1122',taxonomySheet:'Capabilities',title:'Communications'}
 ],includedRelationships:[{sourceCode:'CR-1037',targetCode:'CP-1122',relationType:'FULFILLS',
-    origin:'TAXONOMY_SEED',relationCategory:'seed'}]};
+    origin:'TAXONOMY_SEED',relationCategory:'seed'}],guidance:{
+        profileId:'naf41',edition:'archived',evaluatorVersion:'v1',profileSha256:'a'.repeat(64),inputSha256:'b'.repeat(64),
+        publications:profile.publications,
+        findings:profile.views.map(v=>({...v,viewId:v.id,scope:'ANALYSIS',
+            status:v.manual?'MANUAL':v.id==='C1-S1'?'OBSERVED':'INCONCLUSIVE',
+            witnesses:v.id==='C1-S1'?['CR-1037 → CP-1122']:[]}))
+    }};
 
 for (const [lang,width] of [['de',390],['en',1280]]) {
     test('Guidance on saved analysis · ' + lang, async t => {
@@ -35,9 +42,9 @@ for (const [lang,width] of [['de',390],['en',1280]]) {
                 '<div id="architectureViewPanel"><div id="architectureViewContent"></div></div>' +
                 '<div id="relationSearchReportPanel"></div></body></html>'});
             const name = url.startsWith(base) && url.slice(base.length);
+            if (name && name.endsWith('.json')) loads++;
             if (!files.has(name)) return route.abort();
-            if (name.endsWith('.json') && ++loads===1) return route.fulfill({status:503,body:'retry'});
-            return route.fulfill({contentType:name.endsWith('.json')?'application/json':'text/javascript',
+            return route.fulfill({contentType:'text/javascript',
                 body:await readFile(new URL(name,root))});
         });
         await page.goto(base);
@@ -54,12 +61,10 @@ for (const [lang,width] of [['de',390],['en',1280]]) {
         assert.equal(loads,0);
         await summary.focus();
         await page.keyboard.press('Enter');
-        await block.getByText(/nicht verfügbar|unavailable/).waitFor();
-        await summary.click();
-        await summary.click();
         const select = block.locator('select');
         await select.waitFor();
-        assert.equal(loads,2);
+        assert.equal(loads,0);
+        assert.ok(await select.evaluate(el=>el.getBoundingClientRect().right <= innerWidth));
         assert.equal(await select.inputValue(),'C1-S1');
         assert.equal(await select.locator('option').count(),47);
         assert.match(await block.innerText(),/CR-1037 → CP-1122/);
@@ -69,6 +74,10 @@ for (const [lang,width] of [['de',390],['en',1280]]) {
         await block.screenshot({path:fileURLToPath(new URL(lang+'-guidance.png',output))});
         await select.selectOption('L2-L3');
         assert.match(await block.innerText(),/Manuell prüfen|Manual review/);
+        await block.locator('details > summary').last().click();
+        assert.match(await block.innerText(),/archived/);
+        await page.evaluate(view=>window.review.renderArchitectureView({...view,guidance:null}),fixture);
+        assert.equal(await summary.count(),0);
         await page.evaluate(view=>window.review.renderArchitectureView({...view,
             relationSearchReport:{policy:'candidate-review-v9/decision-polarity-v1'}}),fixture);
         assert.equal(await summary.count(),0);

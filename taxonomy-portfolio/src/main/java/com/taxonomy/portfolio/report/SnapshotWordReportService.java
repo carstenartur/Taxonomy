@@ -190,7 +190,8 @@ public class SnapshotWordReportService {
                         m.analysisProvider(),
                         m.analysisModel(),
                         m.recordedTaxonomyFingerprintSha256(),
-                        ArchitectureReportDocument.graphSha256(graph));
+                        ArchitectureReportDocument.graphSha256(graph),
+                        p.assessmentSource() == null ? null : p.assessmentSource().guidanceFor(decision.requirement(), scene));
         var document =
                 ArchitectureReportDocuments.from(
                         title,

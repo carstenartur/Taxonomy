@@ -14,7 +14,7 @@ class GuidanceCatalogueTest {
     @Test
     void shippedProjectionUsesLegalDirectedCatalogueRelations() throws IOException {
         var definition = CatalogueDefinition.standard();
-        try (var stream = getClass().getResourceAsStream("/static/architecture-guidance/naf41.json")) {
+        try (var stream = getClass().getResourceAsStream("/data/architecture-guidance/naf41.json")) {
             assertNotNull(stream);
             var catalogue = JsonMapper.builder().build().readTree(stream).path("catalogue");
             var types = catalogue.path("types");

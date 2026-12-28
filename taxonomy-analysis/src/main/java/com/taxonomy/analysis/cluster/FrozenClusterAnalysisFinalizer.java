@@ -109,6 +109,7 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
             functionalDesign.retain(command, result);
         }
+        if (command.includeArchitectureView() && !roots.isEmpty()) architecture.captureGuidance(result, roots.getFirst());
         // The store rechecks authority, FINALIZING state and cancellation under its short lock.
         store.finalizeResult(context, result);
     }

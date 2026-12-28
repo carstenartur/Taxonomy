@@ -57,6 +57,7 @@ public final class ArchitectureReportDocxRenderer {
                         report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
                         report.siblingAssessmentReviews(), labels);
                 RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts, glossary);
+                writeGuidance(writer, report.evidence().guidance(), labels.german(), false);
                 glossary.writeWord(writer);
                 writer.completeContents();
             }
@@ -77,10 +78,18 @@ public final class ArchitectureReportDocxRenderer {
         }
     }
 
+    private static void writeGuidance(WordDocumentWriter writer, ArchitectureGuidance guidance, boolean de, boolean brief) {
+        for (var section : GuidanceSections.from(guidance, de, brief)) {
+            writer.heading(section.title(), 2, null);
+            section.lines().forEach(writer::paragraph);
+        }
+    }
+
     private static void writeBrief(WordDocumentWriter writer, ArchitectureReportDocument report, DecisionReportLabels labels) throws Exception {
         boolean de = labels.german();
         writer.properties(report);
         writeFunctionalSections(writer, report, labels, FunctionalDesignSections.Profile.BRIEF);
+        writeGuidance(writer, report.evidence().guidance(), de, true);
         writer.heading(labels.architectureOverview(), 1, "architecture_figures");
         var graph = FunctionalDesignSections.catalogue(report.scene(), report.requirement(), report.requirementEvidence(), de);
         graph.lines().forEach(writer::paragraph);
@@ -344,6 +353,7 @@ public final class ArchitectureReportDocxRenderer {
                                                         ArchitectureReportTextRenderer.proposalReasons(e, labels)))
                                 .toList());
             }
+            writeGuidance(w, GuidanceSections.retained(report), labels.german(), false);
             w.heading(labels.provenance(), 1, null);
             w.paragraph(labels.generatedAt() + ": " + report.getGeneratedAt());
             var provenance = new ArrayList<>(AnalysisModelEvidence.rows(report, labels));

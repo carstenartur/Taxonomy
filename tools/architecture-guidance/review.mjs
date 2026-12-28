@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
-import {sequence} from '../../taxonomy-app/src/main/resources/static/architecture-guidance/sequence.js';
+import {sequence} from './sequence.mjs';
 import {compile,prepare} from './prepare.mjs';
-import {inspect,fromAnalysis,compose,lookup} from '../../taxonomy-app/src/main/resources/static/architecture-guidance/model.js';
+import {inspect,fromAnalysis,compose,lookup} from './model.mjs';
 
 const [profilePath,action,file,...views] = process.argv.slice(2);
 const read = path => JSON.parse(readFileSync(path,'utf8'));
