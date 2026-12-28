@@ -429,6 +429,34 @@
             content.innerHTML = renderImpactLayers(model, hotspots, view.containmentEnabled)
                 + renderImpactSummary(view, model, hotspotCodes, savedEvidence)
                 + renderArchitectureTables(model, hotspotCodes);
+            if (content.ownerDocument && !view.candidateReview && elements.length) {
+                const doc = content.ownerDocument;
+                const de = doc.documentElement.lang?.startsWith('de');
+                const details = doc.createElement('details');
+                details.className = 'my-3';
+                const summary = doc.createElement('summary');
+                summary.textContent = de ? 'Sichten nach NAF 4.1 prüfen' : 'Review NAF 4.1 viewpoints';
+                details.appendChild(summary);
+                content.appendChild(details);
+                const body = doc.createElement('div');
+                body.setAttribute('aria-live', 'polite');
+                details.appendChild(body);
+                let loading = false;
+                details.addEventListener('toggle', async () => {
+                    if (!details.open || loading) return;
+                    loading = true;
+                    body.textContent = de ? 'Prüfprofil wird geladen …' : 'Loading guidance…';
+                    try {
+                        const guidance = await import('../../architecture-guidance/panel.js');
+                        await guidance.show(body, view, de);
+                    } catch {
+                        loading = false;
+                        if (details.isConnected) body.textContent = de
+                            ? 'Prüfung nicht verfügbar. Zum Wiederholen schließen und öffnen.'
+                            : 'Review unavailable. Close and reopen to retry.';
+                    }
+                });
+            }
 
             const graphContainer = find('impactGraphView');
             const graphReady = Boolean(graphContainer && elements.length && impactMap()?.render?.(

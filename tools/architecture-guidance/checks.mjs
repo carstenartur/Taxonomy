@@ -1,0 +1,78 @@
+// Dependency-free contract checks. The same functions are used in the browser and in Node.
+export function checkProfile({profile,coverage,pack,prepare,compile,inspect,compose,fromAnalysis,lookup}) {
+    let count = 0;
+    const clone = obj => JSON.parse(JSON.stringify(obj));
+    function ok(value, label) {
+        if (!value) throw new Error(label);
+        count++;
+    }
+    function rejects(fn, message) {
+        let reason;
+        try { fn(); } catch (e) { reason=e.message; }
+        ok(reason && reason.includes(message), 'Expected ' + message + ', got ' + reason);
+    }
+    const report = prepare(profile,coverage,pack);
+    ok(report.summary.processes === 13 && report.summary.relationships === 11,'inventory');
+    ok(report.summary.counts.conflict === 2 && report.summary.counts.mismatch === 2,'review');
+    ok(!report.publications.length && report.unresolved.length === 4,'no unpinned PDF');
+    rejects(() => prepare(profile,coverage,pack,{naf41:{url:'wrong'}}),'Lock mismatch');
+    for (const [mutate,msg] of [
+        [p => p.processes.pop(),'Missing process'],
+        [p => p.processes[0].original.row++,'Source changed'],
+        [p => p.relationshipReviews.pop(),'Missing relationship'],
+        [p => p.relationshipReviews[0].level='approved','Directional evidence'],
+        [p => p.publications.push(p.publications[0]),'Duplicate'],
+        [p => p.views.push(p.views[0]),'View'],
+        [p => p.fragments[0].links.push('unit performs absent'),'Fragment']
+    ]) {
+        const p = clone(profile);
+        mutate(p);
+        rejects(() => compile(p,prepare(p,coverage,pack)),msg);
+    }
+    const p = compile(profile,report);
+    ok(lookup(p,'Architektur bewerten.').includes('BP-1072'),'German term');
+    ok(lookup(p,'Requirements TRACEABILITY').includes('BP-1070'),'English term');
+    ok(!lookup(p,'business model maintenance').length,'conflict leaked');
+    const empty = {nodes:[],edges:[]};
+    const all = inspect(p,empty,p.views.map(v=>v.id)).results;
+    ok(all.length === 47 && all.filter(v=>v.status === 'gaps').length === 46,'grid');
+    ok(all.find(v=>v.id==='L2-L3').status==='manual','picture');
+    rejects(()=>inspect(p,empty,['C6']),'Unknown view');
+    rejects(()=>inspect(p,{nodes:[],edges:[{source:'a',target:'b',type:'control'}]},['L4']),'Invalid edge');
+    const requests = [
+        {id:'handoff',bindings:{unit:'A',owner:'R',first:'x',next:'y'}},
+        {id:'realization',bindings:{function:'f',first:'x'}}
+    ];
+    const proposed = compose(p,requests);
+    const review = graph => inspect(p,graph,['L4']).results[0];
+    ok(proposed.nodes.length === 5 && proposed.edges.length === 5,'shared fragment slot');
+    ok(review(proposed).status === 'gaps','proposal cannot prove a view');
+    const graph = clone(proposed);
+    for (const item of [...graph.nodes,...graph.edges]) delete item.evidence;
+    const original = JSON.stringify(graph);
+    ok(review(graph).status==='observed' && JSON.stringify(graph)===original,'read-only');
+    ok(inspect(p,graph,['L4-P4']).results[0].status==='gaps','unmapped second activity');
+    graph.edges.push({source:'f',type:'realizes',target:'y'});
+    ok(inspect(p,graph,['L4-P4']).results[0].status==='observed','two realizations');
+    graph.edges[0].status='REJECTED';
+    ok(review(graph).missing.some(text=>text.startsWith('x ·')),'owner missing');
+    graph.edges[0] = {source:'R',type:'holds',target:'A'};
+    ok(review(graph).status==='gaps','reversed holder');
+    const native = {includedElements:[{nodeCode:'BR-1000'},{nodeCode:'BP-1070'}],
+        includedRelationships:[{sourceCode:'BR-1000',targetCode:'BP-1070',relationType:'ASSIGNED_TO'}]};
+    ok(fromAnalysis(p,native).edges[0].type==='performs','C3');
+    native.includedRelationships[0].origin='SUGGESTED_CANDIDATE';
+    ok(!fromAnalysis(p,native).edges.length,'candidate edge');
+    native.candidateReview=true;
+    ok(!fromAnalysis(p,native).nodes.length,'candidate view');
+    const custom = {version:1,id:'district',name:'District',edition:'1',framework:'local',
+        publications:[{...profile.publications[0],id:'local',publisher:'District',url:'https://example.org/rules'}],
+        inventoryPrefixes:[],inventoryReferences:[],processes:[],relationshipReviews:[],tasks:[],
+        fragments:[],mappings:[],catalogue:{types:{},relations:{}},
+        views:[{id:'D1',title:'Approvals',section:'1',page:2,required:['office','permit'],
+            relations:['office issues permit'],optional:['comment']}]};
+    const local=compile(custom,prepare(custom,coverage,pack));
+    ok(inspect(local,{nodes:[{id:'a',type:'office'},{id:'b',type:'permit'}],
+        edges:[{source:'a',type:'issues',target:'b'}]},['D1']).results[0].status==='observed','second framework');
+    return count;
+}

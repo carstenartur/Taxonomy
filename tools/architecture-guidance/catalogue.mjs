@@ -1,21 +1,27 @@
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {prepare} from './prepare.mjs';
+import {prepare, compile} from './prepare.mjs';
 
 const root = new URL('../../', import.meta.url);
 const data = 'taxonomy-knowledge/src/main/resources/data/';
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const format = value => JSON.stringify(value, null, 2) + '\n';
 const [action, file, cache, lockPath] = process.argv.slice(2);
-if (!file || !['report','check','lock','verify'].includes(action)) {
-    throw new Error('catalogue.mjs report|check|lock|verify profile.json [PDF-directory locks.json]');
+if (!file || !['build','report','check','lock','verify'].includes(action)) {
+    throw new Error('catalogue.mjs build|report|check|lock|verify profile.json [PDF-directory locks.json]');
 }
 const profile = read(file);
 const coverage = read(new URL(data + 'catalogue-release-coverage-v1.json', root));
 const pack = read(new URL(data + 'prepared-catalogue-relations-v1.json', root));
 const result = prepare(profile, coverage, pack);
-if (action === 'lock' || action === 'verify') {
+const bundle = compile(profile, result);
+const asset = new URL('taxonomy-app/src/main/resources/static/architecture-guidance/' + profile.id + '.json', root);
+const summary = new URL('coverage/' + profile.id + '.json', import.meta.url);
+if (action === 'build') {
+    writeFileSync(asset, JSON.stringify(bundle) + '\n');
+    writeFileSync(summary, format(result.summary));
+} else if (action === 'lock' || action === 'verify') {
     if (!cache || !lockPath) throw new Error('Missing local source directory or lock file');
     const lock = action === 'verify' ? read(lockPath) : Object.create(null);
     for (const {id,edition,url} of profile.publications) {
@@ -41,7 +47,8 @@ if (action === 'lock' || action === 'verify') {
 } else if (action === 'report') {
     process.stdout.write(format(result));
 } else {
-    const expected = read(new URL('coverage/' + profile.id + '.json', import.meta.url));
+    const expected = read(summary);
+    if (readFileSync(asset,'utf8') !== JSON.stringify(bundle) + '\n') throw new Error('Stale runtime profile');
     if (format(expected) !== format(result.summary)) throw new Error('Stale coverage for ' + profile.id);
     process.stdout.write(format(result.summary));
 }

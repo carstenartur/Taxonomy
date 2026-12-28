@@ -48,7 +48,8 @@ export function prepare(profile, coverage, pack, locks = {}) {
             check(entry.terms[lang].length && entry.terms[lang].every(filled), 'Search terms ' + code);
             if (!['supported','context'].includes(status)) continue;
             for (const key of entry.terms[lang]) {
-                const term = key.normalize('NFKC').toLowerCase().trim();
+                const term = key.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+                check(term.length > 0, 'Empty normalized term');
                 if (!terms.has(term)) terms.set(term, new Set());
                 terms.get(term).add(code);
             }
@@ -98,4 +99,43 @@ export function prepare(profile, coverage, pack, locks = {}) {
         locked:pinned.length, processes:processes.size, counts, terms:search.length, relationships:reviews.length, levels};
     return {summary, search, reviews, publications:pinned, unresolved:profile.publications
         .filter(p => !pinned.some(row => row.id === p.id)).map(p => p.id)};
+}
+
+// The small browser bundle excludes private file locations and workbook excerpts.
+export function compile(profile, report) {
+    check(report.summary.profile === profile.id && report.summary.edition === profile.edition, 'Profile mismatch');
+    const ids = new Set(), groups = new Set(), references = new Set(profile.publications.map(p => p.id));
+    const token = part => part.split('/').every(identifier);
+    const path = (expr, length) => {
+        const parts = expr.split(' ');
+        return parts.length >= 3 && parts.length % 2 === 1 && (!length || parts.length === length)
+            && parts.every(token);
+    };
+    for (const rule of profile.views) {
+        check(identifier(rule.id) && !ids.has(rule.id) && filled(rule.title) && filled(rule.section)
+            && Number.isInteger(rule.page) && rule.page > 0, 'View ' + rule.id);
+        ids.add(rule.id);
+        check((rule.manual || rule.required.length > 0) && rule.required.every(token)
+            && rule.optional.every(token) && rule.relations.every(item => path(item,3)), 'Scope ' + rule.id);
+        for (const item of rule.every ?? []) {
+            check(identifier(item.type) && [undefined,'first','either'].includes(item.position)
+                && item.paths.length && item.paths.every(expr => path(expr)), 'Constraint ' + rule.id);
+        }
+    }
+    for (const map of profile.mappings) {
+        check(ids.has(map.view) && references.has(map.publication) && references.has(map.basis)
+            && [map.pages,map.section,map.hint].every(filled) && map.level === 'guidance', 'Mapping ' + map.view);
+    }
+    for (const fragment of profile.fragments) {
+        check(identifier(fragment.id) && !groups.has(fragment.id) && fragment.evidence === 'proposed'
+            && ids.has(fragment.view) && fragment.links.length && fragment.links.every(expr => {
+                const [a,,b] = expr.split(' ');
+                return path(expr,3) && a !== b && Object.hasOwn(fragment.slots,a) && Object.hasOwn(fragment.slots,b);
+            }) && Object.values(fragment.slots).every(identifier), 'Fragment ' + fragment.id);
+        groups.add(fragment.id);
+    }
+    const {id,edition,name,framework,publications,views,mappings,catalogue,fragments,tasks} = profile;
+    const processes = profile.processes.map(({code,status,citations,terms}) => ({code,status,citations,terms}));
+    return {id,edition,name,framework,publications,processes,search:report.search,
+        catalogue,views,mappings,fragments,tasks};
 }
