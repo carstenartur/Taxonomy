@@ -109,3 +109,14 @@ node --test tools/taxonomy-mcp/session.test.mjs tools/taxonomy-mcp/stdio.test.mj
 These tests use a simulated reader and a loopback HTTP fixture with a real stdio child process. They do not prove a live
 client connection, server permissions, or provider behavior. / Die Tests
 verwenden simulierte Antworten und ersetzen keine Prüfung am echten Server.
+
+## Maven / JUnit
+
+The JUnit entry point runs the session tests, loopback transport and insecure-origin rejection.
+Der reguläre Maven-Testlauf erfasst diese Prüfungen über `JavascriptContractTest`.
+
+```sh
+./mvnw -B -pl taxonomy-tooling -am test -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dtest=JavascriptSourceOwnershipTest,JavascriptContractTest \
+  -Dtaxonomy.javascript.sources=.github/scripts/mcp-architecture.test.mjs
+```
