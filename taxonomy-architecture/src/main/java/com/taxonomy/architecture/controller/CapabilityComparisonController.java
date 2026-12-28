@@ -14,11 +14,16 @@ import org.springframework.web.server.ResponseStatusException;
 /** Stateless comparison of supplied variants. No persisted project access. */
 @RestController
 public class CapabilityComparisonController {
-    public record Variants(List<Assignment> current, List<Assignment> target) {}
+    public record Variants(List<Assignment> current, List<Assignment> target, CapabilityMigration.Catalogue catalogue) {
+        public Variants(List<Assignment> current, List<Assignment> target) {
+            this(current, target, null);
+        }
+    }
 
     @Operation(summary = "Compare current and target capability assignments",
             description = "Returns service dependencies, migration order and coverage findings without writing to a workspace. "
                     + "Supply at most 500 assignments in total and 100 prerequisites per assignment. "
+                    + "An optional catalogue (name, version, ids) checks exact reference membership. "
                     + "Unknown dependencies and cycles return HTTP 400.")
     @PostMapping("/api/architecture/capability-comparison")
     public CapabilityMigration.Comparison compare(@RequestBody Variants variants) {
@@ -30,7 +35,7 @@ public class CapabilityComparisonController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check assignments and limits");
         }
         try {
-            return CapabilityMigration.compare(variants.current(), variants.target());
+            return CapabilityMigration.compare(variants.current(), variants.target(), variants.catalogue());
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }

@@ -5,6 +5,7 @@ import com.taxonomy.dsl.planning.PlanningInformation;
 import com.taxonomy.dsl.ast.BlockAst;
 import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
 import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
+import com.taxonomy.dsl.requirements.RequirementImpactPaths;
 import com.taxonomy.dsl.requirements.RequirementRealization;
 import com.taxonomy.dsl.requirements.RequirementTrace;
 import com.taxonomy.editor.ArchitectureCommandPort.*;
@@ -52,9 +53,15 @@ public class ArchitectureLifecycleService {
     public record Dependency(String id, String kind, String title, String mappingRequirementId) {}
     public record Overview(Context context, String architectureTitle, String source, String projectionState,
             String publicationState, boolean mayEdit, List<Project> projects, List<Requirement> requirements,
-            List<Dependency> dependencies) {
+            List<Dependency> dependencies, RequirementImpactPaths.Result impactPaths) {
+        public Overview(Context context, String architectureTitle, String source, String projectionState,
+                String publicationState, boolean mayEdit, List<Project> projects, List<Requirement> requirements,
+                List<Dependency> dependencies) {
+            this(context, architectureTitle, source, projectionState, publicationState, mayEdit, projects,
+                    requirements, dependencies, new RequirementImpactPaths.Result(List.of(), true));
+        }
         public Overview readOnly() { return new Overview(context,architectureTitle,source,projectionState,
-                publicationState,false,projects,requirements,dependencies); }
+                publicationState,false,projects,requirements,dependencies,impactPaths); }
     }
     public record Request(Context context, Metadata metadata, Long projectId, Long requirementId,
             Long expectedVersionId, String expectedContentHash, Long contributorProjectId, String status,
@@ -117,7 +124,8 @@ public class ArchitectureLifecycleService {
                 :document.context().revision()>document.checkpointRevision()?"CHECKPOINT_REQUIRED":"CHECKPOINTED";
         boolean mayEdit=live && "READY".equals(document.projectionState()) && context.scope()==RepositoryScope.WORKSPACE;
         return new Overview(document.context(),repositories.getRepository(context.repositoryId()).getDisplayName(),document.source(),
-                document.projectionState(),publication,mayEdit,List.copyOf(projectViews),List.copyOf(requirementViews),List.copyOf(dependencies));
+                document.projectionState(),publication,mayEdit,List.copyOf(projectViews),List.copyOf(requirementViews),List.copyOf(dependencies),
+                RequirementImpactPaths.discover(blocks));
     }
 
     public record RequirementPin(Long projectId, Long requirementId, Long expectedVersionId,

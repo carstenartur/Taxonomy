@@ -22,13 +22,33 @@ public final class CapabilityMigration {
         }
     }
 
+    /** Caller-supplied snapshot. Membership alone never approves a service. */
+    public record Catalogue(String name, String version, Set<String> ids) {
+        public Catalogue {
+            if (name == null || name.isBlank() || version == null || version.isBlank()
+                    || ids == null || ids.size() > 10_000 || ids.stream().anyMatch(id -> id == null || id.isBlank())) {
+                throw new IllegalArgumentException("Supply a named, versioned catalogue with at most 10000 nonblank IDs");
+            }
+            ids = Set.copyOf(ids);
+        }
+    }
+
+    public enum ReferenceStatus { MISSING, UNCHECKED, UNKNOWN, KNOWN }
+    public record ReferenceCheck(String variant, String organisation, String capability, String service,
+                                 String reference, ReferenceStatus status, String catalogueName, String catalogueVersion) {}
+
     public record Comparison(Map<String, List<Assignment>> current, Map<String, List<Assignment>> target,
-                             List<String> migrationOrder, List<String> findings) {}
+                             List<String> migrationOrder, List<String> findings, List<ReferenceCheck> references) {}
 
     public static Comparison compare(Collection<Assignment> current, Collection<Assignment> target) {
+        return compare(current, target, null);
+    }
+
+    public static Comparison compare(Collection<Assignment> current, Collection<Assignment> target, Catalogue catalogue) {
+        var checks = new ArrayList<ReferenceCheck>();
         var findings = new ArrayList<String>();
-        var before = group(current, "Current", findings);
-        var after = group(target, "Target", findings);
+        var before = group(current, "Current", findings, checks, catalogue);
+        var after = group(target, "Target", findings, checks, catalogue);
         var pending = new TreeMap<String, Set<String>>();
         for (Assignment row : target) {
             pending.computeIfAbsent(row.service(), ignored -> new TreeSet<>()).addAll(row.prerequisites());
@@ -55,11 +75,11 @@ public final class CapabilityMigration {
             pending.remove(ready);
             pending.values().forEach(deps -> deps.remove(ready));
         }
-        return new Comparison(before, after, List.copyOf(order), List.copyOf(findings));
+        return new Comparison(before, after, List.copyOf(order), List.copyOf(findings), List.copyOf(checks));
     }
 
     private static Map<String, List<Assignment>> group(Collection<Assignment> rows, String variant,
-                                                       List<String> findings) {
+                                                       List<String> findings, List<ReferenceCheck> checks, Catalogue catalogue) {
         var groups = new TreeMap<String, List<Assignment>>();
         var owners = new TreeMap<String, String>();
         for (Assignment row : rows) {
@@ -67,7 +87,14 @@ public final class CapabilityMigration {
             if (group.contains(row)) throw new IllegalArgumentException("Duplicate assignment");
             group.add(row);
             String label = variant + " " + row.service();
-            if (row.reference().isBlank()) findings.add(label + " lacks Deutschland-Architektur reference");
+            var status = row.reference().isBlank() ? ReferenceStatus.MISSING
+                    : catalogue == null ? ReferenceStatus.UNCHECKED
+                    : catalogue.ids().contains(row.reference()) ? ReferenceStatus.KNOWN : ReferenceStatus.UNKNOWN;
+            checks.add(new ReferenceCheck(variant, row.organisation(), row.capability(), row.service(), row.reference(),
+                    status, catalogue == null ? null : catalogue.name(), catalogue == null ? null : catalogue.version()));
+            if (status == ReferenceStatus.MISSING) findings.add(label + " lacks Deutschland-Architektur reference");
+            if (status == ReferenceStatus.UNKNOWN) findings.add(label + " has unknown reference " + row.reference()
+                    + " in " + catalogue.name() + " " + catalogue.version());
             if (row.owner().isBlank()) findings.add(label + " has no owner");
             else if (!owners.computeIfAbsent(row.service(), ignored -> row.owner()).equals(row.owner())) {
                 findings.add(label + " has conflicting owners");
