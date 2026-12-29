@@ -20,6 +20,41 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
 class FunctionalDesignTableTest {
+    @Test void patternQuestionsKeepTheirOwnSourceAndReviewLinkWithoutBecomingModelClarifications() throws Exception {
+        String original = "Case 📦.\nA shared document must be available.";
+        var source = FunctionalDesign.passages(original, java.util.Locale.ENGLISH).getLast();
+        var step = new FunctionalDesign.Step("S1", "", "Reader", "Read the document", "document", "", "", "",
+                RequirementDuty.Kind.FUNCTION, source, new FunctionalDesign.Derivation(FunctionalDesign.Origin.PATTERN));
+        String question = "Who may read the shared document?";
+        var design = new FunctionalDesign(StableIdentityHash.sha256(original), FunctionalDesign.Status.PARTIAL,
+                List.of(step), List.of(), List.of(), List.of(source), List.of(),
+                List.of(new FunctionalDesign.Clarification(source, question)));
+        var rows = new java.util.ArrayList<Map<String, String>>();
+        FunctionalDesignTable.write(design, rows::add);
+        assertThat(rows).extracting(row -> row.get("row_kind")).containsExactly(
+                "functional_design", "functional_step", "functional_review_question", "functional_unassessed_source");
+        assertThat(rows.get(1)).containsEntry("actor", "").containsEntry("proposal_origin", step.derivation().key());
+        assertThat(rows.get(2)).containsEntry("reason", question).containsEntry("source_quote", source.exactText())
+                .containsEntry("start_utf16", Integer.toString(source.start()))
+                .containsEntry("end_utf16_exclusive", Integer.toString(source.end()))
+                .containsEntry("source_sha256", design.sourceSha256());
+        var graph = new DiagramModel("Review", List.of(), List.of(), null);
+        var report = ReportRenderContext.ofPayload(new ArchitectureInventory(graph, Map.of(), Map.of(), Map.of(),
+                false, null, original, design));
+        var csv = new String(new ArchitectureInventoryTable(false).render(report).bytes(), StandardCharsets.UTF_8);
+        assertThat(csv).contains("functional_review_question", question, source.exactText())
+                .doesNotContain("functional_clarification", "functional_gap");
+        try (var wb = new XSSFWorkbook(new ByteArrayInputStream(new ArchitectureInventoryTable(true).render(report).bytes()))) {
+            var review = wb.getSheet("Review").getRow(2);
+            assertThat(review.getCell(1).getStringCellValue()).isEqualTo(question);
+            assertThat(review.getCell(3).getStringCellValue()).contains("Q1 [" + source.start() + ", " + source.end() + ")");
+            var target = new CellReference(review.getCell(3).getHyperlink().getAddress());
+            var row = wb.getSheet(target.getSheetName()).getRow(target.getRow());
+            assertThat(row.getCell(0).getStringCellValue()).isEqualTo("functional_review_question");
+            assertThat(row.getCell(target.getCol()).getStringCellValue()).isEqualTo(source.exactText());
+        }
+    }
+
     @Test void recipientCanDistinguishControlFromAnObjectHandoff() throws Exception {
         String original = "A must issue a receipt.\nThen: B (Auditor) must check the receipt.";
         var passages = FunctionalDesign.passages(original, java.util.Locale.ENGLISH);

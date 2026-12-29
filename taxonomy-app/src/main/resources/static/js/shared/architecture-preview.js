@@ -64,14 +64,33 @@
         region.replaceChildren();
         region.hidden = !enabled;
         if (region.hidden) return;
-        renderFragments(model.architectureFragments, model.nodes, submittedText,
-                model.organizationBlocks?.length || model.functionalPreview?.steps?.length);
-        renderReusableDesign(model.functionalPreview, model.organizationBlocks, submittedText);
+        const questions = (model.functionalPreview?.reviewQuestions || []).filter(item =>
+            item?.question?.trim() && validSource(item.source));
+        const origins = new Set((model.functionalPreview?.steps || []).map(step => step.derivation?.origin));
+        renderFragments(model.architectureFragments, model.nodes);
+        if (questions.length) {
+            const details = element('details', null, 'mb-2');
+            details.append(element('summary', t('fragments.reviewQuestions', questions.length)));
+            const list = element('ul', null, 'small text-break');
+            for (const {source, question} of questions) {
+                const item = element('li', question + ' ');
+                item.append(fragmentSourceButton(source, question)
+                    || element('q', source.exactText, 'd-block'));
+                list.append(item);
+            }
+            details.append(list);
+            region.append(details);
+        }
+        renderReusableDesign(model.functionalPreview, model.organizationBlocks);
 
-        function fragmentSourceButton(span, submittedText, roleName) {
-            if (!onSource || !Number.isInteger(span.start) || !Number.isInteger(span.end) || span.start < 0
-                    || span.end <= span.start || span.end > submittedText.length
-                    || submittedText.slice(span.start, span.end) !== span.exactText) return null;
+        function validSource(span) {
+            return Number.isInteger(span?.start) && Number.isInteger(span.end) && span.start >= 0
+                && span.end > span.start && span.end <= submittedText.length
+                && submittedText.slice(span.start, span.end) === span.exactText;
+        }
+
+        function fragmentSourceButton(span, roleName) {
+            if (!onSource || !validSource(span)) return null;
             const button = element('button', t('fragments.showSource'), 'btn btn-link btn-sm px-0');
             button.type = 'button';
             button.setAttribute('aria-label', t('fragments.showRoleSource', roleName));
@@ -108,10 +127,10 @@
             }
         }
 
-        function renderReusableDesign(design, blocks, submittedText) {
+        function renderReusableDesign(design, blocks) {
             function itemWithSource(label, span) {
                 const item = element('li', label + ' ');
-                const button = span && fragmentSourceButton(span, submittedText, label);
+                const button = span && fragmentSourceButton(span, label);
                 if (button) item.append(button);
                 return item;
             }
@@ -131,19 +150,24 @@
             }
             if (!design?.steps?.length) return;
             const details = element('details', null, 'mb-2');
-            const explicit = design.steps.some(step => step.derivation?.origin === 'EXPLICIT');
-            details.append(element('summary', t('fragments.workflow', design.steps.length, design.transfers.length)),
-                element('p', t(explicit ? 'fragments.sequenceReview' : 'fragments.workflowReview'), 'small mb-1'));
+            const review = origins.has('PATTERN') ? 'fragments.patternReview'
+                : origins.has('EXPLICIT') ? 'fragments.sequenceReview' : 'fragments.workflowReview';
+            const transfers = design.transfers || [];
+            details.append(element('summary', t('fragments.workflow', design.steps.length, transfers.length)),
+                element('p', t(review), 'small mb-1'));
             const list = element('ol', null, 'small');
             for (const step of design.steps) {
                 const label = [step.actor, step.role, step.action, step.object, step.condition].filter(Boolean).join(' · ');
                 const item = itemWithSource(label, step.source);
+                if (step.derivation?.origin === 'PATTERN') {
+                    item.prepend(element('strong', t('fragments.patternStep') + ' · '));
+                }
                 const prior = step.follows && design.steps.find(other => other.id === step.follows);
                 if (prior) {
                     const previous = [prior.id, prior.actor, prior.role, prior.action].filter(Boolean).join(' · ');
                     item.append(element('div', t('fragments.follows', previous), 'text-body-secondary'));
                 }
-                for (const edge of design.transfers.filter(link => link.fromStep === step.id)) {
+                for (const edge of transfers.filter(link => link.fromStep === step.id)) {
                     const next = design.steps.find(target => target.id === edge.toStep);
                     if (next) item.append(element('div', edge.state + ' → ' + next.action, 'text-body-secondary'));
                 }
@@ -153,11 +177,14 @@
             region.append(details);
         }
 
-        function renderFragments(matches, nodes, submittedText, hasLocalBlocks) {
-            const textOnly = !matches?.length && !model.organizationBlocks?.length && model.functionalPreview?.steps?.length;
-            region.append(element('h2', t(textOnly ? 'fragments.sequenceTitle' : 'fragments.heading'), 'h6'));
+        function renderFragments(matches, nodes) {
+            const textOnly = !matches?.length && !model.organizationBlocks?.length;
+            const title = textOnly && (questions.length || origins.has('PATTERN')) ? 'fragments.requirementReview'
+                : textOnly && model.functionalPreview?.steps?.length ? 'fragments.sequenceTitle' : 'fragments.heading';
+            region.append(element('h2', t(title), 'h6'));
             if (!matches?.length) {
-                if (!hasLocalBlocks) region.append(element('p', t('fragments.empty'), 'small'));
+                if (textOnly && !questions.length && !model.functionalPreview?.steps?.length)
+                    region.append(element('p', t('fragments.empty'), 'small'));
                 return;
             }
             const catalogue = new Map(nodes.map(node => [node.code, node]));
@@ -177,7 +204,7 @@
                     const item = element('li', roleName + ' · ' + t(role.reviewRole ? 'fragments.specified' : 'fragments.' + role.finding));
                     if (role.evidence) {
                         item.append(element('q', role.evidence.exactText.trim(), 'd-block'));
-                        const source = fragmentSourceButton(role.evidence, submittedText, roleName);
+                        const source = fragmentSourceButton(role.evidence, roleName);
                         if (source) item.append(source);
                     }
                     list.append(item);

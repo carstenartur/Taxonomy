@@ -44,7 +44,7 @@ final class VisioFunctionalPages {
         boolean german = document.isGerman();
         String summary = (german ? "Fachentwurf · Schritte: " : "Functional design · Steps: ") + design.steps().size()
                 + (german ? " · Übergaben: " : " · Handoffs: ") + design.transfers().size()
-                + (german ? " · Offene Punkte: " : " · Open items: ") + (design.gaps().size() + design.unassessedSources().size());
+                + (german ? " · Offene Punkte: " : " · Open items: ") + FunctionalDesignSections.openIssueCount(design);
         if (emptyCatalogue) summary += german ? "\nKeine Katalogelemente im gespeicherten Entwurf."
                 : "\nNo catalogue elements in the saved design.";
         var properties = document.getProperties();
@@ -77,8 +77,11 @@ final class VisioFunctionalPages {
             start(de ? "Übergaben" : "Handoffs");
             for (var transfer : design.transfers()) transfer(transfer);
         }
-        if (!design.gaps().isEmpty() || !design.unassessedSources().isEmpty()) {
+        if (FunctionalDesignSections.openIssueCount(design) > 0) {
             start(de ? "Offene Punkte" : "Open items");
+            for (var review : design.reviewQuestions())
+                card("REVIEW_QUESTION", List.of(FunctionalDesignSections.reviewQuestion(review, de)),
+                        review.source(), Map.of("question", review.question()));
             for (var gap : design.gaps())
                 card("GAP", List.of((de ? "Offen · " : "Open · ") + gap), null, Map.of("question", gap));
             for (var span : design.unassessedSources())

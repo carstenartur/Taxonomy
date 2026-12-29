@@ -58,7 +58,12 @@ record SnapshotClarifications(List<DecisionQuestion> questions, List<Section> se
         var passages = FunctionalDesign.passages(original, language);
         var questions = new ArrayList<>(catalogue.questions());
         var sections = new ArrayList<>(catalogue.sections());
-        for (String gap : design.gaps().stream().distinct().toList()) {
+        var prompts = new java.util.LinkedHashSet<>(design.gaps());
+        for (var review : design.reviewQuestions()) {
+            int index = passages.indexOf(review.source());
+            if (index >= 0) prompts.add("Passage " + (index + 1) + ": " + review.question());
+        }
+        for (String gap : prompts) {
             var match = PASSAGE_QUESTION.matcher(gap);
             if (!match.matches()) continue;
             int index = Integer.parseInt(match.group(1)) - 1;

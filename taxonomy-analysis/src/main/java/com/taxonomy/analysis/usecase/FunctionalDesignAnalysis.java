@@ -238,8 +238,7 @@ public class FunctionalDesignAnalysis {
     }
 
     static FunctionalDesign preview(String original, AnalysisLanguage language, List<ArchitectureFragmentMatch> matches) {
-        if (original == null || original.isBlank() || original.indexOf('\n') < 0
-                && matches.stream().noneMatch(f -> f.status() == ArchitectureFragmentMatch.Status.SUGGESTED)) return null;
+        if (original == null || original.isBlank()) return null;
         var draft = propose(original, language == AnalysisLanguage.GERMAN ? Locale.GERMAN : Locale.ENGLISH, null,
                 null, prompt -> { }, new FunctionalReviewContext(matches, List.of(), List.of(), List.of()));
         return draft.steps().isEmpty() ? null : draft;
@@ -267,7 +266,10 @@ public class FunctionalDesignAnalysis {
         local.steps().forEach(step -> draft.steps.put(step.id(), step));
         draft.transfers.addAll(local.transfers());
         draft.gaps.addAll(local.gaps());
-        if (previous == null || previous.steps().isEmpty()) draft.seedSequences();
+        if (previous == null || previous.steps().isEmpty()) {
+            draft.seedSequences();
+            draft.seedPatterns();
+        }
         var requiresRetry = ask == null || previous == null ? Set.<Integer>of()
                 : draft.replay(AnalysisCheckpointSession.functionalAnswers(), sourceText);
         // A reusable step does not establish that the whole passage has been assessed.
@@ -303,12 +305,17 @@ public class FunctionalDesignAnalysis {
             // An explicit retry rechecks its whole packet, including any accepted siblings from
             // an earlier malformed reply. Retain those steps and offer them as context with fresh IDs.
             var seeds = draft.steps.values().stream()
-                    .filter(s -> retry || s.explicit() || local.steps().contains(s))
+                    .filter(s -> retry || s.explicit() || s.pattern() || local.steps().contains(s))
                     .filter(s -> packet.contains(s.source())).map(s -> {
                         Map<String,Object> seed = new LinkedHashMap<>();
                         seed.put("id", s.id()); seed.put("passage", spans.indexOf(s.source()) + 1);
                         seed.put("action", s.action()); seed.put("kind", s.kind()); seed.put("actor", s.actor());
                         seed.put("object", s.object()); seed.put("inputState", s.inputState()); seed.put("outputState", s.outputState());
+                        if (s.pattern()) {
+                            seed.put("origin", Origin.PATTERN);
+                            seed.put("role", s.role());
+                            seed.put("condition", s.condition());
+                        }
                         if (s.explicit()) {
                             seed.put("role", s.role());
                             if (s.follows() != null) seed.put("follows", s.follows());
@@ -405,6 +412,7 @@ public class FunctionalDesignAnalysis {
         final Set<Transfer> transfers = new LinkedHashSet<>();
         final Set<String> gaps = new LinkedHashSet<>();
         final Set<FunctionalDesign.Clarification> clarifications = new LinkedHashSet<>();
+        final Set<FunctionalDesign.Clarification> reviewQuestions = new LinkedHashSet<>();
         int nextId = 1;
 
         Draft(String original, Locale language, List<SourceSpan> spans) {
@@ -417,6 +425,7 @@ public class FunctionalDesignAnalysis {
             documentReviews.addAll(previous.documentReviews);
             steps.putAll(previous.steps); transfers.addAll(previous.transfers); gaps.addAll(previous.gaps);
             clarifications.addAll(previous.clarifications);
+            reviewQuestions.addAll(previous.reviewQuestions);
             nextId = previous.nextId;
         }
 
@@ -461,6 +470,29 @@ public class FunctionalDesignAnalysis {
             } catch (RuntimeException malformed) { answer.setError("FUNCTIONAL_DESIGN_INVALID_REPLY"); }
         }
 
+        /** Prefer the existing decomposition. Still ask about missing responsibilities in a matched fragment. */
+        void seedPatterns() {
+            var covered = new HashSet<SourceSpan>();
+            var missingActors = new HashSet<SourceSpan>();
+            for (var step : steps.values()) {
+                covered.add(step.source());
+                if (step.actor().isBlank() && !step.explicit()) missingActors.add(step.source());
+            }
+            for (var span : spans) {
+                if (covered.contains(span) && !missingActors.contains(span)) continue;
+                var proposal = SourceWorkflow.propose(span, language);
+                if (proposal == null) continue;
+                if (!covered.contains(span)) {
+                    if (steps.size() + proposal.actions().size() > MAX_STEPS) continue;
+                    for (var action : proposal.actions()) {
+                        var step = action.step(nextId(), span);
+                        steps.put(step.id(), step);
+                    }
+                }
+                reviewQuestions.add(new FunctionalDesign.Clarification(span, proposal.question()));
+            }
+        }
+
         /** Only adjacent, explicitly linked obligations seed a sequence. Leave their review open. */
         void seedSequences() {
             if (original.indexOf('\n') < 0 || original.indexOf(':') < 0) return;
@@ -497,6 +529,7 @@ public class FunctionalDesignAnalysis {
             }
             transfers.addAll(previous.transfers());
             clarifications.addAll(previous.clarifications());
+            reviewQuestions.addAll(previous.reviewQuestions());
             previous.clarifications().forEach(c -> unresolved.add(c.source()));
             previous.gaps().stream().filter(gap -> !gap.equals(openReview())
                     && !gap.startsWith("Functional analysis unavailable for passage ")
@@ -597,7 +630,8 @@ public class FunctionalDesignAnalysis {
                             && existing.actor().equals(step.actor()) && existing.role().equals(step.role())
                             && existing.action().equalsIgnoreCase(step.action())))
                         throw new IllegalArgumentException("Repeated explicit step");
-                    if (steps.values().stream().anyMatch(existing -> existing.derivation() != null && existing.derivation().origin() == Origin.FRAGMENT
+                    if (steps.values().stream().anyMatch(existing -> (existing.pattern()
+                            || existing.derivation() != null && existing.derivation().origin() == Origin.FRAGMENT)
                             && existing.source().equals(step.source()) && existing.kind() == step.kind()
                             && existing.object().equals(step.object()) && existing.action().equalsIgnoreCase(step.action())))
                         throw new IllegalArgumentException("Repeated local step");
@@ -765,9 +799,9 @@ public class FunctionalDesignAnalysis {
                 start = end;
             }
             if (!open.isEmpty()) visibleGaps.add(openReview());
-            return new FunctionalDesign(StableIdentityHash.sha256(original), visibleGaps.isEmpty() && !steps.isEmpty()
+            return new FunctionalDesign(StableIdentityHash.sha256(original), visibleGaps.isEmpty() && reviewQuestions.isEmpty() && !steps.isEmpty()
                     ? Status.PROPOSED : Status.PARTIAL, List.copyOf(steps.values()),List.copyOf(transfers),List.copyOf(visibleGaps),open,
-                    List.copyOf(clarifications));
+                    List.copyOf(clarifications), List.copyOf(reviewQuestions));
         }
 
         String openReview() { return text("The listed source passages still require a functional review.",

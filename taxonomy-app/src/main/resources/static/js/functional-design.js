@@ -21,6 +21,7 @@
         const design = data?.functionalDesign;
         panel.hidden = !design;
         panel.open = false;
+        panel.querySelector('.functional-questions')?.remove();
         if (!design) return;
 
         const t = (key, ...args) => window.TaxonomyI18n.t('workbench.design.' + key, ...args);
@@ -67,7 +68,7 @@
                 'analysis.preview.fragments.' + origin.fragment), origin.version) : t('origin.' + origin.origin);
         }
         function stepLabel(step) {
-            if (step.derivation?.origin === 'EXPLICIT')
+            if (step.derivation?.origin === 'EXPLICIT' || step.derivation?.origin === 'PATTERN')
                 return [step.id, step.actor, step.role, step.action].filter(Boolean).join(' · ');
             return [step.role || step.actor, step.action].filter(Boolean).join(' · ');
         }
@@ -86,7 +87,8 @@
             }
             row('kind', t('kind.' + step.kind));
             row('origin', provenance(step));
-            row('actor', step.actor || t('open'));
+            const pattern = step.derivation?.origin === 'PATTERN';
+            row(pattern ? 'patternActor' : 'actor', step.actor || t('open'));
             row('role', step.role);
             row('object', step.object || t('open'));
             row('input', step.inputState);
@@ -99,7 +101,8 @@
 
             const ordered = steps.filter(other => other.follows === id || step.follows === other.id);
             if (ordered.length) {
-                detail.append(element('h4', t('sequence'), 'h6 mt-3'));
+                const suggested = pattern || ordered.some(other => other.derivation?.origin === 'PATTERN');
+                detail.append(element('h4', t(suggested ? 'patternSequence' : 'sequence'), 'h6 mt-3'));
                 const list = element('ul', null, 'functional-links');
                 for (const other of ordered) {
                     const forward = other.follows === id;
@@ -161,6 +164,22 @@
         showStep(steps[0]?.id, false);
 
         const openIssues = get('functionalGaps');
+        const questions = (design.reviewQuestions || []).filter(item =>
+            item?.question?.trim() && validSpan(item.source));
+        if (questions.length) {
+            const review = element('details', null, 'functional-questions mt-3');
+            review.append(element('summary', t('reviewQuestions', questions.length)));
+            const items = element('ul', null, 'functional-links my-2');
+            for (const {source, question} of questions) {
+                const row = element('li', question + ' ');
+                const jump = sourceButton(source);
+                jump.setAttribute('aria-label', t('questionSource', question));
+                row.append(jump);
+                items.append(row);
+            }
+            review.append(items);
+            openIssues.before(review);
+        }
         openIssues.hidden = !gaps.length && !unassessed.length;
         openIssues.open = false;
         get('functionalGapSummary').textContent = t('gaps', gaps.length, unassessed.length);

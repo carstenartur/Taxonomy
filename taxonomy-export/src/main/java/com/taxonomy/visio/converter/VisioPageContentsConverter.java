@@ -186,7 +186,7 @@ public class VisioPageContentsConverter implements Converter {
         if (evidence && card != null) {
             fill = switch (card.value()) {
                 case "SUMMARY" -> "#DBEAFE";
-                case "GAP", "UNASSESSED" -> "#FFF4D6";
+                case "GAP", "REVIEW_QUESTION", "UNASSESSED" -> "#FFF4D6";
                 case "TRANSFER" -> "#DFF6EF";
                 case "STEP" -> VisioProperty.text("PROHIBITION").equals(shape.getProperties().get("taxonomy.dutyKind"))
                         ? "#FFE4E6" : "#F2F7FC";

@@ -59,4 +59,22 @@ class FunctionalDesignDslTest {
         assertThatThrownBy(() -> FunctionalDesignDsl.render(design, source + " X", "snap-2", "REQ-1", "Lab"))
                 .isInstanceOf(PortfolioException.class);
     }
+
+    @Test void provisionalStepsAndQuestionsSurviveWithoutAssignedActorsOrControl() {
+        String source = "Two authorized members must exchange messages.";
+        var span = new SourceSpan(0, source.length(), source);
+        var step = new FunctionalDesign.Step("S1", "", "Sender", "Send message", "messages", "", "", "",
+                RequirementDuty.Kind.FUNCTION, span, new FunctionalDesign.Derivation(FunctionalDesign.Origin.PATTERN));
+        var question = new FunctionalDesign.Clarification(span, "Who replies?");
+        var design = new FunctionalDesign(StableIdentityHash.sha256(source), FunctionalDesign.Status.PARTIAL,
+                List.of(step), List.of(), List.of(), List.of(span), List.of(), List.of(question));
+        var text = FunctionalDesignDsl.render(design, source, "snap-1", "REQ-1", "Lab");
+        var model = new AstToModelMapper().map(new TaxDslParser().parse(text));
+        assertThat(model.getRelations()).isEmpty();
+        assertThat(model.getElements()).singleElement().satisfies(element -> assertThat(element.getExtensions())
+                .containsEntry("x-proposal-origin", "PATTERN").doesNotContainKey("x-follows-step"));
+        assertThat(model.getRequirements()).anySatisfy(r -> assertThat(r.getExtensions())
+                .containsEntry("x-review-span-1", "0:" + source.length()).containsEntry("x-review-question-1", question.question())
+                .doesNotContainKey("x-clarification-question-1"));
+    }
 }

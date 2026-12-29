@@ -172,4 +172,22 @@ class SnapshotClarificationsTest {
         return new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
                 AnalysisCoverage.Descendants.UNASSESSED, reason);
     }
+
+    @Test void localReviewQuestionsBindToTheExactOccurrenceWithoutAProviderReply() {
+        String source = "Read the report.\nRead the report.";
+        var passages = com.taxonomy.dto.FunctionalDesign.passages(source, java.util.Locale.ENGLISH);
+        var result = new AnalysisResult();
+        var question = new com.taxonomy.dto.FunctionalDesign.Clarification(passages.getLast(), "Who checks the revision?");
+        result.setFunctionalDesign(new com.taxonomy.dto.FunctionalDesign(
+                com.taxonomy.identity.StableIdentityHash.sha256(source), com.taxonomy.dto.FunctionalDesign.Status.PARTIAL,
+                List.of(), List.of(), List.of(), passages, List.of(), List.of(question)));
+        var json = new PortfolioJsonCodec(JsonMapper.builder().build());
+        var review = SnapshotClarifications.forArchitecture(result, source, "saved", json);
+        assertThat(review.questions()).singleElement().satisfies(item -> {
+            assertThat(item.wording()).contains(question.question());
+            assertThat(item.discoveries().getFirst().sourceSpans()).containsExactly(passages.getLast());
+            assertThat(item.discoveries().getFirst().nodeIds()).isEmpty();
+        });
+        assertThat(SnapshotClarifications.forArchitecture(result, source + " X", "saved", json).questions()).isEmpty();
+    }
 }
