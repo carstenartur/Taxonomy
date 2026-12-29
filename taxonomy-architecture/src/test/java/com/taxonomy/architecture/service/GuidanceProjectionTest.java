@@ -73,7 +73,11 @@ class GuidanceProjectionTest {
         var g = ArchitectureGuidance.validated(view, null);
         assertNotNull(g);
         assertEquals(47, g.findings().size());
-        assertEquals(4, g.publications().size());
+        assertEquals(6, g.publications().size());
+        assertEquals(4, g.publications().stream().filter(p -> p.sha256() != null).count());
+        assertTrue(g.references().stream().anyMatch(r -> r.owner().equals("L4") && r.publication().equals("archimate41")
+                && r.section().equals("27.3") && r.pages().equals("79") && r.status().equals("guidance")));
+        assertFalse(g.references().stream().anyMatch(r -> r.publication().equals("naf41cover")));
         assertTrue(g.references().stream().anyMatch(r -> r.owner().equals("BP-1070") && r.pages().equals("30")));
         assertEquals(64, g.profileSha256().length());
         assertEquals(64, g.catalogueFingerprint().length());

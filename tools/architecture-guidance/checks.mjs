@@ -14,7 +14,7 @@ export function checkProfile({profile,coverage,pack,prepare,compile,inspect,comp
     const report = prepare(profile,coverage,pack);
     ok(report.summary.processes === 13 && report.summary.relationships === 11,'inventory');
     ok(report.summary.counts.conflict === 2 && report.summary.counts.mismatch === 2,'review');
-    ok(!report.publications.length && report.unresolved.length === 4,'no unpinned PDF');
+    ok(!report.publications.length && report.unresolved.length === profile.publications.length,'no unpinned PDF');
     rejects(() => prepare(profile,coverage,pack,{naf41:{url:'wrong'}}),'Lock mismatch');
     for (const [mutate,msg] of [
         [p => p.definitionFingerprint = '0'.repeat(64),'Catalogue definition changed'],

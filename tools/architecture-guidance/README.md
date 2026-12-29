@@ -30,12 +30,30 @@ Er erhöht dessen Zähler für extern belegte Beziehungen nicht.
 
 ### Literatur und Beleggrenzen
 
-Die vier Ausgaben sind im Profil mit Originaladresse, Herausgeber, Zweck, Ausgabe und Sichtungsdatum verzeichnet.
+Das Profil führt die vier aktuellen Downloads und zwei ältere Veröffentlichungen mit
+Originaladresse, Herausgeber, Zweck, Ausgabe und Sichtungsdatum.
 Die [Übersicht](https://www.nato.int/en/about-us/organization/nato-structure/digital-policy-committee-dpc/nato-architecture-framework-version)
 und die [Nutzungshinweise](https://www.nato.int/en/about-us/official-texts-and-resources/use-of-nato-content-and-brand)
 sind zusätzliche Einstiegspunkte. Die Sammlung Architecture Body of Knowledge ist in NAF 4.1, Kapitel 1 §7.5 beschrieben.
 Einzelne Bestandteile erst mit eigener Fundstelle aufnehmen. C3 und das jeweils verwendete NISP-Modell
 behalten ihre eigenen Versionsstände.
+
+Der [ArchiMate-Leitfaden für NAF 4.1](https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-ArchiMate-v4-1-en.pdf)
+trägt die Ausgabe 2026.06. Die Hinweise im Profil verlinken auf die gedruckten Seiten der jeweiligen
+Ausgabe. Die früheren Zuordnungen zu NAF 4 behalten ihre eigenen Fundstellen.
+
+| Sicht | Abschnitt und Seite in 2026.06 | Frage für die Modellprüfung |
+| --- | --- | --- |
+| C1 | § 5.3, S. 18 | Ist eine Fähigkeit Teil einer anderen oder eine Spezialisierung? |
+| L2 | § 24.3, S. 71 | Welche Knoten verbindet der Austauschbedarf? |
+| L3 | § 26.3, S. 76 | Zwischen welchen Beteiligten fließt welches Objekt? |
+| L4 | § 27.3, S. 79 | Was löst die nächste Aktivität aus und wer übernimmt sie? |
+| L8 | § 31.3, S. 91 | Welche Ressource oder welches Verhalten erfüllt die Einschränkung? |
+| P4 | § 36.3, S. 108 | Welcher Prozess beschreibt die Funktion und welche Ressource führt ihn aus? |
+| L4-P4 | § 37.3, S. 111 | Welche Ressourcenfunktion unterstützt die fachliche Aktivität? |
+
+Die Hinweise helfen bei der Prüfung. Sie ändern weder die 47 Sichtenregeln noch den
+Freigabestatus der Beziehungen. Der Umschlag dient ausschließlich als bibliografischer Beleg.
 
 Die Quellenzellen nennen v4 ohne eindeutiges Ausgabedatum. Die Ausgabe 2020.09 dient als Vergleich.
 Die zweite Fundstelle je Eintrag zeigt die inhaltlich geprüfte Entsprechung in 2026.03.
@@ -79,7 +97,7 @@ Erweiterung des Metamodells begründen keine NAF-4.1-Regeln oder freigegebenen C
 
 ### PDF-Bestand lokal binden
 
-Die vier PDF-Dateien liegen außerhalb des Repositories. Der folgende optionale Abruf prüft die verfügbaren Quellen, schreibt in ein
+Alle PDF-Dateien liegen außerhalb des Repositories. Der folgende optionale Abruf prüft die verfügbaren Quellen, schreibt in ein
 neues Verzeichnis und meldet Größe und SHA-256 jeder Datei. Er benötigt Netzwerkzugriff auf www.nato.int.
 
 ```bash
@@ -90,11 +108,11 @@ node "$g/collect.mjs" "$cache" --browser --verify-published
 
 Der Browsermodus nutzt Chrome und den im Projekt festgelegten Playwright-Treiber.
 Für einen direkten Download ohne Browser entfallen die Paketinstallation und `--browser`.
-Ohne `--verify-published` fordert der Abruf alle vier PDF-Dateien an und meldet jede
-nicht erhältliche Ausgabe als Fehler. Die folgenden Befehle setzen alle vier Dateien voraus.
+Ohne `--verify-published` fordert der Abruf alle sechs PDF-Dateien an und meldet jede
+nicht erhältliche Ausgabe als Fehler. Die folgenden Befehle setzen alle sechs Dateien voraus.
 Für jede Ausgabe Titelblatt und Version prüfen.
 Bei manueller Beschaffung
-die Originaldateien als `naf4.pdf`, `naf41.pdf`, `archimate4.pdf` und `uaf4.pdf` im lokalen Archiv ablegen.
+die Originaldateien als `naf4.pdf`, `naf41.pdf`, `archimate4.pdf`, `uaf4.pdf`, `archimate41.pdf` und `naf41cover.pdf` im lokalen Archiv ablegen.
 Der erste Befehl erzeugt in diesem Verzeichnis zusätzlich die nach SHA-256 benannten Dateien sowie eine neue Sperrdatei.
 Der zweite liest die inhaltsadressierten Kopien und vergleicht Prüfsummen, Ausgaben und Adressen.
 
@@ -104,13 +122,15 @@ node "$g/catalogue.mjs" verify "$p" "$cache" "$cache/editions.json"
 ```
 
 Ein Hash bindet die konkret vorliegende Ausgabe. Die Herkunft und die Auslegung prüft die Redaktion.
-Am 28. Dezember 2026 ließen sich zwei Originale vollständig herunterladen.
+Am 29. Dezember 2026 ließen sich alle vier auf der NATO-Seite verlinkten Originale vollständig herunterladen.
 [Die Sperrdatei](locks/naf41.json) enthält ihre SHA-256-Prüfsummen.
 
 | Ausgabe | Größe in Bytes | SHA-256 |
 | --- | ---: | --- |
 | NAF 4.1, 2026.03 | 4.983.885 | `ec8e5628c7b609f43adcf667accc6f7a75fa2a098ac34f10afb270e11b1f9c50` |
 | UAF DMM, 2019-03 | 2.947.837 | `d0a072dc5a2cbb7ed68f657d98ab81716d6e717fca410b91924924be89f02fbc` |
+| ArchiMate für NAF 4.1, 2026.06 | 5.069.750 | `33a387e7893e4f2059e965fc3ce24423e4f4bd57dd3b1f0d041941004971a075` |
+| Umschlag NAF 4.1, 2026.03 | 3.402.431 | `0bcd21ad74bdbd874923937c8c8aae656287cda4a5aa65c5a62f2d2b4d4a9dc3` |
 
 Für NAF 4, Ausgabe 2020.09, und den ArchiMate-Leitfaden vom 31. Januar 2025
 antworteten die ursprünglichen und früheren NATO-Adressen mit HTTP 404.
@@ -118,7 +138,7 @@ antworteten die ursprünglichen und früheren NATO-Adressen mit HTTP 404.
 Die automatische Prüfung vergleicht die verfügbaren Dateien mit der Sperrdatei und
 meldet die ausstehenden Ausgaben einzeln. Eine wieder erreichbare Ausgabe erfordert
 eine redaktionelle Prüfung und eine neue Bindung. Der strenge Befehl `verify` für
-den Gesamtbestand verlangt weiterhin alle vier Originale und Prüfsummen.
+den Gesamtbestand verlangt weiterhin alle sechs Originale und Prüfsummen.
 Nach der vollständigen Beschaffung zunächst die neue `$cache/editions.json` prüfen.
 Änderungen am veröffentlichten PDF führen beim Prüfen zum Fehler.
 Die Dateien selbst bleiben im lokalen Archiv. Für neue Profile sucht die Vorverarbeitung

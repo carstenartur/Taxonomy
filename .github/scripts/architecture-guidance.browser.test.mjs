@@ -22,6 +22,7 @@ const fixture = {includedElements:[
     origin:'TAXONOMY_SEED',relationCategory:'seed'}],guidance:{
         profileId:'naf41',edition:'archived',evaluatorVersion:'v1',profileSha256:'a'.repeat(64),inputSha256:'b'.repeat(64),
         publications:profile.publications,
+        references:profile.mappings.map(m => ({...m,owner:m.view,status:m.level})),
         findings:profile.views.map(v=>({...v,viewId:v.id,scope:'ANALYSIS',
             status:v.manual?'MANUAL':v.id==='C1-S1'?'OBSERVED':'INCONCLUSIVE',
             witnesses:v.id==='C1-S1'?['CR-1037 → CP-1122']:[]}))
@@ -72,6 +73,9 @@ for (const [lang,width] of [['de',390],['en',1280]]) {
         assert.equal(await select.locator('option').count(),47);
         assert.match(await block.innerText(),/CR-1037 → CP-1122/);
         await select.selectOption('L4');
+        const guide = profile.publications.find(p => p.id === 'archimate41');
+        assert.equal(await block.locator('a[href="' + guide.url + '#page=79"]').count(),1);
+        assert.equal(await block.locator('a[href*="cover-en.pdf#page="]').count(),0);
         assert.match(await block.innerText(),/nicht entscheidbar|Inconclusive/);
         await mkdir(output,{recursive:true});
         await block.screenshot({path:fileURLToPath(new URL(lang+'-guidance.png',output))});

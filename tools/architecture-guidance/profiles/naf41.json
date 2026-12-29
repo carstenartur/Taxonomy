@@ -15,7 +15,7 @@
       "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-v4-1-en.pdf",
       "purpose": "framework",
       "publisher": "NATO",
-      "checked": "2026-12-28",
+      "checked": "2026-12-29",
       "distribution": "reference-only"
     },
     {
@@ -25,7 +25,7 @@
       "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NAFv4_2020.09.pdf",
       "purpose": "historical",
       "publisher": "NATO",
-      "checked": "2026-12-28",
+      "checked": "2026-12-29",
       "distribution": "reference-only"
     },
     {
@@ -35,7 +35,7 @@
       "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/2504-NAFv4-ArchiMate.pdf",
       "purpose": "mapping",
       "publisher": "NATO",
-      "checked": "2026-12-28",
+      "checked": "2026-12-29",
       "distribution": "reference-only"
     },
     {
@@ -45,7 +45,27 @@
       "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/20190404_AC_322-N-201-0046_ENG-UAF-Guidelines1.pdf",
       "purpose": "mapping",
       "publisher": "NATO",
-      "checked": "2026-12-28",
+      "checked": "2026-12-29",
+      "distribution": "reference-only"
+    },
+    {
+      "id": "archimate41",
+      "title": "NATO Architecture Framework v4.1 ArchiMate Implementation Guide",
+      "edition": "2026.06",
+      "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-ArchiMate-v4-1-en.pdf",
+      "purpose": "mapping",
+      "publisher": "NATO",
+      "checked": "2026-12-29",
+      "distribution": "reference-only"
+    },
+    {
+      "id": "naf41cover",
+      "title": "NATO Architecture Framework 4.1 – Cover jacket",
+      "edition": "2026.03",
+      "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-v4-1-cover-en.pdf",
+      "purpose": "cover",
+      "publisher": "NATO",
+      "checked": "2026-12-29",
       "distribution": "reference-only"
     }
   ],
@@ -1620,6 +1640,69 @@
     }
   ],
   "mappings": [
+    {
+      "view": "C1",
+      "publication": "archimate41",
+      "section": "5.3",
+      "pages": "18",
+      "hint": "Use Composition for a part hierarchy and Specialization for a subtype hierarchy of capabilities.",
+      "level": "guidance",
+      "basis": "naf41"
+    },
+    {
+      "view": "L2",
+      "publication": "archimate41",
+      "section": "24.3",
+      "pages": "71",
+      "hint": "A Grouping represents a node. A needline may use Flow, optionally linked to a Business Collaboration.",
+      "level": "guidance",
+      "basis": "naf41"
+    },
+    {
+      "view": "L3",
+      "publication": "archimate41",
+      "section": "26.3",
+      "pages": "76",
+      "hint": "Check each flow between participating resources. A Business Interaction may describe that exchange.",
+      "level": "guidance",
+      "basis": "naf41"
+    },
+    {
+      "view": "L4",
+      "publication": "archimate41",
+      "section": "27.3",
+      "pages": "79",
+      "hint": "Distinguish Triggering between activities from Flow. Check the actor or role separately, using the relationship appropriate to its layer.",
+      "level": "guidance",
+      "basis": "naf41"
+    },
+    {
+      "view": "L8",
+      "publication": "archimate41",
+      "section": "31.3",
+      "pages": "91",
+      "hint": "Model a logical constraint as a Requirement and trace which resource or behaviour realizes it.",
+      "level": "guidance",
+      "basis": "naf41"
+    },
+    {
+      "view": "P4",
+      "publication": "archimate41",
+      "section": "36.3",
+      "pages": "108",
+      "hint": "Resource functions use processes at the appropriate layer. Verify the assignment of the physical resource that performs each process.",
+      "level": "guidance",
+      "basis": "naf41"
+    },
+    {
+      "view": "L4-P4",
+      "publication": "archimate41",
+      "section": "37.3",
+      "pages": "111",
+      "hint": "A resource process serves the operational activity. Check the assigned physical resource separately.",
+      "level": "guidance",
+      "basis": "naf41"
+    },
     {
       "view": "C1",
       "publication": "archimate4",
