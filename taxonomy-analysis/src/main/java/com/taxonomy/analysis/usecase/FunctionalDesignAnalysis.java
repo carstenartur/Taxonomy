@@ -44,6 +44,7 @@ public class FunctionalDesignAnalysis {
 
     private static boolean describesDocument(Step step) {
         String source = step.source().exactText();
+        if (ReviewList.documentationOnly(source)) return true;
         if (step.actor().isBlank()) {
             // With an implicit actor, only infer a document subject for a single duty.
             // A second clause can describe real work even when introduced by a specification.
@@ -311,8 +312,9 @@ public class FunctionalDesignAnalysis {
                         seed.put("id", s.id()); seed.put("passage", spans.indexOf(s.source()) + 1);
                         seed.put("action", s.action()); seed.put("kind", s.kind()); seed.put("actor", s.actor());
                         seed.put("object", s.object()); seed.put("inputState", s.inputState()); seed.put("outputState", s.outputState());
-                        if (s.pattern()) {
-                            seed.put("origin", Origin.PATTERN);
+                        if (s.pattern() || s.derivation() != null && s.derivation().origin() == Origin.FRAGMENT
+                                && s.kind() == RequirementDuty.Kind.CONSTRAINT) {
+                            seed.put("origin", s.derivation().origin());
                             seed.put("role", s.role());
                             seed.put("condition", s.condition());
                         }
@@ -495,7 +497,7 @@ public class FunctionalDesignAnalysis {
 
         /** Only adjacent, explicitly linked obligations seed a sequence. Leave their review open. */
         void seedSequences() {
-            if (original.indexOf('\n') < 0 || original.indexOf(':') < 0) return;
+            if (spans.size() < 2) return;
             // A fragment may decompose one line into many functions. A literal successor
             // follows the stated obligation, never an arbitrary fragment substep.
             Step previous = null;

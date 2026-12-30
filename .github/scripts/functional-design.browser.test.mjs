@@ -78,6 +78,49 @@ async function checkReviewQuestions(page, locale) {
     assert.equal(await page.locator('mark:focus').textContent(), quote);
     assert.equal(await page.locator('mark:focus').evaluate(mark => mark.previousSibling.textContent.length), source.start);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const objects = de ? ['Prüfsumme', 'Werkzeuge'] : ['Checksum', 'Tools'];
+    const requirements = objects.map((object, i) => ({
+        id:'S' + (i + 1), kind:i ? 'QUALITY' : 'CONSTRAINT', action:de ? 'Stand prüfen' : 'Check version',
+        role:de ? 'Prüfstelle' : 'Verifier', object, derivation:{origin:'PATTERN'}
+    }));
+    const inventory = objects.join(de ? ' und ' : ' and ');
+    await page.evaluate(({requirements, inventory}) => {
+        const source = {start:0, end:inventory.length, exactText:inventory};
+        const functionalDesign = {status:'PARTIAL', steps:requirements.map(step => ({...step, source}))};
+        window.TaxonomyFunctionalDesign.render(document.getElementById('functionalDesign'),
+            {requirementText:inventory, functionalDesign, scene:{nodes:[]}});
+        window.TaxonomyArchitecturePreview.fragments(document.getElementById('question-preview'),
+            {functionalPreview:functionalDesign, architectureFragments:[]}, {
+                enabled:true, submittedText:inventory, t:(key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args),
+                element:(tag, text) => Object.assign(document.createElement(tag), {textContent:text || ''})
+            });
+    }, {requirements, inventory});
+    const options = await page.locator('#functionalStep option').allTextContents();
+    for (const [i, object] of objects.entries()) assert.ok(options[i].includes(object), options[i]);
+    await page.locator('#functionalStep').selectOption('S2');
+    assert.ok((await page.locator('#functionalStepDetail').textContent()).includes(objects[1]));
+    const heading = de ? 'Prüfpunkte (2)' : 'Review items (2)';
+    assert.equal(await preview.locator('summary').textContent(), heading);
+    assert.equal(await page.locator('#functionalSummary').textContent(), heading);
+    assert.equal(await page.locator('#functionalStepLabel').textContent(), de ? 'Prüfpunkt auswählen' : 'Inspect a review item');
+    await preview.locator('summary').click();
+    assert.equal(await preview.locator('ol').count(), 0);
+    const labels = await preview.locator('li strong').allTextContents();
+    assert.ok(labels[0].includes(de ? 'Randbedingung' : 'Constraint'));
+    assert.ok(labels[1].includes(de ? 'Qualitätsanforderung' : 'Quality requirement'));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const common = requirements.map(step => ({...step, kind:'CONSTRAINT', source}));
+    await page.evaluate(steps => window.showPreview({steps}), common);
+    await preview.locator('summary').click();
+    assert.equal(await preview.locator('li').count(), 2);
+    assert.equal(await preview.getByRole('button').count(), 1);
+    assert.deepEqual(await preview.locator('li').allTextContents(), objects);
+    await preview.getByRole('button').click();
+    assert.deepEqual(await editor.evaluate(el => [el.selectionStart, el.selectionEnd]), [source.start, source.end]);
+    await page.evaluate(steps => window.showPreview({steps}), [
+        common[0], {...common[1], source:{...source, start:3, end:3 + quote.length}}]);
+    await preview.locator('summary').click();
+    assert.equal(await preview.getByRole('button').count(), 2);
     await page.evaluate(() => {
         window.showPreview(null, false);
         window.TaxonomyFunctionalDesign.render(document.getElementById('functionalDesign'), window.designFixture);

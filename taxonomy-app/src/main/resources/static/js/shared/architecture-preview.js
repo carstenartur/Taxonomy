@@ -153,13 +153,40 @@
             const review = origins.has('PATTERN') ? 'fragments.patternReview'
                 : origins.has('EXPLICIT') ? 'fragments.sequenceReview' : 'fragments.workflowReview';
             const transfers = design.transfers || [];
-            details.append(element('summary', t('fragments.workflow', design.steps.length, transfers.length)),
-                element('p', t(review), 'small mb-1'));
-            const list = element('ol', null, 'small');
+            const reviewOnly = !transfers.length && design.steps.every(step =>
+                step.kind === 'CONSTRAINT' || step.kind === 'QUALITY');
+            const title = reviewOnly ? t('fragments.reviewItems', design.steps.length)
+                : t('fragments.workflow', design.steps.length, transfers.length);
+            details.append(element('summary', title),
+                element('p', t(reviewOnly ? 'fragments.reviewCriteria' : review), 'small mb-1'));
+            // One statement about several objects needs one source link. Never group repeated
+            // wording at a different offset or hide a connector, state or change of responsibility.
+            const first = design.steps[0];
+            const shared = !transfers.length && design.steps.length > 1 && validSource(first.source)
+                && design.steps.every(step => step.derivation?.origin === 'PATTERN'
+                    && step.object && !step.follows && !step.inputState && !step.outputState
+                    && validSource(step.source) && step.source.start === first.source.start && step.source.end === first.source.end
+                    && ['actor', 'role', 'kind', 'action', 'condition'].every(key => step[key] === first[key]));
+            if (shared) {
+                const label = [first.actor, first.role, first.action, first.condition].filter(Boolean).join(' · ');
+                const kind = reviewOnly ? 'fragments.kind.' + first.kind : 'fragments.patternStep';
+                const common = element('p', label, 'small mb-1 text-break');
+                common.prepend(element('strong', t(kind) + ' · '));
+                const objects = element('ul', null, 'small mb-1 text-break');
+                for (const step of design.steps) objects.append(element('li', step.object));
+                details.append(common, objects);
+                const button = fragmentSourceButton(first.source, label);
+                if (button) details.append(button);
+                region.append(details);
+                return;
+            }
+            const list = element(reviewOnly ? 'ul' : 'ol', null, 'small text-break');
             for (const step of design.steps) {
                 const label = [step.actor, step.role, step.action, step.object, step.condition].filter(Boolean).join(' · ');
                 const item = itemWithSource(label, step.source);
-                if (step.derivation?.origin === 'PATTERN') {
+                if (step.kind === 'CONSTRAINT' || step.kind === 'QUALITY') {
+                    item.prepend(element('strong', t('fragments.kind.' + step.kind) + ' · '));
+                } else if (step.derivation?.origin === 'PATTERN') {
                     item.prepend(element('strong', t('fragments.patternStep') + ' · '));
                 }
                 const prior = step.follows && design.steps.find(other => other.id === step.follows);

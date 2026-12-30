@@ -67,7 +67,16 @@
             return origin.fragment ? t('origin.FRAGMENT', window.TaxonomyI18n.t(
                 'analysis.preview.fragments.' + origin.fragment), origin.version) : t('origin.' + origin.origin);
         }
+        // Put the distinguishing object first so a narrow selector still identifies the item.
+        const actions = new Set();
+        const repeated = new Set();
+        for (const step of steps) {
+            if (actions.has(step.action)) repeated.add(step.action);
+            actions.add(step.action);
+        }
         function stepLabel(step) {
+            if (step.object && repeated.has(step.action))
+                return [step.id, step.object, step.actor, step.role, step.action].filter(Boolean).join(' · ');
             if (step.derivation?.origin === 'EXPLICIT' || step.derivation?.origin === 'PATTERN')
                 return [step.id, step.actor, step.role, step.action].filter(Boolean).join(' · ');
             return [step.role || step.actor, step.action].filter(Boolean).join(' · ');
@@ -154,7 +163,12 @@
 
         panel.open = true;
         get('downloadFunctionalDesign').hidden = !steps.length;
-        get('functionalSummary').textContent = t('summary', steps.length, transfers.length);
+        const reviewOnly = steps.length && !transfers.length && steps.every(step =>
+            step.kind === 'CONSTRAINT' || step.kind === 'QUALITY');
+        get('functionalSummary').textContent = reviewOnly
+            ? window.TaxonomyI18n.t('analysis.preview.fragments.reviewItems', steps.length)
+            : t('summary', steps.length, transfers.length);
+        get('functionalStepLabel').textContent = t(reviewOnly ? 'chooseItem' : 'choose');
         const status = t(design.status === 'PARTIAL' ? 'partial' : 'proposed');
         get('functionalStatus').textContent = nodes.length ? status : status + ' ' + t('noCatalogue');
         selector.replaceChildren(...steps.map(step => new Option(stepLabel(step), step.id)));

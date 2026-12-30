@@ -43,14 +43,21 @@ record SourceWorkflow(List<Action> actions, String question) {
 
     record Action(String actor, String role, String action, String object, String condition, Kind kind) {
         Step step(String id, SourceSpan span) {
-            return new Step(id, actor, role, action, object, "", "", condition, kind, span, new Derivation(Origin.PATTERN));
+            return step(id, span, new Derivation(Origin.PATTERN));
+        }
+
+        Step step(String id, SourceSpan span, Derivation derivation) {
+            return new Step(id, actor, role, action, object, "", "", condition, kind, span, derivation);
         }
     }
 
     static SourceWorkflow propose(SourceSpan span, Locale language) {
         String text = span.exactText();
-        if (!FragmentWorkflow.eligible(text) || RESTRICTED.matcher(text).find()) return null;
+        if (!FragmentWorkflow.eligible(text)) return null;
         boolean de = language.getLanguage().equals("de");
+        var list = ReviewList.propose(text, de);
+        if (list != null) return list;
+        if (RESTRICTED.matcher(text).find()) return null;
         int separator = text.indexOf(';');
         if (separator >= 0) {
             if (separator != text.lastIndexOf(';')) return null;
