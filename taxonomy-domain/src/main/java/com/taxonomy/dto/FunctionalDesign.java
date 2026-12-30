@@ -78,7 +78,7 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
                 if (!source.exactText().contains(literal)) throw new IllegalArgumentException("Unanchored functional field");
             Objects.requireNonNull(role); Objects.requireNonNull(inputState); Objects.requireNonNull(outputState);
             if (derivation != null && derivation.origin() == Origin.EXPLICIT) {
-                var duty = ExplicitObligation.parse(source.exactText());
+                var duty = ExplicitObligation.parse(source.exactText(), follows != null);
                 if (duty == null || !duty.actor().equals(actor) || !duty.role().equals(role) || !duty.action().equals(action)
                         || kind != RequirementDuty.Kind.FUNCTION || !condition.isEmpty() || !object.isEmpty()
                         || !inputState.isEmpty() || !outputState.isEmpty() || follows != null && !duty.linked())
@@ -98,11 +98,12 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
 
         /** A connector may only reference the preceding grounded step. No business state is inferred. */
         public static Step explicit(String id, String original, SourceSpan source, Step previous) {
-            var duty = ExplicitObligation.parse(source.exactText());
-            if (duty == null || !source.matches(original) || !ExplicitObligation.wholeLine(original, source)) return null;
+            var duty = ExplicitObligation.parse(source.exactText(), true);
+            if (duty == null || !source.matches(original)) return null;
             String predecessor = duty.linked() && previous != null && previous.explicit()
                     && previous.source().matches(original) && ExplicitObligation.adjacent(original, previous.source(), source)
                     ? previous.id() : null;
+            if (!ExplicitObligation.bounded(original, source, duty.actor(), predecessor != null)) return null;
             return new Step(id, duty.actor(), duty.role(), duty.action(), "", "", "", "", RequirementDuty.Kind.FUNCTION,
                     source, new Derivation(Origin.EXPLICIT), predecessor);
         }
@@ -179,7 +180,8 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         var starts = new java.util.HashSet<Integer>();
         for (var step : steps) {
             if (!step.explicit()) continue;
-            if (!starts.add(step.source().start()) || !ExplicitObligation.wholeLine(original, step.source())) return false;
+            if (!starts.add(step.source().start())
+                    || !ExplicitObligation.bounded(original, step.source(), step.actor(), step.follows() != null)) return false;
             explicit.put(step.id(), step);
         }
         for (var step : explicit.values()) {

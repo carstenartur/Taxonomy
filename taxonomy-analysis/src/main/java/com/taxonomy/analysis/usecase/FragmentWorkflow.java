@@ -110,6 +110,11 @@ final class FragmentWorkflow {
         if (rule.template() == Template.RECOVERY) {
             if (direct(match, passage, role)
                     && (REQUIRE.matcher(text).find() || explicitWorkflow(match, passage))) {
+                var phases = ReviewList.PHASES.match(text, de);
+                if (phases != null) {
+                    for (var action : phases.actions()) steps.add(action.step(id(), passage, origin));
+                    return;
+                }
                 if (UNCERTAIN.matcher(text).find()) {
                     review(passage, t("Welche Handlungen sind in dieser Wiederanlaufklausel erlaubt, ausgeschlossen oder noch bedingt?",
                             "Which actions in this recovery clause are permitted, excluded or still conditional?"));

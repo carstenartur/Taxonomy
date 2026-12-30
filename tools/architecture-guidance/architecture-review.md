@@ -101,6 +101,26 @@ Katalogabläufe auf derselben Textstelle haben Vorrang. Die Prüffragen bleiben 
 und im Architekturfragebogen an den Originaltext gebunden. Bei der Fortsetzung einer Modellanalyse
 zählen sie nicht als bereits erhaltene Modellantwort.
 
+### Aufzählungen und Reihenfolgen prüfen
+
+„Vor der Abnahme müssen Version und Prüfsumme identifiziert werden.“ ergibt zwei Prüfpunkte mit
+demselben Geltungsbereich. Die Vorschau zeigt beide Objekte unter einer gemeinsamen Fundstelle.
+Im Fachentwurf lässt sich über den Objektnamen gezielt zur Prüfsumme wechseln. Erst die zugehörigen
+Nachweise erlauben eine Aussage über den Stand der Abnahme.
+
+Die [Liste der Begriffe](../../taxonomy-analysis/src/main/resources/catalogue/fragments/review-lists-v1.json)
+enthält deutsche und englische Fachwörter, Rollen und Rückfragen. Die
+[Auswertung](../../taxonomy-analysis/src/main/java/com/taxonomy/analysis/usecase/ReviewList.java)
+prüft jeweils den vollständigen Satz und alle Listeneinträge. Sie unterscheidet modellierte Phasen,
+Abhängigkeiten, Versionsnachweise und Migrationsdokumentation von Prüfungen nach einem Neustart
+und der eigentlichen Wiederherstellung. Unbekannte Objekte oder Alternativen lassen die Liste offen.
+Ein bereits zugeordneter Wiederanlaufbaustein bleibt bei passenden Phasen als Herkunft erhalten.
+
+Eine Liste allein liefert keine Reihenfolge. In „Die Leitung muss den Wechsel freigeben. Danach muss
+der Betrieb den Dienst starten.“ bezeichnet „Danach“ ausdrücklich den Vorgänger. Bei kurzen, eindeutig
+formulierten Pflichten in einem Absatz kann Taxonomy diesen Bezug erhalten. Der Bezug beschreibt
+die Reihenfolge. Ob ein bestimmtes Objekt übergeben wird, muss separat belegt werden.
+
 ## Wiederholbare Prüfungen
 
 Im Projektstamm mit vorbereiteten lokalen Abhängigkeiten ausführen.
