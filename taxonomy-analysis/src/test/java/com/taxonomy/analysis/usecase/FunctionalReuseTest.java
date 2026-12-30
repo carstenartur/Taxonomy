@@ -241,6 +241,7 @@ class FunctionalReuseTest {
                 List.of(fragment(text, "PROTECTED_COLLABORATION", "documents")));
         assertThat(design).isNotNull();
         assertThat(design.steps()).hasSize(2).allMatch(step -> step.derivation().origin() == Origin.FRAGMENT);
+        assertThat(design.reviewQuestions()).singleElement().satisfies(q -> assertThat(q.source().exactText()).isEqualTo(text));
         assertThat(design.steps()).extracting(Step::action).containsExactly(
                 language.equals("de") ? "Dokumentstand lesen" : "Read document version",
                 language.equals("de") ? "Änderung speichern" : "Save change");

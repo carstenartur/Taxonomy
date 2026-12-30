@@ -80,6 +80,27 @@ bleiben eigenständige Schritte. Diese Aufteilung folgt der
 [Architekturentscheidung 0003](../../docs/adr/0003-server-authoritative-architecture-workbench.md)
 und den [Modulgrenzen](../../docs/en/MODULE_BOUNDARIES.md).
 
+## Von einer Anforderung zur Prüffrage
+
+Für die Live-Vorschau die Architekturbausteine einschalten. Ein Beispiel für eine einzelne Anforderung lautet
+„Zwei berechtigte Mitglieder müssen im Lesesaal Chatnachrichten austauschen.“
+Ohne passenden Katalogbaustein schlägt Taxonomy Senden, Empfangen, Antworten und Lesen der Antwort vor.
+Die Prüffrage führt zur Fundstelle. Wer beginnt den Austausch? Wer antwortet? Wie erkennt man, dass
+die Antwort zu diesem Gespräch gehört? Diese Angaben lassen sich in der Anforderung ergänzen.
+
+Die [Ablaufmuster](../../taxonomy-analysis/src/main/java/com/taxonomy/analysis/usecase/SourceWorkflow.java)
+erkennen ausgewählte deutsche und englische Formulierungen zu Sitzungsbeginn, Nachrichtenaustausch,
+gemeinsamer Bearbeitung und Zugriffsverboten. Für jedes Verbot bleiben die genannten Objekte und die jeweils
+verbotenen Handlungen getrennt. Unklare Bezüge, Alternativen und Bedingungen können dazu führen,
+dass die Vorschau leer bleibt. Die Beispiele decken einen begrenzten Wortschatz ab.
+
+Im Fachentwurf kennzeichnet `PATTERN` einen lokalen Vorschlag. Die Reihenfolge der Liste, eine Rolle und das
+erneute Öffnen eines gespeicherten Dokuments müssen fachlich geprüft werden. Der L4-Prüfer übernimmt daraus
+keine Aktivitäten, Zuständigkeiten oder Kontrollflüsse. Ausdrückliche Schrittfolgen und passende
+Katalogabläufe auf derselben Textstelle haben Vorrang. Die Prüffragen bleiben im gespeicherten Entwurf
+und im Architekturfragebogen an den Originaltext gebunden. Bei der Fortsetzung einer Modellanalyse
+zählen sie nicht als bereits erhaltene Modellantwort.
+
 ## Wiederholbare Prüfungen
 
 Im Projektstamm mit vorbereiteten lokalen Abhängigkeiten ausführen.

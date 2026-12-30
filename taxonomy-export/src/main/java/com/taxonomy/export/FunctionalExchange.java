@@ -27,7 +27,7 @@ public final class FunctionalExchange {
         this.editable = editable;
         this.metadata = Map.of("sourceSha256", design.sourceSha256(), "status", design.status().name(),
                 "steps", design.steps().size(), "transfers", design.transfers().size(), "gaps", design.gaps().size(),
-                "unassessedSources", design.unassessedSources().size(),
+                "reviewQuestions", design.reviewQuestions().size(), "unassessedSources", design.unassessedSources().size(),
                 "files", Map.of(GUIDE, StableIdentityHash.sha256(guide), EDITABLE, StableIdentityHash.sha256(editable)));
     }
 

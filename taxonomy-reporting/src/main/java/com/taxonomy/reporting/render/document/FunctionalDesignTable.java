@@ -78,6 +78,12 @@ public final class FunctionalDesignTable {
             row.put("reference", transfer.reference());
             write.accept(row);
         }
+        for (var review : design.reviewQuestions()) {
+            var row = row("functional_review_question", design, review.source());
+            row.put("reason", review.question());
+            row.put("proposal_origin", FunctionalDesign.Origin.PATTERN.name());
+            write.accept(row);
+        }
         for (var question : design.gaps()) {
             var row = row("functional_gap", design, null);
             row.put("reason", question);

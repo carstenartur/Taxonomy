@@ -52,7 +52,10 @@ final class FunctionalWorkflowBrief {
         if (transfers.isEmpty()) transfers.add(de ? "Keine gerichtete fachliche Übergabe zwischen Schritten aufgezeichnet."
                 : "No directed functional handoff between steps was recorded.");
 
-        var gaps = new ArrayList<>(design.gaps());
+        var gaps = new ArrayList<String>();
+        for (var review : design.reviewQuestions())
+            gaps.add(FunctionalDesignSections.reviewQuestion(review, de) + " · " + cite(review.source(), references));
+        gaps.addAll(design.gaps());
         for (var span : design.unassessedSources()) gaps.add((de ? "Quellstelle noch offen: " : "Passage awaiting assessment: ") + cite(span, references));
         if (gaps.isEmpty()) gaps.add(de ? "Der Fachentwurf enthält keine gesondert erfasste offene Frage."
                 : "The functional design records no separate open question.");

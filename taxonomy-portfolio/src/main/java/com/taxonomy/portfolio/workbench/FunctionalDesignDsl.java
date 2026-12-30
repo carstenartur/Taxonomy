@@ -41,6 +41,11 @@ final class FunctionalDesignDsl {
             provenance.put("x-clarification-span-" + (i + 1), clarification.source().start() + ":" + clarification.source().end());
             provenance.put("x-clarification-question-" + (i + 1), clarification.question());
         }
+        for (int i = 0; i < design.reviewQuestions().size(); i++) {
+            var review = design.reviewQuestions().get(i);
+            provenance.put("x-review-span-" + (i + 1), review.source().start() + ":" + review.source().end());
+            provenance.put("x-review-question-" + (i + 1), review.question());
+        }
         model.getRequirements().add(originalRequirement);
         var view = new ArchitectureView(prefix + "VIEW", title);
         view.setLayout("hierarchical");

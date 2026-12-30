@@ -29,6 +29,31 @@ class VisioFunctionalPagesTest {
     private static final DiagramModel EMPTY = new DiagramModel("No catalogue", List.of(), List.of(), LAYOUT);
 
     @Test
+    void reviewQuestionWithoutOtherGapsSurvivesNativeAndOfflineExchange() {
+        var source = SourceSpan.passages(ORIGINAL).getFirst();
+        var step = new FunctionalDesign.Step("S1", "", "Sender", "Send document", "Datei", "", "", "",
+                RequirementDuty.Kind.FUNCTION, source, new FunctionalDesign.Derivation(FunctionalDesign.Origin.PATTERN));
+        String question = "Who represents <A> & <B>?";
+        var design = new FunctionalDesign(StableIdentityHash.sha256(ORIGINAL), FunctionalDesign.Status.PARTIAL,
+                List.of(step), List.of(), List.of(), List.of(), List.of(),
+                List.of(new FunctionalDesign.Clarification(source, question)));
+        var metadata = new VisioExportMetadata(Map.of("taxonomy.requirementText", VisioProperty.text(ORIGINAL)),
+                Map.of(), Map.of(), List.of(), false, design, List.of());
+        var document = new VisioDiagramService().convert(EMPTY, metadata);
+        assertThat(document.getProperties().get("taxonomy.functionalSummary").value()).contains("Open items: 1");
+        assertThat(cards(document, "STEP").getFirst().getText()).contains("Workflow pattern");
+        assertThat(cards(document, "REVIEW_QUESTION")).singleElement().satisfies(card ->
+                assertThat(card.getProperties()).containsEntry("taxonomy.question", VisioProperty.text(question))
+                        .containsEntry("taxonomy.quote", VisioProperty.text(source.exactText()))
+                        .containsEntry("taxonomy.sourceStart", VisioProperty.number(source.start()))
+                        .containsEntry("taxonomy.sourceEnd", VisioProperty.number(source.end())));
+        var html = new FunctionalReviewHtml(false).render(FunctionalExchange.Target.VISIO, design, ORIGINAL,
+                null, "R1", "Shared file", "snapshot", false);
+        assertThat(html).contains("Who represents &lt;A&gt; &amp; &lt;B&gt;? · <a href=\"#Q1\">Source Q1</a>",
+                "Q1 [0, " + source.end() + ")").doesNotContain(question);
+    }
+
+    @Test
     void editableCardsLinkRecordedStepsAndKeepCatalogueIdentitySeparate() throws Exception {
         var graph = new DiagramModel("Fachentwurf 1", List.of(
                 new DiagramNode("A", "A", "UserApplication", .6, false, 0),

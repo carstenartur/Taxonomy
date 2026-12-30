@@ -136,7 +136,7 @@ final class GuidanceProjection {
                 new Edge(s.get("role"), s.get("responsibility"), s.get("activity")),
                 new Edge(s.get("activity"), s.get("order"), s.get("activity")));
         for (var step : design.steps()) {
-            if (step.kind() != RequirementDuty.Kind.FUNCTION || !blank(step.condition())) continue;
+            if (step.pattern() || step.kind() != RequirementDuty.Kind.FUNCTION || !blank(step.condition())) continue;
             types.put(step.id(), s.get("activity"));
             String origin = origin(step.derivation(), suggestions);
             if (!blank(step.actor())) {

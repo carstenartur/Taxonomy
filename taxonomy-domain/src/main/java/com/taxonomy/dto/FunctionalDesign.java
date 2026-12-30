@@ -13,7 +13,8 @@ import java.util.Objects;
 /** Proposed requirement-level behaviour. These statements neither select catalogue components nor verify deployment. */
 public record FunctionalDesign(String sourceSha256, Status status, List<Step> steps, List<Transfer> transfers,
                                List<String> gaps, List<SourceSpan> unassessedSources,
-                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Clarification> clarifications) {
+                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Clarification> clarifications,
+                               @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Clarification> reviewQuestions) {
     public enum Status { PROPOSED, PARTIAL }
 
     /** A validated question preserves unfinished human review without authorizing another unchanged model request. */
@@ -30,8 +31,13 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         this(sourceSha256, status, steps, transfers, gaps, unassessedSources, List.of());
     }
 
+    public FunctionalDesign(String sourceSha256, Status status, List<Step> steps, List<Transfer> transfers,
+            List<String> gaps, List<SourceSpan> unassessedSources, List<Clarification> clarifications) {
+        this(sourceSha256, status, steps, transfers, gaps, unassessedSources, clarifications, List.of());
+    }
+
     /** Null on historical rows where authorship cannot be established. */
-    public enum Origin { MODEL, DUTY, FRAGMENT, STATE_MATCH, EXPLICIT }
+    public enum Origin { MODEL, DUTY, FRAGMENT, STATE_MATCH, EXPLICIT, PATTERN }
 
     public record Derivation(Origin origin, @JsonInclude(JsonInclude.Include.NON_NULL) String fragment,
                              @JsonInclude(JsonInclude.Include.NON_NULL) String version) {
@@ -82,6 +88,10 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
             }
         }
 
+        public boolean pattern() {
+            return derivation != null && derivation.origin() == Origin.PATTERN;
+        }
+
         public boolean explicit() {
             return derivation != null && derivation.origin() == Origin.EXPLICIT;
         }
@@ -128,6 +138,8 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
         unassessedSources = List.copyOf(unassessedSources);
         // Historical snapshots have no per-passage evidence and must remain eligible for review.
         clarifications = clarifications == null ? List.of() : List.copyOf(clarifications);
+        // Local prompts must never count as a validated model reply on continuation.
+        reviewQuestions = reviewQuestions == null ? List.of() : List.copyOf(reviewQuestions);
         var byId = new HashMap<String, Step>();
         for (var step : steps) if (byId.put(step.id(), step) != null) throw new IllegalArgumentException("Duplicate step");
         for (var step : steps) {
@@ -182,6 +194,7 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
                 && steps.stream().allMatch(s -> s.source().matches(original)) && validSequence(original)
                 && transfers.stream().allMatch(t -> t.source().matches(original))
                 && unassessedSources.stream().allMatch(s -> s.matches(original))
+                && reviewQuestions.stream().allMatch(c -> c.source().matches(original))
                 && clarifications.stream().allMatch(c -> c.source().matches(original));
     }
 
@@ -194,6 +207,7 @@ public record FunctionalDesign(String sourceSha256, Status status, List<Step> st
     public boolean retains(FunctionalDesign previous) {
         return previous == null || sourceSha256.equals(previous.sourceSha256())
                 && steps.containsAll(previous.steps()) && transfers.containsAll(previous.transfers())
+                && reviewQuestions.containsAll(previous.reviewQuestions())
                 && clarifications.containsAll(previous.clarifications())
                 && (previous.steps().isEmpty() && previous.unassessedSources().isEmpty()
                     || previous.unassessedSources().containsAll(unassessedSources));

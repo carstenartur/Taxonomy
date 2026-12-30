@@ -74,6 +74,17 @@ class ArchitectureFragmentLibraryTest {
         return preview.architectureFragments().stream().filter(f -> family.equals(f.id())).findFirst().orElseThrow();
     }
 
+    @Test void previewCanSuggestAWorkflowWhenTheSelectedRootsOfferNoMatchingFragment() {
+        String text = "Two authorized members must exchange instant messages.";
+        admit(false, true);
+        assertThat(preview(text, false, ROOTS).functionalPreview()).isNull();
+        var design = preview(text, true, Set.of("CR")).functionalPreview();
+        assertThat(design.steps()).hasSize(4).allMatch(FunctionalDesign.Step::pattern);
+        assertThat(design.reviewQuestions()).singleElement()
+                .satisfies(q -> assertThat(q.source().matches(text)).isTrue());
+        assertThat(design.transfers()).isEmpty();
+    }
+
     @Test void reviewAndApprovalRequireAnAdmittedDocumentAndACompleteWorkflow() {
         String text = "Die Entscheidung ist zu dokumentieren. Die Sachbearbeitung muss den Antrag prüfen "
                 + "und die Leitung muss ihn anschließend freigeben.";

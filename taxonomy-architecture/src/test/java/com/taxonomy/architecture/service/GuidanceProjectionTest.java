@@ -207,4 +207,15 @@ class GuidanceProjectionTest {
         assertNull(ArchitectureGuidance.validated(view, design));
         assertEquals(47, GuidanceProjection.evaluate(PROFILE, "catalogue", view, design).findings().size());
     }
+
+    @Test void patternRolesDoNotBecomeObservedResponsibilitiesOrActivities() {
+        var spans = FunctionalDesign.passages(ORIGINAL, Locale.ENGLISH);
+        var step = new FunctionalDesign.Step("S1", "", "Reviewer", "Check file", "file", "", "", "",
+                RequirementDuty.Kind.FUNCTION, spans.getFirst(), new FunctionalDesign.Derivation(FunctionalDesign.Origin.PATTERN));
+        var design = new FunctionalDesign(StableIdentityHash.sha256(ORIGINAL), FunctionalDesign.Status.PARTIAL,
+                List.of(step), List.of(), List.of(), spans);
+        var guidance = GuidanceProjection.evaluate(PROFILE, "catalogue", input(), design);
+        assertFalse(guidance.traces().stream().anyMatch(t -> t.basis().equals("FUNCTIONAL_DESIGN")));
+        assertNotEquals("OBSERVED", guidance.findings().getLast().status());
+    }
 }
