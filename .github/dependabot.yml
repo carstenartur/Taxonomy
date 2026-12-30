@@ -6,9 +6,21 @@
 version: 2
 updates:
   - package-ecosystem: maven
-    directory: /
+    directories: ["/", "/plugins/taxonomy-leanix-plugin", "/plugins/taxonomy-alfabet-plugin"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
+    groups:
+      apache-http:
+        update-types: [minor, patch]
+        patterns: ["org.apache.httpcomponents.client5:*", "org.apache.httpcomponents.core5:*"]
+      maven-build-tools:
+        patterns: ["org.apache.maven.plugins:*", "org.codehaus.mojo:*", "org.jacoco:*"]
+        update-types: [minor, patch]
+      junit-family:
+        patterns: ["org.junit.*:*", "org.mockito:*", "org.assertj:*"]
+        update-types: [minor, patch]
     ignore:
       # jsPDF 4.2.1 uses fast-png 6.4.0, whose published POM requires Pako 2.x.
       - dependency-name: org.webjars.npm:pako
@@ -16,14 +28,26 @@ updates:
 
   - package-ecosystem: npm
     directory: /
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
+    groups:
+      npm-test-tools:
+        patterns: ["@playwright/*", "playwright", "@types/*", "eslint", "@eslint/*", "typescript"]
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     groups:
       codeql-action-family:
+        update-types: [minor, patch]
         patterns:
           - "github/codeql-action/*"
+      actions-maintenance:
+        patterns: ["*"]
+        update-types: [minor, patch]

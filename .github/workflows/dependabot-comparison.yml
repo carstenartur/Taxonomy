@@ -1,0 +1,69 @@
+name: Dependabot failure comparison
+
+on:
+  workflow_run:
+    workflows: ["CodeQL Source Analysis", "Security Scan", "Database Compatibility", "CI / CD"]
+    types: [completed]
+
+# Use existing CI results only. Never check out a PR or execute its artifacts.
+permissions:
+  actions: read
+  pull-requests: read
+
+jobs:
+  compare:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Compare failed jobs and steps with the exact base commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          exec >> "$GITHUB_STEP_SUMMARY"
+          api() { gh api "repos/$GITHUB_REPOSITORY/$1"; }
+          run=$(jq -c '.workflow_run' "$GITHUB_EVENT_PATH")
+          ref=$(jq -c '.head_sha as $head | [.pull_requests[] | select(.head.sha == $head)] |
+            if length == 1 then .[0] else empty end' <<< "$run")
+          if [[ -z "$ref" ]]; then
+            echo "No unique PR for this run. Comparison unavailable."
+            exit 0
+          fi
+          number=$(jq -r '.number' <<< "$ref")
+          pr=$(api "pulls/$number")
+          [[ $(jq -r '.user.login' <<< "$pr") == 'dependabot[bot]' ]] || exit 0
+          base=$(jq -r '.base.sha' <<< "$ref")
+          run_id=$(jq -r '.id' <<< "$run")
+          echo "PR #$number · [failed run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id) · base $base"
+          if ! jq -e --argjson ref "$ref" '.head.sha == $ref.head.sha and .base.sha == $ref.base.sha' <<< "$pr" >/dev/null; then
+            echo "The PR or its base has moved. Results apply only to the recorded revisions."
+          fi
+          match=$(api "actions/runs?head_sha=$base&event=push&per_page=100" |
+            jq -c --argjson run "$run" --argjson ref "$ref" '
+              [.workflow_runs[] | select(.workflow_id == $run.workflow_id and
+                .head_sha == $ref.base.sha and .head_branch == $ref.base.ref)][0]')
+          result=$(jq -r '.conclusion' <<< "$match")
+          if [[ "$result" != failure && "$result" != success ]]; then
+            echo "No conclusive run of this workflow on the exact base. Cause undetermined."
+            exit 0
+          fi
+          base_id=$(jq -r '.id' <<< "$match")
+          echo "[Base run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$base_id) finished with **$result**."
+          failed() {
+            api "actions/runs/$1/jobs?per_page=100" | jq -c '
+              if .total_count > (.jobs | length) then null
+              else [.jobs[] | select(.conclusion == "failure") | .name as $job |
+                .steps[]? | select(.conclusion == "failure") | [$job, .name]] | unique end'
+          }
+          current=$(failed "$run_id")
+          previous=$(failed "$base_id")
+          jq -nr --argjson current "$current" --argjson previous "$previous" '
+            if ($current | length) == 0 or $previous == null then "No complete step comparison available."
+            else ($current - $previous | length) as $new |
+              "Same failed job and step on both revisions: \(($current | length) - $new). Failed steps seen only on the PR: \($new). Compare logs before attributing a cause. All original checks remain binding." end'

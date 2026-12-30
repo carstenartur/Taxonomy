@@ -295,6 +295,22 @@ another active checkout. Caller-supplied relative `TAXONOMY_QA_OUTPUT` or
 `TAXONOMY_DOC_SCREENSHOTS` paths in npm commands now resolve from the root; use an
 absolute output path when the destination must be independent of invocation.
 
+### Updating Spring Boot and HttpClient
+
+Run `bash .github/scripts/taxonomy-tooling.sh sync-dependency-pins` from the
+repository root to check the standalone POMs before pushing an update. This
+command runs with Java 25 and needs no Maven downloads. Exit code 1 indicates
+drift or an invalid input. Review the reported versions before running the
+same command with `--write`, then check `git diff` and rerun the check.
+
+The root Spring Boot parent determines the BOM in
+`.github/ui-verification-pom.xml`. For HttpClient, edit the
+`ci-dependency-seed` profile in `taxonomy-tooling/pom.xml` first. The command
+copies that version to the independent Alfabet and LeanIX plugins. Also check
+the selected HttpClient parent POM for its HttpCore version and adjust
+`httpcore5.version` in the seed profile when needed. The sync command leaves
+transitive versions and the host application's dependency management intact.
+
 ### GitHub UI system package cache
 
 The single `requiresWebKit: true` shard restores or prepares its WebKit system
