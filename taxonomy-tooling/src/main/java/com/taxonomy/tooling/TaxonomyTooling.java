@@ -76,6 +76,8 @@ public final class TaxonomyTooling {
                     commandArguments, workingDirectory, output, error);
             case "resolve-release-parameters" -> resolveReleaseParameters(
                     commandArguments, environment, workingDirectory, error);
+            case "sync-dependency-pins" -> DependencyPins.run(
+                    commandArguments, workingDirectory, output, error);
             case "check-version-state" -> checkVersionState(
                     commandArguments, workingDirectory, output, error);
             case "check-release-plan" -> checkReleasePlan(
