@@ -1,0 +1,86 @@
+{
+  "PHASES": {
+    "de": {
+      "terms": ["Auslöseentscheidung", "Aktivierungsentscheidung", "Freigabe", "Aktivierung", "Übergabe", "Übernahme", "Umschaltung", "Betrieb", "Abnahme", "Rückkehr in den Normalbetrieb", "Rückkehr zum Normalbetrieb", "Rückkehr zum Regelbetrieb", "Deaktivierung", "Abschluss"],
+      "role": "Prozessmodellierung",
+      "action": "Schritt im Modell abbilden",
+      "question": "Wer verantwortet die einzelnen Schritte und welche Freigaben und Übergänge sind vorgesehen?"
+    },
+    "en": {
+      "terms": ["decision to activate", "activation decision", "approval", "activation", "handover", "takeover", "switchover", "operation", "acceptance", "return to normal operations", "return to normal operation", "deactivation", "closure"],
+      "role": "Process designer",
+      "action": "Represent step in the model",
+      "question": "Who owns each step and which approvals and transitions are intended?"
+    }
+  },
+  "DEPENDENCIES": {
+    "de": {
+      "terms": ["Anwendungen", "Dienste", "Identitätsdienste", "Datenhaltung", "Datenbanken", "Speicher", "Netze", "Netzwerke", "Namensauflösung", "Zeitdienste", "Zeit- und Vertrauensdienste", "Vertrauensdienste", "Startvoraussetzungen", "Schnittstellen", "Zertifikate", "Stromversorgung", "Schlüsselverwaltung"],
+      "role": "Architekturplanung",
+      "action": "Abhängigkeit dokumentieren",
+      "question": "Wer prüft je Funktion, welche Abhängigkeiten bestehen und wie sich deren Ausfall auswirkt?"
+    },
+    "en": {
+      "terms": ["applications", "services", "identity services", "data storage", "databases", "storage", "networks", "name resolution", "time services", "trust services", "startup prerequisites", "interfaces", "certificates", "power supply", "key management"],
+      "role": "Architecture designer",
+      "action": "Document dependency",
+      "question": "Who checks which dependencies each function has and how their loss affects it?"
+    }
+  },
+  "BASELINE": {
+    "de": {
+      "terms": ["Release", "Version", "Konfiguration", "Artefakte", "Werkzeuge", "Prüfwerkzeuge", "Prüfsumme", "Prüfsummen", "Datenstand", "Testdaten", "Bibliotheken", "Images", "Pakete", "Build", "Abhängigkeiten"],
+      "role": "Prüfvorbereitung",
+      "action": "Stand für den Nachweis identifizieren",
+      "question": "Wer hält die verwendeten Stände fest und womit lässt sich ihre Identität später prüfen?"
+    },
+    "en": {
+      "terms": ["release", "version", "configuration", "artifacts", "artefacts", "tools", "test tools", "checksum", "checksums", "snapshot", "test data", "libraries", "images", "packages", "build", "dependencies"],
+      "role": "Test coordinator",
+      "action": "Identify the version for the record",
+      "question": "Who records the versions in use and how can their identities be verified later?"
+    }
+  },
+  "PERSISTENCE": {
+    "de": {
+      "terms": ["Testnachricht", "Nachricht", "Nachrichten", "Dokument", "Dokumente", "Dokumentänderung", "Änderung", "Änderungen", "Dateien", "Daten", "Datensätze", "Einträge", "Einstellungen", "Zuordnungen", "Berechtigungen", "Transaktionen", "Aufträge"],
+      "role": "Bestandsprüfung",
+      "action": "Erhalt des Datenstands prüfen",
+      "question": "Wer vergleicht den bestätigten Ausgangsstand mit dem verfügbaren Stand nach dem Neustart?"
+    },
+    "en": {
+      "terms": ["test message", "message", "messages", "document", "documents", "document change", "change", "changes", "files", "data", "records", "entries", "settings", "mappings", "permissions", "transactions", "orders"],
+      "role": "Data verifier",
+      "action": "Check retention of the data",
+      "question": "Who compares the confirmed initial state with the state available after the restart?"
+    }
+  },
+  "RESTORE": {
+    "de": {
+      "terms": ["Dateien", "Inhaltsdateien", "Daten", "Datenbanken", "Metadaten", "Dokumente", "Konten", "Rollen", "Gruppen", "Rechte", "Zugriffsrechte", "Zuordnungen", "Berechtigungen", "Konfiguration", "Einstellungen", "Protokolle", "Schlüssel", "Zertifikate"],
+      "role": "Wiederherstellung",
+      "action": "Bestand wiederherstellen",
+      "question": "Wer prüft gemeinsam, ob alle genannten Bestandteile zum selben Wiederherstellungsstand gehören?"
+    },
+    "en": {
+      "terms": ["files", "content files", "data", "databases", "metadata", "documents", "accounts", "roles", "groups", "rights", "access rights", "mappings", "permissions", "configuration", "settings", "logs", "keys", "certificates"],
+      "role": "Recovery operator",
+      "action": "Restore item",
+      "question": "Who verifies that all restored items belong to the same recovery point?"
+    }
+  },
+  "MIGRATION": {
+    "de": {
+      "terms": ["Export", "Import", "Übertragung", "Konvertierung", "Datenabgleich", "Anpassungen", "Verluste", "Datenverluste", "Abweichungen", "Nacharbeiten", "Kosten", "Ausfallzeiten"],
+      "role": "Migrationsplanung",
+      "action": "Im Migrationsbericht beschreiben",
+      "question": "Wer prüft die Migration getrennt vom Wiederanlauf und wie werden Abweichungen zwischen Quelle und Ziel belegt?"
+    },
+    "en": {
+      "terms": ["export", "import", "transfer", "conversion", "data comparison", "adjustments", "losses", "data loss", "discrepancies", "rework", "costs", "downtime"],
+      "role": "Migration planner",
+      "action": "Describe in the migration report",
+      "question": "Who assesses migration separately from recovery and how are differences between source and target documented?"
+    }
+  }
+}

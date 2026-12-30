@@ -149,6 +149,8 @@ final class DecisionReaderBrief {
             architecture.relations().forEach(relation -> relations.add(relation.sourceId() + " → "
                     + relation.type() + " → " + relation.targetId() + proposals.getOrDefault(relation.id(), "")));
             addGroup(result, de ? "Gerichtete Beziehungen" : "Directed relationships", relations, de);
+            for (var section : com.taxonomy.export.GuidanceSections.from(architecture.evidence().guidance(), de, true))
+                result.add(new ParagraphGroup(section.title(), section.lines()));
         }
         var modelFailures = new LinkedHashSet<String>();
         questions.removeIf(question -> {
@@ -199,7 +201,7 @@ final class DecisionReaderBrief {
                 ? (de ? "Teilentwurf" : "Partial design") : (de ? "Entwurf zur Prüfung" : "Proposed design");
         lines.add(status + (de ? " · Fachschritte: " : " · Functional steps: ") + design.steps().size()
                 + (de ? " · Fachliche Übergaben: " : " · Functional handoffs: ") + design.transfers().size()
-                + (de ? " · Offene Punkte: " : " · Outstanding issues: ") + (design.gaps().size() + design.unassessedSources().size()));
+                + (de ? " · Offene Punkte: " : " · Outstanding issues: ") + FunctionalDesignSections.openIssueCount(design));
         var roles = new LinkedHashMap<String, String>();
         for (var step : design.steps()) roles.put(step.id(), step.role().isBlank() ? step.actor() : step.role());
         var examples = new LinkedHashMap<SourceSpan, FunctionalDesign.Transfer>();
@@ -213,7 +215,10 @@ final class DecisionReaderBrief {
         }
         int remaining = design.transfers().size() - Math.min(5, examples.size());
         if (remaining > 0) lines.add((de ? "Weitere Übergaben im Vollbericht: " : "Further handoffs in the full report: ") + remaining);
-        var issues = new ArrayList<>(design.gaps());
+        var issues = new ArrayList<String>();
+        for (var review : design.reviewQuestions()) issues.add(FunctionalDesignSections.reviewQuestion(review, de)
+                + (de ? " · Quelle [" : " · Source [") + review.source().start() + ", " + review.source().end() + ")");
+        issues.addAll(design.gaps());
         for (var source : design.unassessedSources()) issues.add((de ? "Ungeprüfte Quellstelle" : "Unassessed source")
                 + " [" + source.start() + ", " + source.end() + ")");
         var workflow = new FunctionalDesignSections.Section(de ? "Fachlicher Ablauf" : "Functional workflow", lines);

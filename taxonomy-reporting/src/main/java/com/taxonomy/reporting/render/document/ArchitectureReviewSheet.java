@@ -55,7 +55,8 @@ final class ArchitectureReviewSheet {
     void record(Row row, Map<String, Integer> fields, List<String> cells) {
         String kind = cells.get(fields.get("row_kind"));
         String field = switch (kind) {
-            case "functional_step", "functional_transfer", "functional_unassessed_source", "source_requirement", "duty" -> "source_quote";
+            case "functional_step", "functional_transfer", "functional_review_question",
+                    "functional_unassessed_source", "source_requirement", "duty" -> "source_quote";
             case "functional_gap" -> "reason";
             case "architecture_element", "architecture_relation" -> "id";
             default -> null;
@@ -88,6 +89,9 @@ final class ArchitectureReviewSheet {
         if (!reportRoots.isBlank()) entry(null, de ? "Berichtsauswahl" : "Report selection", reportRoots,
                 de ? "Die Auswahl begrenzt die Katalogelemente. Der Fachentwurf gilt für die gesamte Anforderung."
                         : "The selection limits catalogue elements. The design covers the entire requirement.", "");
+        for (var review : design.reviewQuestions())
+            entry("functional_review_question", de ? "Prüffrage zum Ablaufmuster" : "Workflow pattern review",
+                    review.question(), review.source().exactText(), cite(review.source()));
         for (String gap : design.gaps())
             entry("functional_gap", de ? "Offene Frage" : "Open question", gap, "", de ? "Fachentwurf" : "Functional design");
         for (var span : design.unassessedSources())
@@ -163,7 +167,8 @@ final class ArchitectureReviewSheet {
     private void entry(String kind, String category, String subject, String details, String reference) {
         String target = kind == null ? null : addresses.get(kind).removeFirst();
         var fill = next == 0 ? HEADING
-                : "functional_gap".equals(kind) || "functional_unassessed_source".equals(kind) ? "FFF4D8"
+                : "functional_gap".equals(kind) || "functional_review_question".equals(kind)
+                        || "functional_unassessed_source".equals(kind) ? "FFF4D8"
                 : next % 2 == 0 ? "EDF5F9" : "FFFFFF";
         var palette = styles.computeIfAbsent(fill, this::palette);
         String[] parts = {category, Objects.toString(subject, ""), details, reference};

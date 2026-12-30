@@ -55,7 +55,7 @@ final class FragmentWorkflow {
     private static final Pattern NOUN_SCOPE = words("and|or|in|on|to|from|at|for|with|without|of|before|after");
     private static final Pattern DOCUMENTATION = words("dokumentieren|aufzeichnen|beschreiben|enthalten|"
             + "record|document|describe|contain|include");
-    private static final Pattern WITHOUT = Pattern.compile("(?iuU)\\b(?:ohne|without)\\b");
+    static final Pattern WITHOUT = Pattern.compile("(?iuU)\\b(?:ohne|without)\\b");
     private final boolean de;
     private final List<Step> steps = new ArrayList<>();
     private final List<Transfer> transfers = new ArrayList<>();
@@ -82,10 +82,25 @@ final class FragmentWorkflow {
 
     private String t(String german, String english) { return de ? german : english; }
 
+    static boolean eligible(String text) {
+        return text.length() <= 800 && !text.contains("?") && !text.contains("„") && !text.contains("\"")
+                && !text.contains("“") && !text.contains("”") && !text.contains("«");
+    }
+
+    static boolean required(String text) {
+        return REQUIRE.matcher(text).find() && !UNCERTAIN.matcher(text).find() && !ALTERNATIVE.matcher(text).find();
+    }
+
+    static String sharedDocument(String text) {
+        var read = READ.matcher(text);
+        var save = SAVE.matcher(text);
+        return read.find() && save.find(read.end()) && coordinatedChange(text, read.start(), read.end(), save.start(), save.end())
+                ? literal(DOCUMENT, text) : "";
+    }
+
     private void apply(ArchitectureFragmentMatch match, Rule rule, SourceSpan passage) {
         var text = passage.exactText();
-        if (text.length() > 800 || text.contains("?") || text.contains("„") || text.contains("\"")
-                || text.contains("“") || text.contains("”") || text.contains("«")) return;
+        if (!eligible(text)) return;
         var origin = new Derivation(Origin.FRAGMENT, match.id(), match.version());
         String role = rule.role();
         if (rule.template() == Template.REVIEW_AND_APPROVE) {
@@ -95,6 +110,11 @@ final class FragmentWorkflow {
         if (rule.template() == Template.RECOVERY) {
             if (direct(match, passage, role)
                     && (REQUIRE.matcher(text).find() || explicitWorkflow(match, passage))) {
+                var phases = ReviewList.PHASES.match(text, de);
+                if (phases != null) {
+                    for (var action : phases.actions()) steps.add(action.step(id(), passage, origin));
+                    return;
+                }
                 if (UNCERTAIN.matcher(text).find()) {
                     review(passage, t("Welche Handlungen sind in dieser Wiederanlaufklausel erlaubt, ausgeschlossen oder noch bedingt?",
                             "Which actions in this recovery clause are permitted, excluded or still conditional?"));

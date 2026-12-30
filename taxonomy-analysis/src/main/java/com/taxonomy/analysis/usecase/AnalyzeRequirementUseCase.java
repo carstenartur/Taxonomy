@@ -7,6 +7,7 @@ import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
 import com.taxonomy.analysis.service.AnalysisRelationGenerator;
 import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmService;
+import com.taxonomy.architecture.service.ArchitectureGuidanceService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
 import com.taxonomy.architecture.service.AnalysisCopilotService;
 import com.taxonomy.dto.AnalysisClarification;
@@ -63,6 +64,9 @@ public class AnalyzeRequirementUseCase {
     @Autowired
     private FunctionalDesignAnalysis functionalDesign;
 
+    @Autowired
+    private ArchitectureGuidanceService guidance;
+
     private final LlmService llmService;
     private final AiPromptBudgetPolicy promptBudgetPolicy;
     private final RequirementArchitectureViewService architectureViewService;
@@ -102,7 +106,10 @@ public class AnalyzeRequirementUseCase {
     /** Finish a locally scored project snapshot from retained evidence after the worker rechecks ownership. */
     public void completeProjectDesign(AnalyzeRequirementCommand command, AnalysisResult result) {
         if (functionalDesign != null && command.provenance() != null && !"ERROR".equals(result.getStatus())) {
+            var previous = result.getFunctionalDesign();
             functionalDesign.retain(command, result);
+            if (guidance != null && result.getArchitectureView() != null && result.getArchitectureView().getGuidance() != null)
+                guidance.finishGuidance(result, previous);
         }
     }
 
@@ -282,6 +289,7 @@ public class AnalyzeRequirementUseCase {
                     && !"ERROR".equals(result.getStatus())) {
                 functionalDesign.retain(command, result);
             }
+            if (guidance != null && command.includeArchitectureView()) guidance.captureGuidance(result, null);
             return analysisResult(command, target, result);
         } finally {
             if (operation != null) operation.close();

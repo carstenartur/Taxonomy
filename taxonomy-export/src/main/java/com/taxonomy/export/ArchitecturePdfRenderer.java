@@ -70,7 +70,19 @@ public final class ArchitecturePdfRenderer {
             String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, Instant snapshotCreatedAt,
             String snapshotCreatedBy, String exportedBy, boolean recordedReplay, String analysisLanguage,
             Map<String, List<RelationSearchModel.Contribution>> contributions, RequirementEvidenceRegister requirementEvidence,
-            com.taxonomy.dto.FunctionalDesign functionalDesign, FunctionalDesignSections.Profile profile, String graphSha256) {
+            com.taxonomy.dto.FunctionalDesign functionalDesign, FunctionalDesignSections.Profile profile, String graphSha256,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            com.taxonomy.dto.ArchitectureGuidance guidance) {
+        public DocumentSource(String projectTitle, String requirementTitle, Integer requirementVersion,
+                String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, Instant snapshotCreatedAt,
+                String snapshotCreatedBy, String exportedBy, boolean recordedReplay, String analysisLanguage,
+                Map<String, List<RelationSearchModel.Contribution>> contributions, RequirementEvidenceRegister requirementEvidence,
+                com.taxonomy.dto.FunctionalDesign functionalDesign, FunctionalDesignSections.Profile profile, String graphSha256) {
+            this(projectTitle, requirementTitle, requirementVersion, requirementVersionCreatedBy, requirementVersionCreatedAt,
+                    snapshotCreatedAt, snapshotCreatedBy, exportedBy, recordedReplay, analysisLanguage, contributions,
+                    requirementEvidence, functionalDesign, profile, graphSha256, null);
+        }
+
         public DocumentSource(String projectTitle, String requirementTitle, Integer requirementVersion,
                 String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, Instant snapshotCreatedAt,
                 String snapshotCreatedBy, String exportedBy, boolean recordedReplay, String analysisLanguage,
@@ -99,7 +111,14 @@ public final class ArchitecturePdfRenderer {
         public DocumentSource withFunctionalDesign(com.taxonomy.dto.FunctionalDesign value) {
             return new DocumentSource(projectTitle, requirementTitle, requirementVersion, requirementVersionCreatedBy,
                     requirementVersionCreatedAt, snapshotCreatedAt, snapshotCreatedBy, exportedBy, recordedReplay,
-                    analysisLanguage, contributions, requirementEvidence, value, profile, graphSha256);
+                    analysisLanguage, contributions, requirementEvidence, value, profile, graphSha256,
+                    Objects.equals(value, functionalDesign) ? guidance : null);
+        }
+
+        public DocumentSource withGuidance(com.taxonomy.dto.ArchitectureGuidance saved) {
+            return new DocumentSource(projectTitle, requirementTitle, requirementVersion, requirementVersionCreatedBy,
+                    requirementVersionCreatedAt, snapshotCreatedAt, snapshotCreatedBy, exportedBy, recordedReplay,
+                    analysisLanguage, contributions, requirementEvidence, functionalDesign, profile, graphSha256, saved);
         }
 
         public static RequirementEvidenceRegister select(RequirementEvidenceRegister register, String original, Set<String> nodes) {
@@ -281,7 +300,7 @@ public final class ArchitecturePdfRenderer {
         var input = new PdfArchitectureReport.Source(null, origin, requirement, source.status(), source.provider(),
                 null, source.branch(), source.commit(), notices, DocumentSource.analysis(null, source.relationSearch(),
                         source.requirementEvidence(), requirement, scene.nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet()))
-                        .withFunctionalDesign(source.functionalDesign()));
+                        .withFunctionalDesign(source.functionalDesign()).withGuidance(source.guidanceFor(requirement, scene)));
         var displayed = language.german() && !source.germanTitles().isEmpty()
                 ? new DiagramScene(scene.title(), scene.width(), scene.height(), scene.direction(), scene.nodes().stream()
                 .map(n -> source.germanTitles().containsKey(n.id()) ? n.withLabel(source.germanTitles().get(n.id())) : n).toList(), scene.edges())

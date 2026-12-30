@@ -20,7 +20,20 @@ public record AnalysisDiagramSource(String provider, String status, String branc
                                     RequirementEvidenceRegister requirementEvidence,
                                     @com.fasterxml.jackson.annotation.JsonIgnore Map<String, OrganizationFragmentUse> fragmentPreferences,
                                     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                                    com.taxonomy.dto.FunctionalDesign functionalDesign) {
+                                    com.taxonomy.dto.FunctionalDesign functionalDesign,
+                                    @com.fasterxml.jackson.annotation.JsonIgnore GuidanceSections.Binding guidanceBinding) {
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
+                                 Map<String, String> germanTitles, RelationSearchReport relationSearch,
+                                 RequirementEvidenceRegister requirementEvidence, Map<String, OrganizationFragmentUse> fragmentPreferences,
+                                 com.taxonomy.dto.FunctionalDesign functionalDesign) {
+        this(provider, status, branch, commit, coverage, germanTitles, relationSearch, requirementEvidence,
+                fragmentPreferences, functionalDesign, null);
+    }
+
+    public com.taxonomy.dto.ArchitectureGuidance guidanceFor(String text, com.taxonomy.diagram.DiagramScene scene) {
+        return guidanceBinding == null ? null : guidanceBinding.select(text, scene);
+    }
+
     public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
                                  Map<String, String> germanTitles, RelationSearchReport relationSearch,
                                  RequirementEvidenceRegister requirementEvidence, Map<String, OrganizationFragmentUse> fragmentPreferences) {
@@ -77,7 +90,8 @@ public record AnalysisDiagramSource(String provider, String status, String branc
         var search = result.getRelationSearchReport();
         if (search == null && architecture != null) search = architecture.getRelationSearchReport();
         return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage, titles, search, result.getRequirementEvidence(),
-                model == null ? Map.of() : model.fragmentPreferences(), result.getFunctionalDesign());
+                model == null ? Map.of() : model.fragmentPreferences(), result.getFunctionalDesign(),
+                GuidanceSections.Binding.capture(architecture, result.getFunctionalDesign()));
     }
 
     /** Human-readable extent of the actual drawing and its source assessment. */

@@ -53,6 +53,7 @@ public final class CataloguePreviewIndex {
     private final Map<String, RootCatalogueSnapshot.Node> nodes = new HashMap<>();
     private final Set<String> navigationOnly;
     private final CatalogueSearchContext context;
+    private final ArchitectureSearchTerms guidance;
     private final Map<String, String> scopeNotes = new HashMap<>();
     private final LanguageIndex english = new LanguageIndex();
     private final LanguageIndex german = new LanguageIndex();
@@ -117,7 +118,9 @@ public final class CataloguePreviewIndex {
         if (snapshots.isEmpty()) throw new IllegalArgumentException("Catalogue snapshots are required");
         roots = snapshots.stream().map(RootCatalogueSnapshot::rootCode).collect(Collectors.toUnmodifiableSet());
         new FrozenCatalogueView(snapshots.getFirst().source(), roots, snapshots);
-        context = new CatalogueSearchContext(useSearchVocabulary ? snapshots : List.of());
+        var vocabularySources = useSearchVocabulary ? snapshots : List.<RootCatalogueSnapshot>of();
+        context = new CatalogueSearchContext(vocabularySources);
+        guidance = ArchitectureSearchTerms.bind(vocabularySources);
         try (var en = new PreviewEnglishAnalyzer(); var de = new GermanAnalyzer()) {
             for (var snapshot : snapshots) {
                 for (var node : snapshot.nodes()) {
@@ -145,6 +148,7 @@ public final class CataloguePreviewIndex {
                 }
             }
         }
+        guidance.includeReferences(scopeNotes);
         navigationOnly = navigationOnly(nodes);
         english.indexTopics(nodes);
         german.indexTopics(nodes);
@@ -210,6 +214,7 @@ public final class CataloguePreviewIndex {
             }
             english.score(terms.english(), qualifying, false, true, terms.context().supported());
             german.score(terms.german(), qualifying, true, true, terms.context().supported());
+            mergeGuidance(terms, qualifying);
             qualifying.keySet().removeAll(terms.context().excluded());
         }
 
@@ -259,6 +264,7 @@ public final class CataloguePreviewIndex {
         var scores = new HashMap<String, Double>();
         english.score(terms.english(), scores, false, false, terms.context().supported());
         german.score(terms.german(), scores, true, false, terms.context().supported());
+        mergeGuidance(terms, scores);
         return scores;
     }
 
@@ -375,12 +381,18 @@ public final class CataloguePreviewIndex {
         }
     }
 
-    private record QueryTerms(Set<String> english, Set<String> german, CatalogueSearchContext.Evidence context) {}
+    private record QueryTerms(Set<String> english, Set<String> german, CatalogueSearchContext.Evidence context,
+                              Map<String, Double> guidance) {}
+
+    // Keep these out of the evidence and IDF indexes. Overlapping aliases never stack.
+    private static void mergeGuidance(QueryTerms terms, Map<String, Double> scores) {
+        terms.guidance().forEach((code, score) -> scores.merge(code, score, Math::max));
+    }
 
     private QueryTerms queryTerms(String text) {
         try (var en = new PreviewEnglishAnalyzer(); var de = new GermanAnalyzer()) {
             return new QueryTerms(LanguageIndex.terms(en, text).keySet(), LanguageIndex.terms(de, text).keySet(),
-                    context.match(text));
+                    context.match(text), guidance.matches(text));
         }
     }
 

@@ -1,0 +1,19 @@
+{
+  "profile": "naf41",
+  "edition": "2026.03",
+  "publications": 4,
+  "locked": 2,
+  "processes": 13,
+  "counts": {
+    "context": 4,
+    "ambiguous": 1,
+    "supported": 4,
+    "mismatch": 2,
+    "conflict": 2
+  },
+  "terms": 32,
+  "relationships": 11,
+  "levels": {
+    "derived": 11
+  }
+}

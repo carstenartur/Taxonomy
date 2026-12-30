@@ -97,6 +97,26 @@ class FunctionalArchitectureExportTest {
     }
 
     @Test
+    void bothProfilesLinkPatternQuestionsToTheirOriginalPassageAndOmitStaleOnes() {
+        var span = SourceSpan.passages(ORIGINAL).getLast();
+        var steps = java.util.stream.IntStream.rangeClosed(1, 8).mapToObj(i ->
+                new FunctionalDesign.Step("S" + i, "", "Prüfstelle", "Prüfschritt " + i, "Beleg",
+                        "", "", "", RequirementDuty.Kind.FUNCTION, span,
+                        new FunctionalDesign.Derivation(FunctionalDesign.Origin.PATTERN))).toList();
+        String question = "Wer darf den Beleg prüfen?";
+        var design = new FunctionalDesign(StableIdentityHash.sha256(ORIGINAL), FunctionalDesign.Status.PARTIAL,
+                steps, List.of(), List.of(), List.of(span), List.of(),
+                List.of(new FunctionalDesign.Clarification(span, question)));
+        for (var profile : FunctionalDesignSections.Profile.values()) {
+            var sections = FunctionalDesignSections.from(design, ORIGINAL, null, true, profile);
+            assertThat(sections.toString()).contains("Prüffrage zum Ablaufmuster", question,
+                    "Q1 [" + span.start() + ", " + span.end() + ")");
+            assertThat(FunctionalDesignSections.from(design, ORIGINAL + " Neu.", null, true, profile).toString())
+                    .doesNotContain(question);
+        }
+    }
+
+    @Test
     void largerBriefPrioritisesSavedHandoffsAndReviewsAndIndexesEveryStep() {
         var base = example().functionalDesign();
         var steps = new java.util.ArrayList<>(base.steps());

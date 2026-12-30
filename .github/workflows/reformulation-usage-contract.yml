@@ -71,6 +71,10 @@ jobs:
           set +e
           ./mvnw -B -ntp -pl taxonomy-tooling,taxonomy-app -am test -Preformulation-usage-tests > usage-persistence-tests.log 2>&1
           result=$?
+          if [ "$result" -ne 0 ]; then
+            # The generated dependency baseline can fill the entire tail of the Maven log.
+            grep -E '^(- (NEW|GREW|IMPROVED) |\[ERROR\] .*Test[. ])' usage-persistence-tests.log | head -n 60
+          fi
           tail -n 100 usage-persistence-tests.log
           exit "$result"
       - name: Require persistence suites and positive test counts

@@ -72,6 +72,20 @@ class FunctionalReuseTest {
                 List.of(fragment(text,"PROTECTED_COLLABORATION","documents")))).isNull();
     }
 
+    @Test void preserveExplicitOrderWhenTheSamePassageHasAFragmentDecomposition() {
+        String text = "Authorized users must exchange messages in the same chat.";
+        var f = fragment(text,"PROTECTED_COLLABORATION","messaging");
+        var preview = FunctionalDesignAnalysis.preview(text + "\nThen: Team B must archive the record.",
+                AnalysisLanguage.ENGLISH,List.of(f));
+        var literal = preview.steps().stream().filter(step -> step.explicit()).toList();
+        assertThat(literal).extracting(Step::action).containsExactly("exchange messages in the same chat", "archive the record");
+        assertThat(literal.getLast().follows()).isEqualTo(literal.getFirst().id());
+        assertThat(preview.transfers()).singleElement().satisfies(t -> {
+            assertThat(t.object()).isEqualTo("messages");
+            assertThat(literal).extracting(Step::id).doesNotContain(t.fromStep(), t.toStep());
+        });
+    }
+
     @Test void packetPreservesConditionsButDoesNotDiscloseOrganizationNamesOrAssertTechnicalEdges() {
         String text = "Authorized users must exchange messages in the same chat.";
         var f = fragment(text,"PROTECTED_COLLABORATION","messaging");
@@ -227,6 +241,7 @@ class FunctionalReuseTest {
                 List.of(fragment(text, "PROTECTED_COLLABORATION", "documents")));
         assertThat(design).isNotNull();
         assertThat(design.steps()).hasSize(2).allMatch(step -> step.derivation().origin() == Origin.FRAGMENT);
+        assertThat(design.reviewQuestions()).singleElement().satisfies(q -> assertThat(q.source().exactText()).isEqualTo(text));
         assertThat(design.steps()).extracting(Step::action).containsExactly(
                 language.equals("de") ? "Dokumentstand lesen" : "Read document version",
                 language.equals("de") ? "Änderung speichern" : "Save change");

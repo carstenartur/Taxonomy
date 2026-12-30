@@ -117,10 +117,13 @@ public final class DecisionReportPresentation {
     /** Full architecture detail, without duplicating the decision report's own evidence register. */
     static List<FunctionalDesignSections.Section> functionalDetails(DecisionRationaleReport report, boolean german) {
         var architecture = report.architecture();
-        if (architecture == null || !report.scope().options().includes(DecisionReportOptions.Section.ARCHITECTURE)
-                || architecture.functionalDesign() == null || !architecture.functionalDesign().matches(report.requirement()))
+        if (architecture == null || !report.scope().options().includes(DecisionReportOptions.Section.ARCHITECTURE))
             return List.of();
-        return FunctionalDesignSections.from(architecture.functionalDesign(), report.requirement(), null, german);
+        var sections = new ArrayList<FunctionalDesignSections.Section>();
+        if (architecture.functionalDesign() != null && architecture.functionalDesign().matches(report.requirement()))
+            sections.addAll(FunctionalDesignSections.from(architecture.functionalDesign(), report.requirement(), null, german));
+        sections.addAll(com.taxonomy.export.GuidanceSections.from(architecture.evidence().guidance(), german, false));
+        return List.copyOf(sections);
     }
 
     static List<String> sourceDetails(DecisionRationaleReport report) {

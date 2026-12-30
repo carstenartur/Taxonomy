@@ -24,11 +24,21 @@ public final class FunctionalDesignSections {
     static String origin(FunctionalDesign.Derivation derivation, boolean de) {
         if (derivation == null) return "";
         return switch (derivation.origin()) {
+            case EXPLICIT -> de ? "Ausdrückliche Schrittfolge im Text" : "Explicit sequence in the text";
+            case PATTERN -> de ? "Ablaufmuster" : "Workflow pattern";
             case MODEL -> de ? "Sprachmodell" : "Language model";
             case DUTY -> de ? "Ermittelte Anforderung" : "Identified requirement";
             case STATE_MATCH -> de ? "Taxonomy · eindeutiger Zustandsabgleich" : "Taxonomy · unique state match";
             case FRAGMENT -> (de ? "Baustein " : "Building block ") + derivation.key();
         };
+    }
+
+    public static int openIssueCount(FunctionalDesign design) {
+        return design.reviewQuestions().size() + design.gaps().size() + design.unassessedSources().size();
+    }
+
+    public static String reviewQuestion(FunctionalDesign.Clarification review, boolean de) {
+        return (de ? "Prüffrage zum Ablaufmuster · " : "Workflow pattern review · ") + review.question();
     }
 
     public static List<Section> from(FunctionalDesign design, String original, RequirementEvidenceRegister register,
@@ -83,6 +93,7 @@ public final class FunctionalDesignSections {
                 if (step.object().isBlank() && step.kind() == RequirementDuty.Kind.FUNCTION)
                     participants.add(de ? "Gegenstand offen" : "Object unspecified");
                 lines.add(String.join(" · ", participants));
+                labeled(lines, de ? "Folgt auf Schritt" : "Follows step", step.follows());
                 labeled(lines, de ? "Voraussetzung" : "Condition", step.condition());
                 var states = new ArrayList<String>();
                 labeled(states, de ? "Eingang" : "Input state", step.inputState());
@@ -111,7 +122,10 @@ public final class FunctionalDesignSections {
             if (transfers.isEmpty()) transfers.add(de ? "Keine fachliche Übergabe zwischen Schritten aufgezeichnet."
                     : "No handoff between functional steps was recorded.");
             handoffs = new Section(de ? "Fachliche Übergaben" : "Functional handoffs", transfers);
-            var gaps = new ArrayList<>(design.gaps());
+            var gaps = new ArrayList<String>();
+            for (var review : design.reviewQuestions())
+                gaps.add(reviewQuestion(review, de) + " · " + cite(review.source(), sources, de));
+            gaps.addAll(design.gaps());
             for (var span : design.unassessedSources()) gaps.add((de ? "Fachlich noch offen · " : "Not yet assessed · ") + cite(span, sources, de));
             if (!gaps.isEmpty()) questions = new Section(de ? "Offene Punkte im Fachentwurf" : "Open design questions", gaps);
         } else {

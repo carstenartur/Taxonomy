@@ -252,7 +252,9 @@ public class ArchitectureWorkbenchController {
         metadata.put("commit", projection.commitSha());
         var inventory = new ArchitectureInventory(projection.diagram(), projection.nodeReasons(), projection.relationReasons(),
                 metadata, "de".equals(locale.getLanguage()), projection.assessmentSource() == null ? null :
-                        projection.assessmentSource().requirementEvidence(), projection.requirementText(), projection.functionalDesign());
+                        projection.assessmentSource().requirementEvidence(), projection.requirementText(), projection.functionalDesign(),
+                projection.assessmentSource() == null ? null :
+                        projection.assessmentSource().guidanceFor(projection.requirementText(), projection.scene()));
         var bytes = renderer.render(ReportRenderContext.ofPayload(inventory)).bytes();
         var format = renderer.descriptor();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(format.contentType())).contentLength(bytes.length)

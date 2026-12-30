@@ -44,7 +44,7 @@ final class VisioFunctionalPages {
         boolean german = document.isGerman();
         String summary = (german ? "Fachentwurf · Schritte: " : "Functional design · Steps: ") + design.steps().size()
                 + (german ? " · Übergaben: " : " · Handoffs: ") + design.transfers().size()
-                + (german ? " · Offene Punkte: " : " · Open items: ") + (design.gaps().size() + design.unassessedSources().size());
+                + (german ? " · Offene Punkte: " : " · Open items: ") + FunctionalDesignSections.openIssueCount(design);
         if (emptyCatalogue) summary += german ? "\nKeine Katalogelemente im gespeicherten Entwurf."
                 : "\nNo catalogue elements in the saved design.";
         var properties = document.getProperties();
@@ -77,8 +77,11 @@ final class VisioFunctionalPages {
             start(de ? "Übergaben" : "Handoffs");
             for (var transfer : design.transfers()) transfer(transfer);
         }
-        if (!design.gaps().isEmpty() || !design.unassessedSources().isEmpty()) {
+        if (FunctionalDesignSections.openIssueCount(design) > 0) {
             start(de ? "Offene Punkte" : "Open items");
+            for (var review : design.reviewQuestions())
+                card("REVIEW_QUESTION", List.of(FunctionalDesignSections.reviewQuestion(review, de)),
+                        review.source(), Map.of("question", review.question()));
             for (var gap : design.gaps())
                 card("GAP", List.of((de ? "Offen · " : "Open · ") + gap), null, Map.of("question", gap));
             for (var span : design.unassessedSources())
@@ -126,14 +129,17 @@ final class VisioFunctionalPages {
         if (step.object().isBlank() && step.kind() == RequirementDuty.Kind.FUNCTION)
             lines.add(de ? "Gegenstand offen" : "Object unspecified");
         else add(lines, de ? "Gegenstand" : "Object", step.object());
+        if (step.follows() != null) add(lines, de ? "Folgt auf Schritt" : "Follows step", step.follows());
         add(lines, de ? "Bedingung" : "Condition", step.condition());
         add(lines, de ? "Eingang" : "Input", step.inputState());
         add(lines, de ? "Ergebnis" : "Output", step.outputState());
         add(lines, de ? "Herkunft" : "Origin", FunctionalDesignSections.origin(step.derivation(), de));
-        stepLinks.put(step.id(), card("STEP", lines, step.source(), Map.of(
+        var fields = new java.util.LinkedHashMap<>(Map.of(
                 "stepId", step.id(), "dutyKind", step.kind().name(), "actor", step.actor(),
                 "role", step.role(), "action", step.action(), "object", step.object(),
-                "inputState", step.inputState(), "outputState", step.outputState(), "condition", step.condition())));
+                "inputState", step.inputState(), "outputState", step.outputState(), "condition", step.condition()));
+        if (step.follows() != null) fields.put("follows", step.follows());
+        stepLinks.put(step.id(), card("STEP", lines, step.source(), fields));
     }
 
     private void transfer(FunctionalDesign.Transfer transfer) {

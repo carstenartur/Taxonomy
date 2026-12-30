@@ -1,0 +1,48 @@
+name: Architecture reference checksums
+
+on:
+  pull_request:
+    paths:
+      - 'tools/architecture-guidance/profiles/naf41.json'
+      - 'tools/architecture-guidance/collect.mjs'
+      - 'tools/architecture-guidance/locks/**'
+      - 'tools/architecture-guidance/locks.mjs'
+      - '.github/workflows/architecture-references.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: architecture-references-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify pinned NATO PDFs and report unavailable editions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install pinned browser driver
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Fetch and hash original PDF bytes in temporary storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          g=tools/architecture-guidance
+          p="$g/profiles/naf41.json"
+          cache="$RUNNER_TEMP/nato-references"
+          node "$g/catalogue.mjs" check "$p"
+          node "$g/collect.mjs" "$cache" --browser --verify-published > "$RUNNER_TEMP/actual.json"
+          jq -er 'to_entries[] | .value.sha256 + "  " + .key + ".pdf"' "$g/locks/naf41.json" > "$RUNNER_TEMP/sha256sums"
+          (cd "$cache" && sha256sum --strict --check "$RUNNER_TEMP/sha256sums")
+          {
+            echo '## NATO reference inventory'
+            jq -r '.[] | "- Verified " + .id + " (" + .edition + ") " + .sha256' "$RUNNER_TEMP/actual.json"
+            jq -r 'to_entries[] | "- Unverified " + .key + " (" + .value.edition + ") HTTP 404"' "$g/locks/naf41-unavailable.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Look for archival evidence for missing editions without updating pins
+        run: node tools/architecture-guidance/locate-archives.mjs

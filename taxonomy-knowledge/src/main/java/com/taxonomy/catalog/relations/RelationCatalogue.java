@@ -3,7 +3,6 @@ package com.taxonomy.catalog.relations;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node;
 import com.taxonomy.dsl.model.CatalogueDefinition;
-import com.taxonomy.dsl.validation.RelationMetamodel;
 import com.taxonomy.identity.StableIdentityHash;
 import tools.jackson.databind.ObjectMapper;
 
@@ -25,7 +24,7 @@ record RelationCatalogue(String revision, String sourceFingerprint, String defin
                 throw new IllegalArgumentException("Mixed catalogue source or definition");
         }
         return new RelationCatalogue(generation.id(), hash(generation),
-                hash(RelationMetamodel.VERSION, definition.spec(), definition.relationDomains()), definition);
+                CatalogueDefinitionFingerprint.of(definition), definition);
     }
 
     static Map<String,Node> nodes(List<RootCatalogueSnapshot> roots) {

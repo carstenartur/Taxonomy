@@ -55,6 +55,8 @@ public final class FunctionalDesignTable {
         for (var step : design.steps()) {
             var row = row("functional_step", design, step.source());
             row.put("id", step.id());
+            // A predecessor on a step is control flow. Only transfer rows carry an object and state.
+            if (step.follows() != null) row.put("from_step", step.follows());
             if (step.derivation() != null) row.put("proposal_origin", step.derivation().key());
             row.put("kind", step.kind().name());
             row.put("actor", step.actor());
@@ -74,6 +76,12 @@ public final class FunctionalDesignTable {
             row.put("object", transfer.object());
             row.put("state", transfer.state());
             row.put("reference", transfer.reference());
+            write.accept(row);
+        }
+        for (var review : design.reviewQuestions()) {
+            var row = row("functional_review_question", design, review.source());
+            row.put("reason", review.question());
+            row.put("proposal_origin", FunctionalDesign.Origin.PATTERN.name());
             write.accept(row);
         }
         for (var question : design.gaps()) {

@@ -1,0 +1,12 @@
+{
+  "naf41": {
+    "edition": "2026.03",
+    "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-v4-1-en.pdf",
+    "sha256": "ec8e5628c7b609f43adcf667accc6f7a75fa2a098ac34f10afb270e11b1f9c50"
+  },
+  "uaf4": {
+    "edition": "1.0.0 (2019-03)",
+    "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/20190404_AC_322-N-201-0046_ENG-UAF-Guidelines1.pdf",
+    "sha256": "d0a072dc5a2cbb7ed68f657d98ab81716d6e717fca410b91924924be89f02fbc"
+  }
+}

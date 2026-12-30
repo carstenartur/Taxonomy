@@ -59,6 +59,9 @@ final class FunctionalReviewHtml {
                 .append("</nav><main>");
         if (sections.questions() != null) {
             html.append("<h2 id=open>").append(escape(sections.questions().title())).append("</h2><aside>");
+            for (var review : design.reviewQuestions())
+                html.append("<p>").append(escape(FunctionalDesignSections.reviewQuestion(review, de)))
+                        .append(" · ").append(cite(review.source())).append("</p>");
             design.gaps().forEach(this::paragraph);
             for (var span : design.unassessedSources())
                 html.append("<p>").append(t("Noch nicht geprüft · ", "Unassessed · ")).append(cite(span)).append("</p>");

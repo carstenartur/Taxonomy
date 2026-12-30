@@ -32,6 +32,29 @@ class CatalogueReleasePreparationTest {
         assertThat(crosswalk.get("exactMatches")).isEqualTo((long) map(crosswalk.get("matches")).size());
     }
 
+    @Test void guidanceUsesTheReleasedWorkbookAndDefinitionAndOnlyReviewedTerms() throws Exception {
+        Path data = Path.of("..", "taxonomy-knowledge", "src", "main", "resources", "data");
+        var profile = FlatJson.parseObject(Files.readString(data.resolve("architecture-guidance/naf41.json")));
+        var catalogue = FlatJson.parseObject(Files.readString(data.resolve("prepared-catalogue-relations-v1.json")));
+        var coverage = FlatJson.parseObject(Files.readString(data.resolve("catalogue-release-coverage-v1.json")));
+        assertThat(profile.get("definitionFingerprint")).isEqualTo(catalogue.get("definitionFingerprint"));
+        assertThat(profile.get("workbookSha256")).isEqualTo(coverage.get("workbookSha256"));
+        assertThat(((List<?>) catalogue.get("workbookSha256")).contains(profile.get("workbookSha256"))).isTrue();
+        var eligible = new java.util.HashSet<Object>();
+        for (var entry : (List<?>) profile.get("processes")) {
+            var process = map(entry);
+            var code = process.get("code");
+            var source = map(map(coverage.get("processInventory")).get(code));
+            for (String field : List.of("row", "descriptionSha256", "reference", "source"))
+                assertThat(map(process.get("original")).get(field)).isEqualTo(source.get(field));
+            if (List.of("supported", "context").contains(process.get("status"))) eligible.add(code);
+        }
+        assertThat(eligible).hasSize(8);
+        var terms = (List<?>) profile.get("search");
+        assertThat(terms).hasSize(32);
+        for (var term : terms) assertThat(eligible.containsAll((List<?>) map(term).get("codes"))).isTrue();
+    }
+
     @Test void joinsOnlyByUuidAndKeepsInventoryDistinctFromCitedProcesses() throws Exception {
         var fixture = setup();
         assertThat(run(fixture)).isZero();

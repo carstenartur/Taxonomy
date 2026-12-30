@@ -84,8 +84,8 @@
         <taxonomy.maven.user-settings>${user.home}/.m2/settings.xml</taxonomy.maven.user-settings>
         <!-- Keep the complete Boot-managed Tomcat family on the released fixes for
              CVE-2026-65182, CVE-2026-65905 and CVE-2026-68525 (#989), plus the
-             chunked-response buffer reset fix (#1275). -->
-        <tomcat.version>11.0.27</tomcat.version>
+             chunked-response buffer reset fix (#1275) and CVE-2026-118028. -->
+        <tomcat.version>11.0.29</tomcat.version>
         <djl.version>0.41.0</djl.version>
         <skipITs>true</skipITs>
         <excludedGroups>real-llm,onnx,db-postgres,db-mssql,db-oracle</excludedGroups>
@@ -616,8 +616,8 @@
                                         <exclude>tools.jackson.core:jackson-databind:[3.2.0,3.2.3):jar:runtime</exclude>
                                         <!-- Security and response-framing floor stays independent
                                              of overrides to tomcat.version. -->
-                                        <exclude>org.apache.tomcat.embed:*:(,11.0.27):jar:compile</exclude>
-                                        <exclude>org.apache.tomcat.embed:*:(,11.0.27):jar:runtime</exclude>
+                                        <exclude>org.apache.tomcat.embed:*:(,11.0.29):jar:compile</exclude>
+                                        <exclude>org.apache.tomcat.embed:*:(,11.0.29):jar:runtime</exclude>
                                         <exclude>org.apache.pdfbox:*:(,3.0.0):jar:compile</exclude>
                                         <exclude>org.apache.pdfbox:*:(,3.0.0):jar:runtime</exclude>
                                         <exclude>org.apache.pdfbox:xmpbox:*:jar:compile</exclude>
@@ -989,6 +989,18 @@
                 <groups>real-llm</groups>
                 <excludedGroups>onnx,db-postgres,db-mssql,db-oracle</excludedGroups>
                 <surefire.failIfNoSpecifiedTests>false</surefire.failIfNoSpecifiedTests>
+            </properties>
+        </profile>
+        <profile>
+            <id>sar-reference</id>
+            <properties>
+                <test>SearchAndRescueBenchmarkIT</test>
+                <groups>real-llm</groups>
+                <excludedGroups>onnx</excludedGroups>
+                <surefire.failIfNoSpecifiedTests>false</surefire.failIfNoSpecifiedTests>
+                <taxonomy.productDemo.testPhase>none</taxonomy.productDemo.testPhase>
+                <taxonomy.frontend.skip>true</taxonomy.frontend.skip>
+                <maven.build.cache.enabled>false</maven.build.cache.enabled>
             </properties>
         </profile>
         <profile>
