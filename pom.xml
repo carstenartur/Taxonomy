@@ -729,6 +729,11 @@
     </build>
     <profiles>
         <profile>
+            <id>dsl-teavm</id>
+            <activation><property><name>dsl.teavm</name></property></activation>
+            <modules><module>taxonomy-dsl-teavm</module></modules>
+        </profile>
+        <profile>
             <id>ci-ui-application-package</id>
             <properties>
                 <!-- Consumers need the application runtime BOM; core verification owns
