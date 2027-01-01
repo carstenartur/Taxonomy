@@ -387,7 +387,7 @@ jobs:
           set -euo pipefail
           ./mvnw -B -pl taxonomy-tooling,taxonomy-app -am verify -P"ci,$APP_TEST_PROFILE" -DrunOnnxTests=true
       - name: Publish shard JUnit results
-        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3
         if: always()
         continue-on-error: true
         with:
@@ -522,7 +522,7 @@ jobs:
           ./mvnw -B verify -Pci,ci-app-test-shards-core -DrunOnnxTests=true -Dtaxonomy.ui.skip=true \
             2>&1 | tee target/maven-verification.log
       - name: Publish authoritative JUnit results
-        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3
         if: always()
         continue-on-error: true
         with:
